@@ -9,11 +9,8 @@ describe("search sanitize", () => {
 });
 
 describe("authorLike", () => {
-  it("joins the words into one pattern", () => {
+  it("joins the words into one pattern, and gives none when D1 would refuse its length", () => {
     expect(authorLike("jane austen")).toBe("%jane%austen%");
-  });
-
-  it("gives none when D1 would refuse the pattern for its length", () => {
     expect(authorLike("a long pasted sentence about the history of the roman empire")).toBeNull();
   });
 });
