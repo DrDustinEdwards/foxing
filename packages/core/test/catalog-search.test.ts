@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { fuzzyExpr, sanitize, strictExpr } from "../src/repositories/catalog/search";
+import { authorLike, fuzzyExpr, sanitize, strictExpr } from "../src/repositories/catalog/search";
 
 describe("search sanitize", () => {
   it("lowercases, strips FTS operators, collapses whitespace", () => {
     expect(sanitize('  Pride & "Prejudice"!  ')).toBe("pride prejudice");
     expect(sanitize("O'Brien")).toBe("o brien");
+  });
+});
+
+describe("authorLike", () => {
+  it("joins the words into one pattern, and gives none when D1 would refuse its length", () => {
+    expect(authorLike("jane austen")).toBe("%jane%austen%");
+    expect(authorLike("a long pasted sentence about the history of the roman empire")).toBeNull();
   });
 });
 
