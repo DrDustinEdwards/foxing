@@ -159,11 +159,18 @@ export async function searchCatalog(
   };
 }
 
+/** D1 refuses a LIKE pattern over 50 bytes, and no author name is matched by a query that long. */
+export function authorLike(q: string): string | null {
+  const like = `%${q.split(" ").filter(Boolean).join("%")}%`;
+  return new TextEncoder().encode(like).length > 50 ? null : like;
+}
+
 /** Authors whose name contains the query, by catalog book count. Derived from books (no authors table), so a plain substring match. */
 export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promise<AuthorHit[]> {
   const q = sanitize(rawQuery);
   if (!q) return [];
-  const like = `%${q.split(" ").filter(Boolean).join("%")}%`;
+  const like = authorLike(q);
+  if (!like) return [];
   const rows = await db.all<{ author: string; author_slug: string; n: number }>(sql`
     SELECT author, author_slug, COUNT(*) AS n
     FROM books
