@@ -16,7 +16,7 @@ import { OWASP_EVENTS, logEvent, requestFields } from "@dustinedwards/site-runti
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { journalPreviewContext } from "../../context";
 import { INDEXNOW_KEY } from "../indexnow";
-import { SITE_ORIGIN } from "../origins";
+import { PREVIEW_ORIGIN, SITE_ORIGIN } from "../origins";
 import { journalSiteAdapter } from "./journal-adapter.server";
 
 /**
@@ -46,7 +46,9 @@ function carrelSiteApi(env: Env, sourceIp: string | null, kit?: StepKit): SiteAp
     key: env.CARREL_SITE_KEY,
     limiter: env.CARREL_RATE_LIMIT,
     db: env.DB,
-    indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY },
+    ...([SITE_ORIGIN, PREVIEW_ORIGIN].includes(env.BETTER_AUTH_URL)
+      ? { indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY } }
+      : {}),
     hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
   });
 }
