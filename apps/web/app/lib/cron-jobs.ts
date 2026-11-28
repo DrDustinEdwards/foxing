@@ -11,6 +11,8 @@ export const CRON_TRIGGERS = {
   ],
   "*/5 * * * *": [{ name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 }],
 
+  // The 2nd and 12th, when the clubs announce; the longest gap between runs is 21 days.
+  "0 9 2,12 * *": [{ name: "club-picks", everyMinutes: 21 * 1440, timeoutMs: 5 * 60_000 }],
   "* * * * *": [{ name: "carrel-schedules", everyMinutes: 1, timeoutMs: 50_000 }],
   // Daily; the COVERS copy has its own trigger so the nightly one stays inside its fifteen minutes.
   "0 8 * * *": [
