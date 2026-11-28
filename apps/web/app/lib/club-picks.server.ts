@@ -1,8 +1,7 @@
-// Cron job "club-picks": reads each followed club's pick for this month from BookNotification's per-club table and
-// publishes it with a cover. This replaces the Supabase celebrity-pick-finder; only its BookNotification source is kept.
+// The "club-picks" cron job: each followed club's pick for the month from BookNotification, with a cover.
+import { slugify } from "@drdustinedwards/site-helpers/slug";
 import { COVER_ORIGIN } from "./origins";
 
-// D1 club slug -> BookNotification page.
 const BN_CLUBS: Record<string, string> = {
   oprah: "oprahs-book-club",
   reese: "reeses-book-club",
@@ -48,13 +47,11 @@ const text = (s: string) =>
   entities(s.replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
-// Co-authors sit in separate tags; joining the stripped cell would fuse their names.
 const authors = (cell: string) =>
   [...new Set(cell.split(/<[^>]+>/).map((a) => entities(a).replace(/\s+/g, " ").trim()))]
     .filter(Boolean)
     .join(", ");
 
-/** The title and author on the table row labelled "<Month> <year>" (or "<Month> '<yy>"), else null. */
 export function pickFromTable(html: string, month: number, year: number) {
   const table = html.match(/<table id="clublist"[\s\S]*?<\/table>/)?.[0];
   if (!table) return null;
@@ -100,15 +97,6 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
   }
 }
 
-const slugify = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
-
 export async function runClubPicks(env: Env, now = new Date()) {
   const month = now.getUTCMonth() + 1;
   const year = now.getUTCFullYear();
@@ -149,7 +137,7 @@ export async function runClubPicks(env: Env, now = new Date()) {
     const at = now.getTime();
     if (!bookId) {
       bookId = crypto.randomUUID();
-      const slug = `${slugify(pick.title).slice(0, 60)}-${slugify(lastName)}`;
+      const slug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
       await env.DB.prepare(
         `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, source, source_type, language,
            subjects, mood_tags, content_warnings, is_staff_pick, rating_count, created_at, updated_at)
@@ -177,7 +165,6 @@ export async function runClubPicks(env: Env, now = new Date()) {
   return { month, year, published, covers: await fillCovers(env) };
 }
 
-// Picks add books without a cover; each run gives covers to the next few, so a miss is retried.
 async function fillCovers(env: Env) {
   const books = await env.DB.prepare(
     `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
