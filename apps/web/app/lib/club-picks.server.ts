@@ -102,6 +102,8 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
 
 const slugify = (s: string) =>
   s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
     .trim()
@@ -136,33 +138,24 @@ export async function runClubPicks(env: Env, now = new Date()) {
       .first();
     if (exists) continue;
 
+    const lastName = pick.author.split(",")[0].split(" ").pop() ?? "unknown";
     let bookId = (
-      await env.DB.prepare("SELECT id FROM books WHERE lower(title) = lower(?) LIMIT 1")
-        .bind(pick.title)
-        .first<{
-          id: string;
-        }>()
+      await env.DB.prepare(
+        "SELECT id FROM books WHERE lower(title) = lower(?) AND instr(lower(author), ?) > 0 LIMIT 1",
+      )
+        .bind(pick.title, lastName.toLowerCase())
+        .first<{ id: string }>()
     )?.id;
     const at = now.getTime();
     if (!bookId) {
       bookId = crypto.randomUUID();
-      const lastName = pick.author.split(",")[0].split(" ").pop() ?? "unknown";
       const slug = `${slugify(pick.title).slice(0, 60)}-${slugify(lastName)}`;
       await env.DB.prepare(
-        `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, cover_url, source, source_type, language,
+        `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, source, source_type, language,
            subjects, mood_tags, content_warnings, is_staff_pick, rating_count, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'community', 'community', 'en', '[]', '[]', '[]', 0, 0, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, 'community', 'community', 'en', '[]', '[]', '[]', 0, 0, ?, ?)`,
       )
-        .bind(
-          bookId,
-          pick.title,
-          pick.author,
-          slugify(pick.author),
-          slug,
-          await coverUrl(env, pick.title, pick.author, slug),
-          at,
-          at,
-        )
+        .bind(bookId, pick.title, pick.author, slugify(pick.author), slug, at, at)
         .run();
       bookId = (
         await env.DB.prepare("SELECT id FROM books WHERE slug = ?")
@@ -181,5 +174,23 @@ export async function runClubPicks(env: Env, now = new Date()) {
       .run();
     published.push(`${club.slug}: ${pick.title}`);
   }
-  return { month, year, published };
+  return { month, year, published, covers: await fillCovers(env) };
+}
+
+// Picks add books without a cover; each run gives covers to the next few, so a miss is retried.
+async function fillCovers(env: Env) {
+  const books = await env.DB.prepare(
+    `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
+       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 40`,
+  ).all<{ id: string; title: string; author: string; slug: string }>();
+  let filled = 0;
+  for (const book of books.results) {
+    const url = await coverUrl(env, book.title, book.author, book.slug);
+    if (!url) continue;
+    await env.DB.prepare("UPDATE books SET cover_url = ?, updated_at = ? WHERE id = ?")
+      .bind(url, Date.now(), book.id)
+      .run();
+    filled++;
+  }
+  return filled;
 }
