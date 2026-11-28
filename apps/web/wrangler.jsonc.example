@@ -84,8 +84,8 @@
       { "queue": "foxing-companion-cache", "max_batch_size": 5, "max_concurrency": 2, "max_retries": 6 }
     ]
   },
-  // 0 8: companion cache and the covers copy. */5: push sweep. 17 3: nightly backup, media copy, 404 prune. 0 9 2,12: the club picks. Every minute:
-  // Carrel's schedules, hook retries and content trash. Each trigger's jobs: app/lib/cron-jobs.ts.
+  // 0 8: companion cache and the covers copy. */5: push sweep. 17 3: nightly backup, media copy, 404 prune. Every minute:
+  // Carrel's schedules, hook retries and content trash. 0 9 2,12: club picks. Each trigger's jobs: app/lib/cron-jobs.ts.
   "triggers": { "crons": ["0 8 * * *", "*/5 * * * *", "17 3 * * *", "* * * * *", "0 9 2,12 * *"] },
   "vars": {
     "BETTER_AUTH_URL": "https://<your-worker>.workers.dev",

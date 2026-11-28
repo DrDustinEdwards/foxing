@@ -1,4 +1,3 @@
-// The "club-picks" cron job: each followed club's pick for the month from BookNotification, with a cover.
 import { slugify } from "@drdustinedwards/site-helpers/slug";
 import { COVER_ORIGIN } from "./origins";
 
