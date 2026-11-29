@@ -22,21 +22,8 @@ const BN_CLUBS: Record<string, string> = {
   tearoom: "teatime-book-club",
 };
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
+const monthName = (month: number, year: number) =>
+  new Date(Date.UTC(year, month - 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 const entities = (s: string) =>
   s
     .replace(/&amp;/g, "&")
@@ -47,17 +34,13 @@ const text = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 const authors = (cell: string) =>
-  [...new Set(cell.split(/<[^>]+>/).map((a) => entities(a).replace(/\s+/g, " ").trim()))]
-    .filter(Boolean)
-    .join(", ");
+  [...new Set(cell.split(/<[^>]+>/).map(text))].filter(Boolean).join(", ");
 
 export function pickFromTable(html: string, month: number, year: number) {
   const table = html.match(/<table id="clublist"[\s\S]*?<\/table>/)?.[0];
   if (!table) return null;
-  const wanted = [
-    `${MONTHS[month - 1]} ${year}`,
-    `${MONTHS[month - 1]} '${String(year).slice(-2)}`,
-  ];
+  const name = monthName(month, year);
+  const wanted = [`${name} ${year}`, `${name} '${String(year).slice(-2)}`];
   for (const row of table.matchAll(/<tr[\s\S]*?<\/tr>/g)) {
     const cells = [...row[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
     if (cells.length < 4 || !wanted.some((w) => text(cells[1]).startsWith(w))) continue;
@@ -68,26 +51,34 @@ export function pickFromTable(html: string, month: number, year: number) {
   return null;
 }
 
+const getJson = <T>(url: string) =>
+  fetch(url, { signal: AbortSignal.timeout(5000) })
+    .then((res) => res.json() as Promise<T>)
+    .catch(() => null);
+
+async function coverSource(title: string, author: string) {
+  const first = encodeURIComponent(author.split(",")[0]);
+  const google = await getJson<{
+    items?: { volumeInfo?: { imageLinks?: Record<string, string> } }[];
+  }>(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${title}`)}+inauthor:${first}&maxResults=1`,
+  );
+  const src = google?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
+  if (src) return src.replace("zoom=1", "zoom=3").replace("&edge=curl", "");
+  const open = await getJson<{ docs?: { cover_i?: number }[] }>(
+    `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${first}&limit=1`,
+  );
+  const id = open?.docs?.[0]?.cover_i;
+  return id ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : null;
+}
+
 async function coverUrl(env: Env, title: string, author: string, slug: string) {
   try {
-    const q = encodeURIComponent(`intitle:${title} inauthor:${author.split(",")[0]}`);
-    const res = await fetch(
-      `https://www.googleapis.com/books/v1/volumes?q=${q}&fields=items(volumeInfo(imageLinks))&maxResults=1`,
-      { signal: AbortSignal.timeout(5000) },
-    );
-    const links = (
-      (await res.json()) as { items?: { volumeInfo?: { imageLinks?: Record<string, string> } }[] }
-    ).items?.[0]?.volumeInfo?.imageLinks;
-    const src = links?.thumbnail ?? links?.smallThumbnail;
+    const src = await coverSource(title, author);
     if (!src) return null;
-    const image = await fetch(
-      src.replace("http://", "https://").replace("zoom=1", "zoom=3").replace("&edge=curl", ""),
-      {
-        signal: AbortSignal.timeout(8000),
-      },
-    );
+    const image = await fetch(src, { signal: AbortSignal.timeout(8000) });
     const bytes = await image.arrayBuffer();
-    if (!image.ok || bytes.byteLength < 256) return null;
+    if (!image.ok || bytes.byteLength < 1024) return null;
     const key = `${slug}.jpg`;
     await env.COVERS.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
     return `${COVER_ORIGIN}/${key}`;
@@ -96,7 +87,8 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
   }
 }
 
-export async function runClubPicks(env: Env, now = new Date()) {
+export async function runClubPicks(env: Env) {
+  const now = new Date();
   const month = now.getUTCMonth() + 1;
   const year = now.getUTCFullYear();
   const clubs = await env.DB.prepare(
@@ -113,8 +105,8 @@ export async function runClubPicks(env: Env, now = new Date()) {
     const res = await fetch(`https://booknotification.com/book-clubs/${page}/`, {
       headers: { "User-Agent": "Foxing/1.0 (foxing.app; book discovery)" },
       signal: AbortSignal.timeout(15_000),
-    }).catch(() => null);
-    if (!res?.ok) throw new Error(`BookNotification ${page}: ${res?.status ?? "unreachable"}`);
+    });
+    if (!res.ok) throw new Error(`BookNotification ${page}: ${res.status}`);
     const pick = pickFromTable(await res.text(), month, year);
     if (!pick) continue;
 
@@ -159,7 +151,7 @@ export async function runClubPicks(env: Env, now = new Date()) {
     )
       .bind(crypto.randomUUID(), club.id, bookId, month, year, at, at)
       .run();
-    published.push(`${club.slug}: ${pick.title}`);
+    published.push(club.slug);
   }
   return { month, year, published, covers: await fillCovers(env) };
 }
@@ -167,7 +159,7 @@ export async function runClubPicks(env: Env, now = new Date()) {
 async function fillCovers(env: Env) {
   const books = await env.DB.prepare(
     `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
-       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 40`,
+       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 100`,
   ).all<{ id: string; title: string; author: string; slug: string }>();
   let filled = 0;
   for (const book of books.results) {
