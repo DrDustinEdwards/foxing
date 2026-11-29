@@ -55,7 +55,6 @@ export interface RankedRec {
 // cache is per reader, survives the candidate list changing, is re-resolved against the
 // current pool on every read, and costs nothing against the daily quota on a hit.
 const AI_CACHE_TTL = 7 * 24 * 60 * 60; // 7 days
-const REFRESH_THROTTLE = 30; // seconds between honored refreshes
 const RATED_HIGH = 7; // rating_half >= 7 (3.5 stars) counts as "liked"
 const TARGET = 16;
 const AI_CANDIDATES = 40;
@@ -260,12 +259,7 @@ async function aiOverlay(
   if (!caller || !kv) return null;
   const now = deps.now ?? new Date();
 
-  let refresh = deps.refresh ?? false;
-  if (refresh) {
-    const tkey = `recs-refresh:${userId}`;
-    if (await kv.get(tkey)) refresh = false;
-    else await kv.put(tkey, "1", { expirationTtl: REFRESH_THROTTLE });
-  }
+  const refresh = deps.refresh ?? false;
 
   const recsCacheKey = `recs:${userId}`;
   const byId = new Map(dataRanked.map((r) => [r.candidate.id, r]));

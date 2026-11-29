@@ -22,7 +22,7 @@
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.69.0",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v0.18.0",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#519936ac2f59640109724b589b5eaa429a501e1d",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.183.3",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.183.4",
     "@fontsource-variable/dm-sans": "5.3.0",
     "@fontsource-variable/fraunces": "5.3.0",
     "@fontsource-variable/source-serif-4": "5.3.1",

@@ -13,6 +13,7 @@ export const notifications = sqliteTable(
     body: text("body"),
     data: json<Record<string, unknown>>("data"),
     isRead: bool("is_read").notNull().default(false),
+    pushedAt: ts("pushed_at"),
     createdAt: createdAt(),
   },
   (t) => [
