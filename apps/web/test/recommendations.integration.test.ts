@@ -167,8 +167,6 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
     }
     await env.APP_KV.delete("recs:plus-ok");
     await env.APP_KV.delete("recs:plus-bad");
-    await env.APP_KV.delete("recs-refresh:plus-ok");
-    await env.APP_KV.delete("recs-refresh:plus-bad");
   });
 
   it("uses the AI selection + reasons when the model returns valid JSON, and a data reason for one that fails the prose check", async () => {

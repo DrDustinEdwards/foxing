@@ -11,18 +11,16 @@ import { anthropicCaller, anthropicFactChecker } from "../app/lib/anthropic.serv
 
 export type CacheJobMessage = { bookId: string; factCheck?: true };
 
-// Push sweep: kept off the notification write path so core stays binding-free.
+// Push sweep: kept off the notification write path so core stays binding-free. A failed delivery is retried until it is older than the lookback.
 const PUSH_SWEEP_LOOKBACK_MS = 10 * 60 * 1000;
 
 export async function runPushSweep(env: Env): Promise<void> {
-  const db = createDb(env.DB);
-  const kv = env.APP_KV;
   const now = Date.now();
-  const lastRaw = await kv.get("push:last_sweep");
-  const since = lastRaw ? Number(lastRaw) : now - PUSH_SWEEP_LOOKBACK_MS;
-  await push.sweepPushDeliveries(db, { fetchImpl: fetch, nowUtcMs: now, kv }, since);
-  // Only a finished sweep moves the cursor: a thrown one retries from the same point.
-  await kv.put("push:last_sweep", String(now));
+  await push.sweepPushDeliveries(
+    createDb(env.DB),
+    { fetchImpl: fetch, nowUtcMs: now },
+    now - PUSH_SWEEP_LOOKBACK_MS,
+  );
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";
