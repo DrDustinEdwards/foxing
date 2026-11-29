@@ -10,6 +10,7 @@ import {
 } from "@dustinedwards/site-api";
 import { runConformance } from "@dustinedwards/site-api/conformance";
 import { d1SiteApiStore } from "@dustinedwards/site-api/store";
+import { memoryLimiter } from "@dustinedwards/site-api/testing";
 import { adminRepo, catalogRepo, createDb, schema } from "@foxing/core";
 import { Hono } from "hono";
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
@@ -29,8 +30,7 @@ const KEY = "test-carrel-key-0123456789abcdefghijklmnop";
 const ORIGIN = "https://foxing.test";
 const PREFIX = "/api/carrel/v1";
 
-type Limiter = { limit: (o: { key: string }) => Promise<{ success: boolean }> };
-const allowAll: Limiter = { limit: async () => ({ success: true }) };
+const allowAll = memoryLimiter();
 
 function testEnv(overrides: Record<string, unknown> = {}): Env {
   return {
@@ -40,7 +40,7 @@ function testEnv(overrides: Record<string, unknown> = {}): Env {
     GOOGLE_CLIENT_ID: "test-google-client-id",
     GOOGLE_CLIENT_SECRET: "test-google-client-secret",
     CARREL_SITE_KEY: KEY,
-    CARREL_RATE_LIMIT: allowAll,
+    RATE_LIMITER: allowAll,
     ...overrides,
   } as unknown as Env;
 }
@@ -302,17 +302,17 @@ describe("PLANT: an unknown route", () => {
 });
 
 describe("Carrel site API: the rate limit", () => {
-  it("answers 429 when the binding refuses and 503 when it is missing", async () => {
+  it("answers 429 when the limiter refuses and 503 when it is missing", async () => {
     const limited = await call(
       `${PREFIX}/meta`,
       withKey(),
-      testEnv({ CARREL_RATE_LIMIT: { limit: async () => ({ success: false }) } }),
+      testEnv({ RATE_LIMITER: memoryLimiter(() => false) }),
     );
     expect(limited.status).toBe(429);
     const unbound = await call(
       `${PREFIX}/meta`,
       withKey(),
-      testEnv({ CARREL_RATE_LIMIT: undefined }),
+      testEnv({ RATE_LIMITER: undefined }),
     );
     expect(unbound.status).toBe(503);
   });

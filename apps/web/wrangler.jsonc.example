@@ -53,7 +53,7 @@
   "images": { "binding": "IMAGES" },
   // The live layer: one ClubRoom Durable Object per club (fan-out only, never writes
   // D1). See workers/club-room.ts. RATE_LIMITER is site-runtime's exact counter behind
-  // @foxing/api's rateLimit (packages/api/src/middleware/rate-limit.ts).
+  // @foxing/api's rateLimit (packages/api/src/middleware/rate-limit.ts) and Carrel's site API.
   "durable_objects": {
     "bindings": [
       { "name": "CLUB_ROOM", "class_name": "ClubRoom" },
@@ -65,9 +65,6 @@
     { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
   ],
   "ratelimits": [
-    // Carrel's site API (/api/carrel/v1), per caller address. Its namespace_id must be used by
-    // no other Worker in the account, or the two would share one counter.
-    { "name": "CARREL_RATE_LIMIT", "namespace_id": "1104", "simple": { "limit": 120, "period": 60 } },
     // The CSP report sink (site-runtime ./worker), 60 reports a minute per caller address, the network's one
     // setting; over it, or with no binding, a report is dropped (still 204). dei 7716, Foxhound 7718, Carrel 7703.
     { "name": "CSP_REPORT_RATE_LIMIT", "namespace_id": "7717", "simple": { "limit": 60, "period": 60 } }
