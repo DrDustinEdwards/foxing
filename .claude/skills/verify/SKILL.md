@@ -67,11 +67,8 @@ E2E_PASSKEY_PRIVATE_KEY=$(cat $SCRATCH/key) E2E_EMAIL=e2e@foxing.app E2E_D1_LOCA
 
 ## 3. Drive the changed flow
 
-Write a short script in the scratchpad, never in the repo. Name each step the way a
-reader would say it, act through roles and labels, and assert what the reader should
-see afterward (e2e/README.md: only what a person can see and click; never an API call
-or a forged session). Collect console and page errors, and keep a screenshot of the end
-state. The script reuses the repo's own sign-in (`e2e/passkey.ts`). Replace the steps after
+Write the driver as devkit docs/verify.md says. Only what a person can see and click (e2e/README.md); never an API call
+or a forged session. The script reuses the repo's own sign-in (`e2e/passkey.ts`). Replace the steps after
 sign-in with the changed flow.
 
 ```js
