@@ -51,7 +51,6 @@ function testEnv(overrides: Record<string, unknown> = {}): Env {
     BETTER_AUTH_URL: ORIGIN,
     BETTER_AUTH_SECRET: "test-secret-value-for-media-suite",
     CARREL_SITE_KEY: KEY,
-    CARREL_RATE_LIMIT: { limit: async () => ({ success: true }) },
     IMAGES: images(),
     ...overrides,
   } as unknown as Env;

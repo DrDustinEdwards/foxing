@@ -53,21 +53,21 @@
   "images": { "binding": "IMAGES" },
   // The live layer: one ClubRoom Durable Object per club (fan-out only, never writes
   // D1). See workers/club-room.ts. RATE_LIMITER is site-runtime's exact counter behind
-  // @foxing/api's rateLimit (packages/api/src/middleware/rate-limit.ts).
+  // @foxing/api's rateLimit (packages/api/src/middleware/rate-limit.ts) and Carrel's site API.
   "durable_objects": {
     "bindings": [
       { "name": "CLUB_ROOM", "class_name": "ClubRoom" },
-      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "CRON_LOCK", "class_name": "CronLock" },
+      { "name": "CRON_TICKER", "class_name": "CronTicker" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["ClubRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v3", "new_sqlite_classes": ["CronLock", "CronTicker"] }
   ],
   "ratelimits": [
-    // Carrel's site API (/api/carrel/v1), per caller address. Its namespace_id must be used by
-    // no other Worker in the account, or the two would share one counter.
-    { "name": "CARREL_RATE_LIMIT", "namespace_id": "1104", "simple": { "limit": 120, "period": 60 } },
     // The CSP report sink (site-runtime ./worker), 60 reports a minute per caller address, the network's one
     // setting; over it, or with no binding, a report is dropped (still 204). dei 7716, Foxhound 7718, Carrel 7703.
     { "name": "CSP_REPORT_RATE_LIMIT", "namespace_id": "7717", "simple": { "limit": 60, "period": 60 } }
@@ -85,8 +85,8 @@
     ]
   },
   // 0 8: companion cache and the covers copy. */5: push sweep. 17 3: nightly backup, media copy, 404 prune. Every minute:
-  // Carrel's schedules, hook retries and content trash. Each trigger's jobs: app/lib/cron-jobs.ts.
-  "triggers": { "crons": ["0 8 * * *", "*/5 * * * *", "17 3 * * *", "* * * * *"] },
+  // Carrel's schedules, hook retries and content trash. 0 9: club picks and their covers. Each trigger's jobs: app/lib/cron-jobs.ts.
+  "triggers": { "crons": ["0 8 * * *", "*/5 * * * *", "17 3 * * *", "* * * * *", "0 9 * * *"] },
   "vars": {
     "BETTER_AUTH_URL": "https://<your-worker>.workers.dev",
     "EMAIL_FROM": "hello@foxing.app",

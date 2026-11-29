@@ -16,13 +16,13 @@ import { OWASP_EVENTS, logEvent, requestFields } from "@dustinedwards/site-runti
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { journalPreviewContext } from "../../context";
 import { INDEXNOW_KEY } from "../indexnow";
-import { SITE_ORIGIN } from "../origins";
+import { PREVIEW_ORIGIN, SITE_ORIGIN } from "../origins";
 import { journalSiteAdapter } from "./journal-adapter.server";
 
 /**
  * One site API over the Journal for a Carrel request, a preview link and the cron alike: site-api's standard store and
- * hooks (writes are safe to resend under their change id; failed hooks are retried by the cron). A missing
- * CARREL_RATE_LIMIT binding throws in the limiter, which answers 503: it fails closed rather than unlimited.
+ * hooks (writes are safe to resend under their change id; failed hooks are retried by the cron). Carrel's limit
+ * is counted on RATE_LIMITER; a missing or failing counter answers 503: it fails closed rather than unlimited.
  * `kit` is the gateway's, for a request: a preview draws the journal route in-process with the post handed to it, with no
  * nonce, so no script of it runs. The cron passes none.
  */
@@ -44,9 +44,11 @@ function carrelSiteApi(env: Env, sourceIp: string | null, kit?: StepKit): SiteAp
         : {}),
     }),
     key: env.CARREL_SITE_KEY,
-    limiter: env.CARREL_RATE_LIMIT,
+    limiter: env.RATE_LIMITER,
     db: env.DB,
-    indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY },
+    ...([SITE_ORIGIN, PREVIEW_ORIGIN].includes(env.BETTER_AUTH_URL)
+      ? { indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY } }
+      : {}),
     hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
   });
 }
