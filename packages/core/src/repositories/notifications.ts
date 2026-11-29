@@ -1,6 +1,6 @@
 // Notifications are WRITTEN only by the core event emitter; this is the read + mark-read surface. Push delivery is gated in domain/push.ts.
 import { olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { notifications } from "../schema";
 
@@ -54,11 +54,19 @@ export async function markAllRead(db: Db, userId: string): Promise<void> {
     .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
 }
 
-export async function listCreatedSince(db: Db, sinceMs: number): Promise<Notification[]> {
+/** Notifications created since a cutoff whose push has not been handled yet, oldest first. */
+export async function listUnpushedSince(db: Db, sinceMs: number): Promise<Notification[]> {
   return db
     .select()
     .from(notifications)
-    .where(gt(notifications.createdAt, new Date(sinceMs)))
-    .orderBy(desc(notifications.createdAt))
+    .where(and(isNull(notifications.pushedAt), gt(notifications.createdAt, new Date(sinceMs))))
+    .orderBy(asc(notifications.createdAt))
     .limit(500);
+}
+
+export async function markPushed(db: Db, id: string, nowMs: number): Promise<void> {
+  await db
+    .update(notifications)
+    .set({ pushedAt: new Date(nowMs) })
+    .where(eq(notifications.id, id));
 }

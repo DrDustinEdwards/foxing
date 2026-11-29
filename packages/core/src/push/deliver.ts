@@ -1,5 +1,5 @@
 // Push delivery for one notification: gate on prefs + quiet hours (domain/push), send Expo messages, prune tokens Expo reports
-// DeviceNotRegistered. fetch, clock and KV are injected so the pipeline is integration-testable with a stub fetch. In-app notifications are unaffected.
+// DeviceNotRegistered. fetch and clock are injected so the pipeline is integration-testable with a stub fetch. In-app notifications are unaffected.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "../db";
 import { shouldDeliverPush } from "../domain/push";
@@ -7,15 +7,9 @@ import * as notificationsRepo from "../repositories/notifications";
 import * as pushRepo from "../repositories/push";
 import { buildExpoMessages, deadTokensFromTickets, sendExpoPush } from "./expo";
 
-export type PushKv = {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
-};
-
 export type PushDeps = {
   fetchImpl: typeof fetch;
   nowUtcMs: number;
-  kv?: PushKv;
 };
 
 export type DeliverResult = {
@@ -58,27 +52,22 @@ export async function deliverPush(
 
 export type SweepResult = { scanned: number; delivered: number };
 
-/** Sweeps notifications since a cutoff and delivers each exactly once, deduped via KV (pushed:<id>); keeps core binding-free at the cost of sweep-cadence latency. */
+/** Delivers each notification created since a cutoff once: pushed_at is set after delivery finishes, so one that threw is retried by the next sweep until it ages out. */
 export async function sweepPushDeliveries(
   db: Db,
   deps: PushDeps,
   sinceMs: number,
 ): Promise<SweepResult> {
-  const rows = await notificationsRepo.listCreatedSince(db, sinceMs);
+  const rows = await notificationsRepo.listUnpushedSince(db, sinceMs);
   let delivered = 0;
   for (const n of rows) {
-    const key = `pushed:${n.id}`;
-    if (deps.kv) {
-      const seen = await deps.kv.get(key);
-      if (seen) continue;
-    }
-    // One failing notification must not stop the sweep or leave the cursor behind it.
-    const res = await deliverPush(db, deps, n.id).catch((err) => {
+    try {
+      const res = await deliverPush(db, deps, n.id);
+      await notificationsRepo.markPushed(db, n.id, deps.nowUtcMs);
+      if (res.delivered > 0) delivered++;
+    } catch (err) {
       logEvent("push_delivery_failed", { error: err }, { level: "error" });
-      return { delivered: 0 };
-    });
-    if (deps.kv) await deps.kv.put(key, "1", { expirationTtl: 7 * 24 * 3600 });
-    if (res.delivered > 0) delivered++;
+    }
   }
   return { scanned: rows.length, delivered };
 }
