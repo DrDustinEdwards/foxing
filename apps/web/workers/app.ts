@@ -10,6 +10,7 @@ import { d1SiteApiStore, tombstoned } from "@dustinedwards/site-api/store";
 import { ACCESS_LOGOUT_PATH, adminEmails, withAdminIdle } from "@dustinedwards/site-runtime/access";
 import { ADMIN_LIST_PATH, adminListResponse } from "@dustinedwards/site-runtime/access-drift";
 import type { CronJob } from "@dustinedwards/site-runtime/cron";
+import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 import { pruneNotFound } from "@dustinedwards/site-runtime/not-found";
 import { pruneAuthEvents, pruneExpiredAuth } from "@dustinedwards/site-runtime/sign-in";
 import {
@@ -140,6 +141,8 @@ function cronLists(env: Env): Record<string, CronJob[]> {
 // Must be a named export of the entry module so the runtime can instantiate it for CLUB_ROOM.
 export { ClubRoom } from "./club-room";
 export { RateLimiter } from "@dustinedwards/site-runtime/rate-limit/durable-object";
+export { CronLock } from "@dustinedwards/site-runtime/cron-lock/durable-object";
+export class CronTicker extends tickerFor((env: Env) => cronLists(env)) {}
 
 // Prelum's markdownCopies: public pages answer Accept: text/markdown and at path + .md; only signed-out-readable
 // pages are in llms-full.txt.
