@@ -24,6 +24,8 @@ interface Env extends SiteSecrets {
   // Operator bearer for /api/v1/admin/* (the admin MCP Worker). Unset: every bearer
   // request to the admin API is refused.
   ADMIN_OPERATOR_TOKEN?: string;
+  // A Google Books API key; without it the cover lookup is keyless and Google's shared daily limit stops it.
+  GOOGLE_BOOKS_API_KEY?: string;
 }
 
 // The React Router vite plugin supplies this virtual module at build time.
