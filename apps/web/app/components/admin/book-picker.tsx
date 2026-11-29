@@ -1,4 +1,10 @@
-import { BookCombobox, type SuggestedBook } from "../book-combobox";
+import { lazy, Suspense } from "react";
+import type { SuggestedBook } from "../book-combobox";
+
+// The combobox is about 47 KB gzipped and only an admin without a pick yet needs it, so it loads on demand.
+const BookCombobox = lazy(() =>
+  import("../book-combobox").then((m) => ({ default: m.BookCombobox })),
+);
 
 export function BookPicker({
   label,
@@ -32,5 +38,9 @@ export function BookPicker({
       </div>
     );
   }
-  return <BookCombobox label={label} onPick={onPick} />;
+  return (
+    <Suspense fallback={null}>
+      <BookCombobox label={label} onPick={onPick} />
+    </Suspense>
+  );
 }
