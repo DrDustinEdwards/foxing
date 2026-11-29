@@ -7,6 +7,7 @@ import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { SITE_NAME, absoluteUrl, buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/author";
+import { listText } from "capsomer/behavior/hooks";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -27,7 +28,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
       title: author.name,
       description: `${author.name}: ${author.bookCount} public-domain ${author.bookCount === 1 ? "book" : "books"} on Foxing${
         first ? ` (${first === last ? first : `${first} to ${last}`})` : ""
-      }${author.bookCount === 1 ? ":" : ", including"} ${new Intl.ListFormat("en").format(titles)}.`,
+      }${author.bookCount === 1 ? ":" : ", including"} ${listText(titles)}.`,
       pathname: location.pathname,
       type: "profile",
       pageType: "CollectionPage",

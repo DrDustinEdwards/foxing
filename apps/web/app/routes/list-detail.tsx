@@ -11,6 +11,7 @@ import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/list-detail";
+import { listText } from "capsomer/behavior/hooks";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -31,7 +32,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     description:
       list.description ??
       `A reading list${by ? ` by ${by}` : ""} on Foxing: ${books.length} ${books.length === 1 ? "book" : "books"}${
-        titles.length ? `, including ${new Intl.ListFormat("en").format(titles)}` : ""
+        titles.length ? `, including ${listText(titles)}` : ""
       }.`,
     pathname: location.pathname,
     noindex: !list.isPublic,
