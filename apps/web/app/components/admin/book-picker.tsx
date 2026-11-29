@@ -39,13 +39,7 @@ export function BookPicker({
     );
   }
   return (
-    <Suspense
-      fallback={
-        <div className="cap-field" aria-busy="true">
-          <span className="fx-label">{label}</span>
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <BookCombobox label={label} onPick={onPick} />
     </Suspense>
   );
