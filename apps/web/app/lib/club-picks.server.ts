@@ -51,32 +51,33 @@ export function pickFromTable(html: string, month: number, year: number) {
   return null;
 }
 
+const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(8000) });
 const getJson = <T>(url: string) =>
-  fetch(url, { signal: AbortSignal.timeout(5000) })
+  get(url)
     .then((res) => res.json() as Promise<T>)
     .catch(() => null);
 
-async function coverSource(title: string, author: string) {
+async function coverSource(env: Env, title: string, author: string) {
   const first = encodeURIComponent(author.split(",")[0]);
   const google = await getJson<{
     items?: { volumeInfo?: { imageLinks?: Record<string, string> } }[];
   }>(
-    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${title}`)}+inauthor:${first}&maxResults=1`,
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${title}`)}+inauthor:${first}${env.GOOGLE_BOOKS_API_KEY ? `&key=${env.GOOGLE_BOOKS_API_KEY}` : ""}`,
   );
   const src = google?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
   if (src) return src.replace("zoom=1", "zoom=3").replace("&edge=curl", "");
   const open = await getJson<{ docs?: { cover_i?: number }[] }>(
-    `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${first}&limit=1`,
+    `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${first}`,
   );
-  const id = open?.docs?.[0]?.cover_i;
+  const id = open?.docs?.find((d) => d.cover_i)?.cover_i;
   return id ? `https://covers.openlibrary.org/b/id/${id}-L.jpg` : null;
 }
 
 async function coverUrl(env: Env, title: string, author: string, slug: string) {
   try {
-    const src = await coverSource(title, author);
+    const src = await coverSource(env, title, author);
     if (!src) return null;
-    const image = await fetch(src, { signal: AbortSignal.timeout(8000) });
+    const image = await get(src);
     const bytes = await image.arrayBuffer();
     if (!image.ok || bytes.byteLength < 1024) return null;
     const key = `${slug}.jpg`;
@@ -97,13 +98,13 @@ export async function runClubPicks(env: Env) {
     id: string;
     slug: string;
   }>();
-  const published: string[] = [];
+  let published = 0;
 
   for (const club of clubs.results) {
     const page = BN_CLUBS[club.slug];
     if (!page) continue;
     const res = await fetch(`https://booknotification.com/book-clubs/${page}/`, {
-      headers: { "User-Agent": "Foxing/1.0 (foxing.app; book discovery)" },
+      headers: { "User-Agent": "Foxing/1.0 (foxing.app)" },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`BookNotification ${page}: ${res.status}`);
@@ -117,7 +118,7 @@ export async function runClubPicks(env: Env) {
       .first();
     if (exists) continue;
 
-    const lastName = pick.author.split(",")[0].split(" ").pop() ?? "unknown";
+    const lastName = pick.author.split(",")[0].split(" ").pop() ?? "";
     let bookId = (
       await env.DB.prepare(
         "SELECT id FROM books WHERE lower(title) = lower(?) AND instr(lower(author), ?) > 0 LIMIT 1",
@@ -151,15 +152,15 @@ export async function runClubPicks(env: Env) {
     )
       .bind(crypto.randomUUID(), club.id, bookId, month, year, at, at)
       .run();
-    published.push(club.slug);
+    published++;
   }
-  return { month, year, published, covers: await fillCovers(env) };
+  return { published, covers: await fillCovers(env) };
 }
 
 async function fillCovers(env: Env) {
   const books = await env.DB.prepare(
     `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
-       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 100`,
+       (SELECT book_id FROM external_book_club_picks) LIMIT 100`,
   ).all<{ id: string; title: string; author: string; slug: string }>();
   let filled = 0;
   for (const book of books.results) {
