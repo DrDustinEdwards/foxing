@@ -309,11 +309,7 @@ describe("Carrel site API: the rate limit", () => {
       testEnv({ RATE_LIMITER: memoryLimiter(() => false) }),
     );
     expect(limited.status).toBe(429);
-    const unbound = await call(
-      `${PREFIX}/meta`,
-      withKey(),
-      testEnv({ RATE_LIMITER: undefined }),
-    );
+    const unbound = await call(`${PREFIX}/meta`, withKey(), testEnv({ RATE_LIMITER: undefined }));
     expect(unbound.status).toBe(503);
   });
 });
