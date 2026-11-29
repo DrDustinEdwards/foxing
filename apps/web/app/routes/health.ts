@@ -20,8 +20,7 @@ const CATALOG_DATA_KEY = "health:catalog-data";
 
 // GET /health: site-runtime's siteHealthResponse. FAIL LEVEL IS D1 ALONE (without it no page, sign-in or API answer works);
 // everything else only warns because the catalog still renders. durableObjectCheck, queueCheck and emailCheck send
-// nothing, so none is billed. CARREL_RATE_LIMIT is left out: its binding has no read and a probe would spend Carrel's
-// budget. `sha` is the deployed commit from CI's DEPLOY_SHA (a manual deploy has none).
+// nothing, so none is billed. `sha` is the deployed commit from CI's DEPLOY_SHA (a manual deploy has none).
 export function loader({ context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   return siteHealthResponse(env, {

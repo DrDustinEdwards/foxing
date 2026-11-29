@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.69.0",
-    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.51.1",
+    "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.52.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.184.0",
     "@foxing/types": "*",
     "capsomer": "github:DrDustinEdwards/capsomer#v0.164.12",
