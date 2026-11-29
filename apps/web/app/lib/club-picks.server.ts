@@ -98,13 +98,12 @@ export async function runClubPicks(env: Env) {
     id: string;
     slug: string;
   }>();
-  let published = 0;
 
   for (const club of clubs.results) {
     const page = BN_CLUBS[club.slug];
     if (!page) continue;
     const res = await fetch(`https://booknotification.com/book-clubs/${page}/`, {
-      headers: { "User-Agent": "Foxing/1.0 (foxing.app)" },
+      headers: { "User-Agent": "Foxing/1.0" },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`BookNotification ${page}: ${res.status}`);
@@ -152,9 +151,8 @@ export async function runClubPicks(env: Env) {
     )
       .bind(crypto.randomUUID(), club.id, bookId, month, year, at, at)
       .run();
-    published++;
   }
-  return { published, covers: await fillCovers(env) };
+  return fillCovers(env);
 }
 
 async function fillCovers(env: Env) {
