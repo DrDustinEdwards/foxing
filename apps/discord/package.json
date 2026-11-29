@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "2.5.0",
-    "capsomer": "github:DrDustinEdwards/capsomer#v0.164.12",
+    "capsomer": "github:DrDustinEdwards/capsomer#v0.165.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
