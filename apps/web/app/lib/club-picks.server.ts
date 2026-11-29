@@ -68,9 +68,10 @@ export function pickFromTable(html: string, month: number, year: number) {
   return null;
 }
 
-async function coverUrl(env: Env, title: string, author: string, slug: string) {
+async function coverSource(title: string, author: string) {
+  const first = author.split(",")[0];
   try {
-    const q = encodeURIComponent(`intitle:${title} inauthor:${author.split(",")[0]}`);
+    const q = encodeURIComponent(`intitle:${title} inauthor:${first}`);
     const res = await fetch(
       `https://www.googleapis.com/books/v1/volumes?q=${q}&fields=items(volumeInfo(imageLinks))&maxResults=1`,
       { signal: AbortSignal.timeout(5000) },
@@ -79,15 +80,31 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
       (await res.json()) as { items?: { volumeInfo?: { imageLinks?: Record<string, string> } }[] }
     ).items?.[0]?.volumeInfo?.imageLinks;
     const src = links?.thumbnail ?? links?.smallThumbnail;
-    if (!src) return null;
-    const image = await fetch(
-      src.replace("http://", "https://").replace("zoom=1", "zoom=3").replace("&edge=curl", ""),
-      {
-        signal: AbortSignal.timeout(8000),
-      },
+    if (src) {
+      return src
+        .replace("http://", "https://")
+        .replace("zoom=1", "zoom=3")
+        .replace("&edge=curl", "");
+    }
+  } catch {}
+  try {
+    const res = await fetch(
+      `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&author=${encodeURIComponent(first)}&fields=cover_i&limit=1`,
+      { signal: AbortSignal.timeout(5000) },
     );
+    const id = ((await res.json()) as { docs?: { cover_i?: number }[] }).docs?.[0]?.cover_i;
+    if (id) return `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+  } catch {}
+  return null;
+}
+
+async function coverUrl(env: Env, title: string, author: string, slug: string) {
+  try {
+    const src = await coverSource(title, author);
+    if (!src) return null;
+    const image = await fetch(src, { signal: AbortSignal.timeout(8000) });
     const bytes = await image.arrayBuffer();
-    if (!image.ok || bytes.byteLength < 256) return null;
+    if (!image.ok || bytes.byteLength < 1024) return null;
     const key = `${slug}.jpg`;
     await env.COVERS.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
     return `${COVER_ORIGIN}/${key}`;
@@ -167,7 +184,7 @@ export async function runClubPicks(env: Env, now = new Date()) {
 async function fillCovers(env: Env) {
   const books = await env.DB.prepare(
     `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
-       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 40`,
+       (SELECT book_id FROM external_book_club_picks WHERE auto_source = 'booknotification') LIMIT 100`,
   ).all<{ id: string; title: string; author: string; slug: string }>();
   let filled = 0;
   for (const book of books.results) {
