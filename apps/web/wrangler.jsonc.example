@@ -57,12 +57,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "CLUB_ROOM", "class_name": "ClubRoom" },
-      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "CRON_LOCK", "class_name": "CronLock" },
+      { "name": "CRON_TICKER", "class_name": "CronTicker" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["ClubRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] }
+    { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v3", "new_sqlite_classes": ["CronLock", "CronTicker"] }
   ],
   "ratelimits": [
     // Carrel's site API (/api/carrel/v1), per caller address. Its namespace_id must be used by

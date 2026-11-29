@@ -7,6 +7,7 @@ export function operatorTools(env: Env, jobs: () => CronJob[]): Record<string, O
   return operatorJobTools({
     db: env.DB,
     jobs,
+    lock: env.CRON_LOCK,
     backupStatus: () => backupStatus(env),
     files: ["journal", "journal-revisions", "covers"],
   });
