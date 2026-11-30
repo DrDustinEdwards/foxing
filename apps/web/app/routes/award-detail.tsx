@@ -1,9 +1,7 @@
-import { Breadcrumb } from "capsomer/react/breadcrumb";
-import { routerRenderLink } from "capsomer/react/link";
 import { catalogRepo } from "@foxing/core";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
-import { Container, PageHeader } from "~/components/ui";
+import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { SITE_ORIGIN } from "~/lib/origins";
@@ -44,12 +42,10 @@ export default function AwardDetail({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumb
-          className="fx-breadcrumbs"
-          renderLink={routerRenderLink}
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Awards", href: "/awards" },
+        <Breadcrumbs
+          trail={[
+            { label: "Home", to: "/" },
+            { label: "Awards", to: "/awards" },
             { label: award.name },
           ]}
         />

@@ -1,15 +1,14 @@
-import { Breadcrumb } from "capsomer/react/breadcrumb";
 import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { useMyBook, useShelves } from "@foxing/client";
 import { catalogRepo, views } from "@foxing/core";
-import { ButtonLink, Link, routerRenderLink } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { BookShelvesPicker } from "~/components/book-shelves-picker";
 import { BookStatusControl } from "~/components/book-status-control";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Button, Chip, Container, TagPill } from "~/components/ui";
+import { Breadcrumbs, Button, Chip, Container, TagPill } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { coverAttributes } from "~/lib/images";
 import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
@@ -152,12 +151,10 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="9">
         <div className="cap-stack" data-gap="6">
-          <Breadcrumb
-            className="fx-breadcrumbs"
-            renderLink={routerRenderLink}
-            items={[
-              { label: "Home", href: "/" },
-              { label: "Books", href: "/books" },
+          <Breadcrumbs
+            trail={[
+              { label: "Home", to: "/" },
+              { label: "Books", to: "/books" },
               { label: book.title },
             ]}
           />

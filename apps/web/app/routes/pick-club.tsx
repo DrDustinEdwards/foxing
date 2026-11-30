@@ -1,10 +1,9 @@
-import { Breadcrumb } from "capsomer/react/breadcrumb";
 import { MONTH_ABBR } from "@foxing/client";
 import { catalogRepo } from "@foxing/core";
-import { Link, routerRenderLink } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Container, PageHeader } from "~/components/ui";
+import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/pick-club";
@@ -41,12 +40,10 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumb
-          className="fx-breadcrumbs"
-          renderLink={routerRenderLink}
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Picks", href: "/picks" },
+        <Breadcrumbs
+          trail={[
+            { label: "Home", to: "/" },
+            { label: "Picks", to: "/picks" },
             { label: club.name },
           ]}
         />

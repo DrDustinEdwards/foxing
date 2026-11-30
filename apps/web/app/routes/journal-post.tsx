@@ -1,11 +1,9 @@
-import { Breadcrumb } from "capsomer/react/breadcrumb";
-import { routerRenderLink } from "capsomer/react/link";
 import { goneResponse, renameRedirect } from "@dustinedwards/site-runtime/url";
 import { catalogRepo } from "@foxing/core";
 import { journalPreviewContext } from "~/context";
 import { PageShell } from "~/components/page-shell";
 import { Picture } from "capsomer/react/picture";
-import { Container, TagPill } from "~/components/ui";
+import { Breadcrumbs, Container, TagPill } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
 import { formatDate } from "capsomer/behavior/time";
 import { renderJournalBody } from "~/lib/journal-body.server";
@@ -140,12 +138,10 @@ export default function JournalPost({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumb
-          className="fx-breadcrumbs"
-          renderLink={routerRenderLink}
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Journal", href: "/journal" },
+        <Breadcrumbs
+          trail={[
+            { label: "Home", to: "/" },
+            { label: "Journal", to: "/journal" },
             { label: post.title },
           ]}
         />

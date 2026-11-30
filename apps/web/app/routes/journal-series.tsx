@@ -1,9 +1,7 @@
-import { Breadcrumb } from "capsomer/react/breadcrumb";
-import { routerRenderLink } from "capsomer/react/link";
 import { catalogRepo } from "@foxing/core";
 import { JournalCard } from "~/components/journal-card";
 import { PageShell } from "~/components/page-shell";
-import { Container, PageHeader } from "~/components/ui";
+import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-series";
@@ -41,13 +39,11 @@ export default function JournalSeries({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumb
-          className="fx-breadcrumbs"
-          renderLink={routerRenderLink}
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Journal", href: "/journal" },
-            { label: "All articles", href: "/journal/archive" },
+        <Breadcrumbs
+          trail={[
+            { label: "Home", to: "/" },
+            { label: "Journal", to: "/journal" },
+            { label: "All articles", to: "/journal/archive" },
             { label: series },
           ]}
         />
