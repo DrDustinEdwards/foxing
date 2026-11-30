@@ -1,4 +1,5 @@
 import { createDb, views } from "@foxing/core";
+import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
@@ -15,9 +16,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user, profile } = await requireProfile(env, request);
   const streak = await views.streak(createDb(env.DB), user.id);
-  const joined = profile.createdAt
-    ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(profile.createdAt)
-    : null;
+  const joined = formatDate(profile.createdAt, { style: "monthYear" });
   return {
     profile: {
       username: profile.username,

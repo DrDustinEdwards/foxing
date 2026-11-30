@@ -7,7 +7,7 @@ import { Pager } from "~/components/pager";
 import { Picture } from "capsomer/react/picture";
 import { Container, EmptyState, PageHeader, TagPill } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
-import { formatLongDate } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { journalCovers } from "~/lib/journal-images.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -111,7 +111,7 @@ function LeadPost({ post, cover }: { post: Post; cover?: ImageAttributes }) {
           <div className="cap-stack" data-gap="3">
             {post.featured || post.publishedAt ? (
               <p className="cap-meta">
-                {post.featured ? "Featured" : formatLongDate(post.publishedAt)}
+                {post.featured ? "Featured" : formatDate(post.publishedAt)}
               </p>
             ) : null}
             <h2 className="fx-journal-title">{post.title}</h2>
@@ -151,7 +151,7 @@ function PostCard({ post, cover }: { post: Post; cover?: ImageAttributes }) {
 }
 
 function PostMeta({ post }: { post: Post }) {
-  const date = formatLongDate(post.publishedAt);
+  const date = formatDate(post.publishedAt);
   return (
     <div className="fx-journal-row-2">
       {date ? <span>{date}</span> : null}

@@ -1,3 +1,5 @@
+import { Breadcrumb } from "capsomer/react/breadcrumb";
+import { routerRenderLink } from "capsomer/react/link";
 import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
 import { redirect } from "react-router";
@@ -5,7 +7,7 @@ import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { JournalCard } from "~/components/journal-card";
 import { PageShell } from "~/components/page-shell";
 import { Pager } from "~/components/pager";
-import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui";
+import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, journalTagPath, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-tag";
@@ -48,11 +50,13 @@ export default function JournalTag({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumbs
-          trail={[
-            { label: "Home", to: "/" },
-            { label: "Journal", to: "/journal" },
-            { label: "All articles", to: "/journal/archive" },
+        <Breadcrumb
+          className="fx-breadcrumbs"
+          renderLink={routerRenderLink}
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Journal", href: "/journal" },
+            { label: "All articles", href: "/journal/archive" },
             { label: label },
           ]}
         />

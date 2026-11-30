@@ -3,6 +3,7 @@ import { Pressable, Switch, Text, TextInput, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import { CaretRight } from "phosphor-react-native";
 import { SectionLabel } from "@/components/ui/section-label";
+import { Pill } from "@/components/ui/pill";
 
 export function MetaHeader({ children }: { children: React.ReactNode }) {
   const colors = useColors();
@@ -101,25 +102,13 @@ export function SegmentedRow<T extends string>({
         {options.map((o) => {
           const active = o.value === value;
           return (
-            <Pressable
+            <Pill
               key={String(o.value)}
+              label={o.label}
+              active={active}
               onPress={() => onChange(o.value)}
-              className="px-3 py-1 rounded-full border"
-              style={{
-                backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                borderColor: active ? colors.borderBrand : colors.borderSubtle,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 12,
-                  color: active ? colors.brandText : colors.textSecondary,
-                }}
-              >
-                {o.label}
-              </Text>
-            </Pressable>
+              compact
+            />
           );
         })}
       </View>

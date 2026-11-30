@@ -229,63 +229,62 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
 
           <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
             <View className="flex-row" style={{ gap: 4 }}>
-              {SPEED_OPTIONS.map((s) => {
-                const active = s === speed;
-                return (
-                  <Pressable
-                    key={s}
-                    onPress={() => setSpeed(s)}
-                    className="px-2 py-1 rounded-full"
-                    style={{
-                      backgroundColor: active ? colors.bgSelected : "transparent",
-                      borderWidth: 1,
-                      borderColor: active ? colors.borderBrand : colors.borderSubtle,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: Fonts.mono,
-                        fontSize: 10,
-                        color: active ? colors.brandText : colors.textSecondary,
-                      }}
-                    >
-                      {s}x
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {SPEED_OPTIONS.map((s) => (
+                <OptionChip
+                  key={s}
+                  label={`${s}x`}
+                  active={s === speed}
+                  onPress={() => setSpeed(s)}
+                />
+              ))}
             </View>
             <View className="flex-row items-center" style={{ gap: 4 }}>
               <Moon color={colors.textTertiary} size={12} />
-              {SLEEP_TIMERS.map((m) => {
-                const active = sleepMinutes === m;
-                return (
-                  <Pressable
-                    key={m}
-                    onPress={() => (active ? cancelSleepTimer() : startSleepTimer(m))}
-                    className="px-2 py-1 rounded-full"
-                    style={{
-                      backgroundColor: active ? colors.bgSelected : "transparent",
-                      borderWidth: 1,
-                      borderColor: active ? colors.borderBrand : colors.borderSubtle,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: Fonts.mono,
-                        fontSize: 10,
-                        color: active ? colors.brandText : colors.textSecondary,
-                      }}
-                    >
-                      {m}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {SLEEP_TIMERS.map((m) => (
+                <OptionChip
+                  key={m}
+                  label={String(m)}
+                  active={sleepMinutes === m}
+                  onPress={() => (sleepMinutes === m ? cancelSleepTimer() : startSleepTimer(m))}
+                />
+              ))}
             </View>
           </View>
         </>
       </View>
     </SafeAreaView>
+  );
+}
+
+function OptionChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      className="px-2 py-1 rounded-full"
+      style={{
+        backgroundColor: active ? colors.bgSelected : "transparent",
+        borderWidth: 1,
+        borderColor: active ? colors.borderBrand : colors.borderSubtle,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: Fonts.mono,
+          fontSize: 10,
+          color: active ? colors.brandText : colors.textSecondary,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

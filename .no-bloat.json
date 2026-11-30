@@ -4,14 +4,14 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "b99b770",
+    "measured_at": "dcc1031",
     "knip": {
       "files": 2
     },
     "jscpd": {
-      "clones": 66,
-      "lines": 625,
-      "percentage": 0.78,
+      "clones": 63,
+      "lines": 576,
+      "percentage": 0.72,
       "unread": 0
     },
     "shared copies": {
@@ -25,8 +25,8 @@
       "cases": 338
     },
     "comments": {
-      "lines": 2148,
-      "code": 73322,
+      "lines": 2146,
+      "code": 73182,
       "percentage": 2.85
     }
   }

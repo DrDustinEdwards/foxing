@@ -5,75 +5,14 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { Bell, Newspaper, UserPlus } from "phosphor-react-native";
 import { Fonts } from "@/constants/fonts";
 import { TrendingBookCard } from "@/components/feed/trending-book-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SectionLabel } from "@/components/ui/section-label";
-
-export function FeedEmptyState({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body?: string;
-}) {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 32,
-        paddingTop: 80,
-        paddingBottom: 64,
-      }}
-    >
-      <View
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: 32,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.brandSubtle,
-          marginBottom: 16,
-        }}
-      >
-        {icon}
-      </View>
-      <Text
-        style={{
-          fontFamily: Fonts.display,
-          fontSize: 18,
-          color: colors.textPrimary,
-          textAlign: "center",
-          marginBottom: 6,
-        }}
-      >
-        {title}
-      </Text>
-      {body ? (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 14,
-            color: colors.textTertiary,
-            textAlign: "center",
-            lineHeight: 20,
-          }}
-        >
-          {body}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
 
 export function FeedListEmpty({ error }: { error: string | null }) {
   const colors = useColors();
   if (error) {
     return (
-      <FeedEmptyState
+      <EmptyState
         icon={<Newspaper color={colors.error} size={32} weight="regular" />}
         title="Couldn't load feed"
         body={error}
@@ -81,7 +20,7 @@ export function FeedListEmpty({ error }: { error: string | null }) {
     );
   }
   return (
-    <FeedEmptyState
+    <EmptyState
       icon={<Newspaper color={colors.brandSubtleText} size={32} weight="regular" />}
       title="Your feed is quiet"
     />

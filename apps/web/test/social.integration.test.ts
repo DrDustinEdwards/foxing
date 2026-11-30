@@ -2,24 +2,9 @@ import { env } from "cloudflare:test";
 import { createDb, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, seedBook } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
-
-async function seedBook(id: string) {
-  const db = createDb(env.DB);
-  await db.insert(schema.books).values({
-    id,
-    title: `Book ${id}`,
-    author: "Some Author",
-    slug: `book-${id}`,
-    source: "gutenberg",
-    sourceType: "catalog",
-    language: "en",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-}
 
 const db = () => createDb(env.DB);
 

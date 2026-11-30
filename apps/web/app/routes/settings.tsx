@@ -10,6 +10,7 @@ import {
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
 import { billing, createDb, views } from "@foxing/core";
+import { formatDate, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
 import { PageShell } from "~/components/page-shell";
@@ -70,9 +71,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tier: isPlus ? ("plus" as const) : ("free" as const),
     canUpgrade: !isPlus && billing.stripeSettings(env) !== null,
     subscriptionStatus: profile.subscriptionStatus,
-    periodEndLabel: profile.subscriptionPeriodEnd
-      ? dateLabel.format(profile.subscriptionPeriodEnd)
-      : null,
+    periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     people,
     notifications: {
@@ -88,8 +87,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         credentialId: passkeys.find((raw) => raw.id === p.id)?.credentialID ?? "",
         name: p.name,
         provider: p.provider,
-        created: p.createdAt ? dateLabel.format(p.createdAt) : null,
-        lastUsed: p.lastUsedAt ? dateLabel.format(p.lastUsedAt) : null,
+        created: formatDate(p.createdAt),
+        lastUsed: formatDate(p.lastUsedAt),
       })),
       providers: [
         ...(methods.google
@@ -102,7 +101,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     },
     activity: history.map((h) => ({
       what: securityHistoryWords(h),
-      when: `${dateTimeLabel.format(h.at)} UTC`,
+      when: formatDate(h.at, { style: "medium", time: true, zoneName: true }) ?? UNREADABLE,
       device: h.device,
       location: h.location,
     })),
@@ -112,8 +111,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
           device: row.device ?? "Unknown device",
           location: row.location,
           current: row.current,
-          signedIn: dateLabel.format(row.signedInAt),
-          lastActive: dateLabel.format(row.lastActiveAt),
+          signedIn: formatDate(row.signedInAt) ?? UNREADABLE,
+          lastActive: formatDate(row.lastActiveAt) ?? UNREADABLE,
         }))
       : null,
   };
@@ -137,13 +136,6 @@ export async function action({ context, request }: Route.ActionArgs) {
     throw redirect(signInHref("/settings"));
   }
 }
-
-const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
-const dateTimeLabel = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 export function meta() {
   return noindexPageMeta("Settings | Foxing");

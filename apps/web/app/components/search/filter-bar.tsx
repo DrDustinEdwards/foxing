@@ -1,5 +1,5 @@
 import { FilterBar as CapFilterBar } from "capsomer/react/filter-bar";
-import { Link } from "capsomer/react/link";
+import { routerRenderLink } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Form } from "react-router";
 import { ERA_BUCKETS, LENGTH_BUCKETS } from "@foxing/core/catalog-buckets";
@@ -52,11 +52,7 @@ export function FilterBar({
       action="/search"
       live
       clearHref={filtered ? (q ? `/search?q=${encodeURIComponent(q)}` : "/search") : null}
-      renderLink={({ href, className, children }) => (
-        <Link to={href} className={className}>
-          {children}
-        </Link>
-      )}
+      renderLink={routerRenderLink}
     >
       <input type="hidden" name="q" value={q} />
       <Facet

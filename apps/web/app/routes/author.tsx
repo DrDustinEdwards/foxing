@@ -1,8 +1,10 @@
+import { Breadcrumb } from "capsomer/react/breadcrumb";
+import { routerRenderLink } from "capsomer/react/link";
 import { thing } from "@drdustinedwards/site-helpers/schema";
 import { views } from "@foxing/core";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
-import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
+import { Container, PageHeader } from "~/components/ui";
 import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { SITE_NAME, absoluteUrl, buildMeta } from "~/lib/seo";
@@ -59,10 +61,12 @@ export default function Author({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <Breadcrumbs
-          trail={[
-            { label: "Home", to: "/" },
-            { label: "Books", to: "/books" },
+        <Breadcrumb
+          className="fx-breadcrumbs"
+          renderLink={routerRenderLink}
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Books", href: "/books" },
             { label: author.name },
           ]}
         />

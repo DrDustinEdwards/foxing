@@ -18,6 +18,7 @@ import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
 import { CreateClubSheet } from "@/components/clubs/create-club-sheet";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Tab = "mine" | "discover";
 
@@ -187,39 +188,10 @@ function ClubCard({ club, onPress }: { club: W.ClubCard; onPress: () => void }) 
 function ClubsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
   const colors = useColors();
   return (
-    <View
-      style={{
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 32,
-        paddingTop: 80,
-        paddingBottom: 64,
-      }}
+    <EmptyState
+      icon={<UsersThree color={colors.brandSubtleText} size={32} weight="regular" />}
+      title={tab === "mine" ? "No clubs yet" : "Nothing to discover"}
     >
-      <View
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: 32,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.brandSubtle,
-          marginBottom: 16,
-        }}
-      >
-        <UsersThree color={colors.brandSubtleText} size={32} weight="regular" />
-      </View>
-      <Text
-        style={{
-          fontFamily: Fonts.display,
-          fontSize: 18,
-          color: colors.textPrimary,
-          textAlign: "center",
-          marginBottom: 16,
-        }}
-      >
-        {tab === "mine" ? "No clubs yet" : "Nothing to discover"}
-      </Text>
       {tab === "mine" ? (
         <Pressable
           onPress={onCreate}
@@ -232,6 +204,6 @@ function ClubsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
           </Text>
         </Pressable>
       ) : null}
-    </View>
+    </EmptyState>
   );
 }

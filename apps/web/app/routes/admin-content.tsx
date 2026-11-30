@@ -2,7 +2,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { adminRepo, createDb } from "@foxing/core";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import { mediumDateTime } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
@@ -162,7 +162,7 @@ function AnnouncementRow({
       }
       meta={
         <>
-          {row.placement} · {mediumDateTime.format(row.createdAt)}
+          {row.placement} · {formatDate(row.createdAt, { style: "medium", time: true })}
         </>
       }
       metaSize="tiny"

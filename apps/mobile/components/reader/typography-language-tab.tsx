@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 import { Section } from "./typography-controls";
 import { Fonts } from "@/constants/fonts";
+import { Pill } from "@/components/ui/pill";
 
 const LANGUAGES = [
   "English",
@@ -55,25 +56,12 @@ export function LanguageTab({
             {LANGUAGES.map((lng) => {
               const active = lng === prefs.targetLanguage;
               return (
-                <Pressable
+                <Pill
                   key={lng}
+                  label={lng}
+                  active={active}
                   onPress={() => set("targetLanguage", lng)}
-                  className="px-3 py-2 rounded-full border"
-                  style={{
-                    backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                    borderColor: active ? colors.borderBrand : colors.borderSubtle,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: Fonts.uiMedium,
-                      fontSize: 12,
-                      color: active ? colors.brandText : colors.textSecondary,
-                    }}
-                  >
-                    {lng}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </View>

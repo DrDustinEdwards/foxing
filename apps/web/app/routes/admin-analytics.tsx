@@ -1,5 +1,5 @@
 import { Table } from "capsomer/react/table";
-import { mediumDateTime } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { adminLoaderBase, adminOverview } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-analytics";
@@ -60,7 +60,7 @@ export default function AdminAnalytics({ loaderData }: Route.ComponentProps) {
                 <tr key={a.id}>
                   <td>{a.action}</td>
                   <td>{a.actor ?? "System"}</td>
-                  <td>{mediumDateTime.format(a.performedAt)}</td>
+                  <td>{formatDate(a.performedAt, { style: "medium", time: true })}</td>
                 </tr>
               ))}
             </tbody>

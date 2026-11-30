@@ -2,26 +2,12 @@ import { env } from "cloudflare:test";
 import { createDb, libraryRepo, schema, views } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadLibraryData } from "../app/lib/library.server";
-import { seedAuthUser } from "./test-api";
+import { seedAuthUser, seedBook } from "./test-api";
 
 // Regression: the /library loader used to self-fetch its own /api/v1 and swallow the
 // failure (`if (!res.ok) return {}`), so a reader with tracked books saw an EMPTY
 // library and the dogfood would have lied. The loader now reads core in-process;
 // this proves tracked books actually come back.
-
-async function seedBook(id: string, slug: string) {
-  await createDb(env.DB).insert(schema.books).values({
-    id,
-    title: "Middlemarch",
-    author: "George Eliot",
-    slug,
-    source: "test",
-    sourceType: "catalog",
-    language: "en",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-}
 
 describe("library loader data", () => {
   beforeEach(async () => {
@@ -37,7 +23,7 @@ describe("library loader data", () => {
 
   it("returns a reader's tracked books (never silently empty)", async () => {
     await seedAuthUser("u_lib");
-    await seedBook("bk_lib", "the-tracked-book");
+    await seedBook("bk_lib", { slug: "the-tracked-book", title: "Middlemarch" });
     await createDb(env.DB).insert(schema.userBooks).values({
       id: "ub_1",
       userId: "u_lib",
@@ -69,7 +55,7 @@ describe("library loader data", () => {
 
   it("shelf detail returns the shelf and its books for the owner", async () => {
     await seedAuthUser("u_shelf");
-    await seedBook("bk_s1", "shelf-book-one");
+    await seedBook("bk_s1", { slug: "shelf-book-one" });
     const db = createDb(env.DB);
     const shelf = await libraryRepo.createShelf(db, "u_shelf", { name: "Winter reads" });
     await libraryRepo.addBookToShelf(db, "u_shelf", shelf.id, "bk_s1");

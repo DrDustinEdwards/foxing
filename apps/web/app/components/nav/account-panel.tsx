@@ -11,7 +11,8 @@ import {
 } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
-import { Avatar, avatarInitials } from "../ui";
+import { initials } from "capsomer/behavior/avatar";
+import { Avatar } from "../ui";
 
 const OWN = {
   findnext:
@@ -132,7 +133,7 @@ export function headerAccount(
 ): HeaderAccount {
   return {
     name: user.displayName,
-    initials: avatarInitials(user.displayName),
+    initials: initials(user.displayName),
     avatar: user.avatarUrl ?? undefined,
     detail: `@${user.username}`,
     onSignOut,

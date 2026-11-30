@@ -308,7 +308,7 @@ export function ScheduleSection({
                   {s.chapterName}
                 </span>
                 <span className="fx-club-schedule-caps">
-                  {unlocked ? "Unlocked" : new Date(s.unlockDate).toLocaleDateString()}
+                  {unlocked ? "Unlocked" : <Time at={s.unlockDate} format="date" />}
                 </span>
               </li>
             );

@@ -83,6 +83,22 @@ export async function seedUser(
     });
 }
 
+/** A readable catalog book: `book-<id>`, or the fields a test sets. */
+export async function seedBook(id: string, values: Partial<typeof schema.books.$inferInsert> = {}) {
+  await createDb(env.DB)
+    .insert(schema.books)
+    .values({
+      id,
+      title: `Book ${id}`,
+      author: "Author",
+      slug: `book-${id}`,
+      source: "gutenberg",
+      sourceType: "catalog",
+      language: "en",
+      ...values,
+    });
+}
+
 /** The cookies a response set, as the Cookie header the next request sends back. */
 export const cookiesFrom = (res: Response) =>
   res.headers

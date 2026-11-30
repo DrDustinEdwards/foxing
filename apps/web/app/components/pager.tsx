@@ -1,4 +1,4 @@
-import { Link } from "capsomer/react/link";
+import { routerRenderLink } from "capsomer/react/link";
 import { Pagination } from "capsomer/react/pagination";
 
 export function Pager({
@@ -16,7 +16,6 @@ export function Pager({
   nextLabel?: string;
   label?: string;
 }) {
-  if (pageCount <= 1) return null;
   return (
     <Pagination
       form="steps"
@@ -26,7 +25,7 @@ export function Pager({
       prevLabel={prevLabel}
       nextLabel={nextLabel}
       label={label}
-      renderLink={({ href, ...p }) => <Link to={href} {...p} />}
+      renderLink={routerRenderLink}
     />
   );
 }
