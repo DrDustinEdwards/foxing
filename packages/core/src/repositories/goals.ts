@@ -1,7 +1,7 @@
 // Reading goals, their periods, streaks and reading sessions, all user-scoped.
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { readingGoals, readingSessions, readingStreaks, userBooks } from "../schema";
+import { readingGoals, readingSessions, readingStreaks, readThroughs } from "../schema";
 import type { CreateGoalInput, UpdateGoalInput } from "../validators/library";
 
 export type ReadingGoal = typeof readingGoals.$inferSelect;
@@ -124,24 +124,31 @@ function utcPeriodRange(
     end.setUTCDate(start.getUTCDate() + 7);
     return { start, end };
   }
-  return { start: new Date(Date.UTC(year, 0, 1)), end: new Date(Date.UTC(year + 1, 0, 1)) };
+  return {
+    start: new Date(Date.UTC(year, 0, 1)),
+    end: new Date(Date.UTC(year + 1, 0, 1)),
+  };
 }
 
 export async function countFinishedInPeriod(
   db: Db,
   userId: string,
-  goal: { periodType: string; year: number; month?: number | null; week?: number | null },
+  goal: {
+    periodType: string;
+    year: number;
+    month?: number | null;
+    week?: number | null;
+  },
   timezone: string | null = null,
 ): Promise<number> {
   const { start, end } = periodRange(goal.periodType, goal.year, goal.month, goal.week, timezone);
   const rows = await db
     .select({ n: sql<number>`count(*)` })
-    .from(userBooks)
+    .from(readThroughs)
     .where(
       and(
-        eq(userBooks.userId, userId),
-        eq(userBooks.status, "finished"),
-        sql`${userBooks.finishedAt} >= ${start.getTime()} AND ${userBooks.finishedAt} < ${end.getTime()}`,
+        eq(readThroughs.userId, userId),
+        sql`${readThroughs.finishedAt} >= ${start.getTime()} AND ${readThroughs.finishedAt} < ${end.getTime()}`,
       ),
     );
   return Number(rows[0]?.n ?? 0);

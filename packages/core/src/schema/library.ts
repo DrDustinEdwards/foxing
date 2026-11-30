@@ -1,5 +1,7 @@
 // profiles.id == better-auth user id. Ratings/reviews live ONLY in diary_entries; user_books is shelf state only. FKs cascade from the user root for GDPR deletion.
+import { sql } from "drizzle-orm";
 import {
+  check,
   integer,
   primaryKey,
   real,
@@ -78,6 +80,27 @@ export const userBooks = sqliteTable(
   ],
 );
 
+// One row per time a reader goes through a book, so a re-read keeps the first finish date. user_books holds the shelf state.
+export const readThroughs = sqliteTable(
+  "read_throughs",
+  {
+    id: idPk(),
+    userId: cascadeFk("user_id", () => user.id),
+    bookId: cascadeFk("book_id", () => books.id),
+    startedAt: ts("started_at").notNull(),
+    finishedAt: ts("finished_at"),
+    progressPct: real("progress_pct").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("read_throughs_user_book_idx").on(t.userId, t.bookId, t.startedAt),
+    check(
+      "read_throughs_finish_after_start",
+      sql`${t.finishedAt} IS NULL OR ${t.finishedAt} >= ${t.startedAt}`,
+    ),
+  ],
+);
+
 export const diaryEntries = sqliteTable(
   "diary_entries",
   {
@@ -148,7 +171,9 @@ export const vocabulary = sqliteTable(
   {
     id: idPk(),
     userId: cascadeFk("user_id", () => user.id),
-    bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
+    bookId: text("book_id").references(() => books.id, {
+      onDelete: "set null",
+    }),
     word: text("word").notNull(),
     definition: text("definition").notNull(),
     contextSentence: text("context_sentence"),
