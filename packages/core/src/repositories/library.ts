@@ -2,7 +2,14 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
-import { books, customShelfBooks, customShelves, userBooks, vocabulary } from "../schema";
+import {
+  books,
+  customShelfBooks,
+  customShelves,
+  readThroughs,
+  userBooks,
+  vocabulary,
+} from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
 
@@ -40,6 +47,43 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
+/** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none. */
+export async function recordReadThrough(
+  db: Db,
+  userId: string,
+  bookId: string,
+  status: "reading" | "finished",
+  now: Date,
+  progressPct?: number,
+): Promise<void> {
+  const [last] = await db
+    .select()
+    .from(readThroughs)
+    .where(and(eq(readThroughs.userId, userId), eq(readThroughs.bookId, bookId)))
+    .orderBy(desc(readThroughs.startedAt));
+  const open = last?.finishedAt ? null : last;
+  const done = status === "finished";
+  const pct = done ? 100 : progressPct;
+
+  if (open) {
+    const finishedAt = done ? (now < open.startedAt ? open.startedAt : now) : undefined;
+    if (pct !== undefined) {
+      await db
+        .update(readThroughs)
+        .set({ progressPct: pct, finishedAt })
+        .where(eq(readThroughs.id, open.id));
+    }
+  } else if (!done || !last) {
+    await db.insert(readThroughs).values({
+      userId,
+      bookId,
+      startedAt: now,
+      finishedAt: done ? now : null,
+      progressPct: pct,
+    });
+  }
+}
+
 /** First write starts the book ('reading'); later writes update progress and never downgrade status. */
 export async function upsertProgress(
   db: Db,
@@ -61,6 +105,7 @@ export async function upsertProgress(
         startedAt: now,
       })
       .returning();
+    await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
     return row;
   }
 
@@ -74,6 +119,9 @@ export async function upsertProgress(
     })
     .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, input.bookId)))
     .returning();
+  if (row.status === "reading") {
+    await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
+  }
   return row;
 }
 
@@ -111,6 +159,7 @@ export async function upsertStatus(
         ...statusTimestamp(status, now),
       })
       .returning();
+    if (startsReading) await recordReadThrough(db, userId, bookId, status, now);
     return { row, wasFinished: false };
   }
 
@@ -124,6 +173,7 @@ export async function upsertStatus(
     })
     .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)))
     .returning();
+  if (startsReading) await recordReadThrough(db, userId, bookId, status, now);
   return { row, wasFinished: existing.status === "finished" };
 }
 
@@ -208,7 +258,11 @@ export async function listPublicShelves(db: Db, userId: string): Promise<PublicS
     .leftJoin(customShelfBooks, eq(customShelfBooks.shelfId, customShelves.id))
     .where(and(eq(customShelves.userId, userId), eq(customShelves.isPublic, true)))
     .groupBy(customShelves.id);
-  return rows.map((r) => ({ id: r.id, name: r.name, bookCount: Number(r.bookCount) }));
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    bookCount: Number(r.bookCount),
+  }));
 }
 
 export async function listCurrentlyReading(
@@ -271,14 +325,13 @@ export async function listFinishedInRangeForStats(
   endMs: number,
 ): Promise<FinishedStatBook[]> {
   return db
-    .select({ finishedAt: userBooks.finishedAt, subjects: books.subjects })
-    .from(userBooks)
-    .innerJoin(books, eq(books.id, userBooks.bookId))
+    .select({ finishedAt: readThroughs.finishedAt, subjects: books.subjects })
+    .from(readThroughs)
+    .innerJoin(books, eq(books.id, readThroughs.bookId))
     .where(
       and(
-        eq(userBooks.userId, userId),
-        eq(userBooks.status, "finished"),
-        sql`${userBooks.finishedAt} >= ${startMs} AND ${userBooks.finishedAt} < ${endMs}`,
+        eq(readThroughs.userId, userId),
+        sql`${readThroughs.finishedAt} >= ${startMs} AND ${readThroughs.finishedAt} < ${endMs}`,
       ),
     );
 }

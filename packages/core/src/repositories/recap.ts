@@ -2,7 +2,7 @@
 // the domain assembles the payload.
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "../db";
-import { books, userBooks } from "../schema";
+import { books, readThroughs } from "../schema";
 import { periodRange } from "./goals";
 
 export type FinishedBook = {
@@ -26,23 +26,22 @@ export async function listFinishedInYear(
   const { start, end } = periodRange("year", year, null, null, timezone);
   return db
     .select({
-      bookId: userBooks.bookId,
+      bookId: readThroughs.bookId,
       title: books.title,
       author: books.author,
       slug: books.slug,
       coverUrl: books.coverUrl,
       wordCount: books.wordCount,
-      finishedAt: userBooks.finishedAt,
+      finishedAt: readThroughs.finishedAt,
     })
-    .from(userBooks)
-    .innerJoin(books, eq(userBooks.bookId, books.id))
+    .from(readThroughs)
+    .innerJoin(books, eq(readThroughs.bookId, books.id))
     .where(
       and(
-        eq(userBooks.userId, userId),
-        eq(userBooks.status, "finished"),
-        gte(userBooks.finishedAt, start),
-        lt(userBooks.finishedAt, end),
+        eq(readThroughs.userId, userId),
+        gte(readThroughs.finishedAt, start),
+        lt(readThroughs.finishedAt, end),
       ),
     )
-    .orderBy(asc(userBooks.finishedAt));
+    .orderBy(asc(readThroughs.finishedAt));
 }

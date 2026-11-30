@@ -78,6 +78,21 @@ export const userBooks = sqliteTable(
   ],
 );
 
+// One row per time a reader goes through a book, so a re-read keeps the first finish date. user_books holds the shelf state.
+// The migration also adds CHECK (finished_at IS NULL OR finished_at >= started_at).
+export const readThroughs = sqliteTable(
+  "read_throughs",
+  {
+    id: idPk(),
+    userId: cascadeFk("user_id", () => user.id),
+    bookId: cascadeFk("book_id", () => books.id),
+    startedAt: ts("started_at").notNull(),
+    finishedAt: ts("finished_at"),
+    progressPct: real("progress_pct").notNull().default(0),
+  },
+  (t) => [index("read_throughs_ub_idx").on(t.userId, t.bookId)],
+);
+
 export const diaryEntries = sqliteTable(
   "diary_entries",
   {
@@ -148,7 +163,9 @@ export const vocabulary = sqliteTable(
   {
     id: idPk(),
     userId: cascadeFk("user_id", () => user.id),
-    bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
+    bookId: text("book_id").references(() => books.id, {
+      onDelete: "set null",
+    }),
     word: text("word").notNull(),
     definition: text("definition").notNull(),
     contextSentence: text("context_sentence"),

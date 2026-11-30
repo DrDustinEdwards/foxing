@@ -5,6 +5,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { normalizeText } from "../domain/text";
 import { recomputeBookRating } from "./diary";
+import { recordReadThrough, removeFromLibrary } from "./library";
 import { annotations, diaryEntries, readingSessions, userBooks, vocabulary } from "../schema";
 import type { SyncOp } from "../validators/sync";
 
@@ -136,14 +137,18 @@ const userBookAdapter: SyncAdapter = {
         status: (p.status as string) ?? "want",
         ...values,
       })
-      .onConflictDoUpdate({ target: [userBooks.userId, userBooks.bookId], set: values });
+      .onConflictDoUpdate({
+        target: [userBooks.userId, userBooks.bookId],
+        set: values,
+      });
+    if (p.status === "reading" || p.status === "finished") {
+      await recordReadThrough(db, userId, bookId, p.status, new Date(op.clientTs));
+    }
   },
   async remove(db, userId, op) {
     const bookId = (op.payload as { bookId?: string })?.bookId;
     if (!bookId) return;
-    await db
-      .delete(userBooks)
-      .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)));
+    await removeFromLibrary(db, userId, bookId);
   },
   async listChanged(db, userId, sinceMs) {
     return db

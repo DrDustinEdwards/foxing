@@ -25,6 +25,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       schema.diaryEntries,
       schema.vocabulary,
       schema.readingSessions,
+      schema.readThroughs,
       schema.userBooks,
       schema.books,
       schema.profiles,
@@ -133,6 +134,28 @@ describe("sync API (web -> api -> core -> D1)", () => {
       .from(schema.userBooks)
       .where(and(eq(schema.userBooks.userId, "alice"), eq(schema.userBooks.bookId, "b1")));
     expect(row.progressPct).toBe(80);
+
+    // A re-read is its own read-through and keeps the first finish.
+    for (const [clientTs, status] of [
+      [6000, "finished"],
+      [7000, "reading"],
+      [8000, "finished"],
+    ] as const) {
+      await push("alice", [
+        {
+          id: `ub-op-${clientTs}`,
+          resource: "user_book",
+          verb: "update",
+          clientTs,
+          payload: { bookId: "b1", status },
+        },
+      ]);
+    }
+    const throughs = await db()
+      .select()
+      .from(schema.readThroughs)
+      .orderBy(schema.readThroughs.startedAt);
+    expect(throughs.map((t) => t.finishedAt?.getTime())).toEqual([6000, 8000]);
   });
 
   it("delete is idempotent (deleting a missing row succeeds)", async () => {
