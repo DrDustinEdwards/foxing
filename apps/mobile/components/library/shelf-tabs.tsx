@@ -4,6 +4,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
 import { STATUS_SHELVES, type ShelfKey } from "@/components/library/library-types";
+import { Pill } from "@/components/ui/pill";
 
 export function ShelfTabs({
   activeShelf,
@@ -29,51 +30,24 @@ export function ShelfTabs({
       {STATUS_SHELVES.map((s) => {
         const active = activeShelf.kind === "status" && activeShelf.status === s.status;
         return (
-          <Pressable
+          <Pill
             key={s.status}
+            label={s.label}
+            active={active}
             onPress={() => onSelectShelf({ kind: "status", status: s.status, label: s.label })}
-            className="px-3 py-2 rounded-full border"
-            style={{
-              backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-              borderColor: active ? colors.borderBrand : colors.borderSubtle,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize: 12,
-                color: active ? colors.brandText : colors.textSecondary,
-              }}
-            >
-              {s.label}
-            </Text>
-          </Pressable>
+          />
         );
       })}
       {shelves.map((s) => {
         const active = activeShelf.kind === "custom" && activeShelf.shelfId === s.id;
         return (
-          <Pressable
+          <Pill
             key={s.id}
+            label={s.name}
+            active={active}
             onPress={() => onSelectShelf({ kind: "custom", shelfId: s.id, label: s.name })}
             onLongPress={() => onLongPressShelf(s)}
-            delayLongPress={350}
-            className="px-3 py-2 rounded-full border"
-            style={{
-              backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-              borderColor: active ? colors.borderBrand : colors.borderSubtle,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize: 12,
-                color: active ? colors.brandText : colors.textSecondary,
-              }}
-            >
-              {s.name}
-            </Text>
-          </Pressable>
+          />
         );
       })}
       <Pressable

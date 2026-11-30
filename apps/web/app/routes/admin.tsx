@@ -1,5 +1,5 @@
 import { Link } from "capsomer/react/link";
-import { mediumDateTime } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { adminLoaderBase, adminOverview } from "~/lib/admin.server";
 import type { Route } from "./+types/admin";
@@ -53,7 +53,8 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                     @{u.username}
                   </Link>
                   <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
-                    {u.tier === "plus" ? "Plus" : "Free"} · {mediumDateTime.format(u.createdAt)}
+                    {u.tier === "plus" ? "Plus" : "Free"} ·{" "}
+                    {formatDate(u.createdAt, { style: "medium", time: true })}
                   </span>
                 </li>
               ))}
@@ -72,7 +73,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 <li key={a.id} className="py-2 cap-spread" data-gap="4" data-align="center">
                   <span className="fx-admin-label">{a.action}</span>
                   <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
-                    {mediumDateTime.format(a.performedAt)}
+                    {formatDate(a.performedAt, { style: "medium", time: true })}
                   </span>
                 </li>
               ))}

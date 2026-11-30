@@ -7,12 +7,12 @@ import { useColors } from "@/constants/colors";
 import { authClient } from "@/lib/api";
 import { FeedRow } from "@/components/feed/feed-row";
 import {
-  FeedEmptyState,
   FeedHeader,
   FeedListEmpty,
   FeedListFooter,
   PopularSection,
 } from "@/components/feed/feed-sections";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export default function FeedScreen() {
   const colors = useColors();
@@ -30,7 +30,7 @@ export default function FeedScreen() {
     return (
       <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
         <FeedHeader unread={0} onBell={openBell} />
-        <FeedEmptyState
+        <EmptyState
           icon={<Newspaper color={colors.brandSubtleText} size={32} weight="regular" />}
           title="Sign in to see your feed"
         />

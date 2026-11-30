@@ -26,6 +26,7 @@ import {
 import { SectionLabel } from "@/components/ui/section-label";
 import { BackHeader } from "@/components/ui/back-header";
 import { Screen } from "@/components/ui/screen";
+import { Pill } from "@/components/ui/pill";
 
 type FilterKey = "all" | "books" | "authors" | "people" | "clubs";
 
@@ -149,25 +150,13 @@ export default function SearchScreen() {
         {FILTERS.map((f) => {
           const active = filter === f.id;
           return (
-            <Pressable
+            <Pill
               key={f.id}
+              label={f.label}
+              active={active}
               onPress={() => setFilter(f.id)}
-              className="px-3 py-1 rounded-full border"
-              style={{
-                backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                borderColor: active ? colors.borderBrand : colors.borderSubtle,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 12,
-                  color: active ? colors.brandText : colors.textSecondary,
-                }}
-              >
-                {f.label}
-              </Text>
-            </Pressable>
+              compact
+            />
           );
         })}
       </ScrollView>

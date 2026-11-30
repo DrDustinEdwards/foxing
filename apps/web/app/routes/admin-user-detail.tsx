@@ -2,7 +2,7 @@ import { adminRepo } from "@foxing/core";
 import { useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { Link } from "capsomer/react/link";
-import { mediumDate, mediumDateTime } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
@@ -80,12 +80,16 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
           <Field label="Genres">{genres}</Field>
           <Field label="Timezone">{user.timezone ?? "Not set"}</Field>
           <Field label="Onboarded">
-            {user.onboardedAt ? mediumDateTime.format(user.onboardedAt) : "Not onboarded"}
+            {user.onboardedAt
+              ? formatDate(user.onboardedAt, { style: "medium", time: true })
+              : "Not onboarded"}
           </Field>
           <Field label="Last active">
-            {user.lastActiveAt ? mediumDateTime.format(user.lastActiveAt) : "Never"}
+            {user.lastActiveAt
+              ? formatDate(user.lastActiveAt, { style: "medium", time: true })
+              : "Never"}
           </Field>
-          <Field label="Joined">{mediumDate.format(user.createdAt)}</Field>
+          <Field label="Joined">{formatDate(user.createdAt, { style: "medium" })}</Field>
         </div>
         <AdminError error={suspend.error} />
         {suspend.dialog}

@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { createDb, loadReaderAnnotations, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser, testApi } from "./test-api";
+import { seedUser, testApi, seedBook } from "./test-api";
 
 // The reader social-layer matrix against local D1, so the entitlement is proven in the SQL. MINE is the only branch
 // without a visibility filter (hard-scoped to the viewer); every other branch needs another user, a non-private
@@ -19,22 +19,6 @@ function loc(totalProgression?: number) {
     type: "application/xhtml+xml",
     locations: totalProgression === undefined ? {} : { totalProgression },
   };
-}
-
-async function seedBook(id: string) {
-  await db()
-    .insert(schema.books)
-    .values({
-      id,
-      title: `Book ${id}`,
-      author: "Author",
-      slug: `book-${id}`,
-      source: "gutenberg",
-      sourceType: "catalog",
-      language: "en",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
 }
 
 async function seedClub(id: string, opts: { currentBookId?: string | null; creatorId: string }) {

@@ -1,6 +1,7 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo, views } from "@foxing/core";
-import { ButtonLink, Link } from "capsomer/react/link";
+import { Link } from "capsomer/react/link";
+import { Pager } from "~/components/pager";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
@@ -214,47 +215,15 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                   <BookCard key={b.slug} book={b} position={i} headingLevel={2} />
                 ))}
               </BookGrid>
-              <Pagination filters={filters} result={result} query={query} />
+              <Pager
+                page={result.page}
+                pageCount={result.pageCount}
+                hrefFor={(page) => query(filters, { page: page > 1 ? String(page) : null })}
+              />
             </div>
           )}
         </div>
       </Container>
     </PageShell>
-  );
-}
-
-function Pagination({
-  filters,
-  result,
-  query,
-}: {
-  filters: Filters;
-  result: { page: number; pageCount: number };
-  query: (f: Filters, o: Partial<Record<string, string | null>>) => string;
-}) {
-  if (result.pageCount <= 1) return null;
-  const prev = result.page > 1 ? query(filters, { page: String(result.page - 1) }) : null;
-  const next =
-    result.page < result.pageCount ? query(filters, { page: String(result.page + 1) }) : null;
-  return (
-    <nav aria-label="Pagination" className="justify-center fx-books-row-2">
-      {prev ? (
-        <ButtonLink to={prev} rel="prev">
-          Previous
-        </ButtonLink>
-      ) : (
-        <span className="py-2 fx-books-label">Previous</span>
-      )}
-      <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        Page {result.page} of {result.pageCount}
-      </span>
-      {next ? (
-        <ButtonLink to={next} rel="next">
-          Next
-        </ButtonLink>
-      ) : (
-        <span className="py-2 fx-books-label">Next</span>
-      )}
-    </nav>
   );
 }

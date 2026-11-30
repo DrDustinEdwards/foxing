@@ -1,4 +1,3 @@
-// Hono environment for the mounted API; Variables carry the resolved request context.
 import type { limit } from "@dustinedwards/site-runtime/rate-limit";
 import type {
   BillingClient,

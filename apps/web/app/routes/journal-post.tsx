@@ -5,7 +5,7 @@ import { PageShell } from "~/components/page-shell";
 import { Picture } from "capsomer/react/picture";
 import { Breadcrumbs, Container, TagPill } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
-import { formatLongDate } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { renderJournalBody } from "~/lib/journal-body.server";
 import { journalArticleImages, journalCovers } from "~/lib/journal-images.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
@@ -133,7 +133,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 export default function JournalPost({ loaderData }: Route.ComponentProps) {
   const { post, html, cover, author, series } = loaderData;
-  const published = formatLongDate(post.publishedAt);
+  const published = formatDate(post.publishedAt);
 
   return (
     <PageShell>

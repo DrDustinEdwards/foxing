@@ -6,7 +6,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Rating } from "capsomer/react/rating";
 import "capsomer/rating.css";
-import { mediumDate } from "~/lib/dates";
+import { formatDate } from "capsomer/behavior/time";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
@@ -218,7 +218,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
               {e.ratingHalf == null ? null : <Rating value={e.ratingHalf / 2} size="sm" />}
               {e.logDate ? (
                 <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
-                  {mediumDate.format(e.logDate)}
+                  {formatDate(e.logDate, { style: "medium" })}
                 </span>
               ) : null}
             </div>

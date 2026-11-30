@@ -1,4 +1,3 @@
-// Shared chrome for the signed-out auth screens: a centered branded card with a footer slot for cross-links.
 import {
   CONFIRM_PATH,
   SIGN_IN_EXPIRES_IN_WORDS,

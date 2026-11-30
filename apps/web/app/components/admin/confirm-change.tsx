@@ -1,5 +1,6 @@
 // Preview then perform for admin role changes: the first request changes nothing and returns who gains or loses what plus a single-use token, which is sent only when the operator confirms.
 import { useState } from "react";
+import { formatDate } from "capsomer/behavior/time";
 import { ConfirmDialog } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { OFFLINE_MESSAGE } from "@foxing/client";
@@ -30,8 +31,6 @@ const VALUE_LABELS: Record<RolePreview["kind"], (v: RoleValue) => string> = {
   tier: (v) => (v === "plus" ? "Plus" : "Free"),
   suspend: (v) => (v ? "Suspended" : "Active"),
 };
-
-const fmtTime = new Intl.DateTimeFormat("en-US", { timeStyle: "short" });
 
 export function useRoleChange(opts: { onDone: () => void }) {
   const [pending, setPending] = useState(false);
@@ -119,9 +118,7 @@ function RoleChangeDialog({
       <ConfirmDialog
         open
         title={`${change.label}?`}
-        lead={`${preview.summary} Nothing has changed yet. This confirmation works once, until ${fmtTime.format(
-          new Date(change.expiresAt),
-        )}. The change is recorded in the audit log under your account.`}
+        lead={`${preview.summary} Nothing has changed yet. This confirmation works once, until ${formatDate(change.expiresAt, { style: "time", zone: "viewer" })}. The change is recorded in the audit log under your account.`}
         body={[`Who: ${who}`, `Now: ${label(preview.from)}`, `After: ${label(preview.to)}`]}
         action={change.label}
         perform={perform}
