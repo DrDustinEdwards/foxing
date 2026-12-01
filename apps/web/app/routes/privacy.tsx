@@ -1,10 +1,11 @@
 // Static, edge-cached. Sections for payments and the AI companion are phrased in the future so nothing overstates today.
+import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import { Container } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
-import { PRIVACY_EMAIL, MAILING_ADDRESS } from "~/lib/origins";
+import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/privacy";
 
@@ -118,19 +119,7 @@ const SECTIONS: LegalSection[] = [
       </p>
     ),
   },
-  {
-    id: "contact",
-    title: "Contact",
-    body: (
-      <p>
-        <a href={`mailto:${PRIVACY_EMAIL}`} className="link">
-          {PRIVACY_EMAIL}
-        </a>
-        <br />
-        {MAILING_ADDRESS.join(", ")}
-      </p>
-    ),
-  },
+  contactSection(PRIVACY_EMAIL),
 ];
 
 export const headers = staticPageHeaders;

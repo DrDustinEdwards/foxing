@@ -197,8 +197,9 @@ function SiteFooter() {
         />
       </Container>
       <Container className="fx-footer-base">
-        <p>&copy; {year} Foxing. Read freely, keep the record.</p>
-        <p>{MAILING_ADDRESS.join(", ")}</p>
+        <p>
+          &copy; {year} Foxing. Read freely, keep the record. {MAILING_ADDRESS}
+        </p>
         <p>
           <span aria-hidden="true">🦊</span> Made for readers.
         </p>
