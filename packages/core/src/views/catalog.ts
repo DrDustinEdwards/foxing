@@ -176,7 +176,8 @@ export async function bookPage(
       slug: book.slug,
       title: book.title,
       author: book.author,
-      authorSlug: book.authorSlug,
+      // An author page lists only catalog books, so an author with none has no page to link.
+      authorSlug: byAuthor.length ? book.authorSlug : null,
       coverUrl: book.coverUrl,
       publicationYear: book.publicationYear,
       readable: catalogRepo.isReadable(book),
