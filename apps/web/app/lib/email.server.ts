@@ -12,7 +12,12 @@ import {
   type Template,
 } from "capsomer/email";
 
+import { MAILING_ADDRESS } from "~/lib/origins";
+
 const brand: Brand = { name: "Foxing", family: "fox" };
+
+/** Every mail ends with the mailing address. */
+const footer = [MAILING_ADDRESS.join(", ")];
 
 /** Sends one mail; a link or code in `secrets` and the recipient are cut out of a logged error, never the body. */
 async function send(env: Env, to: string, mail: Rendered, secrets: string[] = []): Promise<void> {
@@ -31,6 +36,7 @@ export function sendMagicLinkEmail(
 ): Promise<void> {
   const mail = renderEmail(magicLink, {
     brand,
+    footer,
     to,
     url,
     code,
@@ -54,7 +60,7 @@ const signInCode: Template<{ code: string }> = {
 };
 
 export function sendSignInCodeEmail(env: Env, to: string, code: string): Promise<void> {
-  return send(env, to, renderEmail(signInCode, { brand, to, code }), [code]);
+  return send(env, to, renderEmail(signInCode, { brand, footer, to, code }), [code]);
 }
 
 // The email change sends two mails: the current address approves, then the new one confirms, each via /email/confirm.
@@ -69,6 +75,7 @@ export function sendChangeEmailConfirmation(
 ): Promise<void> {
   const mail = renderEmail(emailChange, {
     brand,
+    footer,
     to,
     step: "current",
     newEmail,
@@ -81,6 +88,7 @@ export function sendChangeEmailConfirmation(
 export function sendVerificationEmail(env: Env, to: string, url: string): Promise<void> {
   const mail = renderEmail(emailChange, {
     brand,
+    footer,
     to,
     step: "new",
     url,
@@ -91,5 +99,5 @@ export function sendVerificationEmail(env: Env, to: string, url: string): Promis
 
 export function sendSecurityNoticeEmail(env: Env, to: string, detail: NoticeDetail): Promise<void> {
   const url = new URL("/settings", env.BETTER_AUTH_URL).href;
-  return send(env, to, renderEmail(securityNotice, { brand, to, ...detail, url }));
+  return send(env, to, renderEmail(securityNotice, { brand, footer, to, ...detail, url }));
 }

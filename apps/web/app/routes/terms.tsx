@@ -3,11 +3,11 @@ import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
 import { Container } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
-import { LEGAL_EMAIL } from "~/lib/origins";
+import { LEGAL_EMAIL, MAILING_ADDRESS } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-07-10";
+const UPDATED = "2026-12-01";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -106,6 +106,8 @@ const SECTIONS: LegalSection[] = [
         <a href={`mailto:${LEGAL_EMAIL}`} className="link">
           {LEGAL_EMAIL}
         </a>
+        <br />
+        {MAILING_ADDRESS.join(", ")}
       </p>
     ),
   },
