@@ -1,4 +1,5 @@
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
+import { MAILING_ADDRESS } from "~/lib/origins";
 import { Icon, iconBell, iconSearch } from "capsomer/react/icons";
 import {
   type HeaderExtra,
@@ -196,7 +197,9 @@ function SiteFooter() {
         />
       </Container>
       <Container className="fx-footer-base">
-        <p>&copy; {year} Foxing. Read freely, keep the record.</p>
+        <p>
+          &copy; {year} Foxing. Read freely, keep the record. {MAILING_ADDRESS}
+        </p>
         <p>
           <span aria-hidden="true">🦊</span> Made for readers.
         </p>
