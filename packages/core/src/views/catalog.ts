@@ -176,7 +176,7 @@ export async function bookPage(
       slug: book.slug,
       title: book.title,
       author: book.author,
-      authorSlug: book.authorSlug,
+      authorSlug: byAuthor.length ? book.authorSlug : null,
       coverUrl: book.coverUrl,
       publicationYear: book.publicationYear,
       readable: catalogRepo.isReadable(book),
@@ -216,11 +216,7 @@ export async function bookPage(
       logDate: ms(r.logDate),
     })),
     clubs,
-    popular: popular.map((p) => ({
-      normalizedText: p.normalizedText,
-      count: p.count,
-      locator: p.locator,
-    })),
+    popular,
     readerCount,
   };
 }
