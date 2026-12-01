@@ -12,10 +12,10 @@ import {
   type Template,
 } from "capsomer/email";
 
-import { MAILING_ADDRESS } from "~/lib/origins";
+import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 
 /** The brand of every mail, which ends with the mailing address. */
-const common = { brand: { name: "Foxing", family: "fox" } as Brand, footer: [MAILING_ADDRESS] };
+const common = { brand: { name: "Foxing", family: "fox" } as Brand, footer: [BUSINESS_ADDRESS] };
 
 /** Sends one mail; a link or code in `secrets` and the recipient are cut out of a logged error, never the body. */
 async function send(env: Env, to: string, mail: Rendered, secrets: string[] = []): Promise<void> {
