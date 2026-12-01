@@ -216,11 +216,7 @@ export async function bookPage(
       logDate: ms(r.logDate),
     })),
     clubs,
-    popular: popular.map((p) => ({
-      normalizedText: p.normalizedText,
-      count: p.count,
-      locator: p.locator,
-    })),
+    popular,
     readerCount,
   };
 }
