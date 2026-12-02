@@ -81,8 +81,12 @@ function SiteNav() {
       panel: <PicksPanel featuredClubs={menu.featuredClubs} botm={menu.botm} />,
     },
     ...[
-      { id: "clubs", href: "/clubs", label: "Clubs" },
-      { id: "people", href: "/people", label: "People" },
+      ...(user
+        ? [
+            { id: "clubs", href: "/clubs", label: "Clubs" },
+            { id: "people", href: "/people", label: "People" },
+          ]
+        : []),
       { id: "journal", href: "/journal", label: "Journal" },
     ].map((s) => ({ ...s, current: isCurrent(pathname, s.href) })),
   ];

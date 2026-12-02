@@ -12,12 +12,12 @@ const RECENT_MAX = 6;
 
 const PUBLIC_LINKS = [
   { to: "/books", label: "Browse books" },
-  { to: "/clubs", label: "Reading clubs" },
   { to: "/picks", label: "Celebrity picks" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [
   { to: "/lists", label: "Reading lists" },
+  { to: "/clubs", label: "Reading clubs" },
   { to: "/people", label: "Readers" },
   { to: "/home", label: "Home" },
   { to: "/library", label: "Your library" },
