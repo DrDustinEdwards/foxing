@@ -10,7 +10,7 @@ export const headers = staticPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return buildMeta({
     title: "About",
-    description: "Foxing is a reading home for the classics, built by one person.",
+    description: "Foxing is a reading home for the classics.",
     pathname: location.pathname,
   });
 }
@@ -31,7 +31,7 @@ export default function About() {
             award winners, celebrity picks, and Foxing's own monthly pick.
           </p>
           <p className="fx-about-text">
-            Built by Dustin Edwards. One person, one inbox. Email{" "}
+            Email{" "}
             <a href={`mailto:${HELLO_EMAIL}`} className="link">
               {HELLO_EMAIL}
             </a>{" "}
