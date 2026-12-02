@@ -8,6 +8,8 @@ export function contactSection(email: string): LegalSection {
     title: "Contact",
     body: (
       <p>
+        Foxing
+        <br />
         <a href={`mailto:${email}`} className="link">
           {email}
         </a>
