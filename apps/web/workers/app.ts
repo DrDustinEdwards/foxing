@@ -235,6 +235,7 @@ const site = defineSite<Env>({
   serverBuild,
   mode: import.meta.env.MODE,
   withSecurityHeaders,
+  securityContact: HELLO_EMAIL,
   canonical: { host: "foxing.app" },
   files: standardFiles({
     origin: SITE_ORIGIN,

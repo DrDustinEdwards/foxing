@@ -23,7 +23,7 @@ export default adminMcpWorker<Env>({
   name: "Foxing Admin",
   server: SERVER,
   site: foxingMcp,
-  securityTxt: { contact: "security@dustinedwards.info", expires: "2027-09-28T00:00:00Z" },
+  securityTxt: { contact: "hello@foxing.app", expires: "2027-09-28T00:00:00Z" },
   about: `<p>Foxing Admin runs foxing.app: the platform snapshot, readers, the catalog and
 staff picks, Book of the Month, celebrity picks and the admin audit log. It cannot
 write Journal posts; Carrel owns writing.</p>
