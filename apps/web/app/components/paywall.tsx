@@ -1,5 +1,6 @@
-// Soft Plus paywall: a modal Capsomer dialog that NEVER blocks the reader. Pricing copy is kept local so the client bundle stays free of the billing/Stripe layer.
+// Soft Plus paywall: a modal Capsomer dialog that NEVER blocks the reader. Prices come from core's billing config alone, never the Stripe layer.
 import { useCheckout } from "@foxing/client";
+import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
 import { useId, useState } from "react";
 import { Dialog, DialogClose } from "capsomer/react/dialog";
 import { Link } from "capsomer/react/link";
@@ -8,9 +9,15 @@ import planChoiceCss from "capsomer/plan-choice.css?url";
 
 type Plan = "monthly" | "annual";
 
+// Dollars from cents: 7999 shows as $79.99, and a whole amount as $8.
+const { monthlyCents: monthly, annualCents: annual } = PLUS_PRICING;
 const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
-  annual: { label: "Annual", price: "$79.99/year", note: "Save $15" },
-  monthly: { label: "Monthly", price: "$7.99/month", note: "" },
+  annual: {
+    label: "Annual",
+    price: `$${annual / 100}/year`,
+    note: `Save $${Math.floor((monthly * 12 - annual) / 100)}`,
+  },
+  monthly: { label: "Monthly", price: `$${monthly / 100}/month`, note: "" },
 };
 
 // Plus is the AI reading companion; everything social is free, so the paywall sells the AI, never clubs.
@@ -95,7 +102,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
               data-variant="primary"
               data-size="lg"
             >
-              {pending ? "Starting..." : "Start free 7-day trial"}
+              {pending ? "Starting..." : `Start free ${TRIAL_DAYS}-day trial`}
             </button>
             <p className="cap-text fx-paywall-text-2" data-align="center">
               No charge until trial ends. Cancel anytime.

@@ -1,7 +1,7 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import type { Streak } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
-import { weeksChart } from "~/lib/reading-charts";
+import { WEEKS_TITLE, weeksChart } from "~/lib/reading-charts";
 
 export function ReadingActivity({
   weeks,
@@ -21,7 +21,7 @@ export function ReadingActivity({
         ) : (
           <ChartFrame
             noData={{
-              title: "Books finished per week, the last year",
+              title: WEEKS_TITLE,
               reason: "No books finished in the last year.",
             }}
           />
