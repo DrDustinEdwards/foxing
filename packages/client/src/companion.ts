@@ -89,6 +89,7 @@ export function useCompanion() {
     setError(null);
     setPending(false);
     setThreadId(null);
+    setNearLimit(false);
   }, []);
 
   const planRequired = error instanceof ApiError && error.code === "plus_required";

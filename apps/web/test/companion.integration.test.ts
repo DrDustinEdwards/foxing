@@ -173,6 +173,26 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect((await usage()).requests).toBe(2);
   });
 
+  it("keys usage by the UTC month and flags nearLimit on the done event once 80% of the month is used", async () => {
+    const bookId = await seedBook();
+    await seedUser("u_near", "plus");
+    const api = apiWith(stubCaller());
+    const body = { action: "chat", bookId, message: "hi" };
+
+    expect(await (await call(api, "u_near", body)).text()).toContain('"nearLimit":false');
+    const [row] = await db()
+      .select()
+      .from(schema.companionUsage)
+      .where(eq(schema.companionUsage.userId, "u_near"));
+    expect(row.day).toBe(new Date().toISOString().slice(0, 7));
+
+    await db()
+      .update(schema.companionUsage)
+      .set({ costCents: COMPANION_QUOTA.nearLimitCents })
+      .where(eq(schema.companionUsage.userId, "u_near"));
+    expect(await (await call(api, "u_near", body)).text()).toContain('"nearLimit":true');
+  });
+
   it("rejects a cached-only action name at the validation boundary", async () => {
     const bookId = await seedBook();
     await seedUser("u_val", "plus");
