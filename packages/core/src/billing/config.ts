@@ -1,15 +1,15 @@
-// Plus is $12.99/month or $129.99/year, both with a 7-day free trial (foxing/monetization.md). Price IDs come from Worker env; the rest is
+// Plus is $7.99/month or $79.99/year, both with a 7-day free trial (Dustin, 2026-12-03). Price IDs come from Worker env; the rest is
 // pinned here so paywall copy and the checkout trial never drift.
 export const TRIAL_DAYS = 7;
 
 export type BillingPlan = "monthly" | "annual";
 
-/** Display constants for the paywall, in cents to avoid float drift (annual saves ~$26). */
+/** Display constants for the paywall, in cents to avoid float drift (annual saves ~$15). */
 export const PLUS_PRICING = {
   currency: "usd",
-  monthlyCents: 1299,
-  annualCents: 12999,
-  annualSavingsDollars: 26,
+  monthlyCents: 799,
+  annualCents: 7999,
+  annualSavingsDollars: 15,
 } as const;
 
 export type BillingPriceConfig = { monthly: string; annual: string };

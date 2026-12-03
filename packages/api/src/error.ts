@@ -12,7 +12,7 @@ export const errors = {
   ...shared,
   planRequired: () => new AppError(403, "plus_required", "This is a Foxing Plus feature."),
   quotaExceeded: (resetsAt: string) =>
-    new AppError(429, "quota", "Daily AI usage limit reached.", { resets_at: resetsAt }),
+    new AppError(429, "quota", "Monthly AI limit reached.", { resets_at: resetsAt }),
 };
 
 // AppError, core's DomainError and any thrown error with a status and code answer as they say; a

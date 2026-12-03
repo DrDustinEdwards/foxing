@@ -36,6 +36,8 @@ export function useCompanion() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
+  // Set once a reply says the reader has used most of the month's AI help (the server's nearLimit).
+  const [nearLimit, setNearLimit] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   const run = useCallback(
@@ -59,8 +61,9 @@ export function useCompanion() {
             } else if (event === "error") {
               failed = new ApiError(502, "companion", data);
             } else if (event === "done") {
-              const done = JSON.parse(data) as { threadId?: string };
+              const done = JSON.parse(data) as { threadId?: string; nearLimit?: boolean };
               if (done.threadId) setThreadId(done.threadId);
+              if (done.nearLimit) setNearLimit(true);
             }
           },
           controller.signal,
@@ -86,8 +89,18 @@ export function useCompanion() {
     setError(null);
     setPending(false);
     setThreadId(null);
+    setNearLimit(false);
   }, []);
 
   const planRequired = error instanceof ApiError && error.code === "plus_required";
-  return { run, reset, text, pending, error: failedRequestMessage(error), planRequired, threadId };
+  return {
+    run,
+    reset,
+    text,
+    pending,
+    error: failedRequestMessage(error),
+    planRequired,
+    threadId,
+    nearLimit,
+  };
 }

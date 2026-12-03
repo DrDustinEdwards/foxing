@@ -29,7 +29,7 @@ export function emptyUsage(): Usage {
   return { ...none, long: { ...none } };
 }
 
-/** Per-role output cap, so a single call cannot itself blow past the daily ceiling. */
+/** Per-role output cap, so a single call cannot itself blow past the monthly ceiling. */
 export const MAX_OUTPUT_TOKENS: Record<CompanionRole, number> = {
   fast: 400,
   standard: 1200,
