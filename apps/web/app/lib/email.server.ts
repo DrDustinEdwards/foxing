@@ -15,7 +15,10 @@ import {
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 
 /** The brand of every mail, which ends with the mailing address. */
-const common = { brand: { name: "Foxing", family: "fox" } as Brand, footer: [`${BUSINESS_NAME}, ${BUSINESS_ADDRESS}`] };
+const common = {
+  brand: { name: "Foxing", family: "fox" } as Brand,
+  footer: [`${BUSINESS_NAME}, ${BUSINESS_ADDRESS}`],
+};
 
 /** Sends one mail; a link or code in `secrets` and the recipient are cut out of a logged error, never the body. */
 async function send(env: Env, to: string, mail: Rendered, secrets: string[] = []): Promise<void> {
