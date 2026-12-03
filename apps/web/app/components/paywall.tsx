@@ -9,8 +9,8 @@ import planChoiceCss from "capsomer/plan-choice.css?url";
 type Plan = "monthly" | "annual";
 
 const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
-  annual: { label: "Annual", price: "$129.99/year", note: "Save $26" },
-  monthly: { label: "Monthly", price: "$12.99/month", note: "" },
+  annual: { label: "Annual", price: "$59.99/year", note: "Save $35" },
+  monthly: { label: "Monthly", price: "$7.99/month", note: "" },
 };
 
 // Plus is the AI reading companion; everything social is free, so the paywall sells the AI, never clubs.

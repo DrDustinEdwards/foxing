@@ -41,7 +41,7 @@ export const companionUsage = sqliteTable(
   "companion_usage",
   {
     userId: cascadeFk("user_id", () => user.id),
-    day: text("day").notNull(), // YYYYMMDD, UTC
+    day: text("day").notNull(), // the quota month, YYYYMM, UTC
     costCents: integer("cost_cents").notNull().default(0),
     requests: integer("requests").notNull().default(0),
   },

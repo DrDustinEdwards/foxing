@@ -2,13 +2,12 @@
 // reserves its worst case first and is settled after; a reply that fails or is canceled keeps its reservation (the model may have been billed).
 import { type CompanionRole, estimateCostCents } from "./models";
 
-export function quotaDay(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10).replace(/-/g, "");
+export function quotaMonth(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 7).replace("-", "");
 }
 
 export function quotaResetsAt(date: Date = new Date()): string {
-  const next = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1));
-  return next.toISOString();
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)).toISOString();
 }
 
 /** The most a call can cost, reserved first: its input at one token per three characters (English runs nearer four, so this overestimates) and its full output cap. */

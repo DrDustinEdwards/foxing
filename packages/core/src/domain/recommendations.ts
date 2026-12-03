@@ -53,7 +53,7 @@ export interface RankedRec {
 // The AI cache stays here in KV rather than in AI Gateway's response cache: the gateway
 // caches only byte-identical requests (or one custom key) and is volatile, while this
 // cache is per reader, survives the candidate list changing, is re-resolved against the
-// current pool on every read, and costs nothing against the daily quota on a hit.
+// current pool on every read, and costs nothing against the monthly quota on a hit.
 const AI_CACHE_TTL = 7 * 24 * 60 * 60; // 7 days
 const RATED_HIGH = 7; // rating_half >= 7 (3.5 stars) counts as "liked"
 const TARGET = 16;
@@ -290,7 +290,7 @@ async function aiOverlay(
     `From the candidates ONLY, choose up to ${TARGET} best for THIS reader, best first, each ` +
     "with a specific, warm one-line reason (max 12 words) for this reader.";
 
-  // Quota guard: the companion's daily counter, reserved before the call and settled to its real cost after
+  // Quota guard: the companion's monthly counter, reserved before the call and settled to its real cost after
   // (companionRepo.companionQuota). Over quota -> data ranking, no call. A call that throws keeps its reservation.
   const maxTokens = 1024;
   const run = await companionRepo.companionQuota<Awaited<ReturnType<typeof caller>>["value"]>(

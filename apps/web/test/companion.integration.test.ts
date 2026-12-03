@@ -154,7 +154,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     // One cent under the ceiling: of five requests sent at once, only the first reservation fits.
     await db()
       .update(schema.companionUsage)
-      .set({ costCents: COMPANION_QUOTA.dailyCostCeilingCents - 1 })
+      .set({ costCents: COMPANION_QUOTA.monthlyCostCeilingCents - 1 })
       .where(eq(schema.companionUsage.userId, "u_over"));
     const api = apiWith(stubCaller());
     const results = await Promise.all(
