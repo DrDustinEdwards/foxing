@@ -9,7 +9,7 @@ import planChoiceCss from "capsomer/plan-choice.css?url";
 type Plan = "monthly" | "annual";
 
 const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
-  annual: { label: "Annual", price: "$59.99/year", note: "Save $35" },
+  annual: { label: "Annual", price: "$79.99/year", note: "Save $15" },
   monthly: { label: "Monthly", price: "$7.99/month", note: "" },
 };
 
