@@ -115,7 +115,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(body.code).toBe("plus_required");
   });
 
-  it("streams a response for a plus-tier user under quota", async () => {
+  it("streams a response for a plus-tier user under quota, keyed by month, with nearLimit from 80%", async () => {
     const bookId = await seedBook();
     await seedUser("u_plus", "plus");
     const res = await call(apiWith(stubCaller("The companion's answer.")), "u_plus", {
@@ -127,6 +127,22 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     const text = await res.text();
     expect(text).toContain("The companion's answer.");
     expect(text).toContain("event: done");
+    expect(text).toContain('"nearLimit":false');
+
+    // Usage is keyed by the UTC month; from 80% of the ceiling, a reply's done event carries nearLimit.
+    const month = eq(schema.companionUsage.userId, "u_plus");
+    const [row] = await db().select().from(schema.companionUsage).where(month);
+    expect(row.day).toBe(new Date().toISOString().slice(0, 7));
+    await db()
+      .update(schema.companionUsage)
+      .set({ costCents: COMPANION_QUOTA.nearLimitCents })
+      .where(month);
+    const near = await call(apiWith(stubCaller()), "u_plus", {
+      action: "chat",
+      bookId,
+      message: "hi",
+    });
+    expect(await near.text()).toContain('"nearLimit":true');
   });
 
   it("reserves quota before the model call: parallel requests cannot all pass the cap, and a failed reply still counts and surfaces as an SSE error event", async () => {
@@ -171,26 +187,6 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(refused.resets_at).toBeTruthy();
     await Promise.all(results.map((r) => r.text().catch(() => "")));
     expect((await usage()).requests).toBe(2);
-  });
-
-  it("keys usage by the UTC month and flags nearLimit on the done event once 80% of the month is used", async () => {
-    const bookId = await seedBook();
-    await seedUser("u_near", "plus");
-    const api = apiWith(stubCaller());
-    const body = { action: "chat", bookId, message: "hi" };
-
-    expect(await (await call(api, "u_near", body)).text()).toContain('"nearLimit":false');
-    const [row] = await db()
-      .select()
-      .from(schema.companionUsage)
-      .where(eq(schema.companionUsage.userId, "u_near"));
-    expect(row.day).toBe(new Date().toISOString().slice(0, 7));
-
-    await db()
-      .update(schema.companionUsage)
-      .set({ costCents: COMPANION_QUOTA.nearLimitCents })
-      .where(eq(schema.companionUsage.userId, "u_near"));
-    expect(await (await call(api, "u_near", body)).text()).toContain('"nearLimit":true');
   });
 
   it("rejects a cached-only action name at the validation boundary", async () => {
