@@ -14,6 +14,7 @@
     "./validators": "./src/validators/index.ts",
     "./companion": "./src/companion/index.ts",
     "./billing": "./src/billing/index.ts",
+    "./billing/config": "./src/billing/config.ts",
     "./catalog-buckets": "./src/catalog-buckets.ts"
   },
   "scripts": {

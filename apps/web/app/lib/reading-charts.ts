@@ -62,6 +62,8 @@ export function genresChart(genres: Array<{ name: string; value: number }>, year
     });
 }
 
+export const WEEKS_TITLE = "Books finished per week, the last year";
+
 export function weeksChart(weeks: Array<{ start: number; books: number }>) {
   const label = (ms: number) => {
     const d = new Date(ms);
@@ -79,7 +81,7 @@ export function weeksChart(weeks: Array<{ start: number; books: number }>) {
       ...fit,
       min: 0,
       id: "weeks",
-      title: "Books finished per week, the last year",
+      title: WEEKS_TITLE,
       label: "Books finished per week",
       alt,
       formatValue: (n) => plural(n, "book", undefined, { grouped: true }),
