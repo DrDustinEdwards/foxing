@@ -161,6 +161,17 @@ export function CompanionChat({
             >
               {companion.error}
             </Text>
+          ) : companion.nearLimit ? (
+            <Text
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 13,
+                color: colors.textSecondary,
+                marginTop: 8,
+              }}
+            >
+              You have used most of this month's reading help. It renews on the 1st.
+            </Text>
           ) : null}
         </ScrollView>
 
