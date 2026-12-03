@@ -13,7 +13,7 @@
     "postinstall": "node scripts/patch-readium.mjs"
   },
   "dependencies": {
-    "@better-auth/expo": "1.7.27",
+    "@better-auth/expo": "1.7.29",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.187.0",
     "@epubjs-react-native/core": "1.4.8",
     "@expo-google-fonts/dm-mono": "0.4.2",
@@ -29,7 +29,7 @@
     "@sentry/react-native": "8.36.0",
     "@tanstack/react-query": "5.108.2",
     "babel-preset-expo": "58.0.26",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "capsomer": "github:DrDustinEdwards/capsomer#v0.165.0",
     "expo": "58.0.26",
     "expo-asset": "58.0.21",
