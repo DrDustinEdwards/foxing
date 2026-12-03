@@ -35,13 +35,13 @@ export const companionMessages = sqliteTable(
   (t) => [index("companion_messages_thread_idx").on(t.threadId)],
 );
 
-// One row per reader per UTC day: the companion quota, written only by companionRepo.reserveUsage/settleUsage, each one statement,
+// One row per reader per UTC month: the companion quota, written only by companionRepo.reserveUsage/settleUsage, each one statement,
 // so parallel requests cannot all pass the cap on the same reading.
 export const companionUsage = sqliteTable(
   "companion_usage",
   {
     userId: cascadeFk("user_id", () => user.id),
-    day: text("day").notNull(), // the quota month, YYYYMM, UTC
+    day: text("day").notNull(), // the quota month, YYYY-MM, UTC
     costCents: integer("cost_cents").notNull().default(0),
     requests: integer("requests").notNull().default(0),
   },

@@ -69,10 +69,7 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
     system.length + userContent.length + ctx.history.reduce((n, m) => n + m.content.length, 0);
   const reserved = companion.reserveCents(action.role, inputChars, maxTokens);
   const quotaMonth = await companionRepo.reserveUsage(db, session.id, reserved);
-  if (!quotaMonth) {
-    logEvent("companion_quota_reached", { action: input.action });
-    throw errors.quotaExceeded(companion.quotaResetsAt());
-  }
+  if (!quotaMonth) throw errors.quotaExceeded(companion.quotaResetsAt());
 
   if (input.message) {
     await companionRepo.appendMessage(db, thread.id, "user", input.message, input.action);
@@ -110,7 +107,13 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
     }
 
     const costCents = companion.estimateCostCents(action.role, usage);
-    await companionRepo.settleUsage(db, session.id, quotaMonth, reserved, costCents);
+    const nearLimit = await companionRepo.settleUsage(
+      db,
+      session.id,
+      quotaMonth,
+      reserved,
+      costCents,
+    );
 
     // The prose check (W1). The reply streams, so this runs once it is whole: it records which checks a
     // reply tripped (never the text or the reader) for the flagged replies to be counted and acted on.
@@ -127,7 +130,6 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
 
     await companionRepo.appendMessage(db, thread.id, "assistant", assistantText, input.action);
 
-    const nearLimit = await companionRepo.nearQuota(db, session.id, quotaMonth);
     await stream.writeSSE({
       event: "done",
       data: JSON.stringify({ threadId: thread.id, nearLimit }),

@@ -1,6 +1,5 @@
 import { reserveSettle } from "@dustinedwards/site-runtime/ai-caps";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { quotaMonth } from "../companion/quota";
 import { COMPANION_QUOTA } from "../config/companion";
 import type { Db } from "../db";
 import { bookAiCache, books, companionMessages, companionThreads, companionUsage } from "../schema";
@@ -161,7 +160,7 @@ export async function reserveUsage(
   cents: number,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const day = quotaMonth(now);
+  const day = now.toISOString().slice(0, 7); // the UTC month, YYYY-MM
   const result = await db
     .insert(companionUsage)
     .values({ userId, day, costCents: cents, requests: 1 })
@@ -171,42 +170,35 @@ export async function reserveUsage(
         costCents: sql`${companionUsage.costCents} + ${cents}`,
         requests: sql`${companionUsage.requests} + 1`,
       },
-      setWhere: sql`${companionUsage.costCents} < ${COMPANION_QUOTA.monthlyCostCeilingCents} AND ${companionUsage.requests} < ${COMPANION_QUOTA.monthlyRequestBackstop}`,
+      setWhere: sql`${companionUsage.costCents} < ${COMPANION_QUOTA.ceilingCents} AND ${companionUsage.requests} < ${COMPANION_QUOTA.requestBackstop}`,
     })
     .run();
   // A skipped DO UPDATE changes no row (no trigger on this table can inflate the count).
   return result.meta.changes > 0 ? day : null;
 }
 
+/** Settle a reservation to the real cost. Returns whether the reader has now used most of the month, for the one-line notice. */
 export async function settleUsage(
   db: Db,
   userId: string,
   day: string,
   reservedCents: number,
   actualCents: number,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const [row] = await db
     .update(companionUsage)
     .set({ costCents: sql`max(0, ${companionUsage.costCents} + ${actualCents - reservedCents})` })
-    .where(and(eq(companionUsage.userId, userId), eq(companionUsage.day, day)));
-}
-
-/** Whether a reader has used most of this month's quota, for the one-line notice. */
-export async function nearQuota(db: Db, userId: string, day: string): Promise<boolean> {
-  const [row] = await db
-    .select({ costCents: companionUsage.costCents })
-    .from(companionUsage)
-    .where(and(eq(companionUsage.userId, userId), eq(companionUsage.day, day)));
-  return (
-    (row?.costCents ?? 0) >=
-    COMPANION_QUOTA.monthlyCostCeilingCents * COMPANION_QUOTA.nearLimitShare
-  );
+    .where(and(eq(companionUsage.userId, userId), eq(companionUsage.day, day)))
+    .returning({ costCents: companionUsage.costCents });
+  return (row?.costCents ?? 0) >= COMPANION_QUOTA.nearLimitCents;
 }
 
 /** The quota as site-runtime's reserveSettle; a call that throws keeps its reservation. */
 export function companionQuota<T>(db: Db, userId: string, now: Date = new Date()) {
   return reserveSettle<T, string>({
     reserve: (cents) => reserveUsage(db, userId, cents, now),
-    settle: (day, reserved, actual) => settleUsage(db, userId, day, reserved, actual),
+    settle: async (day, reserved, actual) => {
+      await settleUsage(db, userId, day, reserved, actual);
+    },
   });
 }
