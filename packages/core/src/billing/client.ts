@@ -35,7 +35,7 @@ export interface BillingClient {
 }
 
 /** The Stripe API version every request uses, pinned so it never changes silently; the webhook endpoint in the Stripe Dashboard must use it too, since an endpoint's version decides event shape. Foxhound pins the same. */
-export const STRIPE_API_VERSION = "2026-10-28.endive";
+export const STRIPE_API_VERSION = "2026-11-18.endive";
 
 export type StripeBillingConfig = { secretKey: string; webhookSecret: string };
 
