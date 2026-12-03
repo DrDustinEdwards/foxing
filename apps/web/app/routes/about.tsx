@@ -1,3 +1,4 @@
+import { BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
@@ -31,7 +32,7 @@ export default function About() {
             award winners, celebrity picks, and Foxing's own monthly pick.
           </p>
           <p className="fx-about-text">
-            Email{" "}
+            Run by {BUSINESS_NAME}. Email{" "}
             <a href={`mailto:${HELLO_EMAIL}`} className="link">
               {HELLO_EMAIL}
             </a>{" "}
