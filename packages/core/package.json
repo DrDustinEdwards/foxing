@@ -24,7 +24,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.1",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.2",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v0.52.0",
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.188.0",
     "@foxing/types": "*",
