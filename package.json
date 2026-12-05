@@ -37,7 +37,7 @@
       "esbuild": "0.28.2"
     },
     "@expo/fingerprint": {
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.10"
     },
     "@sentry/bundler-plugins": {
       "glob": "14.0.6"
