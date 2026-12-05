@@ -106,9 +106,7 @@ try {
 
 For a public flow, skip the sign-in step (the seeded books are `frankenstein-seed`,
 `the-time-machine-seed` and others in `apps/web/scripts/seed.sql`). Wait for each save
-before the next change. Drive the whole flow (act, see the result, reload and see it
-hold); repeat the end state at 390 px and dark when the change is responsive or
-themed.
+before the next change.
 
 ## 4. Run the specs that cover the area
 
