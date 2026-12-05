@@ -1,4 +1,4 @@
 {
-  "dirs": ["apps/web/app", "apps/mobile", "apps/discord"],
+  "dirs": ["apps/web/app", "apps/mobile"],
   "declared_in": ["node_modules/capsomer"]
 }
