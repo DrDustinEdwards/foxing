@@ -448,7 +448,8 @@ describe("Carrel site API: the Journal adapter", () => {
         publishAt: "2030-01-01T15:00:00.000Z",
       }),
     );
-    expect(refused.status).toBe(422);
+    // 422 while site-api keeps the schedule route (0.53); 404 once the route is gone.
+    expect([404, 422]).toContain(refused.status);
     expect(await catalogRepo.getPostBySlug(db(), "dated")).toBeNull();
     const doc = await body<ContentDoc>(call(`${PREFIX}/content/dated`, withKey()));
     expect([doc.status, doc.version]).toEqual(["draft", String(draft.updatedAt.getTime())]);
