@@ -146,7 +146,7 @@ export const journalPosts = sqliteTable(
     // Series name and place in it (site-api's series, seriesPart); both null outside a series.
     series: text("series"),
     seriesPart: integer("series_part"),
-    // Carrel's content trash: set when the post is trashed (off the Journal); site-api's runSchedules deletes it 30 days on.
+    // Carrel's content trash: set when the post is trashed (off the Journal); site-api's maintenance deletes it 30 days on.
     trashedAt: ts("trashed_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

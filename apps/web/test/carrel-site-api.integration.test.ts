@@ -4,7 +4,6 @@ import {
   type ContentDoc,
   type Diff,
   type ErrorBody,
-  type PublishEvent,
   type RevisionList,
   type WriteResult,
 } from "@dustinedwards/site-api";
@@ -158,7 +157,6 @@ async function auditRows() {
 }
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM scheduled_updates").run();
   await db().delete(schema.journalSlugRedirects);
   await db().delete(schema.journalPostVersions);
   await db().delete(schema.journalPosts);
@@ -440,54 +438,28 @@ describe("Carrel site API: the Journal adapter", () => {
     expect(diff.patch).toContain('+tags: ["essays"]');
   });
 
-  it("schedules a draft, which the cron publishes at its time and not before, under that time, with the hooks", async () => {
+  it("refuses a schedule, since Carrel holds it, and the draft stays off the Journal", async () => {
     const draft = await seedPost("dated");
-    const publishAt = "2030-01-01T15:00:00.000Z";
-    const scheduled = await body<WriteResult>(
-      call(
-        `${PREFIX}/content/dated/schedule`,
-        json("POST", {
-          expectedVersion: String(draft.updatedAt.getTime()),
-          changeId: "ch-schedule",
-          publishAt,
-        }),
-      ),
+    const refused = await call(
+      `${PREFIX}/content/dated/schedule`,
+      json("POST", {
+        expectedVersion: String(draft.updatedAt.getTime()),
+        changeId: "ch-schedule",
+        publishAt: "2030-01-01T15:00:00.000Z",
+      }),
     );
-    expect(scheduled.status).toBe("scheduled");
+    expect(refused.status).toBe(422);
+    expect(await catalogRepo.getPostBySlug(db(), "dated")).toBeNull();
     const doc = await body<ContentDoc>(call(`${PREFIX}/content/dated`, withKey()));
-    expect([doc.status, doc.publishAt, doc.version]).toEqual([
-      "scheduled",
-      publishAt,
-      scheduled.version,
-    ]);
-
-    const heard: PublishEvent[] = [];
+    expect([doc.status, doc.version]).toEqual(["draft", String(draft.updatedAt.getTime())]);
     const cron = createSiteApi({
       adapter: journalSiteAdapter({ env: testEnv(), sourceIp: null }),
       key: KEY,
       limiter: allowAll,
       store: d1SiteApiStore(env.DB),
-      hooks: [{ name: "spy", run: (event) => void heard.push(event) }],
       log: () => {},
     });
-    expect((await cron.runSchedules({ now: new Date("2030-01-01T14:59:00Z") })).applied).toEqual(
-      [],
-    );
-    expect(await catalogRepo.getPostBySlug(db(), "dated")).toBeNull();
-    expect(
-      (await cron.runSchedules({ now: new Date("2030-01-01T15:00:30Z") })).applied,
-    ).toHaveLength(1);
-    const live = await catalogRepo.getPostBySlug(db(), "dated");
-    expect(live?.publishedAt?.toISOString()).toBe(publishAt);
-    expect(heard.map((e) => [e.action, e.trigger, e.path])).toEqual([
-      ["publish", "schedule", "/journal/dated"],
-    ]);
-    expect((await body<ContentDoc>(call(`${PREFIX}/content/dated`, withKey()))).status).toBe(
-      "published",
-    );
-    expect((await cron.runSchedules({ now: new Date("2030-01-01T15:01:00Z") })).applied).toEqual(
-      [],
-    );
+    expect(await cron.runMaintenance()).toEqual({ emptied: 0, retried: 0 });
   });
 
   it("previews an unsaved draft as the journal route draws it, never indexed, without writing", async () => {

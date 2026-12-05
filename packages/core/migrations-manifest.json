@@ -34,6 +34,7 @@
     "0029_club_book_history_fts_trigger.sql": "ff68f2310901d40f7bd6b957a669cfdfcd33743abc0ad27e0d92652ef140a0a7",
     "0030_books_source_title_index.sql": "b9a986333e0f92f706443da682320c943362df36b2799f6146f575e00d77b4d1",
     "0031_notifications_pushed_at.sql": "cda58c19a918de7ade36ebf14ec1071209f07f1926f19f57bfc23d03d8e4e0a9",
-    "0032_read_throughs.sql": "41d83fab4d4527f86c8ff896c5b5b739c1933cf7d02678db5502527d217b94f6"
+    "0032_read_throughs.sql": "41d83fab4d4527f86c8ff896c5b5b739c1933cf7d02678db5502527d217b94f6",
+    "0033_drop_scheduled_updates.sql": "e2e7957797984af958cc718ac3fd4c7f9149e0455b705070aa57156154eb6441"
   }
 }

@@ -25,7 +25,7 @@ import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
   carrelKeyOffPrefix,
   carrelStep,
-  runCarrelSchedules,
+  runCarrelMaintenance,
 } from "../app/lib/carrel/site-api.server";
 import { INDEXNOW_KEY } from "../app/lib/indexnow";
 import { ROBOTS_DISALLOW, SITE_NAME } from "../app/lib/seo";
@@ -113,7 +113,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
   "push-sweep": runPushSweep,
-  "carrel-schedules": (env) => runCarrelSchedules(env, new Date()),
+  "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),

@@ -12,7 +12,7 @@ export const CRON_TRIGGERS = {
   "*/5 * * * *": [{ name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 }],
 
   "0 9 * * *": [{ name: "club-picks", everyMinutes: 1440, timeoutMs: 10 * 60_000 }],
-  "* * * * *": [{ name: "carrel-schedules", everyMinutes: 1, timeoutMs: 50_000 }],
+  "* * * * *": [{ name: "site-api-maintenance", everyMinutes: 1, timeoutMs: 50_000 }],
   // Daily; the COVERS copy has its own trigger so the nightly one stays inside its fifteen minutes.
   "0 8 * * *": [
     { name: "prune-expired-auth", everyMinutes: 1440, timeoutMs: 60_000 },
