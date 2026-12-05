@@ -141,7 +141,7 @@ kill $(cat $SCRATCH/vite.pid)
 ```
 
 `wrangler.jsonc`, `.dev.vars`, `.wrangler/` and `e2e/.auth/` are gitignored; leave them
-or delete them, but never commit them (CLAUDE.md, public repo rule).
+or delete them, but never commit them (public repo).
 
 ## Rules and report
 
