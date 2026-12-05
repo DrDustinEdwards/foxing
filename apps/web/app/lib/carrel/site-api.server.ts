@@ -49,7 +49,7 @@ function carrelSiteApi(env: Env, sourceIp: string | null, kit?: StepKit): SiteAp
     ...([SITE_ORIGIN, PREVIEW_ORIGIN].includes(env.BETTER_AUTH_URL)
       ? { indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY } }
       : {}),
-    hooks: (standard) => [standard.indexNow, standard.webmention, standard.purge],
+    hooks: (standard) => [standard.indexNow, standard.webmention],
   });
 }
 
@@ -57,9 +57,9 @@ export const carrelStep: GatewayStep<Env> = siteApiStep<Env>((env, kit, request)
   carrelSiteApi(env, request.headers.get("cf-connecting-ip"), kit),
 );
 
-/** The per-minute cron's job: puts due scheduled posts live, reruns failed hooks, deletes posts 30 days in the trash and prunes the replay store. A failed schedule fails the job and retries next minute. */
-export async function runCarrelSchedules(env: Env, now: Date): Promise<void> {
-  await carrelSiteApi(env, null).runSchedulesOrThrow({ now });
+/** The per-minute cron's job: reruns failed hooks, deletes posts 30 days in the trash and prunes the replay store. */
+export async function runCarrelMaintenance(env: Env): Promise<void> {
+  await carrelSiteApi(env, null).runMaintenance();
 }
 
 /** The first gateway step: a request outside the prefix presenting the Carrel key as bearer is refused 401 (constant-time check; an unset or short key matches nothing). */

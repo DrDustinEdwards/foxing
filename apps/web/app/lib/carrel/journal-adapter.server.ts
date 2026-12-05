@@ -4,10 +4,8 @@
 // A post credits one staff author (author_id), resolved from the file's display name on every save; a name that is no
 // one's is refused, and a post with none credits Foxing. A write with the Carrel key has no session, so versions are
 // credited to the post's author.
-// Scheduling: one row per post in site-api's scheduled_updates. On a draft it makes the post "scheduled"; on a live post
-// it is a waiting update that replaces the live text at publish_at. Every state-changing write drops the row (a save of a
-// live post keeps it, a rename moves it); the per-minute cron's runSchedules applies due rows. A version is updated_at in
-// ms plus, while a schedule waits, a hash of its time and change id.
+// Carrel holds scheduled posts and updates and sends each at its time, so the Journal has no schedules. A version is
+// updated_at in ms.
 // A rename moves the slug (the id and address) and leaves a 301 (journal_slug_redirects) for a post ever published.
 
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
@@ -21,7 +19,6 @@ import {
   type WriteResult,
 } from "@dustinedwards/site-api";
 import { SEARCH_FIELDS } from "@dustinedwards/site-api/frontmatter";
-import { d1ScheduledUpdates, waitingUpdates } from "@dustinedwards/site-api/schedules";
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import { adminRepo, createDb, type Db, isUniqueViolation } from "@foxing/core";
@@ -43,9 +40,7 @@ import {
   validated,
   versionOf,
   type JournalPost,
-  type Pending,
 } from "./journal-rows.server";
-import { journalScheduleAdapter } from "./journal-schedules.server";
 import { HISTORY_KEYS, journalToSource, type JournalFields } from "./journal-source";
 import { SITE_ORIGIN } from "../origins";
 import { journalMediaAdapter } from "./journal-media-adapter.server";
@@ -61,7 +56,6 @@ export function journalSiteAdapter(options: {
 }): SiteAdapter {
   const { env, sourceIp, renderPreview } = options;
   const db: Db = createDb(env.DB);
-  const schedules = d1ScheduledUpdates(env.DB);
 
   const namesOf = (ids: ReadonlyArray<string | null>) => adminRepo.journalPeopleNames(db, ids);
 
@@ -90,13 +84,6 @@ export function journalSiteAdapter(options: {
     return { ...validated(slug, fields), authorId: await authorIdFor(fields.authors, current) };
   }
 
-  async function pendingOf(slug: string): Promise<Pending> {
-    const waiting = await schedules.get(slug);
-    return waiting ? { publishAt: waiting.publishAt, changeId: waiting.changeId } : null;
-  }
-
-  const currentVersion = async (row: JournalPost) => versionOf(row, await pendingOf(row.slug));
-
   async function audit(action: string, params: Record<string, unknown>) {
     await adminRepo.writeAuditLog(db, {
       action,
@@ -108,13 +95,13 @@ export function journalSiteAdapter(options: {
 
   async function conflict(slug: string): Promise<VersionConflictError> {
     const now = await adminRepo.getJournalBySlug(db, slug);
-    return new VersionConflictError(now ? await currentVersion(now) : null);
+    return new VersionConflictError(now ? versionOf(now) : null);
   }
 
   async function expected(slug: string, version: string): Promise<JournalPost> {
     const row = await adminRepo.getJournalBySlug(db, slug);
     if (!row) throw new VersionConflictError(null);
-    const current = await currentVersion(row);
+    const current = versionOf(row);
     if (current !== version) throw new VersionConflictError(current);
     return row;
   }
@@ -127,8 +114,8 @@ export function journalSiteAdapter(options: {
   async function written(postId: string, changeId: string): Promise<WriteResult> {
     const row = await adminRepo.getJournalById(db, postId);
     if (!row) throw new Error(`journal post ${postId} was written and then could not be read`);
-    const { version, status, scheduledUpdate } = await summaryOf(row, await pendingOf(row.slug));
-    return { id: row.slug, version: version as string, status, changeId, scheduledUpdate };
+    const { version, status } = summaryOf(row);
+    return { id: row.slug, version: version as string, status, changeId };
   }
 
   async function save(row: JournalPost, source: string, changeId: string): Promise<Date> {
@@ -161,8 +148,6 @@ export function journalSiteAdapter(options: {
       { publishedAt },
     );
     if (!done) throw await conflict(slug);
-    // What goes live, or comes down, is this write, so a waiting schedule is dropped.
-    await schedules.remove(slug).run();
     await audit(on ? "journal.publish" : "journal.unpublish", {
       id: row.id,
       slug,
@@ -171,21 +156,6 @@ export function journalSiteAdapter(options: {
       ...(publishedAt ? { publishedAt: input.publishedAt } : {}),
     });
     return written(row.id, input.changeId);
-  }
-
-  async function putSchedule(
-    row: JournalPost,
-    input: { source: string; publishAt: string; changeId: string },
-  ) {
-    const { source, publishAt, changeId } = input;
-    await schedules.put(row.slug, { source, publishAt, changeId }).run();
-    await audit("journal.schedule", {
-      id: row.id,
-      slug: row.slug,
-      publishAt: new Date(publishAt).toISOString(),
-      changeId,
-    });
-    return written(row.id, changeId);
   }
 
   async function setTrashed(
@@ -202,8 +172,6 @@ export function journalSiteAdapter(options: {
       expectedUpdatedAt: row.updatedAt,
     });
     if (!done) throw await conflict(slug);
-    // A trashed post is off the Journal, so nothing it had waiting goes live.
-    if (trashed) await schedules.remove(slug).run();
     await audit(trashed ? "journal.trash" : "journal.restore", {
       id: row.id,
       slug,
@@ -238,8 +206,7 @@ export function journalSiteAdapter(options: {
         if (!person) return none;
         authorId = person.id;
       } else if (query.author !== undefined) authorId = null;
-      const waiting = await waitingUpdates(env.DB);
-      const filter = listFilter(query, [...waiting.keys()], authorId);
+      const filter = listFilter(query, authorId);
       const [rows, total] = await Promise.all([
         adminRepo.listJournalAdmin(db, { ...filter, sort, dir, limit: query.limit + 1, offset }),
         adminRepo.countJournalAdmin(db, filter),
@@ -248,13 +215,9 @@ export function journalSiteAdapter(options: {
       const names = await namesOf(page.map((row) => row.authorId));
       return {
         // A slug the contract's id grammar cannot carry is left out rather than failing the page.
-        items: await Promise.all(
-          page
-            .filter((row) => ContentId.safeParse(row.slug).success)
-            .map((row) =>
-              summaryOf(row, waiting.get(row.slug) ?? null, creditOf(names, row.authorId)),
-            ),
-        ),
+        items: page
+          .filter((row) => ContentId.safeParse(row.slug).success)
+          .map((row) => summaryOf(row, creditOf(names, row.authorId))),
         nextCursor: rows.length > query.limit ? String(offset + query.limit) : null,
         total,
         sorted: { sort, dir },
@@ -265,7 +228,7 @@ export function journalSiteAdapter(options: {
       const row = await adminRepo.getJournalBySlug(db, id);
       if (!row) return null;
       const fields = await fileOf(row);
-      const summary = await summaryOf(row, await pendingOf(id), fields.authors[0]);
+      const summary = summaryOf(row, fields.authors[0]);
       return {
         ...summary,
         format: "markdown",
@@ -274,18 +237,16 @@ export function journalSiteAdapter(options: {
       };
     },
 
-    // Keeps the stored status: a save to a live post edits it live (its waiting update stays), a scheduled draft goes back
-    // to draft, a new post starts as a draft.
+    // Keeps the stored status: a save to a live post edits it live, a new post starts as a draft.
     async saveDraft(id, input) {
       if (input.expectedVersion !== null) {
         const row = await expected(id, input.expectedVersion);
         notTrashed(row);
         await save(row, input.source, input.changeId);
-        if (!row.isPublished) await schedules.remove(id).run();
         return written(row.id, input.changeId);
       }
       const existing = await adminRepo.getJournalBySlug(db, id);
-      if (existing) throw new VersionConflictError(await currentVersion(existing));
+      if (existing) throw new VersionConflictError(versionOf(existing));
       const { authorId, ...values } = await rowValues(id, readSource(input.source), null);
       let postId: string;
       try {
@@ -305,15 +266,6 @@ export function journalSiteAdapter(options: {
     // A first publish from the Carrel key is allowed; setJournalPublished stamps published_at the first time.
     async publish(id, input) {
       return setPublished(id, true, input);
-    },
-
-    async schedule(id, input) {
-      const row = await expected(id, input.expectedVersion);
-      notTrashed(row);
-      const source = input.source ?? journalToSource(await fileOf(row));
-      await rowValues(id, readSource(source), row.authorId);
-      if (input.source !== undefined) await save(row, input.source, input.changeId);
-      return putSchedule(row, { ...input, source });
     },
 
     async unpublish(id, input) {
@@ -346,7 +298,6 @@ export function journalSiteAdapter(options: {
         throw new RefusedError("Move the post to the trash first: a delete cannot be undone.");
       if (!(await adminRepo.deleteJournalPost(db, row.id, { expectedUpdatedAt: row.updatedAt })))
         throw await conflict(id);
-      await schedules.remove(id).run();
       await audit("journal.delete", { id: row.id, slug: id, changeId: input.changeId });
     },
 
@@ -372,17 +323,6 @@ export function journalSiteAdapter(options: {
         throw error;
       }
       if (!done) throw await conflict(id);
-      const waiting = await schedules.get(id);
-      if (waiting) {
-        await schedules
-          .put(newId, {
-            source: waiting.source,
-            publishAt: waiting.publishAt,
-            changeId: waiting.changeId,
-          })
-          .run();
-        await schedules.remove(id).run();
-      }
       await audit("journal.rename", {
         id: row.id,
         slug: newId,
@@ -400,13 +340,13 @@ export function journalSiteAdapter(options: {
         row.authorId,
         ...earlier.flatMap((v) => [v.savedBy, v.authorId]),
       ]);
-      return revisionItems(row, earlier, names, await currentVersion(row));
+      return revisionItems(row, earlier, names, versionOf(row));
     },
 
     async revisionSource(id, version) {
       const row = await adminRepo.getJournalBySlug(db, id);
       if (!row) return null;
-      if (version === (await currentVersion(row))) return journalToSource(await fileOf(row));
+      if (version === versionOf(row)) return journalToSource(await fileOf(row));
       if (!version.startsWith(REVISION_PREFIX)) return null;
       const earlier = await adminRepo.getJournalVersion(
         db,
@@ -443,22 +383,9 @@ export function journalSiteAdapter(options: {
     return page.text();
   }
 
-  const scheduled = journalScheduleAdapter({
-    db,
-    schedules,
-    expected,
-    held,
-    rowValues,
-    save,
-    putSchedule,
-    audit,
-    written,
-  });
-
   return {
     site: { id: "foxing", name: "Foxing", origin: FOXING_ORIGIN },
     content,
-    schedules: scheduled,
     renderVersion: RENDER_VERSION,
     preview: { render },
     media: journalMediaAdapter({ env, audit }),

@@ -1,5 +1,4 @@
 import {
-  contentVersion,
   RefusedError,
   ContentTag,
   type ContentStatus,
@@ -65,22 +64,17 @@ export function blankPost(slug: string): JournalPost {
   };
 }
 
-export type Pending = { publishAt: string; changeId: string } | null;
-
-/** A post's version: its updated_at in milliseconds, which every Journal write moves forward, and its schedule's. */
-export async function versionOf(row: { updatedAt: Date }, pending: Pending): Promise<string> {
-  const updated = String(row.updatedAt.getTime());
-  if (!pending) return updated;
-  return `${updated}.${(await contentVersion([pending.publishAt, pending.changeId])).slice(0, 16)}`;
+/** A post's version: its updated_at in milliseconds, which every Journal write moves forward. */
+export function versionOf(row: { updatedAt: Date }): string {
+  return String(row.updatedAt.getTime());
 }
 
 function iso(at: Date | null | undefined): string | null {
   return at ? at.toISOString() : null;
 }
 
-function statusOf(row: { isPublished: boolean }, pending: Pending): ContentStatus {
-  if (row.isPublished) return "published";
-  return pending ? "scheduled" : "draft";
+function statusOf(row: { isPublished: boolean }): ContentStatus {
+  return row.isPublished ? "published" : "draft";
 }
 
 export function fieldsOf(row: JournalPost, author: string): JournalFields {
@@ -143,7 +137,7 @@ export function validated(slug: string, fields: JournalFields) {
   return values;
 }
 
-export async function summaryOf(
+export function summaryOf(
   row: {
     slug: string;
     title: string;
@@ -154,21 +148,18 @@ export async function summaryOf(
     updatedAt: Date;
     trashedAt: Date | null;
   },
-  pending: Pending,
   author?: string,
-): Promise<ContentSummary> {
-  const status = statusOf(row, pending);
+): ContentSummary {
+  const status = statusOf(row);
   return {
     id: row.slug,
     kind: KIND,
     title: row.title,
     status,
     path: status === "published" ? `/journal/${row.slug}` : null,
-    publishAt: status === "scheduled" ? (pending?.publishAt ?? null) : null,
     publishedAt: status === "published" ? iso(row.publishedAt) : null,
     updatedAt: iso(row.updatedAt),
-    version: await versionOf(row, pending),
-    scheduledUpdate: row.isPublished && pending ? { ...pending } : null,
+    version: versionOf(row),
     // Only tags the contract can carry, so one odd tag never fails the list.
     tags: (row.tags ?? []).filter((t) => ContentTag.safeParse(t).success),
     ...(author ? { authors: [author] } : {}),
@@ -179,15 +170,11 @@ export async function summaryOf(
 
 export function listFilter(
   query: ListQuery,
-  scheduled: string[],
   authorId: string | null | undefined,
 ): adminRepo.JournalAdminQuery {
   return {
     authorId,
     published: query.status === undefined ? undefined : query.status === "published",
-    // A scheduled post is a draft with a schedule waiting; a draft has none.
-    ...(query.status === "scheduled" ? { slugs: scheduled } : {}),
-    ...(query.status === "draft" ? { exceptSlugs: scheduled } : {}),
     q: query.q,
     tag: query.tag,
     publishedAfter: query.publishedAfter ? new Date(query.publishedAfter) : undefined,
