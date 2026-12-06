@@ -13,6 +13,12 @@ describe("resolveSyncOp - update (row-level LWW)", () => {
       action: "update",
     });
   });
+  it("drops an update older than the row (stale), so a late device never overwrites a newer edit", () => {
+    expect(resolveSyncOp(existingAt(200), { verb: "update", clientTs: 199 })).toEqual({
+      action: "noop",
+      reason: "stale",
+    });
+  });
   it("upsert-recovers: an update for a missing row inserts it (create op was lost)", () => {
     expect(resolveSyncOp(null, { verb: "update", clientTs: 200 })).toEqual({ action: "insert" });
   });

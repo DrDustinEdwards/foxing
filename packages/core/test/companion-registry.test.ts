@@ -36,10 +36,15 @@ describe("companion registry integrity", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("assigns tier consistently with the action's list membership", () => {
+  it("assigns tier consistently with the action's list membership, and every action is in exactly one list", () => {
     for (const action of COMPANION_REGISTRY) {
-      if (PLUS_ACTION_NAMES.includes(action.name)) expect(action.tier).toBe("plus");
-      if (CACHED_ACTION_NAMES.includes(action.name)) expect(action.tier).toBe("free-cached");
+      const plus = PLUS_ACTION_NAMES.includes(action.name);
+      const cached = CACHED_ACTION_NAMES.includes(action.name);
+      if (plus) expect(action.tier).toBe("plus");
+      if (cached) expect(action.tier).toBe("free-cached");
+      // An action with another tier (free, say) belongs in neither list; plus and cached ones in exactly one.
+      expect(plus && cached).toBe(false);
+      expect(plus || cached).toBe(action.tier === "plus" || action.tier === "free-cached");
     }
   });
 

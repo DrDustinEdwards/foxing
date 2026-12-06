@@ -19,6 +19,16 @@ describe("tierForStatus", () => {
 });
 
 describe("interpretStripeEvent", () => {
+  it("links the customer and subscription to the user a completed checkout names", () => {
+    expect(
+      interpretStripeEvent({
+        id: "evt_1",
+        type: "checkout.session.completed",
+        object: { client_reference_id: "user_1", customer: "cus_1", subscription: "sub_1" },
+      }),
+    ).toEqual({ op: "link", userId: "user_1", customerId: "cus_1", subscriptionId: "sub_1" });
+  });
+
   it("ignores a checkout missing the user reference and unrelated events", () => {
     const checkout = interpretStripeEvent({
       id: "evt_2",

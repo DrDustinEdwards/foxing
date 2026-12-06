@@ -141,6 +141,8 @@ describe("clubs API (web -> api -> core -> D1)", () => {
         ),
       );
     expect(ownerNotifs).toHaveLength(1);
+    // The club travels with the notification, so a tap can open it.
+    expect(ownerNotifs[0].data).toMatchObject({ clubId: body.club.id });
 
     const approve = await call(`/clubs/${body.club.id}/members/req_user/approve`, {
       method: "POST",
@@ -165,6 +167,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
         ),
       );
     expect(approvalNotif).toHaveLength(1);
+    expect(approvalNotif[0].data).toMatchObject({ clubId: body.club.id });
     const joinedActivity = await db
       .select()
       .from(schema.activityEvents)
@@ -321,6 +324,39 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, "voter6"), eq(schema.notifications.type, "poll")));
     expect(closedNotif.length).toBeGreaterThanOrEqual(1);
+    for (const n of closedNotif)
+      expect(n.data).toMatchObject({ clubId: body.club.id, pollId: poll.id });
+  });
+
+  it("a new poll and a new meeting notify the other members with the club's id", async () => {
+    await seedUser("owner7", "plus");
+    await seedUser("member7", "free");
+    const { body } = await createClub("owner7");
+    await call(`/clubs/${body.club.id}/join`, { method: "POST", user: "member7" });
+    await call(`/clubs/${body.club.id}/polls`, {
+      method: "POST",
+      user: "owner7",
+      body: {
+        title: "Next read",
+        options: [
+          { id: "o1", label: "A" },
+          { id: "o2", label: "B" },
+        ],
+      },
+    });
+    const meetingRes = await call(`/clubs/${body.club.id}/meetings`, {
+      method: "POST",
+      user: "owner7",
+      body: { title: "Discussion night", meetingDate: Date.now() + 86_400_000 },
+    });
+    expect(meetingRes.status).toBe(201);
+
+    const rows = await createDb(env.DB)
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.userId, "member7"));
+    expect(rows.map((r) => r.type).sort()).toEqual(["meeting_reminder", "poll"]);
+    for (const n of rows) expect(n.data).toMatchObject({ clubId: body.club.id });
   });
 
   it("a member's live socket upgrades through the API to the club's ClubRoom", async () => {

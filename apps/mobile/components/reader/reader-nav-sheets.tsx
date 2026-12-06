@@ -12,6 +12,7 @@ export function ReaderNavSheets({
   bookId,
   bookTitle,
   bookAuthor,
+  bookLanguage,
   progress,
   highlightsOpen,
   onCloseHighlights,
@@ -30,6 +31,7 @@ export function ReaderNavSheets({
   bookId: string;
   bookTitle: string;
   bookAuthor: string;
+  bookLanguage: string;
   progress: number;
   highlightsOpen: boolean;
   onCloseHighlights: () => void;
@@ -86,6 +88,7 @@ export function ReaderNavSheets({
       <TtsBar
         visible={ttsOpen}
         chapterText={ttsText}
+        language={bookLanguage}
         onCurrentSentence={(index) => {
           readerRef.current?.highlightSentence(index);
         }}
