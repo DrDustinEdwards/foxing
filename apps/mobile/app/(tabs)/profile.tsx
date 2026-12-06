@@ -1,14 +1,13 @@
 import { useMe, useMyAnnotations, useProfilePage, useStats } from "@foxing/client";
 import { useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
+import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { SignOut, BookOpen, GearSix, Sparkle } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { authClient, queryClient } from "@/lib/api";
-import { clearQueue } from "@/lib/sync-queue";
+import { signOutAndClear } from "@/lib/sign-out";
 import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { RecentHighlightsSection } from "@/components/profile/recent-highlights-section";
@@ -32,9 +31,11 @@ export default function ProfileScreen() {
   const anchorBookId = reading?.bookId ?? publicPage?.finishedBooks[0]?.bookId ?? null;
 
   const signOut = async () => {
-    await clearQueue();
-    await authClient.signOut();
-    queryClient.clear();
+    try {
+      await signOutAndClear();
+    } catch {
+      Alert.alert("Couldn't sign out", "Check your connection and try again.");
+    }
   };
 
   return (

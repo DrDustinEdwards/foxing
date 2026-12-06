@@ -250,7 +250,6 @@ export default function Reader() {
           setReaderError(null);
         }}
         onError={(message) => {
-          console.log("[reader] error", message);
           setReaderState("error");
           setReaderError(message);
         }}
@@ -274,11 +273,9 @@ export default function Reader() {
             toggleChrome();
             return;
           }
-          console.log("[reader] word tap", { word, rect });
           showWordPill({ word, surroundingText, cfi }, rect);
         }}
         onPassageSelected={(text, cfi, rect: ReaderRect) => {
-          console.log("[reader] passage select", { chars: text.length, rect });
           showPassagePill({ text, cfi }, rect);
         }}
         onTap={() => {
