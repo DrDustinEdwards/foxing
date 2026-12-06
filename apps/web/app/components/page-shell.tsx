@@ -62,7 +62,11 @@ function SiteNav() {
 
   async function signOut() {
     setSigningOut(true);
-    await (await import("~/lib/auth-client")).signOutToHome();
+    try {
+      await (await import("~/lib/auth-client")).signOutToHome();
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   const sections: HeaderSection[] = [

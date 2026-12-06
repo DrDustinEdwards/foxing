@@ -1,7 +1,7 @@
 import type { HighlightColor } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
-import { DEFAULT_SETTINGS, type ReaderSettings } from "~/lib/reader/settings";
+import { DEFAULT_SETTINGS, READING_CANVAS, type ReaderSettings } from "~/lib/reader/settings";
 
 export interface ReaderAnnotation {
   id: string;
@@ -73,12 +73,26 @@ function layerShown(layer: ReaderOther["layer"], state: LayerState): boolean {
   return state.clubs; // club | friend
 }
 
-export function parseLayers(raw: string | null): LayerState {
+/** Keeps only the keys `defaults` has, and only values of the same type: the stored JSON is whatever this browser held. */
+function pickKnown<T extends object>(defaults: T, raw: string | null): T {
+  if (!raw) return defaults;
   try {
-    return raw ? { ...DEFAULT_LAYERS, ...JSON.parse(raw) } : DEFAULT_LAYERS;
+    const stored: unknown = JSON.parse(raw);
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return defaults;
+    const known = defaults as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...known };
+    for (const [key, fallback] of Object.entries(known)) {
+      const value = (stored as Record<string, unknown>)[key];
+      if (typeof value === typeof fallback) out[key] = value;
+    }
+    return out as T;
   } catch {
-    return DEFAULT_LAYERS;
+    return defaults;
   }
+}
+
+export function parseLayers(raw: string | null): LayerState {
+  return pickKnown(DEFAULT_LAYERS, raw);
 }
 
 export function samePosition(a: Locator | null, b: Locator | null): boolean {
@@ -103,11 +117,47 @@ function visibleFrame(container: HTMLElement | null): HTMLIFrameElement | null {
 }
 
 export function parseSettings(raw: string | null): ReaderSettings {
-  try {
-    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
+  const s = pickKnown(DEFAULT_SETTINGS, raw);
+  // The same type is not enough for the enums: a theme or column count outside the set falls back.
+  return {
+    ...s,
+    theme: Object.hasOwn(READING_CANVAS, s.theme) ? s.theme : DEFAULT_SETTINGS.theme,
+    columns: s.columns === 2 ? 2 : 1,
+    fontSize: Number.isFinite(s.fontSize) ? s.fontSize : DEFAULT_SETTINGS.fontSize,
+    lineHeight: Number.isFinite(s.lineHeight) ? s.lineHeight : DEFAULT_SETTINGS.lineHeight,
+    margin: Number.isFinite(s.margin) ? s.margin : DEFAULT_SETTINGS.margin,
+  };
+}
+
+type KeyLike = {
+  key: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+
+/**
+ * What a key press does to the page. Browser shortcuts (Alt or Cmd with an arrow is Back and Forward) are left
+ * alone, and so are keys typed into a field, slider or select; Space is not taken from a focused button or link,
+ * where it activates it.
+ */
+export function pageKeyAction(e: KeyLike, target: Element | null): "next" | "prev" | null {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  const el = target as HTMLElement | null;
+  if (
+    el?.isContentEditable ||
+    el?.closest?.("input,textarea,select,[role=slider],[contenteditable=true]")
+  ) {
+    return null;
   }
+  const activatable = !!el?.closest?.(
+    "button,a[href],summary,[role=button],[role=tab],[role=menuitem]",
+  );
+  if (e.key === " ") return activatable ? null : "next";
+  if (e.key === "ArrowRight" || e.key === "PageDown") return "next";
+  if (e.key === "ArrowLeft" || e.key === "PageUp") return "prev";
+  return null;
 }
 
 /** The mine/others decorations to draw: "My clubs" = club + friend, "Everyone" = public. */

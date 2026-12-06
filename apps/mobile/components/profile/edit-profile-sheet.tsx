@@ -1,4 +1,10 @@
-import { useChangeUsername, useUpdateMe, useUsernameAvailable } from "@foxing/client";
+import {
+  isValidUsername,
+  useChangeUsername,
+  useUpdateMe,
+  useUsernameAvailable,
+  USERNAME_HINT,
+} from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
@@ -32,7 +38,6 @@ const GENRES: Array<{ slug: string; label: string }> = [
 ];
 
 const BIO_MAX = 160;
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 
 type UsernameStatus = "idle" | "same" | "invalid" | "checking" | "available" | "taken";
 
@@ -64,7 +69,7 @@ export function EditProfileSheet({ visible, profile, onClose }: Props) {
   }, [visible]);
 
   const changed = username !== profile.username;
-  const valid = USERNAME_RE.test(username);
+  const valid = isValidUsername(username);
   const available = useUsernameAvailable(username, visible && changed && valid);
   const usernameStatus: UsernameStatus = !changed
     ? "same"
@@ -100,7 +105,7 @@ export function EditProfileSheet({ visible, profile, onClose }: Props) {
   const usernameMessage = () => {
     switch (usernameStatus) {
       case "invalid":
-        return { text: "3 to 30 lowercase letters, numbers, underscores", color: colors.error };
+        return { text: USERNAME_HINT, color: colors.error };
       case "checking":
         return { text: "Checking…", color: colors.textTertiary };
       case "available":

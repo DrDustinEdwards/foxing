@@ -11,7 +11,7 @@ export async function adminFetch(
 ): Promise<Result> {
   const res = await fetch(`/api/v1/admin${path}`, {
     method: init?.method ?? "POST",
-    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   const body = await res.json().catch(() => null);

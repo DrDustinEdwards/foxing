@@ -1,5 +1,5 @@
 import { NativeSelect } from "capsomer/react/select-native";
-import { isoWeek, useCreateGoal } from "@foxing/client";
+import { currentGoalPeriod, useCreateGoal } from "@foxing/client";
 import { useState } from "react";
 
 type Period = "year" | "month" | "week";
@@ -15,9 +15,7 @@ export function useGoalDraft() {
       type: "books",
       target,
       periodType: period,
-      year: now.getFullYear(),
-      ...(period === "month" ? { month: now.getMonth() + 1 } : {}),
-      ...(period === "week" ? { week: isoWeek(now) } : {}),
+      ...currentGoalPeriod(period, now),
     });
   }
 
@@ -64,14 +62,30 @@ export function TargetInput({
   value: number;
   onChange: (n: number) => void;
 }) {
+  // The field holds what is typed, so it can be emptied while typing; the target only takes a whole number from 1.
+  const [draft, setDraft] = useState(String(value));
+  const [followed, setFollowed] = useState(value);
+  if (value !== followed) {
+    setFollowed(value);
+    setDraft(String(value));
+  }
   return (
     <label className="cap-text" data-size="small" data-face="ui">
       <span className="cap-sr-only">{label}</span>
       <input
         type="number"
         min={1}
-        value={value}
-        onChange={(e) => onChange(Math.max(1, Number(e.target.value)))}
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const n = Math.floor(Number(e.target.value));
+          if (e.target.value !== "" && n >= 1) onChange(n);
+        }}
+        onBlur={() => {
+          const n = Math.max(1, Math.floor(Number(draft)) || 1);
+          setDraft(String(n));
+          onChange(n);
+        }}
         className="cap-input fx-goals-input"
       />
     </label>

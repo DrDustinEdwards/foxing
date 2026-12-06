@@ -37,7 +37,7 @@ export function MembershipControls({
         <button
           type="button"
           onClick={() => join.fire({ clubId })}
-          disabled={pending}
+          disabled={pending || membership?.status === "requested"}
           className="cap-btn"
           data-variant="primary"
         >

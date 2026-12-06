@@ -32,7 +32,7 @@ import {
   popularSpecs,
 } from "./reader-types";
 import { ProgressScrubber } from "./reader-scrubber";
-import { usePageKeys, useReaderWrites } from "./reader-writes";
+import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
 import { AttributionPopover, EditPopover, NoteComposer, SelectionToolbar } from "./reader-popovers";
 import {
   ContentsList,
@@ -63,6 +63,8 @@ export function ReaderView(props: ReaderViewProps) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flushSave = useRef(() => {}); // saves the position waiting out the debounce, when the reader leaves
   const lastSavedRef = useRef<Locator | null>(initialLocator);
+  // When a mark was opened from Contents: the jump it starts fires onPosition, which must not close that popover.
+  const openedMarkAt = useRef(0);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMsg, setErrorMsg] = useState("");
@@ -72,9 +74,9 @@ export function ReaderView(props: ReaderViewProps) {
   // The layers live in the shared cache: every write patches it first and rolls back on failure.
   const resolved = useBookAnnotations(book.id, props.layers).data;
   const annotations = resolved.mine as ReaderAnnotation[];
-  const others = resolved.others as unknown as ReaderOther[];
-  const comments = resolved.comments as unknown as ReaderComment[];
-  const popular = resolved.popular as unknown as ReaderPopular[];
+  const others = resolved.others as ReaderOther[];
+  const comments = resolved.comments as ReaderComment[];
+  const popular = resolved.popular as ReaderPopular[];
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
@@ -175,8 +177,11 @@ export function ReaderView(props: ReaderViewProps) {
               setPct(annotationPct(loc) ?? 0);
               if (typeof loc.title === "string") setChapter(loc.title);
               setSelection(null);
-              setEditing(null);
-              setEditAnchor(null);
+              // A position within 2 s of openMark is that jump settling, not the reader moving on.
+              if (Date.now() - openedMarkAt.current > 2000) {
+                setEditing(null);
+                setEditAnchor(null);
+              }
               setAttribution(null);
               setAttributionAnchor(null);
               if (signedIn) scheduleSave(loc);
@@ -237,6 +242,7 @@ export function ReaderView(props: ReaderViewProps) {
     // oxlint-disable-next-line react/exhaustive-deps -- mount once per book; inputs are session-stable or ref-read
   }, [manifestUrl]);
 
+  useFlushOnHide(flushSave);
   usePageKeys(engineRef, !!(panel || noteDraft || editing || signInPrompt || attribution));
 
   const updateSettings = useCallback(
@@ -268,7 +274,7 @@ export function ReaderView(props: ReaderViewProps) {
         sel.context,
         currentLocatorRef.current?.locations,
       );
-      await persistAnnotation({
+      const saved = await persistAnnotation({
         type: body ? "note" : "highlight",
         locator,
         color,
@@ -276,6 +282,7 @@ export function ReaderView(props: ReaderViewProps) {
         selectedText: sel.text,
         visibility: shareToClub && canShareToClub ? "club" : undefined,
       });
+      if (!saved) return; // keep the selection and the typed note to try again
       setSelection(null);
       setNoteDraft(null);
       clearNativeSelection();
@@ -321,6 +328,7 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const openMark = useCallback((a: ReaderAnnotation) => {
+    openedMarkAt.current = Date.now();
     if (a.locator) engineRef.current?.goToLocator(a.locator);
     setPanel(null);
     setEditAnchor(null);

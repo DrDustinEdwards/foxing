@@ -3,6 +3,7 @@ import { View, Text, Pressable, TextInput, Image, ActivityIndicator } from "reac
 import { Screen } from "@/components/ui/screen";
 import { StepHint } from "@/components/ui/form-field";
 import { Check, BookOpen } from "phosphor-react-native";
+import { USERNAME_HINT } from "@foxing/client";
 import type { BookCard } from "@foxing/types";
 import { Colors, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -173,7 +174,7 @@ export function ProfileStep({
     "font-ui rounded-xl px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border border-border-interactive-light dark:border-border-interactive-dark";
   const note =
     status === "invalid"
-      ? "Use 3 to 30 lowercase letters, numbers, _ or -, not starting or ending with _ or -."
+      ? USERNAME_HINT
       : status === "checking"
         ? "Checking..."
         : status === "available"
