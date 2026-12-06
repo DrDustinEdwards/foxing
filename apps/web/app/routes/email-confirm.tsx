@@ -128,4 +128,4 @@ export default function EmailConfirm({ loaderData, actionData }: Route.Component
   );
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };

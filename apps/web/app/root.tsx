@@ -29,7 +29,9 @@ import "@fontsource/dm-mono/500.css";
 import stylesheet from "./app.css?url";
 import { cloudflareContext } from "./context";
 import { getNavMenu, getNavUser } from "./lib/nav.server";
+import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
+import { SITE_ORIGIN, WEB_ANALYTICS_BEACON, WEB_ANALYTICS_TOKEN } from "./lib/origins";
 import { SITE_NAME } from "./lib/seo";
 import { markup } from "capsomer/behavior/trusted-html";
 
@@ -63,6 +65,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const hydrates =
     signedIn ||
     matches.some((m) => (m.handle as { hydrate?: boolean } | undefined)?.hydrate === true);
+  // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
+  // Analytics beacon and no Search for Agents lines.
+  const privatePage = matches.some(
+    (m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true,
+  );
   return (
     <html
       lang="en"
@@ -83,6 +90,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Same-origin, so script-src 'self' allows it; the nonce is renewed per reader like every other. Not on a
             hydrating page, whose React components wire the same markup themselves. */}
         {hydrates ? null : <script {...SITE_SCRIPT} defer nonce={nonce} />}
+        {/* Every page leaves with no-transform (workers/app.ts), so Cloudflare adds neither of these and a public page
+            writes them itself: the Search for Agents lines and the Web Analytics beacon. A private page has neither. */}
+        {privatePage
+          ? null
+          : searchForAgentsMeta(SITE_ORIGIN).map((line) => <meta key={line.name} {...line} />)}
+        {privatePage ? null : (
+          <script
+            {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
+            data-cf-beacon={WEB_ANALYTICS_BEACON}
+            nonce={nonce}
+            suppressHydrationWarning
+          />
+        )}
       </head>
       <body>
         {children}

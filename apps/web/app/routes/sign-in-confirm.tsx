@@ -59,4 +59,4 @@ export default function SignInConfirm({ loaderData, actionData }: Route.Componen
   );
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
