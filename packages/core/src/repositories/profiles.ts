@@ -1,6 +1,6 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 // All profile data access goes through here so a tenancy layer can be added without touching call sites.
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { profiles } from "../schema";
 import type { UpdateMeInput } from "../validators/profile";
@@ -113,15 +113,52 @@ export async function getProfileByStripeCustomerId(
   return rows[0] ?? null;
 }
 
+/**
+ * Links the reader to a Stripe customer, once. A reader who already has a different customer keeps it (false): the second
+ * checkout's customer must not replace the one whose subscription is billing. Clears the open-checkout claim.
+ */
 export async function setStripeCustomerId(
   db: Db,
   userId: string,
   stripeCustomerId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(profiles)
-    .set({ stripeCustomerId, updatedAt: new Date() })
-    .where(eq(profiles.id, userId));
+    .set({ stripeCustomerId, checkoutStartedAt: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(profiles.id, userId),
+        or(isNull(profiles.stripeCustomerId), eq(profiles.stripeCustomerId, stripeCustomerId)),
+      ),
+    )
+    .returning({ id: profiles.id });
+  return rows.length > 0;
+}
+
+/** How long one checkout stays the reader's only open one; its Stripe session expires at the same time. */
+export const CHECKOUT_WINDOW_MS = 30 * 60_000;
+
+/** Takes the reader's single checkout slot. False when another checkout started inside the window. */
+export async function claimCheckout(db: Db, userId: string, now = Date.now()): Promise<boolean> {
+  const rows = await db
+    .update(profiles)
+    .set({ checkoutStartedAt: new Date(now) })
+    .where(
+      and(
+        eq(profiles.id, userId),
+        or(
+          isNull(profiles.checkoutStartedAt),
+          lt(profiles.checkoutStartedAt, new Date(now - CHECKOUT_WINDOW_MS)),
+        ),
+      ),
+    )
+    .returning({ id: profiles.id });
+  return rows.length > 0;
+}
+
+/** Gives the slot back when Stripe refused to open a session. */
+export async function releaseCheckout(db: Db, userId: string): Promise<void> {
+  await db.update(profiles).set({ checkoutStartedAt: null }).where(eq(profiles.id, userId));
 }
 
 export type SubscriptionState = {

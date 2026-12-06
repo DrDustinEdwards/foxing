@@ -1,7 +1,7 @@
 // Checkout and portal are user-initiated; neither writes the tier, only the Stripe webhook does. An unconfigured Stripe throws
 // BillingNotConfiguredError, surfaced as a 503.
 import { Hono } from "hono";
-import { billing, billingCheckoutInput } from "@foxing/core";
+import { billing, billingCheckoutInput, profilesRepo } from "@foxing/core";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
@@ -29,6 +29,12 @@ billingRoutes.post("/billing/checkout", rateLimit("write"), async (c) => {
   )
     throw errors.conflict("You already have a subscription. Manage it from the billing portal.");
 
+  // One open checkout per reader. Tier and customer id are written later by the webhook, so those checks alone let a second
+  // click open a second subscription (and a second trial) before the first one links.
+  const startedAt = Date.now();
+  if (!(await profilesRepo.claimCheckout(c.get("db"), session.id, startedAt)))
+    throw errors.conflict("A checkout is already open. Finish it, or try again in half an hour.");
+
   try {
     const { url } = await client.createCheckoutSession({
       priceId: billing.priceIdForPlan(input.plan, prices),
@@ -38,9 +44,12 @@ billingRoutes.post("/billing/checkout", rateLimit("write"), async (c) => {
       trial: !profile?.stripeCustomerId,
       successUrl: `${origin}/settings?billing=success`,
       cancelUrl: `${origin}/settings?billing=canceled`,
+      idempotencyKey: `checkout:${session.id}:${startedAt}`,
+      expiresAt: Math.floor((startedAt + profilesRepo.CHECKOUT_WINDOW_MS) / 1000),
     });
     return c.json({ url });
   } catch (err) {
+    await profilesRepo.releaseCheckout(c.get("db"), session.id);
     unavailableIfUnconfigured(err);
   }
 });

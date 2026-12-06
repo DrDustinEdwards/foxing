@@ -54,6 +54,8 @@ export type SyncOpResult = {
   action: SyncDecision["action"];
   reason?: string;
   error?: string;
+  /** The op may still apply: keep it queued and send it again. Set on a failure that is not the op's own fault. */
+  retry?: boolean;
 };
 
 /** A device clock may run ahead a little; past this a stamp would beat every honest later edit. */
@@ -81,11 +83,13 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
 
       switch (decision.action) {
         case "insert":
-          await adapter.insert(db, userId, op);
+          // The streak first: if the insert then fails, the op is retried and the streak write repeats harmlessly. The other
+          // order loses the streak for good, because the retry finds the session row and stops as a replay.
           if (op.resource === "session") {
             const p = op.payload as { startedAt: number; pagesRead?: number };
             await recordReadingSession(db, userId, p.startedAt, p.pagesRead ?? 0);
           }
+          await adapter.insert(db, userId, op);
           break;
         case "update":
           await adapter.update(db, userId, op);
@@ -100,7 +104,14 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       logEvent("sync_apply_failed", { error: err, resource: op.resource }, { level: "error" });
-      results.push({ id: op.id, status: "skipped", action: "noop", error: "apply_failed" });
+      // A store error is not the op's fault: the client keeps it and sends it again. Only invalid_payload is final.
+      results.push({
+        id: op.id,
+        status: "skipped",
+        action: "noop",
+        error: "apply_failed",
+        retry: true,
+      });
     }
   }
   return results;

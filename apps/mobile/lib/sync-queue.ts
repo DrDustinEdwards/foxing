@@ -17,6 +17,8 @@ interface SyncOpResult {
   action: string;
   reason?: string;
   error?: string;
+  /** The server could not apply it for a reason that may pass: keep it queued. */
+  retry?: boolean;
 }
 
 interface SyncPushResponse {
@@ -112,8 +114,9 @@ export async function flush(
       }
       const body = (await res.json().catch(() => null)) as SyncPushResponse | null;
       const results = body?.results ?? [];
-      // An op-level error is terminal (a bad payload will not become valid on retry), so those are dropped too.
-      const answered = new Set(results.map((r) => r.id));
+      // An op the server marked retry (a store error) stays queued. Every other answer is final, a bad payload included,
+      // because it will not become valid on retry.
+      const answered = new Set(results.filter((r) => !r.retry).map((r) => r.id));
       pushed += results.filter((r) => r.status === "applied").length;
       const rest = await exclusive(async () => {
         const fresh = (await readQueue()).filter((op) => !answered.has(op.id));
@@ -121,7 +124,7 @@ export async function flush(
         return fresh;
       });
       // No forward progress: stop rather than hot-loop on a failing head op.
-      if (results.length === 0 || rest.length === 0) break;
+      if (answered.size === 0 || rest.length === 0) break;
     }
     return { pushed, remaining: (await readQueue()).length };
   } finally {

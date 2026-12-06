@@ -48,7 +48,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # @readium/shared names @edrlab/thorium-locales by an SSH git URL; CI has no key, so fetch it over HTTPS.
       - run: npm ci
       # wrangler.jsonc is gitignored; typegen + vitest-pool need a config present.
       # Placeholder IDs are fine for local D1 (miniflare) and typegen.

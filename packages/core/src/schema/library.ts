@@ -41,6 +41,8 @@ export const profiles = sqliteTable("profiles", {
   subscriptionTier: text("subscription_tier").notNull().default("free"), // free | plus
   // Stripe billing. The webhook is the single writer of these + tier.
   stripeCustomerId: text("stripe_customer_id"),
+  // When a checkout was started and not yet linked by the webhook: one open checkout per reader, so a double click or a second tab cannot open a second subscription.
+  checkoutStartedAt: ts("checkout_started_at"),
   subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
   subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
   visibility: json<VisibilityPrefs>("visibility"),

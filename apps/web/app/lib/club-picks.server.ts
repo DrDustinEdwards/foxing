@@ -128,20 +128,33 @@ export async function runClubPicks(env: Env) {
     const at = now.getTime();
     if (!bookId) {
       bookId = crypto.randomUUID();
-      const slug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
-      await env.DB.prepare(
-        `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, source, source_type, language,
-           subjects, mood_tags, content_warnings, is_staff_pick, rating_count, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'community', 'community', 'en', '[]', '[]', '[]', 0, 0, ?, ?)`,
-      )
-        .bind(bookId, pick.title, pick.author, slugify(pick.author), slug, at, at)
-        .run();
-      bookId = (
-        await env.DB.prepare("SELECT id FROM books WHERE slug = ?")
-          .bind(slug)
-          .first<{ id: string }>()
-      )?.id;
-      if (!bookId) continue;
+      const baseSlug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
+      const insertBook = async (slug: string) =>
+        (
+          await env.DB.prepare(
+            `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, source, source_type, language,
+               subjects, mood_tags, content_warnings, is_staff_pick, rating_count, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, 'community', 'community', 'en', '[]', '[]', '[]', 0, 0, ?, ?)`,
+          )
+            .bind(bookId, pick.title, pick.author, slugify(pick.author), slug, at, at)
+            .run()
+        ).meta.changes > 0;
+      if (!(await insertBook(baseSlug))) {
+        // The slug is taken. Adopt that row only when it is the same work; a different book that shares the slug
+        // must not carry this pick, so this one gets its own address.
+        const taken = await env.DB.prepare("SELECT id, title, author FROM books WHERE slug = ?")
+          .bind(baseSlug)
+          .first<{ id: string; title: string; author: string }>();
+        if (
+          taken &&
+          taken.title.toLowerCase() === pick.title.toLowerCase() &&
+          taken.author.toLowerCase().includes(lastName.toLowerCase())
+        ) {
+          bookId = taken.id;
+        } else if (!(await insertBook(`${baseSlug}-${bookId.slice(0, 8)}`))) {
+          continue;
+        }
+      }
     }
 
     await env.DB.prepare(

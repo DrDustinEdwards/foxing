@@ -5,7 +5,7 @@
 //
 // It sets up:
 //   A = the existing Plus e2e account (E2E_PLUS_EMAIL): club OWNER (creating a club is
-//       Plus), active member.
+//       free), active member.
 //   B = a free account (E2E_B_EMAIL): active member of the club.
 //   C = a free account (E2E_C_EMAIL): NOT a member (the "never sees it" account).
 //   Club: current read = the readable book at E2E_BOOK_SLUG, so A/B/C open /read/<slug>.
