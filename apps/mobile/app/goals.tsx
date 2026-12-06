@@ -1,5 +1,6 @@
 import {
-  isoWeek,
+  currentGoalPeriod,
+  goalIsCurrent,
   MONTH_NAMES,
   useCreateGoal,
   useDeleteGoal,
@@ -22,19 +23,12 @@ import { PeriodGoalCard } from "@/components/goals/period-goal-card";
 
 type Period = W.Goal["periodType"];
 
-function currentPeriods(now: Date) {
-  return { year: now.getFullYear(), month: now.getMonth() + 1, week: isoWeek(now) };
-}
-
-function isCurrent(goal: W.Goal, period: Period, now: ReturnType<typeof currentPeriods>) {
-  if (goal.type !== "books" || goal.periodType !== period || goal.year !== now.year) return false;
-  if (period === "month") return goal.month === now.month;
-  if (period === "week") return goal.week === now.week;
-  return true;
+function isCurrent(goal: W.Goal, period: Period, now: Date) {
+  return goal.type === "books" && goal.periodType === period && goalIsCurrent(goal, now);
 }
 
 function usePeriodGoal(goals: W.GoalWithProgress[] | undefined, period: Period, max: number) {
-  const [now] = useState(() => currentPeriods(new Date()));
+  const [now] = useState(() => new Date());
   const row = goals?.find((g) => isCurrent(g.goal, period, now)) ?? null;
   const create = useCreateGoal();
   const update = useUpdateGoal();
@@ -59,9 +53,7 @@ function usePeriodGoal(goals: W.GoalWithProgress[] | undefined, period: Period, 
         type: "books",
         target,
         periodType: period,
-        year: now.year,
-        ...(period === "month" ? { month: now.month } : {}),
-        ...(period === "week" ? { week: now.week } : {}),
+        ...currentGoalPeriod(period, now),
       });
   };
   return {

@@ -1,4 +1,11 @@
-import { useChangeUsername, useUpdateMe, useUsernameAvailable } from "@foxing/client";
+import {
+  isValidUsername,
+  normalizeUsername,
+  useChangeUsername,
+  useUpdateMe,
+  useUsernameAvailable,
+  USERNAME_HINT,
+} from "@foxing/client";
 import { useId, useState } from "react";
 import { Card, inputClass, SubmitRow } from "./settings-card";
 import { authClient } from "~/lib/auth-client";
@@ -98,17 +105,15 @@ export function ProfileSection({
   );
 }
 
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
-
 export function UsernameSection({ initial }: { initial: string }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [status, setStatus] = useState<"saved" | null>(null);
   const { run, pending, error } = useChangeUsername();
   const inputId = useId();
-  const normalized = value.trim().toLowerCase();
+  const normalized = normalizeUsername(value);
   const changed = normalized !== saved;
-  const valid = USERNAME_RE.test(normalized);
+  const valid = isValidUsername(normalized);
   const available = useUsernameAvailable(normalized, changed && valid);
   const avail = !changed
     ? "idle"
@@ -163,7 +168,7 @@ export function UsernameSection({ initial }: { initial: string }) {
               ) : null}
               {avail === "invalid" ? (
                 <span className="cap-text" data-size="small" data-tone="crit" data-face="ui">
-                  3 to 30 letters, numbers, or underscores.
+                  {USERNAME_HINT}
                 </span>
               ) : null}
             </span>

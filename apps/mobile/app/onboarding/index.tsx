@@ -4,6 +4,7 @@ import { Screen } from "@/components/ui/screen";
 import { CaretLeft, CaretRight, X as XIcon } from "phosphor-react-native";
 import {
   failedRequestMessage,
+  isValidUsername,
   keys,
   useApi,
   useOnboarding,
@@ -24,8 +25,6 @@ import {
 type StepId = "welcome" | "profile" | "taste" | "first_book";
 const STEP_ORDER: StepId[] = ["welcome", "profile", "taste", "first_book"];
 
-const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/;
-
 export default function OnboardingScreen() {
   const colors = useColors();
   const api = useApi();
@@ -44,7 +43,7 @@ export default function OnboardingScreen() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const handle = username.trim().toLowerCase();
-  const handleOk = USERNAME_RE.test(handle);
+  const handleOk = isValidUsername(handle);
   const available = useUsernameAvailable(handle, handleOk);
 
   // One pass at the end: the profile first (a retry never meets "Already onboarded"), then

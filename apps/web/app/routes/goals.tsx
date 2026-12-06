@@ -1,7 +1,7 @@
 import {
   goalPacing,
   goalPeriodLabel,
-  isoWeek,
+  goalIsCurrent,
   periodElapsedFraction,
   useDeleteGoal,
   useGoals,
@@ -9,7 +9,7 @@ import {
   useUpdateGoal,
 } from "@foxing/client";
 import { createDb, libraryRepo, views } from "@foxing/core";
-import type { Goal, GoalWithProgress } from "@foxing/types";
+import type { GoalWithProgress } from "@foxing/types";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import type { ReactNode } from "react";
@@ -59,21 +59,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return { goals, weeks, streak };
 }
 
-function isActive(goal: Goal, now: Date): boolean {
-  const year = now.getUTCFullYear();
-  if (goal.year !== year) return false;
-  if (goal.periodType === "month") return goal.month === now.getUTCMonth() + 1;
-  if (goal.periodType === "week") return goal.week === isoWeek(now);
-  return true;
-}
-
 export default function Goals({ loaderData }: Route.ComponentProps) {
   const { weeks } = loaderData;
   const goals = useGoals(loaderData.goals).data;
   const streak = useStreak(loaderData.streak).data;
   const [now] = useState(() => new Date());
-  const active = goals.filter((g) => isActive(g.goal, now));
-  const past = goals.filter((g) => !isActive(g.goal, now));
+  const active = goals.filter((g) => goalIsCurrent(g.goal, now));
+  const past = goals.filter((g) => !goalIsCurrent(g.goal, now));
 
   return (
     <PageShell>

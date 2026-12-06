@@ -11,7 +11,7 @@ import { ChartFrame } from "capsomer/react/chart-frame";
 import { Poll } from "capsomer/react/poll";
 import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { pollChart } from "~/lib/reading-charts";
 import { ErrorText } from "./club-sections";
 import { useHydrated } from "capsomer/react/hooks";
@@ -178,11 +178,13 @@ export function MeetingsSection({
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const dateStr = String(form.get("date") ?? "");
+    const meetingDate = new Date(String(form.get("date") ?? "")).getTime();
+    // A blank or unreadable date is refused, not turned into "now".
+    if (!Number.isFinite(meetingDate)) return;
     const r = await createMeeting.run({
       clubId,
       title: String(form.get("title") ?? "").trim(),
-      meetingDate: dateStr ? new Date(dateStr).getTime() : Date.now(),
+      meetingDate,
     });
     if (r) setOpen(false);
   }
@@ -209,6 +211,7 @@ export function MeetingsSection({
           <input
             name="date"
             type="datetime-local"
+            required
             aria-label="Meeting date and time"
             className="cap-input"
           />
@@ -245,6 +248,7 @@ export function MeetingsSection({
                       key={s}
                       type="button"
                       onClick={() => rsvp.fire({ clubId, meetingId: m.id, status: s })}
+                      aria-pressed={m.myRsvp === s}
                       className="cap-chip"
                     >
                       {s === "not_going" ? "Can't" : s}
@@ -276,17 +280,25 @@ export function ScheduleSection({
 }) {
   const { run, error, pending } = useAddSchedule();
   const hydrated = useHydrated();
-  const [now] = useState(() => Date.now());
+  // Read after hydration (the server's clock and the browser's differ) and kept current, so a chapter unlocks while the page is open.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the clock is read only in the browser, after hydration
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   async function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
-    const dateStr = String(form.get("unlock") ?? "");
+    const unlockDate = new Date(String(form.get("unlock") ?? "")).getTime();
+    if (!Number.isFinite(unlockDate)) return;
     const r = await run({
       clubId,
       chapterName: String(form.get("chapter") ?? "").trim(),
-      unlockDate: dateStr ? new Date(dateStr).getTime() : Date.now(),
+      unlockDate,
     });
     if (r) formEl.reset();
   }
@@ -301,7 +313,7 @@ export function ScheduleSection({
       ) : (
         <ul className="cap-stack" data-gap="3">
           {schedule.map((s) => {
-            const unlocked = s.unlockDate <= now;
+            const unlocked = now !== null && s.unlockDate <= now;
             return (
               <li key={s.id} className="fx-club-schedule-card-4">
                 <span className="cap-text" data-tone={unlocked ? "ink" : "dim"}>
@@ -331,6 +343,7 @@ export function ScheduleSection({
           <input
             name="unlock"
             type="datetime-local"
+            required
             aria-label="Unlock date"
             className="cap-input"
           />

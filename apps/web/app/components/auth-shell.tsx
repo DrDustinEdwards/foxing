@@ -121,13 +121,16 @@ async function startSocial(
   setPending: (pending: boolean) => void,
 ) {
   setPending(true);
-  await signIn.social({
-    provider,
-    callbackURL: afterLink(redirectTo),
-    newUserCallbackURL: AFTER_LINK_NEW,
-    errorCallbackURL: SIGN_IN_PATH,
-  });
-  setPending(false);
+  try {
+    await signIn.social({
+      provider,
+      callbackURL: afterLink(redirectTo),
+      newUserCallbackURL: AFTER_LINK_NEW,
+      errorCallbackURL: SIGN_IN_PATH,
+    });
+  } finally {
+    setPending(false);
+  }
 }
 
 function AppleGlyph() {

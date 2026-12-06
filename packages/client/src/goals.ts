@@ -2,12 +2,42 @@
 // and progress query agree on which finishes count.
 import { MONTH_NAMES } from "./months";
 
-export function isoWeek(d: Date): number {
+/** The ISO week (weeks start Monday; week 1 holds the year's first Thursday) and the year it belongs to, which is not
+ *  the calendar year near New Year: 31 Dec 2029 is week 1 of 2030. Reads the date's local fields, the reader's own day. */
+export function isoWeek(d: Date): { year: number; week: number } {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7) + 3);
-  const firstThursday = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7) + 3); // the Thursday of this week
+  const year = date.getUTCFullYear();
+  const firstThursday = new Date(Date.UTC(year, 0, 4));
   firstThursday.setUTCDate(firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3);
-  return 1 + Math.round((date.getTime() - firstThursday.getTime()) / (7 * 86_400_000));
+  return {
+    year,
+    week: 1 + Math.round((date.getTime() - firstThursday.getTime()) / (7 * 86_400_000)),
+  };
+}
+
+type GoalPeriod = { periodType: string; year: number; month?: number | null; week?: number | null };
+
+/** The period fields a new goal of this type gets for `now`: the ISO week-year for a week, the calendar year otherwise. */
+export function currentGoalPeriod(
+  periodType: "year" | "month" | "week",
+  now: Date,
+): { year: number; month?: number; week?: number } {
+  if (periodType === "week") return isoWeek(now);
+  if (periodType === "month") return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  return { year: now.getFullYear() };
+}
+
+/** Whether the goal's period is the one `now` falls in, on the same local basis a new goal is created on. */
+export function goalIsCurrent(goal: GoalPeriod, now: Date): boolean {
+  if (goal.periodType !== "year" && goal.periodType !== "month" && goal.periodType !== "week")
+    return false;
+  const current = currentGoalPeriod(goal.periodType, now);
+  return (
+    goal.year === current.year &&
+    (goal.periodType !== "month" || goal.month === current.month) &&
+    (goal.periodType !== "week" || goal.week === current.week)
+  );
 }
 
 export function goalPeriodLabel(goal: {
@@ -27,20 +57,26 @@ function clamp01(f: number): number {
   return Math.min(1, Math.max(0, f));
 }
 
-/** Fraction (0..1) of an active goal's period elapsed; weeks start Monday, all in UTC to agree with the progress query. */
+/** Fraction (0..1) of an active goal's period elapsed; weeks start Monday, all in the reader's local time like the period itself. */
 export function periodElapsedFraction(periodType: string, now: Date): number {
   const ms = now.getTime();
-  const y = now.getUTCFullYear();
+  const y = now.getFullYear();
   if (periodType === "month") {
-    const m = now.getUTCMonth();
-    return clamp01((ms - Date.UTC(y, m, 1)) / (Date.UTC(y, m + 1, 1) - Date.UTC(y, m, 1)));
+    const m = now.getMonth();
+    return clamp01(
+      (ms - new Date(y, m, 1).getTime()) /
+        (new Date(y, m + 1, 1).getTime() - new Date(y, m, 1).getTime()),
+    );
   }
   if (periodType === "week") {
-    const dow = (now.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
-    const midnight = Date.UTC(y, now.getUTCMonth(), now.getUTCDate());
+    const dow = (now.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    const midnight = new Date(y, now.getMonth(), now.getDate()).getTime();
     return clamp01((dow * 86_400_000 + (ms - midnight)) / (7 * 86_400_000));
   }
-  return clamp01((ms - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)));
+  return clamp01(
+    (ms - new Date(y, 0, 1).getTime()) /
+      (new Date(y + 1, 0, 1).getTime() - new Date(y, 0, 1).getTime()),
+  );
 }
 
 export function goalPacing(

@@ -11,7 +11,7 @@ import type { HighlightColor } from "@foxing/core";
 import { useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { ReaderEngine } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
-import type { ReaderOther } from "./reader-types";
+import { pageKeyAction, type ReaderOther } from "./reader-types";
 
 export function useReaderWrites({
   bookId,
@@ -56,12 +56,14 @@ export function useReaderWrites({
       visibility?: "club";
     }) => {
       const chapterTitle = currentLocatorRef.current?.title;
-      await createRun({
+      // False when the save failed (the error shows in the banner), so the caller keeps what the reader typed.
+      const saved = await createRun({
         ...payload,
         id: newId(),
         bookId,
         chapter: typeof chapterTitle === "string" ? chapterTitle : undefined,
       });
+      return !!saved;
     },
     [bookId, createRun, currentLocatorRef],
   );
@@ -136,17 +138,29 @@ export function usePageKeys(engineRef: RefObject<ReaderEngine | null>, blocked: 
   useEffect(() => {
     if (blocked) return;
     const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
-      if (["ArrowRight", "PageDown", " "].includes(e.key)) {
-        e.preventDefault();
-        engineRef.current?.next();
-      } else if (["ArrowLeft", "PageUp"].includes(e.key)) {
-        e.preventDefault();
-        engineRef.current?.prev();
-      }
+      const action = pageKeyAction(e, document.activeElement);
+      if (!action) return;
+      e.preventDefault();
+      if (action === "next") engineRef.current?.next();
+      else engineRef.current?.prev();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [blocked, engineRef]);
+}
+
+/** Closing the tab or switching away unmounts nothing, so the position waiting out the save debounce is saved on hide. */
+export function useFlushOnHide(flush: RefObject<() => void>) {
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush.current();
+    };
+    const onPageHide = () => flush.current();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [flush]);
 }
