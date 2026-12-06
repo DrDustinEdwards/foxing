@@ -14,13 +14,13 @@
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.0",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.3",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.192.0",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.193.0",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.34.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.1",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.2",
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "typescript": "7.0.2",
     "wrangler": "4.168.0"
