@@ -4,10 +4,14 @@ import { and, eq, gt, lt } from "drizzle-orm";
 import type { Db } from "../db";
 import { renderMemo } from "../schema";
 
-/** A stored render older than this is not read: the sizes of the images it names may have changed since. */
-export const RENDER_MEMO_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * A stored render older than this is not read. The key names the source and Prelum's version, not what the render looked up
+ * (image sizes, a linked post's title) or this site's own render code, and a write's edge purge does not reach this table, so
+ * the age limit is what bounds how long a change to those shows.
+ */
+export const RENDER_MEMO_MAX_AGE_MS = 60 * 60 * 1000;
 /** Rows older than this are deleted. */
-export const RENDER_MEMO_PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+export const RENDER_MEMO_PRUNE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export async function getRenderMemo(db: Db, key: string, now: number): Promise<string | null> {
   const [row] = await db

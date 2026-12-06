@@ -198,10 +198,10 @@ export const journalPostVersions = sqliteTable(
   (t) => [index("journal_post_versions_post_id_idx").on(t.postId)],
 );
 
-// Prelum's HTML for text a public page renders on a cache miss (a Journal post, a book's description and generated texts), stored so
-// the next miss in another data center reads it instead of rendering again. The key is Prelum's RENDER_VERSION, the scope and a
-// hash of the source, so an edit or an upgrade never finds a stale row; a row older than a week is not read (its images' sizes
-// may have changed) and apps/web/app/lib/render-memo.server.ts prunes the old ones.
+// Prelum's HTML for a Journal post a public page renders on a cache miss, stored so the next miss in another data center reads it
+// instead of rendering again. The key is Prelum's RENDER_VERSION, the scope and a hash of the source, so an edit or an upgrade
+// never finds a stale row; a row older than an hour is not read (the sizes of its images may have changed) and
+// apps/web/app/lib/render-memo.server.ts prunes the old ones.
 export const renderMemo = sqliteTable(
   "render_memo",
   {

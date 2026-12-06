@@ -1,7 +1,8 @@
 // A render stored for the next cache miss. A public page is stored at the edge, but each data center keeps its own copy, so
 // a page nobody has read there yet renders again, and rendering Markdown is most of what a miss costs. Here the first render
 // is stored in D1 and every later miss reads it. The key holds Prelum's RENDER_VERSION and a hash of the source, so an edit or
-// an upgrade reads nothing stale; renderMemoRepo's age limit bounds what an image's new size could leave behind.
+// an upgrade reads nothing stale; renderMemoRepo's one-hour age limit bounds what an image's new size, a change to this site's
+// own render code, or a write's edge purge (which does not reach this table) could leave behind.
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { renderMemoRepo, type Db } from "@foxing/core";
@@ -33,11 +34,16 @@ export async function memoRender(
   const key = `${RENDER_VERSION}:${scope}:${await sha256Hex(source)}`;
   try {
     const stored = await renderMemoRepo.getRenderMemo(db, key, Date.now());
-    if (stored !== null) return stored;
+    if (stored !== null) {
+      logEvent("render_memo", { scope, hit: true });
+      return stored;
+    }
   } catch (error) {
     failed("read", error);
   }
+  const started = Date.now();
   const html = await render();
+  logEvent("render_memo", { scope, hit: false, renderMs: Date.now() - started });
   waitUntil(
     (async () => {
       try {
