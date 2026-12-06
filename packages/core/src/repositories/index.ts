@@ -69,3 +69,4 @@ export type {
 } from "./admin";
 
 export * as journalMediaRepo from "./journal-media";
+export * as renderMemoRepo from "./render-memo";

@@ -11,6 +11,8 @@ import { ACCESS_LOGOUT_PATH, adminEmails, withAdminIdle } from "@dustinedwards/s
 import { ADMIN_LIST_PATH, adminListResponse } from "@dustinedwards/site-runtime/access-drift";
 import type { CronJob } from "@dustinedwards/site-runtime/cron";
 import { tickerFor } from "@dustinedwards/site-runtime/cron-lock/durable-object";
+import { recordPurge } from "@dustinedwards/site-runtime/edge-cache";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { pruneNotFound } from "@dustinedwards/site-runtime/not-found";
 import { pruneAuthEvents, pruneExpiredAuth } from "@dustinedwards/site-runtime/sign-in";
 import {
@@ -19,7 +21,7 @@ import {
   siteWorker,
   type FetchHandler,
 } from "@dustinedwards/site-runtime/worker";
-import { createDb, socialRepo, syncRepo } from "@foxing/core";
+import { createDb, renderMemoRepo, socialRepo, syncRepo } from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
@@ -271,7 +273,33 @@ const site = defineSite<Env>({
 });
 
 /** The cacheable entrypoint (`exports`): public pages the Workers cache stores, called only by the gateway. */
-export class Renderer extends siteRenderer(WorkerEntrypoint<Env>, site) {}
+export class Renderer extends siteRenderer(WorkerEntrypoint<Env>, site) {
+  /**
+   * Every purge of the stored pages also drops the stored renders (renderMemoRepo.purgeRenderMemo raises their generation), so
+   * one is never fresher than a page: the pages are purged after any accepted write, a cron's schedule change or a media change.
+   * A generation that cannot be raised is tried twice, then logged as an error and recorded as a failed purge (/health shows
+   * it); the edge purge still runs, and the purge answers false.
+   */
+  override async purgePages(why: string, tags?: string[]): Promise<boolean | null> {
+    let raised = false;
+    for (let attempt = 0; attempt < 2 && !raised; attempt++) {
+      try {
+        await renderMemoRepo.purgeRenderMemo(createDb(this.env.DB), Date.now());
+        raised = true;
+      } catch (error) {
+        if (attempt === 1)
+          logEvent(
+            "render-memo-purge-failed",
+            { why, error: errorMessage(error) },
+            { level: "error" },
+          );
+      }
+    }
+    const purged = await super.purgePages(why, tags);
+    if (!raised) await recordPurge(this.env.APP_KV, why, false);
+    return raised ? purged : false;
+  }
+}
 
 // The queue consumer goes in beside the shared fetch and cron, so Sentry (site-runtime ./sentry) wraps it too.
 const worker = siteWorker(site, { queue });

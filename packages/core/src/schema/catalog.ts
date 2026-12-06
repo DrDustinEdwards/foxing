@@ -198,6 +198,20 @@ export const journalPostVersions = sqliteTable(
   (t) => [index("journal_post_versions_post_id_idx").on(t.postId)],
 );
 
+// Prelum's HTML for a Journal post a public page renders on a cache miss, stored so the next miss in another data center reads it
+// instead of rendering again. A key is "<generation>:<Prelum version>:<deployed Worker version>:<scope>:<hash of the source>"; the
+// "~gen" row's `html` is the generation, which every purge of the stored pages raises, so a row is as fresh as the edge copy
+// (renderMemoRepo explains the rest). Rows no read can reach are deleted.
+export const renderMemo = sqliteTable(
+  "render_memo",
+  {
+    key: text("key").primaryKey(),
+    html: text("html").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("render_memo_created_at_idx").on(t.createdAt)],
+);
+
 export const bookAiCache = sqliteTable(
   "book_ai_cache",
   {
