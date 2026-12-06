@@ -43,4 +43,4 @@ export default function Signup({ loaderData }: Route.ComponentProps) {
   );
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };

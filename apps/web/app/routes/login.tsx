@@ -62,4 +62,4 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   );
 }
 
-export const handle = { hydrate: true };
+export const handle = { hydrate: true, privatePage: true };
