@@ -154,6 +154,14 @@ jobs:
     # by apps/web/scripts/seed-e2e-passkeys.mjs).
     # Absent those, auth.setup.ts fails loudly rather than skipping the authed suite.
     needs: deploy
+    # One e2e run at a time. Two pushes to main in a row deploy one after the other (the deploy
+    # group above) but their e2e jobs used to overlap, and both drive the same live site with the
+    # same persistent test accounts (the social specs share accounts A, B and C), so each run
+    # could fail on the other's posts. A run waiting its turn is replaced by a newer one, so main's
+    # newest commit is always the one tested.
+    concurrency:
+      group: e2e
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
