@@ -30,6 +30,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       schema.books,
       schema.profiles,
       schema.user,
+      schema.readingStreaks,
       schema.syncChanges,
     ]) {
       await d.delete(t);
@@ -355,6 +356,44 @@ describe("sync API (web -> api -> core -> D1)", () => {
       },
     ]);
     expect(edit.results[0].status).toBe("applied");
+  });
+
+  it("a store error is marked retry, so the device keeps the op; a bad payload is final", async () => {
+    await seedUser("alice");
+    // The book does not exist: the insert fails on its foreign key, which is the store's fault, not the op's.
+    const failed = await push("alice", [annOp("ann-fk", Date.now())]);
+    expect(failed.results[0]).toMatchObject({
+      status: "skipped",
+      error: "apply_failed",
+      retry: true,
+    });
+    const bad = await push("alice", [
+      {
+        id: "ann-bad",
+        resource: "annotation",
+        verb: "create",
+        clientTs: Date.now(),
+        payload: { type: 5 },
+      },
+    ]);
+    expect(bad.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+    expect(bad.results[0]).not.toHaveProperty("retry");
+  });
+
+  it("a session whose insert failed is retried and then records its streak", async () => {
+    await seedUser("alice");
+    const op = {
+      id: "ses-1",
+      resource: "session",
+      verb: "create",
+      clientTs: Date.now(),
+      payload: { bookId: "b-missing", startedAt: Date.now(), pagesRead: 5 },
+    };
+    expect((await push("alice", [op])).results[0]).toMatchObject({ retry: true });
+    await seedBook("b-missing");
+    expect((await push("alice", [op])).results[0]).toMatchObject({ status: "applied" });
+    const [streak] = await db().select().from(schema.readingStreaks);
+    expect(streak.currentStreak).toBeGreaterThan(0);
   });
 
   it("pruning keeps the newest log entry and drops old ones", async () => {

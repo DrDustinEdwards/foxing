@@ -14,6 +14,10 @@ export type BillingCheckoutArgs = {
   trial: boolean;
   successUrl: string;
   cancelUrl: string;
+  /** Stripe returns the same session for a repeated request with this key, so a retried call opens no second one. */
+  idempotencyKey: string;
+  /** Unix seconds the session stops accepting payment (Stripe allows 30 minutes to 24 hours). */
+  expiresAt: number;
 };
 
 export type BillingPortalArgs = { customerId: string; returnUrl: string };
@@ -91,6 +95,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
     method: "GET" | "POST",
     path: string,
     params: Record<string, unknown>,
+    idempotencyKey?: string,
   ): Promise<T> {
     const fields = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) formFields(v, k, fields);
@@ -99,6 +104,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       headers: {
         authorization: `Bearer ${config.secretKey}`,
         "stripe-version": STRIPE_API_VERSION,
+        ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
       },
       signal: AbortSignal.timeout(20_000),
     };
@@ -112,17 +118,23 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
   return {
     async createCheckoutSession(a) {
-      const session = await call<{ url?: string }>("POST", "checkout/sessions", {
-        mode: "subscription",
-        line_items: [{ price: a.priceId, quantity: 1 }],
-        ...(a.trial ? { subscription_data: { trial_period_days: TRIAL_DAYS } } : {}),
-        client_reference_id: a.clientReferenceId,
-        ...(a.existingCustomerId
-          ? { customer: a.existingCustomerId }
-          : { customer_email: a.customerEmail }),
-        success_url: a.successUrl,
-        cancel_url: a.cancelUrl,
-      });
+      const session = await call<{ url?: string }>(
+        "POST",
+        "checkout/sessions",
+        {
+          mode: "subscription",
+          line_items: [{ price: a.priceId, quantity: 1 }],
+          ...(a.trial ? { subscription_data: { trial_period_days: TRIAL_DAYS } } : {}),
+          client_reference_id: a.clientReferenceId,
+          ...(a.existingCustomerId
+            ? { customer: a.existingCustomerId }
+            : { customer_email: a.customerEmail }),
+          success_url: a.successUrl,
+          cancel_url: a.cancelUrl,
+          expires_at: a.expiresAt,
+        },
+        a.idempotencyKey,
+      );
       if (!session.url) throw new Error("Stripe did not return a checkout URL.");
       return { url: session.url };
     },

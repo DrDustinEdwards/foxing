@@ -8,6 +8,8 @@ type BillingEventLite = Awaited<ReturnType<BillingClient["verifyWebhook"]>>;
 
 /** Customer ids the webhook asked for the current subscription of. */
 const asked: string[] = [];
+/** What each checkout session was asked with. */
+const sessions: { key: string; trial: boolean; expiresAt: number }[] = [];
 
 function stubBilling(
   event?: BillingEventLite,
@@ -19,7 +21,8 @@ function stubBilling(
   return {
     prices: { monthly: "price_monthly", annual: "price_annual" },
     client: {
-      async createCheckoutSession() {
+      async createCheckoutSession(a) {
+        sessions.push({ key: a.idempotencyKey, trial: a.trial, expiresAt: a.expiresAt });
         return { url: "https://stub.stripe/checkout" };
       },
       async createPortalSession() {
@@ -116,6 +119,59 @@ describe("billing API (web -> api -> core -> D1)", () => {
       env as never,
     );
     expect(again.status).toBe(409);
+  });
+
+  const checkout = (api: ReturnType<typeof apiWith>, user: string) =>
+    api.fetch(
+      new Request("https://test.local/billing/checkout", {
+        method: "POST",
+        headers: { "x-test-user": user, "content-type": "application/json" },
+        body: JSON.stringify({ plan: "monthly" }),
+      }),
+      env as never,
+    );
+
+  it("a second checkout while the first is open is refused, with one trial and an idempotency key", async () => {
+    sessions.length = 0;
+    await seedProfile("u_double");
+    const api = apiWith(stubBilling());
+    const [a, b] = await Promise.all([checkout(api, "u_double"), checkout(api, "u_double")]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ trial: true });
+    expect(sessions[0].key).toMatch(/^checkout:u_double:\d+$/);
+    expect(sessions[0].expiresAt).toBeGreaterThan(Date.now() / 1000);
+    // Once the window has passed the slot is free again.
+    await createDb(env.DB)
+      .update(schema.profiles)
+      .set({ checkoutStartedAt: new Date(Date.now() - 31 * 60_000) })
+      .where(eq(schema.profiles.id, "u_double"));
+    expect((await checkout(api, "u_double")).status).toBe(200);
+  });
+
+  it("a failed Stripe call gives the checkout slot back", async () => {
+    await seedProfile("u_fail");
+    const failing = stubBilling();
+    failing.client.createCheckoutSession = async () => {
+      throw new Error("Stripe is down");
+    };
+    expect((await checkout(apiWith(failing), "u_fail")).status).toBe(500);
+    expect((await checkout(apiWith(stubBilling()), "u_fail")).status).toBe(200);
+  });
+
+  it("a second customer from a checkout that completed anyway does not replace the first", async () => {
+    await seedProfile("u_two", { subscriptionTier: "plus", stripeCustomerId: "cus_first" });
+    const event: BillingEventLite = {
+      id: "evt_second_customer",
+      type: "checkout.session.completed",
+      object: { client_reference_id: "u_two", customer: "cus_second", subscription: "sub_x" },
+    };
+    expect((await postWebhook(apiWith(stubBilling(event)))).status).toBe(200);
+    const [row] = await createDb(env.DB)
+      .select()
+      .from(schema.profiles)
+      .where(eq(schema.profiles.id, "u_two"));
+    expect(row.stripeCustomerId).toBe("cus_first");
   });
 
   it("checkout requires a session", async () => {

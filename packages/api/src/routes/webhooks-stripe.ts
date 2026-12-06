@@ -1,5 +1,6 @@
 // The SINGLE writer of profiles.subscription_tier. Signature-verified (no session; Stripe posts with no cookie), idempotent (every event id
 // recorded once) and emits nothing to the feed (billing is private). Deliberately NOT rate-limited (Stripe retries).
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono } from "hono";
 import {
   type BillingClient,
@@ -22,7 +23,16 @@ function fromUnixSeconds(unixSeconds: number | null): Date | null {
 async function applyIntent(db: Db, client: BillingClient, intent: BillingIntent): Promise<void> {
   switch (intent.op) {
     case "link": {
-      await profilesRepo.setStripeCustomerId(db, intent.userId, intent.customerId);
+      // A reader keeps the customer they already have: a second checkout that completed anyway must not take over the
+      // billing record while the first subscription keeps charging. Logged for a person to cancel the extra one.
+      if (!(await profilesRepo.setStripeCustomerId(db, intent.userId, intent.customerId))) {
+        logEvent(
+          "billing_second_customer",
+          { userId: intent.userId, customerId: intent.customerId },
+          { level: "error" },
+        );
+        return;
+      }
       if (intent.subscriptionId) {
         const sub = await client.getSubscription(intent.subscriptionId);
         await profilesRepo.setSubscriptionState(db, intent.userId, {
