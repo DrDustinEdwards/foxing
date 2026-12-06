@@ -3,9 +3,10 @@
 import { toDate } from "@dustinedwards/site-runtime/time";
 import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../db";
+import type { UserBookStatus } from "../enums";
 import { normalizeText } from "../domain/text";
 import { recomputeBookRating } from "./diary";
-import { recordReadThrough, removeFromLibrary } from "./library";
+import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
 import {
   annotations,
   diaryEntries,
@@ -143,6 +144,16 @@ const userBookAdapter: SyncAdapter = {
     const p = (op.payload ?? {}) as Record<string, unknown>;
     const bookId = p.bookId as string;
     const values = userBookValues(p, op.clientTs);
+    // A queued shelf change carries only the status. Stamp it as the online path does (PUT /library), at the time the reader made it.
+    if (typeof p.status === "string") {
+      const at = new Date(op.clientTs);
+      const startsReading = p.status === "reading" || p.status === "finished";
+      const existing = await getUserBook(db, userId, bookId);
+      const stamps = statusTimestamp(p.status as UserBookStatus, at);
+      if (!("startedAt" in p))
+        values.startedAt = existing?.startedAt ?? (startsReading ? at : null);
+      for (const [k, v] of Object.entries(stamps)) if (!(k in p)) values[k] = v;
+    }
     await db
       .insert(userBooks)
       .values({

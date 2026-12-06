@@ -15,6 +15,30 @@ async function push(user: string, ops: unknown[]) {
   };
 }
 
+const shelfOp = (id: string, clientTs: number, status: string) => ({
+  id,
+  resource: "user_book",
+  verb: "update",
+  clientTs,
+  payload: { bookId: "b1", status },
+});
+
+async function userBookRow(user: string) {
+  const [row] = await db()
+    .select()
+    .from(schema.userBooks)
+    .where(and(eq(schema.userBooks.userId, user), eq(schema.userBooks.bookId, "b1")));
+  return row;
+}
+
+async function eventTypes(user: string) {
+  const rows = await db()
+    .select({ type: schema.activityEvents.type })
+    .from(schema.activityEvents)
+    .where(eq(schema.activityEvents.userId, user));
+  return rows.map((r) => r.type);
+}
+
 describe("sync API (web -> api -> core -> D1)", () => {
   beforeEach(async () => {
     const d = db();
@@ -27,6 +51,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       schema.readingSessions,
       schema.readThroughs,
       schema.userBooks,
+      schema.activityEvents,
       schema.books,
       schema.profiles,
       schema.user,
@@ -286,6 +311,29 @@ describe("sync API (web -> api -> core -> D1)", () => {
     const next = await pull("alice", first.cursor);
     expect(next.changes.annotation).toHaveLength(0);
     expect(next.deleted.annotation?.sort()).toEqual(["ann-d", "ann-w"]);
+  });
+
+  it("a shelf change queued offline is stamped and announced like PUT /library, at the reader's time", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const at = Date.now() - 60_000;
+    const first = await push("alice", [
+      shelfOp("sh-1", at, "reading"),
+      shelfOp("sh-2", at + 1000, "finished"),
+    ]);
+    expect(first.results.map((r) => r.status)).toEqual(["applied", "applied"]);
+
+    const row = await userBookRow("alice");
+    expect(row.status).toBe("finished");
+    expect(row.startedAt?.getTime()).toBe(at);
+    expect(row.finishedAt?.getTime()).toBe(at + 1000);
+    expect(row.updatedAt?.getTime()).toBe(at + 1000);
+
+    expect((await eventTypes("alice")).sort()).toEqual(["finished_book", "started_book"]);
+
+    // Finishing again is not announced twice.
+    await push("alice", [shelfOp("sh-3", at + 2000, "finished")]);
+    expect(await eventTypes("alice")).toHaveLength(2);
   });
 
   it("a user_book delete comes back as the book id", async () => {

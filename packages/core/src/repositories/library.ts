@@ -125,7 +125,7 @@ export async function upsertProgress(
   return row;
 }
 
-function statusTimestamp(status: UserBookStatus, now: Date): Partial<UserBook> {
+export function statusTimestamp(status: UserBookStatus, now: Date): Partial<UserBook> {
   switch (status) {
     case "finished":
       return { finishedAt: now };

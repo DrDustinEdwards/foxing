@@ -78,7 +78,8 @@ export async function enqueue(input: {
     id: input.id ?? clientId(),
     resource: input.resource,
     verb: input.verb,
-    payload: input.verb === "delete" ? undefined : (input.payload ?? {}),
+    // A delete keeps a payload only where the row has no id of its own (a shelf entry is keyed by its book).
+    payload: input.verb === "delete" ? input.payload : (input.payload ?? {}),
     clientTs: Date.now(),
   };
   await exclusive(async () => writeQueue([...(await readQueue()), op]));

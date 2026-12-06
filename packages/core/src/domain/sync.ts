@@ -12,10 +12,12 @@
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "../db";
+import type { UserBookStatus } from "../enums";
 import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp, type SyncResource } from "../validators/sync";
 import { domainErrors } from "./errors";
-import { recordReadingSession } from "./library";
+import { getUserBook } from "../repositories/library";
+import { announceStatus, recordReadingSession } from "./library";
 
 export type SyncDecision =
   | { action: "insert" }
@@ -61,6 +63,11 @@ export type SyncOpResult = {
 /** A device clock may run ahead a little; past this a stamp would beat every honest later edit. */
 export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 
+function statusOf(op: SyncOp): { bookId: string; status: UserBookStatus } | null {
+  const p = (op.payload ?? {}) as { bookId?: string; status?: UserBookStatus };
+  return p.bookId && p.status ? { bookId: p.bookId, status: p.status } : null;
+}
+
 export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<SyncOpResult[]> {
   const results: SyncOpResult[] = [];
   const latest = Date.now() + MAX_CLOCK_SKEW_MS;
@@ -79,6 +86,11 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
 
       const adapter = syncAdapters[op.resource];
       const existing = await adapter.probe(db, userId, op);
+      // A queued shelf change (user_book with a status) writes the same events as PUT /library once it applies.
+      const shelf = op.resource === "user_book" && op.verb !== "delete" ? statusOf(op) : null;
+      const wasFinished = shelf
+        ? (await getUserBook(db, userId, shelf.bookId))?.status === "finished"
+        : false;
       const decision = resolveSyncOp(existing, op, { appendOnly: adapter.appendOnly });
 
       switch (decision.action) {
@@ -101,6 +113,7 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
           results.push({ id: op.id, status: "skipped", action: "noop", reason: decision.reason });
           continue;
       }
+      if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, wasFinished);
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       logEvent("sync_apply_failed", { error: err, resource: op.resource }, { level: "error" });

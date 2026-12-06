@@ -28,8 +28,8 @@ Every read and write goes through the Worker's `/api/v1` with the shared
 is the one connection (Better Auth's Expo client, the query client, the offline sync
 queue). Writes patch the cache optimistically. Reader writes that must survive being
 offline (progress, sessions, highlights, words) go through `queueWrite` and
-`/api/v1/sync`. Shelf status (`useSetBookStatus`) is a plain `PUT` or `DELETE` on
-`/library/:bookId` and needs a connection; it is not queued. A screen with no API behind it is removed, not stubbed.
+`/api/v1/sync`. Shelf status (`useSetBookStatus`) is queued too: the app's provider hands the hook
+`queueShelfStatus`, which sends it as a `user_book` op, and the server stamps and announces it like `PUT /library/:bookId`. A screen with no API behind it is removed, not stubbed.
 
 All AI goes through `/api/v1/companion` (`useCompanion`). Never call the Anthropic API
 from the app; the key stays on the server.

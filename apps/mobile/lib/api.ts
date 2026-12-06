@@ -1,6 +1,7 @@
 import { expoClient } from "@better-auth/expo/client";
 import NetInfo from "@react-native-community/netinfo";
 import { createApiClient, createFoxingQueryClient, keys } from "@foxing/client";
+import type { ShelfStatus } from "@foxing/types";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
@@ -78,4 +79,24 @@ export async function queueWrite(input: Parameters<typeof enqueue>[0]): Promise<
   const id = await enqueue(input);
   void syncNow();
   return id;
+}
+
+/**
+ * A shelf change goes through the sync queue, so it survives being offline, and waits for the first flush so a refetch after it
+ * does not read the old status. Offline the flush fails at once and the change stays queued; the cache already shows it.
+ */
+export async function queueShelfStatus(vars: {
+  bookId: string;
+  status: ShelfStatus | null;
+}): Promise<void> {
+  await enqueue(
+    vars.status === null
+      ? { resource: "user_book", verb: "delete", payload: { bookId: vars.bookId } }
+      : {
+          resource: "user_book",
+          verb: "update",
+          payload: { bookId: vars.bookId, status: vars.status },
+        },
+  );
+  await syncNow();
 }
