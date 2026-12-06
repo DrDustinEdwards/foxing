@@ -2,9 +2,10 @@
 // a page nobody has read there yet renders again, and rendering Markdown is most of what a miss costs. Here the first render
 // is stored in D1 and every later miss reads it.
 //
-// It is exactly as fresh as the edge copy: the Renderer's purge (workers/app.ts) calls markRenderMemoPurged, so any write that
-// drops the stored pages (a Journal edit, a media change, a rename) drops these renders too. The key holds Prelum's
-// RENDER_VERSION, the Worker's deployed version (this site's own render code) and a hash of the source.
+// It is exactly as fresh as the edge copy: the Renderer's purge (workers/app.ts) adds one to the table's generation (see
+// repositories/render-memo.ts), so any write that drops the stored pages (a Journal edit, a media change, a rename) drops these
+// renders too, and a row expires with the edge copy's fresh day. The key holds Prelum's RENDER_VERSION, the Worker's deployed
+// version (this site's own render code) and a hash of the source.
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { renderMemoRepo, type Db } from "@foxing/core";
@@ -35,28 +36,42 @@ export async function memoRender(
   version: string,
   render: () => Promise<string>,
 ): Promise<string> {
-  const key = `${RENDER_VERSION}:${version}:${scope}:${await sha256Hex(source)}`;
+  const suffix = `${RENDER_VERSION}:${version}:${scope}:${await sha256Hex(source)}`;
+  const kind = scope.split("/")[0];
+  let generation: string | null = null;
+  const readStarted = Date.now();
   try {
-    const stored = await renderMemoRepo.getRenderMemo(db, key);
-    if (stored !== null) {
-      logEvent("render_memo", { scope, hit: true });
-      return stored;
+    const read = await renderMemoRepo.readRenderMemo(db, suffix, readStarted);
+    generation = read.generation;
+    if (read.html !== null) {
+      logEvent("render_memo", { scope: kind, hit: true, readMs: Date.now() - readStarted });
+      return read.html;
     }
   } catch (error) {
     failed("read", error);
   }
   const started = Date.now();
   const html = await render();
-  logEvent("render_memo", { scope, hit: false, renderMs: Date.now() - started });
-  waitUntil(
-    (async () => {
-      try {
-        await renderMemoRepo.putRenderMemo(db, key, html, started);
-        if (Math.random() * PRUNE_ONE_IN < 1) await renderMemoRepo.pruneRenderMemo(db, Date.now());
-      } catch (error) {
-        failed("write", error);
-      }
-    })(),
-  );
+  logEvent("render_memo", {
+    scope: kind,
+    hit: false,
+    readMs: started - readStarted,
+    renderMs: Date.now() - started,
+  });
+  // No generation means the read failed: a row written now could not be told from an old one, so none is written.
+  if (generation !== null) {
+    const stamped = generation;
+    waitUntil(
+      (async () => {
+        try {
+          await renderMemoRepo.writeRenderMemo(db, stamped, suffix, html, started);
+          if (Math.random() * PRUNE_ONE_IN < 1)
+            await renderMemoRepo.pruneRenderMemo(db, Date.now());
+        } catch (error) {
+          failed("write", error);
+        }
+      })(),
+    );
+  }
   return html;
 }
