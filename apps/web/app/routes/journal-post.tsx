@@ -37,7 +37,7 @@ function seriesNav(
 }
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db } = loaderBase(context, request);
+  const { db, env } = loaderBase(context, request);
   const preview = context.get(journalPreviewContext);
   const post = preview ?? (await catalogRepo.getPostBySlug(db, params.slug));
   if (!post) {
@@ -71,8 +71,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     // A preview renders the draft as it is; a published post reads its stored render when another data center made one.
     html: preview
       ? await renderJournalBody(db, post.slug, post.content)
-      : await memoRender(db, `journal/${post.slug}`, post.content, () =>
-          renderJournalBody(db, post.slug, post.content),
+      : await memoRender(
+          db,
+          `journal/${post.slug}`,
+          post.content,
+          env.CF_VERSION_METADATA?.id ?? "",
+          () => renderJournalBody(db, post.slug, post.content),
         ),
     cover,
     articleImages,

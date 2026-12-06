@@ -199,9 +199,9 @@ export const journalPostVersions = sqliteTable(
 );
 
 // Prelum's HTML for a Journal post a public page renders on a cache miss, stored so the next miss in another data center reads it
-// instead of rendering again. The key is Prelum's RENDER_VERSION, the scope and a hash of the source, so an edit or an upgrade
-// never finds a stale row; a row older than an hour is not read (the sizes of its images may have changed) and
-// apps/web/app/lib/render-memo.server.ts prunes the old ones.
+// instead of rendering again. The key is Prelum's RENDER_VERSION, the deployed Worker's version, the scope and a hash of the
+// source. A row is as fresh as the edge copy: the Renderer's purge writes the "~purged" row (its time is the purge) and a row
+// made before that time is not read. Old rows are deleted only to keep the table small (renderMemoRepo.pruneRenderMemo).
 export const renderMemo = sqliteTable(
   "render_memo",
   {
