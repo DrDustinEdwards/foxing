@@ -213,6 +213,10 @@ export const bookAiCache = sqliteTable(
     original: text("original", { mode: "json" }),
     costMicros: integer("cost_micros"),
     checkedAt: ts("checked_at"),
+    // Set when the fact-check gave up on this text (a truncated reply or three failed attempts). Every attempt is a
+    // billed model call, so findBooksNeedingFactCheck skips a text for FACT_CHECK_RETRY_AFTER_MS after this; a
+    // regenerated text or a saved check clears it.
+    checkFailedAt: ts("check_failed_at"),
   },
   (t) => [primaryKey({ columns: [t.bookId, t.action] })],
 );
