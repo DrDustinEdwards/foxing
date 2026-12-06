@@ -1,6 +1,6 @@
+import { Screen } from "@/components/ui/screen";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Play, Pause, SkipBack, SkipForward, X as XIcon, Moon } from "phosphor-react-native";
 import * as Speech from "expo-speech";
 import { useColors } from "@/constants/colors";
@@ -161,7 +161,8 @@ export function TtsBar({
   const currentText = sentences[index] ?? "";
 
   return (
-    <SafeAreaView
+    <Screen
+      bare
       edges={["bottom"]}
       pointerEvents="box-none"
       className="absolute bottom-0 left-0 right-0"
@@ -281,7 +282,7 @@ export function TtsBar({
           </View>
         </>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

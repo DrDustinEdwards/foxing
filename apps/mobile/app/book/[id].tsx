@@ -1,8 +1,8 @@
+import { Screen } from "@/components/ui/screen";
 import { useBookAnnotations, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ShareNetwork,
@@ -106,14 +106,14 @@ export default function BookDetail() {
 
   if (pageQuery.isPending) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen className="items-center justify-center">
         <ActivityIndicator color={colors.brandUi} />
-      </SafeAreaView>
+      </Screen>
     );
   }
   if (!book || !page) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center px-8 bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen className="items-center justify-center px-8">
         <Text
           style={{
             fontFamily: Fonts.ui,
@@ -129,7 +129,7 @@ export default function BookDetail() {
         <Pressable accessibilityRole="button" onPress={() => router.back()} className="mt-3">
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText }}>Back</Text>
         </Pressable>
-      </SafeAreaView>
+      </Screen>
     );
   }
 

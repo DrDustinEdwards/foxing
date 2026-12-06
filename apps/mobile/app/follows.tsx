@@ -1,7 +1,7 @@
+import { Screen } from "@/components/ui/screen";
 import { usePeople } from "@foxing/client";
 import { useState } from "react";
 import { View, Text, ScrollView, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -29,7 +29,7 @@ export default function FollowsScreen() {
   const open = (username: string) => router.push(`/u/${username}` as never);
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <BackHeader title="Connections" />
 
       <UnderlineTabs
@@ -79,6 +79,6 @@ export default function FollowsScreen() {
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

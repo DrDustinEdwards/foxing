@@ -1,10 +1,10 @@
+import { Screen } from "@/components/ui/screen";
 import { keys, useDiscover, useRecommendations } from "@foxing/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { MagnifyingGlass, Sparkle } from "phosphor-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
   BrowseBy,
   ChipRow,
@@ -43,7 +43,7 @@ export default function Discover() {
   const recommended = recs.data?.recommendations ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 48 }}
         refreshControl={
@@ -190,6 +190,6 @@ export default function Discover() {
           </SectionBlock>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

@@ -1,7 +1,7 @@
+import { Screen } from "@/components/ui/screen";
 import { useMe, useMyAnnotations, useProfilePage, useStats } from "@foxing/client";
 import { useState } from "react";
 import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { SignOut, BookOpen, GearSix, Sparkle } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
@@ -39,7 +39,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <View className="flex-row items-center justify-end px-3 pt-2">
         <Pressable
           onPress={() => router.push("/settings" as never)}
@@ -292,6 +292,6 @@ export default function ProfileScreen() {
         request={anchorBookId ? { action: "reading_personality", bookId: anchorBookId } : null}
         onClose={() => setPersonalityOpen(false)}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

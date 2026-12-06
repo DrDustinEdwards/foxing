@@ -1,3 +1,4 @@
+import { Screen } from "@/components/ui/screen";
 import { useBookAnnotations, useClubLive, useClubPage } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useEffect, useMemo, useState } from "react";
@@ -11,7 +12,6 @@ import {
   Easing,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { X as XIcon, ChatCircleDots } from "phosphor-react-native";
 import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
@@ -93,7 +93,7 @@ export function ClubPanelSheet({
           elevation: 12,
         }}
       >
-        <SafeAreaView edges={["bottom"]} style={{ flex: 1 }}>
+        <Screen bare edges={["bottom"]} style={{ flex: 1 }}>
           <View
             style={{
               alignSelf: "center",
@@ -181,7 +181,7 @@ export function ClubPanelSheet({
           ) : (
             <MembersList members={members} online={new Set(live.presence)} />
           )}
-        </SafeAreaView>
+        </Screen>
       </View>
     </Animated.View>
   );

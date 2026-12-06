@@ -1,5 +1,5 @@
+import { Screen } from "@/components/ui/screen";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { CaretLeft, X as XIcon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 
@@ -69,16 +69,16 @@ export function ReaderLoadOverlays({
 export function ReaderPending() {
   const colors = useColors();
   return (
-    <SafeAreaView className="flex-1 items-center justify-center bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen className="items-center justify-center">
       <ActivityIndicator color={colors.brandUi} />
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 export function ReaderMissingBook({ onBack }: { onBack: () => void }) {
   const colors = useColors();
   return (
-    <SafeAreaView className="flex-1 items-center justify-center px-8 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen className="items-center justify-center px-8">
       <Text className="font-ui mb-4 text-text-primary-light dark:text-text-primary-dark">
         We couldn't load that book.
       </Text>
@@ -86,6 +86,6 @@ export function ReaderMissingBook({ onBack }: { onBack: () => void }) {
         <CaretLeft color={colors.brandText} size={18} />
         <Text className="font-ui text-brand-text-light dark:text-brand-text-dark ml-1">Back</Text>
       </Pressable>
-    </SafeAreaView>
+    </Screen>
   );
 }

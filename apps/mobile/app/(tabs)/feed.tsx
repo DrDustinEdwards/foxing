@@ -1,6 +1,6 @@
+import { Screen } from "@/components/ui/screen";
 import { useDiscover, useFeedPages, useNotifications } from "@foxing/client";
 import { View, FlatList, ActivityIndicator, RefreshControl } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
 import { FeedRow } from "@/components/feed/feed-row";
@@ -23,17 +23,17 @@ export default function FeedScreen() {
 
   if (feed.isPending) {
     return (
-      <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen>
         <FeedHeader unread={unread} onBell={openBell} />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <FeedHeader unread={unread} onBell={openBell} />
       <FlatList
         ListHeaderComponent={
@@ -84,6 +84,6 @@ export default function FeedScreen() {
           />
         }
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

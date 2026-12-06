@@ -1,3 +1,4 @@
+import { Screen } from "@/components/ui/screen";
 import { useCompanion } from "@foxing/client";
 import { useEffect, useState } from "react";
 import {
@@ -9,7 +10,6 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -66,7 +66,7 @@ export function CompanionChat({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen>
         <View className="flex-row items-center justify-between px-4 py-3 border-b border-border-subtle-light dark:border-border-subtle-dark">
           <View style={{ flex: 1 }}>
             <View className="flex-row items-center" style={{ gap: 8 }}>
@@ -193,7 +193,7 @@ export function CompanionChat({
             </Pressable>
           </View>
         </KeyboardStickyView>
-      </SafeAreaView>
+      </Screen>
     </Modal>
   );
 }
