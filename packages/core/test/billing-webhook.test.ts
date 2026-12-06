@@ -8,10 +8,11 @@ import {
 } from "../src/billing/webhook";
 
 describe("tierForStatus", () => {
-  it("is plus while active or in trial, free for every lapsed or dunning status", () => {
+  it("is plus while active, in trial or past due (Stripe is retrying), free once lapsed", () => {
     expect(tierForStatus("active")).toBe("plus");
     expect(tierForStatus("trialing")).toBe("plus");
-    for (const status of ["canceled", "unpaid", "incomplete_expired", "past_due", "paused"]) {
+    expect(tierForStatus("past_due")).toBe("plus");
+    for (const status of ["canceled", "unpaid", "incomplete_expired", "paused"]) {
       expect(tierForStatus(status)).toBe("free");
     }
   });
@@ -51,7 +52,7 @@ describe("interpretStripeEvent", () => {
     });
     expect(pastDue).toMatchObject({
       op: "sync",
-      tier: "free",
+      tier: "plus",
       status: "past_due",
       periodEnd: null,
     });
