@@ -1,7 +1,73 @@
 {
-  "enforce": true,
-  "budget_bytes": 270000,
   "linked_css": true,
+  "enforce": true,
+  "budget_bytes": 170000,
+  "signed_in": [
+    "routes/admin",
+    "routes/club-",
+    "routes/clubs",
+    "routes/commonplace",
+    "routes/diary",
+    "routes/feed",
+    "routes/find-next-book",
+    "routes/goals",
+    "routes/highlights",
+    "routes/home",
+    "routes/join-code",
+    "routes/library",
+    "routes/list-edit",
+    "routes/list-new",
+    "routes/lists",
+    "routes/me",
+    "routes/notifications",
+    "routes/onboarding",
+    "routes/passkey-offer",
+    "routes/people",
+    "routes/private",
+    "routes/settings",
+    "routes/shelf-detail",
+    "routes/stats",
+    "routes/vocabulary",
+    "routes/year"
+  ],
+  "routes": {
+    "routes/demos/goals": {
+      "budget_bytes": 253800,
+      "reason": "public chart demo hydrates the reading charts"
+    },
+    "routes/demos/stats": {
+      "budget_bytes": 256400,
+      "reason": "public chart demo hydrates the reading charts"
+    },
+    "routes/demos/year": {
+      "budget_bytes": 254700,
+      "reason": "public chart demo hydrates the reading charts"
+    },
+    "routes/email-confirm": {
+      "budget_bytes": 219400,
+      "reason": "hydrates React for the email-change link"
+    },
+    "routes/login": {
+      "budget_bytes": 219000,
+      "reason": "hydrates React for the sign-in form"
+    },
+    "routes/read": {
+      "budget_bytes": 224200,
+      "reason": "the in-browser book reader hydrates React"
+    },
+    "routes/search": {
+      "budget_bytes": 231400,
+      "reason": "search hydrates React for its live filters"
+    },
+    "routes/sign-in-confirm": {
+      "budget_bytes": 218900,
+      "reason": "hydrates React for the sign-in form"
+    },
+    "routes/signup": {
+      "budget_bytes": 218900,
+      "reason": "hydrates React for the sign-in form"
+    }
+  },
   "baseline": {
     "measured_at": "e2b5ae18",
     "routes": {
