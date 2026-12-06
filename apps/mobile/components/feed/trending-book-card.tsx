@@ -1,6 +1,6 @@
 import type * as W from "@foxing/types";
-import { View, Text, Pressable, Image } from "react-native";
-import { BookOpen } from "phosphor-react-native";
+import { Text, Pressable } from "react-native";
+import { CoverBox } from "@/components/book/cover-box";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -20,29 +20,13 @@ export function TrendingBookCard({
       accessibilityLabel={`${title} by ${author}`}
       style={{ width: 120 }}
     >
-      <View
-        style={{
-          width: 120,
-          height: 170,
-          borderRadius: 6,
-          overflow: "hidden",
-          backgroundColor: colors.bgSunken,
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: 6,
-        }}
-      >
-        {coverUrl ? (
-          <Image
-            source={{ uri: coverUrl }}
-            style={{ width: "100%", height: "100%" }}
-            accessibilityRole="image"
-            accessibilityLabel={`${title} cover`}
-          />
-        ) : (
-          <BookOpen color={colors.textTertiary} size={20} />
-        )}
-      </View>
+      <CoverBox
+        uri={coverUrl}
+        width={120}
+        height={170}
+        imageLabel={`${title} cover`}
+        style={{ marginBottom: 6 }}
+      />
       <Text
         style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}
         numberOfLines={2}

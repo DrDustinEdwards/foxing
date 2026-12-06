@@ -1,14 +1,15 @@
 import { useCloseFriend, useProfilePage } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { BookOpen, Lock } from "phosphor-react-native";
+import { Lock } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState, isNotFound } from "@/components/ui/error-state";
 import { BackHeader } from "@/components/ui/back-header";
 import { Avatar } from "@/components/ui/avatar";
+import { CoverBox } from "@/components/book/cover-box";
 import { FollowButton } from "@/components/profile/follow-button";
 import { Divider, StatTile } from "@/components/profile/stat-tile";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -348,25 +349,12 @@ function BookStrip({
 }
 
 function Cover({ uri, width = 56 }: { uri: string | null; width?: number }) {
-  const colors = useColors();
   return (
-    <View
-      style={{
-        width,
-        height: width * 1.5,
-        borderRadius: 6,
-        overflow: "hidden",
-        backgroundColor: colors.bgSunken,
-        marginRight: width === 56 ? 12 : 0,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {uri ? (
-        <Image source={{ uri }} style={{ width: "100%", height: "100%" }} />
-      ) : (
-        <BookOpen color={colors.textTertiary} size={20} />
-      )}
-    </View>
+    <CoverBox
+      uri={uri}
+      width={width}
+      height={width * 1.5}
+      style={{ marginRight: width === 56 ? 12 : 0 }}
+    />
   );
 }

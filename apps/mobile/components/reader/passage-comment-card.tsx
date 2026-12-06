@@ -1,6 +1,7 @@
 import type * as W from "@foxing/types";
 import { ChatCircleDots } from "phosphor-react-native";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Avatar } from "@/components/ui/avatar";
 import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -21,36 +22,17 @@ export function CommentCard({
 }) {
   const colors = useColors();
   const name = comment.author.displayName ?? comment.author.username ?? "Reader";
-  const initial = (name || "?")[0]?.toUpperCase() ?? "?";
   // Collapsed when the author flagged a spoiler or it sits ahead of where the viewer is.
   const gated = comment.gate.spoiler || comment.gate.ahead;
   const hidden = gated && !revealed;
 
   return (
     <View className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          overflow: "hidden",
-          backgroundColor: colors.brandSubtle,
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: 10,
-        }}
-      >
-        {comment.author.avatarUrl ? (
-          <Image
-            source={{ uri: comment.author.avatarUrl }}
-            style={{ width: "100%", height: "100%" }}
-          />
-        ) : (
-          <Text style={{ fontFamily: Fonts.display, fontSize: 15, color: colors.brandSubtleText }}>
-            {initial}
-          </Text>
-        )}
-      </View>
+      <Avatar
+        profile={{ avatarUrl: comment.author.avatarUrl ?? null, displayName: name, username: "" }}
+        size={36}
+        style={{ marginRight: 10 }}
+      />
       <View style={{ flex: 1 }}>
         <Byline name={name} meta={relativeTime(comment.createdAt)} />
 

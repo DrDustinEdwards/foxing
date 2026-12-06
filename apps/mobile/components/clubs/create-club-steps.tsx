@@ -1,10 +1,11 @@
 import { useSearch } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, Image, ActivityIndicator, Switch } from "react-native";
-import { X as XIcon, Check, BookOpen } from "phosphor-react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Switch } from "react-native";
+import { X as XIcon, Check } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { CoverBox } from "@/components/book/cover-box";
 import { FieldLabel, StepHint, inputStyle } from "@/components/ui/form-field";
 
 type ClubPace = "chill" | "steady" | "fast";
@@ -186,26 +187,7 @@ export function BookStep({
 }
 
 function BookCover({ book }: { book: W.BookCard }) {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        width: 40,
-        height: 60,
-        borderRadius: 4,
-        overflow: "hidden",
-        backgroundColor: colors.bgSunken,
-      }}
-    >
-      {book.coverUrl ? (
-        <Image source={{ uri: book.coverUrl }} style={{ width: "100%", height: "100%" }} />
-      ) : (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <BookOpen color={colors.textTertiary} size={16} />
-        </View>
-      )}
-    </View>
-  );
+  return <CoverBox uri={book.coverUrl} width={40} height={60} radius={4} iconSize={16} />;
 }
 
 export function PaceStep({
