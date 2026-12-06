@@ -1,10 +1,10 @@
 name: Page weight
 
 # JavaScript and CSS weight per route of apps/web (gzip), from a production build,
-# compared with the baseline in .route-weight.json by devkit-route-weight. A GATE
-# (area 7, D5: every React app fails CI over its route budget): a route over
-# budget_bytes, or grown past its baseline, fails the job, and so does a build
-# that cannot run.
+# compared with .route-weight.json by devkit-route-weight. A GATE (area 7, D5;
+# two levels, devkit 0.73): a public route over its budget fails the job, and so
+# does a build that cannot run. A signed_in route over budget, and growth past the
+# baseline, only warn.
 #
 # Separate from ci-cf.yml so it runs while that workflow's Lint step is
 # red on main.
