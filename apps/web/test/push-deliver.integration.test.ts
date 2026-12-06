@@ -98,6 +98,20 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
     expect(remaining.map((t) => t.token)).toEqual(["ExponentPushToken[live]"]);
   });
 
+  it("throws when Expo cannot be reached, so the sweep does not record the notification as pushed", async () => {
+    const id = await seed({ tokens: ["ExponentPushToken[live]"], notifType: "post_reply" });
+    const down = (async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch;
+    await expect(
+      push.deliverPush(db(), { fetchImpl: down, nowUtcMs: NOON_ISH }, id),
+    ).rejects.toThrow("push not delivered");
+    const sweep = await push.sweepPushDeliveries(db(), { fetchImpl: down, nowUtcMs: NOON_ISH }, 0);
+    expect(sweep).toEqual({ scanned: 1, delivered: 0 });
+    const [row] = await db().select().from(schema.notifications);
+    expect(row.pushedAt).toBeNull();
+  });
+
   it.each([
     [
       "category_off",

@@ -1,4 +1,4 @@
-import { createDb, views } from "@foxing/core";
+import { createDb, views, type HighlightColor } from "@foxing/core";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -12,6 +12,7 @@ import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/highlights";
+import { tintFor } from "~/lib/reader/locator";
 import { noindexPageMeta } from "~/lib/seo";
 
 export function meta() {
@@ -25,19 +26,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return { highlights: await views.myAnnotations(db, user.id, ["highlight"]) };
 }
 
-// Highlight colors are user content, so the dot uses the saved color; unknown names fall back to a neutral border token.
-const SWATCH: Record<string, string> = {
-  yellow: "#E7C24B",
-  green: "#5BA96A",
-  blue: "#4B82D4",
-  pink: "#D46A9B",
-  red: "#C7513B",
-  orange: "#D4622E",
-  purple: "#8A5BD4",
-};
-
+// The dot is the reader's own tint for the saved color (the same palette the reader paints with); a name it does not know
+// falls back to a neutral border token.
 function ColorDot({ color }: { color: string | null }) {
-  const hex = color ? SWATCH[color.toLowerCase()] : undefined;
+  const hex = color ? tintFor(color as HighlightColor, "light") : undefined;
   if (!hex) {
     return <span aria-hidden="true" className="cap-keep fx-highlights-label" />;
   }

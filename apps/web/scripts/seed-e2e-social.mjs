@@ -67,8 +67,8 @@ d1(
   `UPDATE clubs SET current_book_id = (SELECT id FROM books WHERE slug = '${bookSlug}') WHERE id = '${clubId}';`,
 );
 d1(
-  `INSERT OR IGNORE INTO club_books (id, club_id, book_id, is_current, started_at) ` +
-    `SELECT '${clubId}-current', '${clubId}', b.id, 1, unixepoch()*1000 FROM books b WHERE b.slug = '${bookSlug}';`,
+  `INSERT OR IGNORE INTO club_books (id, club_id, book_id, started_at) ` +
+    `SELECT '${clubId}-current', '${clubId}', b.id, unixepoch()*1000 FROM books b WHERE b.slug = '${bookSlug}';`,
 );
 
 // A = owner (active), B = member (active). C is never inserted.

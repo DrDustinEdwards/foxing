@@ -47,7 +47,16 @@ export async function deliverPush(
   const dead = deadTokensFromTickets(messages, tickets);
   if (dead.length > 0) await pushRepo.pruneTokens(db, dead);
 
-  return { delivered: messages.length - dead.length, pruned: dead.length, reason: "ok" };
+  const delivered = tickets.filter((t) => t.status === "ok").length;
+  // Nothing got through and the cause was not a dead token (Expo down, a network error): throw, so the sweep leaves
+  // pushed_at unset and the next sweep tries again, instead of recording a notification nobody received as delivered.
+  const failure = tickets.find(
+    (t) => t.status === "error" && t.details?.error !== "DeviceNotRegistered",
+  );
+  if (delivered === 0 && failure)
+    throw new Error(`push not delivered: ${failure.message ?? "error"}`);
+
+  return { delivered, pruned: dead.length, reason: "ok" };
 }
 
 export type SweepResult = { scanned: number; delivered: number };
