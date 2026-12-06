@@ -2,9 +2,7 @@ import { useDiscover, useFeedPages, useNotifications } from "@foxing/client";
 import { View, FlatList, ActivityIndicator, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Newspaper } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
-import { authClient } from "@/lib/api";
 import { FeedRow } from "@/components/feed/feed-row";
 import {
   FeedHeader,
@@ -12,31 +10,16 @@ import {
   FeedListFooter,
   PopularSection,
 } from "@/components/feed/feed-sections";
-import { EmptyState } from "@/components/ui/empty-state";
 
 export default function FeedScreen() {
   const colors = useColors();
   const router = useRouter();
-  const session = authClient.useSession();
-  const signedIn = !!session.data;
   const feed = useFeedPages();
   const notifications = useNotifications();
   const trending = useDiscover().data?.trending.slice(0, 8) ?? [];
-  const unread = signedIn ? (notifications.data?.unread ?? 0) : 0;
+  const unread = notifications.data?.unread ?? 0;
   const rows = feed.data?.pages.flatMap((p) => p.rows) ?? [];
   const openBell = () => router.push("/notifications" as never);
-
-  if (!signedIn && !session.isPending) {
-    return (
-      <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
-        <FeedHeader unread={0} onBell={openBell} />
-        <EmptyState
-          icon={<Newspaper color={colors.brandSubtleText} size={32} weight="regular" />}
-          title="Sign in to see your feed"
-        />
-      </SafeAreaView>
-    );
-  }
 
   if (feed.isPending) {
     return (

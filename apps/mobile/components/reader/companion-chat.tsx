@@ -1,4 +1,3 @@
-import { PLUS_URL } from "@/lib/links";
 import { useCompanion } from "@foxing/client";
 import { useEffect, useState } from "react";
 import {
@@ -9,7 +8,6 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
@@ -135,18 +133,16 @@ export function CompanionChat({
             <ActivityIndicator color={colors.brandUi} className="mt-2" />
           ) : null}
           {companion.planRequired ? (
-            <Pressable onPress={() => void Linking.openURL(PLUS_URL)} accessibilityRole="link">
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 14,
-                  color: colors.brandText,
-                  marginTop: 8,
-                }}
-              >
-                The companion is a Foxing Plus feature. See Foxing Plus
-              </Text>
-            </Pressable>
+            <Text
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 14,
+                color: colors.textSecondary,
+                marginTop: 8,
+              }}
+            >
+              The companion is a Foxing Plus feature.
+            </Text>
           ) : companion.error ? (
             <Text
               accessibilityRole="alert"

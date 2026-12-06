@@ -1,6 +1,5 @@
-import { PLUS_URL } from "@/lib/links";
 import { useRecommendations, useRefreshRecommendations, useSetBookStatus } from "@foxing/client";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Linking } from "react-native";
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { BackHeader } from "@/components/ui/back-header";
 import { useRouter } from "expo-router";
@@ -59,16 +58,14 @@ export default function FindNextBookScreen() {
                 : "Picks drawn from what you read and love, with a reason for each."}
             </Text>
             {!data.isPlus ? (
-              <Pressable
-                onPress={() => void Linking.openURL(PLUS_URL)}
-                accessibilityRole="link"
+              <View
                 className="p-3 mb-4 rounded-2xl border"
                 style={{ borderColor: colors.borderBrand, backgroundColor: colors.bgSelected }}
               >
                 <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandText }}>
                   Plus tunes these to you with AI-personalized reasons.
                 </Text>
-              </Pressable>
+              </View>
             ) : null}
             {refresh.error ? (
               <Text

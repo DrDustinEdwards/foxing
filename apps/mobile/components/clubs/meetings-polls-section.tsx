@@ -10,7 +10,7 @@ import { ClubPollCard } from "./club-poll-card";
 import { AddMeetingModal, AddPollModal } from "./meeting-poll-modals";
 import { SectionLabel } from "@/components/ui/section-label";
 
-export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; signedIn: boolean }) {
+export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
   const colors = useColors();
   const clubId = page.club.id;
   const canModerate = page.isModerator;
@@ -58,7 +58,7 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
           <ClubMeetingCard
             key={m.id}
             m={m}
-            canRsvp={signedIn && page.isMember}
+            canRsvp={page.isMember}
             onRsvp={(meetingId, status) => rsvp.fire({ clubId, meetingId, status })}
           />
         ))

@@ -21,7 +21,6 @@ import {
 import { ErrorScreen } from "@/components/ui/error-state";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Trash, Eye, EyeSlash, MagnifyingGlass, PencilSimple } from "phosphor-react-native";
-import { authClient } from "@/lib/api";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ListLikeButton } from "@/components/lists/list-like-button";
@@ -35,7 +34,6 @@ export default function ListDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const listQuery = useListPage(id ?? "");
   const page = listQuery.data;
-  const signedIn = Boolean(authClient.useSession().data);
   const update = useUpdateList();
   const del = useDeleteList();
   const addBookTo = useAddListBook();
@@ -142,7 +140,6 @@ export default function ListDetailScreen() {
             listId={info.id}
             liked={page?.liked ?? false}
             count={page?.likeCount ?? 0}
-            canLike={signedIn}
           />
         )}
       </BackHeader>
