@@ -11,6 +11,7 @@ import * as profilesRepo from "../repositories/profiles";
 import * as reactionsRepo from "../repositories/reactions";
 import * as socialRepo from "../repositories/social";
 import { finishedSpread } from "./library";
+import { isPublicPref } from "./visibility";
 import { bookRefs, ms } from "./wire";
 
 export async function feed(db: Db, viewerId: string, cursor: string | null): Promise<W.FeedPage> {
@@ -79,7 +80,7 @@ export async function profilePage(
   const isOwner = viewerId === profile.id;
   // A non-public profile shows a "private" notice to everyone but its owner, with just
   // enough identity to confirm the account exists.
-  if (!isOwner && (profile.visibility?.profile ?? "public") !== "public") {
+  if (!isOwner && !isPublicPref(profile.visibility?.profile)) {
     return {
       isPrivate: true,
       profile: {
@@ -92,7 +93,7 @@ export async function profilePage(
 
   // Currently-reading follows the owner's progress visibility: private means only the
   // owner sees it.
-  const showProgress = isOwner || (profile.visibility?.progress ?? "public") !== "private";
+  const showProgress = isOwner || isPublicPref(profile.visibility?.progress);
   const allowed = await socialDomain.visibleVisibilitiesFor(db, profile.id, viewerId);
   const [
     diary,
@@ -186,7 +187,8 @@ export async function diary(db: Db, userId: string): Promise<W.DiaryEntry[]> {
   return diaryEntries(db, entries);
 }
 
-/** One diary entry, or null when the viewer may not see it (author: all; close friend: friends and public; else public). */
+/** One diary entry, or null when the viewer may not see it (author: all; close friend: friends and public; else public),
+ *  or when its author's profile is private: like the profile page, a private profile shows nothing to anyone but its owner. */
 export async function diaryEntry(
   db: Db,
   entryId: string,
@@ -194,6 +196,10 @@ export async function diaryEntry(
 ): Promise<W.DiaryEntry | null> {
   const entry = await diaryRepo.getEntryById(db, entryId);
   if (!entry) return null;
+  if (viewerId !== entry.userId) {
+    const owner = await profilesRepo.getProfileById(db, entry.userId);
+    if (!owner || !isPublicPref(owner.visibility?.profile)) return null;
+  }
   const visible = await socialDomain.visibleVisibilitiesFor(db, entry.userId, viewerId);
   if (!visible.includes(entry.visibility)) return null;
   return (await diaryEntries(db, [entry]))[0] ?? null;
@@ -289,11 +295,7 @@ export async function recap(
       ? await profilesRepo.getProfileById(db, target.userId)
       : await profilesRepo.getProfileByUsername(db, target.username);
   if (!p) return null;
-  if (
-    "username" in target &&
-    viewerId !== p.id &&
-    (p.visibility?.profile ?? "public") !== "public"
-  ) {
+  if ("username" in target && viewerId !== p.id && !isPublicPref(p.visibility?.profile)) {
     return null;
   }
   const [recap, spread] = await Promise.all([

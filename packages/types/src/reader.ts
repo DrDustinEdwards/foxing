@@ -61,7 +61,15 @@ export interface PopularHighlight {
 }
 
 export interface ReaderPage {
-  book: { id: string; slug: string; title: string; author: string; epubUrl: string };
+  book: {
+    id: string;
+    slug: string;
+    title: string;
+    author: string;
+    epubUrl: string;
+    /** The catalog language code (such as "en"), for read-aloud. */
+    language: string;
+  };
   /** Where the reader left off; null when signed out or never opened. */
   initialLocator: Locator | null;
   shareableClubs: { id: string; name: string }[];

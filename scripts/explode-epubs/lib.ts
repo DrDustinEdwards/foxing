@@ -48,6 +48,7 @@ const xml = new XMLParser({
 
 function textNode(v: unknown): string | undefined {
   if (v == null) return undefined;
+  if (Array.isArray(v)) return textNode(v[0]); // a repeated element (two dc:title): the first
   if (typeof v === "string") return v;
   if (typeof v === "object" && "#text" in (v as Record<string, unknown>)) {
     return String((v as Record<string, unknown>)["#text"]);
@@ -105,7 +106,10 @@ export async function explodeEpub(buf: Buffer): Promise<ExplodeResult> {
   }
   if (readingOrder.length === 0) throw new Error("empty reading order");
 
-  const spineIds = new Set(spineRefs.map((r) => r["@_idref"]));
+  // Spine items with linear="no" are not in the reading order but must stay reachable, so they are listed as resources.
+  const linearIds = new Set(
+    spineRefs.filter((r) => r["@_linear"] !== "no").map((r) => r["@_idref"]),
+  );
   const resources: RwpmLink[] = [];
   let navHref: string | null = null;
   let ncxHref: string | null = null;
@@ -114,7 +118,7 @@ export async function explodeEpub(buf: Buffer): Promise<ExplodeResult> {
     const props = (item["@_properties"] ?? "").split(/\s+/);
     if (props.includes("nav")) navHref = href;
     if (item["@_media-type"] === "application/x-dtbncx+xml") ncxHref = href;
-    if (spineIds.has(item["@_id"])) continue;
+    if (linearIds.has(item["@_id"])) continue;
     const entry: RwpmLink = { href, type: item["@_media-type"] };
     if (props.includes("cover-image")) entry.rel = ["cover"];
     resources.push(entry);
@@ -220,14 +224,26 @@ async function tocFromNcx(zip: JSZip, ncxHref: string): Promise<{ href: string; 
   if (!f) return [];
   const ncxDir = posix.dirname(ncxHref);
   const parsed = xml.parse(await f.async("string"));
-  const points = parsed?.ncx?.navMap?.navPoint ?? [];
   const out: { href: string; title: string }[] = [];
-  for (const p of points) {
-    const label = textNode(p?.navLabel?.text);
-    const src = p?.content?.["@_src"];
-    if (!label || !src) continue;
-    const href = posix.normalize(posix.join(ncxDir, decodeURIComponent(String(src).split("#")[0])));
-    out.push({ href, title: label });
-  }
+  // Nested navPoints (parts holding chapters) are walked depth-first, so the chapters are in the contents too.
+  type NavPoint = {
+    navLabel?: { text?: unknown };
+    content?: Record<string, unknown>;
+    navPoint?: NavPoint[];
+  };
+  const walk = (points: NavPoint[]) => {
+    for (const p of points) {
+      const label = textNode(p?.navLabel?.text);
+      const src = p?.content?.["@_src"];
+      if (label && src) {
+        const href = posix.normalize(
+          posix.join(ncxDir, decodeURIComponent(String(src).split("#")[0])),
+        );
+        out.push({ href, title: label });
+      }
+      if (Array.isArray(p?.navPoint)) walk(p.navPoint);
+    }
+  };
+  walk(parsed?.ncx?.navMap?.navPoint ?? []);
   return out;
 }
