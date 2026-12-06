@@ -34,7 +34,7 @@ export const headers = listingPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return [
     ...buildMeta({
-      title: "Foxing",
+      title: "Foxing: read the classics free, keep the record",
       description:
         "Foxing is a reading home for the classics: read free, track what you finish, and follow the conversations around great books.",
       pathname: location.pathname,
