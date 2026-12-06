@@ -11,7 +11,7 @@ type NotificationsModule = {
     content: { title: string; body?: string; data?: Record<string, unknown> };
     trigger: unknown;
   }) => Promise<string>;
-  // Older expo-notifications versions accept the raw { hour, minute, repeats } shape.
+  // A daily trigger needs `type: "daily"` (expo-notifications 58); the enum carries that value.
   SchedulableTriggerInputTypes?: Record<string, string>;
 };
 
@@ -72,21 +72,34 @@ function parseHhMm(value: string): { hour: number; minute: number } | null {
   return { hour, minute };
 }
 
+function dailyTrigger(hour: number, minute: number) {
+  return { type: Notifications?.SchedulableTriggerInputTypes?.DAILY ?? "daily", hour, minute };
+}
+
+/** Cancels the app's local reminders (sign-out: the next account on this device starts with none). */
+export async function cancelReminders(): Promise<void> {
+  if (!Notifications) return;
+  for (const id of [REMINDER_ID, STREAK_RISK_ID]) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    } catch {}
+  }
+}
+
 export async function rescheduleAll(): Promise<void> {
   if (!Notifications) return;
+  const prefs = await readPrefs();
+  await cancelReminders();
+  // No prompt for a reader who has not opted in: the permission is asked only when a reminder is wanted.
+  if (!prefs || prefs.master === false) return;
+  const wantsDaily = !!prefs.dailyReminder;
+  const wantsStreak = prefs.streakAtRisk !== false;
+  if (!wantsDaily && !wantsStreak) return;
   const granted = await ensureNotificationPermission();
   if (!granted) return;
-  const prefs = await readPrefs();
-  try {
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
-  } catch {}
-  try {
-    await Notifications.cancelScheduledNotificationAsync(STREAK_RISK_ID);
-  } catch {}
-  if (!prefs || prefs.master === false) return;
 
-  if (prefs.dailyReminder) {
-    const t = parseHhMm(prefs.reminderTime ?? "20:00") ?? { hour: 20, minute: 0 };
+  const t = parseHhMm(prefs.reminderTime ?? "20:00") ?? { hour: 20, minute: 0 };
+  if (wantsDaily) {
     try {
       await Notifications.scheduleNotificationAsync({
         identifier: REMINDER_ID,
@@ -94,14 +107,16 @@ export async function rescheduleAll(): Promise<void> {
           title: "Time to read",
           body: "Open a book, even five minutes counts.",
         },
-        trigger: { hour: t.hour, minute: t.minute, repeats: true },
+        trigger: dailyTrigger(t.hour, t.minute),
       });
     } catch (e) {
       console.warn("[local-notif] reminder schedule failed:", e instanceof Error ? e.message : e);
     }
   }
 
-  if (prefs.streakAtRisk !== false) {
+  // The streak notice is skipped when the daily reminder already fires at its time (two at 20:00 would double up).
+  const streakDuplicatesReminder = wantsDaily && t.hour === 20 && t.minute === 0;
+  if (wantsStreak && !streakDuplicatesReminder) {
     try {
       await Notifications.scheduleNotificationAsync({
         identifier: STREAK_RISK_ID,
@@ -109,7 +124,7 @@ export async function rescheduleAll(): Promise<void> {
           title: "Keep your streak going",
           body: "A few pages today keeps it going.",
         },
-        trigger: { hour: 20, minute: 0, repeats: true },
+        trigger: dailyTrigger(20, 0),
       });
     } catch (e) {
       console.warn(

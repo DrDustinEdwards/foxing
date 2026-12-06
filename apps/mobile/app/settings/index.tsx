@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView, Modal, Linking } from "react-native";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -42,7 +43,7 @@ import {
   LinkedAccounts,
 } from "@/components/settings/account-sheets";
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = Constants.expoConfig?.version ?? "";
 const LOCAL_REMINDERS_KEY = "notification_prefs";
 const READING_DEFAULTS_KEY = "reading_defaults";
 
@@ -72,7 +73,6 @@ const LINKS = [
   ["Privacy policy", "https://foxing.app/privacy"],
   ["Terms of service", "https://foxing.app/terms"],
   ["Send feedback", "mailto:feedback@foxing.app"],
-  ["Rate Foxing", "https://foxing.app/rate"],
 ] as const;
 
 export default function SettingsScreen() {

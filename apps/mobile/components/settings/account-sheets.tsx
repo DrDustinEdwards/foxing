@@ -7,6 +7,7 @@ import { Field, inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient, queryClient } from "@/lib/api";
+import { signOutAndClear } from "@/lib/sign-out";
 import { clearQueue } from "@/lib/sync-queue";
 
 function FormSheet({
@@ -261,9 +262,11 @@ export function DeleteAccountSheet({
       owned.filter((c) => c.candidates.length > 0).map((c) => [c.clubId, successorOf(c)]),
     );
     if (!(await del.run({ successors }))) return;
-    await clearQueue();
-    await authClient.signOut();
-    queryClient.clear();
+    // The account is already deleted on the server, so a sign-out that fails here still clears this device.
+    await signOutAndClear().catch(() => {
+      void clearQueue();
+      queryClient.clear();
+    });
   };
 
   const chip = (selected: boolean, label: string, onPress: () => void, danger = false) => (

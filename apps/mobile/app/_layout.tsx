@@ -36,6 +36,8 @@ Sentry.init({
   dsn: "https://220c70037742b3e00bbfc646fd0db591@o4511169644986368.ingest.us.sentry.io/4511428406280192",
   tracesSampleRate: 0.1,
   environment: __DEV__ ? "development" : "production",
+  // Console output is not attached to events: the reader's private text must not reach Sentry by a stray log.
+  beforeBreadcrumb: (breadcrumb) => (breadcrumb.category === "console" ? null : breadcrumb),
 });
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -69,12 +71,11 @@ function RootLayout() {
   });
 
   useEffect(() => {
-    console.log("[boot] fonts state", { fontsLoaded, fontsError: fontsError?.message });
     if (fontsError) {
       // A font failure must not freeze the splash; continue with platform fallbacks.
       console.warn("[fonts] failed to load", fontsError);
     }
-  }, [fontsLoaded, fontsError]);
+  }, [fontsError]);
 
   // Hard ceiling so a hung font or auth call cannot freeze the splash.
   useEffect(() => {
@@ -122,16 +123,10 @@ function RootLayout() {
   // Effect rather than onLayout, which never fires if something throws before first paint.
   useEffect(() => {
     if (!ready) return;
-    console.log("[boot] ready, hiding splash", {
-      fontsLoaded,
-      fontsError: fontsError?.message,
-      authLoading,
-      timedOut: splashTimeoutReached,
-    });
     SplashScreen.hideAsync().catch((e) => {
       console.warn("[boot] hideAsync failed", e);
     });
-  }, [ready, fontsLoaded, fontsError, authLoading, splashTimeoutReached]);
+  }, [ready]);
 
   if (!ready) return null;
 
