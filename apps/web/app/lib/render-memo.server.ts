@@ -7,17 +7,13 @@
 // renders too, and a row expires with the edge copy's fresh day. The key holds Prelum's RENDER_VERSION, the Worker's deployed
 // version (this site's own render code) and a hash of the source.
 import { RENDER_VERSION } from "@drdustinedwards/site-helpers/render/nomath";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import { renderMemoRepo, type Db } from "@foxing/core";
 import { waitUntil } from "cloudflare:workers";
 
 /** One write in this many also prunes old rows. */
 const PRUNE_ONE_IN = 200;
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 function failed(step: "read" | "write", error: unknown): void {
   logEvent("render_memo_failed", { step, error: errorMessage(error) }, { level: "warn" });
