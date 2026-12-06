@@ -28,7 +28,7 @@ import { DMSans_400Regular, DMSans_500Medium } from "@expo-google-fonts/dm-sans"
 import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
 import { FoxingDataProvider, useMe } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
-import { api, authClient, queryClient, syncNow } from "@/lib/api";
+import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { rescheduleAll } from "@/lib/local-notifications";
 import "../global.css";
 
@@ -160,7 +160,7 @@ function RootLayout() {
 
 function App() {
   return (
-    <FoxingDataProvider api={api} queryClient={queryClient}>
+    <FoxingDataProvider api={api} queryClient={queryClient} statusWriter={queueShelfStatus}>
       <RootLayout />
     </FoxingDataProvider>
   );

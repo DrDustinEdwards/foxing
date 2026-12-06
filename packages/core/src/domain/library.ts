@@ -18,14 +18,14 @@ async function bookTitle(db: Db, bookId: string): Promise<string> {
   return rows[0]?.title ?? "";
 }
 
-export async function changeBookStatus(
+/** The events a shelf change writes. The sync path calls it too, for a change the reader made offline. */
+export async function announceStatus(
   db: Db,
   actor: EventActor,
   bookId: string,
   status: UserBookStatus,
-): Promise<libraryRepo.UserBook> {
-  const { row, wasFinished } = await libraryRepo.upsertStatus(db, actor.userId, bookId, status);
-
+  wasFinished: boolean,
+): Promise<void> {
   if (status === "reading") {
     const title = await bookTitle(db, bookId);
     await emit(db, "library.status.reading", actor, { bookId, title });
@@ -51,6 +51,17 @@ export async function changeBookStatus(
       }
     }
   }
+}
+
+export async function changeBookStatus(
+  db: Db,
+  actor: EventActor,
+  bookId: string,
+  status: UserBookStatus,
+): Promise<libraryRepo.UserBook> {
+  const { row, wasFinished } = await libraryRepo.upsertStatus(db, actor.userId, bookId, status);
+
+  await announceStatus(db, actor, bookId, status, wasFinished);
 
   return row;
 }

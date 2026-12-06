@@ -1,7 +1,7 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
 import { keys } from "./keys";
-import { useApi } from "./provider";
+import { useApi, useStatusWriter } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
 import { useWrite } from "./query";
 
@@ -40,11 +40,14 @@ export interface SetStatusVars {
 
 export function useSetBookStatus() {
   const api = useApi();
+  const queued = useStatusWriter();
   return useWrite<SetStatusVars>({
     write: ({ bookId, status }) =>
-      status === null
-        ? api.delete(`/library/${bookId}`)
-        : api.put(`/library/${bookId}`, { status }),
+      queued
+        ? queued({ bookId, status })
+        : status === null
+          ? api.delete(`/library/${bookId}`)
+          : api.put(`/library/${bookId}`, { status }),
     optimistic: ({ bookId, status, book }) => [
       patch<W.LibraryEntry[]>(keys.library, (list) => {
         if (status === null) return list.filter((e) => e.bookId !== bookId);
