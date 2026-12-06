@@ -122,13 +122,18 @@ export function EditProfileSheet({ visible, profile, onClose }: Props) {
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
       header={
         <View className="flex-row items-center justify-between mb-5 px-5">
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
             <Text style={{ fontFamily: Fonts.ui, color: colors.textSecondary }}>Cancel</Text>
           </Pressable>
           <Text style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}>
             Edit Profile
           </Text>
-          <Pressable onPress={() => void handleSave()} disabled={!canSave} hitSlop={8}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleSave()}
+            disabled={!canSave}
+            hitSlop={8}
+          >
             {saving ? (
               <ActivityIndicator color={colors.brandUi} size="small" />
             ) : (
@@ -247,6 +252,7 @@ export function EditProfileSheet({ visible, profile, onClose }: Props) {
             const selected = genres.includes(g.slug);
             return (
               <Pressable
+                accessibilityRole="button"
                 key={g.slug}
                 onPress={() => toggleGenre(g.slug)}
                 style={{

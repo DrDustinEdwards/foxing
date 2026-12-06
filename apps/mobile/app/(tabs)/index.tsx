@@ -67,7 +67,7 @@ export default function Discover() {
           </Text>
           <Pressable
             onPress={() => router.push("/search" as never)}
-            accessibilityRole="search"
+            accessibilityRole="button"
             accessibilityLabel="Search for books or authors"
             className="flex-row items-center"
             style={{

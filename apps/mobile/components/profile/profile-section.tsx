@@ -22,7 +22,12 @@ export function Section({
           {title}
         </Text>
         {actionLabel && onAction ? (
-          <Pressable onPress={onAction} hitSlop={8} className="flex-row items-center gap-1">
+          <Pressable
+            accessibilityRole="button"
+            onPress={onAction}
+            hitSlop={8}
+            className="flex-row items-center gap-1"
+          >
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
               {actionLabel}
             </Text>

@@ -79,6 +79,9 @@ export default function CommonplaceScreen() {
     } = entry;
     try {
       entry.id = await queueWrite({ resource: "annotation", verb: "create", payload });
+    } catch {
+      Alert.alert("Could not save", "The passage was not saved. Try again.");
+      return;
     } finally {
       saving.current = false;
     }
@@ -142,6 +145,7 @@ export default function CommonplaceScreen() {
       <View className="flex-row gap-2 px-4 pb-3">
         {(["all", "public", "private"] as Filter[]).map((f) => (
           <Pressable
+            accessibilityRole="button"
             key={f}
             onPress={() => setFilter(f)}
             style={{
@@ -265,6 +269,7 @@ export default function CommonplaceScreen() {
         header={
           <BackHeader title="Save a passage" onBack={() => setAddOpen(false)}>
             <Pressable
+              accessibilityRole="button"
               onPress={() => void saveEntry()}
               disabled={!passage.trim()}
               className="px-4 py-2 rounded-full"

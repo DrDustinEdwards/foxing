@@ -51,6 +51,7 @@ export function ShelfTabs({
         );
       })}
       <Pressable
+        accessibilityRole="button"
         onPress={onNewShelf}
         className="flex-row items-center px-3 py-2 rounded-full border"
         style={{ backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }}

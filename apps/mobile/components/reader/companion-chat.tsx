@@ -1,3 +1,4 @@
+import { PLUS_URL } from "@/lib/links";
 import { useCompanion } from "@foxing/client";
 import { useEffect, useState } from "react";
 import {
@@ -134,10 +135,7 @@ export function CompanionChat({
             <ActivityIndicator color={colors.brandUi} className="mt-2" />
           ) : null}
           {companion.planRequired ? (
-            <Pressable
-              onPress={() => void Linking.openURL("https://foxing.app/settings")}
-              accessibilityRole="link"
-            >
+            <Pressable onPress={() => void Linking.openURL(PLUS_URL)} accessibilityRole="link">
               <Text
                 style={{
                   fontFamily: Fonts.ui,

@@ -15,6 +15,9 @@ export function VisibilityToggle({
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: isPublic }}
+      accessibilityLabel={isPublic ? publicLabel : "Private to you"}
       onPress={onToggle}
       className="flex-row items-center gap-3 p-3 rounded-xl border border-border-subtle-light dark:border-border-subtle-dark"
     >

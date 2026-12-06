@@ -180,6 +180,7 @@ export default function ScanScreen() {
               </Text>
               {permission.canAskAgain ? (
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => void requestPermission()}
                   style={{
                     alignSelf: "flex-start",
@@ -350,7 +351,9 @@ export default function ScanScreen() {
             <TextInput
               value={manualIsbn}
               onChangeText={(t) => setManualIsbn(t.replace(/[^0-9Xx]/g, "").slice(0, 13))}
-              keyboardType="number-pad"
+              keyboardType="default"
+              autoCapitalize="characters"
+              autoCorrect={false}
               placeholder="9780000000000"
               placeholderTextColor={colors.textTertiary}
               maxLength={13}
@@ -368,6 +371,7 @@ export default function ScanScreen() {
               }}
             />
             <Pressable
+              accessibilityRole="button"
               onPress={() => void lookup(manualIsbn)}
               disabled={!manualIsbn || loading}
               style={{

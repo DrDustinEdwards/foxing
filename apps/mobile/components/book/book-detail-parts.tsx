@@ -58,7 +58,7 @@ export function ExpandableText({ text }: { text: string }) {
   if (!text) {
     return (
       <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
-        A classic work from the public domain.
+        No description yet.
       </Text>
     );
   }
@@ -71,7 +71,7 @@ export function ExpandableText({ text }: { text: string }) {
         {text}
       </Text>
       {text.length > 220 ? (
-        <Pressable onPress={() => setExpanded((v) => !v)} hitSlop={4}>
+        <Pressable accessibilityRole="button" onPress={() => setExpanded((v) => !v)} hitSlop={4}>
           <Text
             style={{
               fontFamily: Fonts.uiMedium,

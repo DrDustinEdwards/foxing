@@ -65,6 +65,7 @@ export function StepRow<T extends string>({
         const active = s === value;
         return (
           <Pressable
+            accessibilityRole="button"
             key={s}
             onPress={() => onSelect(s)}
             className="flex-1 rounded-xl py-2.5 items-center"

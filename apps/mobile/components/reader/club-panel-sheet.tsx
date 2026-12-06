@@ -260,6 +260,7 @@ function DiscussionList({
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
       {comments.map((c) => (
         <Pressable
+          accessibilityRole="button"
           key={c.id}
           onPress={() => onOpenComment(c)}
           className="p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"

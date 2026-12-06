@@ -1,8 +1,7 @@
 import { useSetBookStatus } from "@foxing/client";
-import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { findCatalogBook } from "@/lib/import";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
@@ -45,9 +44,8 @@ export function AddBookSheet({
     setLookupError(null);
     try {
       const title = titleFromBookUrl(trimmed);
-      const match = title
-        ? (await api.get<W.SearchPage>(`/search?q=${encodeURIComponent(title)}`)).books[0]
-        : undefined;
+      // Only a book whose title matches the link's: the first search hit alone could be a different book.
+      const match = title ? await findCatalogBook(title, null) : null;
       if (!match) {
         setLookupError("This book isn't in the Foxing catalog yet.");
         return;
@@ -122,6 +120,7 @@ export function AddBookSheet({
           ) : null}
           <View className="flex-row justify-end" style={{ gap: 10 }}>
             <Pressable
+              accessibilityRole="button"
               onPress={() => setMode("choose")}
               className="px-4 py-2"
               disabled={lookupBusy}
@@ -129,6 +128,7 @@ export function AddBookSheet({
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textSecondary }}>Back</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={() => void submitUrl()}
               disabled={lookupBusy || !url.trim()}
               className="px-4 py-2 rounded-full"
@@ -164,6 +164,7 @@ function AddOption({
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-center px-5 py-4"
       style={topBorder ? { borderTopWidth: 1, borderTopColor: colors.borderSubtle } : undefined}

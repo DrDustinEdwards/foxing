@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
+import { useMe } from "@foxing/client";
 import {
   MagnifyingGlass,
   ClipboardText,
@@ -12,7 +13,11 @@ import {
 } from "phosphor-react-native";
 import { highlightSwatch, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { PrivacySelector, type PrivacyTier } from "@/components/privacy-selector";
+import {
+  PrivacySelector,
+  visibilityToPrivacy,
+  type PrivacyTier,
+} from "@/components/privacy-selector";
 import { AllOptionsSheet, PillAction } from "./floating-pill-parts";
 
 export const HIGHLIGHT_COLORS = [
@@ -84,7 +89,9 @@ export function FloatingPill({
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [showColors, setShowColors] = useState(false);
   const [pendingColor, setPendingColor] = useState<HighlightColor | null>(null);
-  const [privacyDraft, setPrivacyDraft] = useState<PrivacyTier>("public");
+  // New highlights start at the reader's own default audience (private unless they chose otherwise), never public.
+  const defaultTier = visibilityToPrivacy(useMe().data?.profile?.visibility.defaultAnnotation);
+  const [privacyDraft, setPrivacyDraft] = useState<PrivacyTier>(defaultTier);
   const [allOptionsOpen, setAllOptionsOpen] = useState(false);
 
   useEffect(() => {
@@ -92,10 +99,10 @@ export function FloatingPill({
       // oxlint-disable-next-line react/set-state-in-effect -- resets the pill each time it hides
       setShowColors(false);
       setPendingColor(null);
-      setPrivacyDraft("public");
+      setPrivacyDraft(defaultTier);
       setAllOptionsOpen(false);
     }
-  }, [visible, anchor?.x, anchor?.y]);
+  }, [visible, anchor?.x, anchor?.y, defaultTier]);
 
   if (!visible || !anchor) return null;
 
@@ -312,6 +319,7 @@ export function FloatingPill({
   return (
     <>
       <Pressable
+        accessibilityRole="button"
         onLongPress={() => setAllOptionsOpen(true)}
         delayLongPress={350}
         style={pillStyle}
@@ -372,9 +380,9 @@ export function FloatingPill({
           setShowColors(true);
         }}
         onSavePassage={() => {
+          // Through the same audience picker as Highlight, with amber chosen.
           setAllOptionsOpen(false);
-          onHighlight("amber", "public");
-          onDismiss();
+          setPendingColor("amber");
         }}
         onDismissAll={() => {
           setAllOptionsOpen(false);

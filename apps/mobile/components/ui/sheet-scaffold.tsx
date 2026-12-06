@@ -74,12 +74,10 @@ export function SheetScaffold({
   if (variant === "bottom") {
     return (
       <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-        <Pressable
-          className="flex-1 justify-end"
-          onPress={onClose}
-          accessibilityLabel="Close sheet"
-        >
+        {/* The backdrop is not an accessibility element (it would swallow the sheet as one "Close sheet" button); the Modal's own dismiss gesture closes it. */}
+        <Pressable accessible={false} className="flex-1 justify-end" onPress={onClose}>
           <Pressable
+            accessibilityRole="button"
             onPress={(e) => e.stopPropagation()}
             accessibilityViewIsModal
             className="rounded-t-3xl bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"

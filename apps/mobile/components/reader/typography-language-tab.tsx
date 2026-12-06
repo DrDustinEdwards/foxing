@@ -70,6 +70,7 @@ export function LanguageTab({
 
       <Section label="Vocabulary export">
         <Pressable
+          accessibilityRole="button"
           onPress={() => void exportAnki()}
           disabled={!bookId || vocabulary.isPending}
           className="flex-row items-center justify-center py-3 rounded-full border"

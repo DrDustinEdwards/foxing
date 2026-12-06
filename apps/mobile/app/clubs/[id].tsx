@@ -82,6 +82,7 @@ export default function ClubDetailScreen() {
     <Screen>
       <BackHeader title={club.name}>
         <Pressable
+          accessibilityRole="button"
           onPress={() =>
             router.push({
               pathname: "/quote-card",

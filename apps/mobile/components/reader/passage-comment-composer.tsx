@@ -45,7 +45,7 @@ export function PassageCommentComposer({
           >
             Replying to {replyTo.author.displayName ?? replyTo.author.username ?? "reader"}
           </Text>
-          <Pressable onPress={onCancelReply} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={onCancelReply} hitSlop={8}>
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
               Cancel
             </Text>
@@ -81,6 +81,7 @@ export function PassageCommentComposer({
           }}
         />
         <Pressable
+          accessibilityRole="button"
           onPress={onSend}
           disabled={!body.trim() || posting || !canPost}
           accessibilityLabel="Send"

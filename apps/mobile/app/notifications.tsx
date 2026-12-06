@@ -106,6 +106,7 @@ function NotificationRowView({ row, onPress }: { row: W.NotificationItem; onPres
   const unread = !row.isRead;
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-start mx-3 mb-2 p-3 rounded-2xl border"
       style={{
@@ -261,7 +262,12 @@ function notificationRoute(n: W.NotificationItem): string | null {
       return threadId ? `/clubs/thread/${threadId}` : null;
     }
     case "club_approval":
-      return "/(tabs)/clubs";
+    case "club_request":
+    case "poll":
+    case "meeting_reminder": {
+      const clubId = str("clubId");
+      return clubId ? `/clubs/${clubId}` : "/(tabs)/clubs";
+    }
     case "new_follower":
       return "/follows";
     case "goal_met":

@@ -36,6 +36,7 @@ export function WeeklySummaryCard({
         <View className="flex-row justify-between" style={{ marginTop: 2 }}>
           {last7.map((d) => {
             const dayLetter = new Date(d.date + "T00:00:00Z").toLocaleDateString(undefined, {
+              timeZone: "UTC",
               weekday: "narrow",
             });
             return (

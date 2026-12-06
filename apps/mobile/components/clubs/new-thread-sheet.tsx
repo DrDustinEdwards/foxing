@@ -1,8 +1,8 @@
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useCreateThread } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator, TextInput, Switch } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { X as XIcon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { FieldLabel, inputStyle } from "@/components/ui/form-field";
@@ -57,17 +57,7 @@ export function NewThreadSheet({
       visible={visible}
       onClose={onClose}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      header={
-        <View className="flex-row items-center justify-between px-3 py-2">
-          <Pressable onPress={onClose} hitSlop={10} className="p-2">
-            <XIcon color={colors.textPrimary} size={20} />
-          </Pressable>
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-            New thread
-          </Text>
-          <View style={{ width: 36 }} />
-        </View>
-      }
+      header={<SheetCloseBar onClose={onClose}>New thread</SheetCloseBar>}
       footer={
         <View className="flex-row items-center justify-end" style={{ gap: 12 }}>
           {createThread.error ? (
@@ -76,6 +66,7 @@ export function NewThreadSheet({
             </Text>
           ) : null}
           <Pressable
+            accessibilityRole="button"
             onPress={() => void post()}
             disabled={!title.trim() || busy}
             className="px-5 py-2 rounded-full"

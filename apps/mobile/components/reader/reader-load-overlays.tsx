@@ -50,7 +50,11 @@ export function ReaderLoadOverlays({
           >
             {readerError}
           </Text>
-          <Pressable onPress={() => onBack()} className="flex-row items-center">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onBack()}
+            className="flex-row items-center"
+          >
             <CaretLeft color={colors.brandUi} size={18} />
             <Text className="font-ui text-base ml-1" style={{ color: colors.brandUi }}>
               Back to library
@@ -78,7 +82,7 @@ export function ReaderMissingBook({ onBack }: { onBack: () => void }) {
       <Text className="font-ui mb-4 text-text-primary-light dark:text-text-primary-dark">
         We couldn't load that book.
       </Text>
-      <Pressable onPress={onBack} className="flex-row items-center">
+      <Pressable accessibilityRole="button" onPress={onBack} className="flex-row items-center">
         <CaretLeft color={colors.brandText} size={18} />
         <Text className="font-ui text-brand-text-light dark:text-brand-text-dark ml-1">Back</Text>
       </Pressable>

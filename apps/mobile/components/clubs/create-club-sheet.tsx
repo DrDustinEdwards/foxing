@@ -81,12 +81,18 @@ export function CreateClubSheet({ visible, onClose, onCreated }: CreateClubSheet
   }, [createClub, created, draft, idx, isLast, onClose, onCreated, step]);
 
   const goBack = useCallback(() => {
+    // The club exists once created, so Back from Invite cannot reopen a draft that would not change it: it finishes.
+    if (isLast && created) {
+      onCreated?.(created.id);
+      onClose();
+      return;
+    }
     if (idx === 0) {
       onClose();
       return;
     }
     setStep(STEP_ORDER[idx - 1]);
-  }, [idx, onClose]);
+  }, [created, idx, isLast, onClose, onCreated]);
 
   return (
     <SheetScaffold
@@ -96,8 +102,14 @@ export function CreateClubSheet({ visible, onClose, onCreated }: CreateClubSheet
       header={
         <>
           <View className="flex-row items-center justify-between px-3 py-2">
-            <Pressable onPress={goBack} hitSlop={10} className="p-2 flex-row items-center">
-              {idx === 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={idx === 0 || (isLast && created) ? "Close" : "Back"}
+              onPress={goBack}
+              hitSlop={10}
+              className="p-2 flex-row items-center"
+            >
+              {idx === 0 || (isLast && created) ? (
                 <XIcon color={colors.textPrimary} size={20} />
               ) : (
                 <CaretLeft color={colors.textPrimary} size={20} />
@@ -114,6 +126,7 @@ export function CreateClubSheet({ visible, onClose, onCreated }: CreateClubSheet
       footer={
         <View className="flex-row items-center justify-between">
           <Pressable
+            accessibilityRole="button"
             onPress={goBack}
             className="px-4 py-2 rounded-full"
             style={{ opacity: idx === 0 ? 0 : 1 }}
@@ -123,6 +136,7 @@ export function CreateClubSheet({ visible, onClose, onCreated }: CreateClubSheet
             <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textSecondary }}>Back</Text>
           </Pressable>
           <Pressable
+            accessibilityRole="button"
             onPress={() => void goNext()}
             disabled={!canAdvance || submitting}
             className="flex-row items-center gap-1 px-5 py-2 rounded-full"

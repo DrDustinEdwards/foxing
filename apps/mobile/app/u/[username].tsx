@@ -223,6 +223,7 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
         <Section title="Highlights">
           {page.publicHighlights.map((h) => (
             <Pressable
+              accessibilityRole="button"
               key={h.id}
               onPress={() => h.bookSlug && openBook(h.bookSlug)}
               className="p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"

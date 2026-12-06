@@ -36,12 +36,12 @@ function key(userId: string | null): string {
 export async function loadPrefs(userId: string | null): Promise<ReaderPrefs> {
   try {
     const raw = await AsyncStorage.getItem(key(userId));
-    if (!raw) return DEFAULT_PREFS;
+    if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
     // Merge so newly added prefs default rather than undefined for existing users.
     return { ...DEFAULT_PREFS, ...parsed };
   } catch {
-    return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS };
   }
 }
 

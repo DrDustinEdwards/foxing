@@ -1,4 +1,5 @@
 import type { HighlightColor } from "@/components/reader/floating-pill";
+import type { CanvasTheme } from "@/lib/reader-settings";
 
 interface ReaderTheme {
   background: string;
@@ -7,6 +8,7 @@ interface ReaderTheme {
 
 export interface ReaderSettings {
   fontSize: number;
+  canvasTheme: CanvasTheme;
   theme: ReaderTheme;
 }
 
@@ -28,6 +30,7 @@ export interface ReaderRef {
   goTo: (cfi: string) => void;
   applySettings: (settings: ReaderSettings) => void;
   addHighlight: (cfi: string, color: HighlightColor) => void;
+  removeHighlight: (cfi: string) => void;
   setHighlightColors: (map: Record<HighlightColor, string>) => void;
   setPassageComments: (comments: PassageCommentMarker[], colorHex?: string) => void;
   setPopularHighlights: (

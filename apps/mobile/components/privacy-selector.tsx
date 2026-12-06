@@ -75,3 +75,8 @@ export function PrivacySelector({ value, onChange, dense }: PrivacySelectorProps
 export function privacyToVisibility(tier: PrivacyTier): "public" | "friends" | "private" {
   return tier === "close_friends" ? "friends" : tier;
 }
+
+/** The tier for a stored audience (the reader's default for new highlights); anything unknown is private. */
+export function visibilityToPrivacy(v: string | null | undefined): PrivacyTier {
+  return v === "public" ? "public" : v === "friends" ? "close_friends" : "private";
+}

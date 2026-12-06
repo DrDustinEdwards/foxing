@@ -1,10 +1,10 @@
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useBookAnnotations, useMe, usePassageComment } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { X as XIcon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { decodeLocator, locatorKey } from "./readium-helpers";
@@ -118,15 +118,7 @@ export function PassageCommentSheet({
       }
       header={
         <>
-          <View className="flex-row items-center justify-between px-3 py-2">
-            <Pressable onPress={onClose} hitSlop={10} className="p-2">
-              <XIcon color={colors.textPrimary} size={20} />
-            </Pressable>
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-              Passage discussion
-            </Text>
-            <View style={{ width: 36 }} />
-          </View>
+          <SheetCloseBar onClose={onClose}>Passage discussion</SheetCloseBar>
 
           {/* Passage quote */}
           <View
@@ -162,6 +154,7 @@ export function PassageCommentSheet({
                 const active = c.id === activeClubId;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={c.id}
                     onPress={() => setActiveClubId(c.id)}
                     className="px-3 py-1 rounded-full border"

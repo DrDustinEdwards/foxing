@@ -47,7 +47,7 @@ function FormSheet({
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
       header={
         <View className="flex-row items-center justify-between mb-5 px-5">
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
             <Text style={{ fontFamily: Fonts.ui, color: colors.textSecondary }}>Cancel</Text>
           </Pressable>
           <Text style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}>

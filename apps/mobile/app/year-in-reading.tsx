@@ -97,7 +97,7 @@ export default function YearInReadingScreen() {
 
   const share = useCallback(async () => {
     if (!stats) return;
-    const summary = `My ${year} on Foxing: ${stats.totalBooks} books, ${stats.totalPages.toLocaleString()} pages, ${stats.longestStreak}-day longest streak.`;
+    const summary = `My ${year} on Foxing: ${stats.totalBooks} books, ${stats.totalPages.toLocaleString()} pages, ${stats.longestStreak}-day longest streak (all time).`;
     try {
       await Share.share({ message: summary });
     } catch {
@@ -125,7 +125,13 @@ export default function YearInReadingScreen() {
             paddingVertical: 8,
           }}
         >
-          <Pressable onPress={() => router.back()} hitSlop={10} style={{ padding: 6 }}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={10}
+            style={{ padding: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
             <XIcon color={C.textPrimary} size={20} />
           </Pressable>
           <View style={{ flexDirection: "row", gap: 4 }}>
@@ -141,7 +147,13 @@ export default function YearInReadingScreen() {
               />
             ))}
           </View>
-          <Pressable onPress={() => void share()} hitSlop={10} style={{ padding: 6 }}>
+          <Pressable
+            onPress={() => void share()}
+            hitSlop={10}
+            style={{ padding: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Share your year"
+          >
             <ShareIcon color={C.textPrimary} size={20} />
           </Pressable>
         </View>
@@ -179,7 +191,7 @@ export default function YearInReadingScreen() {
             {stats.topGenre ? (
               <Text style={styles.heroTitle}>{stats.topGenre}</Text>
             ) : (
-              <Text style={styles.heroTitle}>No highlights this year.</Text>
+              <Text style={styles.heroTitle}>No top genre yet.</Text>
             )}
             <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12, gap: 6 }}>
               <Books color={C.brandUi} size={16} />
@@ -196,7 +208,7 @@ export default function YearInReadingScreen() {
               <Flame color={C.brandUi} size={28} weight="fill" />
             </View>
             <Text style={styles.heroLabel}>
-              day{stats.longestStreak === 1 ? "" : "s"} in your longest streak
+              day{stats.longestStreak === 1 ? "" : "s"} in your longest streak, all time
             </Text>
             <View
               style={{
@@ -262,12 +274,13 @@ export default function YearInReadingScreen() {
                   <Text
                     style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: C.textSecondary }}
                   >
-                    {stats.mostHighlightedBook.count} highlights, the most of any book
+                    {stats.mostHighlightedBook.count} highlight
+                    {stats.mostHighlightedBook.count === 1 ? "" : "s"}, the most of any book
                   </Text>
                 </View>
               </>
             ) : (
-              <Text style={styles.heroTitle}></Text>
+              <Text style={styles.heroTitle}>No highlights this year.</Text>
             )}
           </Slide>
 
@@ -368,6 +381,7 @@ export default function YearInReadingScreen() {
               reading, together.
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={() => void share()}
               style={{
                 flexDirection: "row",

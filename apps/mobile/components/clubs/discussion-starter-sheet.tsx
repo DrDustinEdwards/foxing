@@ -1,7 +1,8 @@
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useCompanion, useCreateThread } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator, Switch } from "react-native";
-import { X as XIcon, Sparkle, ArrowsClockwise } from "phosphor-react-native";
+import { Sparkle, ArrowsClockwise } from "phosphor-react-native";
 import { FieldLabel, SheetError } from "@/components/ui/form-field";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
@@ -81,22 +82,19 @@ export function DiscussionStarterSheet({
       onClose={onClose}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
       header={
-        <View className="flex-row items-center justify-between px-3 py-2">
-          <Pressable onPress={onClose} hitSlop={10} className="p-2">
-            <XIcon color={colors.textPrimary} size={20} />
-          </Pressable>
+        <SheetCloseBar onClose={onClose}>
           <View className="flex-row items-center gap-2">
             <Sparkle color={colors.brandUi} size={16} weight="regular" />
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
               AI Discussion Starter
             </Text>
           </View>
-          <View style={{ width: 36 }} />
-        </View>
+        </SheetCloseBar>
       }
       footer={
         <View className="flex-row items-center justify-end">
           <Pressable
+            accessibilityRole="button"
             onPress={() => void post()}
             disabled={!title.trim() || !opening.trim() || posting}
             className="px-5 py-2 rounded-full"
@@ -177,6 +175,7 @@ export function DiscussionStarterSheet({
           </View>
 
           <Pressable
+            accessibilityRole="button"
             onPress={() => void generate()}
             className="flex-row items-center justify-center gap-2 mt-4 py-2 rounded-full border"
             style={{ borderColor: colors.borderInteractive }}

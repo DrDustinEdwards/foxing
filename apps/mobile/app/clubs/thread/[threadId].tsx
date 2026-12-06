@@ -216,7 +216,7 @@ export default function ThreadScreen() {
                 >
                   Replying to {replyTo.author?.displayName ?? replyTo.author?.username ?? "reader"}
                 </Text>
-                <Pressable onPress={() => setReplyTo(null)} hitSlop={8}>
+                <Pressable accessibilityRole="button" onPress={() => setReplyTo(null)} hitSlop={8}>
                   <Text
                     style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}
                   >
@@ -254,6 +254,7 @@ export default function ThreadScreen() {
                 }}
               />
               <Pressable
+                accessibilityRole="button"
                 onPress={() => void send()}
                 disabled={!body.trim() || posting}
                 accessibilityLabel="Send"

@@ -1,6 +1,8 @@
 import { failedRequestMessage, useBookAnnotations } from "@foxing/client";
 import { useState, useCallback, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Share } from "react-native";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { X as XIcon, Export } from "phosphor-react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { highlightSwatch, useColors } from "@/constants/colors";
@@ -66,7 +68,7 @@ export function HighlightsSheet({
   const [formatPickerOpen, setFormatPickerOpen] = useState(false);
 
   const filtered = useMemo(
-    () => (filterColor ? rows.filter((r) => r.color === filterColor) : rows),
+    () => (filterColor ? rows.filter((r) => (r.color || "amber") === filterColor) : rows),
     [filterColor, rows],
   );
 
@@ -84,7 +86,26 @@ export function HighlightsSheet({
       else if (format === "markdown") body = exportAsMarkdown(payload, bookTitle, bookAuthor);
       else body = exportAsText(payload, bookTitle, bookAuthor);
       try {
-        await Share.share({ message: body });
+        if (format === "text") {
+          await Share.share({ message: body });
+          return;
+        }
+        // CSV and Markdown go out as a file, so a spreadsheet or notes app opens it as one.
+        const csv = format === "csv";
+        const file = new File(Paths.cache, `highlights.${csv ? "csv" : "md"}`);
+        if (file.exists) file.delete();
+        await file.write(body);
+        try {
+          await Sharing.shareAsync(file.uri, {
+            mimeType: csv ? "text/csv" : "text/markdown",
+            dialogTitle: "Your highlights",
+          });
+        } finally {
+          // Android can resolve before the receiving app has read the file.
+          setTimeout(() => {
+            if (file.exists) file.delete();
+          }, 60_000);
+        }
       } catch (e) {
         console.warn("[highlights] export failed", e);
       }
@@ -143,6 +164,7 @@ export function HighlightsSheet({
         {/* Color filter strip */}
         <View className="flex-row items-center mb-4 gap-2">
           <Pressable
+            accessibilityRole="button"
             onPress={() => setFilterColor(null)}
             className="rounded-full px-3 py-1 border"
             style={{
@@ -164,6 +186,7 @@ export function HighlightsSheet({
             <View className="flex-row gap-2">
               {HIGHLIGHT_COLORS.map((c) => (
                 <Pressable
+                  accessibilityRole="button"
                   key={c}
                   onPress={() => setFilterColor(filterColor === c ? null : c)}
                   style={{
@@ -205,6 +228,7 @@ export function HighlightsSheet({
           ) : (
             filtered.map((h) => (
               <Pressable
+                accessibilityRole="button"
                 key={h.id}
                 onPress={() => {
                   onNavigate(h.cfi);

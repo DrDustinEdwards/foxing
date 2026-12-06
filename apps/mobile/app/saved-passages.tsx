@@ -243,7 +243,7 @@ export default function SavedPassagesScreen() {
                             value={e.visibility === "public"}
                             onValueChange={() => onTogglePublic(e)}
                             trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
-                            accessibilityLabel="Public passage toggle"
+                            accessibilityLabel={`Public: ${(e.selectedText ?? "").slice(0, 40)}`}
                           />
                         </View>
                         <Pressable

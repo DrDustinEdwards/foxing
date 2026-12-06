@@ -39,7 +39,7 @@ export function SectionRow({
 function BookMini({ book, onPress }: { book: MiniBook; onPress: () => void }) {
   const colors = useColors();
   return (
-    <Pressable onPress={onPress} style={{ width: 110 }}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ width: 110 }}>
       <View
         style={{
           width: 110,
@@ -93,6 +93,7 @@ export function ChipRow({
       >
         {values.map((v) => (
           <Pressable
+            accessibilityRole="button"
             key={v}
             onPress={() => onPress(v)}
             className="px-3 py-2 rounded-full border"
@@ -115,6 +116,7 @@ export function ClubMiniCard({ club, onPress }: { club: ClubCard; onPress: () =>
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
       style={{ width: 200 }}

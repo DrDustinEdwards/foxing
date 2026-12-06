@@ -50,6 +50,7 @@ export default function ClubsScreen() {
           Clubs
         </Text>
         <Pressable
+          accessibilityRole="button"
           onPress={() => setCreateOpen(true)}
           accessibilityLabel="New club"
           className="flex-row items-center gap-1 px-3 py-2 rounded-full"
@@ -113,6 +114,7 @@ function ClubCard({ club, onPress }: { club: W.ClubCard; onPress: () => void }) 
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="flex-row p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
     >
@@ -194,6 +196,7 @@ function ClubsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
     >
       {tab === "mine" ? (
         <Pressable
+          accessibilityRole="button"
           onPress={onCreate}
           className="flex-row items-center gap-1 px-4 py-2 rounded-full"
           style={{ backgroundColor: colors.brandUi }}

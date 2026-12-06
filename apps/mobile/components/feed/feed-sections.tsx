@@ -66,6 +66,7 @@ export function FeedHeader({ unread, onBell }: { unread: number; onBell: () => v
       </Text>
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable
+          accessibilityRole="button"
           onPress={() => router.push("/discover-readers" as never)}
           hitSlop={6}
           accessibilityLabel="Find readers"
@@ -83,6 +84,7 @@ export function FeedHeader({ unread, onBell }: { unread: number; onBell: () => v
           </Text>
         </Pressable>
         <Pressable
+          accessibilityRole="button"
           onPress={onBell}
           hitSlop={10}
           accessibilityLabel="Notifications"

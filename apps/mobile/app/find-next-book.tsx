@@ -1,3 +1,4 @@
+import { PLUS_URL } from "@/lib/links";
 import { useRecommendations, useRefreshRecommendations, useSetBookStatus } from "@foxing/client";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Linking } from "react-native";
 import { Screen } from "@/components/ui/screen";
@@ -59,7 +60,7 @@ export default function FindNextBookScreen() {
             </Text>
             {!data.isPlus ? (
               <Pressable
-                onPress={() => void Linking.openURL("https://foxing.app/settings")}
+                onPress={() => void Linking.openURL(PLUS_URL)}
                 accessibilityRole="link"
                 className="p-3 mb-4 rounded-2xl border"
                 style={{ borderColor: colors.borderBrand, backgroundColor: colors.bgSelected }}

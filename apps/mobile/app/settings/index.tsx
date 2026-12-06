@@ -11,11 +11,10 @@ import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as DocumentPicker from "expo-document-picker";
-import { File, Paths } from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { Trash } from "phosphor-react-native";
-import { api } from "@/lib/api";
 import { importCsv, type ImportResult, type ImportSource } from "@/lib/import";
+import { File } from "expo-file-system";
+import { shareAccountExport } from "@/lib/account-export";
 import { rescheduleAll } from "@/lib/local-notifications";
 import { getHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import {
@@ -198,18 +197,11 @@ export default function SettingsScreen() {
     if (exporting) return;
     setExporting(true);
     setDataError(null);
-    const file = new File(Paths.cache, "foxing-export.json");
     try {
-      const archive = await api.get<unknown>("/account/export");
-      await file.write(JSON.stringify(archive, null, 2));
-      await Sharing.shareAsync(file.uri, {
-        mimeType: "application/json",
-        dialogTitle: "Your Foxing data",
-      });
+      await shareAccountExport();
     } catch {
       setDataError("Could not prepare your data export. Check your connection and try again.");
     } finally {
-      if (file.exists) file.delete();
       setExporting(false);
     }
   };
@@ -442,11 +434,13 @@ export default function SettingsScreen() {
         onRequestClose={() => setImportResult(null)}
       >
         <Pressable
+          accessibilityRole="button"
           className="flex-1 items-center justify-center px-6"
           style={{ backgroundColor: colors.overlay }}
           onPress={() => setImportResult(null)}
         >
           <Pressable
+            accessibilityRole="button"
             onPress={(e) => e.stopPropagation()}
             className="w-full p-4 rounded-2xl bg-bg-elevated-light dark:bg-bg-elevated-dark"
           >
@@ -470,9 +464,13 @@ export default function SettingsScreen() {
             >
               {importResult?.imported ?? 0} books added to your library.{" "}
               {importResult?.skipped ?? 0} not found in the catalog.
+              {importResult?.failed
+                ? ` ${importResult.failed} could not be looked up; try again.`
+                : ""}
             </Text>
             <View className="flex-row justify-end">
               <Pressable
+                accessibilityRole="button"
                 onPress={() => setImportResult(null)}
                 className="px-4 py-2 rounded-full"
                 style={{ backgroundColor: colors.brandUi }}

@@ -29,6 +29,7 @@ export function useReaderChrome(ready: boolean) {
   // Keep the screen awake while reading; the module reference-counts, so repeat calls are safe.
   useEffect(() => {
     let active = false;
+    let unmounted = false;
     void (async () => {
       try {
         const raw = await AsyncStorage.getItem("reading_defaults");
@@ -36,11 +37,14 @@ export function useReaderChrome(ready: boolean) {
         if (prefs?.keepAwake !== true) return;
         await activateKeepAwakeAsync("foxing-reader");
         active = true;
+        // Left before the activation resolved: release it now, or the screen stays awake.
+        if (unmounted) void deactivateKeepAwake("foxing-reader");
       } catch {
         /* keep-awake unavailable, silently skip */
       }
     })();
     return () => {
+      unmounted = true;
       if (active) {
         try {
           void deactivateKeepAwake("foxing-reader");

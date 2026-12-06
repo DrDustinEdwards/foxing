@@ -71,6 +71,12 @@ export function ProgressSlider({ value, onSlidingComplete, onSlidingChange }: Pr
       accessibilityRole="adjustable"
       accessibilityLabel={`Reading progress ${Math.round(filled * 100)} percent`}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(filled * 100) }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(e) => {
+        // Screen-reader swipes step the progress by five percent.
+        const step = e.nativeEvent.actionName === "increment" ? 0.05 : -0.05;
+        callbacks.current.onSlidingComplete(Math.max(0, Math.min(1, filled + step)));
+      }}
       {...responder.panHandlers}
     >
       <View

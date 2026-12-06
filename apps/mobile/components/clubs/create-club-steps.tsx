@@ -125,6 +125,7 @@ export function BookStep({
             </Text>
           </View>
           <Pressable
+            accessibilityRole="button"
             onPress={() => setDraft({ ...draft, book: null })}
             hitSlop={8}
             style={{ padding: 6 }}
@@ -151,6 +152,7 @@ export function BookStep({
           ) : null}
           {results.map((b) => (
             <Pressable
+              accessibilityRole="button"
               key={b.id}
               onPress={() => setDraft({ ...draft, book: b })}
               className="flex-row mt-2 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
@@ -222,6 +224,7 @@ export function PaceStep({
         const selected = draft.pace === p.id;
         return (
           <Pressable
+            accessibilityRole="button"
             key={p.id}
             onPress={() => setDraft({ ...draft, pace: p.id })}
             className="flex-row items-center p-4 mb-2 rounded-xl border"

@@ -1,5 +1,5 @@
 import type * as W from "@foxing/types";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Image, TextInput as RNTextInput } from "react-native";
 import { CaretRight, Sparkle, ChatCircle, BookOpen, Plus, PushPin } from "phosphor-react-native";
 import { Avatar } from "@/components/ui/avatar";
@@ -38,10 +38,17 @@ export function DiscussionsTab({
   onOpen: (t: W.ClubThreadItem) => void;
 }) {
   const colors = useColors();
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  // The countdown moves while the tab is open; once the unlock time has passed it disappears instead of going negative.
+  useEffect(() => {
+    if (!nextUnlock) return;
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [nextUnlock]);
   const countdown = useMemo(() => {
     if (!nextUnlock) return null;
     const ms = nextUnlock - now;
+    if (ms <= 0) return null;
     const d = Math.floor(ms / 86_400_000);
     const h = Math.floor((ms % 86_400_000) / 3_600_000);
     return `${d}d ${h}h`;
@@ -83,6 +90,7 @@ export function DiscussionsTab({
       {canPost ? (
         <View className="flex-row gap-2 mb-4">
           <Pressable
+            accessibilityRole="button"
             onPress={onAiStarter}
             disabled={!club.currentBook}
             className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-xl"
@@ -94,6 +102,7 @@ export function DiscussionsTab({
             </Text>
           </Pressable>
           <Pressable
+            accessibilityRole="button"
             onPress={onNewThread}
             className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-xl border"
             style={{ borderColor: colors.borderInteractive }}
@@ -127,6 +136,7 @@ export function DiscussionsTab({
           const locked = isLocked(t);
           return (
             <Pressable
+              accessibilityRole="button"
               key={t.id}
               onPress={() => onOpen(t)}
               disabled={locked}
@@ -207,6 +217,7 @@ export function ReadingTab({
     <View>
       {club.currentBook ? (
         <Pressable
+          accessibilityRole="button"
           onPress={() => club.currentBook && onOpenBook(club.currentBook.slug)}
           className="flex-row p-3 mb-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
         >
@@ -400,6 +411,7 @@ export function MembersTab({
         const name = m.profile?.displayName ?? m.profile?.username ?? "Reader";
         return (
           <Pressable
+            accessibilityRole="button"
             key={m.userId}
             onPress={() => m.profile && onOpenMember(m.profile.username)}
             className="flex-row items-center p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"

@@ -21,17 +21,21 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
       <SectionHeading>Community</SectionHeading>
       <View style={{ paddingHorizontal: 20 }}>
         <View className="flex-row items-center" style={{ marginBottom: 12 }}>
-          <Star color={colors.brandSecondary} size={18} weight="fill" />
-          <Text
-            style={{
-              fontFamily: Fonts.uiMedium,
-              fontSize: 15,
-              color: colors.textPrimary,
-              marginLeft: 6,
-            }}
-          >
-            {book.rating ? book.rating.toFixed(1) : ""}
-          </Text>
+          {book.rating ? (
+            <>
+              <Star color={colors.brandSecondary} size={18} weight="fill" />
+              <Text
+                style={{
+                  fontFamily: Fonts.uiMedium,
+                  fontSize: 15,
+                  color: colors.textPrimary,
+                  marginLeft: 6,
+                }}
+              >
+                {book.rating.toFixed(1)}
+              </Text>
+            </>
+          ) : null}
           <Text
             style={{
               fontFamily: Fonts.ui,
