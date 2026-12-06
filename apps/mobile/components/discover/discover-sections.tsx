@@ -1,4 +1,5 @@
 import { useColors } from "@/constants/colors";
+import { CoverBox } from "@/components/book/cover-box";
 import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type { ClubCard } from "@foxing/types";
@@ -40,24 +41,7 @@ function BookMini({ book, onPress }: { book: MiniBook; onPress: () => void }) {
   const colors = useColors();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ width: 110 }}>
-      <View
-        style={{
-          width: 110,
-          height: 160,
-          borderRadius: 6,
-          overflow: "hidden",
-          backgroundColor: colors.bgSunken,
-          alignItems: "center",
-          justifyContent: "center",
-          marginBottom: 6,
-        }}
-      >
-        {book.coverUrl ? (
-          <Image source={{ uri: book.coverUrl }} style={{ width: "100%", height: "100%" }} />
-        ) : (
-          <BookOpen color={colors.textTertiary} size={20} />
-        )}
-      </View>
+      <CoverBox uri={book.coverUrl} width={110} height={160} style={{ marginBottom: 6 }} />
       <Text
         style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}
         numberOfLines={2}
