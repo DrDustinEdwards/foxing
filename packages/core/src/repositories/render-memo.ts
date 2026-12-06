@@ -13,7 +13,12 @@ export async function getRenderMemo(db: Db, key: string, now: number): Promise<s
   const [row] = await db
     .select({ html: renderMemo.html })
     .from(renderMemo)
-    .where(and(eq(renderMemo.key, key), gt(renderMemo.createdAt, new Date(now - RENDER_MEMO_MAX_AGE_MS))))
+    .where(
+      and(
+        eq(renderMemo.key, key),
+        gt(renderMemo.createdAt, new Date(now - RENDER_MEMO_MAX_AGE_MS)),
+      ),
+    )
     .limit(1);
   return row?.html ?? null;
 }
@@ -27,5 +32,7 @@ export async function putRenderMemo(db: Db, key: string, html: string, now: numb
 }
 
 export async function pruneRenderMemo(db: Db, now: number): Promise<void> {
-  await db.delete(renderMemo).where(lt(renderMemo.createdAt, new Date(now - RENDER_MEMO_PRUNE_AFTER_MS)));
+  await db
+    .delete(renderMemo)
+    .where(lt(renderMemo.createdAt, new Date(now - RENDER_MEMO_PRUNE_AFTER_MS)));
 }
