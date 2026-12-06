@@ -36,6 +36,7 @@ export default function AdminUsers({ loaderData }: Route.ComponentProps) {
               name="q"
               defaultValue={q}
               placeholder="Search by username or name"
+              aria-label="Search by username or name"
               className={adminInputClass}
             />
             <button type="submit" className="cap-btn cap-keep">

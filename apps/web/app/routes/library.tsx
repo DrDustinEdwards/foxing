@@ -319,6 +319,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="New shelf"
+            aria-label="New shelf"
             className="cap-input fx-library-input-2"
           />
           <button

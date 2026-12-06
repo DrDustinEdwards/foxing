@@ -41,6 +41,7 @@ export default function AdminBooks({ loaderData }: Route.ComponentProps) {
               name="q"
               defaultValue={q}
               placeholder="Title or author"
+              aria-label="Title or author"
               className={adminInputClass}
             />
             <AdminButton variant="primary" type="submit">

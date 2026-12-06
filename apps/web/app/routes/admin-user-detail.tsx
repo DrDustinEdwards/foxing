@@ -173,7 +173,8 @@ function OperatorControls({
         </div>
 
         <div className="cap-stack fx-admin-user-detail-box" data-gap="3">
-          <p
+          <label
+            htmlFor="admin-notify-title"
             className="cap-text"
             data-size="small"
             data-tone="ink"
@@ -181,11 +182,13 @@ function OperatorControls({
             data-face="ui"
           >
             Send a notification
-          </p>
+          </label>
           <input
+            id="admin-notify-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title"
+            aria-label="Notification title"
             maxLength={200}
             className={adminInputClass}
           />
@@ -193,6 +196,7 @@ function OperatorControls({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Message (optional)"
+            aria-label="Message (optional)"
             rows={2}
             maxLength={2000}
             className={adminInputClass}

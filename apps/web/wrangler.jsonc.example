@@ -69,7 +69,7 @@
   ],
   "ratelimits": [
     // The CSP report sink (site-runtime ./worker), 60 reports a minute per caller address, the network's one
-    // setting; over it, or with no binding, a report is dropped (still 204). dei 7716, Foxhound 7718, Carrel 7703.
+    // setting; over it, or with no binding, a report is dropped (still 204). dei 7201, Foxhound 7718, Carrel 7703.
     { "name": "CSP_REPORT_RATE_LIMIT", "namespace_id": "7717", "simple": { "limit": 60, "period": 60 } }
   ],
   "send_email": [{ "name": "EMAIL" }],
