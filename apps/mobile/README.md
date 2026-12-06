@@ -5,7 +5,7 @@ reads alongside you, and book clubs with discussion tied to passages.
 
 ## Stack
 
-- React Native with Expo SDK 57 (Expo Router, New Architecture), NativeWind
+- React Native with Expo SDK 58 (Expo Router, New Architecture), NativeWind
 - Data: the Foxing Worker's `/api/v1` through `@foxing/client` (TanStack Query), shared
   with the web app; offline reader writes sync through `/api/v1/sync`
 - Sign-in: Better Auth's Expo client (Apple, Google, or a code sent by email)

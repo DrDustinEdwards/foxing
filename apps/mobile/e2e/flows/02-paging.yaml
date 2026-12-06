@@ -1,6 +1,6 @@
 # Check: page forward and back.
 #
-# Paging is handled inside the foliate WebView via tap zones: the right third
+# Paging is handled by the native Readium view via tap zones: the right third
 # advances, the left third goes back. We tap at mid height (50%) so the taps
 # land on the page area, not the top/bottom chrome bars.
 appId: com.foxing.app
