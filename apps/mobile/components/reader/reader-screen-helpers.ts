@@ -28,5 +28,9 @@ export function hexToRgba(hex: string, alpha: number): string {
 }
 
 export function prefsToSettings(prefs: ReaderPrefs): ReaderSettings {
-  return { fontSize: FONT_SIZE_PX[prefs.fontSize], theme: CANVAS_PALETTE[prefs.canvasTheme] };
+  return {
+    fontSize: FONT_SIZE_PX[prefs.fontSize],
+    canvasTheme: prefs.canvasTheme,
+    theme: CANVAS_PALETTE[prefs.canvasTheme],
+  };
 }

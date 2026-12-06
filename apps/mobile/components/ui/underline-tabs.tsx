@@ -63,6 +63,8 @@ export function IconTabButton<T extends string>({
   const active = tab === current;
   return (
     <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
       onPress={() => setTab(tab)}
       className="flex-1 items-center py-2"
       style={{

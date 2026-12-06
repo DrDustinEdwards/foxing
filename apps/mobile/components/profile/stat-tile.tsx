@@ -14,6 +14,7 @@ export function StatTile({
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 4 }}
     >

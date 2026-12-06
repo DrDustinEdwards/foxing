@@ -1,10 +1,9 @@
+import { PLUS_URL } from "@/lib/links";
 import { View, Text, Pressable, Linking } from "react-native";
 import { Lock } from "phosphor-react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-
-const PLUS_URL = "https://foxing.app/settings";
 
 interface UpgradeSheetProps {
   visible: boolean;

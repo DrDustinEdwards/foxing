@@ -135,7 +135,12 @@ export default function SearchScreen() {
             }}
           />
           {query.length > 0 ? (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setQuery("")}
+              hitSlop={8}
+            >
               <XIcon color={colors.textTertiary} size={14} />
             </Pressable>
           ) : null}
@@ -172,6 +177,7 @@ export default function SearchScreen() {
             {recent.map((r) => (
               <View key={r} className="flex-row items-center mb-1">
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => setQuery(r)}
                   className="flex-row items-center flex-1 px-3 py-2 rounded-xl"
                   style={{ backgroundColor: colors.bgSurface }}
@@ -190,7 +196,13 @@ export default function SearchScreen() {
                     {r}
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => void removeRecent(r)} hitSlop={6} style={{ padding: 6 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove recent search"
+                  onPress={() => void removeRecent(r)}
+                  hitSlop={6}
+                  style={{ padding: 6 }}
+                >
                   <XIcon color={colors.textTertiary} size={14} />
                 </Pressable>
               </View>

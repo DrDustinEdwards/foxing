@@ -85,6 +85,7 @@ export default function ReadingTimelineScreen() {
               </Text>
               {entries.map((e) => (
                 <Pressable
+                  accessibilityRole="button"
                   key={e.bookId}
                   onPress={() => router.push(`/book/${e.slug}` as never)}
                   className="flex-row items-center p-2 mb-1 rounded-xl"

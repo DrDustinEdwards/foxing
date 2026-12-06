@@ -25,7 +25,11 @@ export function BookResult({
 }) {
   const colors = useColors();
   return (
-    <Pressable onPress={onPress} className="flex-row items-center p-2 mb-1 rounded-xl">
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="flex-row items-center p-2 mb-1 rounded-xl"
+    >
       <View
         style={{
           width: 40,
@@ -83,7 +87,11 @@ export function PersonResult({
   const colors = useColors();
   const initial = (hit.displayName || hit.username || "?")[0]?.toUpperCase() ?? "?";
   return (
-    <Pressable onPress={onPress} className="flex-row items-center p-2 mb-1 rounded-xl">
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="flex-row items-center p-2 mb-1 rounded-xl"
+    >
       <View
         style={{
           width: 36,

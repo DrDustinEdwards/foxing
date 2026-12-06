@@ -53,7 +53,11 @@ export default function VocabularyScreen() {
   return (
     <Screen>
       <View className="flex-row items-center justify-between px-5 py-3">
-        <Pressable onPress={() => router.back()} className="flex-row items-center">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          className="flex-row items-center"
+        >
           <CaretLeft color={colors.brandText} size={18} />
           <Text
             style={{
@@ -70,6 +74,7 @@ export default function VocabularyScreen() {
           Vocabulary
         </Text>
         <Pressable
+          accessibilityRole="button"
           onPress={() => setFlashMode(true)}
           disabled={rows.length === 0}
           style={{ opacity: rows.length === 0 ? 0.4 : 1 }}
@@ -97,7 +102,7 @@ export default function VocabularyScreen() {
           </Text>
         )}
         {bookFilter && (
-          <Pressable onPress={() => setBookFilter(null)}>
+          <Pressable accessibilityRole="button" onPress={() => setBookFilter(null)}>
             <Text
               style={{
                 fontFamily: Fonts.uiMedium,
@@ -140,6 +145,7 @@ export default function VocabularyScreen() {
             const sentence = r.contextSentence ?? "";
             return (
               <Pressable
+                accessibilityRole="button"
                 key={r.id}
                 onPress={() => setExpandedId(expanded ? null : r.id)}
                 className="mb-3 rounded-2xl p-4 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
@@ -242,14 +248,12 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
   const colors = useColors();
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [usage, setUsage] = useState("");
 
   const card = rows[idx];
   const done = !card;
 
   function reset() {
     setFlipped(false);
-    setUsage("");
   }
 
   function next() {
@@ -267,7 +271,7 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
   return (
     <Screen>
       <View className="flex-row items-center justify-between px-5 py-3">
-        <Pressable onPress={onExit}>
+        <Pressable accessibilityRole="button" onPress={onExit}>
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText, fontSize: 16 }}>
             Done
           </Text>
@@ -292,6 +296,7 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
               You’ve gone through every unmastered word.
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={onExit}
               className="mt-6 rounded-full px-6 py-3 bg-brand-ui-light dark:bg-brand-ui-dark"
             >
@@ -302,6 +307,7 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
           </>
         ) : !flipped ? (
           <Pressable
+            accessibilityRole="button"
             onPress={() => setFlipped(true)}
             className="rounded-3xl px-8 py-16 items-center justify-center w-full border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
           >
@@ -334,6 +340,7 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
             bottomOffset={24}
           >
             <Pressable
+              accessibilityRole="button"
               onPress={() => setFlipped(false)}
               className="rounded-3xl px-6 py-6 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
             >
@@ -378,37 +385,9 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
               )}
             </Pressable>
 
-            <View className="mt-4">
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 11,
-                  color: colors.textTertiary,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.5,
-                  marginBottom: 6,
-                }}
-              >
-                Try using it
-              </Text>
-              <TextInput
-                value={usage}
-                onChangeText={setUsage}
-                placeholder={`Use “${card.word}” in a sentence…`}
-                placeholderTextColor={colors.textTertiary}
-                className="rounded-xl px-4 py-3 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark text-text-primary-light dark:text-text-primary-dark"
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 14,
-                  minHeight: 64,
-                  textAlignVertical: "top",
-                }}
-                multiline
-              />
-            </View>
-
             <View className="flex-row gap-3 mt-6">
               <Pressable
+                accessibilityRole="button"
                 onPress={next}
                 className="flex-1 rounded-full py-3 items-center border border-border-interactive-light dark:border-border-interactive-dark"
               >
@@ -417,6 +396,7 @@ function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: Flashca
                 </Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
                 onPress={markMastered}
                 className="flex-1 rounded-full py-3 items-center flex-row justify-center bg-brand-ui-light dark:bg-brand-ui-dark"
               >

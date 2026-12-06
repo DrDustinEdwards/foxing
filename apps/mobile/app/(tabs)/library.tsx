@@ -244,6 +244,7 @@ export default function Library() {
         <View className="mx-4 mt-1 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
           {SORT_OPTIONS.map((o) => (
             <Pressable
+              accessibilityRole="button"
               key={o.id}
               onPress={() => {
                 setSort(o.id);

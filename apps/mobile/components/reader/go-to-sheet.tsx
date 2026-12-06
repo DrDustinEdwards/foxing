@@ -1,3 +1,4 @@
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -9,14 +10,7 @@ import {
   Alert,
 } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import {
-  X as XIcon,
-  Trash,
-  BookmarkSimple,
-  ListBullets,
-  NavigationArrow,
-  MapPin,
-} from "phosphor-react-native";
+import { Trash, BookmarkSimple, ListBullets, NavigationArrow, MapPin } from "phosphor-react-native";
 import { IconTabButton } from "@/components/ui/underline-tabs";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -115,15 +109,7 @@ export function GoToSheet({
       scroll={false}
       header={
         <>
-          <View className="flex-row items-center justify-between px-3 py-2">
-            <Pressable onPress={onClose} hitSlop={10} className="p-2">
-              <XIcon color={colors.textPrimary} size={20} />
-            </Pressable>
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-              Go to
-            </Text>
-            <View style={{ width: 36 }} />
-          </View>
+          <SheetCloseBar onClose={onClose}>Go to</SheetCloseBar>
           <View className="flex-row px-2 mb-2">
             <IconTabButton
               tab="contents"
@@ -161,6 +147,7 @@ export function GoToSheet({
           ) : (
             toc.map((t, i) => (
               <Pressable
+                accessibilityRole="button"
                 key={`${i}:${t.href}`}
                 onPress={() => {
                   if (t.cfi) onNavigateCfi(t.cfi);
@@ -214,6 +201,7 @@ export function GoToSheet({
               %
             </Text>
             <Pressable
+              accessibilityRole="button"
               onPress={onGoToPercent}
               className="px-4 py-2 rounded-full"
               style={{ backgroundColor: colors.brandUi }}
@@ -227,6 +215,7 @@ export function GoToSheet({
           <View className="flex-row" style={{ gap: 6, marginTop: 12 }}>
             {[0, 10, 25, 50, 75, 90].map((p) => (
               <Pressable
+                accessibilityRole="button"
                 key={p}
                 onPress={() => setPercent(String(p))}
                 className="flex-1 items-center py-2 rounded-lg"

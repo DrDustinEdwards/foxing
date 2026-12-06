@@ -17,6 +17,7 @@ export function TemplatePicker({ template, setTemplate, colors }: TemplatePicker
         const active = id === template;
         return (
           <Pressable
+            accessibilityRole="button"
             key={id}
             onPress={() => setTemplate(id)}
             style={{

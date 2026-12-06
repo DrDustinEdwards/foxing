@@ -32,12 +32,22 @@ export function PostCard({
 
   return (
     <Pressable
+      accessibilityRole="button"
       onLongPress={onLongPress}
       delayLongPress={400}
+      accessibilityActions={
+        onLongPress ? [{ name: "post-actions", label: "Post actions" }] : undefined
+      }
+      onAccessibilityAction={onLongPress}
       className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
       style={{ opacity: nested ? 0.98 : 1 }}
     >
-      <Pressable onPress={() => post.author && onOpenAuthor(post.author.username)} hitSlop={4}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Open author profile"
+        onPress={() => post.author && onOpenAuthor(post.author.username)}
+        hitSlop={4}
+      >
         <Avatar profile={post.author} size={nested ? 32 : 36} style={{ marginRight: 10 }} />
       </Pressable>
       <View style={{ flex: 1 }}>
@@ -59,6 +69,7 @@ export function PostCard({
         <View className="flex-row items-center mt-3 gap-1 flex-wrap">
           {onReply && canReply && !nested ? (
             <Pressable
+              accessibilityRole="button"
               onPress={onReply}
               className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
               style={{ borderColor: colors.borderSubtle }}

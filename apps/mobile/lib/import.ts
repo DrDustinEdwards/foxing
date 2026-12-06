@@ -7,7 +7,10 @@ export type ImportSource = "Goodreads" | "StoryGraph";
 
 export interface ImportResult {
   imported: number;
+  /** Rows whose book is not in the catalog. */
   skipped: number;
+  /** Rows whose catalog lookup failed (network, server): worth importing again. */
+  failed: number;
 }
 
 interface ImportRow {
@@ -100,8 +103,14 @@ export async function importCsv(
 ): Promise<ImportResult> {
   const rows = readRows(text, source);
   let imported = 0;
+  let failed = 0;
   for (const [i, row] of rows.entries()) {
-    const bookId = (await findCatalogBook(row.title, row.author).catch(() => null))?.id;
+    let bookId: string | undefined;
+    try {
+      bookId = (await findCatalogBook(row.title, row.author))?.id;
+    } catch {
+      failed++;
+    }
     if (bookId) {
       await enqueue({
         resource: "user_book",
@@ -118,5 +127,5 @@ export async function importCsv(
     onProgress?.(i + 1, rows.length);
   }
   void syncNow();
-  return { imported, skipped: rows.length - imported };
+  return { imported, skipped: rows.length - imported - failed, failed };
 }

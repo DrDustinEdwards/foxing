@@ -1,6 +1,7 @@
+import { PLUS_URL } from "@/lib/links";
 import { type CompanionRequest, useCompanion } from "@foxing/client";
 import { X as XIcon } from "phosphor-react-native";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
@@ -26,14 +27,19 @@ export function CompanionSheet({
   const colors = useColors();
   const companion = useCompanion();
   const key = request ? JSON.stringify(request) : null;
+  const onAnswerRef = useRef(onAnswer);
+  useLayoutEffect(() => {
+    onAnswerRef.current = onAnswer;
+  });
 
   useEffect(() => {
     if (!visible) {
       companion.reset();
       return;
     }
-    if (request) void companion.run(request).then((answer) => answer && onAnswer?.(answer));
-    // oxlint-disable-next-line react/exhaustive-deps -- key stands in for request; companion's run and reset are stable, and onAnswer is read when the answer lands
+    if (request)
+      void companion.run(request).then((answer) => answer && onAnswerRef.current?.(answer));
+    // oxlint-disable-next-line react/exhaustive-deps -- key stands in for request; companion's run and reset are stable, and onAnswer is read through a ref when the answer lands
   }, [visible, key]);
 
   return (
@@ -43,7 +49,13 @@ export function CompanionSheet({
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
       header={
         <View className="flex-row items-center justify-between px-3 py-2">
-          <Pressable onPress={onClose} hitSlop={10} className="p-2" accessibilityLabel="Close">
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            hitSlop={10}
+            className="p-2"
+            accessibilityLabel="Close"
+          >
             <XIcon color={colors.textPrimary} size={20} />
           </Pressable>
           <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
@@ -67,7 +79,7 @@ export function CompanionSheet({
             This is a Foxing Plus feature.
           </Text>
           <Pressable
-            onPress={() => void Linking.openURL("https://foxing.app/settings")}
+            onPress={() => void Linking.openURL(PLUS_URL)}
             accessibilityRole="link"
             style={{ marginTop: 10 }}
           >

@@ -82,6 +82,7 @@ export default function AuthorScreen() {
             const status = statuses.get(b.id);
             return (
               <Pressable
+                accessibilityRole="button"
                 key={b.id}
                 onPress={() => router.push(`/book/${b.slug}` as never)}
                 style={{ width: "47%" }}

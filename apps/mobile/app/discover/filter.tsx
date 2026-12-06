@@ -85,6 +85,7 @@ export default function DiscoverFilterScreen() {
           }
           renderItem={({ item }) => (
             <Pressable
+              accessibilityRole="button"
               onPress={() => router.push(`/book/${item.slug}` as never)}
               style={{ flex: 1, maxWidth: "48%" }}
             >

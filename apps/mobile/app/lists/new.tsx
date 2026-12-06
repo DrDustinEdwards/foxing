@@ -35,6 +35,7 @@ export default function NewListScreen() {
     <Screen>
       <BackHeader title="New list">
         <Pressable
+          accessibilityRole="button"
           onPress={() => void save()}
           disabled={saving || !title.trim()}
           style={{

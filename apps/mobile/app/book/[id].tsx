@@ -132,7 +132,7 @@ export default function BookDetail() {
             ? "We couldn't load that book. Check your connection and try again."
             : "We couldn't find that book."}
         </Text>
-        <Pressable onPress={() => router.back()} className="mt-3">
+        <Pressable accessibilityRole="button" onPress={() => router.back()} className="mt-3">
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText }}>Back</Text>
         </Pressable>
       </SafeAreaView>
@@ -346,6 +346,7 @@ export default function BookDetail() {
             />
             <View style={{ paddingHorizontal: 20, marginTop: 10 }}>
               <Pressable
+                accessibilityRole="button"
                 onPress={() =>
                   book.authorSlug && router.push(`/author/${book.authorSlug}` as never)
                 }

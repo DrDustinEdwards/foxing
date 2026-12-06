@@ -61,7 +61,7 @@ export function useReaderPill({
     haptic.light();
   }
 
-  function handleHighlight(color: HighlightColor, privacy: PrivacyTier = "public") {
+  function handleHighlight(color: HighlightColor, privacy: PrivacyTier = "private") {
     const cfi = (pillMode === "word" ? wordPayload?.cfi : passagePayload?.cfi) ?? null;
     const text = pillMode === "word" ? wordPayload?.word : passagePayload?.text;
     if (!cfi || !text || !book) {

@@ -72,7 +72,7 @@ export default function Reader() {
   const locked = subscriptionTier === "free";
   const [showSettings, setShowSettings] = useState(false);
 
-  const [currentChapter, setCurrentChapter] = useState({ title: "", index: 0 });
+  const [currentChapter, setCurrentChapter] = useState({ title: "" });
   const [progress, setProgress] = useState(0);
   const initialCfi = useOpenReaderBook({ readerPage, myBook, userId, writes, setProgress });
 
@@ -258,13 +258,13 @@ export default function Reader() {
           const prevTitle = previousChapterRef.current;
           const isRealTransition = !!prevTitle && prevTitle !== c.title;
           if (isRealTransition) {
-            // Wait for the state update so the new chapter shows before we save and navigate.
+            // End-of-chapter sleep timer: a real chapter change is its signal.
             if (sleepTimer?.kind === "end_of_chapter") {
               void expireSleepTimer();
             }
           }
           previousChapterRef.current = c.title;
-          setCurrentChapter({ title: c.title, index: 0 });
+          setCurrentChapter({ title: c.title });
         }}
         onWordTapped={(word, surroundingText, cfi, rect: ReaderRect) => {
           // PDF mode: word boundaries in a PDF are unreliable, so suppress

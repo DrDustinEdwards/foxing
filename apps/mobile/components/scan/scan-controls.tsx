@@ -27,6 +27,7 @@ export function PillBtn({
   const primary = variant === "primary";
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={{

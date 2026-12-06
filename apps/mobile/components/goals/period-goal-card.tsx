@@ -102,7 +102,7 @@ export function PeriodGoalCard({
               >
                 {finished} of {row.target} books
               </Text>
-              <Pressable onPress={onRemove}>
+              <Pressable accessibilityRole="button" onPress={onRemove}>
                 <Text
                   style={{
                     fontFamily: Fonts.ui,

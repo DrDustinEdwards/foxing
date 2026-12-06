@@ -90,7 +90,11 @@ export function SpoilerGate({
         {body}
       </Text>
       {gated ? (
-        <Pressable onPress={onToggle} className="flex-row items-center gap-1 mt-2">
+        <Pressable
+          accessibilityRole="button"
+          onPress={onToggle}
+          className="flex-row items-center gap-1 mt-2"
+        >
           <Eye color={colors.textTertiary} size={11} />
           <Text style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textTertiary }}>
             {shownLabel}

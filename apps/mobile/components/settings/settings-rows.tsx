@@ -173,6 +173,7 @@ export function LinkRow({
   const tint = destructive ? colors.error : colors.textPrimary;
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-center px-3 py-3 border-t"
       style={{ borderTopColor: colors.borderSubtle }}

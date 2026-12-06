@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Play, Pause, SkipBack, SkipForward, X as XIcon, Moon } from "phosphor-react-native";
 import * as Speech from "expo-speech";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { useCountdown } from "./use-countdown";
 import { SectionLabel } from "@/components/ui/section-label";
 import { splitSentences } from "./readium-helpers";
 
@@ -24,9 +25,11 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
   const [index, setIndex] = useState(0);
   const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
-  const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
-
-  const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The parent passes an inline callback; read it through a ref so no effect or callback below re-runs on every parent render.
+  const onCurrentSentenceRef = useRef(onCurrentSentence);
+  useLayoutEffect(() => {
+    onCurrentSentenceRef.current = onCurrentSentence;
+  });
 
   const sentences = useMemo(() => splitSentences(chapterText), [chapterText]);
 
@@ -44,17 +47,18 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
         return;
       }
       const text = sentences[i];
-      onCurrentSentence?.(i + 1, text);
+      onCurrentSentenceRef.current?.(i + 1, text);
       setIndex(i);
       try {
         Speech.speak(text, {
           rate: speed,
           onDone: () => {
-            // Auto-advance; the "stopped" callback short-circuits if the user paused meanwhile (old callbacks cannot read state).
+            // Auto-advance. onDone fires only when a sentence finishes; stop() (pause, skip, close) fires onStopped
+            // instead, so a paused bar never advances.
             const next = i + 1;
             if (next >= sentences.length) {
               setPlaying(false);
-              onCurrentSentence?.(null, null);
+              onCurrentSentenceRef.current?.(null, null);
               return;
             }
             speakAt(next);
@@ -68,16 +72,16 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
         setPlaying(false);
       }
     },
-    [onCurrentSentence, sentences, speed],
+    [sentences, speed],
   );
 
   useEffect(() => {
     if (!visible) {
       stop();
       setIndex(0);
-      onCurrentSentence?.(null, null);
+      onCurrentSentenceRef.current?.(null, null);
     }
-  }, [visible, stop, onCurrentSentence]);
+  }, [visible, stop]);
 
   // Restart the current sentence so a speed change takes effect.
   useEffect(() => {
@@ -118,39 +122,29 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
     }
   }, [index, playing, speakAt, stop]);
 
+  const sleep = useCountdown(() => {
+    stop();
+    setSleepMinutes(null);
+  }, 10_000);
+  const { start: startCountdown, cancel: cancelCountdown } = sleep;
+
   const startSleepTimer = useCallback(
     (minutes: number) => {
-      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
       setSleepMinutes(minutes);
-      setSleepRemaining(minutes * 60);
-      sleepTimerRef.current = setInterval(() => {
-        setSleepRemaining((s) => {
-          if (s === null) return null;
-          const next = s - 10;
-          if (next <= 0) {
-            stop();
-            if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-            return 0;
-          }
-          return next;
-        });
-      }, 10_000);
+      startCountdown(minutes * 60_000);
     },
-    [stop],
+    [startCountdown],
   );
 
   const cancelSleepTimer = useCallback(() => {
-    if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-    sleepTimerRef.current = null;
+    cancelCountdown();
     setSleepMinutes(null);
-    setSleepRemaining(null);
-  }, []);
+  }, [cancelCountdown]);
 
+  // Closing the bar ends the timer too.
   useEffect(() => {
-    return () => {
-      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
-    };
-  }, []);
+    if (!visible) cancelSleepTimer();
+  }, [visible, cancelSleepTimer]);
 
   if (!visible) return null;
 
@@ -175,14 +169,25 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
       >
         <View className="flex-row items-center" style={{ marginBottom: 8 }}>
           <SectionLabel style={{ flex: 1 }}>Listen</SectionLabel>
-          {sleepRemaining !== null ? (
-            <Pressable onPress={cancelSleepTimer} hitSlop={6} style={{ marginRight: 12 }}>
+          {sleep.remainingMs !== null ? (
+            <Pressable
+              onPress={cancelSleepTimer}
+              hitSlop={6}
+              style={{ marginRight: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel sleep timer"
+            >
               <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.brandText }}>
-                {Math.ceil(sleepRemaining / 60)}m
+                {Math.ceil(sleep.remainingMs / 60_000)}m
               </Text>
             </Pressable>
           ) : null}
-          <Pressable onPress={onClose} hitSlop={8}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close read aloud"
+          >
             <XIcon color={colors.textPrimary} size={16} />
           </Pressable>
         </View>
@@ -202,11 +207,18 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
           </Text>
 
           <View className="flex-row items-center justify-center" style={{ gap: 18 }}>
-            <Pressable onPress={prev} hitSlop={6}>
+            <Pressable
+              onPress={prev}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Previous sentence"
+            >
               <SkipBack color={colors.textPrimary} size={20} weight="regular" />
             </Pressable>
             <Pressable
               onPress={togglePlay}
+              accessibilityRole="button"
+              accessibilityLabel={playing ? "Pause" : "Play"}
               style={{
                 width: 48,
                 height: 48,
@@ -222,7 +234,12 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
                 <Play color={colors.textOnBrand} size={22} weight="fill" />
               )}
             </Pressable>
-            <Pressable onPress={next} hitSlop={6}>
+            <Pressable
+              onPress={next}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Next sentence"
+            >
               <SkipForward color={colors.textPrimary} size={20} weight="regular" />
             </Pressable>
           </View>
@@ -233,6 +250,7 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
                 <OptionChip
                   key={s}
                   label={`${s}x`}
+                  accessibilityLabel={`Speed ${s}x`}
                   active={s === speed}
                   onPress={() => setSpeed(s)}
                 />
@@ -244,6 +262,7 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
                 <OptionChip
                   key={m}
                   label={String(m)}
+                  accessibilityLabel={`Sleep in ${m} minutes`}
                   active={sleepMinutes === m}
                   onPress={() => (sleepMinutes === m ? cancelSleepTimer() : startSleepTimer(m))}
                 />
@@ -258,10 +277,12 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
 
 function OptionChip({
   label,
+  accessibilityLabel,
   active,
   onPress,
 }: {
   label: string;
+  accessibilityLabel: string;
   active: boolean;
   onPress: () => void;
 }) {
@@ -269,6 +290,9 @@ function OptionChip({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected: active }}
       className="px-2 py-1 rounded-full"
       style={{
         backgroundColor: active ? colors.bgSelected : "transparent",

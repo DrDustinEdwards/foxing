@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { View, useWindowDimensions } from "react-native";
+import { useFlushOnUnmount } from "./use-flush-on-unmount";
 import { ensureEpubLocalUri } from "@/lib/epub-cache";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
@@ -32,10 +33,13 @@ import type {
 } from "@/components/reader/reader-types";
 import { getChapterContent } from "@/lib/epub-content";
 import {
+  chapterWordsPerPage,
+  closestPosition,
   decodeLocator,
   encodeLocator,
   settingsToReadiumPreferences,
   splitSentences,
+  tocFromLinks,
   toSoftTint,
 } from "./readium-helpers";
 
@@ -56,7 +60,7 @@ interface ReadiumReaderProps {
     pageWordCount?: number,
     pageText?: string,
   ) => void;
-  onChapterChange?: (chapter: { title: string; index: number }) => void;
+  onChapterChange?: (chapter: { title: string }) => void;
   onWordTapped?: (
     word: string,
     surroundingText: string,
@@ -145,6 +149,8 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
   const tocRef = useRef<Array<{ label: string; href: string; cfi: string | null }>>([]);
   const chapterSentencesRef = useRef<string[]>([]);
   const positionsRef = useRef<Locator[]>([]);
+  // Words on one page of the current chapter (chapter words / its positions), for the reading-speed samples.
+  const pageWordsRef = useRef<{ href: string; words: number } | null>(null);
 
   const initialLocator = useMemo(() => decodeLocator(initialCfi), [initialCfi]);
 
@@ -211,8 +217,12 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
     if (serialized === lastSavedLocatorRef.current) return;
     lastSavedLocatorRef.current = serialized;
     const progression = locator.locations?.totalProgression ?? 0;
-    onLocationChangeRef.current?.(serialized, progression, undefined, locator.text?.highlight);
+    const pageWords =
+      pageWordsRef.current?.href === locator.href ? pageWordsRef.current.words : undefined;
+    onLocationChangeRef.current?.(serialized, progression, pageWords, locator.text?.highlight);
   }, []);
+
+  useFlushOnUnmount(saveTimerRef, currentLocatorRef, flushLocator);
 
   // Skip the first onLocationChange: Readium emits an initial relocate that would overwrite a saved place with chapter 1.
   const firstLocationChangeRef = useRef(true);
@@ -226,9 +236,15 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
       if (hrefChanged) {
         chapterSentencesRef.current = [];
         setSentenceDecoration(null);
+        const href = locator.href;
+        void chapterWordsPerPage(epubUrl, href, positionsRef.current).then((words) => {
+          if (words > 0 && currentLocatorRef.current?.href === href) {
+            pageWordsRef.current = { href, words };
+          }
+        });
       }
       if (locator.title) {
-        onChapterChangeRef.current?.({ title: locator.title, index: 0 });
+        onChapterChangeRef.current?.({ title: locator.title });
       }
       if (firstLocationChangeRef.current) {
         firstLocationChangeRef.current = false;
@@ -237,18 +253,12 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => flushLocator(locator), 1500);
     },
-    [flushLocator, fireReadyOnce],
+    [flushLocator, fireReadyOnce, epubUrl],
   );
 
   const handlePublicationReady = useCallback(
     (event: PublicationReadyEvent) => {
-      tocRef.current = (event.tableOfContents ?? [])
-        .filter((link) => !!link.href)
-        .map((link) => ({
-          label: link.title ?? link.href,
-          href: link.href,
-          cfi: null,
-        }));
+      tocRef.current = tocFromLinks(event.tableOfContents ?? []);
       positionsRef.current = event.positions ?? [];
       fireReadyOnce();
     },
@@ -351,6 +361,10 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
           ];
         });
       },
+      removeHighlight: (cfi: string) => {
+        highlightColorKeysRef.current.delete(cfi);
+        setHighlights((prev) => prev.filter((d) => d.id !== cfi));
+      },
       setHighlightColors: (map: Record<HighlightColor, string>) => {
         highlightPaletteRef.current = map;
         setHighlights((prev) =>
@@ -383,19 +397,8 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
       },
       getToc: async () => tocRef.current,
       jumpToProgress: (fraction: number) => {
-        const positions = positionsRef.current;
-        if (positions.length === 0) return;
-        const clamped = Math.max(0, Math.min(1, fraction));
-        let closest = positions[0];
-        let closestDiff = Infinity;
-        for (const p of positions) {
-          const tp = p.locations?.totalProgression ?? 0;
-          const diff = Math.abs(tp - clamped);
-          if (diff < closestDiff) {
-            closestDiff = diff;
-            closest = p;
-          }
-        }
+        const closest = closestPosition(positionsRef.current, fraction);
+        if (!closest) return;
         viewRef.current?.goTo(closest);
       },
       highlightSentence: (index: number | null) => {

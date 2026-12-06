@@ -55,11 +55,13 @@ export function BookmarkNamingModal({
   return (
     <RNModal visible animationType="fade" transparent onRequestClose={onCancel}>
       <Pressable
+        accessibilityRole="button"
         className="flex-1 items-center justify-center px-6"
         style={{ backgroundColor: colors.overlay }}
         onPress={onCancel}
       >
         <Pressable
+          accessibilityRole="button"
           onPress={(e) => e.stopPropagation()}
           className="w-full p-4 rounded-2xl bg-bg-elevated-light dark:bg-bg-elevated-dark"
         >
@@ -94,12 +96,13 @@ export function BookmarkNamingModal({
             }}
           />
           <View className="flex-row justify-end gap-3">
-            <Pressable onPress={onCancel} className="px-4 py-2">
+            <Pressable accessibilityRole="button" onPress={onCancel} className="px-4 py-2">
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textSecondary }}>
                 Cancel
               </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               onPress={() => void onSave(name.trim() || suggested)}
               className="px-4 py-2 rounded-full"
               style={{ backgroundColor: colors.brandUi }}

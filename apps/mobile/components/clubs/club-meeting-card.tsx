@@ -4,6 +4,7 @@ import { CalendarBlank, GoogleLogo } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { formatMeetingTime } from "@/lib/relative-time";
+import { webUrlOrNull } from "@/lib/web-url";
 
 function isGoogleMeet(url: string | null): boolean {
   try {
@@ -69,10 +70,12 @@ export function ClubMeetingCard({
               </Text>
             </View>
           </View>
-          {isGoogleMeet(m.locationUrl) ? (
+          {isGoogleMeet(m.locationUrl) && webUrlOrNull(m.locationUrl) ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
-                if (m.locationUrl) void Linking.openURL(m.locationUrl);
+                const link = webUrlOrNull(m.locationUrl);
+                if (link) void Linking.openURL(link);
               }}
               className="flex-row items-center"
               style={{ gap: 6, marginTop: 8 }}
@@ -88,10 +91,12 @@ export function ClubMeetingCard({
                 Join on Google Meet
               </Text>
             </Pressable>
-          ) : m.locationUrl ? (
+          ) : webUrlOrNull(m.locationUrl) ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
-                if (m.locationUrl) void Linking.openURL(m.locationUrl);
+                const link = webUrlOrNull(m.locationUrl);
+                if (link) void Linking.openURL(link);
               }}
               style={{ marginTop: 8 }}
             >
@@ -115,6 +120,7 @@ export function ClubMeetingCard({
             const label = s === "going" ? "Going" : s === "maybe" ? "Maybe" : "Can't go";
             return (
               <Pressable
+                accessibilityRole="button"
                 key={s}
                 onPress={() => onRsvp(m.id, s)}
                 style={{

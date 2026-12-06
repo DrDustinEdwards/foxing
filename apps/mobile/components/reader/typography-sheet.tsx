@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, Modal, Pressable, ScrollView } from "react-native";
+import { Alert, View, Text, Modal, Pressable, ScrollView } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import {
@@ -59,23 +59,36 @@ export function TypographySheet({
       name: themeName.trim(),
       prefs,
     };
-    await saveCustomTheme(userId, saved);
-    setSavedThemes(await loadSavedThemes(userId));
-    setThemeName("");
-    setSavingTheme(false);
+    try {
+      await saveCustomTheme(userId, saved);
+      setSavedThemes(await loadSavedThemes(userId));
+      setThemeName("");
+      setSavingTheme(false);
+    } catch (e) {
+      console.warn("[typography] save theme failed:", e instanceof Error ? e.message : e);
+      Alert.alert("Couldn't save the theme", "Try again.");
+    }
   }
 
   function applyTheme(theme: SavedTheme) {
-    onChangePrefs(theme.prefs);
+    // Only the look changes: a preset sets the text size; a saved theme also its canvas. The reader's
+    // translation language and popular-highlights choice are not part of a theme.
+    onChangePrefs({
+      ...prefs,
+      fontSize: theme.prefs.fontSize,
+      ...(theme.isPreset ? {} : { canvasTheme: theme.prefs.canvasTheme }),
+    });
   }
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <Pressable
+        accessibilityRole="button"
         className={sidePanel ? "flex-1 flex-row justify-end" : "flex-1 justify-end"}
         onPress={onClose}
       >
         <Pressable
+          accessibilityRole="button"
           onPress={(e) => e.stopPropagation()}
           accessibilityViewIsModal
           className={
@@ -93,7 +106,7 @@ export function TypographySheet({
             >
               Reading
             </Text>
-            <Pressable onPress={onClose}>
+            <Pressable accessibilityRole="button" onPress={onClose}>
               <Text
                 className="text-brand-text-light dark:text-brand-text-dark"
                 style={{ fontFamily: Fonts.uiMedium, fontSize: 16 }}

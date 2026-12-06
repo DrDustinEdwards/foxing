@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator, Switch } from "react-native";
 import { X as XIcon, CaretRight, CaretLeft, Star, StarHalf } from "phosphor-react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { useCreateDiaryEntry } from "@foxing/client";
+import { useCreateDiaryEntry, useUpdateDiaryEntry } from "@foxing/client";
 import { queueWrite } from "@/lib/api";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -42,10 +42,14 @@ export function FinishReviewSheet({
   const [rating, setRating] = useState(0); // 0..5 in half-steps
   const [review, setReview] = useState("");
   const [longForm, setLongForm] = useState(false);
-  const [isPublic, setIsPublic] = useState(true);
+  // Private until the reader chooses to share the review.
+  const [isPublic, setIsPublic] = useState(false);
   const [moods, setMoods] = useState<Set<Mood>>(new Set());
   const diary = useCreateDiaryEntry();
-  const saving = diary.pending;
+  const updateDiary = useUpdateDiaryEntry();
+  // The entry page 1 created: Next, Back, Next edits it instead of making a second diary entry.
+  const entryIdRef = useRef<string | null>(null);
+  const saving = diary.pending || updateDiary.pending;
 
   useEffect(() => {
     if (!visible) return;
@@ -54,20 +58,23 @@ export function FinishReviewSheet({
     setRating(0);
     setReview("");
     setLongForm(false);
-    setIsPublic(true);
+    setIsPublic(false);
     setMoods(new Set());
+    entryIdRef.current = null;
   }, [visible]);
 
   const savePage1 = useCallback(async () => {
     if (rating === 0 && !review.trim()) return true;
-    const saved = await diary.run({
-      bookId,
+    const fields = {
       ratingHalf: rating === 0 ? null : Math.round(rating * 2),
       review: review.trim() || null,
-      visibility: isPublic ? "public" : "private",
-    });
+      visibility: isPublic ? ("public" as const) : ("private" as const),
+    };
+    if (entryIdRef.current) return !!(await updateDiary.run({ id: entryIdRef.current, ...fields }));
+    const saved = await diary.run({ bookId, ...fields });
+    if (saved) entryIdRef.current = saved.entry.id;
     return !!saved;
-  }, [bookId, diary, isPublic, rating, review]);
+  }, [bookId, diary, updateDiary, isPublic, rating, review]);
 
   const savePage2 = useCallback(async () => {
     if (moods.size === 0) return;

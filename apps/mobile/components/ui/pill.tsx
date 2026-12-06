@@ -18,6 +18,7 @@ export function Pill({
   const colors = useColors();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={onLongPress ? 350 : undefined}

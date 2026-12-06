@@ -13,6 +13,12 @@ export default function HighlightsScreen() {
   const highlights = useMyAnnotations(["highlight"]);
   const rows = highlights.data ?? [];
   const loading = highlights.isPending;
+  const openQuoteCard = (h: (typeof rows)[number]) => {
+    if (!h.bookId || !h.selectedText) return;
+    router.push(
+      `/quote-card?bookId=${h.bookId}&bookTitle=${encodeURIComponent(h.bookTitle ?? "")}&author=${encodeURIComponent(h.bookAuthor ?? "")}&passageText=${encodeURIComponent(h.selectedText)}` as never,
+    );
+  };
 
   return (
     <Screen>
@@ -39,17 +45,19 @@ export default function HighlightsScreen() {
         ) : (
           rows.map((h) => (
             <Pressable
+              accessibilityRole="button"
               key={h.id}
               onPress={() => {
                 if (h.bookId) router.push(`/reader/${h.bookId}`);
               }}
               onLongPress={() => {
-                if (!h.bookId || !h.selectedText) return;
-                router.push(
-                  `/quote-card?bookId=${h.bookId}&bookTitle=${encodeURIComponent(h.bookTitle ?? "")}&author=${encodeURIComponent(h.bookAuthor ?? "")}&passageText=${encodeURIComponent(h.selectedText)}` as never,
-                );
+                openQuoteCard(h);
               }}
               delayLongPress={350}
+              accessibilityActions={[{ name: "quote-card", label: "Make a quote card" }]}
+              onAccessibilityAction={() => {
+                openQuoteCard(h);
+              }}
               className="mb-3 rounded-2xl flex-row overflow-hidden border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
             >
               <View style={{ width: 4, backgroundColor: highlightSwatch(colors, h.color) }} />

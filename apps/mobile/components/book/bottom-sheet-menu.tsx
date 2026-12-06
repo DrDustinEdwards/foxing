@@ -30,6 +30,7 @@ export function BottomSheetMenu({
     >
       {items.map((item, i) => (
         <Pressable
+          accessibilityRole="button"
           key={item.id}
           onPress={() => {
             item.onPress();

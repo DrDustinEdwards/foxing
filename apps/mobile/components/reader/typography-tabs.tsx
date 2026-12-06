@@ -156,17 +156,19 @@ export function ThemesTab({
               autoFocus
             />
             <Pressable
+              accessibilityRole="button"
               onPress={onCommitSave}
               className="rounded-xl px-4 py-2 bg-brand-ui-light dark:bg-brand-ui-dark"
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>Save</Text>
             </Pressable>
-            <Pressable onPress={onCancelSave} className="px-2 py-2">
+            <Pressable accessibilityRole="button" onPress={onCancelSave} className="px-2 py-2">
               <Text style={{ fontFamily: Fonts.ui, color: colors.textTertiary }}>Cancel</Text>
             </Pressable>
           </View>
         ) : (
           <Pressable
+            accessibilityRole="button"
             onPress={onStartSave}
             className="rounded-2xl py-3 items-center border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark"
           >
@@ -203,6 +205,7 @@ function ThemeCard({ theme, onPress }: { theme: SavedTheme; onPress: () => void 
   const swatch = CANVAS_PALETTE[theme.prefs.canvasTheme];
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="rounded-2xl px-4 py-3 flex-row items-center border"
       style={{

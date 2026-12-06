@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
-const MARKER_METHOD = "// FOXING PATCH: suppress";
+const MARKER_METHOD = "// FOXING PATCH: returning false suppresses";
 const MARKER_GATE = "// FOXING PATCH: always install";
 
 const RELATIVE_KT_PATH = join(
@@ -31,13 +31,12 @@ const PATCHED_METHOD = `        override fun onCreateActionMode(mode: ActionMode
 const ORIGINAL_METHOD_REGEX =
   /        override fun onCreateActionMode\(mode: ActionMode, menu: Menu\): Boolean \{[\s\S]*?\n        \}/;
 
-const PATCHED_GATE = `              configuration = EpubNavigatorFragment.Configuration {
-                // FOXING PATCH: always install the custom callback (the selectionActions prop may arrive after the long-press timer fires).
-                selectionActionModeCallback = customSelectionActionModeCallback
-              }`;
+// Only the `if` block: upstream 5.3.0 keeps more configuration (safe-area handling) after it in the same lambda.
+const PATCHED_GATE = `                // FOXING PATCH: always install the custom callback (the selectionActions prop may arrive after the long-press timer fires).
+                selectionActionModeCallback = customSelectionActionModeCallback`;
 
 const ORIGINAL_GATE_REGEX =
-  /              configuration = EpubNavigatorFragment\.Configuration \{\s*\n\s*if \(selectionActions\.isNotEmpty\(\)\) \{\s*\n\s*selectionActionModeCallback = customSelectionActionModeCallback\s*\n\s*\}\s*\n\s*\}/;
+  /                if \(selectionActions\.isNotEmpty\(\)\) \{\s*\n\s*selectionActionModeCallback = customSelectionActionModeCallback\s*\n\s*\}/;
 
 function resolveTargetFile() {
   const require = createRequire(import.meta.url);
@@ -58,11 +57,13 @@ function main() {
   let contents = readFileSync(target, "utf8");
   const applied = [];
   const skipped = [];
+  // Upstream changed under the pin: a silent no-op would ship a reader without the patch.
+  const missing = [];
 
   if (contents.includes(MARKER_METHOD)) {
     skipped.push("method (already applied)");
   } else if (!ORIGINAL_METHOD_REGEX.test(contents)) {
-    skipped.push("method (signature not found; upstream may have changed)");
+    missing.push("method (signature not found; upstream may have changed)");
   } else {
     contents = contents.replace(ORIGINAL_METHOD_REGEX, PATCHED_METHOD);
     applied.push("method");
@@ -71,7 +72,7 @@ function main() {
   if (contents.includes(MARKER_GATE)) {
     skipped.push("gate (already applied)");
   } else if (!ORIGINAL_GATE_REGEX.test(contents)) {
-    skipped.push("gate (block not found; upstream may have changed)");
+    missing.push("gate (block not found; upstream may have changed)");
   } else {
     contents = contents.replace(ORIGINAL_GATE_REGEX, PATCHED_GATE);
     applied.push("gate");
@@ -83,6 +84,10 @@ function main() {
   }
   if (skipped.length > 0) {
     console.log(`[patch-readium] skipped: ${skipped.join(", ")}`);
+  }
+  if (missing.length > 0) {
+    console.error(`[patch-readium] FAILED: ${missing.join(", ")}`);
+    process.exitCode = 1;
   }
 }
 

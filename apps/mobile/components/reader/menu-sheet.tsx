@@ -154,11 +154,13 @@ export function MenuSheet({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <Pressable
+        accessibilityRole="button"
         className="flex-1 justify-end"
         onPress={handleClose}
         accessibilityLabel="Close menu"
       >
         <Pressable
+          accessibilityRole="button"
           onPress={(e) => e.stopPropagation()}
           accessibilityViewIsModal
           accessibilityLabel="Reader menu"

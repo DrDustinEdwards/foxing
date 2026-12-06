@@ -48,6 +48,7 @@ export default function MyListsScreen() {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
           {rows.map((l) => (
             <Pressable
+              accessibilityRole="button"
               key={l.id}
               onPress={() => router.push(`/lists/${l.id}` as never)}
               className="p-4 mb-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"

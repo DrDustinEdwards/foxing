@@ -27,6 +27,7 @@ export function BookIdentity({ book }: { book: W.BookPage["book"] }) {
         {book.title}
       </Text>
       <Pressable
+        accessibilityRole="button"
         onPress={() => book.authorSlug && router.push(`/author/${book.authorSlug}` as never)}
       >
         <Text
@@ -90,7 +91,7 @@ export function BookIdentity({ book }: { book: W.BookPage["book"] }) {
                 numberOfLines={1}
               >
                 {s
-                  .split(/[\u2014\u2013\-:]/)[0]
+                  .split(/[\u2014\u2013:]| - /)[0]
                   .trim()
                   .slice(0, 40)}
               </Text>

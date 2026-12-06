@@ -43,7 +43,7 @@ export default function QuoteCardScreen() {
           : "minimal";
 
   const [template, setTemplate] = useState<TemplateId>(defaultTemplate);
-  const [passage, setPassage] = useState<string>(params.passageText ?? "");
+  const [passage, setPassage] = useState<string>((params.passageText ?? "").slice(0, 500));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export default function QuoteCardScreen() {
     let toastMessage = "Couldn't save the card to Photos.";
     let ok = false;
     try {
-      const perm = await MediaLibrary.requestPermissionsAsync();
+      const perm = await MediaLibrary.requestPermissionsAsync(true, ["photo"]);
       if (perm.status !== "granted") {
         toastMessage = "Allow Photos access to save the card.";
       } else {
@@ -151,7 +151,13 @@ export default function QuoteCardScreen() {
   return (
     <Screen>
       <View className="flex-row items-center px-3 py-2">
-        <Pressable onPress={() => router.back()} hitSlop={10} className="p-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={() => router.back()}
+          hitSlop={10}
+          className="p-2"
+        >
           <CaretLeft color={colors.textPrimary} size={22} />
         </Pressable>
         <Text
@@ -252,6 +258,7 @@ export default function QuoteCardScreen() {
 
       <View className="flex-row items-center gap-2 px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
         <Pressable
+          accessibilityRole="button"
           onPress={() => void onSave()}
           disabled={saving}
           className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full border"
@@ -267,6 +274,7 @@ export default function QuoteCardScreen() {
           </Text>
         </Pressable>
         <Pressable
+          accessibilityRole="button"
           onPress={() => void onShare()}
           className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full"
           style={{ backgroundColor: colors.brandUi }}

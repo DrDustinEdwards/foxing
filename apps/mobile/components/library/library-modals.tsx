@@ -1,7 +1,7 @@
 import { useColors } from "@/constants/colors";
 import { useEffect, useState } from "react";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 
 export function CreateShelfModal({
@@ -28,9 +28,14 @@ export function CreateShelfModal({
   const create = async () => {
     if (!name.trim() || saving) return;
     setSaving(true);
-    await onCreate(name.trim());
-    setSaving(false);
-    onClose();
+    try {
+      await onCreate(name.trim());
+      onClose();
+    } catch {
+      Alert.alert("Could not create the shelf", "Try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -55,10 +60,11 @@ export function CreateShelfModal({
       }
       footer={
         <View className="flex-row justify-end gap-3">
-          <Pressable onPress={onClose} className="px-4 py-2">
+          <Pressable accessibilityRole="button" onPress={onClose} className="px-4 py-2">
             <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textSecondary }}>Cancel</Text>
           </Pressable>
           <Pressable
+            accessibilityRole="button"
             onPress={() => void create()}
             disabled={!name.trim() || saving}
             className="px-4 py-2 rounded-full"

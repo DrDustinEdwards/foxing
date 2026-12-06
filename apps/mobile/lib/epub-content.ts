@@ -67,10 +67,27 @@ function dirname(path: string): string {
   return i >= 0 ? path.slice(0, i + 1) : "";
 }
 
+// An href is URL-encoded ("chapter%201.xhtml") while the zip entry is the decoded name, and may carry "./" or "x/../".
+function normalizeHref(ref: string): string {
+  const path = ref.split("#")[0] ?? "";
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    // a stray % that is not an escape: keep the raw text
+  }
+  const out: string[] = [];
+  for (const part of decoded.split("/")) {
+    if (part === "." || part === "") continue;
+    if (part === ".." && out.length > 0) out.pop();
+    else out.push(part);
+  }
+  return out.join("/");
+}
+
 function resolveRelative(rootDir: string, ref: string): string {
-  if (ref.startsWith("/")) return ref.slice(1);
-  const cleaned = ref.split("#")[0];
-  return `${rootDir}${cleaned}`;
+  if (ref.startsWith("/")) return normalizeHref(ref);
+  return normalizeHref(`${rootDir}${ref}`);
 }
 
 function parseOpf(rootDir: string, opfXml: string): SpineItem[] {
@@ -161,7 +178,7 @@ function decodeEntities(s: string): string {
 }
 
 function resolveChapterPath(opened: OpenedEpub, hrefOrPath: string): string | null {
-  const cleaned = hrefOrPath.split("#")[0];
+  const cleaned = normalizeHref(hrefOrPath);
   if (!cleaned) return null;
   for (const item of opened.spine) {
     if (item.href === cleaned) return item.href;

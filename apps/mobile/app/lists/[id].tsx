@@ -107,6 +107,7 @@ export default function ListDetailScreen() {
         onPress: () =>
           void del.run({ id: info.id }).then((deleted) => {
             if (deleted) router.back();
+            else Alert.alert("Could not delete", "Check your connection and try again.");
           }),
       },
     ]);
@@ -181,6 +182,7 @@ export default function ListDetailScreen() {
 
         {isOwn ? (
           <Pressable
+            accessibilityRole="button"
             onPress={() => setAdding(true)}
             className="flex-row items-center justify-center p-3 mb-4 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
             style={{ gap: 6 }}
@@ -204,6 +206,8 @@ export default function ListDetailScreen() {
             className="flex-row p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
           >
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open book"
               onPress={() => {
                 if (b.book) router.push(`/book/${b.book.slug}` as never);
               }}
@@ -274,6 +278,7 @@ export default function ListDetailScreen() {
 
         {isOwn ? (
           <Pressable
+            accessibilityRole="button"
             onPress={deleteList}
             style={{
               marginTop: 24,
@@ -326,6 +331,7 @@ export default function ListDetailScreen() {
           <ScrollView contentContainerStyle={{ padding: 16 }}>
             {bookResults.map((b) => (
               <Pressable
+                accessibilityRole="button"
                 key={b.id}
                 onPress={() => void addBook(b.id)}
                 className="flex-row p-2 mb-2 rounded-lg"
@@ -380,6 +386,7 @@ export default function ListDetailScreen() {
         <Screen>
           <BackHeader title="Edit list" onBack={() => setEditing(false)}>
             <Pressable
+              accessibilityRole="button"
               onPress={() => void saveEdit()}
               style={{
                 paddingHorizontal: 14,

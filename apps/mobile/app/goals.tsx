@@ -10,7 +10,7 @@ import {
 } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useMemo, useState } from "react";
-import { Text, ScrollView, ActivityIndicator } from "react-native";
+import { Alert, Text, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -49,7 +49,10 @@ function usePeriodGoal(goals: W.GoalWithProgress[] | undefined, period: Period, 
 
   const save = () => {
     const target = parseInt(draft, 10);
-    if (!Number.isFinite(target) || target < 1 || target > max) return;
+    if (!Number.isFinite(target) || target < 1 || target > max) {
+      Alert.alert("Choose another target", `Pick a whole number from 1 to ${max}.`);
+      return;
+    }
     if (row) update.fire({ id: row.goal.id, target });
     else
       create.fire({

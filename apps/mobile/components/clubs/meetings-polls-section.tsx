@@ -1,7 +1,7 @@
 import { useClosePoll, useRsvp, useVotePoll } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, Alert } from "react-native";
 import { Plus } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -20,18 +20,24 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
   const [addMeetingOpen, setAddMeetingOpen] = useState(false);
   const [addPollOpen, setAddPollOpen] = useState(false);
   const [now] = useState(() => Date.now());
-  const meetings = page.meetings
+  const upcoming = page.meetings
     .filter((m) => !m.isCancelled && (m.endDate ?? m.meetingDate) >= now)
-    .sort((a, b) => a.meetingDate - b.meetingDate)
-    .slice(0, 5);
-  const polls = page.polls.filter((p) => !p.isClosed).slice(0, 3);
+    .sort((a, b) => a.meetingDate - b.meetingDate);
+  const meetings = upcoming.slice(0, 5);
+  const openPolls = page.polls.filter((p) => !p.isClosed);
+  const polls = openPolls.slice(0, 3);
 
   return (
     <View style={{ marginTop: 16 }}>
       <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
         <SectionLabel>Meetings</SectionLabel>
         {canModerate ? (
-          <Pressable onPress={() => setAddMeetingOpen(true)} hitSlop={10}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a meeting"
+            onPress={() => setAddMeetingOpen(true)}
+            hitSlop={10}
+          >
             <Plus color={colors.brandUi} size={18} weight="bold" />
           </Pressable>
         ) : null}
@@ -57,6 +63,9 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
           />
         ))
       )}
+      {upcoming.length > meetings.length ? (
+        <MoreNote n={upcoming.length - meetings.length} />
+      ) : null}
 
       <View
         className="flex-row items-center justify-between"
@@ -64,7 +73,12 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
       >
         <SectionLabel>Polls</SectionLabel>
         {canModerate ? (
-          <Pressable onPress={() => setAddPollOpen(true)} hitSlop={10}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a poll"
+            onPress={() => setAddPollOpen(true)}
+            hitSlop={10}
+          >
             <Plus color={colors.brandUi} size={18} weight="bold" />
           </Pressable>
         ) : null}
@@ -84,9 +98,13 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
           <View key={p.id}>
             <ClubPollCard
               p={p}
-              onVote={(pollId, optionId) =>
-                page.isMember && votePoll.fire({ clubId, pollId, ranks: [optionId] })
-              }
+              onVote={(pollId, optionId) => {
+                if (!page.isMember) {
+                  Alert.alert("Join to vote", "Only members of this club can vote in its polls.");
+                  return;
+                }
+                votePoll.fire({ clubId, pollId, ranks: [optionId] });
+              }}
             />
             {canModerate ? (
               <Pressable
@@ -103,6 +121,7 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
           </View>
         ))
       )}
+      {openPolls.length > polls.length ? <MoreNote n={openPolls.length - polls.length} /> : null}
 
       <AddMeetingModal
         visible={addMeetingOpen}
@@ -117,5 +136,16 @@ export function MeetingsPollsSection({ page, signedIn }: { page: W.ClubPage; sig
         onCreated={() => setAddPollOpen(false)}
       />
     </View>
+  );
+}
+
+function MoreNote({ n }: { n: number }) {
+  const colors = useColors();
+  return (
+    <Text
+      style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginBottom: 8 }}
+    >
+      and {n} more
+    </Text>
   );
 }

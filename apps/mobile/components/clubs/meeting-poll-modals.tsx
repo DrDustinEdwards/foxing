@@ -5,6 +5,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "reac
 import { CaretLeft } from "phosphor-react-native";
 import { Fonts } from "@/constants/fonts";
 import { SectionLabel } from "@/components/ui/section-label";
+import { webUrlOrNull } from "@/lib/web-url";
 
 function FormModal({
   visible,
@@ -33,7 +34,13 @@ function FormModal({
     >
       <View style={{ flex: 1, backgroundColor: colors.bgBase, paddingTop: 16 }}>
         <View className="flex-row items-center px-3 py-2">
-          <Pressable onPress={onClose} hitSlop={10} className="p-2">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={onClose}
+            hitSlop={10}
+            className="p-2"
+          >
             <CaretLeft color={colors.textPrimary} size={22} />
           </Pressable>
           <Text
@@ -48,6 +55,7 @@ function FormModal({
             {title}
           </Text>
           <Pressable
+            accessibilityRole="button"
             onPress={onSave}
             disabled={saving || !canSave}
             style={{
@@ -94,6 +102,10 @@ export function AddMeetingModal({
     const date = new Date(meetingDate.trim());
     if (!Number.isFinite(date.getTime())) {
       Alert.alert("Invalid date", "Use a format like 2026-06-15T19:00");
+      return;
+    }
+    if (locationUrl.trim() && !webUrlOrNull(locationUrl)) {
+      Alert.alert("Invalid link", "The location link must start with https:// or http://");
       return;
     }
     const ok = await createMeeting.run({
@@ -145,6 +157,7 @@ export function AddMeetingModal({
           const active = meetingType === t;
           return (
             <Pressable
+              accessibilityRole="button"
               key={t}
               onPress={() => setMeetingType(t)}
               style={{
@@ -276,6 +289,7 @@ export function AddPollModal({
           />
           {options.length > 2 ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => setOptions(options.filter((_, i) => i !== idx))}
               hitSlop={10}
               style={{ padding: 6 }}
@@ -295,6 +309,7 @@ export function AddPollModal({
       ))}
       {options.length < 5 ? (
         <Pressable
+          accessibilityRole="button"
           onPress={() => setOptions([...options, ""])}
           style={{
             alignSelf: "flex-start",
