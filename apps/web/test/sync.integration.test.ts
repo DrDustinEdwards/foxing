@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { createDb, schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi, seedBook } from "./test-api";
@@ -30,6 +30,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       schema.books,
       schema.profiles,
       schema.user,
+      schema.syncChanges,
     ]) {
       await d.delete(t);
     }
@@ -230,22 +231,143 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(row.userId).toBe("alice");
   });
 
-  it("GET /sync pulls changed rows since a cursor and returns a new cursor", async () => {
+  type Pull = {
+    cursor: number;
+    full: boolean;
+    more: boolean;
+    changes: Record<string, { id?: string; bookId?: string; updatedAt?: unknown }[]>;
+    deleted: Record<string, string[]>;
+  };
+  const pull = async (user: string, since: number) =>
+    (await (await call(`/sync?since=${since}`, { user })).json()) as Pull;
+  const annOp = (id: string, clientTs: number, verb = "create") => ({
+    id,
+    resource: "annotation",
+    verb,
+    clientTs,
+    payload: { bookId: "b1", type: "highlight", selectedText: id },
+  });
+
+  it("GET /sync with no cursor sends everything and a server-assigned cursor", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-p", 10_000)]);
+    const body = await pull("alice", 0);
+    expect(body.full).toBe(true);
+    expect(body.changes.annotation).toHaveLength(1);
+    expect(body.cursor).toBeGreaterThan(0);
+    expect(body.cursor).toBeLessThan(1_000_000);
+  });
+
+  it("a row pushed late with an old client time still reaches a device that already pulled", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-first", Date.now())]);
+    const first = await pull("alice", 0);
+    // An offline phone comes online and pushes an edit it made last week.
+    await push("alice", [annOp("ann-late", Date.now() - 7 * 86_400_000)]);
+    const next = await pull("alice", first.cursor);
+    expect(next.full).toBe(false);
+    expect(next.changes.annotation.map((r) => r.id)).toEqual(["ann-late"]);
+    expect(next.cursor).toBeGreaterThan(first.cursor);
+  });
+
+  it("a delete reaches other devices as a key, and a web delete does too", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-d", Date.now()), annOp("ann-w", Date.now())]);
+    const first = await pull("alice", 0);
+    await push("alice", [
+      { id: "ann-d", resource: "annotation", verb: "delete", clientTs: Date.now() },
+    ]);
+    // A write that bypasses the push path (the web app) is logged by the same triggers.
+    await db().delete(schema.annotations).where(eq(schema.annotations.id, "ann-w"));
+    const next = await pull("alice", first.cursor);
+    expect(next.changes.annotation).toHaveLength(0);
+    expect(next.deleted.annotation?.sort()).toEqual(["ann-d", "ann-w"]);
+  });
+
+  it("a user_book delete comes back as the book id", async () => {
     await seedUser("alice");
     await seedBook("b1");
     await push("alice", [
       {
-        id: "ann-p",
-        resource: "annotation",
+        id: "ub1",
+        resource: "user_book",
         verb: "create",
-        clientTs: 10_000,
-        payload: { bookId: "b1", type: "highlight", selectedText: "pulled" },
+        clientTs: Date.now(),
+        payload: { bookId: "b1", status: "want" },
       },
     ]);
-    const res = await call("/sync?since=0", { user: "alice" });
-    const body = (await res.json()) as { cursor: number; changes: Record<string, unknown[]> };
+    const first = await pull("alice", 0);
+    expect(first.changes.user_book).toHaveLength(1);
+    await push("alice", [
+      {
+        id: "ub1",
+        resource: "user_book",
+        verb: "delete",
+        clientTs: Date.now(),
+        payload: { bookId: "b1" },
+      },
+    ]);
+    const next = await pull("alice", first.cursor);
+    expect(next.deleted.user_book).toEqual(["b1"]);
+  });
+
+  it("another user's changes never appear", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1");
+    await push("bob", [annOp("ann-bob", Date.now())]);
+    const body = await pull("alice", 0);
+    expect(body.changes.annotation).toHaveLength(0);
+    const next = await pull("alice", body.cursor);
+    expect(next.changes.annotation).toHaveLength(0);
+    expect(next.deleted).toEqual({});
+  });
+
+  it("an old millisecond cursor is treated as a full pull, not as 'nothing new'", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-m", Date.now())]);
+    const body = await pull("alice", Date.now());
+    expect(body.full).toBe(true);
     expect(body.changes.annotation).toHaveLength(1);
-    expect(body.cursor).toBeGreaterThanOrEqual(10_000);
+  });
+
+  it("a client time far in the future is clamped so it cannot win every later edit", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const farFuture = Date.now() + 365 * 86_400_000;
+    await push("alice", [annOp("ann-f", farFuture)]);
+    const [row] = await db()
+      .select()
+      .from(schema.annotations)
+      .where(eq(schema.annotations.id, "ann-f"));
+    expect(row.updatedAt!.getTime()).toBeLessThan(Date.now() + 6 * 60_000);
+    const edit = await push("alice", [
+      {
+        id: "ann-f",
+        resource: "annotation",
+        verb: "update",
+        clientTs: Date.now() + 10 * 60_000,
+        payload: { body: "later" },
+      },
+    ]);
+    expect(edit.results[0].status).toBe("applied");
+  });
+
+  it("pruning keeps the newest log entry and drops old ones", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    await push("alice", [annOp("ann-1", Date.now()), annOp("ann-2", Date.now())]);
+    const old = Date.now() - 40 * 86_400_000;
+    await env.DB.prepare("UPDATE sync_changes SET at = ?").bind(old).run();
+    await syncRepo.pruneSyncChanges(db());
+    const left = await env.DB.prepare("SELECT count(*) AS n FROM sync_changes").first<{
+      n: number;
+    }>();
+    expect(left?.n).toBe(1);
   });
 
   it("push register writes a token row", async () => {

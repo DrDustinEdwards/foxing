@@ -8,6 +8,7 @@ export const CRON_TRIGGERS = {
     { name: "prune-404", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "prune-auth-events", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "prune-activity", everyMinutes: 1440, timeoutMs: 60_000 },
+    { name: "prune-sync-changes", everyMinutes: 1440, timeoutMs: 60_000 },
   ],
   "*/5 * * * *": [{ name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 }],
 

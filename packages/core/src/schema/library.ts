@@ -204,3 +204,16 @@ export const customShelfBooks = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.shelfId, t.bookId] })],
 );
+
+// The pull log: a trigger on each synced table appends (user, resource, row key) with a server-assigned seq, so a device pulls "everything after seq N" however the row was written (offline push, web, cascade) and a delete shows as a key whose row is gone. user_book's row_id is its book id. Pruned by the prune-sync-changes cron.
+export const syncChanges = sqliteTable(
+  "sync_changes",
+  {
+    seq: integer("seq").primaryKey({ autoIncrement: true }),
+    userId: text("user_id").notNull(),
+    resource: text("resource").notNull(),
+    rowId: text("row_id").notNull(),
+    at: ts("at").notNull(),
+  },
+  (t) => [index("sync_changes_user_seq_idx").on(t.userId, t.seq)],
+);

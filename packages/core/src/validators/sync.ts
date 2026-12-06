@@ -93,7 +93,7 @@ export const syncOp = z.object({
   resource: syncResource,
   verb: syncVerb,
   payload: z.record(z.string(), z.unknown()).optional(),
-  clientTs: z.number().int(),
+  clientTs: z.number().int().min(0),
 });
 export type SyncOp = z.infer<typeof syncOp>;
 

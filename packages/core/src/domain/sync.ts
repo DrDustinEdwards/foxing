@@ -7,10 +7,17 @@
 //     from client_ts on every synced write).
 //   - session: append-only; only create applies, updates/deletes are no-ops.
 //   - delete: idempotent; deleting a missing row is success.
+//   - clientTs is clamped to now + 5 minutes, so a wrong clock cannot win every later conflict.
+//   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "../db";
-import { syncAdapters, type Existing } from "../repositories/sync";
+import {
+  changeLogRange,
+  changesAfter,
+  syncAdapters,
+  type Existing,
+} from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp, type SyncResource } from "../validators/sync";
 import { domainErrors } from "./errors";
 import { recordReadingSession } from "./library";
@@ -54,10 +61,15 @@ export type SyncOpResult = {
   error?: string;
 };
 
+/** A device clock may run ahead a little; past this a stamp would beat every honest later edit. */
+export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+
 export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<SyncOpResult[]> {
   const results: SyncOpResult[] = [];
+  const latest = Date.now() + MAX_CLOCK_SKEW_MS;
   for (const op of ops) {
     try {
+      if (op.clientTs > latest) op.clientTs = latest;
       if (op.verb !== "delete") {
         const schema = syncPayloadSchemas[op.resource];
         const parsed = schema.safeParse(op.payload ?? {});
@@ -99,10 +111,6 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
   return results;
 }
 
-// 5s overlap window: re-send rows changed just before the cursor so a write racing the
-// previous pull is never missed. The client upsert is idempotent, so overlap is safe.
-const OVERLAP_MS = 5_000;
-
 const PULL_RESOURCES: SyncResource[] = [
   "annotation",
   "user_book",
@@ -111,37 +119,69 @@ const PULL_RESOURCES: SyncResource[] = [
   "diary",
 ];
 
+/** How many pull-log entries one pull reads; `more` says to pull again from the new cursor. */
+const PULL_PAGE = 500;
+/** D1 allows 100 bound values in a query; the user id takes one. */
+const KEY_CHUNK = 50;
+
 export type SyncPull = {
+  /** The server-assigned position to send back as `since`. Never a clock time. */
   cursor: number;
+  /** Rows that exist now, by resource. */
   changes: Record<string, unknown[]>;
+  /** Keys of rows changed since and gone now (a user_book's key is its book id), by resource. */
+  deleted: Record<string, string[]>;
+  /** True when the device had nothing to go on and `changes` is everything it has. */
+  full: boolean;
+  /** True when the log held more than one page: pull again from `cursor`. */
+  more: boolean;
 };
 
+/**
+ * Pull everything after a server-assigned cursor. Triggers on the synced tables log every insert, update and delete with an
+ * increasing seq, so a row written late from an offline device, written on the web, or deleted still reaches every device.
+ * A cursor of 0, one past the newest seq (a pre-seq millisecond cursor), or one older than the pruned log is a full pull.
+ */
 export async function pullSync(db: Db, userId: string, since: number): Promise<SyncPull> {
-  const sinceMs = Math.max(0, since - OVERLAP_MS);
-  const changes: Record<string, unknown[]> = {};
-  let maxTs = since;
-
-  for (const resource of PULL_RESOURCES) {
-    const rows = await syncAdapters[resource].listChanged(db, userId, sinceMs);
-    changes[resource] = rows;
-    for (const row of rows as Array<Record<string, unknown>>) {
-      const ts = changeTs(row);
-      if (ts > maxTs) maxTs = ts;
+  const range = await changeLogRange(db);
+  const stale = !range || since <= 0 || since > range.max || since < range.min - 1;
+  if (stale) {
+    // Read the log's head first: a write that lands during the listing is then sent again by the next pull.
+    const head = range?.max ?? 0;
+    const changes: Record<string, unknown[]> = {};
+    for (const resource of PULL_RESOURCES) {
+      changes[resource] = await syncAdapters[resource].listAll(db, userId);
     }
+    return { cursor: head, changes, deleted: {}, full: true, more: false };
   }
 
-  return { cursor: maxTs, changes };
-}
-
-function changeTs(row: Record<string, unknown>): number {
-  const v = row.updatedAt ?? row.createdAt;
-  if (v instanceof Date) return v.getTime();
-  if (typeof v === "number") return v;
-  if (typeof v === "string") {
-    const n = Date.parse(v);
-    return Number.isNaN(n) ? 0 : n;
+  const log = await changesAfter(db, userId, since, PULL_PAGE);
+  const keys = new Map<SyncResource, Set<string>>();
+  for (const entry of log) {
+    const resource = entry.resource as SyncResource;
+    if (!(resource in syncAdapters)) continue;
+    const set = keys.get(resource) ?? new Set<string>();
+    set.add(entry.rowId);
+    keys.set(resource, set);
   }
-  return 0;
+
+  const changes: Record<string, unknown[]> = {};
+  const deleted: Record<string, string[]> = {};
+  for (const resource of PULL_RESOURCES) {
+    const wanted = [...(keys.get(resource) ?? [])];
+    const adapter = syncAdapters[resource];
+    const rows: unknown[] = [];
+    for (let i = 0; i < wanted.length; i += KEY_CHUNK) {
+      rows.push(...(await adapter.byKeys(db, userId, wanted.slice(i, i + KEY_CHUNK))));
+    }
+    changes[resource] = rows;
+    const present = new Set(rows.map((r) => adapter.keyOf(r as Record<string, unknown>)));
+    const gone = wanted.filter((k) => !present.has(k));
+    if (gone.length) deleted[resource] = gone;
+  }
+
+  const cursor = log.length ? log[log.length - 1].seq : since;
+  return { cursor, changes, deleted, full: false, more: log.length === PULL_PAGE };
 }
 
 /** Rejects a resource the sync protocol does not own, so online-only data (clubs, social) never goes through the single-owner path. */
