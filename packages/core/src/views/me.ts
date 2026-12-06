@@ -3,15 +3,15 @@ import type { Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import type { Profile } from "../repositories/profiles";
 import { categoryEnabled, PUSH_CATEGORIES } from "../domain/push";
+import { isPublicPref } from "./visibility";
 import { ms } from "./wire";
 
-/** Stored visibility strings, read the way every surface reads them: anything but
- *  "private" is public, and annotations default to private. */
+/** Stored visibility strings, read the way every surface reads them (isPublicPref), and annotations default to private. */
 function visibility(v: Profile["visibility"]): W.MyProfile["visibility"] {
   const a = v?.defaultAnnotation;
   return {
-    profile: v?.profile === "private" ? "private" : "public",
-    progress: v?.progress === "private" ? "private" : "public",
+    profile: isPublicPref(v?.profile) ? "public" : "private",
+    progress: isPublicPref(v?.progress) ? "public" : "private",
     defaultAnnotation: a === "friends" || a === "public" ? a : "private",
   };
 }

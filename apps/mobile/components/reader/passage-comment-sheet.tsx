@@ -1,7 +1,7 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useBookAnnotations, useMe, usePassageComment } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { newId } from "capsomer/behavior/state-hooks";
+import { clientId } from "@/lib/sync-queue";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
@@ -75,7 +75,7 @@ export function PassageCommentSheet({
     const clubId = replyTo?.clubId ?? activeClubId;
     if (!text || !clubId || !cfi || !profile) return;
     post.fire({
-      id: newId(),
+      id: clientId(),
       clubId,
       bookId,
       body: text,

@@ -15,11 +15,19 @@ const SLEEP_TIMERS = [15, 30, 45, 60] as const;
 interface TtsBarProps {
   visible: boolean;
   chapterText: string;
+  /** The book's language code ("en"), so the voice matches the text, not the device. */
+  language?: string;
   onCurrentSentence?: (index: number | null, text: string | null) => void;
   onClose: () => void;
 }
 
-export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: TtsBarProps) {
+export function TtsBar({
+  visible,
+  chapterText,
+  language,
+  onCurrentSentence,
+  onClose,
+}: TtsBarProps) {
   const colors = useColors();
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
@@ -52,6 +60,8 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
       try {
         Speech.speak(text, {
           rate: speed,
+          // Only a well-formed code is passed; anything else leaves the device default.
+          ...(language && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? { language } : {}),
           onDone: () => {
             // Auto-advance. onDone fires only when a sentence finishes; stop() (pause, skip, close) fires onStopped
             // instead, so a paused bar never advances.
@@ -72,7 +82,7 @@ export function TtsBar({ visible, chapterText, onCurrentSentence, onClose }: Tts
         setPlaying(false);
       }
     },
-    [sentences, speed],
+    [sentences, speed, language],
   );
 
   useEffect(() => {

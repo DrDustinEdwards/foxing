@@ -177,6 +177,30 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect(events).toHaveLength(1);
   });
 
+  it("GET /diary/:id answers a public entry, but not once its author's profile is private (only the author still reads it)", async () => {
+    await seedUser("alice");
+    await seedUser("carol");
+    await seedBook("b1");
+    const created = await call("/diary", {
+      method: "POST",
+      user: "alice",
+      body: { bookId: "b1", review: "Public review", visibility: "public" },
+    });
+    const { entry } = (await created.json()) as { entry: { id: string } };
+
+    expect((await call(`/diary/${entry.id}`)).status).toBe(200); // anonymous
+    expect((await call(`/diary/${entry.id}`, { user: "carol" })).status).toBe(200);
+
+    await db()
+      .update(schema.profiles)
+      .set({ visibility: { profile: "private" } })
+      .where(eq(schema.profiles.id, "alice"));
+
+    expect((await call(`/diary/${entry.id}`)).status).toBe(404);
+    expect((await call(`/diary/${entry.id}`, { user: "carol" })).status).toBe(404);
+    expect((await call(`/diary/${entry.id}`, { user: "alice" })).status).toBe(200);
+  });
+
   it("GET /feed hides a friends-only review from a non-friend follower and shows it to a close friend", async () => {
     await seedUser("alice");
     await seedUser("carol");

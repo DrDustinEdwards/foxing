@@ -86,7 +86,11 @@ const handlers: EventHandlers = {
   },
 
   "club.join.requested": (_actor, payload) => {
-    const { clubName, ownerId } = payload as { clubName: string; ownerId: string };
+    const { clubId, clubName, ownerId } = payload as {
+      clubId: string;
+      clubName: string;
+      ownerId: string;
+    };
     return {
       notifications: [
         {
@@ -94,6 +98,7 @@ const handlers: EventHandlers = {
           type: "club_request",
           title: "New join request",
           body: `Someone asked to join ${clubName}.`,
+          data: { clubId },
         },
       ],
     };
@@ -116,6 +121,7 @@ const handlers: EventHandlers = {
           type: "club_approval",
           title: "Request approved",
           body: `You are now a member of ${clubName}.`,
+          data: { clubId },
         },
       ],
     };
@@ -157,8 +163,9 @@ const handlers: EventHandlers = {
   },
 
   "club.poll.created": (_actor, payload) => {
-    const { recipientIds, clubName, pollTitle, pollId } = payload as {
+    const { recipientIds, clubId, clubName, pollTitle, pollId } = payload as {
       recipientIds: string[];
+      clubId: string;
       clubName: string;
       pollTitle: string;
       pollId: string;
@@ -169,14 +176,15 @@ const handlers: EventHandlers = {
         type: "poll" as const,
         title: `New poll in ${clubName}`,
         body: pollTitle,
-        data: { pollId },
+        data: { pollId, clubId },
       })),
     };
   },
 
   "club.poll.closed": (_actor, payload) => {
-    const { recipientIds, pollId, pollTitle, result } = payload as {
+    const { recipientIds, clubId, pollId, pollTitle, result } = payload as {
       recipientIds: string[];
+      clubId: string;
       pollId: string;
       pollTitle: string;
       result: unknown;
@@ -187,14 +195,15 @@ const handlers: EventHandlers = {
         type: "poll" as const,
         title: "Poll closed",
         body: pollTitle,
-        data: { pollId, result },
+        data: { pollId, clubId, result },
       })),
     };
   },
 
   "club.meeting.created": (_actor, payload) => {
-    const { recipientIds, clubName, meetingTitle, meetingId } = payload as {
+    const { recipientIds, clubId, clubName, meetingTitle, meetingId } = payload as {
       recipientIds: string[];
+      clubId: string;
       clubName: string;
       meetingTitle: string;
       meetingId: string;
@@ -205,7 +214,7 @@ const handlers: EventHandlers = {
         type: "meeting_reminder" as const,
         title: `New meeting in ${clubName}`,
         body: meetingTitle,
-        data: { meetingId },
+        data: { meetingId, clubId },
       })),
     };
   },

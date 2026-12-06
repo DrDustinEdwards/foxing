@@ -453,6 +453,7 @@ export default function Reader() {
         bookId={book.id}
         bookTitle={book.title}
         bookAuthor={book.author}
+        bookLanguage={book.language}
         progress={progress}
         highlightsOpen={highlightsOpen}
         onCloseHighlights={() => setHighlightsOpen(false)}

@@ -19,6 +19,7 @@ export async function createPoll(
   const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
   await emit(db, "club.poll.created", actor, {
     recipientIds,
+    clubId,
     clubName: club.name,
     pollTitle: poll.title,
     pollId: poll.id,
@@ -89,6 +90,7 @@ export async function closePoll(
   const recipientIds = await clubsRepo.listActiveMemberIds(db, poll.clubId, actor.userId);
   await emit(db, "club.poll.closed", actor, {
     recipientIds,
+    clubId: poll.clubId,
     pollId,
     pollTitle: poll.title,
     result,
@@ -114,6 +116,7 @@ export async function createMeeting(
   const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
   await emit(db, "club.meeting.created", actor, {
     recipientIds,
+    clubId,
     clubName: club.name,
     meetingTitle: meeting.title,
     meetingId: meeting.id,

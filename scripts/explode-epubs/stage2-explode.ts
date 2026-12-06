@@ -14,26 +14,20 @@ import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
 import { explodeEpub } from "./lib.ts";
+import { isNotFound, KEY_PREFIX, numArg, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
 
-const R2_ACCOUNT_ID = "f852925ce701e6c56f6feae83f0eb2d3";
-const R2_BUCKET = "foxing-epubs";
-const KEY_PREFIX = "reader";
 const BOOK_CONCURRENCY = 6;
 
 const args = process.argv.slice(2);
 const LOCAL = args.includes("--local");
 const FORCE = args.includes("--force");
-const LIMIT = numArg("--limit");
+const LIMIT = numArg(args, "--limit");
 const ONLY_SLUG = strArg("--slug");
 
 const ROOT = process.cwd();
 const REPORTS = resolve(ROOT, "scripts/explode-epubs/reports");
 const OUT_DIR = resolve(ROOT, "scripts/explode-epubs/out");
 
-function numArg(flag: string): number | null {
-  const i = args.indexOf(flag);
-  return i >= 0 && args[i + 1] ? Number(args[i + 1]) : null;
-}
 function strArg(flag: string): string | null {
   const i = args.indexOf(flag);
   return i >= 0 && args[i + 1] ? args[i + 1] : null;
@@ -64,8 +58,9 @@ async function existsInR2(key: string): Promise<boolean> {
   try {
     await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isNotFound(e)) return false;
+    throw e; // credentials or network: stop, do not treat the book as missing and upload it again
   }
 }
 
@@ -119,12 +114,15 @@ async function processBook(book: Book): Promise<Result> {
     } else {
       // Resources first, manifest LAST so its presence signals a complete book
       // (the idempotency check keys on manifest.json).
-      const uploads: Array<Promise<void>> = [];
-      for (const [path, body] of files) {
-        uploads.push(putR2(`${KEY_PREFIX}/${slug}/${path}`, body, readerAssetContentType(path)));
-      }
+      // Thunks, so the limit decides when each upload starts (a started promise cannot be limited).
       const fileLimit = pLimit(12);
-      await Promise.all(uploads.map((u) => fileLimit(() => u)));
+      await Promise.all(
+        [...files].map(([path, body]) =>
+          fileLimit(() =>
+            putR2(`${KEY_PREFIX}/${slug}/${path}`, body, readerAssetContentType(path)),
+          ),
+        ),
+      );
       await putR2(`${KEY_PREFIX}/${slug}/position-list.json`, positionBuf, "application/json");
       await putR2(manifestKey, manifestBuf, "application/webpub+json");
     }
@@ -180,8 +178,10 @@ async function main() {
     JSON.stringify({ ok, skipped, failed, objects, errors }, null, 2),
   );
   console.log(`\n[stage2] done: ok=${ok} skipped=${skipped} failed=${failed} objects~=${objects}`);
-  if (errors.length)
+  if (errors.length) {
     console.log(`[stage2] ${errors.length} failures in reports/explode-report.json`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch((e) => {

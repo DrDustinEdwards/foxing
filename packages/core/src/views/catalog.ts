@@ -244,6 +244,7 @@ export async function readerPage(
       title: book.title,
       author: book.author,
       epubUrl: book.epubUrl,
+      language: book.language,
     },
     initialLocator: (userBook?.progress as W.Locator | null | undefined) ?? null,
     shareableClubs,

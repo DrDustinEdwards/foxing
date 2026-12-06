@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
 import { BookOpen, Plus, User, UserPlus, UsersThree } from "phosphor-react-native";
+import { Avatar } from "@/components/ui/avatar";
 import { SectionLabel } from "@/components/ui/section-label";
 
 export function ResultsSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -85,29 +86,17 @@ export function PersonResult({
   onPress: () => void;
 }) {
   const colors = useColors();
-  const initial = (hit.displayName || hit.username || "?")[0]?.toUpperCase() ?? "?";
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       className="flex-row items-center p-2 mb-1 rounded-xl"
     >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          overflow: "hidden",
-          backgroundColor: colors.brandSubtle,
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: 12,
-        }}
-      >
-        <Text style={{ fontFamily: Fonts.display, fontSize: 14, color: colors.brandSubtleText }}>
-          {initial}
-        </Text>
-      </View>
+      <Avatar
+        profile={{ avatarUrl: null, displayName: hit.displayName, username: hit.username }}
+        size={36}
+        style={{ marginRight: 12 }}
+      />
       <View style={{ flex: 1 }}>
         <Text
           style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}

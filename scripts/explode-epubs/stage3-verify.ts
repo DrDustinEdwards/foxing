@@ -8,10 +8,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
+import { isNotFound, KEY_PREFIX, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
 
-const R2_ACCOUNT_ID = "f852925ce701e6c56f6feae83f0eb2d3";
-const R2_BUCKET = "foxing-epubs";
-const KEY_PREFIX = "reader";
 const SAMPLE = 8;
 
 const args = process.argv.slice(2);
@@ -42,8 +40,9 @@ async function head(key: string): Promise<boolean> {
   try {
     await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isNotFound(e)) return false;
+    throw e;
   }
 }
 async function getJson(key: string): Promise<unknown> {
@@ -91,7 +90,10 @@ async function main() {
   }
 
   // Served noindex check (R3).
-  if (BASE) {
+  if (BASE && sample.length === 0) {
+    console.error("[stage3] the work list is empty, so there is no book to check against --base");
+    process.exitCode = 1;
+  } else if (BASE) {
     const url = `${BASE}/reader-assets/${sample[0].slug}/manifest.json`;
     const res = await fetch(url);
     const xrt = res.headers.get("x-robots-tag");
