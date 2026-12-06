@@ -1,8 +1,9 @@
 // Pure interpretation of a verified Stripe event into an intent the route executes; the route is the SINGLE writer of profiles.subscription_tier. No SDK, no DB.
 import type { BillingEventLite } from "./client";
 
+/** Plus lasts through past_due: Stripe is still retrying the card then, and a failed charge alone is not a reason to take it away. It ends at unpaid or canceled, once the retries are spent. */
 export function tierForStatus(status: string): "free" | "plus" {
-  return status === "active" || status === "trialing" ? "plus" : "free";
+  return status === "active" || status === "trialing" || status === "past_due" ? "plus" : "free";
 }
 
 const ENDED = new Set(["canceled", "incomplete_expired"]);
