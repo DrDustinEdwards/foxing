@@ -87,10 +87,11 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
   const [rating, setRating] = useState<RatingFilter>("all");
   const [review, setReview] = useState<ReviewFilter>("all");
   const [sort, setSort] = useState<SortOrder>("newest");
+  // An entry is a re-read when the same book was logged earlier; the first time through is never one.
   const rereadIds = new Set<string>();
   const seen = new Set<string>();
-  for (const e of entries) {
-    if (seen.has(e.bookId)) rereadIds.add(e.bookId);
+  for (const e of [...entries].sort((a, b) => (a.logDate ?? 0) - (b.logDate ?? 0))) {
+    if (seen.has(e.bookId)) rereadIds.add(e.id);
     else seen.add(e.bookId);
   }
   const shown = sortEntries(
@@ -165,7 +166,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                     {g.label ? <h2 className="fx-diary-caps-3">{g.label}</h2> : null}
                     <ul className="cap-stack">
                       {g.items.map((e) => (
-                        <EntryCard key={e.id} entry={e} reread={rereadIds.has(e.bookId)} />
+                        <EntryCard key={e.id} entry={e} reread={rereadIds.has(e.id)} />
                       ))}
                     </ul>
                   </section>

@@ -142,7 +142,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             </div>
           </div>
           {isOwner ? (
-            <ButtonLink to="/me">Edit profile</ButtonLink>
+            <ButtonLink to="/settings">Edit profile</ButtonLink>
           ) : (
             <div className="items-end fx-u-profile-stack-2">
               <FollowButton userId={profile.id} following={isFollowing} signedIn={signedIn} />

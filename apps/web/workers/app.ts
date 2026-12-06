@@ -19,7 +19,7 @@ import {
   siteWorker,
   type FetchHandler,
 } from "@dustinedwards/site-runtime/worker";
-import { createDb, socialRepo } from "@foxing/core";
+import { createDb, socialRepo, syncRepo } from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
@@ -112,6 +112,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
+  "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "push-sweep": runPushSweep,
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,

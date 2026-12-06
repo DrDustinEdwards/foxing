@@ -56,7 +56,8 @@ export default defineConfig({
       name: "authed-plus",
       testDir: "./e2e/authed-plus",
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/plus.json" },
-      dependencies: ["setup-plus"],
+      // social-feed.spec.ts opens a second context from the plain account's session, which only `setup` writes.
+      dependencies: ["setup-plus", "setup"],
     },
     // The three-account social-reading gate opens its own contexts (A=plus, B, C) from
     // the saved sessions, so the project itself needs both the Plus and the social

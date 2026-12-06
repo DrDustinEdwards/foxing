@@ -37,3 +37,6 @@ jobs:
         run: npm run lint -- apps/mobile
       - name: Format check
         run: npm run format:check -- apps/mobile
+      # The root type-check (CLAUDE.md) covers apps/mobile first; ci-cf.yml's type-check steps cover the rest.
+      - name: Type check
+        run: npm exec -w mobile -- tsc --noEmit
