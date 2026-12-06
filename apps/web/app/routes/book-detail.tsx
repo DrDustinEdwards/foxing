@@ -1,7 +1,7 @@
 import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
 import { useMyBook, useShelves } from "@foxing/client";
-import { catalogRepo, views } from "@foxing/core";
+import { catalogRepo, views, type Db } from "@foxing/core";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { BookShelvesPicker } from "~/components/book-shelves-picker";
@@ -12,6 +12,7 @@ import { Breadcrumbs, Button, Chip, Container, TagPill } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { coverAttributes } from "~/lib/images";
 import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
+import { memoRender } from "~/lib/render-memo.server";
 import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { excerpt, htmlToText } from "@drdustinedwards/site-helpers/text";
@@ -22,10 +23,12 @@ import type { Route } from "./+types/book-detail";
 import { signInHref } from "~/lib/sign-in-path";
 
 /** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
-async function textHtml(body: string | null): Promise<string | null> {
+async function textHtml(db: Db, field: string, body: string | null): Promise<string | null> {
   if (!body) return null;
-  const { html } = await render({ file: "book-text", body, resolveImage: async () => null });
-  return html;
+  return memoRender(db, `book-text/${field}`, body, async () => {
+    const { html } = await render({ file: "book-text", body, resolveImage: async () => null });
+    return html;
+  });
 }
 
 function coverLink(src: string | null): string {
@@ -64,10 +67,10 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 
   // The catalog's own description first, the generated one only where it was filler or empty.
   const [descriptionHtml, authorBio, readingOrder, similarBooks] = await Promise.all([
-    textHtml(book.description ?? page.ai.description),
-    textHtml(page.ai.authorBio),
-    textHtml(page.ai.readingOrder),
-    textHtml(page.ai.similarBooks),
+    textHtml(db, "description", book.description ?? page.ai.description),
+    textHtml(db, "author-bio", page.ai.authorBio),
+    textHtml(db, "reading-order", page.ai.readingOrder),
+    textHtml(db, "similar-books", page.ai.similarBooks),
   ]);
 
   const link = coverLink(book.coverUrl);

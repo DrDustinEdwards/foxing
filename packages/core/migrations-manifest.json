@@ -38,6 +38,7 @@
     "0033_drop_scheduled_updates.sql": "e2e7957797984af958cc718ac3fd4c7f9149e0455b705070aa57156154eb6441",
     "0034_sync_changes.sql": "bf2dbeee59c3bac4f99de3c80f17205a5fa3c8e4cec3ae30ab1fd68aa48a969e",
     "0035_checkout_claim.sql": "757ba830ca93c63ba761a49f8358166e47336aeb73a7f219998f62fe7c1dd2d7",
-    "0036_fact_check_failed_at.sql": "14e61de156ec27a41d41f92ee01ca6a8ed114259f530882be230eaf35d546926"
+    "0036_fact_check_failed_at.sql": "14e61de156ec27a41d41f92ee01ca6a8ed114259f530882be230eaf35d546926",
+    "0037_render_memo.sql": "a1dd1b7a25e13e439217f1a93b589cd093149f29af312a38720742031601331e"
   }
 }

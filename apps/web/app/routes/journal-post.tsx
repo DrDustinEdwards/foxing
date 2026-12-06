@@ -7,6 +7,7 @@ import { Breadcrumbs, Container, TagPill } from "~/components/ui";
 import { pictureProps } from "@dustinedwards/site-runtime/image";
 import { formatDate } from "capsomer/behavior/time";
 import { renderJournalBody } from "~/lib/journal-body.server";
+import { memoRender } from "~/lib/render-memo.server";
 import { journalArticleImages, journalCovers } from "~/lib/journal-images.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
@@ -67,7 +68,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   ]);
 
   return {
-    html: await renderJournalBody(db, post.slug, post.content),
+    // A preview renders the draft as it is; a published post reads its stored render when another data center made one.
+    html: preview
+      ? await renderJournalBody(db, post.slug, post.content)
+      : await memoRender(db, `journal/${post.slug}`, post.content, () =>
+          renderJournalBody(db, post.slug, post.content),
+        ),
     cover,
     articleImages,
     preview: preview !== null,
