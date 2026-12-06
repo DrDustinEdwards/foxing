@@ -75,6 +75,46 @@ describe("companion repository (direct core calls, local D1)", () => {
   });
 });
 
+describe("fact-check selection (local D1)", () => {
+  const selected = async (id: string) =>
+    (await companionRepo.findBooksNeedingFactCheck(db(), 1500, [id])).length === 1;
+
+  it("stops re-selecting a book the check gave up on, until the retry window passes", async () => {
+    const bookId = await seedBook();
+    await companionRepo.upsertCachedAction(db(), bookId, "book_description", "Text.", "m");
+    expect(await selected(bookId)).toBe(true);
+
+    const failedAt = new Date();
+    await companionRepo.markFactCheckFailed(db(), bookId, failedAt);
+    expect(await selected(bookId)).toBe(false);
+
+    const later = new Date(failedAt.getTime() + companionRepo.FACT_CHECK_RETRY_AFTER_MS + 1);
+    expect(await companionRepo.findBooksNeedingFactCheck(db(), 1500, [bookId], later)).toHaveLength(
+      1,
+    );
+  });
+
+  it("selects a regenerated text again, and never a text that was checked", async () => {
+    const bookId = await seedBook();
+    await companionRepo.upsertCachedAction(db(), bookId, "book_description", "Text.", "m");
+    await companionRepo.markFactCheckFailed(db(), bookId);
+    await companionRepo.upsertCachedAction(db(), bookId, "book_description", "New text.", "m");
+    expect(await selected(bookId)).toBe(true);
+
+    await companionRepo.saveFactCheck(db(), {
+      bookId,
+      action: "book_description",
+      verdict: "ok",
+      issues: [],
+      original: null,
+      next: null,
+      costMicros: 1,
+      model: "m",
+    });
+    expect(await selected(bookId)).toBe(false);
+  });
+});
+
 describe("companion route (forged x-test-user session, API-contract layer)", () => {
   beforeEach(async () => {
     const d = db();

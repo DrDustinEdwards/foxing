@@ -69,9 +69,26 @@ function canonicalPathname(pathname: string): string {
   );
 }
 
+/** A post's canonical override is free text from Carrel; it reaches a `<link rel="canonical">` and a Prelum head that uses it unparsed. Only an absolute https URL with no credentials passes; anything else is dropped, so the page names its own address. */
+export function safeCanonicalUrl(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return undefined;
+  return url.href;
+}
+
 /** The full standard head from Prelum's defineHead; Prelum drops a trailing slash, so /x/ names /x as canonical. */
-export function buildMeta({ pathname, ...page }: MetaInput): MetaDescriptor[] {
-  return head({ ...page, path: canonicalPathname(pathname) });
+export function buildMeta({ pathname, canonical, ...page }: MetaInput): MetaDescriptor[] {
+  return head({
+    ...page,
+    canonical: safeCanonicalUrl(canonical),
+    path: canonicalPathname(pathname),
+  });
 }
 
 export function noindexPageMeta(title: string): MetaDescriptor[] {

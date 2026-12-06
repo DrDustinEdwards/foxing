@@ -1,5 +1,5 @@
 import { reserveSettle } from "@dustinedwards/site-runtime/ai-caps";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { COMPANION_QUOTA } from "../config/companion";
 import type { Db } from "../db";
 import { bookAiCache, books, companionMessages, companionThreads, companionUsage } from "../schema";
@@ -103,7 +103,7 @@ export async function upsertCachedAction(
     .values({ bookId, action, content, model, generatedAt: new Date() })
     .onConflictDoUpdate({
       target: [bookAiCache.bookId, bookAiCache.action],
-      set: { content, model, generatedAt: new Date() },
+      set: { content, model, generatedAt: new Date(), checkFailedAt: null },
     });
 }
 
@@ -134,23 +134,46 @@ export async function saveFactCheck(
       original: r.original,
       costMicros: r.costMicros,
       checkedAt: now,
+      checkFailedAt: null,
     })
     .where(and(eq(bookAiCache.bookId, r.bookId), eq(bookAiCache.action, r.action)));
 }
 
-export async function findBooksNeedingFactCheck(db: Db, limit: number, only?: string[]) {
+/** How long a fact-check that gave up on a book's text is left alone before the daily sweep tries it again (a model outage or a reply that was cut off may well be gone by then; a text that keeps failing costs one billed attempt set per window, not per day). */
+export const FACT_CHECK_RETRY_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** Catalog books with a cached text not yet checked, skipping a text the check gave up on inside the retry window. */
+export async function findBooksNeedingFactCheck(
+  db: Db,
+  limit: number,
+  only?: string[],
+  now: Date = new Date(),
+) {
+  const retryCutoff = now.getTime() - FACT_CHECK_RETRY_AFTER_MS;
   return db
     .select()
     .from(books)
     .where(
       and(
         eq(books.sourceType, "catalog"),
-        sql`EXISTS (SELECT 1 FROM book_ai_cache WHERE book_ai_cache.book_id = ${books.id} AND book_ai_cache.checked_at IS NULL)`,
+        sql`EXISTS (SELECT 1 FROM book_ai_cache WHERE book_ai_cache.book_id = ${books.id} AND book_ai_cache.checked_at IS NULL AND (book_ai_cache.check_failed_at IS NULL OR book_ai_cache.check_failed_at < ${retryCutoff}))`,
         only ? inArray(books.id, only) : undefined,
       ),
     )
     .orderBy(asc(books.id))
     .limit(limit);
+}
+
+/** Record that the fact-check gave up on a book: its unchecked texts leave the daily selection until the retry window passes. A text already checked keeps its checked_at. */
+export async function markFactCheckFailed(
+  db: Db,
+  bookId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await db
+    .update(bookAiCache)
+    .set({ checkFailedAt: now })
+    .where(and(eq(bookAiCache.bookId, bookId), isNull(bookAiCache.checkedAt)));
 }
 
 /** Reserve one call against the monthly quota (`cents` worst case plus one request) only while under the cost ceiling and request backstop. Check and reservation are one conditional upsert (statements are atomic), so parallel requests cannot all pass on the same count. Returns the month reserved, for settleUsage, or null when spent. */

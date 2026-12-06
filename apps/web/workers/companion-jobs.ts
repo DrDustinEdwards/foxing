@@ -99,7 +99,20 @@ async function factCheckMessage(
     );
     // Every attempt is billed, so a failing book is given up after three; a reply cut off at max_tokens recurs.
     const cutOff = err instanceof Error && err.message.includes("(truncated)");
-    if (cutOff || message.attempts >= 3) return message.ack();
+    if (cutOff || message.attempts >= 3) {
+      // Without a mark the next daily run would pick the same book again and bill it again; the sweep retries it after FACT_CHECK_RETRY_AFTER_MS.
+      try {
+        await companionRepo.markFactCheckFailed(db, message.body.bookId);
+      } catch (markErr) {
+        logEvent(
+          "companion_fact_check_mark_failed",
+          { book_id: message.body.bookId, error: markErr },
+          { level: "error" },
+        );
+        return message.retry({ delaySeconds: 60 });
+      }
+      return message.ack();
+    }
     message.retry({ delaySeconds: 60 * message.attempts });
   }
 }

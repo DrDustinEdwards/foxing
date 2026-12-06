@@ -37,7 +37,13 @@ export default function AdminClubs({ loaderData }: Route.ComponentProps) {
       <div className="cap-stack" data-gap="6">
         <AdminCard>
           <form method="get" className="cap-cluster" data-gap="3">
-            <input name="q" defaultValue={q} placeholder="Club name" className={adminInputClass} />
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="Club name"
+              aria-label="Club name"
+              className={adminInputClass}
+            />
             <AdminButton variant="primary" type="submit">
               Search
             </AdminButton>
