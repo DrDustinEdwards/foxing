@@ -199,11 +199,9 @@ export function DiscussionsTab({
 
 export function ReadingTab({
   page,
-  signedIn,
   onOpenBook,
 }: {
   page: W.ClubPage;
-  signedIn: boolean;
   onOpenBook: (slug: string) => void;
 }) {
   const colors = useColors();
@@ -383,7 +381,7 @@ export function ReadingTab({
         )}
       </View>
 
-      <MeetingsPollsSection page={page} signedIn={signedIn} />
+      <MeetingsPollsSection page={page} />
     </View>
   );
 }

@@ -8,10 +8,9 @@ interface Props {
   listId: string;
   liked: boolean;
   count: number;
-  canLike: boolean;
 }
 
-export function ListLikeButton({ listId, liked, count, canLike }: Props) {
+export function ListLikeButton({ listId, liked, count }: Props) {
   const colors = useColors();
   const reaction = useReaction();
   const color = liked ? colors.brandUi : colors.textTertiary;
@@ -19,7 +18,6 @@ export function ListLikeButton({ listId, liked, count, canLike }: Props) {
     <Pressable
       onPress={() => reaction.fire({ targetType: "reading_list", targetId: listId, on: !liked })}
       hitSlop={10}
-      disabled={!canLike}
       accessibilityRole="button"
       accessibilityState={{ selected: liked }}
       accessibilityLabel={liked ? "Unlike this list" : "Like this list"}

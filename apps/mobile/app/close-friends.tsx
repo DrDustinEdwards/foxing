@@ -1,6 +1,6 @@
+import { Screen } from "@/components/ui/screen";
 import { useCloseFriend, usePeople } from "@foxing/client";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { X as XIcon, Plus } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -38,7 +38,7 @@ export default function CloseFriendsScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <BackHeader title="Close Friends" />
       {people.isPending ? (
         <View className="flex-1 items-center justify-center">
@@ -81,7 +81,7 @@ export default function CloseFriendsScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 

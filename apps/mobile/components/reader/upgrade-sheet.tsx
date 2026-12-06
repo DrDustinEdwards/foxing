@@ -1,5 +1,4 @@
-import { PLUS_URL } from "@/lib/links";
-import { View, Text, Pressable, Linking } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { Lock } from "phosphor-react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
@@ -59,26 +58,6 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
           Foxing Plus unlocks the AI reading companion: ask questions, analyze passages, translate,
           build character maps, and use the chapter tools.
         </Text>
-        <Pressable
-          onPress={() => {
-            Linking.openURL(PLUS_URL).catch(() => {});
-            onClose();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Unlock with Plus"
-          style={{
-            width: "100%",
-            backgroundColor: colors.brandUi,
-            borderRadius: 14,
-            paddingVertical: 14,
-            alignItems: "center",
-            marginBottom: 10,
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textOnBrand }}>
-            Unlock with Plus
-          </Text>
-        </Pressable>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"

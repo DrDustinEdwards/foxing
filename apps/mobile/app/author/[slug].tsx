@@ -4,7 +4,6 @@ import { View, Text, Pressable, ScrollView, Image, ActivityIndicator } from "rea
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BookOpen, CheckCircle, Bookmark, Clock } from "phosphor-react-native";
 import { ErrorScreen } from "@/components/ui/error-state";
-import { authClient } from "@/lib/api";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -16,11 +15,8 @@ export default function AuthorScreen() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const author = useAuthor(slug ?? "");
-  const session = authClient.useSession();
   const library = useLibrary();
-  const statuses = new Map(
-    session.data ? (library.data ?? []).map((e) => [e.bookId, e.status]) : [],
-  );
+  const statuses = new Map((library.data ?? []).map((e) => [e.bookId, e.status]));
   const page = author.data;
 
   if (author.isPending) {

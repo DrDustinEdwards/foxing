@@ -1,4 +1,4 @@
-import { PLUS_URL } from "@/lib/links";
+import { Screen } from "@/components/ui/screen";
 import { useCompanion } from "@foxing/client";
 import { useEffect, useState } from "react";
 import {
@@ -9,9 +9,7 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Linking,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -68,7 +66,7 @@ export function CompanionChat({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen>
         <View className="flex-row items-center justify-between px-4 py-3 border-b border-border-subtle-light dark:border-border-subtle-dark">
           <View style={{ flex: 1 }}>
             <View className="flex-row items-center" style={{ gap: 8 }}>
@@ -135,18 +133,16 @@ export function CompanionChat({
             <ActivityIndicator color={colors.brandUi} className="mt-2" />
           ) : null}
           {companion.planRequired ? (
-            <Pressable onPress={() => void Linking.openURL(PLUS_URL)} accessibilityRole="link">
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 14,
-                  color: colors.brandText,
-                  marginTop: 8,
-                }}
-              >
-                The companion is a Foxing Plus feature. See Foxing Plus
-              </Text>
-            </Pressable>
+            <Text
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 14,
+                color: colors.textSecondary,
+                marginTop: 8,
+              }}
+            >
+              The companion is a Foxing Plus feature.
+            </Text>
           ) : companion.error ? (
             <Text
               accessibilityRole="alert"
@@ -197,7 +193,7 @@ export function CompanionChat({
             </Pressable>
           </View>
         </KeyboardStickyView>
-      </SafeAreaView>
+      </Screen>
     </Modal>
   );
 }

@@ -15,7 +15,6 @@ import { MagnifyingGlass, X as XIcon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
-import { authClient } from "@/lib/api";
 import {
   AuthorResult,
   BookResult,
@@ -45,7 +44,6 @@ const DEBOUNCE_MS = 250;
 export default function SearchScreen() {
   const colors = useColors();
   const router = useRouter();
-  const session = authClient.useSession();
   const setBookStatus = useSetBookStatus();
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
@@ -246,11 +244,7 @@ export default function SearchScreen() {
                   void commitRecent(b.title);
                   router.push(`/book/${b.slug}` as never);
                 }}
-                onAdd={() =>
-                  session.data
-                    ? setBookStatus.fire({ bookId: b.id, status: "want", book: b })
-                    : router.push("/(auth)/login" as never)
-                }
+                onAdd={() => setBookStatus.fire({ bookId: b.id, status: "want", book: b })}
               />
             ))}
           </ResultsSection>

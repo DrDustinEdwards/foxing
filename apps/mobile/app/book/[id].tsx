@@ -1,8 +1,8 @@
+import { Screen } from "@/components/ui/screen";
 import { useBookAnnotations, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ShareNetwork,
@@ -15,7 +15,7 @@ import {
 } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { authClient, queueWrite } from "@/lib/api";
+import { queueWrite } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { FinishReviewSheet } from "@/components/book/finish-review-sheet";
 import { PrimaryCta } from "@/components/book/primary-cta";
@@ -39,12 +39,10 @@ export default function BookDetail() {
   const colors = useColors();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const session = authClient.useSession();
-  const signedIn = !!session.data;
   const pageQuery = useBookPage(id ?? "");
   const page = pageQuery.data;
   const book = page?.book ?? null;
-  const myBook = useMyBook(book?.id ?? "", undefined, signedIn && !!book);
+  const myBook = useMyBook(book?.id ?? "", undefined, !!book);
   const userBook = myBook.data ?? null;
   const annotations = useBookAnnotations(book?.id ?? "");
   const setBookStatus = useSetBookStatus();
@@ -63,10 +61,6 @@ export default function BookDetail() {
   function setStatus(status: W.ShelfStatus) {
     setStatusMenuOpen(false);
     if (!book) return;
-    if (!signedIn) {
-      router.push("/(auth)/login" as never);
-      return;
-    }
     const wasFinished = userBook?.status === "finished";
     setBookStatus.fire({ bookId: book.id, status, book });
     if (status !== "finished" || wasFinished) return;
@@ -112,14 +106,14 @@ export default function BookDetail() {
 
   if (pageQuery.isPending) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen className="items-center justify-center">
         <ActivityIndicator color={colors.brandUi} />
-      </SafeAreaView>
+      </Screen>
     );
   }
   if (!book || !page) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center px-8 bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen className="items-center justify-center px-8">
         <Text
           style={{
             fontFamily: Fonts.ui,
@@ -135,7 +129,7 @@ export default function BookDetail() {
         <Pressable accessibilityRole="button" onPress={() => router.back()} className="mt-3">
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText }}>Back</Text>
         </Pressable>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
@@ -278,9 +272,7 @@ export default function BookDetail() {
           ).map((t) => (
             <Pressable
               key={t.action}
-              onPress={() =>
-                signedIn ? setCompanion(t.action) : router.push("/(auth)/login" as never)
-              }
+              onPress={() => setCompanion(t.action)}
               accessibilityRole="button"
               className="flex-1 flex-row items-center justify-center px-4 py-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
               style={{ gap: 8 }}

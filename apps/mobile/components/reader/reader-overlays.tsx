@@ -1,6 +1,6 @@
+import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { useEffect, useRef, useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Pressable, Modal as RNModal, TextInput as RNTextInput, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 
@@ -17,7 +17,8 @@ export function ReaderToast({ message, onHide }: { message: string | null; onHid
   }, [message]);
   if (!message) return null;
   return (
-    <SafeAreaView
+    <Screen
+      bare
       edges={["bottom"]}
       pointerEvents="none"
       className="absolute bottom-0 left-0 right-0"
@@ -37,7 +38,7 @@ export function ReaderToast({ message, onHide }: { message: string | null; onHid
           {message}
         </Text>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 

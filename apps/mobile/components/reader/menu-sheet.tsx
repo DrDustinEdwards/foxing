@@ -1,6 +1,6 @@
+import { Screen } from "@/components/ui/screen";
 import { useEffect, useState } from "react";
 import { View, Text, Modal, Pressable, Share } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
   BookOpen,
   Lightbulb,
@@ -166,7 +166,7 @@ export function MenuSheet({
           accessibilityLabel="Reader menu"
           className="rounded-t-3xl pt-2 bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
         >
-          <SafeAreaView edges={["bottom"]}>
+          <Screen bare edges={["bottom"]}>
             <View
               style={{
                 alignSelf: "center",
@@ -226,7 +226,7 @@ export function MenuSheet({
                 <Row items={secondaryWithClubs} onSelect={handleSelect} />
               </View>
             )}
-          </SafeAreaView>
+          </Screen>
         </Pressable>
       </Pressable>
     </Modal>

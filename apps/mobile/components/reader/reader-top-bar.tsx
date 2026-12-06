@@ -1,5 +1,5 @@
+import { Screen } from "@/components/ui/screen";
 import { View, Text, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { CaretLeft, TextAa, BookmarkSimple } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -29,11 +29,7 @@ export function ReaderTopBar({
 }: ReaderTopBarProps) {
   const colors = useColors();
   return (
-    <SafeAreaView
-      edges={["top"]}
-      pointerEvents="box-none"
-      className="absolute top-0 left-0 right-0"
-    >
+    <Screen bare edges={["top"]} pointerEvents="box-none" className="absolute top-0 left-0 right-0">
       <View
         style={{
           backgroundColor: chromeBg,
@@ -111,6 +107,6 @@ export function ReaderTopBar({
           </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }

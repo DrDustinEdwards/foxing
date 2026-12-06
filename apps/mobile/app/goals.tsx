@@ -1,3 +1,4 @@
+import { Screen } from "@/components/ui/screen";
 import {
   currentGoalPeriod,
   goalIsCurrent,
@@ -12,7 +13,6 @@ import {
 import type * as W from "@foxing/types";
 import { useMemo, useState } from "react";
 import { Alert, Text, ScrollView, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { BackHeader } from "@/components/ui/back-header";
@@ -103,14 +103,14 @@ export default function GoalsScreen() {
 
   if (goals.isPending) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-bg-base-light dark:bg-bg-base-dark">
+      <Screen className="items-center justify-center">
         <ActivityIndicator color={colors.brandUi} />
-      </SafeAreaView>
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <BackHeader title="Reading Goals" />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }}>
@@ -167,6 +167,6 @@ export default function GoalsScreen() {
 
         <WeeklySummaryCard last7={last7} max7={max7} colors={colors} />
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

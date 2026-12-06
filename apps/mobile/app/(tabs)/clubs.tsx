@@ -1,3 +1,4 @@
+import { Screen } from "@/components/ui/screen";
 import { useClubsIndex } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
@@ -10,7 +11,6 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { UsersThree, Plus, BookOpen } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -38,7 +38,7 @@ export default function ClubsScreen() {
   const rows = (tab === "mine" ? index.data?.mine : index.data?.discover) ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
         <Text
           style={{
@@ -106,7 +106,7 @@ export default function ClubsScreen() {
           router.push(`/clubs/${clubId}` as never);
         }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }
 

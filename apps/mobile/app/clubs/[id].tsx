@@ -6,7 +6,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ChatCircle, BookOpen, UsersThree, Info, ShareNetwork } from "phosphor-react-native";
 import { IconTabButton } from "@/components/ui/underline-tabs";
 import { useColors } from "@/constants/colors";
-import { authClient } from "@/lib/api";
 import { DiscussionStarterSheet } from "@/components/clubs/discussion-starter-sheet";
 import { ClubJoinCta } from "@/components/clubs/club-join-cta";
 import {
@@ -26,8 +25,6 @@ export default function ClubDetailScreen() {
   const colors = useColors();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const session = authClient.useSession();
-  const signedIn = !!session.data;
   const clubPage = useClubPage(id ?? "");
   const page = clubPage.data;
   const join = useJoinClub();
@@ -107,9 +104,7 @@ export default function ClubDetailScreen() {
         <ClubJoinCta
           page={page}
           busy={join.pending || leave.pending}
-          onJoin={() =>
-            signedIn ? join.fire({ clubId: club.id }) : router.push("/(auth)/login" as never)
-          }
+          onJoin={() => join.fire({ clubId: club.id })}
           onLeave={() => leave.fire({ clubId: club.id })}
         />
       </BackHeader>
@@ -157,11 +152,7 @@ export default function ClubDetailScreen() {
             }}
           />
         ) : tab === "reading" ? (
-          <ReadingTab
-            page={page}
-            signedIn={signedIn}
-            onOpenBook={(slug) => router.push(`/book/${slug}` as never)}
-          />
+          <ReadingTab page={page} onOpenBook={(slug) => router.push(`/book/${slug}` as never)} />
         ) : tab === "members" ? (
           <MembersTab
             members={page.members.filter((m) => m.status === "active")}

@@ -1,7 +1,7 @@
+import { Screen } from "@/components/ui/screen";
 import { useSuggest } from "@foxing/client";
 import { useState } from "react";
 import { View, Text, ScrollView, TextInput } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { MagnifyingGlass } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -16,7 +16,7 @@ export default function DiscoverReadersScreen() {
   const people = useSuggest(query).people;
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <BackHeader title="Find readers" />
       <View
         className="flex-row items-center mx-4 mb-3 px-3 py-2 rounded-full border"
@@ -79,6 +79,6 @@ export default function DiscoverReadersScreen() {
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   );
 }

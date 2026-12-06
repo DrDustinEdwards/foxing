@@ -1,5 +1,5 @@
+import { Screen } from "@/components/ui/screen";
 import { View, Text, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { CaretUp, Sparkle } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -37,7 +37,8 @@ export function ReaderBottomBar({
 }) {
   const colors = useColors();
   return (
-    <SafeAreaView
+    <Screen
+      bare
       edges={["bottom"]}
       pointerEvents="box-none"
       className="absolute bottom-0 left-0 right-0"
@@ -225,6 +226,6 @@ export function ReaderBottomBar({
           </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }

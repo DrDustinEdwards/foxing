@@ -1,3 +1,4 @@
+import { Screen } from "@/components/ui/screen";
 import {
   useCreateShelf,
   useDeleteShelf,
@@ -9,7 +10,6 @@ import {
 import type * as W from "@foxing/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
   Plus,
@@ -174,7 +174,7 @@ export default function Library() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
+    <Screen>
       <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
         <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
           {editMode
@@ -348,7 +348,8 @@ export default function Library() {
           surfaced on the Finished shelf since rating a not-yet-finished book
           is the rare case. */}
       {editMode ? (
-        <SafeAreaView
+        <Screen
+          bare
           edges={["bottom"]}
           className="absolute bottom-0 left-0 right-0 bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
         >
@@ -368,7 +369,7 @@ export default function Library() {
             />
             <BulkActionButton Icon={Check} label="Done" onPress={exitBulkEdit} />
           </View>
-        </SafeAreaView>
+        </Screen>
       ) : null}
 
       <BulkShelfPicker
@@ -389,6 +390,6 @@ export default function Library() {
           router.push(`/book/${slug}` as never);
         }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }

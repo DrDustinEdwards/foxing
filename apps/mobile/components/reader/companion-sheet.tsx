@@ -1,8 +1,7 @@
-import { PLUS_URL } from "@/lib/links";
 import { type CompanionRequest, useCompanion } from "@foxing/client";
 import { X as XIcon } from "phosphor-react-native";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
-import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -78,15 +77,6 @@ export function CompanionSheet({
           >
             This is a Foxing Plus feature.
           </Text>
-          <Pressable
-            onPress={() => void Linking.openURL(PLUS_URL)}
-            accessibilityRole="link"
-            style={{ marginTop: 10 }}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandText }}>
-              See Foxing Plus
-            </Text>
-          </Pressable>
         </View>
       ) : companion.error ? (
         <Text
