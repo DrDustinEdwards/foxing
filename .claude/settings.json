@@ -44,23 +44,46 @@
   },
   "permissions": {
     "allow": [
-      "Bash(npm run *)",
       "Bash(npm test*)",
-      "Bash(npx tsc *)",
+      "Bash(npm run lint*)",
+      "Bash(npm run format*)",
+      "Bash(npm run type-check*)",
+      "Bash(npm run check:*)",
+      "Bash(npm run test -w *)",
+      "Bash(npm run seed*)",
+      "Bash(npm exec -w mobile -- tsc --noEmit*)",
+      "Bash(npx tsc --noEmit*)",
+      "Bash(npx oxfmt*)",
+      "Bash(npx oxlint*)",
+      "Bash(npx devkit-no-bloat*)",
+      "Bash(npx vitest run*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git show *)",
       "Bash(git log *)",
-      "Bash(git branch*)"
+      "Bash(git branch --list*)",
+      "Bash(git branch --show-current)"
     ],
     "ask": [
       "Bash(npm run deploy*)",
       "Bash(npx wrangler deploy*)",
       "Bash(npx wrangler secret*)",
       "Bash(npx wrangler d1 migrations apply*)",
-      "Bash(npx wrangler d1 execute *DELETE*)",
-      "Bash(npx wrangler d1 execute *DROP*)"
+      "Bash(npx wrangler d1 execute *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
     ],
-    "deny": ["Bash(rm -rf *)", "Read(**/.env*)", "Read(**/.dev.vars)"]
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(npm run build -w mobile*)",
+      "Bash(npm run update -w mobile*)",
+      "Bash(npx eas*)",
+      "Bash(npx wrangler d1 execute *--remote*)",
+      "Read(**/.env*)",
+      "Read(**/.dev.vars)",
+      "Read(**/e2e/.auth/**)"
+    ]
   }
 }
