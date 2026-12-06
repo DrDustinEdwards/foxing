@@ -57,7 +57,24 @@
         }
       ],
       "./plugins/with-desugaring",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Foxing uses the camera to scan a book's barcode and add it to your shelf.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Foxing saves the quote cards you make to your photos.",
+          "granularPermissions": ["photo"]
+        }
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
