@@ -12,12 +12,7 @@
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "../db";
-import {
-  changeLogRange,
-  changesAfter,
-  syncAdapters,
-  type Existing,
-} from "../repositories/sync";
+import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp, type SyncResource } from "../validators/sync";
 import { domainErrors } from "./errors";
 import { recordReadingSession } from "./library";

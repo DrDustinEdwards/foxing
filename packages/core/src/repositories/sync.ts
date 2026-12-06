@@ -352,9 +352,14 @@ export const syncAdapters = {
 /** The pull log's newest and oldest seq, or null when it is empty. */
 export async function changeLogRange(db: Db): Promise<{ min: number; max: number } | null> {
   const [row] = await db
-    .select({ min: sql<number | null>`min(${syncChanges.seq})`, max: sql<number | null>`max(${syncChanges.seq})` })
+    .select({
+      min: sql<number | null>`min(${syncChanges.seq})`,
+      max: sql<number | null>`max(${syncChanges.seq})`,
+    })
     .from(syncChanges);
-  return row?.min == null || row.max == null ? null : { min: Number(row.min), max: Number(row.max) };
+  return row?.min == null || row.max == null
+    ? null
+    : { min: Number(row.min), max: Number(row.max) };
 }
 
 /** The user's log entries after a seq, oldest first. */
