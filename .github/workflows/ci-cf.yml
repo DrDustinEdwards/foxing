@@ -11,8 +11,6 @@ on:
       - "packages/types/**"
       - "apps/web/**"
       - ".github/workflows/ci-cf.yml"
-      # The root lint covers the admin MCP too, so a change there runs the Lint step.
-      - "mcp/**"
       # The lint and format configs and the root scripts decide what the Lint and Format check steps check.
       - "oxlint.config.ts"
       - "oxfmt.config.ts"

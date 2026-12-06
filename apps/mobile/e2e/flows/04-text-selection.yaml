@@ -5,7 +5,7 @@
 # but carry accessibility labels (Look up, Highlight, Translate, Ask, Analyze,
 # Comment), so Maestro can match them by text.
 #
-# Selection happens inside the foliate WebView, which Maestro cannot drive
+# Selection happens in the native Readium view, which Maestro cannot drive
 # precisely, so the taps use fixed coordinates in the body text band. If a tap
 # lands on whitespace the menu will not appear; adjust the percentages for your
 # test book. This is the flakiest flow by nature.

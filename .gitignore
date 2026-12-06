@@ -24,6 +24,7 @@ Thumbs.db
 
 .vercel
 .env*
+!.env.example
 
 # Cloudflare / wrangler (cf rebuild). Real wrangler.jsonc is gitignored; the
 # committed wrangler.jsonc.example carries placeholder IDs.

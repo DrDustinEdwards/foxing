@@ -268,7 +268,7 @@ export default function Reader() {
           setCurrentChapter({ title: c.title, index: 0 });
         }}
         onWordTapped={(word, surroundingText, cfi, rect: ReaderRect) => {
-          // PDF mode: foliate's word boundaries are unreliable, so suppress
+          // PDF mode: word boundaries in a PDF are unreliable, so suppress
           // the tap pill entirely and just toggle chrome.
           if (isPdf) {
             toggleChrome();

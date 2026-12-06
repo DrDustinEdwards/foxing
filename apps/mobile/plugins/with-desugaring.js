@@ -1,6 +1,6 @@
 const { withAppBuildGradle } = require("expo/config-plugins");
 
-// expo-build-properties@56 dropped enableCoreLibraryDesugaring, but Readium's kotlin-toolkit AARs still need it under SDK 56; this adds the desugar compileOption and dependency on prebuild.
+// expo-build-properties dropped enableCoreLibraryDesugaring (SDK 56 and later), but Readium's kotlin-toolkit AARs still need it; this adds the desugar compileOption and dependency on prebuild.
 const DESUGAR_LIB_VERSION = "2.1.5";
 
 function injectCompileOptions(contents) {

@@ -6,7 +6,7 @@ baseline. They assert that UI appears, not that AI content returns (the AI
 sheets are Plus gated and may show a loading or upgrade state; that still
 proves the sheet mounted).
 
-These tests are not run in CI yet and need a booted emulator or simulator.
+These tests are not run in CI and need a booted emulator or simulator.
 
 ## What is covered
 
@@ -75,7 +75,7 @@ first time you run on a device:
 - `04-text-selection` taps fixed coordinates in the body text band
   (`30%, 45%` and `30%, 55%`). If a tap lands on whitespace the pill will not
   appear; adjust the point for your test book. This is the flakiest flow because
-  selection happens inside the foliate WebView.
+  selection happens in the native Readium view, which Maestro cannot drive precisely.
 - `03-tool-sheets` asserts the generic `Close` label for the Search,
   ChapterFeature, and Characters sheets. Only one sheet is open at a time, so
   the match is unambiguous, but if a sheet's close copy changes, update it here.
