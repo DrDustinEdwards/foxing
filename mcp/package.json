@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.0",
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.4",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.193.0",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v0.70.5",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v0.194.0",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.34.0",
     "zod": "4.6.7"
