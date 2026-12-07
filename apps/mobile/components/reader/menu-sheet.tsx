@@ -1,6 +1,6 @@
-import { Screen } from "@/components/ui/screen";
+import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useEffect, useState } from "react";
-import { View, Text, Modal, Pressable, Share } from "react-native";
+import { View, Text, Pressable, Share } from "react-native";
 import {
   BookOpen,
   Lightbulb,
@@ -152,84 +152,74 @@ export function MenuSheet({
     : SECONDARY;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <Pressable
-        accessibilityRole="button"
-        className="flex-1 justify-end"
-        onPress={handleClose}
-        accessibilityLabel="Close menu"
-      >
-        <Pressable
-          accessibilityRole="button"
-          onPress={(e) => e.stopPropagation()}
-          accessibilityViewIsModal
-          accessibilityLabel="Reader menu"
-          className="rounded-t-3xl pt-2 bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
-        >
-          <Screen bare edges={["bottom"]}>
-            <View
+    <SheetScaffold
+      visible={visible}
+      onClose={handleClose}
+      variant="bottom"
+      scroll={false}
+      header={
+        <View
+          style={{
+            alignSelf: "center",
+            width: 36,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: colors.borderSubtle,
+            marginTop: 6,
+            marginBottom: 10,
+          }}
+        />
+      }
+    >
+      {showCompanion ? (
+        <View>
+          <View style={{ paddingHorizontal: 12 }}>
+            <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
+              This book
+            </SectionLabel>
+            {/* Prominent standalone Ask/Chat entry: opens the companion
+               in general mode (book + chapter context, no seed). */}
+            <Pressable
+              onPress={() => handleSelect("ask-chat", "Ask")}
+              accessibilityRole="button"
+              accessibilityLabel={locked ? "Ask a question, Plus feature" : "Ask a question"}
               style={{
-                alignSelf: "center",
-                width: 36,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: colors.borderSubtle,
-                marginTop: 6,
-                marginBottom: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: colors.brandUi,
+                borderRadius: 14,
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                marginBottom: 12,
               }}
-            />
-            {showCompanion ? (
-              <View style={{ paddingBottom: 4 }}>
-                <View style={{ paddingHorizontal: 12 }}>
-                  <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
-                    This book
-                  </SectionLabel>
-                  {/* Prominent standalone Ask/Chat entry: opens the companion
-                      in general mode (book + chapter context, no seed). */}
-                  <Pressable
-                    onPress={() => handleSelect("ask-chat", "Ask")}
-                    accessibilityRole="button"
-                    accessibilityLabel={locked ? "Ask a question, Plus feature" : "Ask a question"}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      backgroundColor: colors.brandUi,
-                      borderRadius: 14,
-                      paddingVertical: 12,
-                      paddingHorizontal: 14,
-                      marginBottom: 12,
-                    }}
-                  >
-                    <ChatCircle color={colors.textOnBrand} size={20} weight="fill" />
-                    <View style={{ marginLeft: 10, flex: 1 }}>
-                      <Text
-                        style={{
-                          fontFamily: Fonts.uiMedium,
-                          fontSize: 14,
-                          color: colors.textOnBrand,
-                        }}
-                      >
-                        Ask a question
-                      </Text>
-                    </View>
-                    {locked ? <Lock color={colors.textOnBrand} size={16} weight="fill" /> : null}
-                  </Pressable>
-                  <Row items={BOOK_TOOLS} onSelect={handleSelect} locked={locked} />
-                  <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
-                    This chapter
-                  </SectionLabel>
-                  <Row items={CHAPTER_TOOLS} onSelect={handleSelect} locked={locked} />
-                </View>
+            >
+              <ChatCircle color={colors.textOnBrand} size={20} weight="fill" />
+              <View style={{ marginLeft: 10, flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: Fonts.uiMedium,
+                    fontSize: 14,
+                    color: colors.textOnBrand,
+                  }}
+                >
+                  Ask a question
+                </Text>
               </View>
-            ) : (
-              <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-                <Row items={secondaryWithClubs} onSelect={handleSelect} />
-              </View>
-            )}
-          </Screen>
-        </Pressable>
-      </Pressable>
-    </Modal>
+              {locked ? <Lock color={colors.textOnBrand} size={16} weight="fill" /> : null}
+            </Pressable>
+            <Row items={BOOK_TOOLS} onSelect={handleSelect} locked={locked} />
+            <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
+              This chapter
+            </SectionLabel>
+            <Row items={CHAPTER_TOOLS} onSelect={handleSelect} locked={locked} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ paddingHorizontal: 12 }}>
+          <Row items={secondaryWithClubs} onSelect={handleSelect} />
+        </View>
+      )}
+    </SheetScaffold>
   );
 }
 
