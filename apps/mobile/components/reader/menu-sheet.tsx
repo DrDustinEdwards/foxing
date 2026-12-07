@@ -157,6 +157,9 @@ export function MenuSheet({
       onClose={handleClose}
       variant="bottom"
       scroll={false}
+      accessibilityLabel="Reader menu"
+      closeLabel="Close menu"
+      bottomGap={showCompanion ? 4 : 12}
       header={
         <View
           style={{
@@ -165,7 +168,7 @@ export function MenuSheet({
             height: 4,
             borderRadius: 2,
             backgroundColor: colors.borderSubtle,
-            marginTop: 6,
+            marginTop: 2,
             marginBottom: 10,
           }}
         />

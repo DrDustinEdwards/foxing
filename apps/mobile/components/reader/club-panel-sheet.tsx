@@ -1,15 +1,13 @@
-import { Screen } from "@/components/ui/screen";
+import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useBookAnnotations, useClubLive, useClubPage } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import {
   View,
   Text,
   Pressable,
   ScrollView,
   ActivityIndicator,
-  Animated,
-  Easing,
   useWindowDimensions,
 } from "react-native";
 import { X as XIcon, ChatCircleDots } from "phosphor-react-native";
@@ -52,48 +50,15 @@ export function ClubPanelSheet({
   const members = (page.data?.members ?? []).filter((m) => m.status === "active");
   const loading = tab === "discussion" ? layers.isPending : page.isPending;
 
-  const slide = useMemo(() => new Animated.Value(panelHeight), [panelHeight]);
-  useEffect(() => {
-    if (!visible) return;
-    slide.setValue(panelHeight);
-    Animated.timing(slide, {
-      toValue: 0,
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [visible, panelHeight, slide]);
-
-  if (!visible) return null;
-
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: panelHeight,
-        transform: [{ translateY: slide }],
-      }}
-    >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.bgElevated,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          borderTopWidth: 1,
-          borderTopColor: colors.borderSubtle,
-          shadowColor: colors.shadowMd,
-          shadowOpacity: 1,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: -4 },
-          elevation: 12,
-        }}
-      >
-        <Screen bare edges={["bottom"]} style={{ flex: 1 }}>
+    <SheetScaffold
+      visible={visible}
+      onClose={onClose}
+      variant="panel"
+      height={panelHeight}
+      scroll={false}
+      header={
+        <>
           <View
             style={{
               alignSelf: "center",
@@ -165,25 +130,25 @@ export function ClubPanelSheet({
               onPress={() => setTab("members")}
             />
           </View>
-
-          {loading ? (
-            <View
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ActivityIndicator color={colors.brandUi} />
-            </View>
-          ) : tab === "discussion" ? (
-            <DiscussionList comments={comments} onOpenComment={onOpenComment} />
-          ) : (
-            <MembersList members={members} online={new Set(live.presence)} />
-          )}
-        </Screen>
-      </View>
-    </Animated.View>
+        </>
+      }
+    >
+      {loading ? (
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ActivityIndicator color={colors.brandUi} />
+        </View>
+      ) : tab === "discussion" ? (
+        <DiscussionList comments={comments} onOpenComment={onOpenComment} />
+      ) : (
+        <MembersList members={members} online={new Set(live.presence)} />
+      )}
+    </SheetScaffold>
   );
 }
 
