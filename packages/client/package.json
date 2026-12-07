@@ -16,8 +16,8 @@
     "capsomer": "github:DrDustinEdwards/capsomer#v0.167.0"
   },
   "devDependencies": {
-    "@tanstack/react-query": "5.108.2",
-    "@types/react": "19.3.0",
+    "@tanstack/react-query": "5.108.4",
+    "@types/react": "19.3.3",
     "typescript": "7.0.2"
   },
   "peerDependencies": {
