@@ -66,9 +66,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
     signedIn ||
     matches.some((m) => (m.handle as { hydrate?: boolean } | undefined)?.hydrate === true);
   // A page drawn for one reader (`handle = { privatePage: true }`, beside each PRIVATE_PAGE_HEADERS) carries no Web
-  // Analytics beacon and no Search for Agents lines.
-  const privatePage = matches.some(
-    (m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true,
+  // Analytics beacon and no Search for Agents lines. That is decided once, by the document the server sent: a client
+  // navigation from a private page to a public one must not make React create the beacon `<script src>`, which the
+  // page's Trusted Types policy refuses (a string assigned to a script URL), and the beacon follows client navigations
+  // itself (`spa: 2`).
+  const [privatePage] = useState(() =>
+    matches.some((m) => (m.handle as { privatePage?: boolean } | undefined)?.privatePage === true),
   );
   return (
     <html
