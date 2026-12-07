@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v0.166.0"
+    "capsomer": "github:DrDustinEdwards/capsomer#v0.167.0"
   },
   "devDependencies": {
     "@tanstack/react-query": "5.108.2",
