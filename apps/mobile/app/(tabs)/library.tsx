@@ -8,7 +8,7 @@ import {
   useShelves,
 } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -90,12 +90,26 @@ export default function Library() {
     return list;
   }, [books, sort]);
 
+  const exitBulkEdit = useCallback(() => {
+    setEditMode(false);
+    setSelectedBookIds(new Set());
+  }, []);
+
+  // Switching shelf leaves bulk edit, so the selection never carries over to another shelf.
+  const selectShelf = useCallback(
+    (shelf: ShelfKey) => {
+      setActiveShelf(shelf);
+      exitBulkEdit();
+    },
+    [exitBulkEdit],
+  );
+
   const onCreateShelf = useCallback(
     async (name: string) => {
       const shelf = (await createShelf.run({ name }))?.shelf;
-      if (shelf) setActiveShelf({ kind: "custom", shelfId: shelf.id, label: shelf.name });
+      if (shelf) selectShelf({ kind: "custom", shelfId: shelf.id, label: shelf.name });
     },
-    [createShelf],
+    [createShelf, selectShelf],
   );
 
   const setStatus = useCallback(
@@ -103,11 +117,6 @@ export default function Library() {
       setBookStatus.fire({ bookId: row.bookId, status, book: { ...row, id: row.bookId } }),
     [setBookStatus],
   );
-
-  const exitBulkEdit = useCallback(() => {
-    setEditMode(false);
-    setSelectedBookIds(new Set());
-  }, []);
 
   const toggleSelected = useCallback((bookId: string) => {
     setSelectedBookIds((prev) => {
@@ -149,11 +158,6 @@ export default function Library() {
     );
   }, [bulkSet, selectedBookIds]);
 
-  useEffect(() => {
-    if (editMode) exitBulkEdit();
-    // oxlint-disable-next-line react/exhaustive-deps -- only a shelf change exits edit mode
-  }, [activeShelf]);
-
   const onLongPressShelf = useCallback(
     (shelf: W.Shelf) => {
       Alert.alert(shelf.name, undefined, [
@@ -163,14 +167,14 @@ export default function Library() {
           onPress: () => {
             deleteShelf.fire({ id: shelf.id });
             if (activeShelf.kind === "custom" && activeShelf.shelfId === shelf.id) {
-              setActiveShelf({ kind: "status", status: "reading", label: "Reading" });
+              selectShelf({ kind: "status", status: "reading", label: "Reading" });
             }
           },
         },
         { text: "Cancel", style: "cancel" },
       ]);
     },
-    [activeShelf, deleteShelf],
+    [activeShelf, deleteShelf, selectShelf],
   );
 
   return (
@@ -220,7 +224,7 @@ export default function Library() {
       <ShelfTabs
         activeShelf={activeShelf}
         shelves={shelves}
-        onSelectShelf={setActiveShelf}
+        onSelectShelf={selectShelf}
         onLongPressShelf={onLongPressShelf}
         onNewShelf={() => setCreateShelfOpen(true)}
       />

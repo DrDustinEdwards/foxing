@@ -6,6 +6,7 @@ export function useReaderBookmarks({
   book,
   writes,
   positionRef,
+  currentCfi,
   chapterTitle,
   progress,
   setToast,
@@ -13,6 +14,7 @@ export function useReaderBookmarks({
   book: { id: string } | null;
   writes: ReturnType<typeof useReaderWrites>;
   positionRef: RefObject<{ cfi: string | null; percentage: number }>;
+  currentCfi: string | null;
   chapterTitle: string;
   progress: number;
   setToast: (message: string) => void;
@@ -23,11 +25,7 @@ export function useReaderBookmarks({
     cfi: string;
     suggestedName: string;
   } | null>(null);
-  const isCurrentBookmarked = useMemo(
-    () => !!(positionRef.current.cfi && bookmarkCfis.has(positionRef.current.cfi)),
-    // oxlint-disable-next-line react/exhaustive-deps -- re-evaluate when progress changes, since positionRef is a ref
-    [bookmarkCfis, progress],
-  );
+  const isCurrentBookmarked = !!(currentCfi && bookmarkCfis.has(currentCfi));
 
   const onBookmarkTap = useCallback(() => {
     const cfi = positionRef.current.cfi;

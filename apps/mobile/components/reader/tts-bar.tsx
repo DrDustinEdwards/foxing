@@ -41,15 +41,33 @@ export function TtsBar({
 
   const sentences = useMemo(() => splitSentences(chapterText), [chapterText]);
 
-  const stop = useCallback(() => {
+  // Closing the bar starts the next opening from the top with no timer.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setPlaying(false);
+      setIndex(0);
+      setSleepMinutes(null);
+    }
+  }
+
+  // The sentence's onDone callback advances by calling speakAt again; it goes through a ref because speakAt can't name itself while it is being defined.
+  const speakAtRef = useRef<(i: number, rate?: number) => void>(() => {});
+
+  const silence = useCallback(() => {
     try {
       void Speech.stop();
     } catch {}
-    setPlaying(false);
   }, []);
 
+  const stop = useCallback(() => {
+    silence();
+    setPlaying(false);
+  }, [silence]);
+
   const speakAt = useCallback(
-    (i: number) => {
+    (i: number, rate: number = speed) => {
       if (i < 0 || i >= sentences.length) {
         setPlaying(false);
         return;
@@ -59,7 +77,7 @@ export function TtsBar({
       setIndex(i);
       try {
         Speech.speak(text, {
-          rate: speed,
+          rate,
           // Only a well-formed code is passed; anything else leaves the device default.
           ...(language && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? { language } : {}),
           onDone: () => {
@@ -71,7 +89,7 @@ export function TtsBar({
               onCurrentSentenceRef.current?.(null, null);
               return;
             }
-            speakAt(next);
+            speakAtRef.current(next);
           },
           onStopped: () => {
             /* expected on transitions */
@@ -84,24 +102,25 @@ export function TtsBar({
     },
     [sentences, speed, language],
   );
+  useLayoutEffect(() => {
+    speakAtRef.current = speakAt;
+  });
 
   useEffect(() => {
     if (!visible) {
-      stop();
-      setIndex(0);
+      silence();
       onCurrentSentenceRef.current?.(null, null);
     }
-  }, [visible, stop]);
+  }, [visible, silence]);
 
   // Restart the current sentence so a speed change takes effect.
-  useEffect(() => {
-    if (!playing) return;
-    try {
-      void Speech.stop();
-    } catch {}
-    speakAt(index);
-    // oxlint-disable-next-line react/exhaustive-deps -- intentionally only on speed change
-  }, [speed]);
+  const changeSpeed = (next: (typeof SPEED_OPTIONS)[number]) => {
+    setSpeed(next);
+    if (playing) {
+      silence();
+      speakAt(index, next);
+    }
+  };
 
   const togglePlay = useCallback(() => {
     if (playing) {
@@ -151,10 +170,10 @@ export function TtsBar({
     setSleepMinutes(null);
   }, [cancelCountdown]);
 
-  // Closing the bar ends the timer too.
+  // Closing the bar ends the timer too (the state reset is above).
   useEffect(() => {
-    if (!visible) cancelSleepTimer();
-  }, [visible, cancelSleepTimer]);
+    if (!visible) cancelCountdown();
+  }, [visible, cancelCountdown]);
 
   if (!visible) return null;
 
@@ -263,7 +282,7 @@ export function TtsBar({
                   label={`${s}x`}
                   accessibilityLabel={`Speed ${s}x`}
                   active={s === speed}
-                  onPress={() => setSpeed(s)}
+                  onPress={() => changeSpeed(s)}
                 />
               ))}
             </View>

@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { AppState } from "react-native";
 import { decodeLocator } from "@/components/reader/readium-helpers";
 import type { useReaderWrites } from "@/lib/reader-data";
@@ -25,6 +32,8 @@ export function useReadingProgress({
     cfi: null,
     percentage: 0,
   });
+  // The same cfi as positionRef, as state, so the bookmark button follows the page.
+  const [currentCfi, setCurrentCfi] = useState<string | null>(null);
   const lastSaveRef = useRef<number>(0);
   const writesRef = useRef(writes);
   const lastLocationTimeRef = useRef<number>(0);
@@ -102,6 +111,7 @@ export function useReadingProgress({
 
   function onLocation(cfi: string, percentage: number, pageWordCount?: number) {
     positionRef.current = { cfi, percentage };
+    setCurrentCfi(cfi);
     setProgress(percentage);
     // The wrapper suppresses the initial relocate and debounces bursts, so
     // every call here is a real navigation the heartbeat can count.
@@ -130,5 +140,5 @@ export function useReadingProgress({
     }
   }
 
-  return { positionRef, saveProgressRef, onLocation };
+  return { positionRef, currentCfi, saveProgressRef, onLocation };
 }

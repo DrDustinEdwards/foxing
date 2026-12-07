@@ -134,7 +134,7 @@ export default function Reader() {
     book,
     readerRef,
   );
-  const { positionRef, saveProgressRef, onLocation } = useReadingProgress({
+  const { positionRef, currentCfi, saveProgressRef, onLocation } = useReadingProgress({
     book,
     userId,
     writes,
@@ -147,6 +147,7 @@ export default function Reader() {
       book,
       writes,
       positionRef,
+      currentCfi,
       chapterTitle: currentChapter.title,
       progress,
       setToast,
