@@ -36,7 +36,9 @@ const backup = createSiteBackup<Env>({
   ],
 });
 
-export const runBackup = async (env: Env): Promise<void> => void (await backup.runBackup(env));
+export const runBackup = async (env: Env): Promise<void> => {
+  await backup.runBackup(env);
+};
 
 export const runMediaBackup = (env: Env) =>
   backup.runFilesBackup(env, ["journal", "journal-revisions"]);
