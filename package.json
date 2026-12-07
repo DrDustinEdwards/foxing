@@ -26,9 +26,9 @@
     "@types/node": "26.6.11",
     "fast-xml-parser": "5.12.1",
     "jszip": "3.10.2",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "p-limit": "6.2.0",
     "typescript": "7.0.2",
     "vite": "8.3.8"
