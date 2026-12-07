@@ -21,7 +21,7 @@
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "3.1175.0",
+    "@aws-sdk/client-s3": "3.1184.0",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.3",
     "@types/node": "26.6.11",
     "fast-xml-parser": "5.12.1",
@@ -31,7 +31,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "p-limit": "6.2.0",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
@@ -41,7 +41,7 @@
       "minimatch": "11.0.10"
     },
     "@sentry/bundler-plugins": {
-      "glob": "14.0.6"
+      "glob": "14.0.7"
     },
     "react": "19.3.1",
     "react-dom": "19.3.1"
