@@ -69,4 +69,40 @@ describe("club picks from BookNotification", () => {
     await runClubPicks(env as never);
     expect((await picks()).results.map((r) => r.book_id)).toEqual(["same"]);
   });
+
+  it("tries a slow club page again before giving up on it", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!String(url).includes("booknotification.com"))
+          return new Response("{}", { status: 404 });
+        if (++calls === 1)
+          throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+        return new Response(page);
+      }),
+    );
+    await runClubPicks(env as never);
+    expect(calls).toBe(2);
+    expect((await picks()).results).toHaveLength(1);
+  });
+
+  it("keeps going past a club page that stays down, then fails the run naming it", async () => {
+    await env.DB.prepare(
+      "INSERT INTO external_book_clubs (id, slug, name, short_name, sort_order, is_active, created_at) VALUES ('c2', 'reese', 'Reese', 'Reese', 1, 1, 1)",
+    ).run();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("oprahs-book-club")) return new Response("down", { status: 503 });
+        return String(url).includes("booknotification.com")
+          ? new Response(page)
+          : new Response("{}", { status: 404 });
+      }),
+    );
+    await expect(runClubPicks(env as never)).rejects.toThrow(
+      /oprahs-book-club: BookNotification oprahs-book-club: 503/,
+    );
+    expect((await picks()).results).toHaveLength(1);
+  });
 });

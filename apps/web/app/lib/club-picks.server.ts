@@ -88,6 +88,23 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
   }
 }
 
+// A club's page, tried twice: BookNotification is a third party, and one slow answer (a 15 second timeout on 2026-12-07)
+// is not worth a failed day.
+async function clubPage(page: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`https://booknotification.com/book-clubs/${page}/`, {
+        headers: { "User-Agent": "Foxing/1.0" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`BookNotification ${page}: ${res.status}`);
+      return await res.text();
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
+}
+
 export async function runClubPicks(env: Env) {
   const now = new Date();
   const month = now.getUTCMonth() + 1;
@@ -99,15 +116,20 @@ export async function runClubPicks(env: Env) {
     slug: string;
   }>();
 
+  const failed: string[] = [];
   for (const club of clubs.results) {
     const page = BN_CLUBS[club.slug];
     if (!page) continue;
-    const res = await fetch(`https://booknotification.com/book-clubs/${page}/`, {
-      headers: { "User-Agent": "Foxing/1.0" },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) throw new Error(`BookNotification ${page}: ${res.status}`);
-    const pick = pickFromTable(await res.text(), month, year);
+    let html: string;
+    try {
+      html = await clubPage(page);
+    } catch (error) {
+      // One club's page being slow or down must not stop the other clubs or the covers; the run still fails at the
+      // end, naming each page, so the cron check says so.
+      failed.push(`${page}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    const pick = pickFromTable(html, month, year);
     if (!pick) continue;
 
     const exists = await env.DB.prepare(
@@ -165,7 +187,9 @@ export async function runClubPicks(env: Env) {
       .bind(crypto.randomUUID(), club.id, bookId, month, year, at, at)
       .run();
   }
-  return fillCovers(env);
+  const filled = await fillCovers(env);
+  if (failed.length > 0) throw new Error(`BookNotification pages failed: ${failed.join("; ")}`);
+  return filled;
 }
 
 async function fillCovers(env: Env) {
