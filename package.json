@@ -21,7 +21,7 @@
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "3.1184.0",
+    "@aws-sdk/client-s3": "3.1185.0",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.74.3",
     "@types/node": "26.6.11",
     "fast-xml-parser": "5.12.1",
