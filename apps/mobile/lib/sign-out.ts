@@ -16,6 +16,6 @@ export async function signOutAndClear(): Promise<void> {
   if (result?.error) throw new Error(result.error.message ?? "Sign-out failed");
   await clearQueue();
   await cancelReminders();
-  await AsyncStorage.multiRemove(READER_KEYS).catch(() => {});
+  await AsyncStorage.removeMany(READER_KEYS).catch(() => {});
   queryClient.clear();
 }
