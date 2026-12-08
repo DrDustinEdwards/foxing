@@ -11,6 +11,9 @@ on:
   # paths filter skips stays Pending and blocks the merge (GitHub Docs, "Troubleshooting required status checks").
   # GitHub's auto-merge waits only for required checks, so they must run on every pull request (2026-11-27).
   pull_request:
+  # By hand when a push to main never started this workflow (the 2026-12-07 Actions outage dropped one that changed mcp/).
+  # Only a push deploys, so a dispatch checks the commit and ships nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
