@@ -3,7 +3,7 @@ import {
   signInClientPlugins,
 } from "@dustinedwards/site-runtime/sign-in-client";
 import { createAuthClient } from "better-auth/react";
-import { signInHref } from "./sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 export const authClient = createAuthClient({
   plugins: signInClientPlugins(),

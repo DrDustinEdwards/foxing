@@ -1,7 +1,7 @@
 // Profile and onboarding routes; onboarding fires the profile.onboarded emission.
 import { Hono } from "hono";
+import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
 import {
-  isUniqueViolation,
   onboardInput,
   onboardProfile,
   profilesRepo,

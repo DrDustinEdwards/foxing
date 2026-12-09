@@ -11,7 +11,7 @@ import { Card, inputClass, SubmitRow } from "./settings-card";
 import { authClient } from "~/lib/auth-client";
 import { signalCurrentUserDetails } from "@dustinedwards/site-runtime/sign-in-client";
 import { ButtonLink } from "capsomer/react/link";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 const BIO_MAX = 200;
 

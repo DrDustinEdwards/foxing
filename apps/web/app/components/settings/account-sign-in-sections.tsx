@@ -7,7 +7,7 @@ import {
 import { ButtonLink } from "capsomer/react/link";
 import { Card, inputClass } from "./settings-card";
 import { authClient, signInAgainIfStale } from "~/lib/auth-client";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 export type SignInSettings = {
   userId: string;

@@ -19,7 +19,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 /** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
 async function textHtml(body: string | null): Promise<string | null> {
