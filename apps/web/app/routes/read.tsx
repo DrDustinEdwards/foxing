@@ -8,7 +8,7 @@ import "~/styles/reader-panels.css";
 import "~/styles/reader-popovers.css";
 import "~/styles/reader-view.css";
 import type { Route } from "./+types/read";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {

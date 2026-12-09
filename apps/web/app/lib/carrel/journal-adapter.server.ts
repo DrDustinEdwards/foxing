@@ -21,7 +21,8 @@ import {
 import { SEARCH_FIELDS } from "@dustinedwards/site-api/frontmatter";
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
-import { adminRepo, createDb, type Db, isUniqueViolation } from "@foxing/core";
+import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
+import { adminRepo, createDb, type Db } from "@foxing/core";
 import type { JournalPreview } from "../../context";
 import {
   blankPost,

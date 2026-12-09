@@ -40,7 +40,7 @@ import {
   NotificationsSection,
   VisibilitySection,
 } from "../components/settings/preference-sections";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {

@@ -6,7 +6,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { inputClass } from "./settings-card";
 import { signOutToHome } from "~/lib/auth-client";
 import { FormError } from "~/components/ui";
-import { signInHref } from "~/lib/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 const CONFIRM_PHRASE = "delete my account";
 const DELETE_CLUB = "";
