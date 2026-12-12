@@ -21,13 +21,13 @@ import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
-/** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
 async function textHtml(body: string | null): Promise<string | null> {
   if (!body) return null;
   const { html } = await render({ file: "book-text", body, resolveImage: async () => null });
   return html;
 }
 
+/** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
 function coverLink(src: string | null): string {
   const attrs = src ? coverAttributes(src) : null;
   if (!attrs || attrs.srcset) return "";
