@@ -14,7 +14,7 @@ import { Button, Container, EntityCard } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
-import { buildMeta, organizationLd, websiteLd } from "~/lib/seo";
+import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
 import type { Route } from "./+types/marketing";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -40,7 +40,7 @@ export function meta({ location }: Route.MetaArgs) {
       pathname: location.pathname,
     }),
     jsonLd(websiteLd()),
-    jsonLd(organizationLd()),
+    jsonLd(foxingOrganizationLd()),
   ];
 }
 

@@ -3,7 +3,9 @@ import { beforeEach, describe, test } from "node:test";
 
 import { OUTSIDE_DATA_NOTICE } from "@dustinedwards/site-runtime/mcp-server";
 
-import { encodeOffsetCursor, type ToolEnv } from "../src/tool-kit.ts";
+import { encodeOffsetCursor } from "@dustinedwards/site-runtime/admin-mcp-kit";
+
+import type { ToolEnv } from "../src/tool-kit.ts";
 import { TOOLS } from "../src/tools.ts";
 import { FOXING_ADMIN_ID, TOKEN, fakeFoxing, fakeLog, freshEnv, type FakeFoxing } from "./fakes.ts";
 

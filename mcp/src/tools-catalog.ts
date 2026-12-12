@@ -1,8 +1,8 @@
 // Foxing Admin tools for the catalog: inspect, edit and check books.
 import { z } from "zod";
+import { READ_ONLY, offsetOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
-  READ_ONLY,
   apiPage,
   apiPageResult,
   confirmSchema,
@@ -14,7 +14,6 @@ import {
   idSchema,
   inputError,
   limitSchema,
-  offsetOf,
   ok,
   querySchema,
   type ToolDefinition,
