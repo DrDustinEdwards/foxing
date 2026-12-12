@@ -20,6 +20,7 @@ import { bookLd, buildMeta } from "~/lib/seo";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import { memoRender } from "~/lib/render-memo.server";
 
 /** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
 async function textHtml(body: string | null): Promise<string | null> {
@@ -56,19 +57,34 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const community = book.community;
 
   // Anonymous requests are edge-cached (this loader does not run), so this fires only for signed-in readers.
-  const user = await sessionUserFromRequest(request, env);
-  const userId = user?.id ?? null;
-  const [myBook, shelves] = userId
-    ? await Promise.all([views.myBook(db, userId, book.id), views.shelves(db, userId)])
-    : [undefined, []];
+  const reader = (async () => {
+    const user = await sessionUserFromRequest(request, env);
+    const id = user?.id ?? null;
+    const [mine, theirs] = id
+      ? await Promise.all([views.myBook(db, id, book.id), views.shelves(db, id)])
+      : [undefined, []];
+    return { userId: id, myBook: mine, shelves: theirs };
+  })();
 
-  // The catalog's own description first, the generated one only where it was filler or empty.
-  const [descriptionHtml, authorBio, readingOrder, similarBooks] = await Promise.all([
-    textHtml(book.description ?? page.ai.description),
-    textHtml(page.ai.authorBio),
-    textHtml(page.ai.readingOrder),
-    textHtml(page.ai.similarBooks),
-  ]);
+  // The catalog's own description first, the generated one only where it was filler or empty. Rendering these four texts
+  // was most of a book page's CPU (a production CPU profile, 12-12), so one render is stored for every later miss.
+  const texts = [
+    book.description ?? page.ai.description,
+    page.ai.authorBio,
+    page.ai.readingOrder,
+    page.ai.similarBooks,
+  ];
+  const rendered = texts.some(Boolean)
+    ? memoRender(
+        db,
+        `book/${book.slug}`,
+        JSON.stringify(texts),
+        env.CF_VERSION_METADATA?.id ?? "",
+        async () => JSON.stringify(await Promise.all(texts.map(textHtml))),
+      ).then((json) => JSON.parse(json) as Array<string | null>)
+    : Promise.resolve(texts.map(() => null));
+  const [{ userId, myBook, shelves }, [descriptionHtml, authorBio, readingOrder, similarBooks]] =
+    await Promise.all([reader, rendered]);
 
   const link = coverLink(book.coverUrl);
   return data(
