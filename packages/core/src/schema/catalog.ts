@@ -3,6 +3,8 @@ import { integer, primaryKey, real, sqliteTable, text, index } from "drizzle-orm
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 
+// The live table also has rendered_texts (migration 0038), which nothing reads: storing book texts gave no CPU saving on
+// live traffic and added a write to each first render. Dropping it needs a `-- contract:` migration a person applies.
 export const books = sqliteTable(
   "books",
   {
@@ -36,12 +38,6 @@ export const books = sqliteTable(
     weightedRating: real("weighted_rating"),
     ratingCount: integer("rating_count").notNull().default(0),
     addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
-    /**
-     * The book page's four texts as HTML (description, author note, reading order, similar books), under a key made
-     * from the texts and the render version: a page render reads it with the book and renders only when the key no
-     * longer matches.
-     */
-    renderedTexts: json<{ key: string; html: Array<string | null> }>("rendered_texts"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
