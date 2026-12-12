@@ -1,126 +1,125 @@
-// Static, edge-cached. Sections for payments and the AI companion are phrased in the future so nothing overstates today.
-import { contactSection } from "~/components/contact-section";
-import { PageShell } from "~/components/page-shell";
-import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
+// Static, edge-cached. The network's one privacy page (Prelum's privacyPolicy) with Foxing's facts.
+import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
+import { privacyPolicy } from "@drdustinedwards/site-helpers/privacy";
+import { LegalDoc } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
+import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
 import { PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
+import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-01";
+const UPDATED = "2026-12-12";
 
-const SECTIONS: LegalSection[] = [
-  {
-    id: "what-we-collect",
-    title: "What we collect",
-    body: (
-      <p>
-        Your account email and name, the books on your shelves and their reading status, your
-        reading progress and streaks, the highlights and notes you save, the reading goals you set,
-        and the profile details you choose to add: username, display name, bio, and avatar. If you
-        mark something private it stays private. If you post it in a public space it is public.
-      </p>
-    ),
-  },
-  {
-    id: "how-we-use-it",
-    title: "How we use it",
-    body: (
-      <p>
-        To run the product: your library, your reading position, your goals and streaks. To answer
-        your support email. That is the whole list. We do not build advertising profiles and we do
-        not sell your data.
-      </p>
-    ),
-  },
-  {
-    id: "where-your-data-lives",
-    title: "Where your data lives",
-    body: (
-      <p>
-        Foxing runs on Cloudflare. Your account and library data are stored in Cloudflare D1, our
-        database. Book files, cover images, and avatars are stored in Cloudflare R2. Sessions live
-        in D1 too, and cached pages in Cloudflare KV. The application itself runs as a Cloudflare
-        Worker. Transactional email, such as sign-in links and codes, is sent through Cloudflare
-        Email Sending. If you sign in with Google or Apple, Foxing receives your name and email
-        address from them and keeps none of their access tokens. A passkey leaves only its public
-        key with Foxing; the private key stays on your device. Data is processed in Cloudflare's
-        network under its data processing terms. When the server hits an error, a report goes to
-        Sentry, an error-tracking service: what failed and the page's path, never your IP address,
-        cookies, email address or account details, and no Sentry script runs in your browser.
-      </p>
-    ),
-  },
-  {
-    id: "payments",
-    title: "Payments",
-    body: (
-      <p>
-        Payments for paid plans are handled by Stripe. Foxing never sees or stores your card number;
-        Stripe processes it directly under its own terms.
-      </p>
-    ),
-  },
-  {
-    id: "ai-features",
-    title: "AI features",
-    body: (
-      <p>
-        When you use the AI reading companion, the passage you select and the book's metadata are
-        sent to our AI provider, Anthropic, to generate a response. The provider does not train its
-        models on your data per its API terms, and nothing else is sent.
-      </p>
-    ),
-  },
-  {
-    id: "cookies",
-    title: "Cookies",
-    body: (
-      <p>
-        We set a session cookie so you stay signed in, and it doubles as protection against
-        cross-site request forgery. When bot protection is enabled, the sign-up form may set a
-        short-lived verification token. There are no third-party advertising cookies and no
-        cross-site tracking.
-      </p>
-    ),
-  },
-  {
-    id: "your-rights",
-    title: "Your rights",
-    body: (
-      <p>
-        You can see, correct, export, and delete your data. From settings you can download a JSON
-        archive of everything tied to your account, and you can delete your account outright.
-      </p>
-    ),
-  },
-  {
-    id: "retention-and-deletion",
-    title: "Retention and deletion",
-    body: (
-      <p>
-        Delete your account at any time from settings. Your profile, library, reading history,
-        highlights, notes, and goals are removed when you do. A club you created passes to the
-        member you choose, so its members keep their discussions; a club with no other members is
-        deleted. Operational backups are purged on a rolling basis after that.
-      </p>
-    ),
-  },
-  {
-    id: "children",
-    title: "Children",
-    body: (
-      <p>
-        Foxing is not intended for children under 13, and we do not knowingly collect their data. If
-        you believe a child under 13 has an account, write to the address below and we will remove
-        it.
-      </p>
-    ),
-  },
-  contactSection(PRIVACY_EMAIL),
-];
+const policy = privacyPolicy({
+  site: "Foxing",
+  host: "foxing.app",
+  email: PRIVACY_EMAIL,
+  updated: UPDATED,
+  operator: BUSINESS_NAME,
+  address: BUSINESS_ADDRESS,
+  // wrangler.jsonc.example: logs on, every request traced.
+  traces: 1,
+  features: [
+    {
+      id: "account",
+      title: "Your account",
+      blocks: [
+        "An account holds your email address and name, and the profile details you choose to add: username, display name, bio and avatar.",
+        "You sign in with an email link or code, a passkey, or Google or Apple. A passkey leaves only its public key with Foxing; the private key stays on your device. If you sign in with Google or Apple, Foxing receives your name and email address from them and keeps none of their access tokens.",
+        [
+          "Each sign-in session, for 30 days: your IP address, browser, and the city, region and country Cloudflare places the request in.",
+          "A history of sign-ins and account changes, kept for a year.",
+        ],
+        "Cloudflare Turnstile checks the sign-up form to stop automated requests.",
+      ],
+    },
+    {
+      id: "reading",
+      title: "What you read and write",
+      blocks: [
+        "Your shelves and each book's status, your ratings, reading progress, reading sessions and streaks, the goals you set, your highlights and notes, diary entries, reading lists, vocabulary and custom shelves. They are yours: if you mark something private it stays private, and if you post it in a public space it is public.",
+        "Your reading position and changes sync between the website and the phone app through Foxing's servers.",
+      ],
+    },
+    {
+      id: "clubs",
+      title: "Clubs and sharing",
+      blocks: [
+        "A club holds its members, threads, posts, polls and votes, meetings and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
+        "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
+      ],
+    },
+    {
+      id: "plus",
+      title: "Foxing Plus and payments",
+      blocks: [
+        "Payments for Plus are handled by Stripe. You pay on Stripe's own page, so Foxing never sees or stores your card number. Foxing sends Stripe your email address, and keeps your Stripe customer and subscription identifiers, the plan and the payment events Stripe reports.",
+      ],
+    },
+    {
+      id: "ai",
+      title: "AI features",
+      blocks: [
+        "Plus has two AI features, both run by Anthropic, through Cloudflare AI Gateway, which logs no request or reply text.",
+        [
+          "The reading companion sends Anthropic the book's title, author, description and subjects, the passage you selected, the chapter, your message, and the last ten messages of that conversation. Foxing keeps each conversation with your account.",
+          "Find your next book sends Anthropic your favorite genres and the titles and authors of the books you recently read or rated highly, with your ratings, and the authors you return to.",
+        ],
+      ],
+    },
+    {
+      id: "phone",
+      title: "The phone app",
+      blocks: [
+        "When you turn on notifications, Foxing sends each notification's title and text to Expo's push service, with your device's push token, so it reaches your phone. The phone app also sends Sentry error reports from your device; Foxing keeps that Sentry project's console output off, so the text you read and write is not attached.",
+      ],
+    },
+  ],
+  storage: [
+    {
+      name: ["__Secure-better-auth.session_token", "__Secure-better-auth.device"],
+      kind: "cookie",
+      does: "your sign-in, and the device it was made on; set only when you sign in",
+      lasts: "30 days for the session and up to 400 days for the device",
+    },
+    {
+      name: THEME_PREF_KEY,
+      kind: "local storage",
+      does: "your light or dark choice",
+      lasts: "until you clear your browser's data",
+    },
+  ],
+  recipients: [
+    {
+      name: "Stripe",
+      does: "takes your card payment for Plus",
+      policy: "https://stripe.com/privacy",
+    },
+    {
+      name: "Anthropic",
+      does: "writes the AI features' replies from what the section above lists",
+      policy: "https://www.anthropic.com/legal/privacy",
+    },
+    {
+      name: "Expo",
+      does: "delivers push notifications to the phone app",
+    },
+    {
+      name: "Google and Apple",
+      does: "sign you in if you choose them, and tell Foxing your name and email address",
+    },
+  ],
+  retention: [
+    "Sign-in sessions: 30 days. Sign-in history: a year. Activity and notifications: a year.",
+    "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, goals and conversations.",
+  ],
+  choices: [
+    "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright.",
+  ],
+});
 
 export const headers = staticPageHeaders;
 
@@ -137,7 +136,7 @@ export default function Privacy() {
   return (
     <PageShell>
       <Container className="measure-prose">
-        <LegalDoc title="Privacy" updated={UPDATED} sections={SECTIONS} />
+        <LegalDoc title={policy.title} updated={policy.updated} sections={policy.sections} />
       </Container>
     </PageShell>
   );
