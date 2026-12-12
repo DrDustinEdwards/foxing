@@ -210,6 +210,7 @@ export async function bookPage(
       similarBooks: cachedText(ai.get("similar_books")),
       readingOrder: cachedText(ai.get("reading_order")),
     },
+    renderedTexts: book.renderedTexts ?? null,
     reviews: reviewRows.map((r) => ({
       id: r.id,
       author: reviewers.get(r.userId) ?? null,
