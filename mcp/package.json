@@ -1,6 +1,6 @@
 {
   "name": "foxing-admin-mcp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Foxing Admin: the admin MCP server for foxing.app, a wrapper over /api/v1/admin. Contains no policy.",
   "type": "module",

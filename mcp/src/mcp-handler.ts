@@ -19,7 +19,7 @@ export const MCP_ROUTE = "/mcp";
 export const SERVER_INFO = {
   name: "foxing-admin-mcp",
   title: "Foxing Admin",
-  version: "0.2.0",
+  version: "1.0.0",
   websiteUrl: "https://foxing.app",
   icons: [{ src: "https://foxing.app/favicon.svg", mimeType: "image/svg+xml" }],
 };
