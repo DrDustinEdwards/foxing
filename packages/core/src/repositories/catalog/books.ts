@@ -1,5 +1,5 @@
 // Catalog reads are hard-scoped to source_type='catalog'; readability is derived (catalog AND epub_url), never a column.
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { inList } from "@dustinedwards/site-runtime/d1";
@@ -134,6 +134,17 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
 /** Resolves catalog AND community books; community books get detail pages but never enter browse/search/sitemap. */
 export async function getBookBySlug(db: Db, slug: string): Promise<Book | null> {
   const rows = await db.select().from(books).where(eq(books.slug, slug)).limit(1);
+  return rows[0] ?? null;
+}
+
+/** A book by its id or its slug in one read (a page's address may carry either); an id match wins. */
+export async function getBookByIdOrSlug(db: Db, idOrSlug: string): Promise<Book | null> {
+  const rows = await db
+    .select()
+    .from(books)
+    .where(or(eq(books.id, idOrSlug), eq(books.slug, idOrSlug)))
+    .orderBy(sql`case when ${books.id} = ${idOrSlug} then 0 else 1 end`)
+    .limit(1);
   return rows[0] ?? null;
 }
 

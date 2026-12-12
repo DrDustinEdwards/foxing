@@ -1,9 +1,9 @@
 // Foxing Admin tools for readers: the platform snapshot, finding and reading a user, the audit log and suspension.
 import { z } from "zod";
 import { callAdmin } from "./api-client";
+import { READ_ONLY, offsetOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
-  READ_ONLY,
   apiPage,
   apiPageResult,
   confirmSchema,
@@ -11,7 +11,6 @@ import {
   guarded,
   idSchema,
   limitSchema,
-  offsetOf,
   ok,
   querySchema,
   record,

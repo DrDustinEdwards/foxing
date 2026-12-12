@@ -1,6 +1,6 @@
 {
   "name": "@foxing/client",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v0.173.0"
+    "capsomer": "github:DrDustinEdwards/capsomer#v1.0.0"
   },
   "devDependencies": {
     "@tanstack/react-query": "5.108.4",

@@ -139,6 +139,18 @@ describe("catalog browse + detail", () => {
     const community = await catalogRepo.getBookBySlug(db(), "a-modern-community-title");
     expect(community?.sourceType).toBe("community");
   });
+
+  it("resolves a book by its id or its slug in one read, an id match first", async () => {
+    const bySlug = await catalogRepo.getBookByIdOrSlug(db(), "pride-and-prejudice-austen");
+    expect(bySlug?.title).toBe("Pride and Prejudice");
+    const byId = await catalogRepo.getBookByIdOrSlug(db(), bySlug!.id);
+    expect(byId?.slug).toBe("pride-and-prejudice-austen");
+    // A slug that happens to equal another book's id still finds the book with that id.
+    const other = await catalogRepo.getBookBySlug(db(), "the-brothers-karamazov-dostoyevsky");
+    await db().update(schema.books).set({ slug: other!.id }).where(eq(schema.books.id, bySlug!.id));
+    expect((await catalogRepo.getBookByIdOrSlug(db(), other!.id))?.id).toBe(other!.id);
+    expect(await catalogRepo.getBookByIdOrSlug(db(), "no-such-book")).toBeNull();
+  });
 });
 
 describe("today's pick (botm -> staff pick fallback)", () => {
