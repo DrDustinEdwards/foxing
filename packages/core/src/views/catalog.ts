@@ -147,27 +147,30 @@ export async function bookPage(
   idOrSlug: string,
   affiliate: AffiliateConfig = {},
 ): Promise<W.BookPage | null> {
-  const book =
-    (await catalogRepo.getBookById(db, idOrSlug)) ??
-    (await catalogRepo.getBookBySlug(db, idOrSlug));
+  const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
   if (!book) return null;
 
-  const [awards, related, byAuthor, nextInSeries, cached, reviewRows, clubs, popular, readerCount] =
+  const [awards, related, byAuthor, nextInSeries, cached, reviewed, clubs, popular, readerCount] =
     await Promise.all([
       catalogRepo.getBookAwards(db, book.id),
       catalogRepo.getRelatedBooks(db, book, 6),
       book.authorSlug ? catalogRepo.listBooksByAuthorSlug(db, book.authorSlug) : [],
       catalogRepo.getNextInSeries(db, book),
       companionRepo.listCachedActions(db, book.id),
-      diaryRepo.listPublicReviewsForBook(db, book.id, 3),
+      // The reviewers are read as soon as their reviews are, beside the other reads.
+      diaryRepo.listPublicReviewsForBook(db, book.id, 3).then(async (rows) => ({
+        rows,
+        people: await profilesRepo.getProfileSummaries(
+          db,
+          rows.map((r) => r.userId),
+        ),
+      })),
       clubsReading(db, book.id),
       readerSocial.popularHighlights(db, book.id),
       libraryRepo.countReaders(db, book.id),
     ]);
-  const reviewers = await profilesRepo.getProfileSummaries(
-    db,
-    reviewRows.map((r) => r.userId),
-  );
+  const reviewRows = reviewed.rows;
+  const reviewers = reviewed.people;
   const ai = new Map(cached.map((c) => [c.action, c]));
 
   return {
@@ -227,9 +230,7 @@ export async function readerPage(
   userId: string | null,
   idOrSlug: string,
 ): Promise<W.ReaderPage | null> {
-  const book =
-    (await catalogRepo.getBookById(db, idOrSlug)) ??
-    (await catalogRepo.getBookBySlug(db, idOrSlug));
+  const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
   if (!book || !catalogRepo.isReadable(book) || !book.epubUrl) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([

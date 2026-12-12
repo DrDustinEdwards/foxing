@@ -56,7 +56,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     throw new Response("Not found", { status: 404 });
   }
 
-  const [cover, articleImages, author, seriesParts] = await Promise.all([
+  // The stored render is read beside the post's other reads: one wave after the post itself.
+  const [cover, articleImages, author, seriesParts, html] = await Promise.all([
     post.coverImageUrl
       ? journalCovers(db, [post.coverImageUrl]).then((covers) =>
           covers.get(post.coverImageUrl ?? ""),
@@ -65,19 +66,20 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     journalArticleImages(db, post.coverImageUrl ?? post.ogImageUrl),
     catalogRepo.getJournalAuthor(db, post),
     post.series ? catalogRepo.listJournalSeriesParts(db, post.series) : [],
-  ]);
-
-  return {
     // A preview renders the draft as it is; a published post reads its stored render when another data center made one.
-    html: preview
-      ? await renderJournalBody(db, post.slug, post.content)
-      : await memoRender(
+    preview
+      ? renderJournalBody(db, post.slug, post.content)
+      : memoRender(
           db,
           `journal/${post.slug}`,
           post.content,
           env.CF_VERSION_METADATA?.id ?? "",
           () => renderJournalBody(db, post.slug, post.content),
         ),
+  ]);
+
+  return {
+    html,
     cover,
     articleImages,
     preview: preview !== null,
