@@ -112,11 +112,6 @@ export interface BookPage {
     similarBooks: string | null;
     readingOrder: string | null;
   };
-  /**
-   * The four texts above as HTML, stored the last time the web page rendered them, with the key they were rendered under.
-   * The web page's own: the API leaves it out.
-   */
-  renderedTexts: { key: string; html: Array<string | null> } | null;
   reviews: BookReview[];
   clubs: ClubCard[];
   popular: PopularHighlight[];
