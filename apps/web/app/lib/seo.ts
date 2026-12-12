@@ -98,7 +98,7 @@ export function noindexPageMeta(title: string): MetaDescriptor[] {
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 
 /** Foxing as an Organization on the home page, where Google reads its name and logo (the 512 px app icon). */
-export function organizationLd(): Record<string, unknown> {
+export function foxingOrganizationLd(): Record<string, unknown> {
   return organization({
     id: ORGANIZATION_ID,
     name: SITE_NAME,
