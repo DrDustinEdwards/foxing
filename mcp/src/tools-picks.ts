@@ -1,9 +1,9 @@
 // Foxing Admin tools for Book of the Month and club picks.
 import { z } from "zod";
 import { callAdmin } from "./api-client";
+import { READ_ONLY, offsetOf, pageOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
-  READ_ONLY,
   confirmSchema,
   confirmationFields,
   confirmed,
@@ -14,9 +14,7 @@ import {
   inputError,
   limitSchema,
   localPage,
-  offsetOf,
   ok,
-  pageOf,
   refusal,
   single,
   type ToolDefinition,
