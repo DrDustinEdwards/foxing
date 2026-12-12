@@ -45,7 +45,8 @@ catalogRoutes.get("/books/:idOrSlug", async (c) => {
     bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
   });
   if (!page) throw errors.notFound("Book not found.");
-  return c.json(page, 200, EDGE_CACHE);
+  // The stored HTML is the web page's own; the app renders the texts itself, so it is not sent.
+  return c.json({ ...page, renderedTexts: undefined }, 200, EDGE_CACHE);
 });
 
 // Per reader (saved position, their clubs), so never edge-cached.

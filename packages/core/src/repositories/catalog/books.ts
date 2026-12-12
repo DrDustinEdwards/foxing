@@ -148,6 +148,18 @@ export async function getBookByIdOrSlug(db: Db, idOrSlug: string): Promise<Book 
   return rows[0] ?? null;
 }
 
+/**
+ * Stores the book page's rendered texts under their key. Only rendered_texts changes: updated_at stays the book's own
+ * last change (the sitemap's lastmod), and no trigger watches the column.
+ */
+export async function saveRenderedTexts(
+  db: Db,
+  bookId: string,
+  rendered: { key: string; html: Array<string | null> },
+): Promise<void> {
+  await db.update(books).set({ renderedTexts: rendered }).where(eq(books.id, bookId));
+}
+
 export async function getBookById(db: Db, id: string): Promise<Book | null> {
   const rows = await db.select().from(books).where(eq(books.id, id)).limit(1);
   return rows[0] ?? null;

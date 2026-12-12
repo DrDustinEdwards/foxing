@@ -12,7 +12,6 @@ import { Breadcrumbs, Button, Chip, Container, TagPill } from "~/components/ui";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { coverAttributes } from "~/lib/images";
 import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
-import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { excerpt, htmlToText } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
@@ -20,14 +19,9 @@ import { bookLd, buildMeta } from "~/lib/seo";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import { renderedTexts } from "~/lib/book-texts.server";
 
 /** The LCP cover's preload for the Link header (Early Hints); none with a srcset or for a URL a Link header cannot carry. */
-async function textHtml(body: string | null): Promise<string | null> {
-  if (!body) return null;
-  const { html } = await render({ file: "book-text", body, resolveImage: async () => null });
-  return html;
-}
-
 function coverLink(src: string | null): string {
   const attrs = src ? coverAttributes(src) : null;
   if (!attrs || attrs.srcset) return "";
@@ -62,13 +56,19 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     ? await Promise.all([views.myBook(db, userId, book.id), views.shelves(db, userId)])
     : [undefined, []];
 
-  // The catalog's own description first, the generated one only where it was filler or empty.
-  const [descriptionHtml, authorBio, readingOrder, similarBooks] = await Promise.all([
-    textHtml(book.description ?? page.ai.description),
-    textHtml(page.ai.authorBio),
-    textHtml(page.ai.readingOrder),
-    textHtml(page.ai.similarBooks),
-  ]);
+  // The catalog's own description first, the generated one only where it was filler or empty. The HTML is kept on the book
+  // row (book-texts.server.ts).
+  const [descriptionHtml, authorBio, readingOrder, similarBooks] = await renderedTexts(
+    db,
+    book.id,
+    page,
+    [
+      book.description ?? page.ai.description,
+      page.ai.authorBio,
+      page.ai.readingOrder,
+      page.ai.similarBooks,
+    ],
+  );
 
   const link = coverLink(book.coverUrl);
   return data(

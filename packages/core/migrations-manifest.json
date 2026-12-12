@@ -39,6 +39,7 @@
     "0034_sync_changes.sql": "bf2dbeee59c3bac4f99de3c80f17205a5fa3c8e4cec3ae30ab1fd68aa48a969e",
     "0035_checkout_claim.sql": "757ba830ca93c63ba761a49f8358166e47336aeb73a7f219998f62fe7c1dd2d7",
     "0036_fact_check_failed_at.sql": "14e61de156ec27a41d41f92ee01ca6a8ed114259f530882be230eaf35d546926",
-    "0037_render_memo.sql": "a1dd1b7a25e13e439217f1a93b589cd093149f29af312a38720742031601331e"
+    "0037_render_memo.sql": "a1dd1b7a25e13e439217f1a93b589cd093149f29af312a38720742031601331e",
+    "0038_book_rendered_texts.sql": "c8bcc63c8fd88886ef535ed3ffdc3a267932b254cc51e9f199854456e2865164"
   }
 }
