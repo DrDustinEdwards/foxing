@@ -5,6 +5,17 @@ import { edgeCache } from "~/lib/cache.server";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import { FONT_CACHE_ORIGIN } from "~/lib/origins";
 
+/** The Foxing mark (the site's icon.svg) beside a label: the head of every card. Takumi draws inline SVG. */
+export function foxingCardHeader(label = "FOXING"): string {
+  const mark =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="56" height="56"><rect width="64" height="64" rx="14" fill="#B04A1C"/>` +
+    `<path fill="#FAF6EE" d="M18 13h29v9h-4l-1-3H30v10h10v7H30v12l5 1v3H17v-3l4-1V17l-3-1z"/></svg>`;
+  return (
+    `<div style="display:flex;align-items:center;">${mark}` +
+    `<div style="display:flex;margin-left:18px;color:#B04A1C;font-size:26px;font-weight:500;letter-spacing:2px;">${label}</div></div>`
+  );
+}
+
 export type OgCardFonts = { titleFamily: "Fraunces" | "DM Sans" };
 
 async function loadOgFonts() {

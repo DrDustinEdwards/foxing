@@ -17,7 +17,7 @@ export const SERVER_INFO = {
   title: "Foxing Admin",
   version: "1.0.0",
   websiteUrl: "https://foxing.app",
-  icons: [{ src: "https://foxing.app/favicon.svg", mimeType: "image/svg+xml" }],
+  icons: [{ src: "https://foxing.app/icon.svg", mimeType: "image/svg+xml" }],
 };
 
 export const SERVER: McpServerInfo = {

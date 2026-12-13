@@ -2,7 +2,7 @@ import { cardText } from "@dustinedwards/site-runtime/share-card";
 // OG image for a Year in Reading recap; only public profiles render, others 404 so crawlers get nothing to leak.
 import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "~/lib/auth.server";
-import { ogCard } from "~/lib/og.server";
+import { foxingCardHeader, ogCard } from "~/lib/og.server";
 import { createDb, views } from "@foxing/core";
 import type { Route } from "./+types/og-recap";
 import { OG_CACHE_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
@@ -22,7 +22,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   if (!data) throw new Response("Not found", { status: 404 });
 
   const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}`,
+    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}&m=2`,
   );
   const name = cardText(data.displayName);
   const top = data.recap.topBooks.slice(0, 3).map((b) => cardText(b.title));
@@ -37,7 +37,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     cardRequest,
     ({ titleFamily }) =>
       `<div style="display:flex;flex-direction:column;width:100%;height:100%;background:#FAF6EE;font-family:'DM Sans';padding:72px;box-sizing:border-box;justify-content:space-between;">` +
-      `<div style="display:flex;color:#B04A1C;font-size:26px;font-weight:500;letter-spacing:2px;">FOXING - YEAR IN READING ${year}</div>` +
+      foxingCardHeader(`FOXING - YEAR IN READING ${year}`) +
       `<div style="display:flex;flex-direction:column;">` +
       `<div style="display:flex;font-family:'${titleFamily}';font-size:64px;font-weight:600;color:#16100B;line-height:1.05;">${name} read ${data.recap.booksFinished} books</div>` +
       `<div style="display:flex;flex-direction:column;margin-top:28px;">${topBlock}</div>` +

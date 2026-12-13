@@ -2,7 +2,7 @@ import { toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { cardText } from "@dustinedwards/site-runtime/share-card";
 import { catalogRepo } from "@foxing/core";
 import { loaderBase } from "~/lib/loader.server";
-import { ogCard } from "~/lib/og.server";
+import { foxingCardHeader, ogCard } from "~/lib/og.server";
 import type { Route } from "./+types/og-book";
 import { COVER_ORIGIN, OG_CACHE_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
 
@@ -20,7 +20,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   if (!book) throw new Response("Not found", { status: 404 });
 
   const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/book/${book.slug}?v=${book.updatedAt?.getTime() ?? 0}`,
+    `${OG_CACHE_ORIGIN}/book/${book.slug}?v=${book.updatedAt?.getTime() ?? 0}&m=2`,
   );
   const card = await ogCard(cardRequest, async ({ titleFamily }) => {
     const cover = book.coverUrl ? await coverDataUri(env, book.coverUrl) : null;
@@ -34,7 +34,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     return (
       `<div style="display:flex;width:100%;height:100%;background:#FAF6EE;font-family:'DM Sans';padding:72px;box-sizing:border-box;">` +
       `<div style="display:flex;flex-direction:column;justify-content:space-between;flex:1;padding-right:56px;">` +
-      `<div style="display:flex;color:#B04A1C;font-size:26px;font-weight:500;letter-spacing:2px;">FOXING</div>` +
+      foxingCardHeader() +
       `<div style="display:flex;flex-direction:column;">` +
       `<div style="display:flex;font-family:'${titleFamily}';font-size:${title.length > 40 ? 56 : 70}px;font-weight:600;color:#16100B;line-height:1.05;">${title}</div>` +
       `<div style="display:flex;margin-top:28px;font-size:34px;color:#3E3028;">by ${author}</div>` +
