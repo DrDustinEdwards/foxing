@@ -100,11 +100,13 @@ export function anthropicFactChecker(env: Env): companion.FactChecker | null {
         // TEMPORARY (FOXING-X): the provider's own error text, once, to find why every call was refused. Removed in the next PR.
         fetcher: async (input, init) => {
           const response = await fetch(input, init);
-          if (!response.ok)
+          if (!response.ok) {
+            const body = await response.clone().text();
             logEvent("anthropic_error_body_temp", {
               status: response.status,
-              body: (await response.clone().text().catch(() => "")).slice(0, 600),
+              body: body.slice(0, 600),
             });
+          }
           return response;
         },
       },
