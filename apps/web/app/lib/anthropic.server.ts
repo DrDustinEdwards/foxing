@@ -6,6 +6,7 @@ import {
   structured,
 } from "@dustinedwards/site-runtime/anthropic";
 import { recordAiOutcome } from "@dustinedwards/site-runtime/health";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { companion } from "@foxing/core";
 
 const APP = "foxing";
@@ -92,7 +93,23 @@ export function anthropicFactChecker(env: Env): companion.FactChecker | null {
           },
         ],
       },
-      { feature: "catalog-fact-check", timeoutMs: 180_000, onResult: outcome(env) },
+      {
+        feature: "catalog-fact-check",
+        timeoutMs: 180_000,
+        onResult: outcome(env),
+        // TEMPORARY (FOXING-X): the provider's own error text, once, to find why every call was refused. Removed in the next PR.
+        fetcher: async (input, init) => {
+          const response = await fetch(input, init);
+          if (!response.ok) {
+            const body = await response.clone().text();
+            logEvent("anthropic_error_body_temp", {
+              status: response.status,
+              body: body.slice(0, 600),
+            });
+          }
+          return response;
+        },
+      },
     );
     if (!result.ok) throw failed(result as MessageFailure);
     const searches = (result.content as { type: string; name?: string }[]).filter(
