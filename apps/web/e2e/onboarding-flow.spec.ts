@@ -22,7 +22,9 @@ function runD1(sql: string): string {
 
 async function provisionAccount() {
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const email = `e2e-onboard-${stamp}@foxing.app`;
+  // A .invalid address never resolves, and site-runtime's sendEmail refuses to mail one: this account's sign-in and
+  // delete notices would otherwise hard-bounce and cost foxing.app sending reputation.
+  const email = `e2e-onboard-${stamp}@foxing.invalid`;
   runD1(
     "INSERT INTO user (id, name, email, email_verified, created_at, updated_at) " +
       `VALUES ('e2e-onboard-${stamp}', 'E2E Onboard', '${email}', 1, unixepoch()*1000, unixepoch()*1000);`,
