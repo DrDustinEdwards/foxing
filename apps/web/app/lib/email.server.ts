@@ -22,6 +22,9 @@ const common = {
 
 /** Sends one mail; a link or code in `secrets` and the recipient are cut out of a logged error, never the body. */
 async function send(env: Env, to: string, mail: Rendered, secrets: string[] = []): Promise<void> {
+  // A .invalid address never resolves (RFC 2606): the e2e accounts use them, and mail to one only bounces, which counts
+  // against foxing.app's sending reputation.
+  if (/@[^@]*\.invalid$/i.test(to)) return;
   const outcome = await sendEmail(
     env.EMAIL,
     { to, from: { email: env.EMAIL_FROM, name: "Foxing" }, ...mail },
