@@ -24,9 +24,9 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.0.0",
+    "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.1.0",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.0.0",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.1.2",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.2.0",
     "@foxing/types": "*",
     "capsomer": "github:DrDustinEdwards/capsomer#v1.4.0",
     "drizzle-orm": "0.45.4",
