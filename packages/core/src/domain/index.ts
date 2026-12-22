@@ -66,3 +66,4 @@ export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
 
 export { cleanBookMarkup } from "./epub-clean";
+export * as dictionaryDomain from "./dictionary";

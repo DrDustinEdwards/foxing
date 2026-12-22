@@ -9,6 +9,7 @@ export * from "./me";
 export * from "./orders";
 export * from "./reader";
 export * from "./companion";
+export * from "./dictionary";
 export * from "./goals";
 export * from "./months";
 export * from "./username";
