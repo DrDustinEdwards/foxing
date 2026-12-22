@@ -33,18 +33,24 @@ test("a Plus reader asks about the book and gets an answer", async ({ page }) =>
 
   // "In plain English" sits under Explain; selecting text inside the book's frame is not steady in a test, so the same
   // request the button makes is sent from the page.
-  const plain = await page.evaluate(async (id) => {
-    const res = await fetch("/api/v1/companion", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        action: "plain_english",
-        bookId: id,
-        selection: { text: "I had resolved on a voyage around the world." },
-      }),
-    });
-    return { status: res.status, body: await res.text() };
-  }, bookId);
+  const PASSAGE = "I had resolved on a voyage around the world.";
+  const plain = await page.evaluate(
+    async ({ id, PASSAGE }) => {
+      const res = await fetch("/api/v1/companion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "plain_english",
+          bookId: id,
+          selection: { text: PASSAGE },
+        }),
+      });
+      return { status: res.status, body: await res.text() };
+    },
+    { id: bookId, PASSAGE },
+  );
   expect(plain.status).toBe(200);
-  expect(plain.body).toMatch(/voyage|trip|sail|world/i);
+  // A rewording, not an echo: it still speaks of the journey, in words the passage did not use.
+  expect(plain.body).toMatch(/voyage|trip|sail|journey|travel|world|globe/i);
+  expect(plain.body).not.toContain("resolved on a voyage");
 });
