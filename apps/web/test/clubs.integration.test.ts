@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { type LiveMessage, createDb, schema } from "@foxing/core";
+import { createDb, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ClubRoom, clubRoomHub } from "../workers/club-room";
