@@ -402,6 +402,7 @@ export function ReaderTopBar({
   panel,
   onTogglePanel,
   onBookmark,
+  onAsk,
   layers,
   onToggleLayer,
   clubsCount,
@@ -413,6 +414,7 @@ export function ReaderTopBar({
   panel: "toc" | "type" | null;
   onTogglePanel: (panel: "toc" | "type") => void;
   onBookmark: () => void;
+  onAsk: () => void;
   layers: LayerState;
   onToggleLayer: (key: keyof LayerState) => void;
   clubsCount: number;
@@ -455,6 +457,9 @@ export function ReaderTopBar({
           label="Text settings"
         >
           Aa
+        </ChromeButton>
+        <ChromeButton onClick={onAsk} label="Ask about this book">
+          Ask
         </ChromeButton>
         <ChromeButton onClick={onBookmark} label="Add bookmark">
           Bookmark
