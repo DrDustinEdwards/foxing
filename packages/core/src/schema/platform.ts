@@ -1,5 +1,5 @@
 // notifications are written only by core event handlers; admin_audit_log records every admin/operator write.
-import { sqliteTable, text, index, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 
@@ -14,11 +14,16 @@ export const notifications = sqliteTable(
     data: json<Record<string, unknown>>("data"),
     isRead: bool("is_read").notNull().default(false),
     pushedAt: ts("pushed_at"),
+    deliverAt: ts("deliver_at"), // null: at once
+    emailedAt: ts("emailed_at"),
+    dedupeKey: text("dedupe_key"),
     createdAt: createdAt(),
   },
   (t) => [
     index("notifications_user_idx").on(t.userId, t.isRead),
     index("notifications_created_idx").on(t.createdAt),
+    index("notifications_deliver_idx").on(t.deliverAt),
+    uniqueIndex("notifications_dedupe_uq").on(t.userId, t.dedupeKey),
   ],
 );
 

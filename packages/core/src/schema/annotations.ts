@@ -5,9 +5,9 @@ import {
   primaryKey,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
-import { bool, cascadeFk, createdAt, idPk, json, updatedAt } from "./_helpers";
+import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
-import { books } from "./catalog";
+import { bookChapters, books } from "./catalog";
 import { clubs } from "./clubs";
 
 type Locator = Record<string, unknown>;
@@ -28,8 +28,13 @@ export const annotations = sqliteTable(
     body: text("body"), // note/comment content
     color: text("color"), // 7 semantic colors, highlight only
     chapter: text("chapter"),
+    chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }),
+    // A shared note a leader took down.
+    removedAt: ts("removed_at"),
+    removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
+    removedReason: text("removed_reason"),
     sourceTitle: text("source_title"), // external commonplace
-    visibility: text("visibility").notNull().default("private"), // private | friends | club | public
+    visibility: text("visibility").notNull().default("private"), // private | friends | club | public; the rebuild adds read
     containsSpoilers: bool("contains_spoilers").notNull().default(false),
     isPinned: bool("is_pinned").notNull().default(false),
     parentId: text("parent_id").references((): AnySQLiteColumn => annotations.id, {
@@ -43,6 +48,7 @@ export const annotations = sqliteTable(
     // popular highlights: distinct users per normalized_text where visibility=public.
     index("annotations_popular_idx").on(t.bookId, t.type, t.visibility, t.normalizedText),
     index("annotations_club_book_idx").on(t.clubId, t.bookId),
+    index("annotations_chapter_idx").on(t.chapterId, t.clubId),
     index("annotations_parent_idx").on(t.parentId),
     index("annotations_updated_idx").on(t.updatedAt),
   ],

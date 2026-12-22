@@ -6,9 +6,9 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { cascadeFk, createdAt, idPk } from "./_helpers";
+import { cascadeFk, createdAt, idPk, json } from "./_helpers";
 import { user } from "./auth";
-import { books } from "./catalog";
+import { bookChapters, books } from "./catalog";
 
 export const companionThreads = sqliteTable(
   "companion_threads",
@@ -46,4 +46,29 @@ export const companionUsage = sqliteTable(
     requests: integer("requests").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+// One summary per chapter, made when first needed and again when text_hash no longer matches. Only for a book the AI may read.
+export const chapterDigests = sqliteTable("chapter_digests", {
+  chapterId: text("chapter_id")
+    .primaryKey()
+    .references(() => bookChapters.id, { onDelete: "cascade" }),
+  textHash: text("text_hash").notNull(),
+  summary: text("summary").notNull(),
+  characters: json<{ name: string; description: string }[]>("characters").notNull(),
+  model: text("model").notNull(),
+  createdAt: createdAt(),
+});
+
+type DictionarySense = { partOfSpeech: string; definition: string; example: string | null };
+
+// The free lookup, loaded from Wiktionary data.
+export const dictionaryWords = sqliteTable(
+  "dictionary_words",
+  {
+    language: text("language").notNull(),
+    word: text("word").notNull(),
+    senses: json<DictionarySense[]>("senses").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.language, t.word] })],
 );

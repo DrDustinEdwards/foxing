@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { ACCOUNT_EXPORT_KEYS, createDb, exportAccount } from "@foxing/core";
+import { ACCOUNT_EXPORT_KEYS, createDb, deleteAccount, exportAccount, schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
 
 // Structural check on the export payload, run against the real (local) D1 schema.
@@ -16,5 +16,30 @@ describe("account export payload", () => {
     for (const key of ACCOUNT_EXPORT_KEYS) {
       expect(Array.isArray(data[key])).toBe(true);
     }
+  });
+
+  it("exports a person's orders, and keeps them without the person on deletion", async () => {
+    const db = createDb(env.DB);
+    const now = new Date();
+    await db.insert(schema.user).values({
+      id: "buyer",
+      name: "Buyer",
+      email: "buyer@example.com",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.orders).values({
+      id: "order-1",
+      userId: "buyer",
+      kind: "plus",
+      priceKind: "monthly",
+      amountCents: 799,
+      currency: "usd",
+    });
+    expect((await exportAccount(db, "buyer")).orders).toHaveLength(1);
+
+    await deleteAccount(db, "buyer");
+    const kept = await db.select().from(schema.orders);
+    expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([["order-1", null, 799]]);
   });
 });

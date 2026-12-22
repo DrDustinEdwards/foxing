@@ -6,13 +6,15 @@ import {
   text,
   index,
   primaryKey,
+  uniqueIndex,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
-import { books } from "./catalog";
+import { bookChapters, books } from "./catalog";
 
 type Bookstore = Record<string, unknown>; // absorbs the 7 bookstore_* cols + hours
+type Pace = { chaptersPerOpening: number; weekdays: number[] }; // ISO weekdays, 1 is Monday
 type PollOption = { id: string; label: string; bookId?: string };
 
 export const clubs = sqliteTable(
@@ -37,6 +39,18 @@ export const clubs = sqliteTable(
     isVerified: bool("is_verified").notNull().default(false),
     verifiedAt: ts("verified_at"),
     verifiedBy: text("verified_by").references(() => user.id, { onDelete: "set null" }),
+    timezone: text("timezone").notNull().default("UTC"),
+    startsOn: text("starts_on"), // YYYY-MM-DD in timezone
+    openTime: text("open_time").notNull().default("06:00"), // HH:MM in timezone
+    pace: json<Pace>("pace"),
+    selfPaced: bool("self_paced").notNull().default(false),
+    priceCents: integer("price_cents"), // null: free
+    currency: text("currency"),
+    priceKind: text("price_kind"), // once | monthly | group
+    seatsPaid: integer("seats_paid").notNull().default(0), // a class: seats its payer has bought
+    publishedAt: ts("published_at"),
+    finishedAt: ts("finished_at"),
+    cancelledAt: ts("cancelled_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -58,6 +72,10 @@ export const clubMembers = sqliteTable(
     banReason: text("ban_reason"),
     mutedUntil: ts("muted_until"),
     mutedBy: text("muted_by").references(() => user.id, { onDelete: "set null" }),
+    ownCopy: bool("own_copy").notNull().default(false),
+    shareEmail: bool("share_email").notNull().default(false),
+    shareEmailAt: ts("share_email_at"),
+    payBy: ts("pay_by"), // until when an unpaid seat is held
   },
   (t) => [
     primaryKey({ columns: [t.clubId, t.userId] }),
@@ -75,6 +93,7 @@ export const clubThreads = sqliteTable(
     type: text("type").notNull().default("discussion"), // discussion | announcement
     title: text("title").notNull(),
     chapter: text("chapter"),
+    chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }), // a chapter's own thread
     isPinned: bool("is_pinned").notNull().default(false),
     isAiStarter: bool("is_ai_starter").notNull().default(false), // AI-generated ONLY
     hasSpoilers: bool("has_spoilers").notNull().default(false),
@@ -82,10 +101,35 @@ export const clubThreads = sqliteTable(
     isRemoved: bool("is_removed").notNull().default(false),
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedAt: ts("removed_at"),
+    removedReason: text("removed_reason"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("club_threads_club_idx").on(t.clubId)],
+  (t) => [
+    index("club_threads_club_idx").on(t.clubId),
+    uniqueIndex("club_threads_chapter_uq").on(t.chapterId, t.clubId),
+  ],
+);
+
+// The chapters of a read, with each one's opening time, intro and thread.
+export const readChapters = sqliteTable(
+  "read_chapters",
+  {
+    clubId: cascadeFk("club_id", () => clubs.id),
+    chapterId: cascadeFk("chapter_id", () => bookChapters.id),
+    position: integer("position").notNull(),
+    opensAt: ts("opens_at"), // null: not dated yet
+    intro: text("intro"),
+    threadId: text("thread_id").references(() => clubThreads.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clubId, t.chapterId] }),
+    index("read_chapters_chapter_idx").on(t.chapterId),
+    index("read_chapters_opens_idx").on(t.opensAt),
+    uniqueIndex("read_chapters_thread_uq").on(t.threadId),
+  ],
 );
 
 export const clubPosts = sqliteTable(
