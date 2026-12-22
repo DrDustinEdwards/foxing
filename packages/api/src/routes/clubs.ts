@@ -13,9 +13,7 @@ import {
   createPollInput,
   createScheduleInput,
   createThreadInput,
-  createPostInput,
   muteMemberInput,
-  removePostInput,
   rsvpInput,
   setRoleInput,
   updateClubInput,
@@ -54,12 +52,6 @@ clubRoutes.get("/clubs/mine", async (c) => {
 clubRoutes.get("/clubs/:id", async (c) => {
   const page = await views.clubPage(c.get("db"), c.req.param("id"), c.get("session")?.id ?? null);
   if (!page) throw errors.notFound("Club not found.");
-  return c.json(page);
-});
-
-clubRoutes.get("/threads/:id", async (c) => {
-  const page = await views.threadPage(c.get("db"), c.req.param("id"), c.get("session")?.id ?? null);
-  if (!page) throw errors.notFound("Thread not found.");
   return c.json(page);
 });
 
@@ -201,32 +193,6 @@ clubRoutes.post("/clubs/:id/threads", rateLimit("write"), async (c) => {
   );
   await notify(c, clubId, live);
   return c.json({ thread }, 201);
-});
-
-clubRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const input = await parseJson(c, createPostInput);
-  const { post, clubId, live } = await clubsDomain.createPost(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    input,
-  );
-  await notify(c, clubId, live);
-  return c.json({ post }, 201);
-});
-
-clubRoutes.delete("/posts/:id", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { reason } = await parseOptionalJson(c, removePostInput);
-  const { post, clubId, live } = await clubsDomain.removePost(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    reason,
-  );
-  await notify(c, clubId, live);
-  return c.json({ post });
 });
 
 clubRoutes.post("/clubs/:id/polls", rateLimit("write"), async (c) => {

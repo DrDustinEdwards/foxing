@@ -69,3 +69,4 @@ export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
+export * as readTalk from "./read-talk";

@@ -17,9 +17,7 @@ export type LiveMessage =
   | { t: "thread"; thread: clubsRepo.ClubThread }
   | { t: "post"; post: clubsRepo.ClubPost }
   | { t: "tally"; poll_id: string; tallies: Record<string, number>; closed?: boolean }
-  | { t: "notice"; kind: string; [k: string]: unknown }
-  /** A chapter's shared notes changed: the id only, and screens ask again through the gate. */
-  | { t: "note"; chapterId: string };
+  | { t: "notice"; kind: string; [k: string]: unknown };
 
 export async function createClub(
   db: Db,

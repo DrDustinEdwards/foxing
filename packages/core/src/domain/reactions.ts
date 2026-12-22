@@ -6,12 +6,14 @@ import * as readerSocial from "../repositories/reader-social";
 import * as reactionsRepo from "../repositories/reactions";
 import type { ReactionTarget } from "../repositories/reactions";
 import { maySeeSharedNote } from "./note-lists";
+import { maySeePost } from "./read-talk";
 import type { ReactionInput } from "../validators/social";
 import { domainErrors } from "./errors";
 
 /** Whoever may see a thing may react to it: a note shared with a read by that read's gate, a review by its audience. */
 async function canReact(db: Db, viewerId: string, target: ReactionTarget): Promise<boolean> {
   const { owner, visibility } = target;
+  if (target.postId) return maySeePost(db, viewerId, target.postId);
   if (owner === viewerId || visibility === "public") return true;
   if (target.readId) return maySeeSharedNote(db, viewerId, { ...target, readId: target.readId });
   if (visibility === "friends") {

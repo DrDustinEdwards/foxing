@@ -21,23 +21,16 @@ import {
   updateNote,
   updateNoteInput,
 } from "@foxing/core";
-import { logEvent } from "@dustinedwards/site-runtime/log";
 import { errors } from "../error";
-import { parseJson, requireSession } from "../http";
+import { parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { tellRead } from "./read-talk";
 
 export const annotationRoutes = new Hono<Env>();
 
-/** The D1 write stands whether or not the room hears of it. */
-async function noteChanged(c: Context<Env>, at: { readId: string; chapterId: string } | null) {
-  if (!at) return;
-  try {
-    await c.get("hub").broadcast(at.readId, { t: "note", chapterId: at.chapterId });
-  } catch (err) {
-    logEvent("read_broadcast_failed", { read_id: at.readId, error: err }, { level: "error" });
-  }
-}
+const noteChanged = async (c: Context<Env>, at: { readId: string; chapterId: string } | null) =>
+  at ? tellRead(c, at.readId, { t: "note", chapterId: at.chapterId }) : undefined;
 
 // The reader's layers for one book. Signed out: the passages many readers marked on a classic, nothing else.
 annotationRoutes.get("/books/:id/notes", async (c) => {
@@ -90,12 +83,8 @@ annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
 // Its writer deletes it; a leader takes a shared one down, and may say why. The body is optional.
 annotationRoutes.delete("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const body = removeInput.safeParse(await c.req.json().catch(() => ({})));
-  if (!body.success) throw errors.validation("That reason is too long.");
-  await noteChanged(
-    c,
-    await removeNote(c.get("db"), session.id, c.req.param("id"), body.data.reason),
-  );
+  const { reason } = await parseOptionalJson(c, removeInput);
+  await noteChanged(c, await removeNote(c.get("db"), session.id, c.req.param("id"), reason));
   return c.json({ ok: true });
 });
 
