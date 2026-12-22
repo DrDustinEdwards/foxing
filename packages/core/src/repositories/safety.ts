@@ -74,7 +74,7 @@ const TARGETS = {
 /** Who wrote a reportable thing, or null when it does not exist or is a private note. */
 export async function reportedAuthor(
   db: Db,
-  type: ReportTarget,
+  type: Exclude<ReportTarget, "ai_answer">,
   id: string,
 ): Promise<string | null> {
   const target = TARGETS[type];
@@ -121,7 +121,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${reported.bio})`,
+      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${reported.bio}, ${reports.reportedText})`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))

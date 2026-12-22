@@ -282,6 +282,8 @@ export interface CompanionRequest {
 /** The `done` event of the answer's stream. */
 export interface CompanionDone {
   threadId: string;
+  /** The stored answer, so the reader can report it (ReportInput targetType "ai_answer"). */
+  messageId: string;
   nearLimit: boolean;
 }
 

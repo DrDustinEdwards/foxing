@@ -56,7 +56,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
           }}
         >
           Foxing Plus unlocks the AI reading companion: ask questions, analyze passages, translate,
-          build character maps, and use the chapter tools.
+          and build character maps.
         </Text>
         <Pressable
           onPress={onClose}

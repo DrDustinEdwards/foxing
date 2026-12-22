@@ -1,34 +1,13 @@
-// POST /companion streams the answer as server-sent events. Plus only: a free reader gets ApiError code "plus_required".
+// POST /companion streams the answer as server-sent events, for the web reader and the phone alike. The request names a book and an
+// action; the server works out the chapter, what was read and the leader's notes. Plus only (ApiError code "plus_required"), except a
+// leader drafting questions. Code "ai_consent" means the reader has not yet agreed to their text going to Anthropic: show that step and
+// call `consent`. Code "preparing" means earlier chapters are still being summarized: show the message and let them retry.
+import type { CompanionAction, CompanionDone, CompanionRequest } from "@foxing/types";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, failedRequestMessage } from "./http";
 import { useApi } from "./provider";
 
-export type CompanionAction =
-  | "word_lookup"
-  | "passage_analysis"
-  | "chat"
-  | "word_aspect"
-  | "language_difficulty"
-  | "deep_dive"
-  | "semantic_search"
-  | "discussion_starter"
-  | "word_wise"
-  | "character_map"
-  | "chapter_feature"
-  | "bilingual_paragraph"
-  | "recommendations"
-  | "reading_personality"
-  | "book_insight";
-
-export interface CompanionRequest {
-  action: CompanionAction;
-  bookId: string;
-  threadId?: string;
-  message?: string;
-  selection?: { text: string; chapter?: string | null; locator?: unknown };
-  chapter?: string;
-  targetLanguage?: string;
-}
+export type { CompanionAction, CompanionRequest };
 
 export function useCompanion() {
   const api = useApi();
@@ -36,6 +15,9 @@ export function useCompanion() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
+  // The stored answer's id, for a report (useReport, targetType "ai_answer").
+  const [messageId, setMessageId] = useState<string | null>(null);
+  const last = useRef<CompanionRequest | null>(null);
   // Set once a reply says the reader has used most of the month's AI help (the server's nearLimit).
   const [nearLimit, setNearLimit] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -45,7 +27,9 @@ export function useCompanion() {
       abort.current?.abort();
       const controller = new AbortController();
       abort.current = controller;
+      last.current = req;
       setText("");
+      setMessageId(null);
       setError(null);
       setPending(true);
       let answer = "";
@@ -61,8 +45,9 @@ export function useCompanion() {
             } else if (event === "error") {
               failed = new ApiError(502, "companion", data);
             } else if (event === "done") {
-              const done = JSON.parse(data) as { threadId?: string; nearLimit?: boolean };
+              const done = JSON.parse(data) as Partial<CompanionDone>;
               if (done.threadId) setThreadId(done.threadId);
+              if (done.messageId) setMessageId(done.messageId);
               if (done.nearLimit) setNearLimit(true);
             }
           },
@@ -83,9 +68,21 @@ export function useCompanion() {
     [api],
   );
 
+  /** The reader's one-time yes to sending their text to Anthropic; the request it interrupted then runs. */
+  const consent = useCallback(async () => {
+    try {
+      await api.post("/companion/consent");
+    } catch (err) {
+      setError(err);
+      return;
+    }
+    if (last.current) await run(last.current);
+  }, [api, run]);
+
   const reset = useCallback(() => {
     abort.current?.abort();
     setText("");
+    setMessageId(null);
     setError(null);
     setPending(false);
     setThreadId(null);
@@ -93,8 +90,12 @@ export function useCompanion() {
   }, []);
 
   const planRequired = error instanceof ApiError && error.code === "plus_required";
+  const consentRequired = error instanceof ApiError && error.code === "ai_consent";
   return {
     run,
+    consent,
+    consentRequired,
+    messageId,
     reset,
     text,
     pending,

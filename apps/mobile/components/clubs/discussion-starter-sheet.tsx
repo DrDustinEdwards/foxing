@@ -47,9 +47,9 @@ export function DiscussionStarterSheet({
   const generate = useCallback(async () => {
     if (!bookId) return;
     setOpening("");
-    const answer = await run({ action: "discussion_starter", bookId });
+    const answer = await run({ action: "discussion_starter", bookId, readId: clubId });
     if (answer) setOpening(answer.trim());
-  }, [bookId, run]);
+  }, [bookId, clubId, run]);
 
   useEffect(() => {
     if (visible) {

@@ -43,6 +43,8 @@ export const profiles = sqliteTable("profiles", {
   stripeCustomerId: text("stripe_customer_id"),
   // When a checkout was started and not yet linked by the webhook: one open checkout per reader, so a double click or a second tab cannot open a second subscription.
   checkoutStartedAt: ts("checkout_started_at"),
+  // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
+  aiConsentAt: ts("ai_consent_at"),
   subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
   subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
   visibility: json<VisibilityPrefs>("visibility"),

@@ -1,11 +1,13 @@
-// The server assembles ALL context; the client sends only { action, bookId, threadId?, message?, selection?, chapter?, targetLanguage? }, never a
-// prompt (what the adversarial eval checks). Tier-gated, and quota-gated by estimated cost. Streams via SSE.
+// The server assembles ALL context; the client sends only { action, bookId, readId?, forChapterId?, threadId?, message?, selection?,
+// targetLanguage? }, never a prompt, a chapter or a place (what the adversarial eval checks). What the reader has read comes from
+// their own records through the gate (core companion/request.ts). Plus only, except a leader drafting questions for their own read;
+// quota-gated by estimated cost. Streams via SSE.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { checkProse } from "@dustinedwards/site-runtime/prose";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { catalogRepo, companion, companionInput, companionRepo } from "@foxing/core";
-import { errors } from "../error";
+import { catalogRepo, companion, companionInput, companionRepo, profilesRepo } from "@foxing/core";
+import { AppError, errors } from "../error";
 import { parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -19,12 +21,46 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
 
   const action = companion.getCompanionAction(input.action);
   if (action?.tier !== "plus") throw errors.notFound("Unknown action.");
-  if (profile?.subscriptionTier !== "plus") throw errors.planRequired();
+  if (profile?.subscriptionTier !== "plus" && input.action !== "discussion_starter") {
+    throw errors.planRequired();
+  }
+  // The stores' rule, and ours: nothing of a reader's goes to the model until they have agreed to it once.
+  if (!profile?.aiConsentAt) {
+    throw new AppError(
+      403,
+      "ai_consent",
+      "Agree to send your text to Anthropic before using AI help.",
+    );
+  }
 
   const db = c.get("db");
 
   const book = await catalogRepo.getBookById(db, input.bookId);
   if (!book) throw errors.notFound("Book not found.");
+
+  const structured = c.get("structuredCompanion");
+  const queue = c.env.COMPANION_CACHE_QUEUE;
+  if (!structured || !c.env.MEDIA || !queue)
+    throw errors.serviceUnavailable("AI help is not set up.");
+  // Refuses the whole request, selected text included, for a book this reader may not open or that does not allow AI.
+  const reading = await companion.readingFor(
+    db,
+    {
+      bucket: c.env.MEDIA,
+      caller: structured,
+      enqueue: async (chapterIds) => {
+        // A queue batch holds at most 100 messages.
+        for (let i = 0; i < chapterIds.length; i += 100) {
+          await queue.sendBatch(
+            chapterIds
+              .slice(i, i + 100)
+              .map((chapterId) => ({ body: { bookId: book.id, chapterId } })),
+          );
+        }
+      },
+    },
+    { userId: session.id, book, ...input },
+  );
 
   const thread = input.threadId
     ? await companionRepo.getThreadById(db, input.threadId)
@@ -50,8 +86,8 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
       publicationYear: book.publicationYear,
       subjects: book.subjects,
     },
+    reading,
     selection: input.selection ?? null,
-    chapter: input.selection?.chapter ?? input.chapter ?? null,
     message: input.message ?? null,
     targetLanguage: input.targetLanguage ?? null,
     history: recent.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
@@ -128,11 +164,24 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
       );
     }
 
-    await companionRepo.appendMessage(db, thread.id, "assistant", assistantText, input.action);
+    const answer = await companionRepo.appendMessage(
+      db,
+      thread.id,
+      "assistant",
+      assistantText,
+      input.action,
+    );
 
     await stream.writeSSE({
       event: "done",
-      data: JSON.stringify({ threadId: thread.id, nearLimit }),
+      data: JSON.stringify({ threadId: thread.id, messageId: answer.id, nearLimit }),
     });
   });
+});
+
+// The one-time permission step the Ask panel shows before the first request.
+companionRoutes.post("/companion/consent", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  await profilesRepo.recordAiConsent(c.get("db"), session.id);
+  return c.json({ ok: true });
 });

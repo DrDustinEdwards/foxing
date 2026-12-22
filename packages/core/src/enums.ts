@@ -116,6 +116,7 @@ export const reportTargetValues = tuple([
   "club_thread",
   "annotation",
   "profile",
+  "ai_answer", // a companion answer, reported by the reader it was written for
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
