@@ -6,7 +6,7 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { money, must } from "~/lib/read-form";
-import { FormError } from "../ui";
+import { FormError, ShowMore } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];
 const STATUS: Record<Sale["status"], string> = {
@@ -110,18 +110,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
           No seat has been paid for yet.
         </p>
       )}
-      {list.hasNextPage ? (
-        <div>
-          <button
-            type="button"
-            className="cap-btn"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            Show more
-          </button>
-        </div>
-      ) : null}
+      <ShowMore list={list} />
       <FormError error={refund.error} />
       <ConfirmDialog
         open={asked !== null}

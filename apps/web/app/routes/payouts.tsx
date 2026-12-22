@@ -9,7 +9,7 @@ import {
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
-import { Container, FormError } from "~/components/ui";
+import { Container, FormError, ShowMore } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { money } from "~/lib/read-form";
@@ -75,18 +75,7 @@ function Paid() {
           ))}
         </ul>
       )}
-      {list.hasNextPage ? (
-        <div>
-          <button
-            type="button"
-            className="cap-btn"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            Show more
-          </button>
-        </div>
-      ) : null}
+      <ShowMore list={list} />
     </section>
   );
 }

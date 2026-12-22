@@ -20,7 +20,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import type { LeaderPage } from "~/lib/reads.server";
-import { FormError } from "../ui";
+import { FormError, ShowMore } from "../ui";
 import { must } from "~/lib/read-form";
 
 const LISTS: { value: SeatStatus; label: string }[] = [
@@ -229,18 +229,7 @@ export function LeadPeople({
             ))}
           </ul>
         )}
-        {list.hasNextPage ? (
-          <div>
-            <button
-              type="button"
-              className="cap-btn"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              Show more
-            </button>
-          </div>
-        ) : null}
+        <ShowMore list={list} />
         <FormError error={writes.find((w) => w.error)?.error ?? null} />
       </section>
 
