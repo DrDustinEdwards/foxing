@@ -42,7 +42,7 @@
     "0037_render_memo.sql": "a1dd1b7a25e13e439217f1a93b589cd093149f29af312a38720742031601331e",
     "0038_book_rendered_texts.sql": "c8bcc63c8fd88886ef535ed3ffdc3a267932b254cc51e9f199854456e2865164",
     "0039_blocks_reports.sql": "77112c5209dcb27cab5b718f2842cbe28a32d8139d6350ea67502578addc7fc5",
-    "0040_rebuild_tables.sql": "c50ea1060f6fe9a40d100b9b539a11e793142a3f218416a6ae773a710f023ca4",
+    "0040_rebuild_tables.sql": "c2b0012d909eb79f073eb10012b01ea4fbf7da15b1fe689cb1fde3100a89ba92",
     "0041_push_tickets.sql": "0dc5853a11a742ed458e32b96a03ce3ca439a16efddae09cd3da5913478ab8b3"
   }
 }
