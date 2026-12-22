@@ -24,6 +24,8 @@ export async function library(db: Db, userId: string): Promise<W.LibraryEntry[]>
     coverUrl: e.coverUrl,
     updatedAt: e.updatedAt.getTime(),
     finishedAt: ms(e.finishedAt),
+    fileStatus: e.fileStatus as W.FileStatus | null,
+    fileProblem: e.fileProblem,
   }));
 }
 

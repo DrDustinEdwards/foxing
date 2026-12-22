@@ -148,7 +148,8 @@ interface Placed extends ExtractedChapter {
 
 interface Book {
   spine: EpubPackage["spine"];
-  files: (Measured | null)[];
+  /** Without each file's text: a whole book's would be held at once. */
+  files: (Omit<Measured, "text"> | null)[];
   /** Words before each spine file; a file outside the reading order counts none. */
   wordsBefore: number[];
 }
@@ -259,7 +260,7 @@ export async function extractChapters(read: ReadBookFile): Promise<ExtractedChap
     const group = spine.slice(i, i + READS_AT_ONCE);
     const sources = await Promise.all(group.map((s) => read(s.href)));
     for (const [j, source] of sources.entries()) {
-      const measured = source === null ? null : measure(source, wanted);
+      const measured = source === null ? null : { ...measure(source, wanted), text: undefined };
       book.files.push(measured);
       book.wordsBefore.push(
         (book.wordsBefore.at(-1) ?? 0) + (group[j].linear ? (measured?.words ?? 0) : 0),

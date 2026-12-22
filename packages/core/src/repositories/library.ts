@@ -188,7 +188,13 @@ export async function removeFromLibrary(db: Db, userId: string, bookId: string):
 export async function listLibrary(
   db: Db,
   userId: string,
-): Promise<(LibraryEntry & { finishedAt: Date | null })[]> {
+): Promise<
+  (LibraryEntry & {
+    finishedAt: Date | null;
+    fileStatus: string | null;
+    fileProblem: string | null;
+  })[]
+> {
   return db
     .select({
       bookId: userBooks.bookId,
@@ -196,6 +202,8 @@ export async function listLibrary(
       progressPct: userBooks.progressPct,
       updatedAt: userBooks.updatedAt,
       finishedAt: userBooks.finishedAt,
+      fileStatus: books.fileStatus,
+      fileProblem: books.fileProblem,
       ...bookRef,
     })
     .from(userBooks)

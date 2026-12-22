@@ -13,6 +13,7 @@ export const CRON_TRIGGERS = {
   "*/5 * * * *": [
     { name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 },
     { name: "payment-sweep", everyMinutes: 5, timeoutMs: 2 * 60_000, holdOnTimeout: true },
+    { name: "upload-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 },
   ],
 
   "0 9 * * *": [
