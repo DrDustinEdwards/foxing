@@ -11,7 +11,8 @@
     "./book-clubs": "./src/book-clubs.ts",
     "./read-words": "./src/read-words.ts",
     "./read-form": "./src/read-form.ts",
-    "./video-rooms": "./src/video-rooms.ts"
+    "./video-rooms": "./src/video-rooms.ts",
+    "./video-call": "./src/video-call.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

@@ -1,8 +1,8 @@
 // The call itself, on Cloudflare RealtimeKit's core SDK with Foxing's own screen. Client only (.client: the server build leaves it
 // out) and loaded lazily by video-room.tsx. The token came from the server after its checks; what a person may do in the call
 // (no screen share, no recording, the host's waiting room) is set by their preset there, so nothing here can widen it.
-// It imports the SDK and React and nothing else of Foxing's but types: what it shares with other pages would be moved into the scripts every
-// page loads. Report and Remove come in from video-room.tsx.
+// Of Foxing's it imports only @foxing/client/video-call, which only a page that shows a room loads: what it shared with every
+// page would be moved into the scripts every page loads. Report and Remove come in from video-room.tsx.
 import {
   RealtimeKitProvider,
   type RTKParticipant,
@@ -10,7 +10,7 @@ import {
   useRealtimeKitMeeting,
   useRealtimeKitSelector,
 } from "@cloudflare/realtimekit-react";
-import type { RoomOver } from "@foxing/client/video-rooms";
+import { leaveCall, type RoomOver, useCallState, useStartCall } from "@foxing/client/video-call";
 import type { RoomJoin } from "@foxing/types";
 import { type ReactNode, useEffect, useRef } from "react";
 
@@ -22,31 +22,12 @@ type Props = {
   onRemove?: (userId: string) => void;
   /** The call is over for this person, and why. */
   onOver: (why: RoomOver) => void;
-  /** How long until the room's time is up, in milliseconds. */
-  left: number;
   /** The host's "End the call for everyone". */
   onEnd?: () => void;
 };
 
-const OVER: readonly string[] = ["kicked", "rejected", "ended", "left"] satisfies RoomOver[];
-
 export default function VideoCall(props: Props) {
-  const [meeting, initMeeting] = useRealtimeKitClient();
-  const started = useRef(false);
-  const { call, onOver } = props;
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    // Everyone comes in with the microphone and the camera off.
-    void initMeeting({ authToken: call.token, defaults: { audio: false, video: false } })
-      .then((made) => made?.join())
-      .catch(() => onOver("failed"));
-  }, [initMeeting, call.token, onOver]);
-
-  // Leaving the page leaves the call.
-  useEffect(() => () => leave(meeting), [meeting]);
-
+  const meeting = useStartCall(useRealtimeKitClient(), props.call.token, props.onOver);
   return (
     <RealtimeKitProvider value={meeting} fallback={<p role="status">Connecting.</p>}>
       <Call {...props} />
@@ -54,34 +35,20 @@ export default function VideoCall(props: Props) {
   );
 }
 
-function Call({ call, left, actions, onRemove, onOver, onEnd }: Props) {
+function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
   const { meeting } = useRealtimeKitMeeting();
-  const state = useRealtimeKitSelector((m) => m.self.roomState);
-  const others = useRealtimeKitSelector((m) => m.participants.joined.toArray());
-  const waiting = useRealtimeKitSelector((m) => m.participants.waitlisted.toArray());
-  const micOn = useRealtimeKitSelector((m) => m.self.audioEnabled);
-  const camOn = useRealtimeKitSelector((m) => m.self.videoEnabled);
-
-  useEffect(() => {
-    if (OVER.includes(state)) onOver(state as RoomOver);
-  }, [state, onOver]);
-
-  // The room's time is up: this browser leaves by itself, and the server shuts the room for anyone who does not.
-  useEffect(() => {
-    if (left > 0) return;
-    leave(meeting);
-    onOver("ended");
-  }, [left, meeting, onOver]);
-
-  if (state === "init") return <p role="status">Connecting.</p>;
-  if (state === "waitlisted")
-    return <p role="status">You are in the waiting room. The host will let you in.</p>;
-  if (state === "disconnected") return <p role="status">Connection lost. Reconnecting.</p>;
+  const { wait, others, waiting, micOn, camOn, clock } = useCallState(
+    useRealtimeKitSelector,
+    meeting,
+    call.endsAt,
+    onOver,
+  );
+  if (wait) return <p role="status">{wait}</p>;
 
   return (
     <div className="cap-stack" data-gap="4">
       <p className="cap-text" data-size="small" data-face="ui" role="timer">
-        {Math.ceil(left / 60_000)} minutes left. {others.length + 1} here.
+        {clock}
       </p>
 
       {call.host && waiting.length > 0 ? (
@@ -186,7 +153,7 @@ function Call({ call, left, actions, onRemove, onOver, onEnd }: Props) {
             Mute everyone
           </button>
         ) : null}
-        <button type="button" className="cap-btn" onClick={() => leave(meeting)}>
+        <button type="button" className="cap-btn" onClick={() => leaveCall(meeting)}>
           Leave
         </button>
         {onEnd ? (
@@ -197,11 +164,6 @@ function Call({ call, left, actions, onRemove, onOver, onEnd }: Props) {
       </div>
     </div>
   );
-}
-
-/** Leaving twice (the button, then the page going away) is not an error to show anyone. */
-function leave(meeting: { leave(): Promise<void> } | undefined) {
-  meeting?.leave().catch(() => {});
 }
 
 type Seen = Pick<RTKParticipant, "registerVideoElement" | "deregisterVideoElement">;

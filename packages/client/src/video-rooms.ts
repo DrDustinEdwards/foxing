@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
+import { mayReturn, ROOM_OVER, type RoomOver } from "./video-call";
 
 const room = (meetingId: string) => [...keys.reads, "room", meetingId] as const;
 const path = (meetingId: string) => `/meetings/${encodeURIComponent(meetingId)}/room`;
@@ -73,17 +74,6 @@ export const ROOM_RULES = [
   "Everyone here is 18 or older and has been a member for at least a day.",
 ];
 
-/** Why a call is over for this person, by the video service's word for it; `failed` is ours. */
-export const ROOM_OVER = {
-  kicked: "The host removed you from this call.",
-  rejected: "The host did not let you in.",
-  ended: "This call has ended.",
-  left: "You left the call.",
-  failed: "The call could not connect. Check your connection and try again.",
-};
-export type RoomOver = keyof typeof ROOM_OVER;
-export const isRoomOver = (state: string): state is RoomOver => state in ROOM_OVER;
-
 const time = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -103,25 +93,56 @@ export const mayEnter = (status: W.RoomStatus) =>
   !status.refusal &&
   (status.state === "open" || (status.state === "waiting_for_host" && status.isHost));
 
-/** The room's status, asked again every 15 seconds while it can still change, so "the host has opened the room" arrives by itself. */
+/**
+ * The room's status, asked again while it can still change, so "the host has opened the room" arrives by itself: every 15 seconds
+ * once it is time, and before that at the time it opens (within the hour, for a screen left up).
+ */
 export function useLiveRoomStatus(meetingId: string, seed?: W.RoomStatus) {
   const query = useRoomStatus(meetingId, seed);
   const state = query.data?.state;
+  const opensAt = query.data?.opensAt ?? 0;
   const { refetch } = query;
   useEffect(() => {
     if (state === "ended") return;
-    const timer = setInterval(() => void refetch(), 15_000);
+    const every =
+      state === "early" ? Math.min(Math.max(opensAt - Date.now(), 15_000), 3_600_000) : 15_000;
+    const timer = setInterval(() => void refetch(), every);
     return () => clearInterval(timer);
-  }, [state, refetch]);
+  }, [state, opensAt, refetch]);
   return query.data;
 }
 
-/** Milliseconds until the room's time is up, counted down every 15 seconds. */
-export function useTimeLeft(endsAt: number) {
-  const [left, setLeft] = useState(() => endsAt - Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setLeft(endsAt - Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, [endsAt]);
-  return left;
+/** The way into a room and what its host does to it, as the room's screen holds them. */
+export function useRoomDoor(meetingId: string) {
+  const join = useJoinRoom();
+  const close = useCloseRoom();
+  const remove = useRemoveFromRoom();
+  const [call, setCall] = useState<W.RoomJoin | null>(null);
+  const [over, setOver] = useState<RoomOver | null>(null);
+  const at = { meetingId };
+  return {
+    /** The server's way in, while this person is in the call. */
+    call: over ? null : call,
+    /** Why the call is over for this person, once it is. */
+    over: over && ROOM_OVER[over],
+    onOver: setOver,
+    /** Whether the way in is still offered: before the call, and after one this person left or that failed. */
+    open: !over || mayReturn(over),
+    entering: join.pending,
+    enter: () =>
+      void join.run(at).then((made) => {
+        if (!made) return;
+        setCall(made);
+        setOver(null);
+      }),
+    enterError: join.error,
+    /** The host's two acts; null for anyone else. */
+    host: call?.host
+      ? {
+          end: () => void close.run(at),
+          remove: (userId: string) => remove.fire({ ...at, userId }),
+          error: remove.error ?? close.error,
+        }
+      : null,
+  };
 }
