@@ -24,6 +24,5 @@ export function readLine(read: ReadCard): string {
   const readers = `${read.seatsTaken} ${read.seatsTaken === 1 ? "reader" : "readers"}`;
   const state =
     read.state === "open" && read.startsOn ? `Starts ${read.startsOn}` : STATE[read.state];
-  const words = [`Led by ${personName(read.leader)}`, state, readers, priceWords(read.price)];
-  return (read.adultsOnly ? [...words, "For adults"] : words).join(" · ");
+  return [`Led by ${personName(read.leader)}`, state, readers, priceWords(read.price)].join(" · ");
 }
