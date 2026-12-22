@@ -46,7 +46,13 @@ describe("blocks and reports", () => {
     await seedBook("b1");
     await d
       .insert(schema.clubs)
-      .values({ id: "c1", name: "C", creatorId: "ana", currentBookId: "b1" });
+      .values({
+        id: "c1",
+        name: "C",
+        creatorId: "ana",
+        currentBookId: "b1",
+        publishedAt: new Date(),
+      });
     for (const userId of ["ana", "bob", "cy"])
       await d.insert(schema.clubMembers).values({ clubId: "c1", userId });
     await d.insert(schema.clubThreads).values([
@@ -68,10 +74,10 @@ describe("blocks and reports", () => {
 
     expect((await call("/threads/t2", { user: "ana" })).status).toBe(404);
     expect((await call("/threads/t2", { user: "cy" })).status).toBe(200);
-    const club = (await (await call("/clubs/c1", { user: "ana" })).json()) as {
+    const list = (await (await call("/reads/c1/threads", { user: "ana" })).json()) as {
       threads: { id: string }[];
     };
-    expect(club.threads.map((t) => t.id)).toEqual(["t1"]);
+    expect(list.threads.map((t) => t.id)).toEqual(["t1"]);
 
     await call("/blocks/bob", { method: "DELETE", user: "ana" });
     expect(await posts("ana")).toEqual(["p1", "p2"]);
@@ -221,7 +227,7 @@ describe("blocks and reports", () => {
     expect((await send("/threads/t1/posts", { content: "The keys to chapter 3" })).status).toBe(
       201,
     );
-    expect((await send("/clubs/c1/threads", { title: "kys" })).status).toBe(422);
+    expect((await send("/reads/c1/threads", { title: "kys" })).status).toBe(422);
     expect((await send("/me", { bio: "kys" }, "PATCH")).status).toBe(422);
     expect((await send("/lists", { title: "kys", isPublic: true })).status).toBe(422);
     expect((await send("/lists", { title: "kys" })).status).toBe(201);

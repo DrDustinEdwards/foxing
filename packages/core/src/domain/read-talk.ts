@@ -8,7 +8,7 @@ import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import { likeSummary } from "../repositories/reactions";
-import { notBlocked } from "../repositories/safety";
+import { hasBlocked, notBlocked } from "../repositories/safety";
 import { bookChapters, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
@@ -33,6 +33,9 @@ async function openThread(db: Db, viewerId: string, threadId: string) {
   const gate = thread && !thread.isRemoved ? await readGate(db, viewerId, thread.clubId) : null;
   // A thread the gate does not show answers like one that is not there.
   if (!thread || !gate || !threadAccess(gate, thread).read)
+    throw domainErrors.notFound("Thread not found.");
+  // Nor is a general thread started by someone the viewer blocked. A chapter's thread is nobody's.
+  if (!thread.chapterId && (await hasBlocked(db, viewerId, thread.authorId)))
     throw domainErrors.notFound("Thread not found.");
   return { thread, gate, ...threadAccess(gate, thread) };
 }
