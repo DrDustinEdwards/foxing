@@ -9,9 +9,6 @@ import { money, must } from "~/lib/read-form";
 import { FormError } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];
-// A class's order is refunded only by canceling its read.
-const canRefund = (o: Sale) =>
-  (o.status === "paid" || o.status === "past_due") && o.price?.kind !== "group";
 const STATUS: Record<Sale["status"], string> = {
   pending: "not paid yet",
   paid: "paid",
@@ -37,12 +34,17 @@ export function LeadEarnings({ readId }: { readId: string }) {
   if (list.isLoadingError) return <FormError error="The earnings did not load. Reload the page." />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
-  const sum = (label: string, cents: number) => (
-    <div className="cap-spread" data-gap="4">
-      <dt className="cap-text">{label}</dt>
-      <dd className="cap-text">{money(cents, total.currency)}</dd>
-    </div>
-  );
+  /** A row of the sum that ends in Yours. Each row after the first is taken off, and one that is nothing is left out. */
+  const sum = (label: string, cents: number, taken = true) =>
+    taken && !cents ? null : (
+      <div className="cap-spread" data-gap="4">
+        <dt className="cap-text">{label}</dt>
+        <dd className="cap-text">
+          {taken ? "−" : ""}
+          {money(cents, total.currency)}
+        </dd>
+      </div>
+    );
   const asked = refunding.subject;
 
   return (
@@ -53,10 +55,11 @@ export function LeadEarnings({ readId }: { readId: string }) {
           <dt className="cap-text">Seats paid for</dt>
           <dd className="cap-text">{total.paidSeats}</dd>
         </div>
-        {sum("Readers paid", total.grossCents)}
-        {sum("Refunded", total.refundedCents)}
+        {sum("Readers paid", total.grossCents, false)}
         {sum("Card fees", total.cardFeeCents)}
         {sum("Foxing's fee", total.foxingFeeCents)}
+        {sum("Not settled yet", total.unsettledCents)}
+        {sum("Your share of refunds", total.takenBackCents)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours
@@ -67,7 +70,10 @@ export function LeadEarnings({ readId }: { readId: string }) {
         </div>
       </dl>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        Yours counts a payment once it has settled, a few minutes after it is made.{" "}
+        {total.refundedCents
+          ? `Readers were given back ${money(total.refundedCents, total.currency)}. `
+          : ""}
+        A payment settles a few minutes after it is made.{" "}
         <Link to="/payouts">When and how you are paid</Link>
       </p>
 
@@ -78,13 +84,14 @@ export function LeadEarnings({ readId }: { readId: string }) {
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{nameOf(o)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {o.price ? money(o.price.cents, o.price.currency) : ""} · {STATUS[o.status]}
+                  {money(o.price.cents * o.seatCount, o.price.currency)}
+                  {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {STATUS[o.status]}
                   {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
                   {" · "}
                   <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
-              {canRefund(o) ? (
+              {o.refundableCents > 0 ? (
                 <button
                   type="button"
                   className="cap-btn"
@@ -121,7 +128,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
         title={`Refund ${asked ? nameOf(asked) : "this reader"}?`}
         body={[
           "The money goes back to their card, and your share of it is taken back from what you are owed.",
-          asked?.price?.kind === "monthly"
+          asked?.price.kind === "monthly"
             ? "Their newest payment is returned and the monthly payment stops."
             : "Their seat in the read ends.",
         ]}

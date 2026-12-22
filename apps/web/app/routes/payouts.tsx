@@ -56,7 +56,8 @@ function Paid() {
       </h2>
       <p className="cap-text">
         {money(balanceCents, currency)} is available to pay out. Foxing pays you at most once a
-        month, as soon as $25 or more is available.
+        month, as soon as $25 or more is available. Your share of a refunded seat is held back until
+        Stripe has taken it back.
       </p>
       {payouts.length === 0 ? (
         <p className="cap-text" data-tone="dim">
