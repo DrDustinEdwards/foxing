@@ -58,7 +58,22 @@ export const recurs = (priceKind: string | null) =>
   priceKind === "monthly" || priceKind === "yearly";
 
 /** The days one payment of a recurring price covers, as a gift of it and a refund of its unused part count them. */
-export const periodDays = (priceKind: string | null) => (priceKind === "yearly" ? 365 : 30);
+export const periodDays = (priceKind: string | null) =>
+  priceKind === "yearly" || priceKind === "annual" ? 365 : 30;
+
+/**
+ * How long a subscription whose card failed keeps what it paid for while the card is retried: it is ended before a second month
+ * would be charged (27 days is inside the shortest month). One that has never been paid, a Plus trial whose first charge failed,
+ * gets none.
+ */
+export const PAST_DUE_DAYS = 27;
+
+/**
+ * A dispute or fraud warning for this much or less is never contested, and the money goes back at once: Stripe takes a dispute fee
+ * whoever wins, and advises a refund when the payment is at or below it (https://docs.stripe.com/disputes/how-disputes-work). The
+ * fee is taken here as $15, the US card fee; https://stripe.com/pricing has the current one.
+ */
+export const SMALL_DISPUTE_CENTS = 1500;
 
 /** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
 export const sharePercent = (priceKind: string) =>

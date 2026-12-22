@@ -16,14 +16,28 @@ export async function refundStmts(
 ): Promise<Stmt[]> {
   const found = await ordersRepo.getPaymentByIntent(db, paymentIntentId);
   if (!found || found.payment.refundedCents >= refundedCents) return [];
-  const { order, payment } = found;
+  return moneyBackStmts(db, found.order, found.payment, refundedCents, now);
+}
+
+/** Plus, and a seat paid each month or year: what they bought ends when their subscription does, not with one payment. */
+const subscribed = (order: Order) =>
+  order.kind === "plus" || (order.kind === "seat" && recurs(order.priceKind));
+
+/** A payment's money, `refundedCents` of it in all, has gone back to its buyer: by a refund, or by a dispute the buyer won. */
+export function moneyBackStmts(
+  db: Db,
+  order: Order,
+  payment: OrderPayment,
+  refundedCents: number,
+  now: Date,
+): Stmt[] {
   const stmts = paymentsRepo.refundedStmts(db, payment, refundedCents, now);
-  // A seat bought once that is refunded in full ends (a class's seats are the leader's to close). A monthly seat ends with its subscription.
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
-  // A gift of a month or year is one payment, with no subscription to end it.
-  if (order.kind !== "seat" || !recurs(order.priceKind)) {
+  // Refunded in full, what was bought once ends (a class's seats are the leader's to close). A gift of a month or year is one
+  // payment, with no subscription to end it.
+  if (!subscribed(order)) {
     stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["paid", "disputed"]));
     if (order.priceKind !== "group") stmts.push(...boughtRepo.endStmts(db, order));
   }

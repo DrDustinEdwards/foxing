@@ -2,12 +2,15 @@ import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   useBillingPortal,
+  usePayDue,
   usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
 import type { PeoplePage, ReadNotificationPrefs } from "@foxing/types";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRevalidator, useSearchParams } from "react-router";
+import { UpdateCard } from "~/components/update-card";
 import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
 import { NativeSelect } from "capsomer/react/select-native";
 import { ThemeSwitch } from "capsomer/react/theme-switch";
@@ -32,6 +35,24 @@ export function BillingSection({
   const pending = portal.pending || leaving;
   const { error } = portal;
   const isPlus = tier === "plus";
+  const failed = status === "past_due" || status === "unpaid";
+  // Back from saving a new card at Stripe: what is owed is paid with it, once.
+  const [params, setParams] = useSearchParams();
+  const backWithCard = params.get("billing") === "card";
+  const payDue = usePayDue();
+  const { revalidate } = useRevalidator();
+  const [saved, setSaved] = useState(false);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!backWithCard || asked.current) return;
+    asked.current = true;
+    setParams({}, { replace: true });
+    void payDue.run().then((r) => {
+      if (!r) return;
+      setSaved(true);
+      void revalidate();
+    });
+  }, [backWithCard, payDue, revalidate, setParams]);
 
   async function manage() {
     const r = await portal.run();
@@ -51,8 +72,9 @@ export function BillingSection({
               <span className="cap-text" data-tone="ink" data-weight="strong">
                 Foxing Plus
               </span>
-              {status ? ` (${status})` : ""}.{periodEndLabel ? ` Renews ${periodEndLabel}.` : ""}
+              .{periodEndLabel && !failed ? ` Renews ${periodEndLabel}.` : ""}
             </p>
+            {failed && !saved ? <UpdateCard what="Foxing Plus" /> : null}
             <button
               type="button"
               onClick={() => void manage()}
@@ -84,7 +106,12 @@ export function BillingSection({
             ) : null}
           </>
         )}
-        <FormError error={error} />
+        {saved ? (
+          <p className="cap-text" data-size="small" role="status">
+            Your new card is saved.
+          </p>
+        ) : null}
+        <FormError error={error ?? payDue.error} />
       </div>
     </Card>
   );

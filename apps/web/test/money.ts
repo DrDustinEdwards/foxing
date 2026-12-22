@@ -25,6 +25,10 @@ export function fakeStripe() {
     expired: [] as string[],
     invoices: [] as Call[],
     voided: [] as string[],
+    portals: [] as Parameters<BillingClient["createPortalSession"]>[0][],
+    paidDue: [] as string[][],
+    disputesClosed: [] as string[],
+    customersDeleted: [] as string[],
     ended: [] as { id: string; when: string }[],
     refunds: [] as Call[],
     transfers: [] as Call[],
@@ -78,7 +82,8 @@ export function fakeStripe() {
     async expireCheckoutSession(id) {
       asked.expired.push(id);
     },
-    async createPortalSession() {
+    async createPortalSession(a) {
+      asked.portals.push(a);
       return { url: "https://stub.stripe/portal" };
     },
     async createInvoice(a) {
@@ -107,6 +112,12 @@ export function fakeStripe() {
     async endSubscription(id, when) {
       if (set.down) throw new Error("Stripe is down");
       asked.ended.push({ id, when });
+      // As at Stripe: one ended now reads as canceled from then on.
+      if (when === "now") {
+        set.subs.set(id, { ...set.subs.get(id), status: "canceled" });
+        if ((set.current?.id ?? "sub_plus") === id && set.current !== null)
+          set.current = { ...set.current, status: "canceled" };
+      }
     },
     async getInvoicePayment(invoiceId) {
       return `pi_${invoiceId}`;
@@ -184,6 +195,16 @@ export function fakeStripe() {
     },
     async createLeaderPayout(a) {
       asked.payouts.push(a);
+    },
+    async payWhatIsDue(_customerId, subscriptionIds) {
+      asked.paidDue.push(subscriptionIds);
+      return subscriptionIds.length;
+    },
+    async closeDispute(id) {
+      asked.disputesClosed.push(id);
+    },
+    async deleteCustomer(id) {
+      asked.customersDeleted.push(id);
     },
   };
   const api = testApi({

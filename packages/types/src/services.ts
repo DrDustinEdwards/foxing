@@ -204,6 +204,8 @@ export interface ReadEarnings {
   foxingFeeCents: number;
   /** What readers were given back, in full. The leader's part of it is in `takenBackCents`. */
   refundedCents: number;
+  /** Of `grossCents`: payments that came in after their card had first failed, less what was given back of them. */
+  recoveredCents: number;
   /** Payments whose share has not reached the leader yet. */
   unsettledCents: number;
   /** The leader's share of refunds, taken back from them. */

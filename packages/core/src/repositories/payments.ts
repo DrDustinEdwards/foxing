@@ -206,9 +206,9 @@ export async function claimPayment(db: Db, id: string, now: Date): Promise<Order
 }
 
 /** The leader's share of what has been refunded of a payment, rounded up: what they must give back in all. */
-export function shareDue(p: OrderPayment): number {
+export function shareDue(p: OrderPayment, refundedCents = p.refundedCents): number {
   const whole = p.amountCents - p.cardFeeCents - p.feeCents;
-  return Math.ceil((whole * p.refundedCents) / p.amountCents);
+  return Math.ceil((whole * Math.min(refundedCents, p.amountCents)) / p.amountCents);
 }
 
 /** Refunded shares of the leader's that Stripe has yet to take back and that are not written off as debt: held back from payouts. */
@@ -220,16 +220,33 @@ export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<num
       and(
         eq(orderPayments.leaderId, leaderId),
         isNotNull(orderPayments.settledAt),
-        gt(orderPayments.refundedCents, 0),
+        or(gt(orderPayments.refundedCents, 0), isNotNull(orderPayments.disputedCents)),
       ),
     );
-  return rows.reduce((sum, p) => sum + Math.max(0, shareDue(p) - p.reversedCents - p.debtCents), 0);
+  // What a bank is asking back may go back too: the share of it waits until the bank decides.
+  return rows.reduce(
+    (sum, p) =>
+      sum +
+      Math.max(
+        0,
+        shareDue(p, p.refundedCents + (p.disputedCents ?? 0)) - p.reversedCents - p.debtCents,
+      ),
+    0,
+  );
+}
+
+/** Marks what a bank is asking back from a payment while its dispute is undecided; null once it is decided. */
+export function disputedStmt(db: Db, paymentId: string, cents: number | null): Stmt {
+  return db
+    .update(orderPayments)
+    .set({ disputedCents: cents })
+    .where(eq(orderPayments.id, paymentId));
 }
 
 /**
  * Payments not finished at Stripe, those never tried first, then the longest since tried. One whose leader cannot be paid yet is
  * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
- * was closed: it bought nothing and is going back to its buyer.
+ * was closed: it bought nothing and is going back to its buyer. So is one a bank is disputing, until the bank decides.
  */
 export async function listUnsettledPayments(db: Db, limit: number) {
   return db
@@ -240,6 +257,7 @@ export async function listUnsettledPayments(db: Db, limit: number) {
     .where(
       and(
         isNull(orderPayments.settledAt),
+        isNull(orderPayments.disputedCents),
         ne(orders.status, "expired"),
         or(
           isNull(orderPayments.leaderId),
@@ -457,6 +475,8 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
         cardFeeCents: sql<number>`coalesce(sum(${orderPayments.cardFeeCents}), 0)`,
         foxingFeeCents: sql<number>`coalesce(sum(${orderPayments.feeCents}), 0)`,
         refundedCents: sql<number>`coalesce(sum(${orderPayments.refundedCents}), 0)`,
+        recoveredCents: sql<number>`coalesce(sum(case when ${orderPayments.recovered}
+          then ${orderPayments.amountCents} - ${orderPayments.refundedCents} else 0 end), 0)`,
         unsettledCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null
           then ${share} else 0 end), 0)`,
         takenBackCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0

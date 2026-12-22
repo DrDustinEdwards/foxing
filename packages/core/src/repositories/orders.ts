@@ -2,6 +2,7 @@
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
 import { type SQL, and, desc, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
 import {
   billingEvents,
@@ -210,6 +211,33 @@ export function setOrderStmt(
     .update(orders)
     .set({ ...values, updatedAt: new Date() })
     .where(and(eq(orders.id, id), inArray(orders.status, whereStatuses)));
+}
+
+/**
+ * Subscriptions whose card is failing and whose time is up: PAST_DUE_DAYS into the period the failed charge was for, or at once when
+ * no payment was ever made.
+ */
+export async function listOverdue(db: Db, now: Date): Promise<Order[]> {
+  const rows = await db
+    .select({
+      order: orders,
+      // Spelled out: inside the subquery a bare `id` would be the payment's own.
+      paid: sql<number>`EXISTS (SELECT 1 FROM order_payments WHERE order_id = orders.id)`,
+    })
+    .from(orders)
+    .where(and(eq(orders.status, "past_due"), isNotNull(orders.stripeSubscriptionId)))
+    .orderBy(orders.updatedAt)
+    .limit(200);
+  const DAY = 24 * 60 * 60_000;
+  return rows
+    .filter(
+      ({ order, paid }) =>
+        !paid ||
+        (order.periodEnd &&
+          order.periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(order.priceKind)) * DAY <=
+            now.getTime()),
+    )
+    .map((row) => row.order);
 }
 
 export async function listPayments(db: Db, orderIds: string[]): Promise<OrderPayment[]> {

@@ -82,6 +82,9 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
         {total.refundedCents
           ? `Readers were given back ${money(total.refundedCents, total.currency)}. `
           : ""}
+        {total.recoveredCents
+          ? `Recovered for you after a card failed: ${money(total.recoveredCents, total.currency)}. `
+          : ""}
         A payment settles a few minutes after it is made.{" "}
         <Link to="/payouts">When and how you are paid</Link>
       </p>

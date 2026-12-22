@@ -16,11 +16,11 @@ const event = (type: string, object: Record<string, unknown>, account: string | 
   interpretStripeEvent({ id: "evt_1", type, object, account });
 
 describe("tierForStatus", () => {
-  it("is plus while active, in trial or past due (Stripe is retrying), free once lapsed", () => {
-    expect(tierForStatus("active")).toBe("plus");
-    expect(tierForStatus("trialing")).toBe("plus");
-    expect(tierForStatus("past_due")).toBe("plus");
-    for (const status of ["canceled", "unpaid", "incomplete_expired", "paused"]) {
+  it("is plus while active, in trial or owed a payment that can still be made, free once ended", () => {
+    for (const status of ["active", "trialing", "past_due", "unpaid"]) {
+      expect(tierForStatus(status)).toBe("plus");
+    }
+    for (const status of ["canceled", "incomplete_expired", "paused"]) {
       expect(tierForStatus(status)).toBe("free");
     }
   });
@@ -112,8 +112,12 @@ describe("interpretStripeEvent", () => {
       subscriptionId: "sub_1",
       customerId: "cus_1",
       amountCents: 1000,
+      retried: false,
     });
     expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
+    expect(event("invoice.paid", { ...invoice, attempt_count: 3 })).toMatchObject({
+      retried: true,
+    });
     // A school's invoice carries its order itself and has no subscription.
     expect(
       event("invoice.paid", { id: "in_2", amount_paid: 24000, metadata: { order_id: "o_2" } }),
@@ -128,7 +132,26 @@ describe("interpretStripeEvent", () => {
     });
     expect(event("charge.dispute.created", { payment_intent: "pi_1" })).toMatchObject({
       lost: null,
+      disputeId: null,
+      amountCents: null,
+      refundable: false,
     });
+    // While the bank is only asking, the charge can still be refunded.
+    const inquiry = { id: "dp_1", payment_intent: "pi_1", amount: 900, is_charge_refundable: true };
+    expect(
+      event("charge.dispute.created", { ...inquiry, status: "warning_needs_response" }),
+    ).toMatchObject({ disputeId: "dp_1", amountCents: 900, refundable: true });
+    expect(event("charge.dispute.created", { ...inquiry, status: "needs_response" })).toMatchObject(
+      { refundable: false },
+    );
+    const warning = { payment_intent: "pi_1", actionable: true };
+    expect(event("radar.early_fraud_warning.created", warning)).toEqual({
+      op: "fraud_warning",
+      paymentIntentId: "pi_1",
+    });
+    expect(event("radar.early_fraud_warning.created", { ...warning, actionable: false }).op).toBe(
+      "ignore",
+    );
     expect(
       event("charge.dispute.closed", { payment_intent: "pi_1", status: "lost" }),
     ).toMatchObject({ op: "dispute", lost: true });
@@ -649,11 +672,74 @@ describe("the Stripe client", () => {
     await client.endSubscription("sub_1", "now");
     await client.endSubscription("sub_1", "period_end");
     expect(sent.map((s) => [s.method, s.body])).toEqual([
+      ["GET", ""],
       ["DELETE", ""],
       ["POST", "cancel_at_period_end=true"],
     ]);
     // A key that may not stop it is a failure to report, not a subscription already gone.
     stripe({ status: 403, body: { error: { code: "permission_error" } } });
     await expect(client.endSubscription("sub_1", "now")).rejects.toThrow();
+  });
+
+  const paths = (sent: { method: string; url: string }[]) =>
+    sent.map((s) => `${s.method} ${s.url.replace("https://api.stripe.com/v1/", "")}`);
+
+  it("cancels what a subscription still owes before ending it now", async () => {
+    const sent = stripe({ body: { data: [{ id: "in_1" }, { id: "in_2" }] } }, { body: {} });
+    await client.endSubscription("sub_1", "now");
+    expect(paths(sent)).toEqual([
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+      "POST invoices/in_1/void",
+      "POST invoices/in_2/void",
+      "DELETE subscriptions/sub_1",
+    ]);
+  });
+
+  it("opens the portal on its new-card step only when asked, and pays what is owed with the saved card", async () => {
+    const portal = stripe({ body: { url: "https://stripe.test/portal" } });
+    const args = { customerId: "cus_1", returnUrl: "https://foxing.app/settings" };
+    await client.createPortalSession(args);
+    await client.createPortalSession({ ...args, updateCard: true });
+    expect(portal[0].body).toBe("customer=cus_1&return_url=https://foxing.app/settings");
+    expect(portal[1].body).toBe(
+      "customer=cus_1&return_url=https://foxing.app/settings&flow_data[type]=payment_method_update" +
+        "&flow_data[after_completion][type]=redirect" +
+        "&flow_data[after_completion][redirect][return_url]=https://foxing.app/settings",
+    );
+
+    const sent = stripe(
+      { body: { invoice_settings: { default_payment_method: "pm_new" } } },
+      { body: {} },
+      { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
+      { body: {} },
+      // The new card is refused for the second: it stays open, and Stripe's event says so.
+      { status: 402, body: { error: { code: "card_declined" } } },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toBe(1);
+    expect(paths(sent)).toEqual([
+      "GET customers/cus_1",
+      "POST subscriptions/sub_1",
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+      "POST invoices/in_1/pay",
+      "POST invoices/in_2/pay",
+    ]);
+    expect(sent[1].body).toBe("default_payment_method=pm_new");
+    expect(sent[3].body).toBe("payment_method=pm_new");
+    // No card was saved: nothing is tried.
+    const none = stripe({ body: { invoice_settings: { default_payment_method: null } } });
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toBe(0);
+    expect(none).toHaveLength(1);
+  });
+
+  it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {
+    const sent = stripe({ body: {} });
+    await client.closeDispute("dp_1");
+    await client.deleteCustomer("cus_1");
+    expect(paths(sent)).toEqual(["POST disputes/dp_1/close", "DELETE customers/cus_1"]);
+    stripe({ status: 404, body: { error: { code: "resource_missing" } } });
+    await client.closeDispute("dp_1");
+    await client.deleteCustomer("cus_1");
+    stripe({ status: 403, body: { error: { code: "permission_error" } } });
+    await expect(client.deleteCustomer("cus_1")).rejects.toThrow();
   });
 });
