@@ -11,13 +11,15 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { CompanionStatus } from "@/components/reader/companion-status";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 
 interface CompanionChatProps {
   visible: boolean;
   bookTitle: string;
   bookId: string;
+  /** The read the reader is in, so the answer knows its chapters and the leader's notes. */
+  readId?: string;
   seedQuestion?: string | null;
   onClose: () => void;
 }
@@ -31,6 +33,7 @@ export function CompanionChat({
   visible,
   bookTitle,
   bookId,
+  readId,
   seedQuestion,
   onClose,
 }: CompanionChatProps) {
@@ -49,19 +52,29 @@ export function CompanionChat({
     setInput(seedQuestion ?? "");
   }, [visible, seedQuestion, resetCompanion]);
 
-  async function send() {
+  // Asks the last question in `asked` and adds the reply; `send` and Try again both come here.
+  async function ask(asked: ChatMessage[]) {
+    const message = asked.at(-1)?.content;
+    if (!message) return;
+    const reply = await companion.run({
+      action: "chat",
+      bookId,
+      readId,
+      message,
+      threadId: companion.threadId ?? undefined,
+    });
+    if (reply) answered(reply);
+  }
+  const answered = (reply: string) =>
+    setMessages((asked) => [...asked, { role: "assistant", content: reply }]);
+
+  function send() {
     const message = input.trim();
     if (!message || sending) return;
     const updated = [...messages, { role: "user" as const, content: message }];
     setMessages(updated);
     setInput("");
-    const reply = await companion.run({
-      action: "chat",
-      bookId,
-      message,
-      threadId: companion.threadId ?? undefined,
-    });
-    if (reply) setMessages([...updated, { role: "assistant", content: reply }]);
+    void ask(updated);
   }
 
   return (
@@ -92,7 +105,11 @@ export function CompanionChat({
           </View>
         </View>
 
-        <ScrollView className="flex-1 px-4" contentContainerStyle={{ paddingVertical: 16 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          className="flex-1 px-4"
+          contentContainerStyle={{ paddingVertical: 16 }}
+        >
           {messages.length === 0 ? (
             <Text className="font-ui text-sm mt-8 text-center text-text-tertiary-light dark:text-text-tertiary-dark">
               Ask anything about {bookTitle}.
@@ -132,41 +149,12 @@ export function CompanionChat({
           ) : sending ? (
             <ActivityIndicator color={colors.brandUi} className="mt-2" />
           ) : null}
-          {companion.planRequired ? (
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 14,
-                color: colors.textSecondary,
-                marginTop: 8,
-              }}
-            >
-              The companion is a Foxing Plus feature.
-            </Text>
-          ) : companion.error ? (
-            <Text
-              accessibilityRole="alert"
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 13,
-                color: colors.textSecondary,
-                marginTop: 8,
-              }}
-            >
-              {companion.error}
-            </Text>
-          ) : companion.nearLimit ? (
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 13,
-                color: colors.textSecondary,
-                marginTop: 8,
-              }}
-            >
-              You have used most of this month's reading help. It renews on the 1st.
-            </Text>
-          ) : null}
+          <CompanionStatus
+            companion={companion}
+            onAnswer={answered}
+            planLine="The companion is a Foxing Plus feature."
+            onRetry={() => void ask(messages)}
+          />
         </ScrollView>
 
         <KeyboardStickyView>
@@ -177,11 +165,11 @@ export function CompanionChat({
               placeholder="Ask something…"
               placeholderTextColor={colors.textTertiary}
               className="font-ui flex-1 rounded-full px-4 py-3 bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border border-border-interactive-light dark:border-border-interactive-dark"
-              onSubmitEditing={() => void send()}
+              onSubmitEditing={() => send()}
               returnKeyType="send"
             />
             <Pressable
-              onPress={() => void send()}
+              onPress={() => send()}
               disabled={sending || !input.trim()}
               accessibilityRole="button"
               accessibilityLabel="Send message"
