@@ -68,6 +68,20 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"),
 });
 
 // Further pages of a chapter's group notes; the first comes with the chapter page.
+readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, createPostInput);
+  const { post, threadId, readId, live } = await readTalk.createChapterPost(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    c.req.param("chapterId"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ post, threadId }, 201);
+});
+
 readTalkRoutes.get("/reads/:id/chapters/:chapterId/notes", async (c) => {
   const session = requireSession(c);
   const db = c.get("db");

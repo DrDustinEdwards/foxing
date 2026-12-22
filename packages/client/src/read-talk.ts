@@ -101,6 +101,19 @@ export function useCreatePost() {
   });
 }
 
+/** A post in a chapter's own thread, behind that chapter's lock. */
+export function useCreateChapterPost() {
+  const api = useApi();
+  return useWrite<
+    W.CreatePostInput & { readId: string; chapterId: string },
+    { post: W.ReadPostItem; threadId: string }
+  >({
+    write: ({ readId, chapterId, ...input }) =>
+      api.post(`/reads/${readId}/chapters/${chapterId}/posts`, input),
+    invalidates: ({ readId }) => shows({ readId }),
+  });
+}
+
 export function useRemoveThread() {
   const api = useApi();
   return useWrite<Required<Place> & W.RemoveInput>({

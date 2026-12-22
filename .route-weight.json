@@ -38,8 +38,8 @@
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/demos/stats": {
-      "budget_bytes": 257500,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 257700,
+      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained posting in a chapter's thread"
     },
     "routes/demos/year": {
       "budget_bytes": 256000,
@@ -62,12 +62,12 @@
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports"
     },
     "routes/sign-in-confirm": {
-      "budget_bytes": 220500,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 220700,
+      "reason": "hydrates React for the sign-in form; the shared client hooks gained posting in a chapter's thread"
     },
     "routes/signup": {
-      "budget_bytes": 220500,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 220700,
+      "reason": "hydrates React for the sign-in form; the shared client hooks gained posting in a chapter's thread"
     }
   },
   "baseline": {
