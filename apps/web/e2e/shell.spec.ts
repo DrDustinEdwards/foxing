@@ -8,7 +8,9 @@ test.describe("app shell", () => {
   test('"/" stays the marketing page for anonymous visitors', async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: /read the classics/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /read a book together/i }),
+    ).toBeVisible();
   });
 
   test("a chart's toolbar shows its inline icons and responds to hover", async ({ page }) => {
@@ -34,9 +36,7 @@ test.describe("app shell", () => {
     await expect(header.getByRole("button", { name: /your account/i })).toHaveCount(0);
   });
 
-  test("the Books and Celebrity Picks panels open, and every header link resolves", async ({
-    page,
-  }) => {
+  test("the Books panel opens, and every header link resolves", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     const header = page.getByRole("banner");
 
@@ -56,10 +56,7 @@ test.describe("app shell", () => {
     await expect(books.getByRole("link", { name: /all books/i })).toBeVisible();
     await expect(books.getByRole("link", { name: /before 1800/i })).toBeVisible();
     await collect(books);
-    await header.getByRole("button", { name: /celebrity picks/i }).click();
-    const picks = header.getByRole("group", { name: /celebrity picks/i });
-    await expect(picks.getByRole("link", { name: /view all picks/i })).toBeVisible();
-    await collect(picks);
+    await expect(header.getByText(/celebrity picks/i)).toHaveCount(0);
 
     expect(hrefs.size).toBeGreaterThan(0);
     for (const href of hrefs) {
