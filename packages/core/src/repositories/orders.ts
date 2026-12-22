@@ -176,9 +176,13 @@ export async function listOrdersForRead(
     .limit(limit);
 }
 
-/** A read's money. The leader's share of a payment is known once it is settled; what was taken back for refunds comes off it. */
+/**
+ * A read's money. The leader's share of a payment counts once it is settled; until then it is `unsettledCents`. What was taken back
+ * from them for refunds is `takenBackCents`. So gross, less the two fees, the unsettled and the taken back, is always the net.
+ */
 export async function sumOrdersForRead(db: Db, clubId: string) {
   const ofRead = eq(orders.clubId, clubId);
+  const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
   const [[seats], [money]] = await Promise.all([
     db
       .select({ paidSeats: sql<number>`coalesce(sum(${orders.seatCount}), 0)` })
@@ -190,9 +194,12 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
         cardFeeCents: sql<number>`coalesce(sum(${orderPayments.cardFeeCents}), 0)`,
         foxingFeeCents: sql<number>`coalesce(sum(${orderPayments.feeCents}), 0)`,
         refundedCents: sql<number>`coalesce(sum(${orderPayments.refundedCents}), 0)`,
+        unsettledCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null
+          then ${share} else 0 end), 0)`,
+        takenBackCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0
+          else ${orderPayments.reversedCents} + ${orderPayments.debtCents} end), 0)`,
         netCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0
-          else ${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents}
-            - ${orderPayments.reversedCents} - ${orderPayments.debtCents} end), 0)`,
+          else ${share} - ${orderPayments.reversedCents} - ${orderPayments.debtCents} end), 0)`,
       })
       .from(orderPayments)
       .innerJoin(orders, eq(orders.id, orderPayments.orderId))
