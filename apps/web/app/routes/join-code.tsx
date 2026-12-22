@@ -22,7 +22,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 
   return {
     code: params.code,
-    club: { slug: club.slug, name: club.name, description: club.description },
+    club: {
+      slug: club.slug,
+      name: club.name,
+      description: club.description,
+      adultsOnly: club.adultsOnly,
+    },
     memberCount,
     alreadyMember: membership?.status === "active",
   };
@@ -38,8 +43,9 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
   const { run, error, pending } = useJoinByCode();
 
   async function join() {
-    // A seat that waits on the leader or on payment says so on the read's page, which the code opens.
-    if (await run({ code })) void navigate(`/reads/${club.slug}?code=${code}`);
+    // A seat that waits on the leader or on payment says so on the read's page, which the code opens. A read for
+    // adults is joined there too, where the reader says they are 18 or over.
+    if (club.adultsOnly || (await run({ code }))) void navigate(`/reads/${club.slug}?code=${code}`);
   }
 
   return (
