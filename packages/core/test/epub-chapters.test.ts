@@ -213,6 +213,32 @@ describe("extractChapters: nested contents", () => {
     expect(titles(r)).toEqual(["Chapter 1", "I. A Scandal", "On Salt", "On Sand", "On Sugar"]);
   });
 
+  it("keeps a numbered run under one name as chapters, though its heading has an opening of its own", async () => {
+    const canto = (id: string) => `<h3 id="${id}">Canto</h3>${prose()}`;
+    const r = await extract({
+      spine: {
+        "a.xhtml": `<h2>Inferno</h2>${prose()}${canto("c1")}${canto("c2")}${canto("c3")}`,
+        "b.xhtml": prose(),
+        "c.xhtml": prose(),
+        "d.xhtml": prose(),
+        "e.xhtml": prose(),
+      },
+      nav:
+        link(
+          "a.xhtml",
+          "Inferno",
+          link("a.xhtml#c1", "Canto I") +
+            link("a.xhtml#c2", "Canto II") +
+            link("a.xhtml#c3", "Canto III"),
+        ) +
+        link("b.xhtml", "Notes on the Text") +
+        link("c.xhtml", "Afterword") +
+        link("d.xhtml", "A Life") +
+        link("e.xhtml", "Sources"),
+    });
+    expect(titles(r).slice(0, 4)).toEqual(["Inferno", "Canto I", "Canto II", "Canto III"]);
+  });
+
   it("does not take the book's own title, over a long title page, for one big chapter", async () => {
     const r = await extract({
       spine: {

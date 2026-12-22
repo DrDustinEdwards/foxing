@@ -72,7 +72,7 @@ export function chapterSpans(
   });
 }
 
-/** The pieces of two neighbouring chapters as one chapter's: pieces that meet in a file become one. */
+/** The pieces of two neighboring chapters as one chapter's: pieces that meet in a file become one. */
 export function joinSpans(
   first: readonly ChapterSpan[],
   second: readonly ChapterSpan[],

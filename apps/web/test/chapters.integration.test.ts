@@ -426,7 +426,7 @@ describe("a listing", () => {
     expect(titles(original)).toEqual(["Roots", "Trunk", "Crown"]);
   });
 
-  it("keeps a chapter someone has a record of: it is merged into its neighbour, records and all", async () => {
+  it("keeps a chapter someone has a record of: it is merged into its neighbor, records and all", async () => {
     const [roots, trunk, crown] = listing.chapters;
     const done = (id: string) =>
       callApi(api, `/books/${listing.book.id}/chapters/${id}/finished`, {
@@ -453,7 +453,7 @@ describe("a listing", () => {
         user: "ch-lister",
         body: { intoChapterId: into },
       });
-    expect((await merge(roots.id, crown.id)).status).toBe(422); // not neighbours
+    expect((await merge(roots.id, crown.id)).status).toBe(422); // not neighbors
     const merged = (await (await merge(trunk.id, crown.id)).json()) as BookChapters;
     expect(titles(merged)).toEqual(["Roots", "Crown"]);
     expect(await finishedChapterIds(db(), "ch-other", listing.book.id)).toEqual(
@@ -488,7 +488,7 @@ describe("merging chapters of a book with text", () => {
 });
 
 describe("merging a chapter that reads are talking about", () => {
-  it("moves the talk, the notes and both kinds of reading record to the neighbour", async () => {
+  it("moves the talk, the notes and both kinds of reading record to the neighbor", async () => {
     const made = (await (
       await callApi(api, "/listings", {
         method: "POST",

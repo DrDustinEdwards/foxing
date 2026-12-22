@@ -42,6 +42,15 @@ const PART = /^(?:part|book|volume|vol|act)\b|^(?:the )?\p{L}+ (?:part|book|volu
 const CHAPTER = /^(?:chapter|ch)\b/;
 const NUMBERED = /^(?:\d+|[ivxlcdm]+)\b/;
 const BARE_NUMBER = /^(?:\d+|[ivxlcdm]+)$/;
+// "Canto IV", "Letter 12", "Stave Two": a numbered run under one name is a run of chapters, unless the name says it is a section.
+const SERIES = /^(\p{L}+) (?:\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten)\b/u;
+const SECTION_NAMES = new Set(["section", "sec", "part", "page"]);
+
+function isSeries(titles: string[]): boolean {
+  if (titles.length < 2) return false;
+  const name = SERIES.exec(titles[0])?.[1];
+  return !!name && !SECTION_NAMES.has(name) && titles.every((t) => SERIES.exec(t)?.[1] === name);
+}
 // Scripts written without spaces count one word a character.
 const WORD =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{N}\p{M}'’]+/gu;
@@ -168,7 +177,8 @@ function holdsSections(entry: Placed, inner: Placed[], total: number): boolean {
   const title = normalizeText(entry.title);
   const innerTitles = inner.map((e) => normalizeText(e.title));
   if (CHAPTER.test(title)) return true;
-  if (entry.holder || innerTitles.some((t) => CHAPTER.test(t))) return false;
+  if (entry.holder || innerTitles.some((t) => CHAPTER.test(t)) || isSeries(innerTitles))
+    return false;
   if (inner.length * 2 > total) return false; // most of the contents: the book's title
   if (NUMBERED.test(title) && innerTitles.every((t) => BARE_NUMBER.test(t))) return true;
   const first = inner[0];

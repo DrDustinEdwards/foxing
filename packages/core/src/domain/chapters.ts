@@ -287,8 +287,8 @@ export async function setChapters(
 }
 
 /**
- * Folds a chapter into the one beside it and deletes it: its notes, reading records and place in every read move to the neighbour.
- * Where a read has both chapters, the neighbour's thread takes the posts of this one's.
+ * Folds a chapter into the one beside it and deletes it: its notes, reading records and place in every read move to the neighbor.
+ * Where a read has both chapters, the neighbor's thread takes the posts of this one's.
  */
 export async function mergeChapter(
   db: Db,
@@ -350,7 +350,7 @@ export async function mergeChapter(
       .where(
         sql`chapter_id = ${src} AND read_through_id NOT IN (SELECT kept.read_through_id FROM reader_chapters kept WHERE kept.chapter_id = ${dst})`,
       ),
-    // Reads that hold both chapters: the posts move to the neighbour's thread, and this chapter's thread and place go.
+    // Reads that hold both chapters: the posts move to the neighbor's thread, and this chapter's thread and place go.
     db
       .update(clubPosts)
       .set({
@@ -363,7 +363,7 @@ export async function mergeChapter(
       ),
     db.delete(clubThreads).where(bothInRead("club_threads")),
     db.delete(readChapters).where(bothInRead("read_chapters")),
-    // Reads that hold only this chapter: its place and thread become the neighbour's.
+    // Reads that hold only this chapter: its place and thread become the neighbor's.
     db
       .update(clubThreads)
       .set({ chapterId: intoChapterId })

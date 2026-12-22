@@ -106,7 +106,7 @@ describe("how far through its chapter a position is", () => {
 });
 
 describe("joinSpans", () => {
-  it("makes two neighbours' pieces one chapter's, joining the pieces that meet in a file", () => {
+  it("makes two neighbors' pieces one chapter's, joining the pieces that meet in a file", () => {
     const [one, two] = book;
     expect(joinSpans(one.spans, two.spans)).toEqual([
       { href: "a.xhtml", from: 0, to: 1, weight: 1000 },
