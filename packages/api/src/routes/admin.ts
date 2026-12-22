@@ -2,7 +2,14 @@
 // requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspend and tier changes are preview then
 // perform (admin-roles.ts). Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
-import { adminRepo, CATALOG_CHECK_NAMES, catalogRepo, deleteAccount, webUrl } from "@foxing/core";
+import {
+  adminRepo,
+  CATALOG_CHECK_NAMES,
+  catalogRepo,
+  deleteAccount,
+  safetyRepo,
+  webUrl,
+} from "@foxing/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -85,6 +92,14 @@ adminRoutes.get("/admin/clubs", async (c) => {
     await page(query, (limit, offset) =>
       adminRepo.listClubsAdmin(c.get("db"), { q: query.q, limit, offset }),
     ),
+  );
+});
+
+adminRoutes.get("/admin/reports", async (c) => {
+  requireAdmin(c);
+  const query = validatedQuery(c, pageQuery.omit({ q: true }));
+  return c.json(
+    await page(query, (limit, offset) => safetyRepo.listOpenReports(c.get("db"), limit, offset)),
   );
 });
 
@@ -313,6 +328,15 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
   const { on } = await parseJson(c, onOff);
   found(await adminRepo.setClubVerified(c.get("db"), id, on, admin.id));
   await audit(c, on ? "club.verify" : "club.unverify", { id });
+  return c.json({ ok: true });
+});
+
+adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
+  requireAdmin(c);
+  const id = c.req.param("id");
+  const { status } = await parseJson(c, z.object({ status: z.enum(["actioned", "dismissed"]) }));
+  found(await safetyRepo.closeReport(c.get("db"), id, status));
+  await audit(c, `report.${status}`, { id });
   return c.json({ ok: true });
 });
 

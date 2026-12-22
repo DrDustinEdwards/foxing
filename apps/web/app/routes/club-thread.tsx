@@ -3,10 +3,12 @@ import { Time } from "capsomer/react/time";
 import { createDb, views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
+import { SafetyActions } from "~/components/social/safety-actions";
 import { Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/club-thread";
+import { useNavigate } from "react-router";
 import { useHydrated } from "capsomer/react/hooks";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -27,6 +29,9 @@ export default function ClubThread({ loaderData, params }: Route.ComponentProps)
   const { club, thread, posts, isMember } = useThreadPage(params.threadId, loaderData.page).data;
   const { run, error, pending } = useCreatePost();
   const hydrated = useHydrated();
+  const navigate = useNavigate();
+  // A thread someone you blocked started is gone for you.
+  const leave = () => void navigate(`/clubs/${club.slug}`);
 
   useClubLive(isMember ? club.id : null);
 
@@ -48,6 +53,12 @@ export default function ClubThread({ loaderData, params }: Route.ComponentProps)
             </Link>
           </p>
           <h1 className="fx-club-thread-title">{thread.title}</h1>
+          <SafetyActions
+            person={thread.author}
+            targetType="club_thread"
+            targetId={thread.id}
+            onBlocked={leave}
+          />
         </div>
 
         <ul className="cap-stack" data-gap="5" data-testid="post-list">
@@ -63,6 +74,12 @@ export default function ClubThread({ loaderData, params }: Route.ComponentProps)
                   {p.author?.id === viewerId ? "You" : "Member"} ·{" "}
                   <Time at={p.createdAt} format="exact" />
                 </p>
+                <SafetyActions
+                  person={p.author}
+                  targetType="club_post"
+                  targetId={p.id}
+                  onBlocked={p.author?.id === thread.author?.id ? leave : undefined}
+                />
               </li>
             ))
           )}

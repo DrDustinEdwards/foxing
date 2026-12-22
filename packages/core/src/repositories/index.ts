@@ -38,6 +38,8 @@ export type {
 export * as socialRepo from "./social";
 export type { ReadingList, ReadingListBook, ActivityEvent } from "./social";
 
+export * as safetyRepo from "./safety";
+
 export * as diaryRepo from "./diary";
 export type { DiaryEntry } from "./diary";
 

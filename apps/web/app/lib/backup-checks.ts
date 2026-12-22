@@ -40,6 +40,8 @@ export const BACKUP_REQUIRED_TABLES = [
   "vocabulary",
   "follows",
   "close_friends",
+  "blocks",
+  "reports",
   "clubs",
   "club_members",
   "club_books",

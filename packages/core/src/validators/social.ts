@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { webUrl } from "./web-url";
-import { diaryVisibility, reactionTarget } from "../enums";
+import { diaryVisibility, reactionTarget, reportReason, reportTarget } from "../enums";
 
 // diary_entries is THE review + rating home. rating_half is 1-10 halves (0.5-5 stars);
 // omit for a review-only entry. Re-reads are allowed, so there is no per-book uniqueness.
@@ -59,3 +59,11 @@ export const reactionInput = z.object({
   kind: z.string().min(1).max(40).optional(), // defaults to 'like'
 });
 export type ReactionInput = z.infer<typeof reactionInput>;
+
+export const createReportInput = z.object({
+  targetType: reportTarget,
+  targetId: z.string().min(1),
+  reason: reportReason,
+  note: z.string().trim().max(500).optional(),
+});
+export type CreateReportInput = z.infer<typeof createReportInput>;

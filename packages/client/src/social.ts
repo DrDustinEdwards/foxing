@@ -191,6 +191,51 @@ export function useCloseFriend() {
   });
 }
 
+/** The people the reader has blocked, newest first. */
+export function useBlocks() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.blocks,
+    queryFn: () => api.get<{ blocked: W.ProfileSummary[] }>("/blocks").then((r) => r.blocked),
+  });
+}
+
+/** Refetches every open screen that shows other people's writing. */
+export function useBlock() {
+  const api = useApi();
+  return useWrite<{ userId: string; on: boolean }>({
+    write: ({ userId, on }) =>
+      on ? api.post(`/blocks/${userId}`) : api.delete(`/blocks/${userId}`),
+    invalidates: () => [
+      keys.blocks,
+      keys.people,
+      keys.profiles,
+      keys.feed,
+      keys.clubs,
+      keys.lists,
+      keys.allAnnotations,
+    ],
+  });
+}
+
+export const REPORT_REASONS: { value: W.ReportReason; label: string }[] = [
+  { value: "spam", label: "Spam" },
+  { value: "harassment", label: "Harassment" },
+  { value: "hate", label: "Hate" },
+  { value: "sexual", label: "Sexual content" },
+  { value: "other", label: "Something else" },
+];
+
+export function useReport() {
+  const api = useApi();
+  return useWrite<{
+    targetType: W.ReportTarget;
+    targetId: string;
+    reason: W.ReportReason;
+    note?: string;
+  }>({ write: (input) => api.post("/reports", { ...input }) });
+}
+
 export function useReaction() {
   const api = useApi();
   return useWrite<{ targetType: W.ReactionTarget; targetId: string; on: boolean; kind?: string }>({

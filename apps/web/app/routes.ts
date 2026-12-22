@@ -89,6 +89,7 @@ export default [
     route("admin/celebrity-picks", "routes/admin-picks.tsx"),
     route("admin/books", "routes/admin-books.tsx"),
     route("admin/clubs", "routes/admin-clubs.tsx"),
+    route("admin/reports", "routes/admin-reports.tsx"),
     route("admin/users", "routes/admin-users.tsx"),
     route("admin/users/:id", "routes/admin-user-detail.tsx"),
     route("admin/notifications", "routes/admin-notifications.tsx"),

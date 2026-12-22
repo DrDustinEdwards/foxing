@@ -9,11 +9,13 @@ import { CoverPicture } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import { FollowButton } from "~/components/social/follow-button";
+import { SafetyActions } from "~/components/social/safety-actions";
 import { Avatar, Container, EmptyState, TagPill } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { absoluteUrl, buildMeta, noindexPageMeta } from "~/lib/seo";
+import { useNavigate } from "react-router";
 import type { Route } from "./+types/u-profile";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -85,6 +87,7 @@ function activityLabel(type: string, data: Record<string, unknown>): string {
 
 export default function UProfile({ loaderData, params }: Route.ComponentProps) {
   const { signedIn } = loaderData;
+  const navigate = useNavigate();
   const page = useProfilePage(params.username, loaderData.page).data;
   if (page.isPrivate) {
     return <PrivateProfile profile={page.profile} />;
@@ -149,6 +152,12 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
               {signedIn ? (
                 <CloseFriendToggle userId={profile.id} isClose={viewerHasAsCloseFriend} />
               ) : null}
+              <SafetyActions
+                person={profile}
+                targetType="profile"
+                targetId={profile.id}
+                onBlocked={() => void navigate("/people")}
+              />
             </div>
           )}
         </header>

@@ -1,0 +1,167 @@
+import { env } from "cloudflare:test";
+import { createDb, loadReaderAnnotations, schema } from "@foxing/core";
+import { beforeEach, describe, expect, it } from "vitest";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
+
+const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
+  callApi(testApi({ checkAdminAccess: async () => true }), path, req);
+const db = () => createDb(env.DB);
+const block = (user: string, id: string) => call(`/blocks/${id}`, { method: "POST", user });
+const report = (user: string, body: unknown) => call("/reports", { method: "POST", user, body });
+
+async function posts(user: string) {
+  const res = await call("/threads/t1", { user });
+  return ((await res.json()) as { posts: { id: string }[] }).posts.map((p) => p.id);
+}
+
+async function annotation(id: string, userId: string, fields: Record<string, unknown> = {}) {
+  await db()
+    .insert(schema.annotations)
+    .values({ id, userId, bookId: "b1", type: "highlight", visibility: "public", ...fields });
+}
+
+describe("blocks and reports", () => {
+  beforeEach(async () => {
+    const d = db();
+    for (const t of [
+      schema.reports,
+      schema.blocks,
+      schema.adminAuditLog,
+      schema.annotations,
+      schema.closeFriends,
+      schema.follows,
+      schema.clubPosts,
+      schema.clubThreads,
+      schema.clubMembers,
+      schema.clubs,
+      schema.books,
+      schema.profiles,
+      schema.user,
+    ]) {
+      await d.delete(t);
+    }
+    for (const id of ["ana", "bob", "cy"]) await seedUser(id);
+    await seedBook("b1");
+    await d
+      .insert(schema.clubs)
+      .values({ id: "c1", name: "C", creatorId: "ana", currentBookId: "b1" });
+    for (const userId of ["ana", "bob", "cy"])
+      await d.insert(schema.clubMembers).values({ clubId: "c1", userId });
+    await d.insert(schema.clubThreads).values([
+      { id: "t1", clubId: "c1", authorId: "ana", title: "Ana's" },
+      { id: "t2", clubId: "c1", authorId: "bob", title: "Bob's" },
+    ]);
+    await d.insert(schema.clubPosts).values([
+      { id: "p1", threadId: "t1", authorId: "ana", content: "from ana" },
+      { id: "p2", threadId: "t1", authorId: "bob", content: "from bob" },
+    ]);
+  });
+
+  it("hides a blocked person's posts and threads from the blocker only, until unblocked", async () => {
+    expect((await block("ana", "bob")).status).toBe(201);
+
+    expect(await posts("ana")).toEqual(["p1"]);
+    expect(await posts("bob")).toEqual(["p1", "p2"]);
+    expect(await posts("cy")).toEqual(["p1", "p2"]);
+
+    expect((await call("/threads/t2", { user: "ana" })).status).toBe(404);
+    expect((await call("/threads/t2", { user: "cy" })).status).toBe(200);
+    const club = (await (await call("/clubs/c1", { user: "ana" })).json()) as {
+      threads: { id: string }[];
+    };
+    expect(club.threads.map((t) => t.id)).toEqual(["t1"]);
+
+    await call("/blocks/bob", { method: "DELETE", user: "ana" });
+    expect(await posts("ana")).toEqual(["p1", "p2"]);
+  });
+
+  it("hides a blocked person's notes in a book: public, club and replies", async () => {
+    await annotation("a-public", "bob");
+    await annotation("a-club", "bob", { visibility: "club" });
+    await annotation("a-reply", "bob", { type: "comment", visibility: "club", clubId: "c1" });
+    await annotation("a-cy", "cy");
+    const seen = async (viewer: string) => {
+      const r = await loadReaderAnnotations(db(), viewer, "b1");
+      return [...r.others, ...r.comments].map((a) => a.id).sort();
+    };
+    expect(await seen("ana")).toEqual(["a-club", "a-cy", "a-public", "a-reply"]);
+    await block("ana", "bob");
+    expect(await seen("ana")).toEqual(["a-cy"]);
+    expect(await seen("cy")).toEqual(["a-club", "a-public", "a-reply"]);
+  });
+
+  it("ends follows and close friends both ways, refuses new ones, and hides the profile", async () => {
+    await call("/follows/bob", { method: "PUT", user: "ana" });
+    await call("/follows/ana", { method: "PUT", user: "bob" });
+    await call("/close-friends/bob", { method: "PUT", user: "ana" });
+    await block("ana", "bob");
+
+    expect(await db().select().from(schema.follows)).toEqual([]);
+    expect(await db().select().from(schema.closeFriends)).toEqual([]);
+    expect((await call("/follows/ana", { method: "PUT", user: "bob" })).status).toBe(404);
+    expect((await call("/close-friends/ana", { method: "PUT", user: "bob" })).status).toBe(404);
+    expect((await call("/u/bob", { user: "ana" })).status).toBe(404);
+    expect((await call("/u/bob", { user: "cy" })).status).toBe(200);
+  });
+
+  it("keeps one row per pair, refuses blocking yourself or nobody, and lists only your own", async () => {
+    await block("ana", "bob");
+    expect((await block("ana", "bob")).status).toBe(201);
+    expect(await db().select().from(schema.blocks)).toHaveLength(1);
+    expect((await block("ana", "ana")).status).toBe(422);
+    expect((await block("ana", "nobody")).status).toBe(404);
+    expect((await call("/blocks/bob", { method: "POST" })).status).toBe(401);
+
+    const list = async (user: string) =>
+      ((await (await call("/blocks", { user })).json()) as { blocked: { id: string }[] }).blocked;
+    expect((await list("ana")).map((p) => p.id)).toEqual(["bob"]);
+    expect(await list("bob")).toEqual([]);
+  });
+
+  it("records a report with the author it names, and checks what it is given", async () => {
+    const good = { targetType: "club_post", targetId: "p2", reason: "spam", note: "again" };
+    expect((await report("ana", good)).status).toBe(201);
+    expect(await db().select().from(schema.reports)).toMatchObject([
+      { reporterId: "ana", reportedUserId: "bob", targetId: "p2", status: "open", note: "again" },
+    ]);
+
+    await annotation("a-private", "bob", { visibility: "private" });
+    expect((await report("ana", { ...good, reason: "dull" })).status).toBe(422);
+    expect((await report("ana", { ...good, targetType: "book" })).status).toBe(422);
+    expect((await report("ana", { ...good, note: "x".repeat(501) })).status).toBe(422);
+    expect((await report("ana", { ...good, targetId: "none" })).status).toBe(404);
+    expect(
+      (await report("ana", { ...good, targetType: "annotation", targetId: "a-private" })).status,
+    ).toBe(404);
+    expect((await report("bob", good)).status).toBe(422);
+    expect(await db().select().from(schema.reports)).toHaveLength(1);
+  });
+
+  it("shows open reports to an admin only, who closes each once", async () => {
+    await report("cy", { targetType: "club_post", targetId: "p2", reason: "hate" });
+    await seedUser("admin");
+    expect((await call("/admin/reports", { user: "cy" })).status).toBe(403);
+
+    const open = async () =>
+      (
+        (await (await call("/admin/reports", { user: "admin" })).json()) as {
+          items: { id: string; content: string; reported: string; reporter: string }[];
+        }
+      ).items;
+    const [item] = await open();
+    expect(item).toMatchObject({ content: "from bob", reported: "bob", reporter: "cy" });
+
+    const close = () =>
+      call(`/admin/reports/${item.id}`, {
+        method: "POST",
+        user: "admin",
+        body: { status: "actioned" },
+      });
+    expect((await close()).status).toBe(200);
+    expect((await close()).status).toBe(404);
+    expect(await open()).toEqual([]);
+    const [row] = await db().select().from(schema.reports);
+    expect(row.status).toBe("actioned");
+    expect(row.handledAt).toBeInstanceOf(Date);
+  });
+});

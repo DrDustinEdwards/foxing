@@ -112,17 +112,19 @@ export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
 export const reportTargetValues = tuple([
-  "annotation",
   "club_post",
   "club_thread",
-  "diary_entry",
-  "reading_list",
-  "journal_post",
+  "annotation",
   "profile",
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
-export const reportStatusValues = tuple(["open", "reviewing", "resolved", "dismissed"] as const);
+export type ReportTarget = z.infer<typeof reportTarget>;
+
+export const reportReasonValues = tuple(["spam", "harassment", "hate", "sexual", "other"] as const);
+export const reportReason = z.enum(reportReasonValues);
+
+export const reportStatusValues = tuple(["open", "actioned", "dismissed"] as const);
 export const reportStatus = z.enum(reportStatusValues);
 
 export const pushPlatformValues = tuple(["ios", "android"] as const);

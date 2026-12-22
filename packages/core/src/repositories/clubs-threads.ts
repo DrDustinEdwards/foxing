@@ -3,6 +3,7 @@ import type { Db } from "../db";
 import type { ClubPost, ClubThread } from "./clubs";
 import { clubPosts, clubThreads } from "../schema";
 import { and, desc, eq } from "drizzle-orm";
+import { notBlocked } from "./safety";
 
 export async function createThread(
   db: Db,
@@ -40,11 +41,22 @@ export async function getThreadById(db: Db, id: string): Promise<ClubThread | nu
   return row ?? null;
 }
 
-export async function listThreads(db: Db, clubId: string, limit = 50): Promise<ClubThread[]> {
+export async function listThreads(
+  db: Db,
+  clubId: string,
+  viewerId: string | null,
+  limit = 50,
+): Promise<ClubThread[]> {
   return db
     .select()
     .from(clubThreads)
-    .where(and(eq(clubThreads.clubId, clubId), eq(clubThreads.isRemoved, false)))
+    .where(
+      and(
+        eq(clubThreads.clubId, clubId),
+        eq(clubThreads.isRemoved, false),
+        notBlocked(db, viewerId, clubThreads.authorId),
+      ),
+    )
     .orderBy(desc(clubThreads.isPinned), desc(clubThreads.createdAt))
     .limit(limit);
 }
@@ -86,11 +98,22 @@ export async function getPostById(db: Db, id: string): Promise<ClubPost | null> 
   return row ?? null;
 }
 
-export async function listPosts(db: Db, threadId: string, limit = 200): Promise<ClubPost[]> {
+export async function listPosts(
+  db: Db,
+  threadId: string,
+  viewerId: string | null,
+  limit = 200,
+): Promise<ClubPost[]> {
   return db
     .select()
     .from(clubPosts)
-    .where(and(eq(clubPosts.threadId, threadId), eq(clubPosts.isRemoved, false)))
+    .where(
+      and(
+        eq(clubPosts.threadId, threadId),
+        eq(clubPosts.isRemoved, false),
+        notBlocked(db, viewerId, clubPosts.authorId),
+      ),
+    )
     .orderBy(clubPosts.createdAt)
     .limit(limit);
 }

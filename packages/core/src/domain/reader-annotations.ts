@@ -106,7 +106,7 @@ export async function loadReaderAnnotations(
     readerSocial.clubOthers(db, bookId, coReaders),
     readerSocial.friendOthers(db, bookId, closeFriends),
     readerSocial.publicOthers(db, bookId, viewerId),
-    clubIds.length > 0 ? readerSocial.commentsInClubs(db, bookId, clubIds) : Promise.resolve([]),
+    readerSocial.commentsInClubs(db, bookId, clubIds, viewerId),
     readerSocial.popularHighlights(db, bookId),
   ]);
 

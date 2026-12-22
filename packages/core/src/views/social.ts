@@ -9,6 +9,7 @@ import * as diaryRepo from "../repositories/diary";
 import * as libraryRepo from "../repositories/library";
 import * as profilesRepo from "../repositories/profiles";
 import * as reactionsRepo from "../repositories/reactions";
+import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
 import { finishedSpread } from "./library";
 import { isPublicPref } from "./visibility";
@@ -75,7 +76,7 @@ export async function profilePage(
   viewerId: string | null,
 ): Promise<W.ProfilePage | null> {
   const profile = await profilesRepo.getProfileByUsername(db, username);
-  if (!profile) return null;
+  if (!profile || (await safetyRepo.hasBlocked(db, viewerId, profile.id))) return null;
 
   const isOwner = viewerId === profile.id;
   // A non-public profile shows a "private" notice to everyone but its owner, with just
@@ -195,7 +196,7 @@ export async function diaryEntry(
   viewerId: string | null,
 ): Promise<W.DiaryEntry | null> {
   const entry = await diaryRepo.getEntryById(db, entryId);
-  if (!entry) return null;
+  if (!entry || (await safetyRepo.hasBlocked(db, viewerId, entry.userId))) return null;
   if (viewerId !== entry.userId) {
     const owner = await profilesRepo.getProfileById(db, entry.userId);
     if (!owner || !isPublicPref(owner.visibility?.profile)) return null;
@@ -227,6 +228,12 @@ export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
   };
 }
 
+export async function blocked(db: Db, viewerId: string): Promise<W.ProfileSummary[]> {
+  const ids = await safetyRepo.listBlockedIds(db, viewerId);
+  const summaries = await profilesRepo.getProfileSummaries(db, ids);
+  return ids.map((id) => summaries.get(id)).filter((p) => p !== undefined);
+}
+
 export async function myLists(db: Db, userId: string): Promise<W.MyList[]> {
   const [rows, summaries] = await Promise.all([
     socialRepo.listListsForUser(db, userId),
@@ -249,7 +256,7 @@ export async function listPage(
   viewerId: string | null,
 ): Promise<W.ListPage | null> {
   const list = await socialRepo.getListById(db, listId);
-  if (!list) return null;
+  if (!list || (await safetyRepo.hasBlocked(db, viewerId, list.userId))) return null;
   const isOwner = viewerId === list.userId;
   if (!list.isPublic && !isOwner) return null;
 
@@ -294,7 +301,7 @@ export async function recap(
     "userId" in target
       ? await profilesRepo.getProfileById(db, target.userId)
       : await profilesRepo.getProfileByUsername(db, target.username);
-  if (!p) return null;
+  if (!p || (await safetyRepo.hasBlocked(db, viewerId, p.id))) return null;
   if ("username" in target && viewerId !== p.id && !isPublicPref(p.visibility?.profile)) {
     return null;
   }

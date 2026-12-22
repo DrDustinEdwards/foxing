@@ -1,10 +1,10 @@
-import { usePeople } from "@foxing/client";
+import { useBlock, useBlocks, usePeople } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import { FollowButton } from "~/components/social/follow-button";
-import { Avatar, Container, EmptyState, PageHeader } from "~/components/ui";
+import { Avatar, Container, EmptyState, FormError, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/people";
@@ -48,6 +48,8 @@ function Row({
 
 export default function People({ loaderData }: Route.ComponentProps) {
   const { following, followers, closeFriends } = usePeople(loaderData).data;
+  const blocked = useBlocks().data ?? [];
+  const { fire, pending, error } = useBlock();
 
   return (
     <PageShell>
@@ -108,6 +110,29 @@ export default function People({ loaderData }: Route.ComponentProps) {
             </ul>
           )}
         </section>
+
+        {blocked.length > 0 ? (
+          <section className="cap-stack">
+            <h2 className="cap-title" data-size="3">
+              Blocked
+            </h2>
+            <ul className="cap-stack" data-gap="3">
+              {blocked.map((p) => (
+                <Row key={p.id} p={p}>
+                  <button
+                    type="button"
+                    className="cap-btn"
+                    disabled={pending}
+                    onClick={() => fire({ userId: p.id, on: false })}
+                  >
+                    Unblock
+                  </button>
+                </Row>
+              ))}
+            </ul>
+            <FormError error={error} />
+          </section>
+        ) : null}
       </Container>
     </PageShell>
   );
