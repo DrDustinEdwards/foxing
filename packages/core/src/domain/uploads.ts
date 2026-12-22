@@ -8,7 +8,9 @@ import { domainErrors } from "./errors";
 import { changeBookStatus } from "./library";
 import { explodeEpub, type ExplodeResult } from "./epub-explode";
 
-export const UPLOAD_MAX_BYTES = 40 * 1024 * 1024;
+export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+// The Worker has 128 MB: the file, its unpacked copy and the cleaned markup must all fit.
+const UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
 const UPLOAD_LIMIT = 50;
 
 // Font obfuscation is the only encryption an open EPUB uses; any other algorithm is a DRM scheme, which Foxing never opens.
@@ -35,7 +37,7 @@ export async function addUpload(
   bytes: ArrayBuffer,
 ): Promise<{ bookId: string; slug: string; title: string }> {
   if (bytes.byteLength > UPLOAD_MAX_BYTES)
-    throw domainErrors.validation("That file is over 40 MB.");
+    throw domainErrors.validation("That file is over 25 MB.");
   const [{ n }] = await db
     .select({ n: count() })
     .from(books)
@@ -45,9 +47,11 @@ export async function addUpload(
 
   let exploded: ExplodeResult;
   try {
-    exploded = await explodeEpub(Buffer.from(bytes));
+    exploded = await explodeEpub(Buffer.from(bytes), UNPACKED_MAX_BYTES);
   } catch {
-    throw domainErrors.validation("That file is not a readable EPUB.");
+    throw domainErrors.validation(
+      "That file is not a readable EPUB, or it is too large once opened.",
+    );
   }
   refuseDrm(exploded.files);
 
