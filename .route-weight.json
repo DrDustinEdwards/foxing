@@ -34,32 +34,32 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 255000,
+      "budget_bytes": 255300,
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/demos/stats": {
-      "budget_bytes": 257500,
+      "budget_bytes": 257800,
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/demos/year": {
-      "budget_bytes": 255800,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 256000,
+      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports"
     },
     "routes/email-confirm": {
-      "budget_bytes": 221300,
-      "reason": "hydrates React for the email-change link"
+      "budget_bytes": 221200,
+      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports"
     },
     "routes/login": {
-      "budget_bytes": 220900,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 220800,
+      "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports"
     },
     "routes/read": {
-      "budget_bytes": 227100,
-      "reason": "the in-browser book reader hydrates React and carries report and block"
+      "budget_bytes": 227000,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports"
     },
     "routes/search": {
-      "budget_bytes": 233500,
-      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings"
+      "budget_bytes": 233400,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 220800,

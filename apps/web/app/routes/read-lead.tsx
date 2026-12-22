@@ -7,6 +7,7 @@ import { PageShell } from "~/components/page-shell";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { LeadDetails } from "~/components/reads/lead-details";
 import { LeadPeople } from "~/components/reads/lead-people";
+import { LeadReports } from "~/components/reads/lead-reports";
 import { LeadSchedule } from "~/components/reads/lead-schedule";
 import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -144,6 +145,9 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
             <TabsTrigger value="people" count={leading.waiting || undefined}>
               People
             </TabsTrigger>
+            <TabsTrigger value="reports" count={leading.openReports || undefined}>
+              Reports
+            </TabsTrigger>
             <TabsTrigger value="details">Details</TabsTrigger>
             {earns ? <TabsTrigger value="earnings">Earnings</TabsTrigger> : null}
           </TabsList>
@@ -152,6 +156,9 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
           </TabsContent>
           <TabsContent value="people">
             <LeadPeople page={page} isLeader={isLeader} viewerId={viewerId} />
+          </TabsContent>
+          <TabsContent value="reports">
+            <LeadReports readId={read.id} />
           </TabsContent>
           {earns ? (
             <TabsContent value="earnings">

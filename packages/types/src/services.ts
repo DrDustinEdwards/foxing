@@ -337,19 +337,18 @@ export interface DictionaryEntry {
 // Safety
 
 export interface ReportInput {
-  targetType: ReportTarget | "read";
+  targetType: ReportTarget;
   targetId: string;
   reason: ReportReason;
   note?: string;
 }
 
-/** A report in the leader's queue; who sent it is not said. */
+/** A report in the leader's queue. Who sent it is not said, nor the note they wrote, which could give them away. */
 export interface ReadReport {
   id: string;
   targetType: ReportInput["targetType"];
   targetId: string;
   reason: ReportReason;
-  note: string | null;
   /** The text as it was when reported. */
   reportedText: string | null;
   reported: ProfileSummary | null;
@@ -366,6 +365,7 @@ export interface CloseReadReportInput {
 }
 
 export interface AdminReport extends ReadReport {
+  note: string | null;
   reporter: ProfileSummary | null;
   read: ReadRef | null;
 }

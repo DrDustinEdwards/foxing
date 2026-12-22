@@ -35,7 +35,7 @@ export default defineConfig(async () => {
             CLUB_ROOM: "ClubRoom",
             RATE_LIMITER: { className: "RateLimiter", useSQLite: true },
           },
-          compatibilityDate: "2026-07-01",
+          compatibilityDate: "2026-12-22",
           compatibilityFlags: ["nodejs_compat"],
           d1Databases: ["DB"],
           kvNamespaces: ["APP_KV"],
