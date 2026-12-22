@@ -11,7 +11,7 @@ export function useConfirmAdult() {
   const api = useApi();
   return useWrite<void, { adultConfirmedAt: number }>({
     write: () => api.post("/me/adult"),
-    invalidates: () => [keys.me],
+    invalidates: () => [keys.me, keys.writers],
   });
 }
 

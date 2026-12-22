@@ -3,6 +3,7 @@ import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import * as recapDomain from "../domain/recap";
 import * as socialDomain from "../domain/social";
+import { writerRow } from "../domain/writers";
 import * as annotationsRepo from "../repositories/annotations";
 import * as catalogRepo from "../repositories/catalog";
 import * as diaryRepo from "../repositories/diary";
@@ -110,6 +111,7 @@ export async function profilePage(
     publicShelves,
     finishedBooks,
     publicHighlights,
+    writes,
   ] = await Promise.all([
     diaryRepo.listEntriesForUser(db, profile.id, allowed, { limit: 30 }),
     socialRepo.listListsForUser(db, profile.id, { publicOnly: !isOwner }),
@@ -126,6 +128,7 @@ export async function profilePage(
     libraryRepo.listPublicShelves(db, profile.id),
     libraryRepo.listFinishedBooks(db, profile.id, 8),
     annotationsRepo.listPublicHighlights(db, profile.id, 6),
+    writerRow(db, profile.id),
   ]);
 
   return {
@@ -140,6 +143,7 @@ export async function profilePage(
       createdAt: ms(profile.createdAt),
     },
     isOwner,
+    hasWriterPage: writes?.visibility === "public",
     isFollowing,
     viewerHasAsCloseFriend,
     followerCount,

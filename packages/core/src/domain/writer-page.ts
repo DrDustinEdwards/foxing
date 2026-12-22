@@ -34,7 +34,7 @@ type ChapterRow = Omit<PageChapter, "membersAt" | "freeAt"> & {
 };
 
 /** `chapters` is the whole book in order: a page of front matter is as free as the chapter it comes before. */
-export function pageOpenings(book: PageBook, chapters: ChapterRow[]): PageChapter[] {
+function pageOpenings(book: PageBook, chapters: ChapterRow[]): PageChapter[] {
   let body = 0;
   return chapters.map(({ status, readyAt, ...c }) => {
     if (c.isBody) body++;

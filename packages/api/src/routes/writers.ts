@@ -1,5 +1,6 @@
 // Writers' pages. Only what is the page's alone is here: joining, paying, the members and the shared emails are a read's own routes on the
 // page's id (routes/reads.ts), and a release's place on the page is under /releases (routes/releases.ts).
+import { Hono } from "hono";
 import {
   recommendInput,
   shareEmailInput,
@@ -7,7 +8,6 @@ import {
   writerPageInput,
   writersDomain,
 } from "@foxing/core";
-import { Hono } from "hono";
 import { errors } from "../error";
 import { actorOf, parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
@@ -33,8 +33,8 @@ writerRoutes.put("/writers/me", rateLimit("write"), async (c) => {
 
 writerRoutes.put("/writers/me/recommendations", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const { writerIds } = await parseJson(c, recommendInput);
-  await writersDomain.setRecommendations(c.get("db"), session.id, writerIds);
+  const { usernames } = await parseJson(c, recommendInput);
+  await writersDomain.setRecommendations(c.get("db"), session.id, usernames);
   return c.json(await views.myWriterPage(c.get("db"), session.id));
 });
 

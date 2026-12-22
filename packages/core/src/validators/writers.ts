@@ -16,6 +16,8 @@ export const releasePageInput = z.object({
     .max(1000),
 });
 
-export const recommendInput = z.object({ writerIds: z.array(z.string().min(1).max(64)).max(10) });
+export const recommendInput = z.object({
+  usernames: z.array(z.string().trim().min(1).max(64)).max(10),
+});
 
 export const shareEmailInput = z.object({ shareEmail: z.boolean() });

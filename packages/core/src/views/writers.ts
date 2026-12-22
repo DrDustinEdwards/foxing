@@ -18,6 +18,7 @@ import {
   books,
   clubs,
   follows,
+  profiles,
   readChapters,
   readerChapters,
   writerRecommendations,
@@ -282,4 +283,38 @@ export async function afterChapter(
     hasMembership: !!viewer.page.priceCents,
     recommends,
   };
+}
+
+/** Where a chapter on a writer's page is read, for the links that name it by the page's row. Null when `pageId` is not a writer's page. */
+export async function writerChapterPath(db: Db, pageId: string, chapterId: string) {
+  const [at] = await db
+    .select({ slug: books.slug })
+    .from(readChapters)
+    .innerJoin(clubs, and(eq(clubs.id, readChapters.clubId), eq(clubs.isWriter, true)))
+    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+    .innerJoin(books, eq(books.id, bookChapters.bookId))
+    .where(and(eq(readChapters.clubId, pageId), eq(readChapters.chapterId, chapterId)));
+  return at ? `/read/${at.slug}?chapter=${chapterId}` : null;
+}
+
+/** For the sitemap: the open writers' pages with a release on them, but not the ones for adults. */
+export async function sitemapWriters(db: Db): Promise<{ username: string; updatedAt: Date }[]> {
+  const rows = await db
+    .select({ username: profiles.username, updatedAt: sql<number>`max(${books.updatedAt})` })
+    .from(clubs)
+    .innerJoin(profiles, eq(profiles.id, clubs.creatorId))
+    .innerJoin(books, eq(books.addedBy, clubs.creatorId))
+    .where(
+      and(
+        eq(clubs.isWriter, true),
+        eq(clubs.visibility, "public"),
+        eq(clubs.adultsOnly, false),
+        isNull(clubs.cancelledAt),
+        isNotNull(books.freeChapters),
+        isNull(books.withdrawnAt),
+      ),
+    )
+    .groupBy(profiles.username)
+    .orderBy(profiles.username);
+  return rows.map((r) => ({ username: r.username, updatedAt: new Date(Number(r.updatedAt)) }));
 }

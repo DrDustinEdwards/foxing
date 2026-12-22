@@ -49,7 +49,7 @@ export function useSaveWriterPage() {
 export function useSetRecommendations() {
   const api = useApi();
   return useWrite<string[], W.MyWriterPage>({
-    write: (writerIds) => api.put("/writers/me/recommendations", { writerIds }),
+    write: (usernames) => api.put("/writers/me/recommendations", { usernames }),
     invalidates: () => [keys.writers],
   });
 }

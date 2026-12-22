@@ -11,6 +11,8 @@ export default [
 
   route("u/:username", "routes/u-profile.tsx"),
   route("u/:username/recap/:year", "routes/recap.tsx"),
+  route("writers", "routes/writers.tsx"),
+  route("writers/:username", "routes/writer.tsx"),
   route("lists/:id", "routes/list-detail.tsx"),
 
   // Chart demos with sample numbers: no sign-in, noindex, nothing read from D1, so a live check sees what a reader does.
@@ -83,6 +85,7 @@ export default [
     route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
     route("join/:code", "routes/join-code.tsx"),
     route("write", "routes/write.tsx"),
+    route("write/page", "routes/write-page.tsx"),
     route("write/new", "routes/write-new.tsx"),
     route("write/:id", "routes/write-release.tsx"),
     route("feed", "routes/feed.tsx"),

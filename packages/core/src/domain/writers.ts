@@ -10,7 +10,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { blockedPair } from "../repositories/safety";
-import { bookRights, books, clubs, follows, writerRecommendations } from "../schema";
+import { bookRights, books, clubs, follows, profiles, writerRecommendations } from "../schema";
 import type { releasePageInput, writerPageInput } from "../validators/writers";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -128,24 +128,28 @@ export async function takeOffPage(db: Db, userId: string, bookId: string): Promi
 export async function setRecommendations(
   db: Db,
   writerId: string,
-  writerIds: string[],
+  usernames: string[],
 ): Promise<void> {
   await requirePage(db, writerId);
-  const wanted = [...new Set(writerIds)];
+  const names = [...new Set(usernames)];
   const found = await db
-    .select({ id: clubs.creatorId })
+    .select({ id: clubs.creatorId, username: profiles.username })
     .from(clubs)
+    .innerJoin(profiles, eq(profiles.id, clubs.creatorId))
     .where(
       and(
-        inArray(clubs.creatorId, wanted),
+        inArray(profiles.username, names),
         ne(clubs.creatorId, writerId),
         eq(clubs.isWriter, true),
         eq(clubs.visibility, "public"),
       ),
     );
-  for (const id of wanted) {
-    if (!found.some((f) => f.id === id) || (await blockedPair(db, writerId, id)))
-      throw domainErrors.notFound("That writer has no page here.");
+  const wanted: string[] = [];
+  for (const name of names) {
+    const id = found.find((f) => f.username === name)?.id;
+    if (!id || (await blockedPair(db, writerId, id)))
+      throw domainErrors.notFound(`${name} has no writer's page here.`);
+    wanted.push(id);
   }
   await db
     .delete(writerRecommendations)

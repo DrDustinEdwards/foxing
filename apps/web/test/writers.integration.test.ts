@@ -144,6 +144,27 @@ describe("a writer's page", () => {
     expect(await opens("mem", book)).toEqual([true, false, false]);
   });
 
+  it("opens the reader at the chapter a link names, unless it is closed or the reader's place is in it", async () => {
+    const id = await writer();
+    const book = await release(2);
+    await putOn(book, { freeAfterDays: 0 }, [0, 5]);
+    await seedUser("fan");
+    const at = async (chapter: string) =>
+      (await views.readerPage(db(), "fan", book.slug, chapter))!.initialLocator;
+    expect(await at(book.ids[0])).toMatchObject({ href: `ch-${book.ids[0]}.xhtml` });
+    expect(await at(book.ids[1])).toBeNull();
+    const progress = { href: `ch-${book.ids[0]}.xhtml`, locations: { progression: 0.4 } };
+    await db()
+      .insert(schema.userBooks)
+      .values({ userId: "fan", bookId: book.id, status: "reading", progress });
+    expect(await at(book.ids[0])).toEqual(progress);
+    // A message names a chapter by the page's own row.
+    expect(await views.writerChapterPath(db(), id, book.ids[0])).toBe(
+      `/read/${book.slug}?chapter=${book.ids[0]}`,
+    );
+    expect(await views.sitemapWriters(db())).toMatchObject([{ username: "ada" }]);
+  });
+
   it("frees later chapters after the days the writer chose, and a late chapter from when it was ready", async () => {
     await writer("ada", { price: null });
     const book = await release();
@@ -377,8 +398,8 @@ describe("finding writers", () => {
     await writer();
     await writer("bo", { about: "Ghosts." });
     await seedUser("nobody");
-    const set = (writerIds: string[]) =>
-      as("ada", "/writers/me/recommendations", "PUT", { writerIds });
+    const set = (usernames: string[]) =>
+      as("ada", "/writers/me/recommendations", "PUT", { usernames });
     expect((await set(["nobody"])).status).toBe(404);
     expect((await set(["ada"])).status).toBe(404);
     expect((await set(["bo"])).status).toBe(200);

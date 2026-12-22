@@ -137,6 +137,7 @@ function SiteFooter() {
           links={[
             { to: "/books", label: "All books" },
             { to: "/awards", label: "Literary awards" },
+            { to: "/writers", label: "Writers" },
             { to: "/search", label: "Search" },
           ]}
         />

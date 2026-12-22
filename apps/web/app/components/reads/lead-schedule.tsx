@@ -8,13 +8,7 @@ import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { FormError } from "../ui";
-import { must } from "~/lib/read-form";
-
-/** A moment as a datetime-local field holds it, on the browser's clock. */
-function toField(at: number | null): string {
-  if (at === null) return "";
-  return new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
+import { fromDateField, must, toDateField } from "~/lib/read-form";
 
 function IntroEditor({
   readId,
@@ -88,8 +82,8 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
     bookId,
     now: useNow(60_000),
     intros,
-    toText: toField,
-    fromText: (text) => (text ? new Date(text).getTime() : null),
+    toText: toDateField,
+    fromText: fromDateField,
     dateProblem: "One of the dates is not a date. Check them and save again.",
   });
   const { book, rows, over, undated, saved, savedIntros, save, change } = draft;

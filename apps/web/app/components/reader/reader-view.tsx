@@ -1,7 +1,7 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
 // catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
 import { useBookNotes } from "@foxing/client";
-import type { BookNotes } from "@foxing/types";
+import type { AfterChapter, BookNotes } from "@foxing/types";
 import { readStored } from "capsomer/behavior/hooks";
 import { useRemembered } from "capsomer/react/hooks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +30,8 @@ import {
   popularSpecs,
   splitLayers,
 } from "./reader-types";
-import { ProgressScrubber } from "./reader-scrubber";
+import { ChapterEnd } from "./chapter-end";
+import { PageEdges, ProgressScrubber } from "./reader-scrubber";
 import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
 import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import { AttributionPopover, EditPopover, NoteComposer, SelectionToolbar } from "./reader-popovers";
@@ -53,6 +54,8 @@ interface ReaderViewProps {
   /** The read whose seat the reader holds for this book: its notes are a layer, and theirs can be shared with it. */
   read: { id: string; name: string } | null;
   initialLocator: Locator | null;
+  /** A release on its writer's page: what to offer at the end of a chapter. */
+  after: AfterChapter | null;
 }
 
 export function ReaderView(props: ReaderViewProps) {
@@ -87,6 +90,7 @@ export function ReaderView(props: ReaderViewProps) {
   const [toc, setToc] = useState<TocEntry[]>([]);
   const [pct, setPct] = useState(annotationPct(initialLocator) ?? 0);
   const [chapter, setChapter] = useState("");
+  const [chapterEnd, setChapterEnd] = useState(false);
   const [panel, setPanel] = useState<"toc" | "type" | null>(null);
   const [selection, setSelection] = useState<SelectionPayload | null>(null);
   const [noteDraft, setNoteDraft] = useState<{ color: HighlightColor; text: string } | null>(null);
@@ -213,6 +217,7 @@ export function ReaderView(props: ReaderViewProps) {
                 setAttribution(other);
               }
             },
+            onChapterEnd: setChapterEnd,
             onReady: () => {
               if (destroyed) return;
               setStatus("ready");
@@ -360,19 +365,7 @@ export function ReaderView(props: ReaderViewProps) {
           </div>
         ) : null}
 
-        {/* Prev / next edge controls */}
-        <button
-          type="button"
-          onClick={() => engineRef.current?.prev()}
-          aria-label="Previous page"
-          className="fx-reader-view-btn"
-        />
-        <button
-          type="button"
-          onClick={() => engineRef.current?.next()}
-          aria-label="Next page"
-          className="fx-reader-view-btn-2"
-        />
+        <PageEdges engine={engineRef} />
 
         {/* The engine iframe fills this box (see .readium-navigator-iframe in app.css),
             so it defines the reading column: centered, capped at a comfortable measure
@@ -384,6 +377,10 @@ export function ReaderView(props: ReaderViewProps) {
           style={{ maxWidth: !settings.scroll && settings.columns === 2 ? "64rem" : "40rem" }}
         />
       </div>
+
+      {props.after ? (
+        <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />
+      ) : null}
 
       <ProgressScrubber
         pct={pct}
