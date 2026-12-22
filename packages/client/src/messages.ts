@@ -1,7 +1,7 @@
 // One-to-one messages (messages.ts in @foxing/types). Its own entry, not part of the barrel: only the messages pages load it.
 // A conversation has no live socket: an open one asks again every quarter minute, and whenever its window is looked at again.
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { focusManager, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { useEffect } from "react";
 import { qs } from "./http";
@@ -13,15 +13,20 @@ const all = ["messages"] as const;
 const one = (id: string) => [...all, "one", id] as const;
 const ASK_AGAIN_MS = 15_000;
 
-/** Asks again on a clock while the page is in view. */
-function useAskAgain<Q extends { refetch: () => unknown }>(query: Q, everyMs: number): Q {
+/** Asks again on a clock while the page is in view (`live` is the phone's word that its screen is the one in front). */
+function useAskAgain<Q extends { refetch: () => unknown }>(
+  query: Q,
+  everyMs: number,
+  live = true,
+): Q {
   const { refetch } = query;
   useEffect(() => {
+    if (!live) return;
     const timer = setInterval(() => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") void refetch();
+      if (focusManager.isFocused()) void refetch();
     }, everyMs);
     return () => clearInterval(timer);
-  }, [refetch, everyMs]);
+  }, [refetch, everyMs, live]);
   return query;
 }
 
@@ -37,10 +42,14 @@ export function useMessages<S extends W.MessagesPage | undefined = undefined>(se
   );
 }
 
-/** One conversation and its newest messages. Opening it marks it read. */
+/**
+ * One conversation and its newest messages. Asking for it marks it read, so a phone screen that another screen covers passes
+ * `live` false and it stops asking.
+ */
 export function useConversation<S extends W.ConversationPage | undefined = undefined>(
   id: string,
   seed?: S,
+  live = true,
 ) {
   const api = useApi();
   return useAskAgain(
@@ -49,6 +58,7 @@ export function useConversation<S extends W.ConversationPage | undefined = undef
       seed,
     ),
     ASK_AGAIN_MS,
+    live,
   );
 }
 
