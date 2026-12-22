@@ -77,6 +77,8 @@ function stripToText(html: string): string {
     .trim();
 }
 
+export const UNPACK_LIMIT_MESSAGE = "archive unpacks past the limit";
+
 /** `maxBytes` caps what the archive unpacks to, read from its directory before any file is inflated: a small crafted file can hold gigabytes. */
 export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<ExplodeResult> {
   const zip = await JSZip.loadAsync(buf);
@@ -86,7 +88,7 @@ export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<Exp
       ((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
     0,
   );
-  if (unpacked > maxBytes) throw new Error("archive unpacks past the limit");
+  if (unpacked > maxBytes) throw new Error(UNPACK_LIMIT_MESSAGE);
 
   const containerFile = zip.file("META-INF/container.xml");
   if (!containerFile) throw new Error("missing META-INF/container.xml");
