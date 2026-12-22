@@ -1,6 +1,7 @@
 // Chapter digests: one stored summary and character list per chapter, made when first needed and again when the chapter's text
 // changes (text_hash). They are what story_so_far, character_map and every answer know of the chapters a reader has finished, so a
 // question never carries the whole book. A digest belongs to the book, not the reader: its cost is Foxing's, not the reader's quota.
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Db } from "../db";
@@ -40,11 +41,6 @@ const SYSTEM =
   "appears or is spoken of, with one line on who they are as this chapter shows them. Use only the text " +
   `given. Never add what happens later in the book, even if you know the book.\n\n${UNTRUSTED_DATA_RULE}`;
 
-export async function textHash(text: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 function parseDigest(value: unknown): { summary: string; characters: DigestCharacter[] } {
   const v = value as { summary?: unknown; characters?: unknown };
   if (typeof v?.summary !== "string" || !v.summary.trim() || !Array.isArray(v.characters)) {
@@ -67,7 +63,7 @@ export async function digestChapter(
   chapter: DigestChapter,
   text: string,
 ): Promise<void> {
-  const hash = await textHash(text);
+  const hash = await sha256Hex(text);
   const [stored] = await companionRepo.listDigests(db, [chapter.id]);
   if (stored?.textHash === hash) return;
   const model = resolveModel("standard");

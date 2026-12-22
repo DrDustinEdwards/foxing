@@ -71,13 +71,13 @@ export async function readingFor(
       (finished ? finished.has(c.id) : c.position < (current?.position ?? 0)),
   );
 
-  const readText = (c: { id: string }) =>
+  const textOf = (c: { id: string }) =>
     chapterText(
       deps.bucket,
       book.slug,
       chapters.find((x) => x.id === c.id)!,
     );
-  const { digests, pending } = await digestsFor(db, { ...deps, readText }, book, before);
+  const { digests, pending } = await digestsFor(db, { ...deps, readText: textOf }, book, before);
   // The rest are being made on the queue; the reader's quota is not touched and nothing half-informed is answered.
   if (pending) {
     throw new DomainError(
