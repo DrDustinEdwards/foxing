@@ -209,13 +209,13 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
   it("keeps Today's suggestions for a reader and gives none when the lookup fails", async () => {
     await seedUser("today", "free", { favoriteGenres: null });
     await env.APP_KV.delete("today-suggested:today");
-    const first = await suggestedBooks(env, "today");
+    const first = await suggestedBooks(env as never, "today");
     expect(first.length).toBeGreaterThan(0);
     expect(await env.APP_KV.get("today-suggested:today", "json")).toEqual(first);
 
     await env.APP_KV.put("today-suggested:today", JSON.stringify(first.slice(0, 1)));
-    expect(await suggestedBooks(env, "today")).toEqual(first.slice(0, 1));
+    expect(await suggestedBooks(env as never, "today")).toEqual(first.slice(0, 1));
 
-    expect(await suggestedBooks({ ...env, DB: undefined } as unknown as Env, "nobody")).toEqual([]);
+    expect(await suggestedBooks({ ...env, DB: undefined } as never, "nobody")).toEqual([]);
   });
 });
