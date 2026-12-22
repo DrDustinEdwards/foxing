@@ -14,7 +14,7 @@ import {
   setSeat,
   wipe,
 } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { seedBook, seedUser } from "./test-api";
 
 type Read = { read: W.ReadInfo };
 const status = async (readId: string, userId: string) => (await seatOf(readId, userId))?.status;
@@ -73,6 +73,15 @@ describe("a read's life", () => {
     expect((await api(`/reads/${id}`, { method: "DELETE", user: "lead" })).status).toBe(409);
     await seedChapters("other", 1);
     expect((await patch(`/reads/${id}`, "lead", { bookId: "other" })).status).toBe(409);
+  });
+
+  it("an upload can never be a read's book, nor can someone else's release", async () => {
+    await seedBook("up", { slug: "u_up", sourceType: "upload", addedBy: "ann" });
+    await seedBook("rel", { slug: "r_rel", sourceType: "release", addedBy: "lead" });
+    const body = { title: "Mine", timezone: "UTC" };
+    expect((await post("/reads", "ann", { ...body, bookId: "up" })).status).toBe(404);
+    expect((await post("/reads", "ann", { ...body, bookId: "rel" })).status).toBe(404);
+    expect((await post("/reads", "lead", { ...body, bookId: "rel" })).status).toBe(201);
   });
 
   it("a draft can be deleted, by its leader only", async () => {

@@ -25,7 +25,7 @@ import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember, SEATED } from "./membership";
-import { isReleaseSlug } from "./read-gate";
+import { bookKind } from "./chapters";
 import { respace } from "./read-schedule";
 
 type Read = clubsRepo.Club;
@@ -56,14 +56,13 @@ export function isJoinable(read: Dates, state: ReadState): boolean {
 async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
   const [book] = await db
     .select({
-      slug: books.slug,
       sourceType: books.sourceType,
       addedBy: books.addedBy,
       withdrawnAt: books.withdrawnAt,
     })
     .from(books)
     .where(eq(books.id, bookId));
-  const release = !!book && isReleaseSlug(book.slug);
+  const release = !!book && bookKind(book) === "release";
   if (!book || book.sourceType === "upload" || (release && book.addedBy !== userId)) {
     throw domainErrors.notFound("Book not found.");
   }
@@ -327,10 +326,10 @@ export async function canTakeOver(
   if (!seat || seat.userId === read.creatorId || !isActiveMember(seat.status)) return "no_seat";
   if (read.currentBookId) {
     const [book] = await db
-      .select({ slug: books.slug })
+      .select({ sourceType: books.sourceType })
       .from(books)
       .where(eq(books.id, read.currentBookId));
-    if (book && isReleaseSlug(book.slug)) return "own_release";
+    if (book && bookKind(book) === "release") return "own_release";
   }
   if (!read.priceCents) return "ok";
   const paid = canModerate(seat.role as "member") && (await billing.payoutsEnabled(seat.userId));

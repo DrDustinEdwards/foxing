@@ -1,6 +1,7 @@
 // The Worker's companion model callers, on site-runtime's Anthropic caller. A reply that did not finish throws here, so nothing stores it as complete. Null with no key.
 import {
   type MessageFailure,
+  MODEL_IDS,
   messages,
   stream,
   structured,
@@ -22,12 +23,15 @@ function outcome(env: Env) {
     });
 }
 
+// Sonnet 5.6 always thinks, and thinking spends output tokens: `low` keeps a reader's answer quick and inside its output cap (the
+// Sonnet 5.6 migration guide's step for code that ran without thinking). Haiku refuses the effort setting with a 400.
 function request(args: companion.CompanionCallArgs) {
   return {
     model: args.model,
     max_tokens: args.maxTokens,
     system: args.system,
     messages: args.messages,
+    ...(args.model === MODEL_IDS.fast ? {} : { output_config: { effort: "low" } }),
   };
 }
 

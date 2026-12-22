@@ -7,11 +7,11 @@ import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
 import {
   billing,
+  BOOK_INDEX_FILES,
+  bookIndexCut,
   canOpenBookFile,
   createDb,
   isPrivateSlug,
-  releaseFileOpen,
-  withoutClosedChapters,
 } from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
@@ -90,9 +90,6 @@ app.get("/api/v1/search/suggest", async (c, next) => {
 
 app.route("/api/v1", api);
 
-/** The two files of a stored book that list its chapters. */
-const RELEASE_LISTS = new Set(["manifest.json", "position-list.json"]);
-
 // Readium reader assets are served same-origin (no CORS for the HttpFetcher) from MEDIA under reader/<slug>/...;
 // noindex keeps duplicate book text out of search.
 app.get("/reader-assets/*", async (c) => {
@@ -105,30 +102,26 @@ app.get("/reader-assets/*", async (c) => {
   }
   if (!rest || rest.includes("..")) return plainNotFound();
 
-  // Only a catalog slug is public. Any other book's files go through the gate on every request and are never stored for anyone
-  // else: an upload is its uploader's alone, and a release opens chapter by chapter to its seats.
-  const [slug, ...inBook] = rest.split("/");
+  // Only a classic's files are public. An upload's, a release's and any other slug with a prefix are private: the gate is asked on
+  // every request and the answer is never stored for anyone else.
+  const [slug] = rest.split("/");
   if (isPrivateSlug(slug)) {
     const user = await sessionUserFromRequest(c.req.raw, c.env);
-    const book = await c.env.DB.prepare("SELECT id FROM books WHERE slug = ?")
-      .bind(slug)
-      .first<{ id: string }>();
-    const answer = book
-      ? await canOpenBookFile(createDb(c.env.DB), { userId: user?.id ?? null, bookId: book.id })
-      : null;
-    const path = inBook.join("/");
-    if (!answer?.ok || !releaseFileOpen(path, answer.openChapterIds)) return plainNotFound();
-    const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
-    // A release's own lists name every chapter, so a seat gets them without the chapters still closed to it.
-    if (answer.openChapterIds !== "all" && RELEASE_LISTS.has(path)) {
-      const list = await c.env.MEDIA.get(`reader/${rest}`);
-      if (!list) return plainNotFound();
-      return Response.json(withoutClosedChapters(await list.json(), answer.openChapterIds), {
-        headers,
+    const db = createDb(c.env.DB);
+    const viewerId = user?.id ?? null;
+    const path = rest.slice(slug.length + 1);
+    const cacheControl = "private, no-store";
+    if (!(await canOpenBookFile(db, viewerId, slug, path))) {
+      // The files that list a book's chapters go to a seat without the chapters still closed to it.
+      const cut = BOOK_INDEX_FILES.has(path) ? await bookIndexCut(db, viewerId, slug) : null;
+      const stored = cut && (await c.env.MEDIA.get(`reader/${rest}`));
+      if (!stored) return plainNotFound();
+      return Response.json(cut(await stored.json()), {
+        headers: { "Cache-Control": cacheControl, "X-Robots-Tag": "noindex" },
       });
     }
     return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
-      cacheControl: headers["Cache-Control"],
+      cacheControl,
       noindex: true,
     });
   }

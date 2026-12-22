@@ -21,7 +21,6 @@ export { changeBookStatus } from "./library";
 
 export * from "./errors";
 export { addUpload, removeUpload, UPLOAD_MAX_BYTES } from "./uploads";
-export * from "./read-gate";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export type { SeatBilling } from "./club-guards";
@@ -83,6 +82,7 @@ export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
+export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
 export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";

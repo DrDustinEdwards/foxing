@@ -14,6 +14,7 @@ import {
   type CompanionBookContext,
   type CompanionContext,
   getCompanionAction,
+  NO_READING,
 } from "./registry";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
@@ -51,7 +52,7 @@ export async function generateCachedActionsForBook(
     const def = getCompanionAction(name);
     if (def?.tier !== "free-cached") continue;
 
-    const ctx: CompanionContext = { action: name, book, history: [] };
+    const ctx: CompanionContext = { action: name, book, reading: NO_READING, history: [] };
     const model = resolveModel(def.role);
     const { text, usage } = await collectText(caller, {
       model,

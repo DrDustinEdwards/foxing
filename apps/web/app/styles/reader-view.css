@@ -131,3 +131,8 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+
+/* A streamed answer is plain text with blank lines between its paragraphs. */
+.fx-companion-answer {
+  white-space: pre-line;
+}

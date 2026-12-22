@@ -1,122 +1,59 @@
 import { describe, expect, it } from "vitest";
-import {
-  chapterGate,
-  chapterIsOpen,
-  isPrivateSlug,
-  releaseFileChapter,
-  releaseFileOpen,
-  withoutClosedChapters,
-} from "../src/domain/read-gate";
+import { chapterIsOpen, isPrivateSlug, withoutClosedChapters } from "../src/domain/read-gate";
 import { paceDates, zonedInstant } from "../src/domain/read-schedule";
 import { readState } from "../src/domain/reads";
 
-const seat = {
-  leads: false,
-  seated: true,
-  open: true,
-  finished: false,
-  revealed: false,
-  publicText: false,
-};
-
-describe("the gate's four answers", () => {
-  it("leaders see and write everywhere, open or not", () => {
-    expect(chapterGate({ ...seat, leads: true, open: false })).toEqual({
-      text: true,
-      guidance: true,
-      group: true,
-      write: true,
-    });
-  });
-
-  it("a seat gets nothing of a chapter that has not opened, but a classic's text is public", () => {
-    const closed = { text: false, guidance: false, group: false, write: false };
-    expect(chapterGate({ ...seat, open: false })).toEqual(closed);
-    expect(chapterGate({ ...seat, open: false, publicText: true })).toEqual({
-      ...closed,
-      text: true,
-    });
-  });
-
-  it("an open chapter shows text and guidance; the group's talk waits for finished or revealed", () => {
-    const open = { text: true, guidance: true, group: false, write: true };
-    expect(chapterGate(seat)).toEqual(open);
-    expect(chapterGate({ ...seat, finished: true })).toEqual({ ...open, group: true });
-    expect(chapterGate({ ...seat, revealed: true })).toEqual({ ...open, group: true });
-  });
-
-  it("a muted seat reads and does not write", () => {
-    expect(chapterGate({ ...seat, finished: true, muted: true }).write).toBe(false);
-  });
-
-  it("no seat: nothing, even of a finished chapter", () => {
-    expect(chapterGate({ ...seat, seated: false, finished: true })).toEqual({
-      text: false,
-      guidance: false,
-      group: false,
-      write: false,
-    });
-  });
-});
-
 describe("when a chapter is open", () => {
-  const published = { selfPaced: false, publishedAt: new Date(0) };
-  const now = 1_000_000;
+  const published = {
+    id: "read",
+    currentBookId: "book",
+    selfPaced: false,
+    publishedAt: new Date(0),
+    cancelledAt: null,
+  };
+  const now = new Date(1_000_000);
+  const later = new Date(now.getTime() + 1);
 
   it("opens at its time, and only when its text is ready", () => {
-    expect(chapterIsOpen({ opensAt: new Date(now), status: "ready" }, published, now)).toBe(true);
-    expect(chapterIsOpen({ opensAt: new Date(now + 1), status: "ready" }, published, now)).toBe(
-      false,
-    );
-    expect(chapterIsOpen({ opensAt: null, status: "ready" }, published, now)).toBe(false);
-    expect(chapterIsOpen({ opensAt: new Date(0), status: "draft" }, published, now)).toBe(false);
+    expect(chapterIsOpen(published, { opensAt: now, status: "ready" }, now)).toBe(true);
+    expect(chapterIsOpen(published, { opensAt: later, status: "ready" }, now)).toBe(false);
+    expect(chapterIsOpen(published, { opensAt: null, status: "ready" }, now)).toBe(false);
+    expect(chapterIsOpen(published, { opensAt: new Date(0), status: "draft" }, now)).toBe(false);
   });
 
   it("a self-paced read opens every ready chapter; a draft opens none", () => {
     const selfPaced = { ...published, selfPaced: true };
-    expect(chapterIsOpen({ opensAt: null, status: "ready" }, selfPaced, now)).toBe(true);
-    expect(chapterIsOpen({ opensAt: null, status: "draft" }, selfPaced, now)).toBe(false);
-    const draft = { selfPaced: true, publishedAt: null };
-    expect(chapterIsOpen({ opensAt: new Date(0), status: "ready" }, draft, now)).toBe(false);
+    expect(chapterIsOpen(selfPaced, { opensAt: null, status: "ready" }, now)).toBe(true);
+    expect(chapterIsOpen(selfPaced, { opensAt: null, status: "draft" }, now)).toBe(false);
+    const draft = { ...selfPaced, publishedAt: null };
+    expect(chapterIsOpen(draft, { opensAt: new Date(0), status: "ready" }, now)).toBe(false);
   });
 });
 
-describe("a release's files", () => {
-  it("only a catalog slug is public", () => {
+describe("a private book's files", () => {
+  it("only a classic's slug is public", () => {
     expect(isPrivateSlug("pride-and-prejudice")).toBe(false);
     for (const slug of ["u_abc", "r_abc", "x_abc"]) expect(isPrivateSlug(slug)).toBe(true);
-  });
-
-  it("names the chapter a file belongs to", () => {
-    expect(releaseFileChapter("ch-abc123.xhtml")).toBe("abc123");
-    expect(releaseFileChapter("text/ch-abc123.xhtml")).toBe("abc123");
-    expect(releaseFileChapter("style.css")).toBeNull();
-    expect(releaseFileChapter("ch-abc123.xhtml.bak")).toBeNull();
-  });
-
-  it("gives a chapter's file only when the chapter is open", () => {
-    expect(releaseFileOpen("ch-one.xhtml", ["one"])).toBe(true);
-    expect(releaseFileOpen("ch-two.xhtml#top", ["one"])).toBe(false);
-    expect(releaseFileOpen("ch-two.xhtml", "all")).toBe(true);
-    expect(releaseFileOpen("cover.png", [])).toBe(true);
   });
 
   it("takes closed chapters out of the manifest, contents and position list", () => {
     const manifest = {
       metadata: { title: "A Release" },
       readingOrder: [{ href: "ch-one.xhtml" }, { href: "ch-two.xhtml" }],
+      resources: [{ href: "style.css" }],
       toc: [
         { href: "ch-one.xhtml", title: "One", children: [{ href: "ch-two.xhtml#a", title: "A" }] },
         { href: "ch-two.xhtml", title: "Two" },
       ],
     };
-    expect(withoutClosedChapters(manifest, ["one"])).toEqual({
+    const open = (path: string) => path !== "ch-two.xhtml";
+    expect(withoutClosedChapters(manifest, open)).toEqual({
       metadata: { title: "A Release" },
       readingOrder: [{ href: "ch-one.xhtml" }],
+      resources: [{ href: "style.css" }],
       toc: [{ href: "ch-one.xhtml", title: "One", children: [] }],
     });
-    expect(withoutClosedChapters(manifest, "all")).toBe(manifest);
-    expect(JSON.stringify(withoutClosedChapters(manifest, []))).not.toContain("ch-");
+    expect(JSON.stringify(withoutClosedChapters(manifest, () => false))).not.toContain("ch-");
   });
 });
 

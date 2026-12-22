@@ -12,8 +12,9 @@ import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { chunked, type Db } from "../db";
 import type { SeatBilling } from "../domain/club-guards";
-import { canModerate, isActiveMember, isMuted } from "../domain/membership";
-import { chapterGate, chapterIsOpen, isReleaseSlug } from "../domain/read-gate";
+import { bookKind } from "../domain/chapters";
+import { canModerate, isActiveMember } from "../domain/membership";
+import { readGate } from "../domain/read-gate";
 import { isJoinable, publishNeeds, readState } from "../domain/reads";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -32,8 +33,11 @@ const PAGE = 50;
 /** A chapter counts toward the streak when it was finished within this long of opening. */
 const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000;
 
-const bookKind = (book: Pick<Book, "slug" | "sourceType">): W.ReadBookKind =>
-  isReleaseSlug(book.slug) ? "release" : book.sourceType === "catalog" ? "classic" : "listing";
+/** An upload is never a read's book, so a read's book has one of the other three kinds. */
+const readBookKind = (book: Pick<Book, "sourceType">): W.ReadBookKind => {
+  const kind = bookKind(book);
+  return kind === "upload" ? "listing" : kind;
+};
 
 async function booksOf(db: Db, reads: Read[]): Promise<Map<string, Book>> {
   const ids = [...new Set(reads.flatMap((r) => (r.currentBookId ? [r.currentBookId] : [])))];
@@ -83,7 +87,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
             coverUrl: book.coverUrl,
           }
         : null,
-      bookKind: book ? bookKind(book) : null,
+      bookKind: book ? readBookKind(book) : null,
       selfPaced: r.selfPaced,
       startsOn: r.startsOn,
       price: priced
@@ -101,7 +105,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
 
 async function buysOf(db: Db, read: Read, affiliate?: AffiliateConfig): Promise<W.BuyLink[]> {
   const book = (await booksOf(db, [read])).get(read.currentBookId ?? "");
-  return book && bookKind(book) === "listing" ? buyLinks(book, affiliate) : [];
+  return book && readBookKind(book) === "listing" ? buyLinks(book, affiliate) : [];
 }
 
 export async function readInfo(db: Db, read: Read, affiliate?: AffiliateConfig) {
@@ -186,17 +190,16 @@ export async function readChapterItems(
   seat: Seat,
   nowMs = Date.now(),
 ): Promise<W.ReadChapterItem[]> {
-  const book = (await booksOf(db, [read])).get(read.currentBookId ?? "");
-  const [chapters, records] = await Promise.all([
+  const [chapters, records, gate] = await Promise.all([
     readsRepo.listReadChapters(db, read.id),
     read.currentBookId
       ? readsRepo.chapterRecords(db, seat.userId, read.currentBookId)
       : new Map<string, readsRepo.ChapterRecord>(),
+    readGate(db, seat.userId, read.id, new Date(nowMs)),
   ]);
-  const leads = canModerate(seat.role as W.SeatRole);
+  if (!gate) return [];
   return chapters.map((c) => {
     const record = records.get(c.chapterId);
-    const isOpen = chapterIsOpen(c, read, nowMs);
     return {
       chapterId: c.chapterId,
       title: c.title,
@@ -204,16 +207,8 @@ export async function readChapterItems(
       reachedAt: ms(record?.reachedAt),
       finishedAt: ms(record?.finishedAt),
       revealedAt: ms(record?.revealedAt),
-      isOpen,
-      gate: chapterGate({
-        leads,
-        seated: isActiveMember(seat.status),
-        open: isOpen,
-        finished: !!record?.finishedAt,
-        revealed: !!record?.revealedAt,
-        publicText: !!book && bookKind(book) === "classic",
-        muted: isMuted(seat.mutedUntil, nowMs),
-      }),
+      isOpen: gate.isOpen(c.chapterId),
+      gate: gate.answers(c.chapterId),
     };
   });
 }
