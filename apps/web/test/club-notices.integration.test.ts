@@ -162,10 +162,8 @@ describe("what a group's polls and meetings do by the clock", () => {
         options: [{ id: "a", label: "Emma" }],
         closesAt: new Date(NOW - 60_000),
       });
-    const close = () =>
-      callApi(testApi(), "/polls/due/close", { method: "POST", user: "lead" }).then(
-        (r) => r.status,
-      );
+    const close = async () =>
+      (await callApi(testApi(), "/polls/due/close", { method: "POST", user: "lead" })).status;
     expect(await close()).toBe(200);
     expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(0);
     expect(await close()).toBe(409);
