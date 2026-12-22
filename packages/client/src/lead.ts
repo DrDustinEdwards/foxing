@@ -258,8 +258,14 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
 export function leadFacts(page: LeaderPage) {
   const { read } = page;
   const isLeader = page.seat.role === "owner";
+  const over = !!(read.finishedAt ?? read.cancelledAt); // codespell:ignore
   return {
     isLeader,
+    over,
+    /** What Details offers besides the form and the join link: a pause, the ways to end, and the next read. */
+    pauses: !!read.publishedAt && !over && !read.selfPaced,
+    ends: isLeader && !over,
+    continues: isLeader && !!read.publishedAt,
     // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
     earns: isLeader && !!read.publishedAt,
     undated: read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length,

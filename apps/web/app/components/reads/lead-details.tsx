@@ -1,6 +1,7 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
   READ_ENDINGS,
+  leadFacts,
   type ReadEnding,
   readEndings,
   useCancelRead,
@@ -89,7 +90,7 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const code = page.leading.joinCode;
   // A draft's link opens nothing yet, and an ended read takes nobody.
-  if (!code || !page.read.publishedAt || isOver(page)) return null;
+  if (!code || !page.read.publishedAt || leadFacts(page).over) return null;
   const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
   return (
     <section className="cap-stack" data-gap="3">
@@ -139,8 +140,6 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
     </section>
   );
 }
-
-const isOver = (page: LeaderPage) => !!(page.read.finishedAt ?? page.read.cancelledAt); // codespell:ignore
 
 function Pause({ readId }: { readId: string }) {
   const pause = usePauseRead();
@@ -279,15 +278,14 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
-  const { read } = page;
-  const over = isOver(page);
+  const { pauses, ends, continues } = leadFacts(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
       <JoinLink page={page} isLeader={isLeader} />
-      {read.publishedAt && !over && !read.selfPaced ? <Pause readId={read.id} /> : null}
-      {isLeader && !over ? <Endings page={page} /> : null}
-      {isLeader && read.publishedAt ? <NextRead page={page} /> : null}
+      {pauses ? <Pause readId={page.read.id} /> : null}
+      {ends ? <Endings page={page} /> : null}
+      {continues ? <NextRead page={page} /> : null}
     </div>
   );
 }

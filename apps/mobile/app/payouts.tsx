@@ -8,7 +8,7 @@ import {
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
-  useLeaderPayouts,
+  usePaidOut,
   useMe,
 } from "@foxing/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,13 +24,12 @@ const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 function Paid() {
-  const list = useLeaderPayouts();
-  const pages = list.data?.pages ?? [];
-  const payouts = pages.flatMap((p) => p.payouts);
-  if (list.isPending) return null;
-  if (list.isLoadingError)
-    return <Problem error="Your payouts did not load. Pull down to try again." />;
-  const { currency, balanceCents } = pages[0];
+  const { list, payouts, first } = usePaidOut();
+  if (!first)
+    return list.isLoadingError ? (
+      <Problem error="Your payouts did not load. Pull down to try again." />
+    ) : null;
+  const { currency, balanceCents } = first;
   return (
     <View style={{ gap: 8 }}>
       <Heading>Paid out</Heading>

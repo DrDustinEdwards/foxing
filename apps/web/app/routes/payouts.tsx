@@ -6,7 +6,7 @@ import {
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
-  useLeaderPayouts,
+  usePaidOut,
 } from "@foxing/client";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
@@ -30,12 +30,10 @@ export function meta() {
 }
 
 function Paid() {
-  const list = useLeaderPayouts();
-  const pages = list.data?.pages ?? [];
-  const payouts = pages.flatMap((p) => p.payouts);
-  if (list.isPending) return null;
+  const { list, payouts, first } = usePaidOut();
   if (list.isLoadingError) return <FormError error="Your payouts did not load. Reload the page." />;
-  const { currency, balanceCents } = pages[0];
+  if (!first) return null;
+  const { currency, balanceCents } = first;
   return (
     <section className="cap-stack" data-gap="3">
       <h2 className="cap-title" data-size="4">

@@ -1,6 +1,7 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
   READ_ENDINGS,
+  leadFacts,
   type ReadEnding,
   readEndings,
   useCancelRead,
@@ -94,13 +95,11 @@ function DetailsForm({ page, isLeader }: Props) {
   );
 }
 
-const isOver = (page: LeaderPage) => !!(page.read.finishedAt ?? page.read.cancelledAt); // codespell:ignore
-
 function JoinLink({ page, isLeader }: Props) {
   const rotate = useRotateInviteCode();
   const code = page.leading.joinCode;
   // A draft's link opens nothing yet, and an ended read takes nobody.
-  if (!code || !page.read.publishedAt || isOver(page)) return null;
+  if (!code || !page.read.publishedAt || leadFacts(page).over) return null;
   const link = `https://foxing.app/join/${code}`;
   return (
     <View style={{ gap: 8 }}>
@@ -234,15 +233,14 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: Props) {
-  const { read } = page;
-  const over = isOver(page);
+  const { pauses, ends, continues } = leadFacts(page);
   return (
     <View style={{ gap: 32 }}>
       <DetailsForm page={page} isLeader={isLeader} />
       <JoinLink page={page} isLeader={isLeader} />
-      {read.publishedAt && !over && !read.selfPaced ? <Pause readId={read.id} /> : null}
-      {isLeader && !over ? <Endings page={page} /> : null}
-      {isLeader && read.publishedAt ? <NextRead page={page} /> : null}
+      {pauses ? <Pause readId={page.read.id} /> : null}
+      {ends ? <Endings page={page} /> : null}
+      {continues ? <NextRead page={page} /> : null}
     </View>
   );
 }
