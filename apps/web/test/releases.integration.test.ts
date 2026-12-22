@@ -511,6 +511,40 @@ describe("the compiled EPUB", () => {
     expect(await listed("stranger")).toBeNull();
     expect(await file("stranger", `ch-${one.id}.xhtml`)).toBe(false);
     expect(await listed(null)).toBeNull();
+    // The phone's book file is the same book: one chapter long, with the chapter's title drawn by a style and its text untouched.
+    const phone = (who: string, etag?: string) =>
+      api.fetch(
+        new Request(`https://test.local/books/${book.id}/file`, {
+          headers: { "x-test-user": who, ...(etag ? { "if-none-match": etag } : {}) },
+        }),
+        env as never,
+      );
+    const theirs = await phone("reader");
+    expect(theirs.status).toBe(200);
+    const zip = await JSZip.loadAsync(await theirs.arrayBuffer());
+    expect(Object.keys(zip.files).filter((f) => /ch-.*\.xhtml$/.test(f))).toEqual([
+      `OEBPS/ch-${one.id}.xhtml`,
+    ]);
+    const page = await zip.file(`OEBPS/ch-${one.id}.xhtml`)!.async("string");
+    expect(page).toContain(`<style>body::before{content:"One";`);
+    expect(page).toContain("<body>\n<p>First.</p>\n</body>");
+    const etag = theirs.headers.get("etag")!;
+    expect((await phone("reader", etag)).status).toBe(304);
+    expect((await phone("stranger")).status).toBe(404);
+    const whole = await JSZip.loadAsync(await (await phone("writer")).arrayBuffer());
+    expect(Object.keys(whole.files).filter((f) => /ch-.*\.xhtml$/.test(f))).toHaveLength(2);
+    // A rename reaches the phone: the file's version changes with the title.
+    await db()
+      .update(schema.bookChapters)
+      .set({ title: "Arrival" })
+      .where(eq(schema.bookChapters.id, one.id));
+    const renamed = await phone("reader", etag);
+    expect(renamed.status).toBe(200);
+    expect(renamed.headers.get("etag")).not.toBe(etag);
+    await db()
+      .update(schema.bookChapters)
+      .set({ title: "One" })
+      .where(eq(schema.bookChapters.id, one.id));
     await db()
       .update(schema.readChapters)
       .set({ opensAt: new Date(Date.now() - 1000) });

@@ -216,10 +216,12 @@ export function releaseManifest(
   };
 }
 
-/** An ETag for the set, without its quotes: it changes when a chapter joins, leaves, moves or is rewritten. */
+/** An ETag for the set, without its quotes: it changes when a chapter joins, leaves, moves, is rewritten or renamed. */
 export async function releaseFileVersion(
-  chapters: { id: string; contentVersion: number }[],
+  chapters: { id: string; contentVersion: number; title?: string }[],
 ): Promise<string> {
-  const hash = await sha256Hex(chapters.map((c) => `${c.id}:${c.contentVersion}`).join("|"));
+  const hash = await sha256Hex(
+    chapters.map((c) => `${c.id}:${c.contentVersion}:${c.title ?? ""}`).join("|"),
+  );
   return hash.slice(0, 24);
 }

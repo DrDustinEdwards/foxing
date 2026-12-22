@@ -92,5 +92,6 @@ export * as dictionaryDomain from "./dictionary";
 
 export const releasesDomain = { ...releaseBooks, ...releaseChapters, ...releaseFiles };
 export { isReleaseSlug, RELEASE_IMPORT_MAX_BYTES } from "./release-books";
+export { chapterTitleCss } from "./chapter-title-style";
 export type { PutReleaseChapter } from "./release-chapters";
 export { CHAPTER_MAX_BYTES, DOCX_MAX_BYTES } from "./release-text";

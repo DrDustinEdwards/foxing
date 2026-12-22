@@ -13,6 +13,7 @@ import {
   type ReleaseBookMeta,
 } from "./release-epub";
 
+import { withChapterTitle } from "./chapter-title-style";
 import { fileKey, readIndex, type Book } from "./release-books";
 
 const metaOf = (book: Book, rights: string | null): ReleaseBookMeta => ({
@@ -25,9 +26,49 @@ const metaOf = (book: Book, rights: string | null): ReleaseBookMeta => ({
   modified: book.updatedAt,
 });
 
+type Chapter = Awaited<ReturnType<typeof listChapters>>[number];
+
+const readyChapters = async (db: Db, bookId: string) =>
+  (await listChapters(db, bookId)).filter((c) => c.status === "ready" && c.href);
+
+/** These chapters as one EPUB, packed as it streams, each with its title drawn above its text. `version` changes when the file would. */
+async function packed(db: Db, bucket: R2Bucket, book: Book, chapters: Chapter[]) {
+  const [[rights], index] = await Promise.all([
+    db.select().from(bookRights).where(eq(bookRights.bookId, book.id)),
+    readIndex(bucket, book.slug),
+  ]);
+  const stored = (path: string) => bucket.get(fileKey(book.slug, path));
+  return {
+    version: await releaseFileVersion([
+      ...chapters,
+      { id: "book", contentVersion: book.updatedAt.getTime() },
+    ]),
+    body: () =>
+      epubStream(
+        releaseEpubFiles(
+          metaOf(book, rights?.statement ?? null),
+          chapters.map((c) => ({
+            id: c.id,
+            title: c.title,
+            isBody: c.isBody,
+            read: async () => {
+              const text = await (await stored(c.href!))?.text();
+              return text === undefined ? null : withChapterTitle(text, c.title);
+            },
+          })),
+          index.resources.map((r) => ({
+            ...r,
+            open: async () => ((await stored(r.path))?.body as ReadableStream<Uint8Array>) ?? null,
+          })),
+          index.coverPath,
+        ),
+      ),
+  };
+}
+
 /**
- * The finished book as one EPUB, packed from the ready chapters as it streams: for its writer at any time, and for a seat once every
- * chapter of their read has opened. It is also the file that goes to print. `version` changes when the book does.
+ * The finished book as one EPUB: for its writer at any time, and for a seat once every chapter of their read has opened. It is also the
+ * file that goes to print.
  */
 export async function releaseEpub(
   db: Db,
@@ -41,41 +82,26 @@ export async function releaseEpub(
     .where(and(eq(books.id, bookId), eq(books.sourceType, "release")));
   // The writer's own copy stays theirs whatever else happens to the book; a seat asks the gate.
   const access = book && (book.addedBy === viewerId ? "all" : await bookAccess(db, viewerId, book));
-  const chapters = book
-    ? (await listChapters(db, book.id)).filter((c) => c.status === "ready" && c.href)
-    : [];
+  const chapters = book ? await readyChapters(db, book.id) : [];
   if (!book || !access || !chapters.every((c) => mayOpenChapter(access, c.id)))
     throw domainErrors.notFound("Release not found.");
   if (chapters.length === 0) throw domainErrors.conflict("No chapter is ready yet.");
-  const [[rights], index] = await Promise.all([
-    db.select().from(bookRights).where(eq(bookRights.bookId, book.id)),
-    readIndex(bucket, book.slug),
-  ]);
-  const stored = (path: string) => bucket.get(fileKey(book.slug, path));
   return {
-    version: await releaseFileVersion([
-      ...chapters,
-      { id: "book", contentVersion: book.updatedAt.getTime() },
-    ]),
+    ...(await packed(db, bucket, book, chapters)),
     filename: `${book.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "book"}.epub`,
-    body: () =>
-      epubStream(
-        releaseEpubFiles(
-          metaOf(book, rights?.statement ?? null),
-          chapters.map((c) => ({
-            id: c.id,
-            title: c.title,
-            isBody: c.isBody,
-            read: async () => (await (await stored(c.href!))?.text()) ?? null,
-          })),
-          index.resources.map((r) => ({
-            ...r,
-            open: async () => ((await stored(r.path))?.body as ReadableStream<Uint8Array>) ?? null,
-          })),
-          index.coverPath,
-        ),
-      ),
   };
+}
+
+/**
+ * The book file a phone reads: the chapters the gate opens to this viewer, as one EPUB, so a seat's book is as long there as on the
+ * web. Its version changes when a chapter opens, is rewritten or renamed, and the phone takes the file again. Null when none is theirs.
+ */
+export async function releaseBookFile(db: Db, bucket: R2Bucket, viewerId: string, book: Book) {
+  const access = await bookAccess(db, viewerId, book);
+  const chapters = access
+    ? (await readyChapters(db, book.id)).filter((c) => mayOpenChapter(access, c.id))
+    : [];
+  return chapters.length > 0 ? packed(db, bucket, book, chapters) : null;
 }
 
 /**
