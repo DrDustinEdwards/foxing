@@ -11,6 +11,7 @@
     "routes/diary",
     "routes/feed",
     "routes/find-next-book",
+    "routes/gift",
     "routes/goals",
     "routes/highlights",
     "routes/join-code",

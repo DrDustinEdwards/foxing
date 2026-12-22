@@ -25,7 +25,7 @@ import {
   type OpenedCheckout,
   claimOrder,
   openCheckout,
-  pageOf,
+  clubPage,
   requireOpenTo,
   sells,
   sellsFor,
@@ -201,7 +201,7 @@ export async function startSeatCheckout(
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
   };
-  const page = pageOf(ctx.origin, club);
+  const page = clubPage(ctx.origin, club);
 
   if (input.invoice) {
     if (!group || !leads)

@@ -14,7 +14,7 @@ import {
   type OpenedCheckout,
   checkoutOpen,
   openCheckout,
-  pageOf,
+  clubPage,
   requireOpenTo,
   sells,
   sellsFor,
@@ -65,7 +65,7 @@ async function sell(
         throw checkoutOpen();
       }));
   if (!open) await placed?.(order);
-  const back = pageOf(ctx.origin, club);
+  const back = clubPage(ctx.origin, club);
   return openCheckout(m, order, buyer, {
     line: { name, amountCents: order.amountCents, currency: "usd", monthly: false },
     trialDays: null,
@@ -494,5 +494,5 @@ export async function giftPreview(db: Db, code: string, viewerId: string) {
   if (order.forUserId && order.forUserId !== viewerId) return null;
   const club = await clubsRepo.getClubById(db, order.clubId);
   if (!club) return null;
-  return { name: club.name, path: pageOf("", club), claimed: !!order.forUserId };
+  return { name: club.name, path: clubPage("", club), claimed: !!order.forUserId };
 }
