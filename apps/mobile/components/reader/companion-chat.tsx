@@ -18,7 +18,7 @@ interface CompanionChatProps {
   visible: boolean;
   bookTitle: string;
   bookId: string;
-  /** The read the reader is in, so the answer knows its chapters and the leader's notes. */
+  /** The read the reader is in. The server checks it against the book; it adds no one's notes to what is sent. */
   readId?: string;
   seedQuestion?: string | null;
   onClose: () => void;
