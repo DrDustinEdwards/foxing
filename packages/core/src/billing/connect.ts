@@ -28,8 +28,10 @@ export interface ConnectClient {
     orderId: string;
     idempotencyKey: string;
   }): Promise<{ id: string }>;
-  /** How much of a transfer Stripe has taken back so far. */
-  getTransferReversed(transferId: string): Promise<number>;
+  /** How much of a transfer Stripe has taken back so far, and the leader's account it went to. */
+  getTransfer(
+    transferId: string,
+  ): Promise<{ reversedCents: number; accountId: string; currency: string }>;
   /** False when Stripe would not take the money back because the leader's balance is smaller; any other failure throws. */
   reverseTransfer(args: {
     transferId: string;
@@ -113,12 +115,17 @@ export function connectCalls(call: StripeCall): ConnectClient {
       }
     },
 
-    async getTransferReversed(transferId) {
-      const transfer = await call<{ amount_reversed: number }>(
-        "GET",
-        `transfers/${id(transferId)}`,
-      );
-      return transfer.amount_reversed;
+    async getTransfer(transferId) {
+      const transfer = await call<{
+        amount_reversed: number;
+        destination: string;
+        currency: string;
+      }>("GET", `transfers/${id(transferId)}`);
+      return {
+        reversedCents: transfer.amount_reversed,
+        accountId: transfer.destination,
+        currency: transfer.currency,
+      };
     },
 
     // Accounts v2, as Stripe asks of a new platform (https://docs.stripe.com/connect/marketplace/tasks/create): the leader only receives

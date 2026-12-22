@@ -5,7 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import { relativeTime } from "@/lib/relative-time";
 import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
-import { ChatCircleDots } from "phosphor-react-native";
+import { ChatCircleDots, Heart } from "phosphor-react-native";
 import { ReportButton } from "@/components/safety/report-button";
 
 export function PostCard({
@@ -18,6 +18,7 @@ export function PostCard({
   onOpenAuthor,
   onLongPress,
   onBlocked,
+  onLike,
 }: {
   post: W.ReadPostItem;
   nested?: boolean;
@@ -28,6 +29,8 @@ export function PostCard({
   onOpenAuthor: (username: string) => void;
   onLongPress?: () => void;
   onBlocked?: () => void;
+  /** Set where the reader may like the post: a seat, on a post that is not their own. */
+  onLike?: () => void;
 }) {
   const colors = useColors();
   const name = post.author?.displayName ?? post.author?.username ?? "Reader";
@@ -56,7 +59,7 @@ export function PostCard({
       <View style={{ flex: 1 }}>
         <Byline
           name={name}
-          meta={relativeTime(post.createdAt)}
+          meta={`${post.isPinned ? "Pinned · " : ""}${relativeTime(post.createdAt)}`}
           onPressName={() => post.author && onOpenAuthor(post.author.username)}
           action={
             <ReportButton
@@ -78,6 +81,31 @@ export function PostCard({
         />
 
         <View className="flex-row items-center mt-3 gap-1 flex-wrap">
+          {onLike || post.likeCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: post.likedByMe, disabled: !onLike }}
+              accessibilityLabel={`Like, ${post.likeCount}`}
+              disabled={!onLike}
+              onPress={onLike}
+              hitSlop={8}
+              className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
+              style={{ borderColor: post.likedByMe ? colors.borderBrand : colors.borderSubtle }}
+            >
+              <Heart
+                color={post.likedByMe ? colors.brandText : colors.textTertiary}
+                size={12}
+                weight={post.likedByMe ? "fill" : "regular"}
+              />
+              {post.likeCount > 0 ? (
+                <Text
+                  style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textTertiary }}
+                >
+                  {post.likeCount}
+                </Text>
+              ) : null}
+            </Pressable>
+          ) : null}
           {onReply && canReply && !nested ? (
             <Pressable
               accessibilityRole="button"

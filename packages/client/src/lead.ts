@@ -1,0 +1,348 @@
+// What a leader's screens decide, once for the website and the phone: which chapters are in the read and when each opens, what
+// a leader may do to each person, and the book a leader types in. Each screen draws it its own way and asks its own "are you sure".
+import type {
+  BookRef,
+  OrderStatus,
+  ReadInfo,
+  ReadPerson,
+  ReadSeatPage,
+  SeatStatus,
+} from "@foxing/types";
+import { useState } from "react";
+import { useBookChapters, useCreateListing } from "./chapters";
+import { useLeaderPayouts } from "./orders";
+import {
+  useApproveSeat,
+  useBanSeat,
+  useDeclineSeat,
+  useHandOverRead,
+  useMuteSeat,
+  useReadPeople,
+  useSetSchedule,
+  useSetSeatRole,
+  useUnbanSeat,
+} from "./reads";
+
+/** The read's page as its leader or a co-leader gets it. */
+export type LeaderPage = ReadSeatPage & { leading: NonNullable<ReadSeatPage["leading"]> };
+
+/** What the leader changed and has not saved, for one chapter: in or out of the read, and the date field's text. */
+type Edit = { on?: boolean; at?: string };
+
+/**
+ * The schedule as the leader is editing it. `toText` and `fromText` turn a moment into the date field's text and back, on the
+ * screen's own clock; `fromText` answers null for an empty field and NaN for text that is not a date.
+ */
+export function useScheduleDraft({
+  page,
+  bookId,
+  now,
+  intros = {},
+  toText,
+  fromText,
+  dateProblem,
+}: {
+  page: LeaderPage;
+  bookId: string;
+  now: number;
+  /** The intros already saved, by chapter, where the screen has them. */
+  intros?: Record<string, string>;
+  toText: (at: number | null) => string;
+  fromText: (text: string) => number | null;
+  dateProblem: string;
+}) {
+  const { read, chapters, leading } = page;
+  const book = useBookChapters(bookId);
+  const schedule = useSetSchedule();
+  const [edits, setEdits] = useState(new Map<string, Edit>());
+  const [openIntros, setOpenIntros] = useState(new Set<string>());
+  const [savedIntros, setSavedIntros] = useState(intros);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  // After a save the edits stay on screen until the read's own list arrives, then give way to it.
+  const [savedOver, setSavedOver] = useState<typeof chapters | null>(null);
+  if (savedOver && savedOver !== chapters) {
+    setSavedOver(null);
+    setEdits(new Map());
+  }
+
+  const inRead = new Map(chapters.map((c) => [c.chapterId, c]));
+  const facts = new Map(leading.chapters.map((c) => [c.chapterId, c]));
+  const over = !!(read.finishedAt ?? read.cancelledAt); // codespell:ignore
+  // Until the book's list arrives there are only the read's own chapters to show.
+  const rows = (
+    book.data?.chapters ?? chapters.map((c) => ({ id: c.chapterId, title: c.title, isBody: true }))
+  ).map((c) => {
+    const was = inRead.get(c.id);
+    const edit = edits.get(c.id);
+    // The server's rule: once published, a chapter whose date has passed has opened, ready or not.
+    const opened =
+      !!was && !!read.publishedAt && (read.selfPaced || (was.opensAt ?? Infinity) <= now);
+    return {
+      id: c.id,
+      title: c.title,
+      was,
+      opened,
+      fact: facts.get(c.id),
+      introOpen: openIntros.has(c.id),
+      // A read with no chapters yet starts with the book's body chapters ticked.
+      on: edit?.on ?? (chapters.length === 0 ? c.isBody : !!was),
+      at: edit?.at ?? toText(was?.opensAt ?? null),
+    };
+  });
+  const picked = rows.filter((r) => r.on);
+
+  async function save(byPace: boolean): Promise<boolean> {
+    setProblem(null);
+    setSaved(false);
+    const dated = picked.map((r) => ({ chapterId: r.id, opensAt: fromText(r.at) }));
+    if (!byPace && dated.some((c) => Number.isNaN(c.opensAt))) {
+      setProblem(dateProblem);
+      return false;
+    }
+    const input = byPace ? { chapterIds: picked.map((r) => r.id) } : { chapters: dated };
+    if (!(await schedule.run({ readId: read.id, ...input }))) return false;
+    setSavedOver(chapters);
+    setSaved(true);
+    const kept = new Set(picked.map((r) => r.id));
+    setSavedIntros(Object.fromEntries(Object.entries(savedIntros).filter(([id]) => kept.has(id))));
+    return true;
+  }
+
+  return {
+    book,
+    rows,
+    over,
+    saved,
+    savedIntros,
+    saving: schedule.pending,
+    busy: schedule.pending || !book.data,
+    undated: read.selfPaced ? 0 : picked.filter((r) => !r.at.trim()).length,
+    problem: problem ?? schedule.error,
+    save,
+    change(id: string, edit: Edit) {
+      setSaved(false);
+      setEdits(new Map(edits).set(id, { ...edits.get(id), ...edit }));
+    },
+    toggleIntro(id: string) {
+      const next = new Set(openIntros);
+      if (!next.delete(id)) next.add(id);
+      setOpenIntros(next);
+    },
+    introSaved: (id: string, intro: string) => setSavedIntros({ ...savedIntros, [id]: intro }),
+  };
+}
+
+export const SEAT_LISTS: { value: SeatStatus; label: string }[] = [
+  { value: "active", label: "With a seat" },
+  { value: "requested", label: "Asking to join" },
+  { value: "waitlisted", label: "On the waiting list" },
+  { value: "invited", label: "Invited" },
+  { value: "pending_payment", label: "Yet to pay" },
+  { value: "past_due", label: "Payment problem" },
+  { value: "banned", label: "Removed" },
+];
+
+export const SEAT_ROLE = { owner: "Leader", moderator: "Co-leader", member: "" };
+
+/**
+ * The read's people, one list at a time, and what the viewer may do to each. Removing and handing over are asked first: `ask` opens
+ * the screen's own question, with whatever the pressed button gave (`at`), and the screen then runs `ban` or `handOver`.
+ */
+export function useLeadPeople<At = void>({
+  page,
+  isLeader,
+  viewerId,
+  now,
+  ask,
+}: {
+  page: LeaderPage;
+  isLeader: boolean;
+  viewerId: string | null;
+  now: number;
+  ask: (act: "remove" | "handOver", person: ReadPerson, at: At) => void;
+}) {
+  const readId = page.read.id;
+  const [status, setStatus] = useState<SeatStatus>(
+    page.leading.waiting > 0 ? "requested" : "active",
+  );
+  const list = useReadPeople(readId, status);
+
+  const approve = useApproveSeat();
+  const decline = useDeclineSeat();
+  const ban = useBanSeat();
+  const unban = useUnbanSeat();
+  const mute = useMuteSeat();
+  const role = useSetSeatRole();
+  const handOver = useHandOverRead();
+  const writes = [approve, decline, ban, unban, mute, role, handOver];
+  /** One act at a time: an earlier act's error does not stay beside a later one that worked. */
+  const fresh = (act: (at: At) => void) => (at: At) => {
+    for (const w of writes) w.reset();
+    act(at);
+  };
+
+  function actions(p: ReadPerson): { label: string; run: (at: At) => void }[] {
+    const seat = { readId, userId: p.userId };
+    const state = p.leading?.status;
+    if (state === "requested" || state === "waitlisted") {
+      return [
+        { label: "Let in", run: fresh(() => approve.fire(seat)) },
+        { label: "Decline", run: fresh(() => decline.fire(seat)) },
+      ];
+    }
+    if (state === "banned") return [{ label: "Lift the ban", run: fresh(() => unban.fire(seat)) }];
+    // Nobody acts on the leader or on themselves, and a co-leader not on another co-leader.
+    if (p.role === "owner" || p.userId === viewerId) return [];
+    if (p.role === "moderator" && !isLeader) return [];
+    const muted = (p.leading?.mutedUntil ?? 0) > now;
+    return [
+      ...(isLeader && state === "active"
+        ? [
+            p.role === "moderator"
+              ? { label: "Make a reader", run: fresh(() => role.fire({ ...seat, role: "member" })) }
+              : {
+                  label: "Make co-leader",
+                  run: fresh(() => role.fire({ ...seat, role: "moderator" })),
+                },
+            { label: "Hand over the read", run: fresh((at) => ask("handOver", p, at)) },
+          ]
+        : []),
+      muted
+        ? { label: "Unmute", run: fresh(() => mute.fire({ ...seat, minutes: 0 })) }
+        : {
+            label: "Mute for a week",
+            run: fresh(() => mute.fire({ ...seat, minutes: 7 * 24 * 60 })),
+          },
+      { label: "Remove", run: fresh((at) => ask("remove", p, at)) },
+    ];
+  }
+
+  return {
+    status,
+    setStatus,
+    list,
+    people: list.data?.pages.flatMap((p) => p.people) ?? [],
+    pending: writes.some((w) => w.pending),
+    error: writes.find((w) => w.error)?.error ?? null,
+    ban,
+    handOver,
+    actions,
+  };
+}
+
+/** A book Foxing has no text for, as the leader types it: one chapter title on each line. */
+export function useListingDraft(onMade: (book: BookRef) => void) {
+  const create = useCreateListing();
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [list, setList] = useState("");
+  const chapters = list
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => ({ title: line }));
+  const tooMany = chapters.length > 400;
+
+  return {
+    title,
+    setTitle,
+    author,
+    setAuthor,
+    list,
+    setList,
+    label: create.pending ? "Adding..." : `Add the book with ${chapters.length} chapters`,
+    disabled: create.pending || !title.trim() || !author.trim() || chapters.length === 0 || tooMany,
+    tooMany: tooMany ? "A read takes 400 chapters at most." : null,
+    error: create.error,
+    async make() {
+      const made = await create.run({ title: title.trim(), author: author.trim(), chapters });
+      if (made) onMade(made.book);
+    },
+  };
+}
+
+/** What the leader's page says of the read before any tab is opened. */
+export function leadFacts(page: LeaderPage) {
+  const { read } = page;
+  const isLeader = page.seat.role === "owner";
+  const over = !!(read.finishedAt ?? read.cancelledAt); // codespell:ignore
+  return {
+    isLeader,
+    over,
+    /** What Details offers besides the form and the join link: a pause, the ways to end, and the next read. */
+    pauses: !!read.publishedAt && !over && !read.selfPaced,
+    ends: isLeader && !over,
+    continues: isLeader && !!read.publishedAt,
+    // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
+    earns: isLeader && !!read.publishedAt,
+    undated: read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length,
+  };
+}
+
+/** A seat's order, as the leader's earnings list says it. */
+export const ORDER_WORDS: Record<OrderStatus, string> = {
+  pending: "not paid yet",
+  paid: "paid",
+  past_due: "payment failed",
+  cancelled: "canceled", // codespell:ignore
+  refunded: "refunded",
+  disputed: "disputed",
+  expired: "expired",
+};
+
+/** Whether Stripe can pay the leader. */
+export const PAYOUTS_WORDS = {
+  none: "Not set up yet.",
+  incomplete: "Stripe is not ready to pay you yet. Continue to see if it needs anything.",
+  enabled: "Set up. Stripe can pay you.",
+  restricted: "Stripe has paused payouts until you give it what it asks for.",
+};
+
+/** One payout, by Stripe's own word for where it is; a word not here is shown as Stripe sent it. */
+export const PAYOUT_WORDS: Record<string, string> = {
+  pending: "on its way",
+  in_transit: "on its way",
+  paid: "paid",
+  failed: "failed",
+  canceled: "canceled",
+};
+
+export type ReadEnding = "finish" | "cancel" | "delete";
+
+/** The ways a leader ends a read, as each is asked before it is done. */
+export const READ_ENDINGS: Record<ReadEnding, { title: string; body: string[]; action: string }> = {
+  finish: {
+    title: "Finish this read?",
+    body: [
+      "No more chapters open and nobody new can join, unless it is self-paced.",
+      "Its readers keep the book, their notes and the talk.",
+    ],
+    action: "Finish the read",
+  },
+  cancel: {
+    title: "Cancel this read?",
+    body: [
+      "Every seat ends now and the readers are told.",
+      "Paying readers are refunded for the chapters that had not opened.",
+      "This cannot be undone.",
+    ],
+    action: "Cancel the read",
+  },
+  delete: {
+    title: "Delete this draft?",
+    body: ["The draft and its schedule are deleted. This cannot be undone."],
+    action: "Delete the draft",
+  },
+};
+
+/** Finish and cancel end a published read; a draft is deleted. */
+export const readEndings = (read: ReadInfo): ReadEnding[] =>
+  read.publishedAt ? ["finish", "cancel"] : ["delete"];
+
+/** Every payout loaded so far; `first` has the balance and its currency once a page has come. */
+export function usePaidOut() {
+  const list = useLeaderPayouts();
+  const pages = list.data?.pages ?? [];
+  return { list, payouts: pages.flatMap((p) => p.payouts), first: pages[0] };
+}
