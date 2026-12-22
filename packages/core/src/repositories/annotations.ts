@@ -26,7 +26,6 @@ export type AnnotationCard = {
   selectedText: string | null;
   body: string | null;
   color: string | null;
-  chapter: string | null;
   sourceTitle: string | null;
   visibility: string;
   createdAt: Date;
