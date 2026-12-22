@@ -1,0 +1,371 @@
+// A book's chapter list in D1: filled from the book's stored files (or typed, for a listing), read in book order, edited by whoever
+// owns the list. Ids never change, so notes, threads and reading records hang off them; a chapter in use is merged, never deleted.
+import { and, asc, eq, gt, sql } from "drizzle-orm";
+import type { BookChapter, BookChapters, SetBookChaptersInput } from "@foxing/types";
+import { chunked, inList, rowsPerInsert, type Db } from "../db";
+import {
+  annotations,
+  bookChapters,
+  books,
+  clubPosts,
+  clubThreads,
+  readChapters,
+  readerChapters,
+} from "../schema";
+import { outlineChapters, type ChapterOutline } from "./chapter-outline";
+import { readContents, readPackage, type ContentsEntry, type ReadBookFile } from "./epub-contents";
+import { DomainError, domainErrors } from "./errors";
+
+export type BookChapterRow = typeof bookChapters.$inferSelect;
+type BookRow = typeof books.$inferSelect;
+
+/** The most chapters a book's list may hold (a read's limit, design check finding 17). */
+export const CHAPTER_LIMIT = 400;
+/** Files read from storage at once while a book's chapters are worked out. */
+const READS_AT_ONCE = 6;
+
+export function listChapters(db: Db, bookId: string): Promise<BookChapterRow[]> {
+  return db
+    .select()
+    .from(bookChapters)
+    .where(eq(bookChapters.bookId, bookId))
+    .orderBy(asc(bookChapters.position), asc(bookChapters.id));
+}
+
+export function toBookChapter(row: BookChapterRow): BookChapter {
+  return {
+    id: row.id,
+    title: row.title,
+    href: row.href,
+    fragment: row.fragment,
+    startProgression: row.startProgression,
+    isBody: row.isBody,
+    status: row.status as BookChapter["status"],
+    contentVersion: row.contentVersion,
+  };
+}
+
+/** A stored book's files, as text. */
+export function storedBookReader(bucket: R2Bucket, slug: string): ReadBookFile {
+  return async (path) => (await (await bucket.get(`reader/${slug}/${path}`))?.text()) ?? null;
+}
+
+const placeKey = (c: { href: string | null; fragment: string | null }) =>
+  `${c.href ?? ""}#${c.fragment ?? ""}`;
+
+/**
+ * Works a book's chapters out from its files and stores them. The first time, the list is the book's own contents. After that the
+ * stored chapters are the list: each keeps its id, title and body mark, and only where it starts and what it covers is worked out
+ * again, so this is also how the pieces are set right after an edit. Returns the number of chapters the book then has.
+ */
+export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): Promise<number> {
+  const pkg = await readPackage(read);
+  const existing = (await listChapters(db, bookId)).filter((c) => c.href !== null);
+  const contents: ContentsEntry[] =
+    existing.length > 0
+      ? existing.map((c) => ({ href: c.href!, fragment: c.fragment, title: c.title }))
+      : await readContents(read, pkg);
+
+  const files: { href: string; markup: string }[] = [];
+  for (const group of chunked(pkg.readingOrder, READS_AT_ONCE)) {
+    files.push(
+      ...(await Promise.all(
+        group.map(async (link) => ({ href: link.href, markup: (await read(link.href)) ?? "" })),
+      )),
+    );
+  }
+  const outline = outlineChapters(contents, files).slice(0, CHAPTER_LIMIT);
+  await storeOutline(db, bookId, outline, existing);
+  return outline.length;
+}
+
+async function storeOutline(
+  db: Db,
+  bookId: string,
+  outline: ChapterOutline[],
+  existing: BookChapterRow[],
+): Promise<void> {
+  const stored = new Map(existing.map((c) => [placeKey(c), c]));
+  const now = new Date();
+  const fresh = outline.flatMap((c, position) =>
+    stored.has(placeKey(c))
+      ? []
+      : [
+          {
+            bookId,
+            position,
+            title: c.title.slice(0, 300),
+            href: c.href,
+            fragment: c.fragment,
+            startProgression: c.startProgression,
+            spans: c.spans,
+            isBody: c.isBody,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+  );
+  // The table has 14 columns; Drizzle names every one in a multi-row insert.
+  for (const rows of chunked(fresh, rowsPerInsert(14)))
+    await db.insert(bookChapters).values(rows).onConflictDoNothing();
+  for (const c of outline) {
+    const row = stored.get(placeKey(c));
+    if (row)
+      await db
+        .update(bookChapters)
+        .set({ startProgression: c.startProgression, spans: c.spans })
+        .where(eq(bookChapters.id, row.id));
+  }
+}
+
+/** The book's chapters, filled from its stored files the first time anyone asks. A book with no stored file has only what was typed. */
+export async function ensureChapters(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  book: Pick<BookRow, "id" | "slug" | "epubUrl">,
+): Promise<BookChapterRow[]> {
+  const rows = await listChapters(db, book.id);
+  if (rows.length > 0 || !bucket || !book.epubUrl) return rows;
+  try {
+    await fillChapters(db, book.id, storedBookReader(bucket, book.slug));
+  } catch {
+    return rows; // files not stored in the reader's layout: the book has no chapter list yet
+  }
+  return listChapters(db, book.id);
+}
+
+/**
+ * Catalog books that have a file and no chapters yet, filled a few at a time. `remaining` counts those still to do after this call;
+ * `failed` lists the ones whose files could not be read, which are skipped by `after` on the next call.
+ */
+export async function fillCatalogChapters(
+  db: Db,
+  bucket: R2Bucket,
+  opts: { limit: number; after?: string },
+): Promise<{
+  filled: { slug: string; chapters: number }[];
+  failed: { slug: string; error: string }[];
+  remaining: number;
+  next: string | null;
+}> {
+  const missing = and(
+    eq(books.sourceType, "catalog"),
+    sql`${books.epubUrl} IS NOT NULL`,
+    sql`NOT EXISTS (SELECT 1 FROM ${bookChapters} WHERE ${bookChapters.bookId} = ${books.id})`,
+  );
+  const batch = await db
+    .select({ id: books.id, slug: books.slug })
+    .from(books)
+    .where(opts.after ? and(missing, gt(books.slug, opts.after)) : missing)
+    .orderBy(asc(books.slug))
+    .limit(opts.limit);
+  const filled: { slug: string; chapters: number }[] = [];
+  const failed: { slug: string; error: string }[] = [];
+  for (const book of batch) {
+    try {
+      const chapters = await fillChapters(db, book.id, storedBookReader(bucket, book.slug));
+      filled.push({ slug: book.slug, chapters });
+    } catch (err) {
+      failed.push({ slug: book.slug, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  const next = batch.at(-1)?.slug ?? null;
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(books)
+    .where(next ? and(missing, gt(books.slug, next)) : missing);
+  return { filled, failed, remaining: n, next: n > 0 ? next : null };
+}
+
+// Who may see and edit a list
+
+export type BookKind = "classic" | "listing" | "upload" | "release";
+
+export function bookKind(book: Pick<BookRow, "sourceType">): BookKind {
+  if (book.sourceType === "catalog") return "classic";
+  if (book.sourceType === "community") return "listing";
+  return book.sourceType === "upload" ? "upload" : "release";
+}
+
+/** A classic's or listing's chapter list is public; an upload's or a release's is its owner's until the gate opens it to seats. */
+function maySee(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
+  const kind = bookKind(book);
+  return kind === "classic" || kind === "listing" || (!!viewerId && book.addedBy === viewerId);
+}
+
+/** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list. */
+function mayEdit(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
+  return bookKind(book) !== "classic" && !!viewerId && book.addedBy === viewerId;
+}
+
+export async function bookChapterList(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  viewerId: string | null,
+  book: BookRow,
+): Promise<BookChapters> {
+  if (!maySee(book, viewerId)) throw domainErrors.notFound("Book not found.");
+  const rows = await ensureChapters(db, bucket, book);
+  return { bookId: book.id, chapters: rows.map(toBookChapter), canEdit: mayEdit(book, viewerId) };
+}
+
+const chapterInUse = () =>
+  new DomainError(
+    "chapter_in_use",
+    "That chapter has notes, talk or reading records. Merge it into the one beside it instead.",
+    409,
+  );
+
+async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
+  if (chapterIds.length === 0) return false;
+  const row = await db.get<{ used: number }>(sql`
+    SELECT (
+      EXISTS (SELECT 1 FROM ${annotations} WHERE ${inList(annotations.chapterId, chapterIds)})
+      OR EXISTS (SELECT 1 FROM ${clubThreads} WHERE ${inList(clubThreads.chapterId, chapterIds)})
+      OR EXISTS (SELECT 1 FROM ${readerChapters} WHERE ${inList(readerChapters.chapterId, chapterIds)})
+      OR EXISTS (SELECT 1 FROM ${readChapters} WHERE ${inList(readChapters.chapterId, chapterIds)})
+    ) AS used`);
+  return !!row?.used;
+}
+
+/**
+ * The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. A new chapter has no
+ * text, so only a listing or a release takes one (a release's stays a draft until its text arrives).
+ */
+export async function setChapters(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  viewerId: string,
+  book: BookRow,
+  input: SetBookChaptersInput,
+): Promise<BookChapters> {
+  if (!mayEdit(book, viewerId))
+    throw domainErrors.forbidden("Only its owner can change this list.");
+  const kind = bookKind(book);
+  const existing = await listChapters(db, book.id);
+  const byId = new Map(existing.map((c) => [c.id, c]));
+  const kept = new Set<string>();
+  for (const c of input.chapters) {
+    if (c.id === undefined) {
+      if (kind === "upload")
+        throw domainErrors.validation("An uploaded book's chapters come from its file.");
+    } else if (!byId.has(c.id) || kept.has(c.id)) {
+      throw domainErrors.validation("That chapter is not in this book.");
+    } else kept.add(c.id);
+  }
+  const dropped = existing.filter((c) => !kept.has(c.id)).map((c) => c.id);
+  if (await inUse(db, dropped)) throw chapterInUse();
+
+  const now = new Date();
+  const writes = input.chapters.map((c, position) =>
+    c.id === undefined
+      ? db.insert(bookChapters).values({
+          bookId: book.id,
+          position,
+          title: c.title,
+          isBody: c.isBody ?? true,
+          status: kind === "release" ? "draft" : "ready",
+          createdAt: now,
+          updatedAt: now,
+        })
+      : db
+          .update(bookChapters)
+          .set({
+            position,
+            title: c.title,
+            isBody: c.isBody ?? byId.get(c.id)!.isBody,
+            updatedAt: now,
+          })
+          .where(eq(bookChapters.id, c.id)),
+  );
+  const deletes = dropped.length
+    ? [db.delete(bookChapters).where(inList(bookChapters.id, dropped))]
+    : [];
+  const all = [...deletes, ...writes];
+  if (all.length > 0) await db.batch(all as [(typeof all)[number], ...typeof all]);
+  await respan(db, bucket, book, dropped.length > 0);
+  return bookChapterList(db, bucket, viewerId, book);
+}
+
+/** After chapters with text are removed, the ones left cover what they covered. */
+async function respan(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  book: BookRow,
+  changed: boolean,
+): Promise<void> {
+  if (changed && bucket && book.epubUrl)
+    await fillChapters(db, book.id, storedBookReader(bucket, book.slug));
+}
+
+/**
+ * Folds a chapter into the one beside it and deletes it: its notes, reading records and place in every read move to the neighbour.
+ * Where a read has both chapters, the neighbour's thread takes the posts of this one's.
+ */
+export async function mergeChapter(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  viewerId: string,
+  book: BookRow,
+  chapterId: string,
+  intoChapterId: string,
+): Promise<BookChapters> {
+  if (!mayEdit(book, viewerId))
+    throw domainErrors.forbidden("Only its owner can change this list.");
+  const chapters = await listChapters(db, book.id);
+  const from = chapters.findIndex((c) => c.id === chapterId);
+  const into = chapters.findIndex((c) => c.id === intoChapterId);
+  if (from < 0 || into < 0) throw domainErrors.notFound("Chapter not found.");
+  if (Math.abs(from - into) !== 1)
+    throw domainErrors.validation("A chapter merges into the one just before or after it.");
+
+  const src = sql`${chapterId}`;
+  const dst = sql`${intoChapterId}`;
+  await db.batch([
+    db
+      .update(annotations)
+      .set({ chapterId: intoChapterId })
+      .where(eq(annotations.chapterId, chapterId)),
+    // A reader with a record of both keeps the earliest of each time; a reveal carries over.
+    db.run(sql`
+      INSERT INTO reader_chapters (read_through_id, chapter_id, user_id, book_id, reached_at, finished_at, revealed_at, source)
+      SELECT read_through_id, ${dst}, user_id, book_id, reached_at, finished_at, revealed_at, source
+      FROM reader_chapters WHERE chapter_id = ${src}
+      ON CONFLICT (read_through_id, chapter_id) DO UPDATE SET
+        reached_at = min(coalesce(reached_at, excluded.reached_at), coalesce(excluded.reached_at, reached_at)),
+        finished_at = min(coalesce(finished_at, excluded.finished_at), coalesce(excluded.finished_at, finished_at)),
+        revealed_at = coalesce(revealed_at, excluded.revealed_at)`),
+    // Reads that hold both chapters: the posts move to the neighbour's thread and this chapter's thread and place go.
+    db.run(sql`
+      UPDATE ${clubPosts} SET thread_id = (
+        SELECT keep.id FROM ${clubThreads} gone JOIN ${clubThreads} keep
+          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst}
+        WHERE gone.id = ${clubPosts.threadId})
+      WHERE thread_id IN (
+        SELECT gone.id FROM ${clubThreads} gone JOIN ${clubThreads} keep
+          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst}
+        WHERE gone.chapter_id = ${src})`),
+    db.run(sql`
+      DELETE FROM ${clubThreads} WHERE chapter_id = ${src} AND club_id IN (
+        SELECT club_id FROM ${clubThreads} WHERE chapter_id = ${dst})`),
+    db.run(sql`
+      DELETE FROM ${readChapters} WHERE chapter_id = ${src} AND club_id IN (
+        SELECT club_id FROM ${readChapters} WHERE chapter_id = ${dst})`),
+    // Reads that hold only this chapter: its place and thread become the neighbour's.
+    db
+      .update(clubThreads)
+      .set({ chapterId: intoChapterId })
+      .where(eq(clubThreads.chapterId, chapterId)),
+    db
+      .update(readChapters)
+      .set({ chapterId: intoChapterId })
+      .where(eq(readChapters.chapterId, chapterId)),
+    db.run(sql`
+      UPDATE ${readChapters} SET thread_id = (
+        SELECT t.id FROM ${clubThreads} t WHERE t.club_id = ${readChapters.clubId} AND t.chapter_id = ${dst})
+      WHERE chapter_id = ${dst} AND thread_id IS NULL`),
+    db.delete(bookChapters).where(eq(bookChapters.id, chapterId)),
+  ]);
+  await respan(db, bucket, book, chapters[from].href !== null);
+  return bookChapterList(db, bucket, viewerId, book);
+}
