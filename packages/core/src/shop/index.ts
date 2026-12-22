@@ -143,7 +143,8 @@ export async function startCheckout(
     "checkout/sessions",
     {
       mode: "payment",
-      payment_method_types: ["card"],
+      // Stripe removed `payment_method_types` from Checkout in the pinned version and answers 400 to it.
+      allowed_payment_method_types: ["card"],
       line_items: [
         {
           price_data: {

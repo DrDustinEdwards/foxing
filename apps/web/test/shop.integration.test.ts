@@ -90,6 +90,7 @@ describe("shop", () => {
       url: "https://stripe.test/pay",
     });
     expect(sent.at(-1)?.body).toMatchObject({
+      "allowed_payment_method_types[0]": "card",
       "line_items[0][price_data][unit_amount]": "2400",
       "metadata[shop_variant]": "70",
       "shipping_address_collection[allowed_countries][0]": "US",
