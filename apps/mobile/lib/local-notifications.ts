@@ -3,6 +3,10 @@ import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+type TapResponse = {
+  notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } };
+};
+
 type NotificationsModule = {
   setNotificationHandler: (handler: { handleNotification: () => Promise<unknown> }) => void;
   requestPermissionsAsync: () => Promise<{ status: string; granted?: boolean }>;
@@ -11,6 +15,10 @@ type NotificationsModule = {
     id: string,
     channel: { name: string; importance: number },
   ) => Promise<unknown>;
+  addNotificationResponseReceivedListener?: (listener: (response: TapResponse) => void) => {
+    remove: () => void;
+  };
+  getLastNotificationResponseAsync?: () => Promise<TapResponse | null>;
   getExpoPushTokenAsync?: (options: { projectId?: string }) => Promise<{ data: string }>;
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   cancelScheduledNotificationAsync: (id: string) => Promise<void>;
@@ -78,6 +86,26 @@ export async function expoPushToken(ask: boolean): Promise<string | null> {
     Sentry.captureException(error);
     return null;
   }
+}
+
+/**
+ * Calls `open` with the data of each notification the reader taps, the one that launched the app included
+ * (once: its id is remembered). Returns the function that stops listening.
+ */
+export function onNotificationTap(open: (data: Record<string, unknown>) => void): () => void {
+  if (!Notifications?.addNotificationResponseReceivedListener) return () => {};
+  let seen: string | null = null;
+  const handle = (response: TapResponse | null) => {
+    const request = response?.notification.request;
+    if (!request || request.identifier === seen) return;
+    seen = request.identifier;
+    open(request.content.data ?? {});
+  };
+  void Notifications.getLastNotificationResponseAsync?.()
+    .then(handle)
+    .catch(() => {});
+  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+  return () => subscription.remove();
 }
 
 const REMINDER_ID = "foxing-daily-reading-reminder";
