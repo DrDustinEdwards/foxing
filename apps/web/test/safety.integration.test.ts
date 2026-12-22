@@ -342,11 +342,12 @@ describe("blocks and reports", () => {
           targetType: "club_post",
           targetId: "p2",
           reason: "hate",
-          note: "rude",
           reportedText: "from bob",
           reported: { id: "bob" },
         });
+        // Neither who reported nor the note they wrote, which could give them away.
         expect(JSON.stringify(reports[0])).not.toContain("dan");
+        expect(reports[0]).not.toHaveProperty("note");
       }
       expect((await call("/reads/c1/reports", { user: "bob" })).status).toBe(403);
       await seedUser("eve");

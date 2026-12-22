@@ -221,7 +221,7 @@ export function forLeadersOf(readId: string): SQL | undefined {
   );
 }
 
-/** A page of 50 of the leaders' queue, oldest first, and whether more follow. Who reported is not read. */
+/** A page of 50 of the leaders' queue, oldest first, and whether more follow. Who reported, and their note, are not read. */
 export async function listReadReports(db: Db, readId: string, after?: { at: number; id: string }) {
   const rows = await db
     .select({
@@ -229,7 +229,6 @@ export async function listReadReports(db: Db, readId: string, after?: { at: numb
       targetType: reports.targetType,
       targetId: reports.targetId,
       reason: reports.reason,
-      note: reports.note,
       reportedText: reports.reportedText,
       reportedUserId: reports.reportedUserId,
       createdAt: reports.createdAt,

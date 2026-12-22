@@ -51,11 +51,6 @@ export function LeadReports({ readId }: { readId: string }) {
               <blockquote className="cap-text fx-chapter-quote">
                 {r.reportedText ?? "Its text was not kept."}
               </blockquote>
-              {r.note ? (
-                <p className="cap-text" data-size="small">
-                  The reporter wrote: {r.note}
-                </p>
-              ) : null}
               <div className="cap-cluster" data-gap="2">
                 <button
                   type="button"
