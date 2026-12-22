@@ -594,6 +594,9 @@ describe("the compiled EPUB", () => {
     );
     await releasesDomain.withdrawReleaseAsAdmin(db(), book.id);
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
+    expect((await call(`/books/${book.id}/file`, { user: "reader" })).status).toBe(404);
+    // The writer's own copy of their book stays theirs.
+    expect((await call(`/releases/${book.id}/epub`, { user: "writer" })).status).toBe(200);
   });
 });
 
