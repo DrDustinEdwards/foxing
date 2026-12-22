@@ -7,6 +7,7 @@ export default [
   route(SIGN_IN_PATH.slice(1), "routes/login.tsx"),
   route(CONFIRM_PATH.slice(1), "routes/sign-in-confirm.tsx"),
   route("email/confirm", "routes/email-confirm.tsx"),
+  route("email/unsubscribe", "routes/email-unsubscribe.tsx"),
 
   route("u/:username", "routes/u-profile.tsx"),
   route("u/:username/recap/:year", "routes/recap.tsx"),
@@ -44,6 +45,8 @@ export default [
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("accessibility", "routes/accessibility.tsx"),
+  route("support", "routes/support.tsx"),
+  route("delete-account", "routes/delete-account.tsx"),
   route("about", "routes/about.tsx"),
   route("features", "routes/features.tsx"),
 
@@ -55,7 +58,8 @@ export default [
 
   // Private pages: the layout's headers keep Cloudflare's Web Analytics beacon off them.
   layout("routes/private.tsx", [
-    route("home", "routes/home.tsx"),
+    route("today", "routes/today.tsx"),
+    route("home", "routes/home-redirect.ts"),
     route("onboarding", "routes/onboarding.tsx"),
     route("passkey", "routes/passkey-offer.tsx"),
     route("me", "routes/me.tsx"),

@@ -9,6 +9,7 @@ import {
   unique,
 } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
+import type { NotificationPrefs } from "../domain/push";
 import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
 
@@ -18,11 +19,6 @@ type VisibilityPrefs = {
   profile?: string;
   progress?: string;
   defaultAnnotation?: string;
-};
-
-type NotificationPrefs = {
-  categories?: Record<string, boolean>;
-  quietHours?: { start: string; end: string };
 };
 
 export const profiles = sqliteTable("profiles", {

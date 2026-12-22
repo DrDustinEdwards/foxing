@@ -51,8 +51,9 @@ export { resolveSyncOp } from "./sync";
 export type { SyncDecision, SyncOpResult, SyncPull } from "./sync";
 
 export * as pushDomain from "./push";
-export { shouldDeliverPush } from "./push";
-export type { NotificationPrefs, PushDecision, PushCategory } from "./push";
+export * as dailyMessage from "./daily-message";
+export { planDelivery } from "./push";
+export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
 export * as pollResult from "./poll-result";
 export {

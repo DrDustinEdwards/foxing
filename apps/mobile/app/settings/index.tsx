@@ -1,4 +1,5 @@
 import {
+  NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   useMe,
   useSetNotificationPrefs,
@@ -165,10 +166,8 @@ export default function SettingsScreen() {
       categories: next.categories ?? categories,
       quietHours: next.quietHours !== undefined ? next.quietHours : quietHours,
     });
-  const toggleCategory = (cat: string, on: boolean) => {
+  const toggleCategory = (cat: string, on: boolean) =>
     savePrefs({ categories: { ...categories, [cat]: on } });
-    if (cat === "streak") void updateReminders({ ...reminders, streakAtRisk: on });
-  };
 
   const runImport = async (source: ImportSource) => {
     if (importing) return;
@@ -296,10 +295,10 @@ export default function SettingsScreen() {
               onChange={(t) => void updateReminders({ ...reminders, reminderTime: t })}
             />
           ) : null}
-          {Object.entries(NOTIFICATION_LABELS).map(([cat, { label }]) => (
+          {NOTIFICATION_CATEGORIES.map((cat) => (
             <ToggleRow
               key={cat}
-              label={label}
+              label={NOTIFICATION_LABELS[cat].label}
               value={categories[cat] ?? false}
               onChange={(on) => toggleCategory(cat, on)}
             />

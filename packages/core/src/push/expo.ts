@@ -75,3 +75,37 @@ export async function sendExpoPush(
   }
   return tickets;
 }
+
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
+/** Expo's ceiling on ticket ids in one receipts request. */
+export const EXPO_RECEIPT_BATCH = 1000;
+
+export type ExpoReceipt = {
+  status: "ok" | "error";
+  message?: string;
+  details?: { error?: string };
+};
+
+/** Receipts by ticket id. A ticket Expo has no receipt for yet is absent; a failed request yields none, so its tickets are asked for again. */
+export async function fetchExpoReceipts(
+  ticketIds: string[],
+  fetchImpl: typeof fetch,
+): Promise<Record<string, ExpoReceipt>> {
+  const receipts: Record<string, ExpoReceipt> = {};
+  for (const ids of chunked(ticketIds, EXPO_RECEIPT_BATCH)) {
+    try {
+      const res = await fetchImpl(EXPO_RECEIPTS_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        data?: Record<string, ExpoReceipt>;
+      } | null;
+      Object.assign(receipts, json?.data ?? {});
+    } catch {
+      // Left for the next sweep.
+    }
+  }
+  return receipts;
+}
