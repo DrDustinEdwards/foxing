@@ -58,7 +58,7 @@ const DEFAULT_LOCAL_REMINDERS: LocalReminders = {
   master: true,
   dailyReminder: false,
   reminderTime: "20:00",
-  streakAtRisk: true,
+  streakAtRisk: false,
 };
 
 interface ReadingDefaults {

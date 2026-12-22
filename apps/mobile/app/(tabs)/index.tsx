@@ -78,7 +78,9 @@ export default function Today() {
   const openBook = (slug: string) => router.push(`/book/${slug}` as never);
   const recommended = recs.data?.recommendations ?? [];
   const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
-  const friends = feed.data?.rows.slice(0, 3) ?? [];
+  // The feed also carries "started following you" rows, which are not from people the reader follows.
+  const friends = feed.data?.rows.filter((r) => r.kind !== "follower").slice(0, 3) ?? [];
+  const record = recordLine(streak.data, goals.data, year);
   // The reader's groups: under the book they read alone, or first when there is none.
   const groups = (
     <>
@@ -106,7 +108,16 @@ export default function Today() {
   return (
     <Screen>
       <PullScroll
-        refresh={[keys.today, keys.library, keys.notifications, keys.feed, keys.recommendations]}
+        refresh={[
+          keys.today,
+          keys.library,
+          keys.notifications,
+          keys.feed,
+          keys.recommendations,
+          keys.discover,
+          keys.goals,
+          keys.streak,
+        ]}
       >
         <View className="flex-row items-center justify-between px-4 pt-2 pb-4">
           <Text
@@ -163,19 +174,21 @@ export default function Today() {
           </EmptyState>
         ) : null}
 
-        <Text
-          onPress={() => router.push("/goals" as never)}
-          accessibilityRole="link"
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 13,
-            color: colors.textSecondary,
-            marginHorizontal: 16,
-            paddingVertical: 8,
-          }}
-        >
-          {recordLine(streak.data, goals.data, year)}
-        </Text>
+        {record ? (
+          <Text
+            onPress={() => router.push("/goals" as never)}
+            accessibilityRole="link"
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 13,
+              color: colors.textSecondary,
+              marginHorizontal: 16,
+              paddingVertical: 8,
+            }}
+          >
+            {record}
+          </Text>
+        ) : null}
 
         {suggested.length > 0 ? (
           <SectionRow

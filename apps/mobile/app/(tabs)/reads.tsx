@@ -62,7 +62,7 @@ export default function ReadsScreen() {
             color: colors.textPrimary,
           }}
         >
-          Reads
+          Clubs
         </Text>
         <Pressable
           accessibilityRole="button"

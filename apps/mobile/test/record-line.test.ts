@@ -19,5 +19,10 @@ test("leaves out a streak of none, and a goal for another year or a shorter peri
   expect(recordLine(streak(0), [goal(2025, 9, 10), goal(2026, 1, 2, "month")], 2026)).toBe(
     "Set a reading goal",
   );
-  expect(recordLine(undefined, undefined, 2026)).toBe("Set a reading goal");
+  expect(recordLine(streak(0), [], 2026)).toBe("Set a reading goal");
+});
+
+test("says nothing until the streak and the goals have both loaded", () => {
+  expect(recordLine(undefined, [], 2026)).toBeNull();
+  expect(recordLine(streak(3), undefined, 2026)).toBeNull();
 });
