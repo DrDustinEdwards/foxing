@@ -11,7 +11,7 @@ interface RwpmLink {
   title?: string;
 }
 
-interface RwpmManifest {
+export interface RwpmManifest {
   "@context": string;
   metadata: {
     "@type": string;
@@ -26,7 +26,7 @@ interface RwpmManifest {
   toc: { href: string; title: string }[];
 }
 
-interface PositionList {
+export interface PositionList {
   total: number;
   positions: Array<{
     href: string;
@@ -43,9 +43,9 @@ export interface ExplodeResult {
   stats: { readingOrder: number; resources: number; toc: number; positions: number };
 }
 
-const CHARS_PER_POSITION = 1500;
+export const CHARS_PER_POSITION = 1500;
 
-function stripToText(html: string): string {
+export function stripToText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -56,16 +56,20 @@ function stripToText(html: string): string {
 
 export const UNPACK_LIMIT_MESSAGE = "archive unpacks past the limit";
 
-/** `maxBytes` caps what the archive unpacks to, read from its directory before any file is inflated: a small crafted file can hold gigabytes. */
-export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<ExplodeResult> {
-  const zip = await JSZip.loadAsync(buf);
-  const unpacked = Object.values(zip.files).reduce(
+/** What an archive unpacks to, read from its directory before any file is inflated: a small crafted file can hold gigabytes. */
+export function unpackedBytes(zip: JSZip): number {
+  return Object.values(zip.files).reduce(
     (sum, f) =>
       sum +
       ((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
     0,
   );
-  if (unpacked > maxBytes) throw new Error(UNPACK_LIMIT_MESSAGE);
+}
+
+/** `maxBytes` caps what the archive unpacks to. */
+export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<ExplodeResult> {
+  const zip = await JSZip.loadAsync(buf);
+  if (unpackedBytes(zip) > maxBytes) throw new Error(UNPACK_LIMIT_MESSAGE);
 
   const read = async (path: string) => (await zip.file(path)?.async("string")) ?? null;
   const { title, author, language, identifier, items, spine, navHref, ncxHref } =

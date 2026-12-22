@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { addUpload, removeUpload, UPLOAD_MAX_BYTES } from "@foxing/core";
 import { errors } from "../error";
-import { requireSession } from "../http";
+import { readFile, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -12,15 +12,7 @@ uploadRoutes.post("/uploads", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const bucket = c.env.MEDIA;
   if (!bucket) throw errors.serviceUnavailable("Uploads are not set up.");
-  // Read to the cap as it arrives: a missing or false Content-Length cannot get past it.
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  for await (const chunk of c.req.raw.body ?? []) {
-    size += chunk.byteLength;
-    if (size > UPLOAD_MAX_BYTES) throw errors.tooLarge();
-    chunks.push(chunk);
-  }
-  const bytes = await new Blob(chunks).arrayBuffer();
+  const bytes = await readFile(c, UPLOAD_MAX_BYTES);
   const book = await addUpload(
     c.get("db"),
     bucket,

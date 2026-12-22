@@ -6,6 +6,7 @@ import { and, eq, getTableName, inArray, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
+import { releasesForExport } from "./release-books";
 import type { Db } from "../db";
 import {
   account,
@@ -172,7 +173,8 @@ const REGISTRY: Entry[] = [
   byColumn("profiles", profiles, profiles.id),
 ];
 
-export const ACCOUNT_EXPORT_KEYS: string[] = REGISTRY.map((e) => e.key);
+/** `releases` is not one table: a person's own books, each with its rights and chapter list. */
+export const ACCOUNT_EXPORT_KEYS: string[] = [...REGISTRY.map((e) => e.key), "releases"];
 
 export const USER_SCOPED_TABLE_NAMES: ReadonlySet<string> = new Set(
   REGISTRY.map((e) => e.tableName),
@@ -197,6 +199,7 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
   for (const entry of REGISTRY) {
     out[entry.key] = await entry.select(db, userId);
   }
+  out.releases = await releasesForExport(db, userId);
   return out;
 }
 

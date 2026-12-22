@@ -148,7 +148,8 @@ export async function bookPage(
   affiliate: AffiliateConfig = {},
 ): Promise<W.BookPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  if (!book) return null;
+  // A release has no public page: it is found through the reads of it.
+  if (!book || book.sourceType === "release") return null;
 
   const [awards, related, byAuthor, nextInSeries, cached, reviewed, clubs, popular, readerCount] =
     await Promise.all([

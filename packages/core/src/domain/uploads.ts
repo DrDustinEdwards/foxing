@@ -24,7 +24,7 @@ export function isUploadSlug(slug: string): boolean {
   return slug.startsWith("u_");
 }
 
-function refuseDrm(files: ExplodeResult["files"]): void {
+export function refuseDrm(files: ExplodeResult["files"]): void {
   const encryption = files.get("META-INF/encryption.xml")?.toString("utf-8") ?? "";
   const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || files.has("META-INF/rights.xml"))
@@ -119,7 +119,7 @@ export async function removeUpload(
   await deleteFiles(bucket, book.slug);
 }
 
-async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
+export async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
   let cursor: string | undefined;
   do {
     const page = await bucket.list({ prefix: `reader/${slug}/`, cursor });
