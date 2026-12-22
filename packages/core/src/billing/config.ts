@@ -64,6 +64,9 @@ export const periodDays = (priceKind: string | null) => (priceKind === "yearly" 
 export const sharePercent = (priceKind: string) =>
   priceKind === "share" ? 100 : LEADER_SHARE_PERCENT;
 
+/** The least a card can be charged (Stripe's minimum for US dollars): what is left of a shared cost below it counts as covered. */
+export const MIN_CHARGE_CENTS = 50;
+
 /** The least and the most a person may give a club at once. */
 export const GIVE_CENTS = { min: 100, max: 50_000 } as const;
 

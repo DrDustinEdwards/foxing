@@ -88,7 +88,7 @@ export const meetingMoneyInput = z.object({
   costCents: cents.nullable().optional(),
   costNote: z.string().trim().max(120).nullable().optional(),
 });
-export const giveInput = z.object({ amountCents: z.number().int().positive() });
+export const giveInput = z.object({ amountCents: z.number().int() });
 export const seesMoneyInput = z.object({ seesMoney: z.boolean() });
 
 export const rsvpInput = z.object({

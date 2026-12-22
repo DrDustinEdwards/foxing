@@ -17,7 +17,7 @@ import {
   tierForStatus,
 } from "../billing";
 import type { Db } from "../db";
-import { clubsRepo, ordersRepo, profilesRepo } from "../repositories";
+import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -322,10 +322,30 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
   if (!order || (order.userId !== userId && !leads))
     throw domainErrors.notFound("Order not found.");
   const by = leads ? "leader" : "buyer";
-  if ((await refund(m, order, by, new Date())) === 0)
+  const now = new Date();
+  const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
+  // A seat that goes back ends: its reader's tickets to the coming meetings go back first, as when they leave.
+  const reader = boughtRepo.seatOf(order);
+  const seat = (order.kind === "seat" || order.kind === "gift") && order.clubId && reader;
+  if (seat && (await refundable(m.db, order, payment ?? null, by, now)) > 0)
+    await refundTickets(m, order.clubId ?? "", reader);
+  if ((await refund(m, order, by, now)) === 0)
     throw domainErrors.conflict("This order can no longer be refunded.");
   const after = await ordersRepo.getOrder(m.db, orderId);
   return (await orderViews(m.db, [after ?? order], by))[0];
+}
+
+/**
+ * The person left the club or read, or was removed from it: their open checkouts for its meetings close, and their tickets and
+ * shares go back by the rule, which is in full for a meeting still to come.
+ */
+export async function refundTickets(m: Money, clubId: string, userId: string): Promise<void> {
+  const now = new Date();
+  const rows = await ordersRepo.listTickets(m.db, clubId, userId);
+  for (const order of rows) {
+    if (order.status === "pending") await closeCheckout(m, order);
+    else await refund(m, order, "removed", now);
+  }
 }
 
 /** The leader removed a paying reader: the unopened share goes back and a monthly seat stops. Returns the cents refunded. */

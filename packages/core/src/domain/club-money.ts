@@ -3,7 +3,7 @@
 // (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts.
 import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { GIVE_CENTS, SEAT_HOLD_MS, periodDays, recurs } from "../billing";
+import { GIVE_CENTS, MIN_CHARGE_CENTS, SEAT_HOLD_MS, periodDays, recurs } from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
@@ -36,9 +36,14 @@ async function sell(
   club: clubsRepo.Club,
   ctx: Ctx,
   what: Pick<Order, "kind" | "priceKind" | "amountCents"> &
-    Partial<Pick<Order, "meetingId" | "giftCode">> & { name: string; open?: Order },
+    Partial<Pick<Order, "meetingId" | "giftCode">> & {
+      name: string;
+      open?: Order;
+      /** Run once a new order is written and before Stripe is asked; throws to refuse it. */
+      placed?: (order: Order) => Promise<void>;
+    },
 ): Promise<OpenedCheckout> {
-  const { name, open, ...values } = what;
+  const { name, open, placed, ...values } = what;
   const now = ctx.now ?? new Date();
   if (club.creatorId === buyer.userId)
     throw domainErrors.conflict("You lead this one: what it takes comes to you.");
@@ -59,6 +64,7 @@ async function sell(
         // The unique index on a meeting's pending orders: the buyer's other tab holds the claim.
         throw checkoutOpen();
       }));
+  if (!open) await placed?.(order);
   const back = pageOf(ctx.origin, club);
   return openCheckout(m, order, buyer, {
     line: { name, amountCents: order.amountCents, currency: "usd", monthly: false },
@@ -158,12 +164,34 @@ export async function meetingMoney(
     costCents: meeting.costCents,
     costNote: meeting.costNote,
     dueCents: meeting.costCents
-      ? Math.max(0, Math.min(meeting.priceCents, meeting.costCents - sum))
+      ? Math.min(meeting.priceCents, leftOf(meeting.costCents, sum))
       : meeting.priceCents,
     paidCents: sum,
     paidBy: paid.flatMap((o) => (o.userId ? [o.userId] : [])),
     myOrderId: paid.find((o) => o.userId === viewerId)?.id ?? null,
   };
+}
+
+/** What is left of a shared cost: nothing once less than a card can be charged remains. */
+const leftOf = (costCents: number, paid: number) =>
+  costCents - paid < MIN_CHARGE_CENTS ? 0 : costCents - paid;
+
+/**
+ * What a person pays for a meeting now, given everyone else's orders for it: the ticket, or their share, which is no more than what
+ * is left of the cost. Other people's open checkouts count as taken. Refuses a meeting that takes no payment, is full or is covered.
+ */
+function dueFor(club: clubsRepo.Club, meeting: ClubMeeting, others: Order[], now: Date): number {
+  if (!meeting.priceCents || !sells(club) || meeting.isCancelled || meeting.meetingDate <= now)
+    throw domainErrors.conflict("This meeting is not taking payments.");
+  const taken = others.filter((o) => o.status !== "pending" || fresh(o, now));
+  if (meeting.costCents === null) {
+    if (meeting.rsvpLimit && taken.length >= meeting.rsvpLimit)
+      throw domainErrors.conflict("This meeting is full.");
+    return meeting.priceCents;
+  }
+  const left = leftOf(meeting.costCents, paidCents(taken));
+  if (left === 0) throw domainErrors.conflict("This cost is covered.");
+  return Math.min(meeting.priceCents, left);
 }
 
 /**
@@ -181,8 +209,6 @@ export async function startMeetingCheckout(
   const meeting = await requireMeeting(m.db, meetingId);
   const club = await requireClub(m.db, meeting.clubId);
   await requireActive(m.db, meeting.clubId, buyer.userId);
-  if (!meeting.priceCents || !sells(club) || meeting.isCancelled || meeting.meetingDate <= now)
-    throw domainErrors.conflict("This meeting is not taking payments.");
   const rows = await meetingOrders(m.db, meetingId, true);
   const mine = rows.filter((o) => o.userId === buyer.userId);
   if (mine.some((o) => o.status !== "pending"))
@@ -190,19 +216,16 @@ export async function startMeetingCheckout(
   const [open] = mine;
   if (open && !fresh(open, now))
     await ordersRepo.setOrder(m.db, open.id, { status: "expired" }, "pending");
-  const taken = rows.filter(
-    (o) => o.userId !== buyer.userId && (o.status !== "pending" || fresh(o, now)),
+  const dueCents = dueFor(
+    club,
+    meeting,
+    rows.filter((o) => o.userId !== buyer.userId),
+    now,
   );
-  const share = meeting.costCents !== null;
-  const dueCents = share
-    ? Math.min(meeting.priceCents, (meeting.costCents ?? 0) - paidCents(taken))
-    : meeting.priceCents;
-  if (dueCents <= 0) throw domainErrors.conflict("This cost is covered.");
-  if (!share && meeting.rsvpLimit && taken.length >= meeting.rsvpLimit)
-    throw domainErrors.conflict("This meeting is full.");
   const held = open && fresh(open, now) ? open : undefined;
   // What is left of a cost has changed since, while the first session can still be paid.
   if (held && held.amountCents !== dueCents) throw checkoutOpen();
+  const share = meeting.costCents !== null;
   return sell(m, buyer, club, ctx, {
     kind: "ticket",
     meetingId,
@@ -210,6 +233,23 @@ export async function startMeetingCheckout(
     amountCents: dueCents,
     name: share ? `Your share: ${meeting.costNote ?? meeting.title}` : `Ticket: ${meeting.title}`,
     open: held,
+    // Two people can ask at the same moment, each before the other's order is there. With both written, the later one gives way.
+    async placed(order) {
+      const ahead = (await meetingOrders(m.db, meetingId, true)).filter(
+        (o) =>
+          o.id !== order.id &&
+          (o.status !== "pending" ||
+            o.createdAt < order.createdAt ||
+            (o.createdAt.getTime() === order.createdAt.getTime() && o.id < order.id)),
+      );
+      try {
+        if (dueFor(club, await requireMeeting(m.db, meetingId), ahead, now) < order.amountCents)
+          throw checkoutOpen();
+      } catch (err) {
+        await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+        throw err;
+      }
+    },
   });
 }
 
@@ -217,29 +257,6 @@ export async function startMeetingCheckout(
 export async function refundTicket(m: Money, meetingId: string, userId: string): Promise<number> {
   const mine = (await meetingOrders(m.db, meetingId)).find((o) => o.userId === userId);
   return mine ? refund(m, mine, "removed", new Date()) : 0;
-}
-
-/**
- * The person left the club or read, or was removed from it: their open checkouts for its meetings close, and their tickets and
- * shares go back by the rule, which is in full for a meeting still to come.
- */
-export async function refundTickets(m: Money, clubId: string, userId: string): Promise<void> {
-  const now = new Date();
-  const rows = await m.db
-    .select()
-    .from(orders)
-    .where(
-      and(
-        eq(orders.clubId, clubId),
-        eq(orders.userId, userId),
-        eq(orders.kind, "ticket"),
-        inArray(orders.status, ["pending", ...live]),
-      ),
-    );
-  for (const order of rows) {
-    if (order.status === "pending") await closeCheckout(m, order);
-    else await refund(m, order, "removed", now);
-  }
 }
 
 /**

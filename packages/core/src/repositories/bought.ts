@@ -16,6 +16,19 @@ import {
 export const seatOf = (order: Pick<Order, "kind" | "userId" | "forUserId">) =>
   order.kind === "gift" ? order.forUserId : order.userId;
 
+/** An order that pays for this person's seat in the read a `club_members` row is for: such a seat is the order's, not the club's. */
+const ownSeat = (db: Db, userId: string) =>
+  db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubMembers.clubId),
+        seatOrderOf(userId),
+        inArray(orders.status, ["paid", "past_due", "disputed"]),
+      ),
+    );
+
 /**
  * The seats a new member of a club gets in what it is reading: every unfinished read of the club that has no price of its own. They
  * are written in the batch that seats the person in the club, after that statement; the last one takes them back if the club seat was
@@ -72,6 +85,7 @@ export async function clubReadSeatStmts(
           inArray(clubMembers.clubId, ids),
           eq(clubMembers.status, "active"),
           notExists(clubSeat),
+          notExists(ownSeat(db, userId)),
         ),
       ),
   ];
@@ -103,8 +117,8 @@ export async function paidStmts(
           setWhere: sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')`,
         }),
     );
-  // The seat first: the club's reads follow it, and the order's own statement is last of all.
-  return [...paid.slice(0, -1), ...stmts, ...paid.slice(-1)];
+  // The seat first, since the club's reads follow it; the order's own two statements last, since each of these checks it is still pending.
+  return [...paid.slice(0, -2), ...stmts, ...paid.slice(-2)];
 }
 
 /**
@@ -114,7 +128,8 @@ export async function paidStmts(
  */
 export function endStmts(db: Db, order: Order): Stmt[] {
   if (order.kind === "ticket") {
-    if (!order.meetingId || !order.userId) return [];
+    // A ticket whose order had closed before it was paid said nothing, so its refund unsays nothing.
+    if (!order.meetingId || !order.userId || order.status === "expired") return [];
     return [
       db
         .update(clubMeetingRsvps)
@@ -139,16 +154,6 @@ export function endStmts(db: Db, order: Order): Stmt[] {
         eq(clubMembers.status, "ended"),
       ),
     );
-  const ownSeat = db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.clubId, clubMembers.clubId),
-        seatOrderOf(userId),
-        inArray(orders.status, ["paid", "past_due", "disputed"]),
-      ),
-    );
   const itsReads = db.select({ id: clubs.id }).from(clubs).where(eq(clubs.clubId, order.clubId));
   return [
     endSeatStmt(db, { ...order, userId }),
@@ -162,7 +167,7 @@ export function endStmts(db: Db, order: Order): Stmt[] {
           inArray(clubMembers.status, ["active", "invited"]),
           ne(clubMembers.role, "owner"),
           sql`EXISTS ${ended}`,
-          notExists(ownSeat),
+          notExists(ownSeat(db, userId)),
         ),
       ),
   ];

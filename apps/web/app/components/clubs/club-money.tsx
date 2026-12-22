@@ -16,9 +16,12 @@ import { FormError } from "../ui";
 const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
 };
+/** A dollar amount someone typed, in cents: null when the field is empty, NaN when it is not an amount. "$1,000" is read as 1000. */
 const cents = (form: FormData, name: string) => {
-  const n = Math.round(Number(form.get(name)) * 100);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const typed = String(form.get(name) ?? "").replace(/[$,\s]/g, "");
+  if (!typed) return null;
+  const n = Math.round(Number(typed) * 100);
+  return n > 0 ? n : NaN;
 };
 
 /**
@@ -44,13 +47,19 @@ export function MeetingMoney({
   const checkout = useMeetingCheckout(meeting.id);
   const [open, setOpen] = useState(false);
   const [shared, setShared] = useState(!!m?.costCents);
+  const [unread, setUnread] = useState(false);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const [amount, each] = [cents(form, "amount"), shared ? cents(form, "each") : null];
+    // An amount that cannot be read is never sent as "none": a shared cost would be saved as a ticket.
+    const bad = Number.isNaN(amount) || Number.isNaN(each) || (shared && (!amount || !each));
+    setUnread(bad);
+    if (bad) return;
     const saved = await set.run({
-      priceCents: cents(form, shared ? "each" : "amount"),
-      costCents: shared ? cents(form, "amount") : null,
+      priceCents: shared ? each : amount,
+      costCents: shared ? amount : null,
       costNote: shared ? String(form.get("note") ?? "").trim() || null : null,
     });
     if (saved) setOpen(false);
@@ -136,7 +145,11 @@ export function MeetingMoney({
           </button>
         </form>
       ) : null}
-      <FormError error={checkout.error ?? set.error} />
+      <FormError
+        error={
+          unread ? "Enter each amount in dollars, like 8 or 8.50." : (checkout.error ?? set.error)
+        }
+      />
     </div>
   );
 }
@@ -144,7 +157,7 @@ export function MeetingMoney({
 /**
  * What a member can pay for beyond their own place: a seat for someone else, with the link to send them, and a donation to the
  * club. The gift is offered only where a seat has a price and anyone may take one: where the leader approves each member, the
- * leader invites them.
+ * leader invites them, and gifts already paid for keep their links.
  */
 export function GiveSection({
   readId,
@@ -157,15 +170,16 @@ export function GiveSection({
   origin: string;
   memberApproval: boolean;
 }) {
-  const sells = !!price && price.kind !== "group" && !p.memberApproval;
+  const sells = !!price && price.kind !== "group";
   const gift = useGiftCheckout(readId);
   const gifts = useGifts(readId, sells);
   const give = useGive(readId);
 
   async function onGive(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const amountCents = cents(new FormData(e.currentTarget), "amount");
-    if (amountCents) leave(await give.run({ amountCents }));
+    // An amount that cannot be read is sent as nothing, and the server says what it takes.
+    const amountCents = cents(new FormData(e.currentTarget), "amount") || 0;
+    leave(await give.run({ amountCents }));
   }
 
   return (
@@ -175,15 +189,17 @@ export function GiveSection({
       </h2>
       {sells ? (
         <div className="cap-stack" data-gap="3" data-align="start">
-          <button
-            type="button"
-            className="cap-btn"
-            disabled={gift.pending}
-            onClick={() => void gift.run().then(leave)}
-          >
-            Give someone a place ({priceWords({ ...price, kind: "once" })})
-          </button>
-          {price.kind === "once" ? null : (
+          {p.memberApproval ? null : (
+            <button
+              type="button"
+              className="cap-btn"
+              disabled={gift.pending}
+              onClick={() => void gift.run().then(leave)}
+            >
+              Give someone a place ({priceWords({ ...price, kind: "once" })})
+            </button>
+          )}
+          {price.kind === "once" || p.memberApproval ? null : (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
               Pays for one {price.kind === "yearly" ? "year" : "month"}. It does not renew.
             </p>

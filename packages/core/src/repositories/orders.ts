@@ -92,6 +92,21 @@ export async function listChargeableOrders(db: Db, userId: string): Promise<Orde
     );
 }
 
+/** A person's tickets and shares for a club's or read's meetings, paid or with a checkout still open. */
+export async function listTickets(db: Db, clubId: string, userId: string): Promise<Order[]> {
+  return db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        eq(orders.userId, userId),
+        eq(orders.kind, "ticket"),
+        inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+      ),
+    );
+}
+
 /** The buyer's open checkout for one thing: a read's seat, or Plus when `clubId` is null. */
 export async function getPendingOrder(db: Db, userId: string, clubId: string | null) {
   const [row] = await db
