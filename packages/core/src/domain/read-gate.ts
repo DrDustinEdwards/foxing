@@ -15,7 +15,7 @@ import type { GateAnswers } from "@foxing/types";
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Db } from "../db";
 import type { Book } from "../repositories/catalog/books";
-import { books, clubMembers, clubs, readChapters, readerChapters } from "../schema";
+import { bookChapters, books, clubMembers, clubs, readChapters, readerChapters } from "../schema";
 import { bookKind, listChapters } from "./chapters";
 import { canModerate, holdsSeat } from "./membership";
 import type { ClubMemberRole } from "../enums";
@@ -31,7 +31,7 @@ export function gateAnswers(v: {
   open: boolean;
   finished: boolean;
   revealed: boolean;
-  /** The read was canceled: nothing more is written. */
+  /** The read was canceled, or a leader muted this reader: nothing more is written. */
   closed?: boolean;
 }): GateAnswers {
   if (v.leads) return v.closed ? { ...EVERYTHING, write: false } : EVERYTHING;
@@ -42,14 +42,14 @@ export function gateAnswers(v: {
 type BookFacts = Pick<Book, "id" | "sourceType" | "addedBy" | "withdrawnBy">;
 type ReadRow = Pick<
   typeof clubs.$inferSelect,
-  "id" | "currentBookId" | "publishedAt" | "cancelledAt"
+  "id" | "currentBookId" | "publishedAt" | "cancelledAt" | "selfPaced"
 >;
 type SeatRow = { status: string; role: string } | null | undefined;
 
 export type ReadChapterRow = Pick<
   typeof readChapters.$inferSelect,
   "chapterId" | "position" | "opensAt" | "intro" | "threadId"
->;
+> & { status: string };
 
 export interface ReadGate {
   readId: string;
@@ -93,9 +93,35 @@ function seatIn(read: ReadRow, member: SeatRow) {
   return { leads, seat };
 }
 
-/** An open chapter never closes: one canceled read keeps the chapters that had opened by then. */
-const opened = (read: ReadRow, opensAt: Date | null, now: Date) =>
-  !!opensAt && opensAt <= (read.cancelledAt && read.cancelledAt < now ? read.cancelledAt : now);
+/**
+ * Open: the chapter's text is ready and its time has come; a self-paced read opens every ready chapter at once, and nothing opens in a
+ * draft. An open chapter never closes: a canceled read keeps the chapters that had opened by then.
+ */
+export function chapterIsOpen(
+  read: ReadRow,
+  chapter: { opensAt: Date | null; status: string },
+  now: Date,
+): boolean {
+  if (!read.publishedAt || chapter.status !== "ready") return false;
+  if (read.selfPaced) return true;
+  const until = read.cancelledAt && read.cancelledAt < now ? read.cancelledAt : now;
+  return !!chapter.opensAt && chapter.opensAt <= until;
+}
+
+const readChapterRows = (db: Db, readId: string) =>
+  db
+    .select({
+      chapterId: readChapters.chapterId,
+      position: readChapters.position,
+      opensAt: readChapters.opensAt,
+      intro: readChapters.intro,
+      threadId: readChapters.threadId,
+      status: bookChapters.status,
+    })
+    .from(readChapters)
+    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+    .where(eq(readChapters.clubId, readId))
+    .orderBy(readChapters.position);
 
 /** The gate for one viewer in one read; null when there is no such read. A viewer with no seat gets answers too, all of them no. */
 export async function readGate(
@@ -110,22 +136,16 @@ export async function readGate(
   const [[member], [book], chapters, marks] = await Promise.all([
     viewerId
       ? db
-          .select({ status: clubMembers.status, role: clubMembers.role })
+          .select({
+            status: clubMembers.status,
+            role: clubMembers.role,
+            mutedUntil: clubMembers.mutedUntil,
+          })
           .from(clubMembers)
           .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.userId, viewerId)))
       : [],
     bookId ? db.select().from(books).where(eq(books.id, bookId)) : [],
-    db
-      .select({
-        chapterId: readChapters.chapterId,
-        position: readChapters.position,
-        opensAt: readChapters.opensAt,
-        intro: readChapters.intro,
-        threadId: readChapters.threadId,
-      })
-      .from(readChapters)
-      .where(eq(readChapters.clubId, readId))
-      .orderBy(readChapters.position),
+    readChapterRows(db, readId),
     viewerId && bookId
       ? readerMarks(db, viewerId, bookId)
       : { finished: new Set<string>(), revealed: new Set<string>() },
@@ -135,9 +155,11 @@ export async function readGate(
   // An admin's withdrawal closes the text to everyone, the people leading the read included.
   const withdrawn = book?.withdrawnBy === "admin";
   const openIds = new Set(
-    chapters.filter((c) => opened(read, c.opensAt, now)).map((c) => c.chapterId),
+    chapters.filter((c) => chapterIsOpen(read, c, now)).map((c) => c.chapterId),
   );
-  const closed = !!read.cancelledAt && read.cancelledAt <= now;
+  const closed =
+    (!!read.cancelledAt && read.cancelledAt <= now) ||
+    (!!member?.mutedUntil && member.mutedUntil > now);
   return {
     readId,
     bookId,
@@ -192,11 +214,8 @@ export async function bookAccess(
 
   const open = new Set<string>();
   for (const s of held) {
-    const rows = await db
-      .select({ chapterId: readChapters.chapterId, opensAt: readChapters.opensAt })
-      .from(readChapters)
-      .where(eq(readChapters.clubId, s.read.id));
-    for (const r of rows) if (opened(s.read, r.opensAt, now)) open.add(r.chapterId);
+    for (const c of await readChapterRows(db, s.read.id))
+      if (chapterIsOpen(s.read, c, now)) open.add(c.chapterId);
   }
   return open;
 }

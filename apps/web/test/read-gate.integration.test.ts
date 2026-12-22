@@ -196,6 +196,28 @@ describe("the gate on stored reads (local D1)", () => {
     expect(gate.answers(two).text).toBe(false);
   });
 
+  it("holds back a chapter that is not ready, opens every ready one in a self-paced read, and takes writing from a muted reader", async () => {
+    const [one, two, three] = await seedRelease();
+    await db().update(schema.bookChapters).set({ status: "draft" });
+    expect((await readGate(db(), "reader", "read", NOW))!.answers(one).text).toBe(false);
+    expect(await bookAccess(db(), "reader", BOOK, NOW)).toEqual(new Set());
+
+    await db().update(schema.bookChapters).set({ status: "ready" });
+    await db().update(schema.clubs).set({ selfPaced: true });
+    const gate = (await readGate(db(), "reader", "read", NOW))!;
+    expect([one, two, three].map((id) => gate.answers(id).text)).toEqual([true, true, true]);
+
+    await db()
+      .update(schema.clubMembers)
+      .set({ mutedUntil: new Date(NOW.getTime() + HOUR) });
+    expect((await readGate(db(), "reader", "read", NOW))!.answers(one)).toEqual({
+      text: true,
+      guidance: true,
+      group: false,
+      write: false,
+    });
+  });
+
   const BOOK = {
     id: "rel",
     sourceType: "release",
