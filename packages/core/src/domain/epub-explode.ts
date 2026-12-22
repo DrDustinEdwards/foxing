@@ -2,13 +2,14 @@
 // so the web reader gets an accurate scrubber. Hrefs are archive-relative paths, resolved against the manifest's self link.
 import JSZip from "jszip";
 import { cleanBookMarkup } from "./epub-clean";
-import {
-  readContents,
-  readPackage,
-  type ContentsEntry,
-  type ReadBookFile,
-  type RwpmLink,
-} from "./epub-contents";
+import { contentsFromNav, contentsFromNcx, readPackage, type ContentsEntry } from "./epub-package";
+
+interface RwpmLink {
+  href: string;
+  type: string;
+  rel?: string[];
+  title?: string;
+}
 
 interface RwpmManifest {
   "@context": string;
@@ -37,8 +38,6 @@ interface PositionList {
 
 export interface ExplodeResult {
   manifest: RwpmManifest;
-  /** The contents list with its anchors; empty when the book has none. */
-  contents: ContentsEntry[];
   positionList: PositionList;
   files: Map<string, Buffer>; // archive-relative path -> bytes (excludes mimetype)
   stats: { readingOrder: number; resources: number; toc: number; positions: number };
@@ -46,7 +45,7 @@ export interface ExplodeResult {
 
 const CHARS_PER_POSITION = 1500;
 
-export function stripToText(html: string): string {
+function stripToText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -68,16 +67,27 @@ export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<Exp
   );
   if (unpacked > maxBytes) throw new Error(UNPACK_LIMIT_MESSAGE);
 
-  const read: ReadBookFile = async (path) => (await zip.file(path)?.async("string")) ?? null;
-  const pkg = await readPackage(read);
-  const { readingOrder, resources } = pkg;
-  const { title, author, language, identifier } = pkg.metadata;
-  const contents = await readContents(read, pkg);
-  // The reader's contents menu opens files; the anchors are kept for the chapter list (chapter-outline.ts).
-  const toc =
-    contents.length > 0
-      ? contents.map(({ href, title }) => ({ href, title }))
-      : readingOrder.map((r, i) => ({ href: r.href, title: `Section ${i + 1}` }));
+  const read = async (path: string) => (await zip.file(path)?.async("string")) ?? null;
+  const { title, author, language, identifier, items, spine, navHref, ncxHref } =
+    await readPackage(read);
+
+  const linear = spine.filter((s) => s.linear);
+  const readingOrder: RwpmLink[] = linear.map(({ href, type }) => ({ href, type }));
+  if (readingOrder.length === 0) throw new Error("empty reading order");
+
+  // Spine items with linear="no" are not in the reading order but must stay reachable, so they are listed as resources.
+  const linearIds = new Set(linear.map((s) => s.id));
+  const resources: RwpmLink[] = items
+    .filter((it) => !linearIds.has(it.id))
+    .map(({ href, type, properties }) =>
+      properties.includes("cover-image") ? { href, type, rel: ["cover"] } : { href, type },
+    );
+
+  let toc = tocLinks(await contentsFromNav(read, navHref));
+  if (toc.length === 0) toc = tocLinks(await contentsFromNcx(read, ncxHref));
+  if (toc.length === 0) {
+    toc = readingOrder.map((r, i) => ({ href: r.href, title: `Section ${i + 1}` }));
+  }
 
   // Every entry except mimetype (added by wrappers) is emitted; the OPF stays (harmless).
   const files = new Map<string, Buffer>();
@@ -138,7 +148,6 @@ export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<Exp
 
   return {
     manifest,
-    contents,
     positionList,
     files,
     stats: {
@@ -148,4 +157,13 @@ export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<Exp
       positions: positions.length,
     },
   };
+}
+
+function tocLinks(entries: ContentsEntry[]): RwpmManifest["toc"] {
+  // An entry keeps its anchor, so the contents can open a chapter that starts part way down a file.
+  return entries.flatMap(({ href, fragment, title }) =>
+    href === null
+      ? []
+      : [{ href: fragment ? `${href}#${encodeURIComponent(fragment)}` : href, title }],
+  );
 }

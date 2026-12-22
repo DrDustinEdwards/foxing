@@ -64,7 +64,7 @@ export const books = sqliteTable(
   ],
 );
 
-/** One piece of a chapter: `from` up to `to` (0 to 1) of the file at `href`, holding `weight` (0 to 1) of the chapter's text. */
+/** One piece of a chapter: `from` up to `to` (0 to 1) of the file at `href`. `weight` is the length of its text, in characters. */
 export type ChapterSpan = { href: string; from: number; to: number; weight: number };
 
 // Ids never change, so notes, threads and reading records can hang off them. A chapter runs from its contents entry to the next one,

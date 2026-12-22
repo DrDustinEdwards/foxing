@@ -6,8 +6,8 @@ import type { ReaderChapter } from "@foxing/types";
 import { chunked, inList, rowsPerInsert, type Db } from "../db";
 import { getUserBook } from "../repositories/library";
 import { bookChapters, readThroughs, readerChapters } from "../schema";
-import { archiveHref, chapterAt, FINISHED_AT } from "./chapter-outline";
-import { listChapters, type BookChapterRow } from "./chapters";
+import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
+import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -26,8 +26,13 @@ export function locatorPlace(locator: unknown): { href: string; progression: num
   const l = locator as { href?: unknown; locations?: { progression?: unknown } } | null;
   if (!l || typeof l.href !== "string" || !l.href) return null;
   const p = l.locations?.progression;
-  return { href: archiveHref(l.href), progression: typeof p === "number" && p >= 0 ? p : 0 };
+  return { href: hrefKey(l.href), progression: typeof p === "number" && p >= 0 ? p : 0 };
 }
+
+const asPosition = (place: { href: string; progression: number }) => ({
+  href: place.href,
+  locations: { progression: place.progression },
+});
 
 /** The reader's current trip through the book: the open one, else the last, else a new one. */
 async function currentTrip(db: Db, userId: string, bookId: string, now: Date): Promise<string> {
@@ -99,29 +104,37 @@ async function mark(
 export async function recordPlace(
   db: Db,
   userId: string,
-  bookId: string,
+  book: { id: string; slug: string; epubUrl: string | null },
   locator: unknown,
   now: Date,
+  bucket?: R2Bucket,
 ): Promise<ReaderChapter[]> {
   const place = locatorPlace(locator);
   if (!place) return [];
+  const bookId = book.id;
   // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
-  const here = await db
-    .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
-    .from(bookChapters)
-    .where(
-      and(
-        eq(bookChapters.bookId, bookId),
-        sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
-      ),
-    )
-    .orderBy(bookChapters.position);
-  const at = chapterAt(here, place.href, place.progression);
+  const inFile = () =>
+    db
+      .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
+      .from(bookChapters)
+      .where(
+        and(
+          eq(bookChapters.bookId, bookId),
+          sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
+        ),
+      )
+      .orderBy(bookChapters.position);
+  let here = await inFile();
+  // The first position saved in a book whose chapters nobody has asked for yet fills them.
+  if (here.length === 0 && (await ensureChapters(db, bucket, book, "if-none")).length > 0)
+    here = await inFile();
+  const at = chapterAt(here, asPosition(place));
   if (!at) return [];
 
   const tripId = await currentTrip(db, userId, bookId, now);
-  // The chapter before, skipping any with no text of its own (a part heading), if this trip reached it and has not finished it.
-  const [before] = await db
+  // Opening a chapter finishes the one before it if this trip had reached it, and any front matter or part heading passed on the
+  // way back to it. Nothing earlier: jumping ahead finishes nothing.
+  const passed = await db
     .select({ chapterId: readerChapters.chapterId })
     .from(bookChapters)
     .innerJoin(
@@ -130,13 +143,11 @@ export async function recordPlace(
     )
     .where(
       and(
-        eq(
-          bookChapters.id,
-          sql`(
-          SELECT b.id FROM book_chapters b
-          WHERE b.book_id = ${bookId} AND b.position < ${at.chapter.position} AND json_array_length(b.spans) > 0
-          ORDER BY b.position DESC LIMIT 1)`,
-        ),
+        eq(bookChapters.bookId, bookId),
+        lt(bookChapters.position, at.chapter.position),
+        sql`${bookChapters.position} >= coalesce((
+          SELECT max(b.position) FROM book_chapters b
+          WHERE b.book_id = ${bookId} AND b.position < ${at.chapter.position} AND b.is_body = 1), 0)`,
         isNotNull(readerChapters.reachedAt),
         sql`${readerChapters.finishedAt} IS NULL`,
       ),
@@ -148,7 +159,7 @@ export async function recordPlace(
       finishedAt: at.through >= FINISHED_AT ? now : undefined,
     },
   ];
-  if (before) marks.push({ chapterId: before.chapterId, finishedAt: now });
+  for (const p of passed) marks.push({ chapterId: p.chapterId, finishedAt: now });
   return mark(db, { tripId, userId, bookId }, marks, "position");
 }
 
@@ -260,6 +271,6 @@ export async function savedPlace(
 ): Promise<{ chapter: BookChapterRow; href: string; progression: number } | null> {
   const place = locatorPlace((await getUserBook(db, userId, bookId))?.progress);
   if (!place) return null;
-  const at = chapterAt(await listChapters(db, bookId), place.href, place.progression);
+  const at = chapterAt(await listChapters(db, bookId), asPosition(place));
   return at ? { chapter: at.chapter, ...place } : null;
 }
