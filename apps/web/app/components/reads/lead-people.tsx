@@ -21,7 +21,7 @@ import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import type { LeaderPage } from "~/lib/reads.server";
 import { FormError } from "../ui";
-import { must } from "./read-fields";
+import { must } from "~/lib/read-form";
 
 const LISTS: { value: SeatStatus; label: string }[] = [
   { value: "active", label: "With a seat" },
