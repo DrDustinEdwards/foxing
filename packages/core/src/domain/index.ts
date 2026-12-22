@@ -73,3 +73,4 @@ export * from "./reader-chapters";
 export * from "./listings";
 export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
+export * as dictionaryDomain from "./dictionary";
