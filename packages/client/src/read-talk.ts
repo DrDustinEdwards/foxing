@@ -10,13 +10,14 @@ import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 
+// Under the same root as the read's own pages, so a write that refetches every read view reaches these too.
+const READS = ["reads"] as const;
 const talk = {
-  chapters: (readId: string) => [...keys.reads, "chapter", readId] as const,
-  chapter: (readId: string, chapterId: string) =>
-    [...keys.reads, "chapter", readId, chapterId] as const,
-  threads: (readId: string) => [...keys.reads, "threads", readId] as const,
-  threadPages: [...keys.reads, "thread"] as const,
-  thread: (threadId: string) => [...keys.reads, "thread", threadId] as const,
+  chapters: (readId: string) => [...READS, "chapter", readId] as const,
+  chapter: (readId: string, chapterId: string) => [...READS, "chapter", readId, chapterId] as const,
+  threads: (readId: string) => [...READS, "threads", readId] as const,
+  threadPages: [...READS, "thread"] as const,
+  thread: (threadId: string) => [...READS, "thread", threadId] as const,
 };
 
 /** Where a thread or post write shows: the thread, the read's list of threads, and the chapter page that holds a chapter's thread. */
@@ -175,7 +176,7 @@ export function useReadLive(readId: string | null) {
       case "schedule":
       case "seat":
       case "tally":
-        again(keys.reads);
+        again(READS);
         break;
     }
   };
