@@ -112,6 +112,14 @@ export function useSetNotificationPrefs() {
   });
 }
 
+/** Registers a phone's push token to the signed-in reader; registering it again only refreshes it. */
+export function useRegisterPush() {
+  const api = useApi();
+  return useWrite<{ token: string; platform: "ios" | "android" }, { ok: true }>({
+    write: (input) => api.post("/push/register", input),
+  });
+}
+
 export function useCheckout() {
   const api = useApi();
   return useWrite<{ plan: "monthly" | "annual" }, { url: string }>({

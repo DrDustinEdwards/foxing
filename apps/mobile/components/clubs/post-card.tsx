@@ -6,6 +6,7 @@ import { Fonts } from "@/constants/fonts";
 import { relativeTime } from "@/lib/relative-time";
 import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
 import { ChatCircleDots } from "phosphor-react-native";
+import { ReportButton } from "@/components/safety/report-button";
 
 export function PostCard({
   post,
@@ -16,6 +17,7 @@ export function PostCard({
   onReply,
   onOpenAuthor,
   onLongPress,
+  onBlocked,
 }: {
   post: W.ClubPostItem;
   nested?: boolean;
@@ -25,6 +27,7 @@ export function PostCard({
   onReply?: () => void;
   onOpenAuthor: (username: string) => void;
   onLongPress?: () => void;
+  onBlocked?: () => void;
 }) {
   const colors = useColors();
   const name = post.author?.displayName ?? post.author?.username ?? "Reader";
@@ -55,6 +58,14 @@ export function PostCard({
           name={name}
           meta={`${relativeTime(post.createdAt)}${post.isEdited ? " · edited" : ""}`}
           onPressName={() => post.author && onOpenAuthor(post.author.username)}
+          action={
+            <ReportButton
+              person={post.author}
+              targetType="club_post"
+              targetId={post.id}
+              onBlocked={onBlocked}
+            />
+          }
         />
 
         <SpoilerGate

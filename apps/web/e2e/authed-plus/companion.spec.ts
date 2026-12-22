@@ -15,9 +15,12 @@ test("a Plus reader asks about the book and gets an answer", async ({ page }) =>
     (r) => r.url().endsWith("/api/v1/companion") && r.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  expect((await reply).status()).toBe(200);
+  const response = await reply;
+  expect(response.status()).toBe(200);
 
   const answer = page.locator("[aria-live=polite] p").first();
   await expect(answer).toContainText(/Slocum/i, { timeout: 60_000 });
+  // The stream runs to its end, where the server saves the answer and settles the month's usage.
+  expect(await response.finished()).toBeNull();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

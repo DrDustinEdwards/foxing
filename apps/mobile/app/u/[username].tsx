@@ -11,18 +11,29 @@ import { BackHeader } from "@/components/ui/back-header";
 import { Avatar } from "@/components/ui/avatar";
 import { CoverBox } from "@/components/book/cover-box";
 import { FollowButton } from "@/components/profile/follow-button";
+import { ReportButton } from "@/components/safety/report-button";
 import { Divider, StatTile } from "@/components/profile/stat-tile";
 import { SectionLabel } from "@/components/ui/section-label";
 
 export default function ProfileScreen() {
   const colors = useColors();
+  const router = useRouter();
   const { username } = useLocalSearchParams<{ username: string }>();
   const query = useProfilePage(username ?? "");
   const page = query.data;
 
   return (
     <Screen>
-      <BackHeader title="Profile" />
+      <BackHeader title="Profile">
+        {page && !page.isPrivate ? (
+          <ReportButton
+            person={page.profile}
+            targetType="profile"
+            targetId={page.profile.id}
+            onBlocked={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+          />
+        ) : null}
+      </BackHeader>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
         {query.isPending ? (

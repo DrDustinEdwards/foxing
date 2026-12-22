@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { X as XIcon, ChatCircleDots } from "phosphor-react-native";
+import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -230,6 +231,9 @@ function DiscussionList({
           onPress={() => onOpenComment(c)}
           className="p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
         >
+          <View className="self-end">
+            <ReportButton person={c.author} targetType="annotation" targetId={c.id} />
+          </View>
           {c.chapter ? (
             <Text
               numberOfLines={1}
