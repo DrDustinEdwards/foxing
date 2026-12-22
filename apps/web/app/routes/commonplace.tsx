@@ -1,4 +1,4 @@
-import { createDb, views } from "@foxing/core";
+import { createDb, myNotes } from "@foxing/core";
 import { useState } from "react";
 import {
   AnnotationFilters,
@@ -21,7 +21,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
   const db = createDb(env.DB);
-  return { entries: await views.myAnnotations(db, user.id, ["commonplace", "note"]) };
+  // The list is searched and filtered in the browser, so it comes whole: the newest 500.
+  const { notes } = await myNotes(db, user.id, { types: ["commonplace", "note"], limit: 500 });
+  return { entries: notes };
 }
 
 export default function Commonplace({ loaderData }: Route.ComponentProps) {
@@ -34,7 +36,7 @@ export default function Commonplace({ loaderData }: Route.ComponentProps) {
     if (book !== "all" && bookKey(e) !== book) return false;
     if (q) {
       const hay =
-        `${e.selectedText ?? ""} ${e.body ?? ""} ${e.bookTitle ?? ""} ${e.sourceTitle ?? ""} ${e.bookAuthor ?? ""}`.toLowerCase();
+        `${e.quote ?? ""} ${e.body ?? ""} ${e.book?.title ?? ""} ${e.sourceTitle ?? ""} ${e.book?.author ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -65,13 +67,13 @@ export default function Commonplace({ loaderData }: Route.ComponentProps) {
               empty="Nothing matches those filters."
               renderItem={(e) => (
                 <>
-                  {e.selectedText ? (
-                    <blockquote className="italic fx-commonplace-quote">
-                      {e.selectedText}
-                    </blockquote>
+                  {e.quote ? (
+                    <blockquote className="italic fx-commonplace-quote">{e.quote}</blockquote>
                   ) : null}
                   {e.body ? <p className="fx-commonplace-text">{e.body}</p> : null}
-                  {e.chapter ? <p className="fx-commonplace-text-2">{e.chapter}</p> : null}
+                  {e.chapterTitle ? (
+                    <p className="fx-commonplace-text-2">{e.chapterTitle}</p>
+                  ) : null}
                 </>
               )}
             />

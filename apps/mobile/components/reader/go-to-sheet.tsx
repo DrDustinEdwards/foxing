@@ -29,6 +29,7 @@ interface TocItem {
 interface GoToSheetProps {
   visible: boolean;
   bookId: string;
+  readId: string | null;
   currentProgress: number;
   loadToc: () => Promise<TocItem[]>;
   loadHistory?: () => Promise<PositionEntry[]>;
@@ -42,6 +43,7 @@ interface GoToSheetProps {
 export function GoToSheet({
   visible,
   bookId,
+  readId,
   currentProgress,
   loadToc,
   loadHistory,
@@ -55,7 +57,7 @@ export function GoToSheet({
   const [tab, setTab] = useState<Tab>("contents");
   const [toc, setToc] = useState<TocItem[]>([]);
   const [tocLoading, setTocLoading] = useState(false);
-  const { bookmarks, loading: bookmarksLoading } = useBookmarks(bookId);
+  const { bookmarks, loading: bookmarksLoading } = useBookmarks(bookId, readId);
   const writes = useReaderWrites(bookId);
   const [percent, setPercent] = useState<string>("0");
   const [history, setHistory] = useState<PositionEntry[]>([]);

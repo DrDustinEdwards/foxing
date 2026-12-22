@@ -1,13 +1,16 @@
+import type { NoteVisibility } from "@foxing/types";
 import { View, Text, Pressable } from "react-native";
 import { Globe, UsersThree, Lock } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-export type PrivacyTier = "public" | "close_friends" | "private";
+export type PrivacyTier = NoteVisibility;
 
 interface PrivacySelectorProps {
   value: PrivacyTier;
   onChange: (next: PrivacyTier) => void;
+  /** The read the reader holds a seat in for this book; without one a note cannot be shared with a read. */
+  readId?: string | null;
   dense?: boolean;
 }
 
@@ -17,11 +20,11 @@ const OPTIONS: Array<{
   Icon: React.ComponentType<{ color: string; size: number }>;
 }> = [
   { id: "public", label: "Public", Icon: Globe },
-  { id: "close_friends", label: "Close Friends", Icon: UsersThree },
+  { id: "read", label: "My read", Icon: UsersThree },
   { id: "private", label: "Private", Icon: Lock },
 ];
 
-export function PrivacySelector({ value, onChange, dense }: PrivacySelectorProps) {
+export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelectorProps) {
   const colors = useColors();
   const padY = dense ? 6 : 8;
   const padX = dense ? 10 : 14;
@@ -33,7 +36,7 @@ export function PrivacySelector({ value, onChange, dense }: PrivacySelectorProps
       accessibilityRole="radiogroup"
       accessibilityLabel="Privacy"
     >
-      {OPTIONS.map((o) => {
+      {OPTIONS.filter((o) => o.id !== "read" || readId).map((o) => {
         const active = o.id === value;
         return (
           <Pressable
@@ -72,11 +75,7 @@ export function PrivacySelector({ value, onChange, dense }: PrivacySelectorProps
   );
 }
 
-export function privacyToVisibility(tier: PrivacyTier): "public" | "friends" | "private" {
-  return tier === "close_friends" ? "friends" : tier;
-}
-
 /** The tier for a stored audience (the reader's default for new highlights); anything unknown is private. */
 export function visibilityToPrivacy(v: string | null | undefined): PrivacyTier {
-  return v === "public" ? "public" : v === "friends" ? "close_friends" : "private";
+  return v === "public" ? "public" : "private";
 }

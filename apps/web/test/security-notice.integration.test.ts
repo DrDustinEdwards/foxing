@@ -96,7 +96,7 @@ describe("deleting the account", () => {
 
     const api = testApi({
       resolveSession: (req) => sessionUserFromRequest(req, testEnv),
-      deleteUser: (req, _e, { successors }) => deleteUserAccount(req, testEnv, successors),
+      deleteUser: (req, _e, left) => deleteUserAccount(req, testEnv, left),
     });
     const res = await api.fetch(
       new Request("https://foxing.app/account", {

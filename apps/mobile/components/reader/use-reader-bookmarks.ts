@@ -4,6 +4,7 @@ import { useBookmarks, type useReaderWrites } from "@/lib/reader-data";
 
 export function useReaderBookmarks({
   book,
+  readId,
   writes,
   positionRef,
   currentCfi,
@@ -12,6 +13,7 @@ export function useReaderBookmarks({
   setToast,
 }: {
   book: { id: string } | null;
+  readId: string | null;
   writes: ReturnType<typeof useReaderWrites>;
   positionRef: RefObject<{ cfi: string | null; percentage: number }>;
   currentCfi: string | null;
@@ -19,7 +21,7 @@ export function useReaderBookmarks({
   progress: number;
   setToast: (message: string) => void;
 }) {
-  const { bookmarks } = useBookmarks(book?.id ?? null);
+  const { bookmarks } = useBookmarks(book?.id ?? null, readId);
   const bookmarkCfis = useMemo(() => new Set(bookmarks.map((b) => b.cfi)), [bookmarks]);
   const [bookmarkPrompt, setBookmarkPrompt] = useState<{
     cfi: string;

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { createDb, loadReaderAnnotations, schema } from "@foxing/core";
+import { createDb, schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
@@ -44,9 +44,13 @@ describe("blocks and reports", () => {
     }
     for (const id of ["ana", "bob", "cy"]) await seedUser(id);
     await seedBook("b1");
-    await d
-      .insert(schema.clubs)
-      .values({ id: "c1", name: "C", creatorId: "ana", currentBookId: "b1" });
+    await d.insert(schema.clubs).values({
+      id: "c1",
+      name: "C",
+      creatorId: "ana",
+      currentBookId: "b1",
+      publishedAt: new Date(),
+    });
     for (const userId of ["ana", "bob", "cy"])
       await d.insert(schema.clubMembers).values({ clubId: "c1", userId });
     await d.insert(schema.clubThreads).values([
@@ -68,28 +72,13 @@ describe("blocks and reports", () => {
 
     expect((await call("/threads/t2", { user: "ana" })).status).toBe(404);
     expect((await call("/threads/t2", { user: "cy" })).status).toBe(200);
-    const club = (await (await call("/clubs/c1", { user: "ana" })).json()) as {
+    const list = (await (await call("/reads/c1/threads", { user: "ana" })).json()) as {
       threads: { id: string }[];
     };
-    expect(club.threads.map((t) => t.id)).toEqual(["t1"]);
+    expect(list.threads.map((t) => t.id)).toEqual(["t1"]);
 
     await call("/blocks/bob", { method: "DELETE", user: "ana" });
     expect(await posts("ana")).toEqual(["p1", "p2"]);
-  });
-
-  it("hides a blocked person's notes in a book: public, club and replies", async () => {
-    await annotation("a-public", "bob");
-    await annotation("a-club", "bob", { visibility: "club" });
-    await annotation("a-reply", "bob", { type: "comment", visibility: "club", clubId: "c1" });
-    await annotation("a-cy", "cy");
-    const seen = async (viewer: string) => {
-      const r = await loadReaderAnnotations(db(), viewer, "b1");
-      return [...r.others, ...r.comments].map((a) => a.id).sort();
-    };
-    expect(await seen("ana")).toEqual(["a-club", "a-cy", "a-public", "a-reply"]);
-    await block("ana", "bob");
-    expect(await seen("ana")).toEqual(["a-cy"]);
-    expect(await seen("cy")).toEqual(["a-club", "a-public", "a-reply"]);
   });
 
   it("ends follows and close friends both ways, refuses new ones, and hides the profile", async () => {
@@ -219,7 +208,13 @@ describe("blocks and reports", () => {
     const send = (path: string, body: unknown, method = "POST") =>
       call(path, { method, user: "bob", body });
     const note = (visibility: string) =>
-      send("/annotations", { bookId: "b1", type: "note", body: "kys", visibility });
+      send("/annotations", {
+        id: `n-${visibility}`,
+        bookId: "b1",
+        type: "note",
+        body: "kys",
+        visibility,
+      });
 
     const refused = await send("/threads/t1/posts", { content: "Just KYS." });
     expect(refused.status).toBe(422);
@@ -230,7 +225,7 @@ describe("blocks and reports", () => {
     expect((await send("/threads/t1/posts", { content: "The keys to chapter 3" })).status).toBe(
       201,
     );
-    expect((await send("/clubs/c1/threads", { title: "kys" })).status).toBe(422);
+    expect((await send("/reads/c1/threads", { title: "kys" })).status).toBe(422);
     expect((await send("/me", { bio: "kys" }, "PATCH")).status).toBe(422);
     expect((await send("/lists", { title: "kys", isPublic: true })).status).toBe(422);
     expect((await send("/lists", { title: "kys" })).status).toBe(201);
@@ -241,7 +236,7 @@ describe("blocks and reports", () => {
     expect((await note("public")).status).toBe(422);
     const mine = await note("private");
     expect(mine.status).toBe(201);
-    const { annotation: saved } = (await mine.json()) as { annotation: { id: string } };
+    const { note: saved } = (await mine.json()) as { note: { id: string } };
     expect((await send(`/annotations/${saved.id}`, { visibility: "public" }, "PATCH")).status).toBe(
       422,
     );
@@ -251,41 +246,15 @@ describe("blocks and reports", () => {
     ).toBe(200);
   });
 
-  it("checks genres and public shelves, club comments whatever their visibility, and leaves old text alone on other edits", async () => {
+  it("checks genres and public shelves, and leaves old text alone on other edits", async () => {
     const send = (path: string, body: unknown, method = "POST") =>
       call(path, { method, user: "bob", body });
     expect((await send("/me", { favoriteGenres: ["kys"] }, "PATCH")).status).toBe(422);
     expect((await send("/shelves", { name: "kys", isPublic: true })).status).toBe(422);
     expect((await send("/shelves", { name: "kys" })).status).toBe(201);
 
-    await annotation("c-bob", "bob", {
-      type: "comment",
-      clubId: "c1",
-      visibility: "club",
-      body: "Hi",
-    });
-    const hide = { visibility: "private", body: "kys" };
-    expect((await send("/annotations/c-bob", hide, "PATCH")).status).toBe(422);
-    await call("/sync", {
-      method: "POST",
-      user: "bob",
-      body: {
-        ops: [
-          {
-            id: "c-bob",
-            resource: "annotation",
-            verb: "update",
-            clientTs: Date.now() + 1000,
-            payload: hide,
-          },
-        ],
-      },
-    });
-    const [comment] = await db().select().from(schema.annotations);
-    expect(comment).toMatchObject({ body: "Hi", visibility: "club" });
-
     await annotation("a-old", "bob", { body: "kys" });
-    expect((await send("/annotations/a-old", { isPinned: true }, "PATCH")).status).toBe(200);
+    expect((await send("/annotations/a-old", { color: "yellow" }, "PATCH")).status).toBe(200);
   });
 
   it("keeps a queued note private instead of dropping it when the filter refuses it", async () => {

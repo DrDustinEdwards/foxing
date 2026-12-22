@@ -15,12 +15,12 @@ import type { SeatBilling } from "../domain/club-guards";
 import { bookKind } from "../domain/chapters";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readGate } from "../domain/read-gate";
+import { readThreads } from "../domain/read-talk";
 import { isJoinable, publishNeeds, readState } from "../domain/reads";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
-import { notBlocked } from "../repositories/safety";
-import { books, clubs, clubThreads } from "../schema";
+import { books, clubs } from "../schema";
 import { readMeetings, readPolls } from "./clubs";
 import { mySeat } from "./seats";
 import { ms } from "./wire";
@@ -89,6 +89,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
         : null,
       bookKind: book ? readBookKind(book) : null,
       selfPaced: r.selfPaced,
+      adultsOnly: r.adultsOnly,
       startsOn: r.startsOn,
       price: priced
         ? {
@@ -241,43 +242,6 @@ export async function joinPreview(
   };
 }
 
-async function generalThreads(db: Db, readId: string, viewerId: string) {
-  const rows = await db
-    .select()
-    .from(clubThreads)
-    .where(
-      and(
-        eq(clubThreads.clubId, readId),
-        eq(clubThreads.isRemoved, false),
-        isNull(clubThreads.chapterId), // a chapter's own thread is on its chapter page
-        notBlocked(db, viewerId, clubThreads.authorId),
-      ),
-    )
-    .orderBy(desc(clubThreads.isPinned), desc(clubThreads.createdAt))
-    .limit(PAGE);
-  const [people, counts] = await Promise.all([
-    getProfileSummaries(
-      db,
-      rows.map((t) => t.authorId),
-    ),
-    readsRepo.postCounts(
-      db,
-      rows.map((t) => t.id),
-    ),
-  ]);
-  return rows.map((t): W.ReadThreadItem => ({
-    id: t.id,
-    title: t.title,
-    type: t.type as W.ReadThreadItem["type"],
-    chapterId: null,
-    isPinned: t.isPinned,
-    hasSpoilers: t.hasSpoilers,
-    author: people.get(t.authorId) ?? null,
-    postCount: counts.get(t.id) ?? 0,
-    createdAt: t.createdAt.getTime(),
-  }));
-}
-
 async function leading(db: Db, read: Read, billing: SeatBilling): Promise<W.ReadLeading> {
   const [statuses, openReports, chapters, finished, needs] = await Promise.all([
     readsRepo.countByStatus(db, read.id),
@@ -324,7 +288,7 @@ export async function readPage(
     return {
       view: "public",
       ...(await joinPreview(db, read, opts.affiliate)),
-      seat: seat ? mySeat(seat) : null,
+      seat: seat ? await mySeat(db, seat) : null,
     };
   }
 
@@ -332,7 +296,7 @@ export async function readPage(
   const [info, chapters, threads, polls, meetings] = await Promise.all([
     readInfo(db, read, opts.affiliate),
     readChapterItems(db, read, seat, nowMs),
-    generalThreads(db, read.id, viewerId),
+    readThreads(db, viewerId, read.id).then((page) => page.threads),
     clubsRepo.listPolls(db, read.id).then((rows) => readPolls(db, rows, viewerId)),
     clubsRepo.listMeetings(db, read.id).then((rows) => readMeetings(db, rows, viewerId)),
   ]);
@@ -340,7 +304,7 @@ export async function readPage(
     view: "seat",
     read: info,
     chapters,
-    seat: mySeat(seat),
+    seat: await mySeat(db, seat),
     streak: read.selfPaced ? null : streakOf(chapters, nowMs),
     threads,
     polls,

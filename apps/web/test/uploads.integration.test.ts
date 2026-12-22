@@ -16,7 +16,7 @@ import {
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { seedUser, testApi } from "./test-api";
+import { noMoney, seedUser, testApi } from "./test-api";
 
 const db = () => createDb(env.DB);
 const MB = 1024 * 1024;
@@ -318,7 +318,7 @@ describe("uploaded books", () => {
     const own = await add("up-self", await epub());
     await unpackUpload(db(), env.MEDIA, own.bookId);
     const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
-    await eraseAccountData(db(), "up-self");
+    await eraseAccountData(db(), "up-self", {}, noMoney());
     expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
     await removeFiles();
     expect(await keys(own.slug)).toEqual([]);

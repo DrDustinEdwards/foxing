@@ -236,17 +236,3 @@ export async function notifications(
         : null,
   };
 }
-
-export async function myAnnotations(
-  db: Db,
-  userId: string,
-  types: W.AnnotationType[],
-): Promise<W.MyAnnotation[]> {
-  const rows = await annotationsRepo.listForUser(db, userId, { types });
-  return rows.map((a) => ({
-    ...a,
-    type: a.type as W.AnnotationType,
-    visibility: a.visibility as W.MyAnnotation["visibility"],
-    createdAt: a.createdAt.getTime(),
-  }));
-}

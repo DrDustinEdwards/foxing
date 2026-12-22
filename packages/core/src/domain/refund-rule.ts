@@ -47,9 +47,11 @@ export async function refundable(
   payment: OrderPayment | null,
   by: RefundAsk,
   now: Date,
+  /** The order's read and its clock, when the caller asks about many orders of one read. */
+  known?: { club: clubsRepo.Club; clock: ReadClock },
 ): Promise<number> {
   if (!order.clubId || !payment) return 0;
-  const club = await clubsRepo.getClubById(db, order.clubId);
+  const club = known?.club ?? (await clubsRepo.getClubById(db, order.clubId));
   if (!club) return 0;
   const finished =
     club.selfPaced && order.userId && club.currentBookId && order.priceKind !== "group"
@@ -60,7 +62,7 @@ export async function refundable(
     order,
     payment,
     selfPaced: club.selfPaced,
-    clock: await ordersRepo.readClock(db, order.clubId, now),
+    clock: known?.clock ?? (await ordersRepo.readClock(db, order.clubId, now)),
     finished,
     now: now.getTime(),
   });

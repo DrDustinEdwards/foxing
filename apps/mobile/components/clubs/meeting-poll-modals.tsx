@@ -109,7 +109,7 @@ export function AddMeetingModal({
       return;
     }
     const ok = await createMeeting.run({
-      clubId,
+      readId: clubId,
       title: title.trim().slice(0, 120),
       description: description.trim() || undefined,
       meetingDate: date.getTime(),
@@ -283,7 +283,7 @@ export function AddPollModal({
       return;
     }
     const ok = await createPoll.run({
-      clubId,
+      readId: clubId,
       title: title.trim().slice(0, 200),
       description: description.trim() || undefined,
       pollType: "single",

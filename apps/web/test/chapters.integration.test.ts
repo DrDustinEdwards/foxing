@@ -119,6 +119,7 @@ describe("a book's chapters", () => {
     const mine = await callApi(api, `/books/${bookId}/chapters`, { user: "ch-owner" });
     const list = (await mine.json()) as BookChapters;
     expect(list.canEdit).toBe(true);
+    expect(list.drawTitles).toBe(false);
     expect(list.chapters).toHaveLength(5);
     expect(list.chapters[2]).toMatchObject({
       title: "Chapter 2",

@@ -1,31 +1,130 @@
+// What a read's page shows of its general talk: threads any seat starts, and the polls and meetings its leaders set up.
 import {
-  useAddSchedule,
   useClosePoll,
   useCreateMeeting,
   useCreatePoll,
+  useCreateThread,
   useRsvp,
   useVotePoll,
 } from "@foxing/client";
-import type { ClubMeetingItem, ClubPollItem, ClubScheduleItem } from "@foxing/types";
+import type { ReadMeeting, ReadPoll, ReadThreadItem } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
+import { Link } from "capsomer/react/link";
 import { Poll } from "capsomer/react/poll";
 import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { FormError } from "~/components/ui";
 import { pollChart } from "~/lib/reading-charts";
-import { ErrorText } from "./club-sections";
-import { useHydrated } from "capsomer/react/hooks";
+
+export function ThreadsSection({
+  readId,
+  slug,
+  threads,
+  canWrite,
+}: {
+  readId: string;
+  slug: string;
+  threads: ReadThreadItem[];
+  canWrite: boolean;
+}) {
+  const { run, error, pending } = useCreateThread();
+  const [open, setOpen] = useState(false);
+
+  async function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const r = await run({
+      readId,
+      title: String(form.get("title") ?? "").trim(),
+      body: String(form.get("body") ?? "").trim() || undefined,
+    });
+    if (r) setOpen(false);
+  }
+
+  return (
+    <section className="cap-stack" data-gap="4">
+      <div className="cap-spread" data-gap="4" data-align="center">
+        <h2 className="cap-title" data-size="3">
+          Discussions
+        </h2>
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="fx-club-sections-btn-2"
+          >
+            {open ? "Cancel" : "New thread"}
+          </button>
+        ) : null}
+      </div>
+
+      {open ? (
+        <form onSubmit={(e) => void create(e)} className="cap-card fx-club-sections-card-2">
+          <input
+            name="title"
+            required
+            placeholder="Thread title"
+            aria-label="Thread title"
+            className="cap-input"
+          />
+          <textarea
+            name="body"
+            rows={2}
+            placeholder="Start the discussion (optional)"
+            aria-label="First message"
+            className="cap-input"
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            className="cap-btn"
+            data-variant="primary"
+            data-size="sm"
+          >
+            Post thread
+          </button>
+          <FormError error={error} />
+        </form>
+      ) : null}
+
+      {threads.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          No discussions yet.
+        </p>
+      ) : (
+        <ul className="cap-stack" data-gap="3">
+          {threads.map((t) => (
+            <li key={t.id}>
+              <Link to={`/reads/${slug}/t/${t.id}`}>
+                <div className="cap-card">
+                  {t.type === "announcement" || t.isPinned ? (
+                    <p className="fx-club-sections-caps">
+                      {t.type === "announcement" ? "Announcement" : "Pinned"}
+                    </p>
+                  ) : null}
+                  <p className="cap-text" data-tone="ink" data-face="ui">
+                    {t.title}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function PollsSection({
-  clubId,
+  readId,
   polls,
-  canModerate,
-  viewerId,
+  leads,
 }: {
-  clubId: string;
-  polls: ClubPollItem[];
-  canModerate: boolean;
-  viewerId: string;
+  readId: string;
+  polls: ReadPoll[];
+  /** The people leading make and close polls; every seat votes. */
+  leads: boolean;
 }) {
   const createPoll = useCreatePoll();
   const vote = useVotePoll();
@@ -42,7 +141,7 @@ export function PollsSection({
       return label ? { id: `o${i}`, label } : null;
     }).filter((o): o is { id: string; label: string } => o !== null);
     const r = await createPoll.run({
-      clubId,
+      readId,
       title: String(form.get("title") ?? "").trim(),
       pollType: "single",
       options,
@@ -56,9 +155,11 @@ export function PollsSection({
         <h2 className="cap-title" data-size="3">
           Polls
         </h2>
-        <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
-          {open ? "Cancel" : "New poll"}
-        </button>
+        {leads ? (
+          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
+            {open ? "Cancel" : "New poll"}
+          </button>
+        ) : null}
       </div>
 
       {open ? (
@@ -101,7 +202,7 @@ export function PollsSection({
               Create poll
             </button>
           </div>
-          <ErrorText error={createPoll.error} />
+          <FormError error={createPoll.error} />
         </form>
       ) : null}
 
@@ -122,10 +223,10 @@ export function PollsSection({
                   </p>
                   {poll.isClosed ? (
                     <span className="fx-club-schedule-caps">Closed</span>
-                  ) : canModerate || poll.createdBy === viewerId ? (
+                  ) : leads ? (
                     <button
                       type="button"
-                      onClick={() => close.fire({ clubId, pollId: poll.id })}
+                      onClick={() => close.fire({ readId, pollId: poll.id })}
                       disabled={pending}
                       className="fx-club-schedule-btn-3"
                     >
@@ -143,7 +244,7 @@ export function PollsSection({
                   mine={poll.myVote ?? []}
                   closed={poll.isClosed}
                   pending={pending}
-                  onVote={(id) => vote.fire({ clubId, pollId: poll.id, ranks: [id] })}
+                  onVote={(id) => vote.fire({ readId, pollId: poll.id, ranks: [id] })}
                 />
                 {total > 0 ? (
                   <ChartFrame
@@ -159,17 +260,19 @@ export function PollsSection({
           })}
         </div>
       )}
-      <ErrorText error={vote.error ?? close.error} />
+      <FormError error={vote.error ?? close.error} />
     </section>
   );
 }
 
 export function MeetingsSection({
-  clubId,
+  readId,
   meetings,
+  leads,
 }: {
-  clubId: string;
-  meetings: ClubMeetingItem[];
+  readId: string;
+  meetings: ReadMeeting[];
+  leads: boolean;
 }) {
   const createMeeting = useCreateMeeting();
   const rsvp = useRsvp();
@@ -182,7 +285,7 @@ export function MeetingsSection({
     // A blank or unreadable date is refused, not turned into "now".
     if (!Number.isFinite(meetingDate)) return;
     const r = await createMeeting.run({
-      clubId,
+      readId,
       title: String(form.get("title") ?? "").trim(),
       meetingDate,
     });
@@ -195,9 +298,11 @@ export function MeetingsSection({
         <h2 className="cap-title" data-size="4">
           Meetings
         </h2>
-        <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
-          {open ? "Cancel" : "Add"}
-        </button>
+        {leads ? (
+          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
+            {open ? "Cancel" : "Add"}
+          </button>
+        ) : null}
       </div>
       {open ? (
         <form onSubmit={(e) => void create(e)} className="cap-card fx-club-schedule-card-2">
@@ -224,7 +329,7 @@ export function MeetingsSection({
           >
             Schedule
           </button>
-          <ErrorText error={createMeeting.error} />
+          <FormError error={createMeeting.error} />
         </form>
       ) : null}
       {meetings.length === 0 ? (
@@ -247,7 +352,7 @@ export function MeetingsSection({
                     <button
                       key={s}
                       type="button"
-                      onClick={() => rsvp.fire({ clubId, meetingId: m.id, status: s })}
+                      onClick={() => rsvp.fire({ readId, meetingId: m.id, status: s })}
                       aria-pressed={m.myRsvp === s}
                       className="cap-chip"
                     >
@@ -264,101 +369,7 @@ export function MeetingsSection({
           ))}
         </ul>
       )}
-      <ErrorText error={rsvp.error} />
-    </section>
-  );
-}
-
-export function ScheduleSection({
-  clubId,
-  schedule,
-  canModerate,
-}: {
-  clubId: string;
-  schedule: ClubScheduleItem[];
-  canModerate: boolean;
-}) {
-  const { run, error, pending } = useAddSchedule();
-  const hydrated = useHydrated();
-  // Read after hydration (the server's clock and the browser's differ) and kept current, so a chapter unlocks while the page is open.
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- the clock is read only in the browser, after hydration
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-
-  async function add(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formEl = e.currentTarget;
-    const form = new FormData(formEl);
-    const unlockDate = new Date(String(form.get("unlock") ?? "")).getTime();
-    if (!Number.isFinite(unlockDate)) return;
-    const r = await run({
-      clubId,
-      chapterName: String(form.get("chapter") ?? "").trim(),
-      unlockDate,
-    });
-    if (r) formEl.reset();
-  }
-
-  return (
-    <section className="cap-stack" data-gap="4">
-      <h2 className="cap-title" data-size="4">
-        Reading schedule
-      </h2>
-      {schedule.length === 0 ? (
-        <p className="fx-club-schedule-text-2">No schedule set.</p>
-      ) : (
-        <ul className="cap-stack" data-gap="3">
-          {schedule.map((s) => {
-            const unlocked = now !== null && s.unlockDate <= now;
-            return (
-              <li key={s.id} className="fx-club-schedule-card-4">
-                <span className="cap-text" data-tone={unlocked ? "ink" : "dim"}>
-                  {s.chapterName}
-                </span>
-                <span className="fx-club-schedule-caps">
-                  {unlocked ? "Unlocked" : <Time at={s.unlockDate} format="date" />}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {canModerate ? (
-        <form
-          onSubmit={(e) => void add(e)}
-          className="cap-stack fx-club-schedule-form"
-          data-gap="3"
-        >
-          <input
-            name="chapter"
-            required
-            placeholder="Chapter or section"
-            aria-label="Chapter or section"
-            className="cap-input"
-          />
-          <input
-            name="unlock"
-            type="datetime-local"
-            required
-            aria-label="Unlock date"
-            className="cap-input"
-          />
-          <button
-            type="submit"
-            disabled={pending || !hydrated}
-            className="cap-btn"
-            data-variant="primary"
-            data-size="sm"
-          >
-            Add
-          </button>
-          <ErrorText error={error} />
-        </form>
-      ) : null}
+      <FormError error={rsvp.error} />
     </section>
   );
 }

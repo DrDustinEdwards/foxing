@@ -2,13 +2,7 @@
 // flushes them to POST /api/v1/sync; GET ?since= pulls changes. Clubs/social are online-only. The server scopes to the session user and
 // never trusts payload.user_id.
 import { z } from "zod";
-import {
-  annotationType,
-  annotationVisibility,
-  diaryVisibility,
-  highlightColor,
-  userBookStatus,
-} from "../enums";
+import { diaryVisibility, userBookStatus } from "../enums";
 import { readerChapterPayload } from "./chapters";
 
 export const syncResourceValues = [
@@ -30,20 +24,9 @@ export type SyncVerb = z.infer<typeof syncVerb>;
 // Locator-shaped from day one so no uninterpretable position is ever written.
 const locator = z.record(z.string(), z.unknown());
 
-const annotationPayload = z.object({
-  bookId: z.string().min(1).nullable().optional(),
-  // Never "comment": a comment is club-scoped, and a synced row is always private to its owner.
-  type: annotationType.exclude(["comment"]).optional(),
-  locator: locator.nullable().optional(),
-  selectedText: z.string().nullable().optional(),
-  body: z.string().nullable().optional(),
-  color: highlightColor.nullable().optional(),
-  chapter: z.string().nullable().optional(),
-  sourceTitle: z.string().nullable().optional(),
-  visibility: annotationVisibility.optional(),
-  containsSpoilers: z.boolean().optional(),
-  isPinned: z.boolean().optional(),
-});
+// A queued note is a SaveNoteInput (validators/notes.ts), or the fields of an UpdateNoteInput for a change; domain/sync.ts checks it
+// there, once it knows which of the two the op is.
+const annotationPayload = z.record(z.string(), z.unknown());
 
 const userBookPayload = z.object({
   bookId: z.string().min(1),
