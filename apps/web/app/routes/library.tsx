@@ -74,9 +74,14 @@ export default function Library({ loaderData }: Route.ComponentProps) {
           <h1 className="cap-title" data-size="1">
             Your library
           </h1>
-          <ButtonLink to="/diary" className="cap-keep">
-            Diary
-          </ButtonLink>
+          <div className="cap-cluster" data-gap="3">
+            <ButtonLink to="/import" className="cap-keep">
+              Import
+            </ButtonLink>
+            <ButtonLink to="/diary" className="cap-keep">
+              Diary
+            </ButtonLink>
+          </div>
         </div>
         <UploadBook />
 
