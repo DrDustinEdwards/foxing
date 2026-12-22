@@ -11,6 +11,11 @@ export function isActiveMember(status: string | null | undefined): boolean {
   return status === "active";
 }
 
+/** A seat that opens the read: active, or past due while the payment is retried. */
+export function holdsSeat(status: string | null | undefined): boolean {
+  return status === "active" || status === "past_due";
+}
+
 export function canModerate(role: ClubMemberRole | null | undefined): boolean {
   return role === "owner" || role === "moderator";
 }

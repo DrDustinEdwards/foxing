@@ -1,6 +1,7 @@
 // A book's chapters: the list, the edits its owner makes, the reader's own record of each chapter, listings (a chapter list for a
 // book Foxing holds no text for), and the book as one EPUB packed from the files the website reads.
 import {
+  bookAccess,
   bookChapterList,
   bookFile,
   bookKind,
@@ -34,13 +35,6 @@ async function bookOf(c: Context<Env>) {
   return book;
 }
 
-/** Whether this viewer may open the book's text: a classic is anyone's, an upload or a release its owner's. */
-function mayOpen(book: Awaited<ReturnType<typeof bookOf>>, viewerId: string | null): boolean {
-  const kind = bookKind(book);
-  if (kind === "classic") return catalogRepo.isReadable(book);
-  return kind !== "listing" && !!viewerId && book.addedBy === viewerId;
-}
-
 chapterRoutes.get("/books/:id/chapters", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
   return c.json(await bookChapterList(c.get("db"), c.env.MEDIA, viewerId, await bookOf(c)));
@@ -72,7 +66,7 @@ chapterRoutes.put("/books/:id/chapters/:chapterId/finished", rateLimit("write"),
   const session = requireSession(c);
   const { includeEarlier } = await parseOptionalJson(c, finishChapterInput);
   const book = await bookOf(c);
-  if (bookKind(book) !== "listing" && !mayOpen(book, session.id))
+  if (bookKind(book) !== "listing" && !(await bookAccess(c.get("db"), session.id, book)))
     throw errors.notFound("Book not found.");
   const chapters = await finishChapter(
     c.get("db"),
@@ -85,11 +79,13 @@ chapterRoutes.put("/books/:id/chapters/:chapterId/finished", rateLimit("write"),
   return c.json({ chapters });
 });
 
-// The book as one EPUB, for the phone. Packed from the stored files as it is sent; the ETag is the stored book's version.
+// The book as one EPUB, for the phone. Packed from the stored files as it is sent; the ETag is the stored book's version. A viewer
+// holding only some chapters of a release has no whole book to take here.
 chapterRoutes.get("/books/:id/file", async (c) => {
   const session = requireSession(c);
   const book = await bookOf(c);
-  if (!c.env.MEDIA || !mayOpen(book, session.id)) throw errors.notFound("Book not found.");
+  if (!c.env.MEDIA || (await bookAccess(c.get("db"), session.id, book)) !== "all")
+    throw errors.notFound("Book not found.");
   const file = await bookFile(c.env.MEDIA, book.slug);
   if (!file) throw errors.notFound("Book not found.");
   const etag = `"${file.version}"`;

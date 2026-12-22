@@ -1,0 +1,235 @@
+// The gate: the one place that decides what a person may see of a chapter and whether they may open a book's text. Every reader of
+// chapter text, guidance, group talk and book files asks here; nothing else in the code decides it.
+//
+// | viewer                          | text of a release | intro, leader notes | group notes, thread | write (shared notes, posts) |
+// | leader, co-leader               | yes               | yes                 | yes                 | yes                         |
+// | seat, chapter not open          | no                | no                  | no                  | no                          |
+// | seat, open, not finished        | yes               | yes                 | only if revealed    | yes                         |
+// | seat, open, finished            | yes               | yes                 | yes                 | yes                         |
+// | no seat                         | no                | no                  | no                  | no                          |
+//
+// A classic's text is public, so `text` is always yes for it. A shared note written before the chapter is finished is accepted and
+// shown to others under this same table; a post needs `group` as well as `write`, since a thread the reader cannot see cannot be
+// answered. A private note is allowed wherever `text` is yes. A canceled read keeps what had opened, to read only.
+import type { GateAnswers } from "@foxing/types";
+import { and, eq, isNotNull, or } from "drizzle-orm";
+import type { Db } from "../db";
+import type { Book } from "../repositories/catalog/books";
+import { books, clubMembers, clubs, readChapters, readerChapters } from "../schema";
+import { bookKind, listChapters } from "./chapters";
+import { canModerate, holdsSeat } from "./membership";
+import type { ClubMemberRole } from "../enums";
+
+const NOTHING: GateAnswers = { text: false, guidance: false, group: false, write: false };
+const EVERYTHING: GateAnswers = { text: true, guidance: true, group: true, write: true };
+
+/** The table above, for one viewer and one chapter. */
+export function gateAnswers(v: {
+  classic: boolean;
+  leads: boolean;
+  seat: boolean;
+  open: boolean;
+  finished: boolean;
+  revealed: boolean;
+  /** The read was canceled: nothing more is written. */
+  closed?: boolean;
+}): GateAnswers {
+  if (v.leads) return v.closed ? { ...EVERYTHING, write: false } : EVERYTHING;
+  if (!v.seat || !v.open) return { ...NOTHING, text: v.classic };
+  return { text: true, guidance: true, group: v.finished || v.revealed, write: !v.closed };
+}
+
+type BookFacts = Pick<Book, "id" | "sourceType" | "addedBy" | "withdrawnBy">;
+type ReadRow = Pick<
+  typeof clubs.$inferSelect,
+  "id" | "currentBookId" | "publishedAt" | "cancelledAt"
+>;
+type SeatRow = { status: string; role: string } | null | undefined;
+
+export type ReadChapterRow = Pick<
+  typeof readChapters.$inferSelect,
+  "chapterId" | "position" | "opensAt" | "intro" | "threadId"
+>;
+
+export interface ReadGate {
+  readId: string;
+  bookId: string | null;
+  /** Leader or co-leader. */
+  leads: boolean;
+  /** An active or past-due seat in a published read, the people leading it included. */
+  seat: boolean;
+  /** The read's chapters in order, opening times and intros included: show one only as `answers` allows. */
+  chapters: ReadChapterRow[];
+  isOpen(chapterId: string): boolean;
+  answers(chapterId: string): GateAnswers;
+}
+
+/** A chapter finished on any trip through the book counts; "Show me anyway" is kept apart and never counts as finished. */
+async function readerMarks(db: Db, viewerId: string, bookId: string) {
+  const rows = await db
+    .select({
+      chapterId: readerChapters.chapterId,
+      finishedAt: readerChapters.finishedAt,
+      revealedAt: readerChapters.revealedAt,
+    })
+    .from(readerChapters)
+    .where(
+      and(
+        eq(readerChapters.userId, viewerId),
+        eq(readerChapters.bookId, bookId),
+        or(isNotNull(readerChapters.finishedAt), isNotNull(readerChapters.revealedAt)),
+      ),
+    );
+  return {
+    finished: new Set(rows.filter((r) => r.finishedAt).map((r) => r.chapterId)),
+    revealed: new Set(rows.filter((r) => r.revealedAt).map((r) => r.chapterId)),
+  };
+}
+
+function seatIn(read: ReadRow, member: SeatRow) {
+  const leads = !!member && holdsSeat(member.status) && canModerate(member.role as ClubMemberRole);
+  // A draft is its leaders' alone until it is published.
+  const seat = leads || (!!member && holdsSeat(member.status) && !!read.publishedAt);
+  return { leads, seat };
+}
+
+/** An open chapter never closes: one canceled read keeps the chapters that had opened by then. */
+const opened = (read: ReadRow, opensAt: Date | null, now: Date) =>
+  !!opensAt && opensAt <= (read.cancelledAt && read.cancelledAt < now ? read.cancelledAt : now);
+
+/** The gate for one viewer in one read; null when there is no such read. A viewer with no seat gets answers too, all of them no. */
+export async function readGate(
+  db: Db,
+  viewerId: string | null,
+  readId: string,
+  now: Date = new Date(),
+): Promise<ReadGate | null> {
+  const [read] = await db.select().from(clubs).where(eq(clubs.id, readId)).limit(1);
+  if (!read) return null;
+  const bookId = read.currentBookId;
+  const [[member], [book], chapters, marks] = await Promise.all([
+    viewerId
+      ? db
+          .select({ status: clubMembers.status, role: clubMembers.role })
+          .from(clubMembers)
+          .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.userId, viewerId)))
+      : [],
+    bookId ? db.select().from(books).where(eq(books.id, bookId)) : [],
+    db
+      .select({
+        chapterId: readChapters.chapterId,
+        position: readChapters.position,
+        opensAt: readChapters.opensAt,
+        intro: readChapters.intro,
+        threadId: readChapters.threadId,
+      })
+      .from(readChapters)
+      .where(eq(readChapters.clubId, readId))
+      .orderBy(readChapters.position),
+    viewerId && bookId
+      ? readerMarks(db, viewerId, bookId)
+      : { finished: new Set<string>(), revealed: new Set<string>() },
+  ]);
+  const { leads, seat } = seatIn(read, member);
+  const classic = !!book && bookKind(book) === "classic";
+  // An admin's withdrawal closes the text to everyone, the people leading the read included.
+  const withdrawn = book?.withdrawnBy === "admin";
+  const openIds = new Set(
+    chapters.filter((c) => opened(read, c.opensAt, now)).map((c) => c.chapterId),
+  );
+  const closed = !!read.cancelledAt && read.cancelledAt <= now;
+  return {
+    readId,
+    bookId,
+    leads,
+    seat,
+    chapters,
+    isOpen: (chapterId) => openIds.has(chapterId),
+    answers(chapterId) {
+      const a = gateAnswers({
+        classic,
+        leads,
+        seat,
+        open: openIds.has(chapterId),
+        finished: marks.finished.has(chapterId),
+        revealed: marks.revealed.has(chapterId),
+        closed,
+      });
+      return withdrawn ? { ...a, text: false } : a;
+    },
+  };
+}
+
+/** The chapters of a book whose text a viewer may open: every one, or these ids. */
+export type BookAccess = "all" | ReadonlySet<string>;
+
+/**
+ * Whether, and how far, this viewer may open a book's text, in any read or none. A classic is anyone's. An upload is only ever its
+ * owner's. A release is its writer's, and a seat's as far as the chapters of their reads have opened; an admin's withdrawal closes it to
+ * everyone, a writer's leaves it to the seats that hold it. A listing has no text. Null means the book is not theirs to open.
+ */
+export async function bookAccess(
+  db: Db,
+  viewerId: string | null,
+  book: BookFacts,
+  now: Date = new Date(),
+): Promise<BookAccess | null> {
+  const kind = bookKind(book);
+  if (kind === "classic") return "all";
+  if (!viewerId || kind === "listing") return null;
+  if (kind === "upload") return book.addedBy === viewerId ? "all" : null;
+  if (book.withdrawnBy === "admin") return null;
+  if (book.addedBy === viewerId) return "all";
+
+  const seats = await db
+    .select({ read: clubs, status: clubMembers.status, role: clubMembers.role })
+    .from(clubMembers)
+    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
+    .where(and(eq(clubMembers.userId, viewerId), eq(clubs.currentBookId, book.id)));
+  const held = seats.filter((s) => seatIn(s.read, s).seat);
+  if (held.length === 0) return null;
+  if (held.some((s) => seatIn(s.read, s).leads)) return "all";
+
+  const open = new Set<string>();
+  for (const s of held) {
+    const rows = await db
+      .select({ chapterId: readChapters.chapterId, opensAt: readChapters.opensAt })
+      .from(readChapters)
+      .where(eq(readChapters.clubId, s.read.id));
+    for (const r of rows) if (opened(s.read, r.opensAt, now)) open.add(r.chapterId);
+  }
+  return open;
+}
+
+export const mayOpenChapter = (access: BookAccess | null, chapterId: string): boolean =>
+  access === "all" || !!access?.has(chapterId);
+
+/** The files that list a book's chapters. To a viewer holding only some chapters they are sent cut down to those, never as stored. */
+export const BOOK_INDEX_FILES: ReadonlySet<string> = new Set([
+  "manifest.json",
+  "position-list.json",
+]);
+
+/**
+ * Whether this viewer may be sent one stored file of a book, by the book's slug and the file's path under it. A chapter's file goes to
+ * those who may open that chapter; pictures, styles and fonts go to anyone who may open any of the book. The index files are refused to
+ * a viewer who holds only some chapters: the caller sends those cut down to `bookAccess`.
+ */
+export async function canOpenBookFile(
+  db: Db,
+  viewerId: string | null,
+  slug: string,
+  path: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [book] = await db.select().from(books).where(eq(books.slug, slug)).limit(1);
+  const access = book ? await bookAccess(db, viewerId, book, now) : null;
+  if (!access) return false;
+  if (access === "all") return true;
+  if (BOOK_INDEX_FILES.has(path)) return false;
+  // A chapter can cover several files and a file several chapters: the file goes to whoever may open any chapter with a piece in it.
+  const holders = (await listChapters(db, book!.id)).filter(
+    (c) => c.href === path || c.spans?.some((s) => s.href === path),
+  );
+  return holders.length === 0 ? access.size > 0 : holders.some((c) => access.has(c.id));
+}

@@ -5,12 +5,9 @@ import { chapterText } from "../domain/chapter-text";
 import { ensureChapters, listChapters } from "../domain/chapters";
 import { finishedChapterIds, savedPlace } from "../domain/reader-chapters";
 import { DomainError, domainErrors } from "../domain/errors";
-import { canModerate, isActiveMember } from "../domain/membership";
+import { bookAccess, mayOpenChapter, readGate } from "../domain/read-gate";
 import type { Db } from "../db";
-import type { ClubMemberRole } from "../enums";
 import { type Book, getBookById } from "../repositories/catalog/books";
-import * as clubsRepo from "../repositories/clubs";
-import { leaderGuidance, openChapterIds } from "./access";
 import type { StructuredCaller } from "./client";
 import { type DigestDeps, digestChapter, digestsFor } from "./digests";
 import { fitReading } from "./reading";
@@ -42,20 +39,19 @@ export async function readingFor(
   req: ReadingRequest,
 ): Promise<CompanionReading> {
   const { userId, book } = req;
-  const open = await openChapterIds(db, userId, book, req.readId);
-  if (!open) throw domainErrors.notFound("Book not found.");
+  const access = await bookAccess(db, userId, book);
+  if (!access) throw domainErrors.notFound("Book not found.");
   if (!aiAllowed(book)) throw domainErrors.forbidden("AI help is switched off for this book.");
 
+  // The read only counts when it is a read of this book.
+  const inRead = req.readId ? await readGate(db, userId, req.readId) : null;
+  const gate = inRead?.bookId === book.id ? inRead : null;
   const leading = req.action === "discussion_starter";
-  if (leading) {
-    const seat = req.readId ? await clubsRepo.getMembership(db, req.readId, userId) : null;
-    if (!seat || !isActiveMember(seat.status) || !canModerate(seat.role as ClubMemberRole)) {
-      throw domainErrors.forbidden("Only the people leading a read can draft its questions.");
-    }
-  }
+  if (leading && !gate?.leads)
+    throw domainErrors.forbidden("Only the people leading a read can draft its questions.");
   if (SELECTION_ONLY.has(req.action)) return NO_READING;
 
-  const mayOpen = (id: string) => open === "all" || open.has(id);
+  const mayOpen = (id: string) => mayOpenChapter(access, id);
   const chapters = (await ensureChapters(db, deps.bucket, book)).filter(
     (c) => c.isBody && c.spans?.length,
   );
@@ -105,9 +101,9 @@ export async function readingFor(
 
   const shown = [...before, ...(current && text !== null ? [current] : [])];
   const titles = new Map(shown.map((c) => [c.id, c.title]));
-  const guidance = req.readId
-    ? await leaderGuidance(db, userId, req.readId, [...titles.keys()])
-    : [];
+  const guidance = (gate?.chapters ?? []).filter(
+    (c) => titles.has(c.chapterId) && c.intro?.trim() && gate!.answers(c.chapterId).guidance,
+  );
 
   const unread = current
     ? chapters.filter((c) => c.position < current.position && !before.includes(c)).length
@@ -116,7 +112,7 @@ export async function readingFor(
     unread,
     digests,
     open: current && text !== null ? { title: current.title, text } : null,
-    leaderNotes: guidance.map((g) => ({ chapter: titles.get(g.chapterId) ?? "", text: g.text })),
+    leaderNotes: guidance.map((g) => ({ chapter: titles.get(g.chapterId) ?? "", text: g.intro! })),
   });
 }
 
