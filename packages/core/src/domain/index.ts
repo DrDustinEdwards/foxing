@@ -74,4 +74,5 @@ export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
 export { bookFile, epubStream } from "./book-file";
+export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
