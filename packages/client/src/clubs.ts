@@ -1,7 +1,7 @@
 // Writes patch the open page and refetch only it; the socket tells open screens another member changed something, so they refetch (poll tallies patch in place).
 import { type ClubLiveMessage, PING_FRAME } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLiveRoom } from "capsomer/react/data";
 import { useState } from "react";
 import { keys } from "./keys";
@@ -68,27 +68,8 @@ function patchClub(clubId: string, update: (page: W.ClubPage) => W.ClubPage) {
 export function useJoinClub() {
   const api = useApi();
   return useWrite<{ clubId: string }>({
-    write: ({ clubId }) => api.post(`/clubs/${clubId}/join`),
+    write: ({ clubId }) => api.post(`/reads/${clubId}/join`),
     invalidates: () => [keys.clubs],
-  });
-}
-
-export function useJoinByCode() {
-  const api = useApi();
-  return useWrite<{ code: string }, { club: { id: string; slug: string | null } }>({
-    write: ({ code }) => api.post(`/join/${encodeURIComponent(code)}`),
-    invalidates: () => [keys.clubs],
-  });
-}
-
-/** The club an invite code opens, read before joining. */
-export function useInvitePreview(code: string) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...keys.clubs, "invite", code],
-    queryFn: () => api.get<W.InvitePreview>(`/join/${encodeURIComponent(code)}`),
-    enabled: code.length > 0,
-    retry: false,
   });
 }
 
@@ -105,7 +86,7 @@ export function useUpdateClub() {
 export function useApproveMember() {
   const api = useApi();
   return useWrite<{ clubId: string; userId: string }>({
-    write: ({ clubId, userId }) => api.post(`/clubs/${clubId}/members/${userId}/approve`),
+    write: ({ clubId, userId }) => api.post(`/reads/${clubId}/seats/${userId}/approve`),
     invalidates: () => [keys.clubs],
   });
 }
@@ -113,16 +94,8 @@ export function useApproveMember() {
 export function useLeaveClub() {
   const api = useApi();
   return useWrite<{ clubId: string }>({
-    write: ({ clubId }) => api.delete(`/clubs/${clubId}/members/me`),
+    write: ({ clubId }) => api.delete(`/reads/${clubId}/seats/me`),
     invalidates: () => [keys.clubs],
-  });
-}
-
-export function useRotateInviteCode() {
-  const api = useApi();
-  return useWrite<{ clubId: string }, { joinCode: string }>({
-    write: ({ clubId }) => api.post(`/clubs/${clubId}/invite-code`),
-    invalidates: () => [keys.clubPages],
   });
 }
 

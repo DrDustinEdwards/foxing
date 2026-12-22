@@ -32,20 +32,19 @@ export function createApiClient(opts: ApiClientOptions = {}) {
   const base = `${opts.baseUrl ?? ""}/api/v1`;
   const doFetch = opts.fetch ?? ((input, init) => fetch(input, init));
 
-  async function request<T>(
+  async function send(
     method: string,
     path: string,
     body?: Body,
     signal?: AbortSignal,
-  ): Promise<T> {
+  ): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
     const raw = body instanceof Blob;
     if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
     Object.assign(headers, await opts.headers?.());
 
-    let res: Response;
     try {
-      res = await doFetch(`${base}${path}`, {
+      return await doFetch(`${base}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
@@ -56,7 +55,15 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       if (signal?.aborted) throw err;
       throw new ApiError(0, "network", OFFLINE_MESSAGE);
     }
+  }
 
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: Body,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const res = await send(method, path, body, signal);
     const data = (await res.json().catch(() => null)) as T | null;
     if (!res.ok) throw problemError(res.status, data);
     // A body-less success (204) is still a success: callers test the result for truth.
@@ -101,6 +108,12 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     put: <T>(path: string, body?: Body) => request<T>("PUT", path, body),
     patch: <T>(path: string, body: Body) => request<T>("PATCH", path, body),
     delete: <T>(path: string, body?: Body) => request<T>("DELETE", path, body),
+    /** A POST answered with a file's text (a CSV), not JSON. */
+    postText: async (path: string): Promise<string> => {
+      const res = await send("POST", path, {});
+      if (!res.ok) throw problemError(res.status, await res.json().catch(() => null));
+      return res.text();
+    },
     stream,
     socket: (path: string): WebSocket => {
       const origin = opts.baseUrl || globalThis.location.origin;

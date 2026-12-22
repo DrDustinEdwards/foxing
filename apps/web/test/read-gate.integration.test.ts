@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import {
   bookAccess,
+  bookIndexCut,
   bookChapterList,
   canOpenBookFile,
   createDb,
@@ -260,6 +261,21 @@ describe("the gate on stored reads (local D1)", () => {
     expect(await canOpenBookFile(db(), "stranger", "r_rel", "c0.xhtml", NOW)).toBe(false);
     expect(await canOpenBookFile(db(), null, "r_rel", "images/map.png", NOW)).toBe(false);
     expect(await canOpenBookFile(db(), "reader", "r_nothing", "c0.xhtml", NOW)).toBe(false);
+
+    // Cut down: the seat's manifest names the open chapter and the pictures, and nothing of a chapter still closed.
+    const manifest = {
+      readingOrder: [{ href: "c0.xhtml" }, { href: "c1.xhtml" }, { href: "extra.xhtml" }],
+      resources: [{ href: "images/map.png" }],
+      toc: [{ href: "c0.xhtml", children: [{ href: "c1.xhtml#part" }] }],
+    };
+    expect((await bookIndexCut(db(), "reader", "r_rel", NOW))!(manifest)).toEqual({
+      readingOrder: [{ href: "c0.xhtml" }],
+      resources: [{ href: "images/map.png" }],
+      toc: [{ href: "c0.xhtml", children: [] }],
+    });
+    expect((await bookIndexCut(db(), "writer", "r_rel", NOW))!(manifest)).toBe(manifest);
+    for (const outsider of ["stranger", null])
+      expect(await bookIndexCut(db(), outsider, "r_rel", NOW)).toBeNull();
   });
 
   it("closes a release to everyone when an admin withdraws it, and keeps it for its seats when the writer does", async () => {

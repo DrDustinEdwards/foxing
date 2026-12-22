@@ -55,7 +55,7 @@ export function MembershipControls({
               </p>
               <button
                 type="button"
-                onClick={() => rotate.fire({ clubId })}
+                onClick={() => rotate.fire({ readId: clubId })}
                 disabled={pending}
                 className="fx-club-sections-btn"
               >

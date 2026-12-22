@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  approvedStatus,
   canActOn,
+  canJoinFrom,
   canApprove,
   canModerate,
   canSetRole,
@@ -11,11 +13,29 @@ import {
 } from "../src/domain/membership";
 
 describe("role helpers", () => {
-  it("only active status counts as a member", () => {
+  it("a seat is active or past due, and nothing else", () => {
     expect(isActiveMember("active")).toBe(true);
-    for (const s of ["requested", "waitlisted", "banned", "left", null, undefined]) {
+    expect(isActiveMember("past_due")).toBe(true);
+    for (const s of [
+      "invited",
+      "requested",
+      "waitlisted",
+      "pending_payment",
+      "ended",
+      "banned",
+      "left",
+      null,
+      undefined,
+    ]) {
       expect(isActiveMember(s as string)).toBe(false);
     }
+  });
+
+  it("joins from no seat, left, invited or ended only", () => {
+    for (const s of [null, undefined, "left", "invited", "ended"])
+      expect(canJoinFrom(s)).toBe(true);
+    for (const s of ["active", "past_due", "requested", "waitlisted", "pending_payment", "banned"])
+      expect(canJoinFrom(s)).toBe(false);
   });
 
   it("owners and moderators can moderate", () => {
@@ -29,6 +49,21 @@ describe("role helpers", () => {
 describe("resolveJoinStatus", () => {
   it("waitlists when the club is at capacity", () => {
     expect(resolveJoinStatus({ memberApproval: false, maxMembers: 5 }, 5)).toBe("waitlisted");
+  });
+
+  it("a paid seat is never active from joining or approval", () => {
+    const paid = { memberApproval: false, maxMembers: null, paid: true };
+    expect(resolveJoinStatus(paid, 0)).toBe("pending_payment");
+    expect(resolveJoinStatus({ ...paid, memberApproval: true }, 0)).toBe("requested");
+    expect(resolveJoinStatus({ ...paid, maxMembers: 1 }, 1)).toBe("waitlisted");
+    expect(approvedStatus(true)).toBe("pending_payment");
+    expect(approvedStatus(false)).toBe("active");
+  });
+
+  it("an invitation is the leader's approval already, but not a seat past the limit", () => {
+    const read = { memberApproval: true, maxMembers: 2, invited: true };
+    expect(resolveJoinStatus(read, 1)).toBe("active");
+    expect(resolveJoinStatus(read, 2)).toBe("waitlisted");
   });
 });
 

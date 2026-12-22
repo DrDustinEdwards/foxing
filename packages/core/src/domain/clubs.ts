@@ -1,7 +1,6 @@
-// Club domain logic: authorization, event emission and the choice of what to fan out live, in core, never in a client or the
-// Durable Object. Each write commits to D1, emits, and returns any `live` message for the API to relay to ClubRoom AFTER it
+// The club screens' own writes (a club made and edited the old way) and a read's threads and posts: authorization, event emission
+// and the choice of what to fan out live, in core, never in a client or the Durable Object. Reads are reads.ts, seats seats.ts. Each write commits to D1, emits, and returns any `live` message for the API to relay to ClubRoom AFTER it
 // returns: D1 first, then notify.
-import { toDate } from "@dustinedwards/site-runtime/time";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
@@ -25,7 +24,8 @@ export async function createClub(
   input: Parameters<typeof clubsRepo.createClub>[2],
 ): Promise<clubsRepo.Club> {
   assertAllowed(input.name, input.description, input.readingPace, ...(input.genreTags ?? []));
-  return clubsRepo.createClub(db, creatorId, input);
+  // The club screens have no draft: a club made there is published as it is made.
+  return clubsRepo.createClub(db, creatorId, { ...input, publishedAt: new Date() });
 }
 
 export async function updateClub(
@@ -72,202 +72,8 @@ export async function deleteClub(db: Db, actor: EventActor, clubId: string): Pro
   await clubsRepo.deleteClub(db, clubId);
 }
 
-export async function rotateInviteCode(db: Db, actor: EventActor, clubId: string): Promise<string> {
-  await requireModerator(db, clubId, actor.userId);
-  return clubsRepo.rotateJoinCode(db, clubId);
-}
-
 export function canModerateRole(role: string | null | undefined): boolean {
   return membership.canModerate(role as ClubMemberRole);
-}
-
-export async function joinClub(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  opts: { viaInvite?: boolean } = {},
-): Promise<clubsRepo.ClubMember> {
-  const club = await requireClub(db, clubId);
-
-  const existing = await clubsRepo.getMembership(db, clubId, actor.userId);
-  if (existing?.status === "active") return existing;
-  if (existing?.status === "banned") throw domainErrors.forbidden("You are banned from this club.");
-  // A private club is joined through its invite code or an invitation, never by id: the
-  // same "not found" a non-member gets from GET /clubs/:id.
-  if (club.visibility === "private" && !opts.viaInvite && existing?.status !== "invited") {
-    throw domainErrors.notFound("Club not found.");
-  }
-
-  const activeCount = await clubsRepo.countActiveMembers(db, clubId);
-  const status = membership.resolveJoinStatus(
-    { memberApproval: club.memberApproval, maxMembers: club.maxMembers },
-    activeCount,
-  );
-  const now = new Date();
-  const member = await clubsRepo.upsertMembership(db, clubId, actor.userId, {
-    status,
-    role: "member",
-    requestedAt: status === "requested" ? now : null,
-    joinedAt: status === "active" ? now : null,
-  });
-
-  if (status === "active") {
-    await emit(db, "club.member.joined", actor, {
-      clubId,
-      clubName: club.name,
-      isPrivate: club.visibility === "private",
-    });
-  } else if (status === "requested") {
-    await emit(db, "club.join.requested", actor, {
-      clubId,
-      clubName: club.name,
-      ownerId: club.creatorId,
-    });
-  }
-  return member;
-}
-
-export async function joinByCode(
-  db: Db,
-  actor: EventActor,
-  code: string,
-): Promise<{ member: clubsRepo.ClubMember; club: clubsRepo.Club }> {
-  const club = await clubsRepo.getClubByJoinCode(db, code);
-  if (!club) throw domainErrors.notFound("This invite link is no longer valid.");
-  const member = await joinClub(db, actor, club.id, { viaInvite: true });
-  return { member, club };
-}
-
-export async function leaveClub(db: Db, actor: EventActor, clubId: string): Promise<void> {
-  const club = await requireClub(db, clubId);
-  if (club.creatorId === actor.userId) {
-    throw domainErrors.conflict("The creator cannot leave; delete or transfer the club instead.");
-  }
-  // Leaving must not overwrite a ban (or a mute): a banned member who "left" could join again.
-  if ((await clubsRepo.getMembership(db, clubId, actor.userId))?.status === "banned") {
-    throw domainErrors.forbidden("You are banned from this club.");
-  }
-  await clubsRepo.setMemberStatus(db, clubId, actor.userId, "left");
-}
-
-export async function approveMember(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-): Promise<clubsRepo.ClubMember> {
-  await requireModerator(db, clubId, actor.userId);
-  const club = await requireClub(db, clubId);
-  const target = await clubsRepo.getMembership(db, clubId, targetUserId);
-  if (!target || !membership.canApprove(target.status)) {
-    throw domainErrors.conflict("No pending request for that user.");
-  }
-  const member = await clubsRepo.setMemberStatus(db, clubId, targetUserId, "active", {
-    joinedAt: new Date(),
-  });
-  await emit(
-    db,
-    "club.member.approved",
-    { userId: targetUserId },
-    {
-      clubId,
-      clubName: club.name,
-      isPrivate: club.visibility === "private",
-    },
-  );
-  return member as clubsRepo.ClubMember;
-}
-
-async function moderateTarget(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-): Promise<{ actorRole: ClubMemberRole; targetRole: ClubMemberRole }> {
-  const actorM = await requireModerator(db, clubId, actor.userId);
-  const target = await clubsRepo.getMembership(db, clubId, targetUserId);
-  if (!target) throw domainErrors.notFound("That member is not in this club.");
-  const actorRole = actorM.role as ClubMemberRole;
-  const targetRole = target.role as ClubMemberRole;
-  if (!membership.canActOn(actorRole, targetRole)) {
-    throw domainErrors.forbidden("You cannot moderate that member.");
-  }
-  return { actorRole, targetRole };
-}
-
-export async function banMember(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-  reason?: string,
-): Promise<clubsRepo.ClubMember> {
-  await moderateTarget(db, actor, clubId, targetUserId);
-  const member = await clubsRepo.setMemberStatus(db, clubId, targetUserId, "banned", {
-    bannedAt: new Date(),
-    bannedBy: actor.userId,
-    banReason: reason ?? null,
-  });
-  return member as clubsRepo.ClubMember;
-}
-
-export async function unbanMember(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-): Promise<clubsRepo.ClubMember> {
-  await requireModerator(db, clubId, actor.userId);
-  const target = await clubsRepo.getMembership(db, clubId, targetUserId);
-  if (!target || !membership.canUnban(target.status)) {
-    throw domainErrors.conflict("That member is not banned.");
-  }
-  const member = await clubsRepo.setMemberStatus(db, clubId, targetUserId, "active", {
-    bannedAt: null,
-    bannedBy: null,
-    banReason: null,
-    joinedAt: new Date(),
-  });
-  return member as clubsRepo.ClubMember;
-}
-
-export async function muteMember(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-  minutes: number,
-  nowMs: number,
-): Promise<clubsRepo.ClubMember> {
-  await moderateTarget(db, actor, clubId, targetUserId);
-  const until = membership.muteUntil(nowMs, minutes);
-  const member = await clubsRepo.setMemberMute(
-    db,
-    clubId,
-    targetUserId,
-    toDate(until),
-    actor.userId,
-  );
-  return member as clubsRepo.ClubMember;
-}
-
-export async function setMemberRole(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  targetUserId: string,
-  newRole: ClubMemberRole,
-): Promise<clubsRepo.ClubMember> {
-  const actorM = await requireActive(db, clubId, actor.userId);
-  const target = await clubsRepo.getMembership(db, clubId, targetUserId);
-  if (!target) throw domainErrors.notFound("That member is not in this club.");
-  if (
-    !membership.canSetRole(actorM.role as ClubMemberRole, target.role as ClubMemberRole, newRole)
-  ) {
-    throw domainErrors.forbidden("Only the owner can change roles.");
-  }
-  const member = await clubsRepo.setMemberRole(db, clubId, targetUserId, newRole);
-  return member as clubsRepo.ClubMember;
 }
 
 export async function createThread(
