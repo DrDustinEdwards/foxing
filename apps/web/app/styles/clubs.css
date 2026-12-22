@@ -232,3 +232,15 @@
 .fx-chapter-notes > [data-reply] {
   margin-inline-start: var(--space-6);
 }
+
+/* One chapter or one person on the leader's page: a ruled row. */
+.fx-lead-chapter {
+  border-bottom: var(--line-w) solid var(--line);
+  padding-block: var(--space-3);
+}
+/* A date, a count or a price: as wide as what it holds, not the row. */
+.fx-lead-short {
+  width: auto;
+  max-width: 100%;
+  align-self: start;
+}
