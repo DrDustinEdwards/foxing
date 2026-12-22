@@ -7,8 +7,8 @@ import { type ClubRoom, clubRoomHub } from "../workers/club-room";
 import { callApi, seedUser, testApi } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
-function captureHub(): { hub: ClubLiveHub; sent: { clubId: string; message: LiveMessage[] }[] } {
-  const sent: { clubId: string; message: LiveMessage[] }[] = [];
+function captureHub(): { hub: ClubLiveHub; sent: { clubId: string; message: { t: string; tallies?: Record<string, number> }[] }[] } {
+  const sent: { clubId: string; message: { t: string; tallies?: Record<string, number> }[] }[] = [];
   return {
     sent,
     hub: {
@@ -306,7 +306,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     );
     const tallyMsg = sent.at(-1)?.message[0];
     expect(tallyMsg?.t).toBe("tally");
-    if (tallyMsg?.t === "tally") expect(tallyMsg.tallies.o1).toBe(2);
+    if (tallyMsg?.t === "tally") expect(tallyMsg.tallies!.o1).toBe(2);
 
     const closeRes = await call(`/polls/${poll.id}/close`, { method: "POST", user: "owner6" }, hub);
     const { result } = (await closeRes.json()) as { result: { winnerId: string } };

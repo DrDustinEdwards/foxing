@@ -7,11 +7,12 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { DurableObject } from "cloudflare:workers";
 import type { ClubLiveHub } from "@foxing/api";
 import type { LiveMessage } from "@foxing/core";
-import { PING_FRAME, PONG_FRAME } from "@foxing/types";
+import { PING_FRAME, PONG_FRAME, type ReadLiveMessage } from "@foxing/types";
 
 type Attachment = { userId: string };
 
-type ServerMessage = LiveMessage | { t: "presence"; users: string[] } | { t: "pong" };
+// Ids only for a read's talk and notes (ReadLiveMessage): each screen asks again through the gated API.
+type ServerMessage = LiveMessage | ReadLiveMessage;
 
 export class ClubRoom extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
@@ -57,7 +58,7 @@ export class ClubRoom extends DurableObject {
   }
 
   /** RPC: fan a committed write out to every socket in this club's room (called after the D1 commit). */
-  async broadcast(message: LiveMessage | LiveMessage[]): Promise<void> {
+  async broadcast(message: ServerMessage | ServerMessage[]): Promise<void> {
     const messages = Array.isArray(message) ? message : [message];
     for (const ws of this.ctx.getWebSockets()) {
       for (const m of messages) this.send(ws, m);

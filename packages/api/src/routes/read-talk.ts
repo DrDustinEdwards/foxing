@@ -1,0 +1,115 @@
+// A read's talk: its general threads, each chapter's thread, posts, pins and removals. Thin handlers: session, validate, call core,
+// where the gate decides who reads and who writes; then tell the read's open screens what changed, by id only.
+import type { ReadLiveMessage } from "@foxing/types";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import type { Context } from "hono";
+import { Hono } from "hono";
+import {
+  chapterNotes,
+  createPostInput,
+  createThreadInput,
+  pinInput,
+  readGate,
+  readTalk,
+  removeInput,
+} from "@foxing/core";
+import { errors } from "../error";
+import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { rateLimit } from "../middleware/rate-limit";
+import type { Env } from "../types";
+
+export const readTalkRoutes = new Hono<Env>();
+
+/** After the write has committed. The room is fan-out only: a failure there never fails a write that stands. */
+export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMessage) {
+  try {
+    await c.get("hub").broadcast(readId, live);
+  } catch (err) {
+    logEvent("read_broadcast_failed", { read_id: readId, error: err }, { level: "error" });
+  }
+}
+
+// Further pages of a chapter's group notes; the first comes with the chapter page.
+readTalkRoutes.get("/reads/:id/chapters/:chapterId/notes", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const gate = await readGate(db, session.id, c.req.param("id"));
+  const chapterId = c.req.param("chapterId");
+  const notes = gate?.answers(chapterId).group
+    ? (await chapterNotes(db, session.id, gate, chapterId, c.req.query("cursor") || undefined))
+        .group
+    : null;
+  if (!notes) throw errors.notFound("Chapter not found.");
+  return c.json(notes);
+});
+
+readTalkRoutes.get("/reads/:id/threads", async (c) => {
+  const session = requireSession(c);
+  return c.json(
+    await readTalk.readThreads(
+      c.get("db"),
+      session.id,
+      c.req.param("id"),
+      c.req.query("cursor") || undefined,
+    ),
+  );
+});
+
+readTalkRoutes.post("/reads/:id/threads", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, createThreadInput);
+  const { thread, readId, live } = await readTalk.createThread(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ thread }, 201);
+});
+
+readTalkRoutes.get("/threads/:id", async (c) => {
+  const session = requireSession(c);
+  return c.json(
+    await readTalk.threadPage(
+      c.get("db"),
+      session.id,
+      c.req.param("id"),
+      c.req.query("cursor") || undefined,
+    ),
+  );
+});
+
+readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, createPostInput);
+  const { post, readId, live } = await readTalk.createPost(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ post }, 201);
+});
+
+// Its writer removes it; a leader takes another person's down, and may say why. Pins are the leaders'.
+for (const [path, remove, pin] of [
+  ["/threads/:id", readTalk.removeThread, readTalk.pinThread],
+  ["/posts/:id", readTalk.removePost, readTalk.pinPost],
+] as const) {
+  readTalkRoutes.delete(path, rateLimit("write"), async (c) => {
+    const session = requireSession(c);
+    const { reason } = await parseOptionalJson(c, removeInput);
+    const { readId, live } = await remove(c.get("db"), session.id, c.req.param("id"), reason);
+    await tellRead(c, readId, live);
+    return c.json({ ok: true });
+  });
+  readTalkRoutes.put(`${path}/pin`, rateLimit("write"), async (c) => {
+    const session = requireSession(c);
+    const { on } = await parseJson(c, pinInput);
+    const { readId, live } = await pin(c.get("db"), session.id, c.req.param("id"), on);
+    await tellRead(c, readId, live);
+    return c.json({ ok: true });
+  });
+}

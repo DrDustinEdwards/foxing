@@ -1,7 +1,7 @@
 // One generalized reactions table. Owner resolution (for the reaction notification) is here so the domain can notify the target's author without knowing each table's shape.
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
-import { annotations, diaryEntries, reactions, readingLists } from "../schema";
+import { annotations, clubPosts, diaryEntries, reactions, readingLists } from "../schema";
 
 export type Reaction = typeof reactions.$inferSelect;
 
@@ -81,6 +81,8 @@ export type ReactionTarget = {
   /** A note shared with a read: the gate of that read decides who may see it. */
   readId?: string | null;
   chapterId?: string | null;
+  /** A post in a read's talk: whoever the gate shows its thread may react to it. */
+  postId?: string;
 };
 
 /** The owner of a reaction target and who may see it; null when it does not exist or takes no reactions. */
@@ -109,6 +111,14 @@ export async function resolveTarget(
       .where(and(eq(annotations.id, targetId), isNull(annotations.removedAt)))
       .limit(1);
     return note ?? null;
+  }
+  if (targetType === "club_post") {
+    const [post] = await db
+      .select({ owner: clubPosts.authorId })
+      .from(clubPosts)
+      .where(and(eq(clubPosts.id, targetId), eq(clubPosts.isRemoved, false)))
+      .limit(1);
+    return post ? { ...post, visibility: "read", postId: targetId } : null;
   }
   if (targetType !== "diary_entry") return null;
   const [row] = await db
