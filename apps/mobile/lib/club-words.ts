@@ -23,12 +23,12 @@ const clubReading = (club: Pick<W.BookClubCard, "reading">) =>
 export const clubPath = (id: string, code?: string) =>
   `/clubs/${id}${code ? `?code=${encodeURIComponent(code)}` : ""}`;
 
-export const clubRow = (club: W.BookClubCard): ListRow => ({
+export const clubRow = (club: W.BookClubCard | W.MyBookClubCard): ListRow => ({
   id: club.id,
   coverUrl: club.coverUrl ?? club.reading[0]?.book?.coverUrl ?? null,
   title: club.name,
   book: clubReading(club),
-  line: memberCount(club.memberCount),
+  line: `${memberCount(club.memberCount)}${"seat" in club && club.seat.status === "requested" ? " · Asked to join" : ""}`,
   href: clubPath(club.id),
 });
 

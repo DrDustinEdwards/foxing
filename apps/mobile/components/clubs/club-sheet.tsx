@@ -39,13 +39,15 @@ export function ClubSheet({
   const edit = (change: Partial<typeof fields>) => setFields({ ...fields, ...change });
   const title = club ? "Edit the club" : "Start a book club";
 
+  // Resets when the sheet opens, and not when the club is reread while the leader is typing.
+  const [open, setOpen] = useState(visible);
+  if (open !== visible) {
+    setOpen(visible);
+    if (visible) setFields(fieldsOf(club));
+  }
   useEffect(() => {
-    if (visible) {
-      // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
-      setFields(fieldsOf(club));
-      reset();
-    }
-  }, [visible, club, reset]);
+    if (visible) reset();
+  }, [visible, reset]);
 
   async function save() {
     const name = fields.name.trim();

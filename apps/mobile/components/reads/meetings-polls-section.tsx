@@ -17,16 +17,18 @@ export function MeetingsPollsSection({
   polls: allPolls,
   leads,
   adds = leads,
+  viewerId = null,
 }: {
   readId: string;
   meetings: W.ReadMeeting[];
   polls: W.ReadPoll[];
   leads: boolean;
   adds?: boolean;
+  /** In a book club the member who started a poll may close it. */
+  viewerId?: string | null;
 }) {
   const colors = useColors();
   const clubId = readId;
-  const canModerate = leads;
   const rsvp = useRsvp();
   const votePoll = useVotePoll();
   const closePoll = useClosePoll();
@@ -115,7 +117,7 @@ export function MeetingsPollsSection({
                 votePoll.fire({ readId: clubId, pollId, ranks: [optionId] })
               }
             />
-            {canModerate ? (
+            {leads || (adds && p.createdBy === viewerId) ? (
               <Pressable
                 onPress={() => closePoll.fire({ readId: clubId, pollId: p.id })}
                 accessibilityRole="button"

@@ -58,11 +58,20 @@ describe("clubRow", () => {
   });
 });
 
+describe("clubRow for a club the reader asked to join", () => {
+  it("says so", () => {
+    const asked = { ...club({ memberCount: 3 }), seat: { role: "member", status: "requested" } };
+    expect(clubRow(asked as W.MyBookClubCard).line).toBe("3 members · Asked to join");
+  });
+});
+
 describe("readRow", () => {
   it("leaves the price out where it may not be shown", () => {
     expect(readRow(read(), false).line).toBe("Led by A reader · Reading now · 2 readers");
     expect(readRow(read(), true).line).toBe("Led by A reader · Reading now · 2 readers · Free");
     expect(readRow(read(), true).href).toBe("/reads/r1");
+    const paid = read({ price: { cents: 500, currency: "usd", kind: "once" } });
+    expect(readRow(paid, false).line).toBe("Led by A reader · Reading now · 2 readers");
   });
 });
 

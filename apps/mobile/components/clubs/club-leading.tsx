@@ -3,6 +3,7 @@ import { useDeleteBookClub, useStartClubRead } from "@foxing/client/book-clubs";
 import type { PickedBook } from "@foxing/client/read-form";
 import type { BookClubMemberPage } from "@foxing/types";
 import { useRouter } from "expo-router";
+import { personName } from "@foxing/client/read-words";
 import { useState } from "react";
 import { View } from "react-native";
 import { ClubSheet } from "@/components/clubs/club-sheet";
@@ -80,7 +81,7 @@ function NextBookSheet({
   );
 }
 
-export function ClubLeading({ page }: { page: ClubLeaderPage }) {
+export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId: string | null }) {
   const { club, leading } = page;
   const router = useRouter();
   const isLeader = page.seat.role === "owner";
@@ -122,15 +123,22 @@ export function ClubLeading({ page }: { page: ClubLeaderPage }) {
       {leading.drafts.length > 0 ? (
         <View>
           <SectionLabel style={{ marginBottom: 10 }}>Drafts</SectionLabel>
-          {leading.drafts.map((read) => (
-            <ListCard
-              key={read.id}
-              row={{
-                ...readRow(read, false),
-                href: startedReadPath({ id: read.id, publishedAt: null }),
-              }}
-            />
-          ))}
+          {leading.drafts.map((read) =>
+            // Only the person who started a draft leads it; to the club's other leaders it does not open yet.
+            read.leader?.id === viewerId ? (
+              <ListCard
+                key={read.id}
+                row={{
+                  ...readRow(read, false),
+                  href: startedReadPath({ id: read.id, publishedAt: null }),
+                }}
+              />
+            ) : (
+              <Line key={read.id} tone="dim">
+                {read.title}, being set up by {personName(read.leader)}
+              </Line>
+            ),
+          )}
         </View>
       ) : null}
 

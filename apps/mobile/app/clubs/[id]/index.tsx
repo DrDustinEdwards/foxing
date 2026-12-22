@@ -169,7 +169,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
 
   return (
     <View>
-      {leading ? <ClubLeading page={page as ClubLeaderPage} /> : null}
+      {leading ? <ClubLeading page={page as ClubLeaderPage} viewerId={viewerId} /> : null}
       {!leading && club.visibility === "public" ? (
         <Button
           label="Share"
@@ -213,6 +213,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         polls={page.polls}
         leads={leading !== null}
         adds={!muted}
+        viewerId={viewerId}
       />
 
       {seat.role === "owner" ? null : (
