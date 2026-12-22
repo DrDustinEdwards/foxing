@@ -188,3 +188,12 @@ export interface AwardDetail {
   scope: string | null;
   entries: { year: number | null; distinction: string; book: BookCard }[];
 }
+
+export interface JournalCard {
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  readingTimeMinutes: number | null;
+}

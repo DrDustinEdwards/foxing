@@ -90,6 +90,12 @@ catalogRoutes.get("/awards/:slug", async (c) => {
   return c.json(award, 200, EDGE_CACHE);
 });
 
+// The Journal's newest posts; the full post is read on the web page.
+catalogRoutes.get("/journal", async (c) => {
+  const { posts } = await catalogRepo.listPublishedPosts(c.get("db"));
+  return c.json(posts, 200, EDGE_CACHE);
+});
+
 // ?refresh=1 asks the AI tier for a fresh pick (Plus only, rate-limited like a write).
 catalogRoutes.get("/recommendations", rateLimit("write"), async (c) => {
   const session = requireSession(c);

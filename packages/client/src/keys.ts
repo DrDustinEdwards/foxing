@@ -42,6 +42,7 @@ export const keys = {
   author: (slug: string) => ["authors", slug] as const,
   recommendations: ["recommendations"] as const,
   botm: ["botm"] as const,
+  journal: ["journal"] as const,
   awards: ["awards"] as const,
   award: (slug: string) => ["awards", slug] as const,
   picks: ["picks"] as const,
