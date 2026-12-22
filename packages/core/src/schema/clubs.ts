@@ -29,6 +29,7 @@ export const clubs = sqliteTable(
     visibility: text("visibility").notNull().default("public"), // public | private
     memberApproval: bool("member_approval").notNull().default(false),
     maxMembers: integer("max_members"),
+    genreTags: json<string[]>("genre_tags"),
     joinCode: text("join_code"), // replaces per-row invite codes
     isVerified: bool("is_verified").notNull().default(false),
     verifiedAt: ts("verified_at"),
