@@ -177,8 +177,8 @@ export default function Reader() {
         setChatSeed(null);
         setChatOpen(true);
         break;
+      case "story_so_far":
       case "character_map":
-      case "discussion_starter":
         setCompanionTool(action);
         break;
       case "highlights":

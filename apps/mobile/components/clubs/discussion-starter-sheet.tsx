@@ -1,10 +1,20 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
-import { useCompanion, useCreateThread } from "@foxing/client";
+import { useBookChapters, useCompanion, useCreateThread } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, Switch } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ActivityIndicator,
+  ScrollView,
+  Switch,
+} from "react-native";
 import { Sparkle, ArrowsClockwise } from "phosphor-react-native";
 import { FieldLabel, SheetError } from "@/components/ui/form-field";
+import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+import { CompanionStatus } from "@/components/reader/companion-status";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { inputStyle } from "@/components/ui/form-field";
@@ -43,13 +53,26 @@ export function DiscussionStarterSheet({
         ? "Couldn't post the thread. Check that you're a member."
         : null;
 
+  // The questions are for one chapter, which the leader picks; the server refuses a request without it.
+  const chapters = useBookChapters(bookId ?? "").data?.chapters.filter((c) => c.isBody) ?? [];
+  const [forChapterId, setForChapterId] = useState<string | null>(null);
+
   const { run } = companion;
-  const generate = useCallback(async () => {
-    if (!bookId) return;
-    setOpening("");
-    const answer = await run({ action: "discussion_starter", bookId, readId: clubId });
-    if (answer) setOpening(answer.trim());
-  }, [bookId, clubId, run]);
+  const generate = useCallback(
+    async (chapterId: string) => {
+      if (!bookId) return;
+      setForChapterId(chapterId);
+      setOpening("");
+      const answer = await run({
+        action: "discussion_starter",
+        bookId,
+        readId: clubId,
+        forChapterId: chapterId,
+      });
+      if (answer) setOpening(answer.trim());
+    },
+    [bookId, clubId, run],
+  );
 
   useEffect(() => {
     if (visible) {
@@ -57,10 +80,10 @@ export function DiscussionStarterSheet({
       setTitle(bookTitle ? `Discussion: ${bookTitle}` : "");
       setOpening("");
       setHasSpoilers(false);
+      setForChapterId(null);
       resetCreateThread();
-      void generate();
     }
-  }, [visible, generate, bookTitle, resetCreateThread]);
+  }, [visible, bookTitle, resetCreateThread]);
 
   const post = useCallback(async () => {
     if (!title.trim() || !opening.trim() || posting) return;
@@ -127,6 +150,26 @@ export function DiscussionStarterSheet({
         </Text>
       )}
 
+      {chapters.length > 0 ? (
+        <>
+          <FieldLabel>Draft questions for</FieldLabel>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+          >
+            {chapters.map((c) => (
+              <Pill
+                key={c.id}
+                label={c.title}
+                active={forChapterId === c.id}
+                onPress={() => void generate(c.id)}
+              />
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+
       {generating ? (
         <View style={{ paddingVertical: 32, alignItems: "center" }}>
           <ActivityIndicator color={colors.brandUi} />
@@ -176,7 +219,8 @@ export function DiscussionStarterSheet({
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => void generate()}
+            onPress={() => forChapterId && void generate(forChapterId)}
+            disabled={!forChapterId}
             className="flex-row items-center justify-center gap-2 mt-4 py-2 rounded-full border"
             style={{ borderColor: colors.borderInteractive }}
           >
@@ -188,7 +232,11 @@ export function DiscussionStarterSheet({
         </>
       )}
 
-      {error ? <SheetError message={error} /> : null}
+      {companion.consentRequired || companion.messageId ? (
+        <CompanionStatus companion={companion} onAnswer={(a) => setOpening(a.trim())} />
+      ) : error ? (
+        <SheetError message={error} />
+      ) : null}
     </SheetScaffold>
   );
 }
