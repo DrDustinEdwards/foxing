@@ -8,7 +8,6 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import { ReaderProvider } from "@epubjs-react-native/core";
 import { IconContext } from "phosphor-react-native";
 import {
   Fraunces_300Light,
@@ -138,14 +137,12 @@ function RootLayout() {
               design spec the regular weight is the only one we use; setting
               it here means individual call sites don't have to remember. */}
           <IconContext.Provider value={{ weight: "regular", size: 20 }}>
-            <ReaderProvider>
-              {meFailed ? (
-                <ErrorState onRetry={() => void me.refetch()} />
-              ) : (
-                <Stack screenOptions={{ headerShown: false }} />
-              )}
-              <StatusBar style="auto" />
-            </ReaderProvider>
+            {meFailed ? (
+              <ErrorState onRetry={() => void me.refetch()} />
+            ) : (
+              <Stack screenOptions={{ headerShown: false }} />
+            )}
+            <StatusBar style="auto" />
           </IconContext.Provider>
         </KeyboardProvider>
       </SafeAreaProvider>
