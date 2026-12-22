@@ -51,8 +51,12 @@ test("a Plus reader asks about the book and gets an answer", async ({ page }) =>
   );
   expect(plain.status).toBe(200);
   // A rewording, not an echo: the passage's one hard phrase, "resolved on", is said in plainer words the passage does not hold.
-  expect(plain.body).toMatch(
-    /decid|made up|plan|determin|chose|chosen|going to|intend|commit|set on/i,
-  );
-  expect(plain.body).not.toMatch(/resolved on/i);
+  // The answer streams in pieces that can split a phrase, so the pieces are joined before they are read.
+  const said = plain.body
+    .split("\n")
+    .filter((line) => line.startsWith("data: "))
+    .map((line) => line.slice("data: ".length))
+    .join("");
+  expect(said).toMatch(/decid|made up|plan|determin|chose|chosen|going to|intend|commit|set on/i);
+  expect(said).not.toMatch(/resolved on/i);
 });
