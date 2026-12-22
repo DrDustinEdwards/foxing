@@ -32,6 +32,7 @@ export function readLine(read: ReadCard, price = true): string {
     state,
     readers,
     ...(price ? [priceWords(read.price)] : []),
+    ...(read.adultsOnly ? ["For adults"] : []),
   ].join(" · ");
 }
 

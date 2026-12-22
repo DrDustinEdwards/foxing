@@ -1,4 +1,12 @@
-import { useJoinByCode, useJoinRead, useLeaveRead, useReadLive, useReadPage } from "@foxing/client";
+import {
+  useConfirmAdult,
+  useJoinByCode,
+  useJoinRead,
+  useLeaveRead,
+  useMe,
+  useReadLive,
+  useReadPage,
+} from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -102,6 +110,8 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
+  const adult = !!useMe().data?.profile?.adultConfirmedAt;
+  const confirmAdult = useConfirmAdult();
   const line = { fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary };
 
   const waiting = seat ? WAITING[seat.status] : undefined;
@@ -120,6 +130,21 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
       <Text style={line}>This read cannot be joined in the app.</Text>
     );
   }
+  // A read for adults is joined only after the one-time confirm; the server refuses it where the app store says under 18.
+  if (read.adultsOnly && !adult)
+    return (
+      <View style={{ gap: 8 }}>
+        <Text style={line}>This read is for adults. Joining it needs you to be 18 or over.</Text>
+        <Button
+          label="I am 18 or over"
+          disabled={confirmAdult.pending}
+          onPress={() => confirmAdult.fire()}
+        />
+        {confirmAdult.error ? (
+          <Text style={[line, { color: colors.error }]}>{confirmAdult.error}</Text>
+        ) : null}
+      </View>
+    );
   return (
     <View style={{ gap: 8 }}>
       <Button
