@@ -198,8 +198,10 @@ export type UpdateBookClubInput = Partial<
 
 /**
  * "Pick our next book": a read inside the club, led by whoever starts it. Left out, the title is the book's, the time zone the
- * club's, and the read is free and self-paced; a schedule, a seat limit and a price are all optional. Every member gets a seat.
+ * club's, and the read is free and self-paced; a schedule and a price are optional. Every member gets a seat, and the mark for adults is the club's, so a seat limit or that mark sent here is refused.
  */
-export type StartClubReadInput = Partial<Omit<CreateReadInput, "bookId" | "visibility">> & {
+export type StartClubReadInput = Partial<
+  Omit<CreateReadInput, "bookId" | "visibility" | "seatLimit" | "adultsOnly">
+> & {
   bookId: string;
 };

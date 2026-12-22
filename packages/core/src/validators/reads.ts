@@ -110,9 +110,10 @@ export const updateBookClubInput = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 /** "Pick our next book": any of a read's fields, and the book. The club decides who may see it. */
+/** A club's read takes its seats and its mark for adults from the club, so naming either here is refused, not ignored. */
 export const startClubReadInput = z
-  .object(readFields)
-  .omit({ visibility: true })
+  .strictObject(readFields)
+  .omit({ visibility: true, seatLimit: true, adultsOnly: true })
   .partial()
   .required({ bookId: true });
 
