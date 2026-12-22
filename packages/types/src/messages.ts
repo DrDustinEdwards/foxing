@@ -59,9 +59,5 @@ export interface MessagePeople {
   people: ProfileSummary[];
 }
 
-export interface SendMessageInput {
-  body: string;
-}
-export interface StartMessageInput extends SendMessageInput {
-  toUserId: string;
-}
+export type SendMessageInput = { body: string };
+export type StartMessageInput = SendMessageInput & { toUserId: string };

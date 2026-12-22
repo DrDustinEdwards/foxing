@@ -29,6 +29,7 @@ const TARGETS: Record<string, string> = {
   reader_list: "List",
   ai_answer: "AI answer",
   read: "Read",
+  message: "Message between two readers",
 };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {

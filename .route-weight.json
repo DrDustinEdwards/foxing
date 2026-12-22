@@ -21,6 +21,7 @@
     "routes/list-new",
     "routes/lists",
     "routes/me",
+    "routes/message",
     "routes/notifications",
     "routes/onboarding",
     "routes/passkey-offer",
