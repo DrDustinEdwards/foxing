@@ -79,11 +79,22 @@ describe("uploaded books", () => {
     ).rejects.toThrow(/not a readable EPUB/);
   });
 
-  it("keeps to 40 MB and 50 books a reader", async () => {
+  it("refuses a small file that unpacks to more than the limit", async () => {
+    await user("up-bomb");
+    const zip = new JSZip();
+    zip.file("big.bin", new Uint8Array(50 * 1024 * 1024), { compression: "DEFLATE" });
+    const bomb = await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    await expect(addUpload(db(), env.MEDIA, { userId: "up-bomb" }, bomb)).rejects.toThrow(
+      /too large once opened/,
+    );
+  });
+
+  it("keeps to 25 MB and 50 books a reader", async () => {
     await user("up-limit");
     await expect(
       addUpload(db(), env.MEDIA, { userId: "up-limit" }, new ArrayBuffer(UPLOAD_MAX_BYTES + 1)),
-    ).rejects.toThrow(/over 40 MB/);
+    ).rejects.toThrow(/over 25 MB/);
     for (let i = 0; i < 50; i++)
       await db()
         .insert(schema.books)
