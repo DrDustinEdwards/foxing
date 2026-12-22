@@ -6,6 +6,7 @@ import type { Db } from "../db";
 import { bellAllows } from "../domain/push";
 import { activityEvents, clubMembers, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
+import { messageHandlers } from "./message-notices";
 
 export type EventActor = { userId: string; timezone?: string | null };
 
@@ -35,14 +36,6 @@ export type EmitResult = {
 };
 
 export type EventHandlers = Record<string, (actor: EventActor, payload: unknown) => EmitResult>;
-
-type MessageNotice = {
-  toUserId: string;
-  fromName: string;
-  conversationId: string;
-  sentAtMs: number;
-};
-const MESSAGE_NOTICE_MS = 15 * 60_000;
 
 const handlers: EventHandlers = {
   "profile.onboarded": (_actor, payload) => {
@@ -266,39 +259,7 @@ const handlers: EventHandlers = {
     };
   },
 
-  // One-to-one messages. What was written stays in the conversation: a notice says only who wrote, so no message text reaches a
-  // lock screen or an inbox. A request is told once; later messages once a quarter hour for each conversation.
-  "message.requested": (_actor, payload) => {
-    const { toUserId, fromName, conversationId } = payload as MessageNotice;
-    return {
-      notifications: [
-        {
-          userId: toUserId,
-          type: "message_request",
-          title: "Message request",
-          body: `${fromName} would like to message you.`,
-          data: { conversationId },
-          dedupeKey: `message-request:${conversationId}`,
-        },
-      ],
-    };
-  },
-
-  "message.sent": (_actor, payload) => {
-    const { toUserId, fromName, conversationId, sentAtMs } = payload as MessageNotice;
-    return {
-      notifications: [
-        {
-          userId: toUserId,
-          type: "message",
-          title: "New message",
-          body: `${fromName} sent you a message.`,
-          data: { conversationId },
-          dedupeKey: `message:${conversationId}:${Math.floor(sentAtMs / MESSAGE_NOTICE_MS)}`,
-        },
-      ],
-    };
-  },
+  ...messageHandlers,
 
   "diary.rated": (_actor, payload) => {
     const { bookId, title, ratingHalf, visibility, diaryId } = payload as {
