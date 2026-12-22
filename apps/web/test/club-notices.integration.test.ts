@@ -150,6 +150,28 @@ describe("what a group's polls and meetings do by the clock", () => {
     expect(rows[0]?.data).toMatchObject({ pollId: "due", clubId: "g1", result: { winnerId: "b" } });
     expect(rows[0]).toMatchObject({ title: "Poll closed", body: "Next book: Persuasion won." });
   });
+
+  it("a poll the leader closed just before its time is not closed or told again", async () => {
+    await db()
+      .insert(schema.clubPolls)
+      .values({
+        id: "due",
+        clubId: "g1",
+        createdBy: "lead",
+        title: "Next book",
+        options: [{ id: "a", label: "Emma" }],
+        closesAt: new Date(NOW - 60_000),
+      });
+    const close = () =>
+      callApi(testApi(), "/polls/due/close", { method: "POST", user: "lead" }).then(
+        (r) => r.status,
+      );
+    expect(await close()).toBe(200);
+    expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(0);
+    expect(await close()).toBe(409);
+    // The leader pressed the button, so the other two seats are told, once.
+    expect((await told("poll")).map((r) => r.userId)).toEqual(["ann", "bo"]);
+  });
 });
 
 describe("the bell on a group", () => {
