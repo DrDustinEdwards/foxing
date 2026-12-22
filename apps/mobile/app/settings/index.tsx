@@ -295,6 +295,11 @@ export default function SettingsScreen() {
               onChange={(t) => void updateReminders({ ...reminders, reminderTime: t })}
             />
           ) : null}
+          <ToggleRow
+            label="Streak reminder at 8 PM"
+            value={reminders.streakAtRisk}
+            onChange={(v) => void updateReminders({ ...reminders, streakAtRisk: v })}
+          />
           {NOTIFICATION_CATEGORIES.map((cat) => (
             <ToggleRow
               key={cat}
