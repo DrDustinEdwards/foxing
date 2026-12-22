@@ -30,6 +30,7 @@ type Entry = W.MyNotesPage["notes"][number];
 
 const AUDIENCE: Record<W.NoteVisibility, string> = {
   private: "Private",
+  friends: "Close friends",
   read: "My read",
   public: "Public",
 };

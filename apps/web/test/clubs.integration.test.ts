@@ -4,7 +4,7 @@ import { clubsRepo, createDb, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ClubRoom, clubRoomHub } from "../workers/club-room";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
 function captureHub(): {
@@ -40,9 +40,14 @@ async function createClub(
   user: string,
   overrides: { visibility?: string; memberApproval?: boolean } = {},
 ) {
-  const club = await clubsRepo.createClub(createDb(env.DB), user, {
+  const db = createDb(env.DB);
+  // A read has a book; a published row without one is a book club (book-clubs.integration.test.ts).
+  if (!(await db.select().from(schema.books).where(eq(schema.books.id, "tb"))).length)
+    await seedBook("tb");
+  const club = await clubsRepo.createClub(db, user, {
     name: "Test Club",
     publishedAt: new Date(),
+    currentBookId: "tb",
     ...overrides,
   });
   return { body: { club: { id: club.id, joinCode: club.joinCode ?? "" } } };

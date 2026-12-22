@@ -92,7 +92,7 @@ export async function report(db: Db, actor: EventActor, input: CreateReportInput
   const seen =
     !target?.read ||
     (input.targetType === "read" && target.listed) ||
-    !!(await readGate(db, actor.userId, target.read))?.seat;
+    !!(await readGate(db, actor.userId, target.read))?.talk;
   if (!target || !seen) throw domainErrors.notFound("There is nothing here to report.");
   if (target.author === actor.userId) throw domainErrors.validation("You cannot report yourself.");
   await safetyRepo.createReport(db, {

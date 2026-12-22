@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
+  useConfirmAdult,
   useJoinByCode,
   useJoinRead,
-  useLeaveRead,
   useReadLive,
   useReadPage,
   useSeatCheckout,
@@ -10,8 +10,10 @@ import {
 import { createDb, views } from "@foxing/core";
 import type { ReadChapterItem, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
+import { Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -24,7 +26,7 @@ import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   // A link-only read opens to a person without a seat only with its code.
   const code = new URL(request.url).searchParams.get("code") ?? undefined;
   const db = createDb(env.DB);
@@ -33,8 +35,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
-  if (!page) throw new Response("Not found", { status: 404 });
-  return { page, code };
+  if (!page) {
+    // A book club's page is at its own address.
+    const at = await views.pageKind(db, params.slug, user.id);
+    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
+    throw new Response("Not found", { status: 404 });
+  }
+  return { page, code, adult: !!profile.adultConfirmedAt };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -47,9 +54,16 @@ const WAITING: Partial<Record<NonNullable<ReadPublicPage["seat"]>["status"], str
   banned: "You cannot join this read.",
 };
 
-/** Joining: straight in when the read is free, by way of the leader when it asks first, and on to payment when a seat has a price. */
-function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
+type JoinProps = { page: ReadPublicPage; code?: string; adult: boolean };
+
+/**
+ * Joining: straight in when the read is free, by way of the leader when it asks first, and on to payment when a seat
+ * has a price. A read for adults, like a paid seat, first asks the reader to say they are 18 or over.
+ */
+function Join({ page, code, adult }: JoinProps) {
   const { read, seat } = page;
+  const [confirmed, setConfirmed] = useState(adult);
+  const confirmAdult = useConfirmAdult();
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const checkout = useSeatCheckout(read.id);
@@ -69,6 +83,25 @@ function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
   if (!read.canJoin && seat?.status !== "invited" && seat?.status !== "pending_payment")
     return <p className="cap-text">This read is not taking new readers.</p>;
   const unpaid = seat?.status === "pending_payment";
+  if ((read.adultsOnly || (read.price && read.price.kind !== "group")) && !confirmed)
+    return (
+      <div className="cap-stack" data-gap="3" data-align="start">
+        <p className="cap-text">
+          {read.adultsOnly
+            ? "This read is for adults."
+            : "Paying for a seat needs you to be 18 or over."}
+        </p>
+        <button
+          type="button"
+          className="cap-btn"
+          disabled={confirmAdult.pending}
+          onClick={() => void confirmAdult.run().then((done) => done && setConfirmed(true))}
+        >
+          I am 18 or over
+        </button>
+        <FormError error={confirmAdult.error} />
+      </div>
+    );
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
       <button
@@ -93,10 +126,11 @@ function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
   );
 }
 
-function PublicRead({ page, code }: { page: ReadPublicPage; code?: string }) {
+function PublicRead(props: JoinProps) {
+  const { page } = props;
   return (
     <>
-      <Join page={page} code={code} />
+      <Join {...props} />
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
           Get the book:{" "}
@@ -162,7 +196,6 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
   // A mute that has run out still comes with its past time.
   const [now] = useState(() => Date.now());
   const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
-  const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
 
   return (
@@ -219,23 +252,14 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
+          <Members readId={read.id} title="Readers" />
           {seat.role === "owner" ? null : (
-            <div className="cap-stack" data-gap="3" data-align="start">
-              <button
-                type="button"
-                className="cap-btn"
-                disabled={leave.pending}
-                // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
-                onClick={() =>
-                  void leave
-                    .run({ readId: read.id })
-                    .then((left) => left && window.location.reload())
-                }
-              >
-                Leave this read
-              </button>
-              <FormError error={leave.error} />
-            </div>
+            <Leave
+              readId={read.id}
+              label="Leave this read"
+              // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
+              onLeft={() => window.location.reload()}
+            />
           )}
         </aside>
       </div>
@@ -269,6 +293,12 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
               <span data-tone="dim"> by {read.book.author}</span>
             </p>
           ) : null}
+          {read.club ? (
+            <p className="cap-text" data-size="small" data-face="ui">
+              A read of the book club{" "}
+              <Link to={`/clubs/${read.club.slug ?? read.club.id}`}>{read.club.name}</Link>
+            </p>
+          ) : null}
           {read.about ? <p className="fx-club-detail-text">{read.about}</p> : null}
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {readLine(read)}
@@ -282,7 +312,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "seat" ? (
           <SeatRead page={page} />
         ) : (
-          <PublicRead page={page} code={loaderData.code} />
+          <PublicRead page={page} code={loaderData.code} adult={loaderData.adult} />
         )}
       </Container>
     </PageShell>
