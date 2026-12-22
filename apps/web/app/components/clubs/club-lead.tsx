@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 import type { SuggestedBook } from "../book-combobox";
 import { JoinLink } from "../reads/join-link";
 import { LeadPeople } from "../reads/lead-people";
+import { LeadReports } from "../reads/lead-reports";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
@@ -128,6 +129,13 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
           isLeader={isLeader}
           viewerId={viewerId}
         />
+      </div>
+
+      <div className="cap-stack" data-gap="4">
+        <h3 className="cap-title" data-size="4">
+          Reports
+        </h3>
+        <LeadReports club readId={club.id} />
       </div>
 
       {leading.joinCode ? (
