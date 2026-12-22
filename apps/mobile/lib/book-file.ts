@@ -93,6 +93,7 @@ async function fetchBookFile(key: string): Promise<string> {
   const etag = have ? await FileSystem.readAsStringAsync(`${file}.etag`).catch(() => null) : null;
   // Into a side file: a "not changed" answer has no body, and must not replace the copy.
   const part = `${file}.${Date.now()}.part`;
+  const at = cleared;
   // The sign-in is read inside the download, so a failure there is handled like any failed download.
   const answer = sessionHeaders().then((signIn) =>
     FileSystem.downloadAsync(
@@ -118,7 +119,6 @@ async function fetchBookFile(key: string): Promise<string> {
   if (!result) {
     // Still running: if it ends well, keep it for the next open.
     running.add(part);
-    const at = cleared;
     void answer
       .then(async (late) => {
         if (late.status !== 200 || at !== cleared) return remove(part);
@@ -128,6 +128,11 @@ async function fetchBookFile(key: string): Promise<string> {
       .finally(() => running.delete(part));
     if (have) return file;
     throw new Error("The book took too long to download.");
+  }
+  // The reader signed out while it downloaded: nothing is kept.
+  if (at !== cleared) {
+    await remove(part);
+    throw new Error("Signed out.");
   }
   if (result.status === 200) {
     await install(part, file, etagOf(result));

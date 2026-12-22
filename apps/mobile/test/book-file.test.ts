@@ -128,6 +128,14 @@ test("a late download outlives a second open, and keeps nothing after sign-out",
   finish({ status: 200, headers: {} });
   await vi.advanceTimersByTimeAsync(0);
   expect(files.size).toBe(0);
+
+  answer = "hang";
+  const open = ensureBookFile(key).catch((e: Error) => e.message);
+  await vi.advanceTimersByTimeAsync(10);
+  await clearBookFiles();
+  finish({ status: 200, headers: {} });
+  expect(await open).toBe("Signed out.");
+  expect(files.size).toBe(0);
 });
 
 test("a first download that hangs fails instead of waiting for ever", async () => {
