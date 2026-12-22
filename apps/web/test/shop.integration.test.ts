@@ -122,6 +122,30 @@ describe("shop", () => {
     expect(draft.at(-1)?.url).toMatch(/\/confirm$/);
   });
 
+  it("keeps an order Printful marked failed an error until it is fixed", async () => {
+    fakeVendors({ "GET /orders/@": { result: { status: "failed" } } });
+    await expect(shop.fulfill("pf", session)).rejects.toThrow(/failed/);
+    fakeVendors({ "POST /orders": { result: { status: "failed" } } });
+    await expect(shop.fulfill("pf", session)).rejects.toThrow(/failed/);
+  });
+
+  it("answers the checkout route 503 while closed and 409 for an unsellable variant", async () => {
+    const buy = (open: Record<string, string>) =>
+      worker.fetch(
+        new Request("https://foxing.app/api/v1/shop/checkout", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "https://foxing.app" },
+          body: JSON.stringify({ productId: 7, variantId: 71, quantity: 1 }),
+        }),
+        { ...env, ...open } as unknown as Env,
+        createExecutionContext(),
+      );
+    expect((await buy({ PRINTFUL_TOKEN: "" })).status).toBe(503);
+    fakeVendors({ "GET /store/products/7": product });
+    const open = { PRINTFUL_TOKEN: "pf", STRIPE_SECRET_KEY: "rk", STRIPE_WEBHOOK_SECRET: "wh" };
+    expect((await buy(open)).status).toBe(409);
+  });
+
   it("sends nothing for an unpaid checkout, and leaves Foxing's own checkouts alone", async () => {
     const sent = fakeVendors({});
     await shop.fulfill("pf", { ...session, payment_status: "unpaid" });

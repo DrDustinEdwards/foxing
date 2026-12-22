@@ -193,9 +193,16 @@ export function isShopEvent(event: { type: string; object: Record<string, unknow
   );
 }
 
+function refuseFailed(external: string, order: { status?: string }): void {
+  if (order.status === "failed") {
+    throw new Error(`Printful order ${external} failed. Fix and resubmit it in Printful.`);
+  }
+}
+
 /**
  * Orders the paid goods from Printful. Safe to run again for the same session: an order already there is only confirmed if it
- * is still a draft. A failure throws, so Stripe sends the event again.
+ * is still a draft. A failure throws, so Stripe sends the event again, and so does an order Printful marked failed: it stays
+ * an error until someone fixes it in Printful. A canceled order was canceled on purpose and is left alone.
  */
 export async function fulfill(token: string, object: Record<string, unknown>): Promise<void> {
   const session = object as ShopSession;
@@ -205,12 +212,13 @@ export async function fulfill(token: string, object: Record<string, unknown>): P
   const already = await orNull(printful<{ status: string }>(token, "GET", `orders/@${external}`));
   if (already) {
     if (already.status === "draft") await printful(token, "POST", `orders/@${external}/confirm`);
+    else refuseFailed(external, already);
     return;
   }
   const shipping = session.collected_information?.shipping_details;
   const address = shipping?.address;
   if (!address) throw new Error(`Shop checkout ${session.id} has no shipping address.`);
-  await printful(token, "POST", "orders?confirm=true", {
+  const placed = await printful<{ status?: string }>(token, "POST", "orders?confirm=true", {
     external_id: external,
     recipient: {
       name: shipping.name,
@@ -229,4 +237,5 @@ export async function fulfill(token: string, object: Record<string, unknown>): P
       },
     ],
   });
+  refuseFailed(external, placed);
 }
