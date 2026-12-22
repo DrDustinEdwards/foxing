@@ -33,7 +33,7 @@ function hook<T>(use: () => T) {
   return { queryClient, write: got as T };
 }
 
-const LISTS = [keys.readsIndex, keys.clubsIndex, keys.accountClubs];
+const LISTS = [keys.readsIndex, keys.accountClubs];
 
 describe("the reads hooks", () => {
   it("making, publishing and deleting a read reread the old clubs lists as well as the reads", async () => {

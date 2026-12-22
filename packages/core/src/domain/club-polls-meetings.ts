@@ -4,7 +4,7 @@ import type { ReadLiveMessage } from "@foxing/types";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
-import { requireClub, requireModerator } from "./club-guards";
+import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { assertAllowed } from "./word-filter";
@@ -143,26 +143,4 @@ export async function rsvpMeeting(
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
   await seatIn(db, actor.userId, meeting.clubId, "post");
   await clubsRepo.upsertRsvp(db, meetingId, actor.userId, status);
-}
-
-export async function addSchedule(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  input: { chapterName: string; unlockDate: number },
-): Promise<clubsRepo.ClubScheduleRow> {
-  await requireModerator(db, clubId, actor.userId);
-  assertAllowed(input.chapterName);
-  return clubsRepo.createSchedule(db, clubId, input);
-}
-
-export async function removeSchedule(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  scheduleId: string,
-): Promise<void> {
-  await requireModerator(db, clubId, actor.userId);
-  const ok = await clubsRepo.deleteSchedule(db, scheduleId, clubId);
-  if (!ok) throw domainErrors.notFound("Schedule entry not found.");
 }

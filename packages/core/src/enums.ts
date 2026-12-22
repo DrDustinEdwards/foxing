@@ -79,9 +79,6 @@ export const saveTargetValues = tuple([
 ] as const);
 export const saveTarget = z.enum(saveTargetValues);
 
-export const clubTypeValues = tuple(["reader", "bookstore"] as const);
-export const clubType = z.enum(clubTypeValues);
-
 export const clubVisibilityValues = tuple(["public", "private"] as const);
 export const clubVisibility = z.enum(clubVisibilityValues);
 
