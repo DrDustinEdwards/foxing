@@ -1,6 +1,6 @@
 // Orders, their payments and leaders' accounts. Stripe is the record of the money and these rows are Foxing's copy, so every change
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
-import { type SQL, and, desc, eq, inArray, isNotNull, lt, ne, notExists, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { chunked, type Db } from "../db";
 import {
@@ -133,8 +133,11 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
     .where(
       and(
         eq(orders.clubId, clubId),
-        eq(orders.userId, userId),
-        eq(orders.kind, "seat"),
+        // Their own, or a gift they claimed.
+        or(
+          and(eq(orders.userId, userId), eq(orders.kind, "seat")),
+          and(eq(orders.forUserId, userId), eq(orders.kind, "gift")),
+        ),
         inArray(orders.status, ["paid", "past_due", "disputed"]),
       ),
     )
@@ -154,58 +157,6 @@ export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Ord
         inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
       ),
     );
-}
-
-export async function listOrdersForRead(
-  db: Db,
-  clubId: string,
-  before: number | null,
-  limit: number,
-): Promise<Order[]> {
-  return db
-    .select()
-    .from(orders)
-    .where(
-      and(
-        eq(orders.clubId, clubId),
-        sql`${orders.status} NOT IN ('pending', 'expired')`,
-        before === null ? undefined : lt(orders.createdAt, new Date(before)),
-      ),
-    )
-    .orderBy(desc(orders.createdAt))
-    .limit(limit);
-}
-
-/**
- * A read's money. The leader's share of a payment counts once it is settled; until then it is `unsettledCents`. What was taken back
- * from them for refunds is `takenBackCents`. So gross, less the two fees, the unsettled and the taken back, is always the net.
- */
-export async function sumOrdersForRead(db: Db, clubId: string) {
-  const ofRead = eq(orders.clubId, clubId);
-  const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
-  const [[seats], [money]] = await Promise.all([
-    db
-      .select({ paidSeats: sql<number>`coalesce(sum(${orders.seatCount}), 0)` })
-      .from(orders)
-      .where(and(ofRead, inArray(orders.status, ["paid", "past_due"]))),
-    db
-      .select({
-        grossCents: sql<number>`coalesce(sum(${orderPayments.amountCents}), 0)`,
-        cardFeeCents: sql<number>`coalesce(sum(${orderPayments.cardFeeCents}), 0)`,
-        foxingFeeCents: sql<number>`coalesce(sum(${orderPayments.feeCents}), 0)`,
-        refundedCents: sql<number>`coalesce(sum(${orderPayments.refundedCents}), 0)`,
-        unsettledCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null
-          then ${share} else 0 end), 0)`,
-        takenBackCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0
-          else ${orderPayments.reversedCents} + ${orderPayments.debtCents} end), 0)`,
-        netCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0
-          else ${share} - ${orderPayments.reversedCents} - ${orderPayments.debtCents} end), 0)`,
-      })
-      .from(orderPayments)
-      .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-      .where(ofRead),
-  ]);
-  return { ...seats, ...money };
 }
 
 export async function insertOrder(db: Db, values: typeof orders.$inferInsert): Promise<Order> {

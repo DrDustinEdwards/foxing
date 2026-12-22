@@ -10,7 +10,7 @@ import { pickCurrentSubscription } from "./webhook";
 /** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
 export type CheckoutLine =
   | { priceId: string }
-  | { name: string; amountCents: number; currency: string; monthly: boolean };
+  | { name: string; amountCents: number; currency: string; monthly: boolean; yearly?: boolean };
 
 export type BillingCheckoutArgs = {
   /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
@@ -172,7 +172,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                     currency: a.line.currency,
                     unit_amount: a.line.amountCents,
                     product_data: { name: a.line.name },
-                    ...(a.line.monthly ? { recurring: { interval: "month" } } : {}),
+                    ...(a.line.monthly
+                      ? { recurring: { interval: a.line.yearly ? "year" : "month" } }
+                      : {}),
                   },
                   quantity: a.quantity,
                 },

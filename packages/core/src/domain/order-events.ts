@@ -11,7 +11,7 @@ import {
   interpretStripeEvent,
   tierForStatus,
 } from "../billing";
-import { ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
+import { boughtRepo, ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { notifications } from "../schema";
 
@@ -106,14 +106,14 @@ async function seatSubscriptionStmts(m: Money, order: Order, subscriptionId: str
         .values({
           userId: order.userId,
           type: "payment_problem",
-          title: "This month's payment didn't go through",
+          title: "Your payment didn't go through",
           body: "Update your card to keep your seat.",
           data: { readId: order.clubId, orderId: order.id },
           dedupeKey: `payment_problem:${order.id}:${sub.currentPeriodEnd}`,
         })
         .onConflictDoNothing(),
     );
-  else stmts.push(ordersRepo.endSeatStmt(db, order));
+  else stmts.push(...boughtRepo.endStmts(db, order));
   return stmts;
 }
 
@@ -190,7 +190,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
             paidAt: now,
           }),
         );
-      return [...stmts, ...ordersRepo.paidStmts(db, order, ids, now)];
+      return [...stmts, ...(await boughtRepo.paidStmts(db, order, ids, now))];
     }
     case "subscription":
       return subscriptionStmts(m, intent.subscriptionId, intent.customerId, intent.orderId);
@@ -210,7 +210,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       // Nothing was charged at Stripe. A class's invoice marked paid there (the school sent a check) still buys its seats; the
       // money never reached Stripe, so there is no share to send.
       if (!paymentIntentId || intent.amountCents === 0)
-        return order.invoiceRef ? ordersRepo.paidStmts(db, order, {}, now) : [];
+        return order.invoiceRef ? boughtRepo.paidStmts(db, order, {}, now) : [];
       // A month's invoice paid after its subscription, and the seat, had ended buys nothing: it goes straight back.
       if (intent.subscriptionId && order.status === ordersRepo.CANCELED) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
@@ -228,7 +228,12 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           amountCents: intent.amountCents,
           paidAt: now,
         }),
-        ...ordersRepo.paidStmts(db, order, { stripeSubscriptionId: intent.subscriptionId }, now),
+        ...(await boughtRepo.paidStmts(
+          db,
+          order,
+          { stripeSubscriptionId: intent.subscriptionId },
+          now,
+        )),
       ];
       if (intent.subscriptionId)
         stmts.push(...(await seatSubscriptionStmts(m, order, intent.subscriptionId)));
@@ -252,7 +257,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       const stmts = paymentsRepo.refundedStmts(db, payment, payment.amountCents, now);
       stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["disputed"]));
       // A class's seats are the leader's to close.
-      if (order.priceKind !== "group") stmts.push(ordersRepo.endSeatStmt(db, order));
+      if (order.priceKind !== "group") stmts.push(...boughtRepo.endStmts(db, order));
       return stmts;
     }
     case "account": {

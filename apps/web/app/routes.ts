@@ -78,6 +78,7 @@ export default [
     route("clubs/:slug", "routes/club-detail.tsx"),
     route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
     route("join/:code", "routes/join-code.tsx"),
+    route("gifts/:code", "routes/gift.tsx"),
     route("feed", "routes/feed.tsx"),
     route("people", "routes/people.tsx"),
     route("diary/new", "routes/diary-new.tsx"),

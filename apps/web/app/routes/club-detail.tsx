@@ -1,4 +1,4 @@
-import { useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
+import { useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
@@ -7,11 +7,14 @@ import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
+import { GiveSection } from "~/components/clubs/club-money";
+import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { PageShell } from "~/components/page-shell";
+import { Join } from "~/components/reads/join";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
-import { Container, FormError } from "~/components/ui";
+import { Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -19,7 +22,7 @@ import type { Route } from "./+types/club-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   const url = new URL(request.url);
   // A link-only club opens to a person who is not in it only with its code.
   const code = url.searchParams.get("code") ?? undefined;
@@ -31,63 +34,46 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
     throw new Response("Not found", { status: 404 });
   }
-  return { page, code, viewerId: user.id };
+  return { page, code, viewerId: user.id, adult: !!profile.adultConfirmedAt, origin: url.origin };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return noindexPageMeta(`${loaderData?.page.club.name ?? "Book club"} | Foxing`);
 }
 
-const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"], string>> = {
-  requested: "You asked to join. The club's leader has not answered yet.",
-  waitlisted: "You asked to join. The club's leader has not answered yet.",
-  banned: "You cannot join this club.",
-};
-
-function PublicClub({ page, code }: { page: BookClubPublicPage; code?: string }) {
+function PublicClub({
+  page,
+  code,
+  adult,
+}: {
+  page: BookClubPublicPage;
+  code?: string;
+  adult: boolean;
+}) {
   const { club, seat } = page;
-  const join = useJoinRead();
-  const byCode = useJoinByCode();
   const [now] = club.reading;
-  const waiting = seat ? WAITING[seat.status] : undefined;
-
   return (
     <>
       <p className="cap-text">
         {now?.book ? `Reading ${now.book.title} by ${now.book.author}.` : "Between books."}
       </p>
-      {waiting ? (
-        <p className="cap-text" role="status">
-          {waiting}
-        </p>
-      ) : club.canJoin || seat?.status === "invited" ? (
-        <div className="cap-stack" data-gap="3" data-align="start">
-          <button
-            type="button"
-            className="cap-btn"
-            data-variant="primary"
-            disabled={join.pending || byCode.pending}
-            onClick={() => void (code ? byCode.run({ code }) : join.run({ readId: club.id }))}
-          >
-            {seat?.status === "invited"
-              ? "Accept the invitation"
-              : club.memberApproval
-                ? "Ask to join"
-                : "Join this club"}
-          </button>
-          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            Joining is free. You get a seat in what the club is reading.
-          </p>
-          <FormError error={join.error ?? byCode.error} />
-        </div>
-      ) : (
-        <p className="cap-text">This club is not taking new members.</p>
-      )}
+      <Join
+        id={club.id}
+        what="club"
+        price={club.price}
+        canJoin={club.canJoin}
+        memberApproval={club.memberApproval}
+        seat={seat}
+        code={code}
+        adult={adult}
+      />
     </>
   );
 }
 
-function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: string }) {
+type MemberProps = { page: BookClubMemberPage; viewerId: string; origin: string };
+
+function MemberClub({ page, viewerId, origin }: MemberProps) {
   const { club, seat } = page;
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
@@ -142,7 +128,24 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
           ) : null}
         </div>
         <aside className="cap-stack" data-gap="7">
-          <MeetingsSection readId={club.id} meetings={page.meetings} leads />
+          <MeetingsSection
+            readId={club.id}
+            meetings={page.meetings}
+            leads
+            viewerId={viewerId}
+            sets={leads}
+          />
+          {seat.role === "owner" ? null : (
+            <GiveSection readId={club.id} price={club.price} origin={origin} />
+          )}
+          {seat.seesMoney && seat.role !== "owner" ? (
+            <section className="cap-stack" data-gap="4">
+              <h2 className="cap-title" data-size="4">
+                Earnings
+              </h2>
+              <LeadEarnings readId={club.id} />
+            </section>
+          ) : null}
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
           {seat.role === "owner" ? null : (
             <Leave
@@ -184,9 +187,9 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
           </p>
         </div>
         {page.view === "member" ? (
-          <MemberClub page={page} viewerId={loaderData.viewerId} />
+          <MemberClub {...loaderData} page={page} />
         ) : (
-          <PublicClub page={page} code={loaderData.code} />
+          <PublicClub {...loaderData} page={page} />
         )}
       </Container>
     </PageShell>

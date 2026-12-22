@@ -1,6 +1,7 @@
 // A read's polls and meetings with the viewer's own answers.
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
+import { meetingMoney } from "../domain/club-money";
 import { firstPreferenceTallies } from "../domain/poll-result";
 import * as clubsRepo from "../repositories/clubs";
 import { ms } from "./wire";
@@ -50,6 +51,7 @@ export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId
         isCancelled: m.isCancelled,
         rsvps: counts,
         myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
+        money: await meetingMoney(db, m, viewerId, rsvps),
       };
     }),
   );

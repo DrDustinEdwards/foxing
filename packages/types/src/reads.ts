@@ -105,7 +105,8 @@ export interface ReadPrice {
   cents: number;
   currency: string;
   /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. */
-  kind: "once" | "monthly" | "group";
+  /** "yearly" is a club's dues only. "share" is on an order alone: one person's part of a meeting's cost. */
+  kind: "once" | "monthly" | "yearly" | "group";
 }
 
 export interface ReadPace {
@@ -334,7 +335,10 @@ export interface MySeat {
   mutedUntil: number | null;
   /** Until when an unpaid seat is held. */
   payBy: number | null;
+  /** The order the reader pays for this seat with; null for a free seat and for one given to them. */
   order: Order | null;
+  /** The leader has let this member see the earnings. */
+  seesMoney: boolean;
 }
 
 export interface JoinReadInput {
@@ -364,6 +368,8 @@ export interface ReadPerson {
     banReason: string | null;
     chaptersFinished: number;
     lastFinishedAt: number | null;
+    /** The leader has let this member see the earnings. */
+    seesMoney: boolean;
   };
 }
 

@@ -15,7 +15,9 @@ import { Link } from "capsomer/react/link";
 import { Poll } from "capsomer/react/poll";
 import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
+import { useNow } from "capsomer/react/hooks";
 import { useState } from "react";
+import { MeetingMoney } from "~/components/clubs/club-money";
 import { FormError } from "~/components/ui";
 import { pollChart } from "~/lib/reading-charts";
 
@@ -299,12 +301,18 @@ export function MeetingsSection({
   readId,
   meetings,
   leads,
+  viewerId,
+  sets,
 }: {
   readId: string;
   meetings: ReadMeeting[];
   /** May add a meeting: a read's leaders, and in a book club every member. */
   leads: boolean;
+  /** The viewer, where the page shows a meeting's price or shared cost; `sets` when they lead and may set it. */
+  viewerId?: string;
+  sets?: boolean;
 }) {
+  const now = useNow(60_000);
   const createMeeting = useCreateMeeting();
   const rsvp = useRsvp();
   const [open, setOpen] = useState(false);
@@ -396,6 +404,14 @@ export function MeetingsSection({
                   Canceled
                 </p>
               )}
+              {viewerId ? (
+                <MeetingMoney
+                  meeting={m}
+                  leads={!!sets}
+                  viewerId={viewerId}
+                  mayPay={!m.isCancelled && m.meetingDate > now}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

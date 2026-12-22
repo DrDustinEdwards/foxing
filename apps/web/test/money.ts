@@ -273,6 +273,9 @@ export async function seedChapters(
 export const post = (f: Fake, path: string, user: string, body: unknown = {}) =>
   callApi(f.api, path, { method: "POST", user, body });
 
+export const call = (f: Fake, method: string, path: string, user: string, body?: unknown) =>
+  callApi(f.api, path, { method, user, body });
+
 export async function json<T = Record<string, never>>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }

@@ -22,6 +22,7 @@ import {
 } from "@foxing/core";
 import { errors } from "../error";
 import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { readBilling } from "./reads";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -199,7 +200,12 @@ readTalkRoutes.post("/reads/:id/meetings", rateLimit("write"), async (c) => {
 readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const db = c.get("db");
-  const called = await clubPollsMeetingsDomain.cancelMeeting(db, actor, c.req.param("id"));
+  const called = await clubPollsMeetingsDomain.cancelMeeting(
+    db,
+    actor,
+    c.req.param("id"),
+    readBilling(c),
+  );
   const [meeting] = await views.readMeetings(db, [called], actor.userId);
   return c.json({ meeting });
 });
@@ -207,6 +213,12 @@ readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
 readTalkRoutes.post("/meetings/:id/rsvp", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const { status } = await parseJson(c, rsvpInput);
-  await clubPollsMeetingsDomain.rsvpMeeting(c.get("db"), actor, c.req.param("id"), status);
+  await clubPollsMeetingsDomain.rsvpMeeting(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    status,
+    readBilling(c),
+  );
   return c.json({ ok: true });
 });

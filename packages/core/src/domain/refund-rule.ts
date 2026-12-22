@@ -1,6 +1,6 @@
-import { SELF_PACED_REFUND_MS } from "../billing";
+import { SELF_PACED_REFUND_MS, recurs } from "../billing";
 import type { Db } from "../db";
-import { clubsRepo, ordersRepo } from "../repositories";
+import { boughtRepo, clubsRepo, ordersRepo } from "../repositories";
 import type { Order, OrderPayment, ReadClock } from "../repositories/orders";
 
 // The refund rule (plan, design check finding 9)
@@ -12,24 +12,42 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * in full until its second chapter opens, and after that only its unopened share when the leader cancels it or removes the reader; a
  * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
  * if no chapter has opened in it. A class's seats were paid for together and are given back together, only when its read is canceled.
+ * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
+ * closes the club. A ticket or a share of a meeting's cost: in full until the meeting begins. A gift nobody has claimed: in full; a
+ * claimed one is its reader's seat. A donation: only when the leader gives it back.
  */
 export function refundableCents(a: {
   by: RefundAsk;
-  order: Pick<Order, "kind" | "priceKind" | "status">;
+  order: Pick<Order, "kind" | "priceKind" | "status"> &
+    Partial<Pick<Order, "forUserId" | "periodEnd">>;
   /** The order's newest payment. */
   payment: Pick<OrderPayment, "amountCents" | "refundedCents" | "paidAt"> | null;
   selfPaced: boolean;
   clock: ReadClock;
   finished: number;
   now: number;
+  /** The order is for a club's dues, not a read: a club has no chapters to count. */
+  dues?: boolean;
+  /** When the meeting a ticket is for begins. */
+  meetingAt?: number | null;
 }): number {
-  if (a.order.kind !== "seat" || !a.payment) return 0;
+  if (a.order.kind === "plus" || !a.payment) return 0;
   if (a.order.status !== "paid" && a.order.status !== "past_due") return 0;
   if (a.order.priceKind === "group" && a.by !== "canceled") return 0;
   const left = a.payment.amountCents - a.payment.refundedCents;
   const paidAt = a.payment.paidAt.getTime();
   if (a.by === "leader") return left;
-  if (a.order.priceKind === "monthly") return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
+  if (a.order.kind === "give") return 0;
+  if (a.order.kind === "ticket") return a.meetingAt && a.now < a.meetingAt ? left : 0;
+  if (a.order.kind === "gift" && !a.order.forUserId) return left;
+  if (a.dues) {
+    if (a.now - paidAt <= SELF_PACED_REFUND_MS) return left;
+    const end = a.order.periodEnd?.getTime();
+    if (a.by === "buyer" || !end || end <= paidAt) return 0;
+    const unused = Math.max(0, end - a.now) / (end - paidAt);
+    return Math.max(0, Math.ceil(a.payment.amountCents * unused) - a.payment.refundedCents);
+  }
+  if (recurs(a.order.priceKind)) return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
   if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
   if (a.clock.opened < 2) return left;
   if (a.by === "buyer") return 0;
@@ -53,10 +71,12 @@ export async function refundable(
   if (!order.clubId || !payment) return 0;
   const club = known?.club ?? (await clubsRepo.getClubById(db, order.clubId));
   if (!club) return 0;
+  const reader = boughtRepo.seatOf(order);
   const finished =
-    club.selfPaced && order.userId && club.currentBookId && order.priceKind !== "group"
-      ? await ordersRepo.chaptersFinished(db, order.userId, club.currentBookId)
+    club.selfPaced && reader && club.currentBookId && order.priceKind !== "group"
+      ? await ordersRepo.chaptersFinished(db, reader, club.currentBookId)
       : 0;
+  const meeting = order.meetingId ? await clubsRepo.getMeetingById(db, order.meetingId) : null;
   return refundableCents({
     by,
     order,
@@ -65,5 +85,7 @@ export async function refundable(
     clock: known?.clock ?? (await ordersRepo.readClock(db, order.clubId, now)),
     finished,
     now: now.getTime(),
+    dues: !club.currentBookId && !club.clubId,
+    meetingAt: meeting && !meeting.isCancelled ? meeting.meetingDate.getTime() : null,
   });
 }
