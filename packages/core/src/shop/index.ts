@@ -1,5 +1,6 @@
 // The merch shop: Printful prints and ships, Stripe takes the money. Foxing stores no order of its own: Stripe has the payment
 // and Printful the parcel, joined by an external_id made from the checkout session.
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { stripeCaller } from "../billing/stripe-call";
 
 /** A Printful product named "Adventure: Sectional chart tee" is on the Adventure shelf as "Sectional chart tee". */
@@ -192,14 +193,6 @@ export function isShopEvent(event: { type: string; object: Record<string, unknow
   );
 }
 
-/** Printful takes at most 32 characters (https://developers.printful.com/docs/). */
-async function externalId(sessionId: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionId));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 32);
-}
-
 /**
  * Orders the paid goods from Printful. Safe to run again for the same session: an order already there is only confirmed if it
  * is still a draft. A failure throws, so Stripe sends the event again.
@@ -207,7 +200,8 @@ async function externalId(sessionId: string): Promise<string> {
 export async function fulfill(token: string, object: Record<string, unknown>): Promise<void> {
   const session = object as ShopSession;
   if (typeof session.id !== "string" || session.payment_status !== "paid") return;
-  const external = await externalId(session.id);
+  // Printful takes at most 32 characters (https://developers.printful.com/docs/).
+  const external = (await sha256Hex(session.id)).slice(0, 32);
   const already = await orNull(printful<{ status: string }>(token, "GET", `orders/@${external}`));
   if (already) {
     if (already.status === "draft") await printful(token, "POST", `orders/@${external}/confirm`);
