@@ -2,19 +2,18 @@ import type { ReactNode } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Link } from "capsomer/react/link";
 
+/** One of the reader's own notes with its book (a MyNotesPage note). */
 type BookFields = {
   id: string;
   sourceTitle: string | null;
-  bookTitle: string | null;
-  bookSlug: string | null;
-  bookAuthor: string | null;
+  book: { slug: string; title: string; author: string } | null;
 };
 
 export function bookKey(e: BookFields): string {
-  return e.bookSlug ?? e.bookTitle ?? e.sourceTitle ?? "unknown";
+  return e.book?.slug ?? e.sourceTitle ?? "unknown";
 }
 function bookLabelOf(e: BookFields): string {
-  return e.bookTitle ?? e.sourceTitle ?? "Unknown book";
+  return e.book?.title ?? e.sourceTitle ?? "Unknown book";
 }
 
 export function bookOptions(entries: BookFields[]): Array<{ key: string; label: string }> {
@@ -114,8 +113,8 @@ export function BookGroups<T extends BookFields>({
       groups.push({
         key: k,
         label: bookLabelOf(e),
-        author: e.bookAuthor,
-        slug: e.bookSlug,
+        author: e.book?.author ?? null,
+        slug: e.book?.slug ?? null,
         items: [],
       });
     }

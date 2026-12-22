@@ -1,8 +1,7 @@
 import {
-  useCreateAnnotation,
   useDeleteAnnotation,
   useLikeAnnotation,
-  usePassageComment,
+  useSaveNote,
   useSaveProgress,
   useUpdateAnnotation,
 } from "@foxing/client";
@@ -11,34 +10,33 @@ import type { HighlightColor } from "@foxing/core";
 import { useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { ReaderEngine } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
-import { pageKeyAction, type ReaderOther } from "./reader-types";
+import { pageKeyAction, type ReaderNote } from "./reader-types";
 
 export function useReaderWrites({
   bookId,
-  currentLocatorRef,
+  readId,
   requireSignIn,
   setAttribution,
 }: {
   bookId: string;
-  currentLocatorRef: RefObject<Locator | null>;
+  /** The read whose seat the reader holds for this book, to share a note with; null when there is none. */
+  readId: string | null;
   requireSignIn: () => boolean;
-  setAttribution: Dispatch<SetStateAction<ReaderOther | null>>;
+  setAttribution: Dispatch<SetStateAction<ReaderNote | null>>;
 }) {
   // Writes never swallow a failure: saving drives a role="status" indicator, writeError a role="alert" banner.
   const writes = [
-    useCreateAnnotation(),
+    useSaveNote(),
     useUpdateAnnotation(),
     useDeleteAnnotation(),
     useLikeAnnotation(),
-    usePassageComment(),
     useSaveProgress(),
   ] as const;
-  const [createAnn, updateAnn, deleteAnn, likeAnn, comment, saveProgress] = writes;
-  const createRun = createAnn.run;
+  const [saveNote, updateAnn, deleteAnn, likeAnn, saveProgress] = writes;
+  const saveRun = saveNote.run;
   const updateFire = updateAnn.fire;
   const deleteFire = deleteAnn.fire;
   const likeFire = likeAnn.fire;
-  const commentRun = comment.run;
   const saving = writes.some((w) => w.pending);
   const writeError = writes.find((w) => w.error)?.error ?? null;
   const dismissWriteError = () => {
@@ -51,21 +49,21 @@ export function useReaderWrites({
       locator: Locator;
       color?: HighlightColor;
       body?: string;
-      selectedText?: string;
-      // 'club' is the explicit share-to-club exposure; omitted lets the server resolve the default visibility.
-      visibility?: "club";
+      quote?: string;
+      /** Share it with the read; left out, the note takes the reader's usual audience. */
+      share?: boolean;
     }) => {
-      const chapterTitle = currentLocatorRef.current?.title;
+      const { share, ...note } = payload;
       // False when the save failed (the error shows in the banner), so the caller keeps what the reader typed.
-      const saved = await createRun({
-        ...payload,
+      const saved = await saveRun({
+        ...note,
         id: newId(),
         bookId,
-        chapter: typeof chapterTitle === "string" ? chapterTitle : undefined,
+        ...(share && readId ? { visibility: "read" as const, readId } : {}),
       });
       return !!saved;
     },
-    [bookId, createRun, currentLocatorRef],
+    [bookId, readId, saveRun],
   );
 
   const patchAnnotation = useCallback(
@@ -81,7 +79,7 @@ export function useReaderWrites({
   );
 
   const toggleLike = useCallback(
-    (other: ReaderOther) => {
+    (other: ReaderNote) => {
       if (!requireSignIn()) return;
       const on = !other.likedByMe;
       setAttribution((cur) =>
@@ -94,31 +92,14 @@ export function useReaderWrites({
     [requireSignIn, likeFire, bookId, setAttribution],
   );
 
-  // clubId is implicit when the viewer shares one club with the author; otherwise the popover offers a picker.
+  // A reply goes to the read the note was shared with; the server takes the read and chapter from that note.
   const postReply = useCallback(
-    async (other: ReaderOther, clubId: string, body: string) => {
+    async (other: ReaderNote, body: string) => {
       if (!requireSignIn()) return false;
-      setAttribution((cur) =>
-        cur && cur.id === other.id ? { ...cur, replyCount: cur.replyCount + 1 } : cur,
-      );
-      const ok = await commentRun({
-        id: newId(),
-        clubId,
-        bookId,
-        body,
-        parentId: other.id,
-        locator: other.locator ?? undefined,
-        chapter: other.chapter,
-        you: { id: "me", username: null, displayName: "You", avatarUrl: null },
-      });
-      if (!ok) {
-        setAttribution((cur) =>
-          cur && cur.id === other.id ? { ...cur, replyCount: cur.replyCount - 1 } : cur,
-        );
-      }
+      const ok = await saveRun({ id: newId(), type: "comment", bookId, body, parentId: other.id });
       return !!ok;
     },
-    [requireSignIn, commentRun, bookId, setAttribution],
+    [requireSignIn, saveRun, bookId],
   );
 
   return {
