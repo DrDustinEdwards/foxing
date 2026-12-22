@@ -2,9 +2,11 @@ import { env } from "cloudflare:test";
 import {
   addUpload,
   createDb,
+  eraseAccountData,
   isUploadSlug,
   removeUpload,
   schema,
+  uploadFilesOf,
   UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
@@ -65,7 +67,7 @@ describe("uploaded books", () => {
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).toBeNull();
   });
 
-  it("removes every upload of a reader whose account an admin deletes, and nobody else's", async () => {
+  it("removes every upload of a reader whose account is deleted, by an admin or by the reader, and nobody else's", async () => {
     await user("up-leaving");
     await user("up-staying");
     const gone = await addUpload(db(), env.MEDIA, { userId: "up-leaving" }, await epub());
@@ -83,8 +85,18 @@ describe("uploaded books", () => {
 
     expect(await env.MEDIA.list({ prefix: `reader/${gone.slug}/` })).toMatchObject({ objects: [] });
     expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();
+    // The reader's own deletion: the erase drops the rows, and the files go once it has gone through.
+    await user("up-self");
+    const own = await addUpload(db(), env.MEDIA, { userId: "up-self" }, await epub());
+    const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
+    await eraseAccountData(db(), "up-self");
+    expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
+    await removeFiles();
+    expect(await env.MEDIA.list({ prefix: `reader/${own.slug}/` })).toMatchObject({ objects: [] });
+
     const left = await db().select({ id: schema.books.id }).from(schema.books);
     expect(left.map((b) => b.id)).not.toContain(gone.bookId);
+    expect(left.map((b) => b.id)).not.toContain(own.bookId);
     expect(left.map((b) => b.id)).toContain(kept.bookId);
   });
 

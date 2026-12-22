@@ -20,7 +20,7 @@ export * as libraryDomain from "./library";
 export { changeBookStatus } from "./library";
 
 export * from "./errors";
-export { addUpload, removeUpload, removeUploads, isUploadSlug, UPLOAD_MAX_BYTES } from "./uploads";
+export { addUpload, removeUpload, uploadFilesOf, isUploadSlug, UPLOAD_MAX_BYTES } from "./uploads";
 export * as clubsDomain from "./clubs";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 export type { LiveMessage } from "./clubs";

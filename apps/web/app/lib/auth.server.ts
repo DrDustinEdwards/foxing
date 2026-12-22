@@ -7,7 +7,7 @@ import {
   type ClubSuccessors,
   createDb,
   eraseAccountData,
-  removeUploads,
+  uploadFilesOf,
   schema,
 } from "@foxing/core";
 import {
@@ -102,8 +102,9 @@ async function buildAuth(env: Env) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user: { id: string }) => {
-          await removeUploads(db, env.MEDIA, user.id);
+          const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, leaving.getStore() ?? {});
+          await removeFiles();
         },
       },
     },
