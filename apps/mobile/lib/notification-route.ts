@@ -12,14 +12,14 @@ export function notificationRoute(n: {
     case "post_reply":
     case "announcement": {
       const threadId = str("threadId");
-      return threadId ? `/clubs/thread/${threadId}` : null;
+      return threadId ? `/reads/thread/${threadId}` : null;
     }
     case "club_approval":
     case "club_request":
     case "poll":
     case "meeting_reminder": {
       const clubId = str("clubId");
-      return clubId ? `/clubs/${clubId}` : "/(tabs)/clubs";
+      return clubId ? `/reads/${clubId}` : "/(tabs)/reads";
     }
     case "new_follower":
       return "/follows";
@@ -32,7 +32,9 @@ export function notificationRoute(n: {
     default: {
       // The read's own kinds (a chapter opening, a leader's note, a seat): the read is the club.
       const readId = str("readId");
-      return readId ? `/clubs/${readId}` : null;
+      const chapterId = str("chapterId");
+      if (readId && chapterId) return `/reads/${readId}/chapters/${chapterId}`;
+      return readId ? `/reads/${readId}` : null;
     }
   }
 }

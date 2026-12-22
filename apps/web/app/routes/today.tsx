@@ -1,4 +1,5 @@
 import { useToday, useUpdateMe } from "@foxing/client";
+import { fromLeader } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
@@ -134,12 +135,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
   const { read, chapter, continueWith } = t;
   const chapterPath = (chapterId: string) => `${readPath(read)}/chapters/${chapterId}`;
   const done = chapter !== null && chapter.finishedAt !== null;
-  const fromLeader = [
-    t.hasIntro ? "an intro" : null,
-    t.leaderNoteCount > 0
-      ? `${t.leaderNoteCount} ${t.leaderNoteCount === 1 ? "note" : "notes"}`
-      : null,
-  ].filter(Boolean);
+  const leader = fromLeader(t);
   return (
     <section className="cap-card fx-home-card-2" aria-labelledby={`read-${read.id}`}>
       <div className="fx-home-box">
@@ -162,9 +158,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
           <h2 className="fx-home-title-2" id={`read-${read.id}`}>
             {chapter ? chapter.title : read.book.title}
           </h2>
-          {fromLeader.length > 0 ? (
-            <p className="fx-home-text-2">From the leader: {fromLeader.join(" and ")}.</p>
-          ) : null}
+          {leader ? <p className="fx-home-text-2">{leader}</p> : null}
           {continueWith ? (
             <p className="fx-home-text-2">
               {t.behind} earlier {t.behind === 1 ? "chapter" : "chapters"} to read.{" "}

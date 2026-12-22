@@ -1,23 +1,16 @@
 // What a read with a price has earned, and each seat paid for. The leader's alone.
 import { useReadEarnings, useRefundOrder } from "@foxing/client";
+import { ORDER_WORDS } from "@foxing/client/lead";
 import type { ReadEarnings } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
-import { money, must } from "~/lib/read-form";
+import { must } from "~/lib/read-form";
+import { money } from "@foxing/client/read-words";
 import { FormError, ShowMore } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];
-const STATUS: Record<Sale["status"], string> = {
-  pending: "not paid yet",
-  paid: "paid",
-  past_due: "payment failed",
-  cancelled: "canceled", // codespell:ignore
-  refunded: "refunded",
-  disputed: "disputed",
-  expired: "expired",
-};
 const nameOf = (o: Sale) => o.buyer?.displayName ?? o.buyer?.username ?? "A reader";
 
 export function LeadEarnings({ readId }: { readId: string }) {
@@ -85,7 +78,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
                 <span className="cap-text">{nameOf(o)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                   {money(o.price.cents * o.seatCount, o.price.currency)}
-                  {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {STATUS[o.status]}
+                  {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {ORDER_WORDS[o.status]}
                   {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
                   {" · "}
                   <Time at={o.createdAt} format="exact" />

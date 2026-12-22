@@ -10,7 +10,7 @@ import {
   momentText,
   newReadFrom,
   readInputFrom,
-} from "@foxing/client";
+} from "@foxing/client/read-form";
 import { formFields } from "../app/lib/read-form";
 
 function form(fields: Record<string, string>) {

@@ -1,4 +1,5 @@
 import { usePublishRead, useReadPage } from "@foxing/client";
+import { type LeaderPage, leadFacts } from "@foxing/client/lead";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "capsomer/react/tabs";
@@ -9,7 +10,7 @@ import { LeadPeople } from "~/components/reads/lead-people";
 import { LeadSchedule } from "~/components/reads/lead-schedule";
 import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import { type LeaderPage, loadLeaderPage } from "~/lib/reads.server";
+import { loadLeaderPage } from "~/lib/reads.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-lead";
 
@@ -111,10 +112,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
   }
   const page = live as LeaderPage;
   const { read, leading } = page;
-  const isLeader = page.seat.role === "owner";
-  // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
-  const earns = isLeader && !!read.publishedAt;
-  const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
+  const { isLeader, earns, undated } = leadFacts(page);
   const path = `/reads/${read.slug ?? read.id}`;
 
   return (

@@ -1,12 +1,12 @@
 // Which of the book's chapters are in the read, when each opens, and the intro a reader sees when it does. A chapter that has opened
 // stays as it is; the server holds that rule and this screen only shows it.
-import { useBookChapters, useSetSchedule, useUpdateReadChapter } from "@foxing/client";
+import { useUpdateReadChapter } from "@foxing/client";
+import { type LeaderPage, useScheduleDraft } from "@foxing/client/lead";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
-import type { LeaderPage } from "~/lib/reads.server";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
 
@@ -79,78 +79,21 @@ export function LeadSchedule(props: Props) {
   return <Chapters key={bookId} {...props} bookId={bookId} />;
 }
 
-/** What the leader changed and has not saved, for one chapter: in or out of the read, and the date field's text. */
-type Edit = { on?: boolean; at?: string };
-
 function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }) {
-  const { read, chapters, leading } = page;
+  const { read } = page;
   const hydrated = useHydrated();
-  const now = useNow(60_000);
-  const book = useBookChapters(bookId);
-  const schedule = useSetSchedule();
   const repace = useConfirmAction<true>();
-  const [edits, setEdits] = useState(new Map<string, Edit>());
-  const [openIntros, setOpenIntros] = useState(new Set<string>());
-  const [savedIntros, setSavedIntros] = useState(intros);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  // After a save the edits stay on screen until the read's own list arrives, then give way to it.
-  const [savedOver, setSavedOver] = useState<typeof chapters | null>(null);
-  if (savedOver && savedOver !== chapters) {
-    setSavedOver(null);
-    setEdits(new Map());
-  }
-
-  const inRead = new Map(chapters.map((c) => [c.chapterId, c]));
-  const facts = new Map(leading.chapters.map((c) => [c.chapterId, c]));
-  const over = !!(read.finishedAt ?? read.cancelledAt); // codespell:ignore
-  // Until the book's list arrives there are only the read's own chapters to show.
-  const rows = (
-    book.data?.chapters ?? chapters.map((c) => ({ id: c.chapterId, title: c.title, isBody: true }))
-  ).map((c) => {
-    const was = inRead.get(c.id);
-    const edit = edits.get(c.id);
-    // The server's rule: once published, a chapter whose date has passed has opened, ready or not.
-    const opened =
-      !!was && !!read.publishedAt && (read.selfPaced || (was.opensAt ?? Infinity) <= now);
-    return {
-      id: c.id,
-      title: c.title,
-      was,
-      opened,
-      // A read with no chapters yet starts with the book's body chapters ticked.
-      on: edit?.on ?? (chapters.length === 0 ? c.isBody : !!was),
-      at: edit?.at ?? toField(was?.opensAt ?? null),
-    };
+  const draft = useScheduleDraft({
+    page,
+    bookId,
+    now: useNow(60_000),
+    intros,
+    toText: toField,
+    fromText: (text) => (text ? new Date(text).getTime() : null),
+    dateProblem: "One of the dates is not a date. Check them and save again.",
   });
-  const picked = rows.filter((r) => r.on);
-  const undated = read.selfPaced ? 0 : picked.filter((r) => !r.at).length;
-  const busy = schedule.pending || !hydrated || !book.data;
-
-  const change = (id: string, edit: Edit) => {
-    setSaved(false);
-    setEdits(new Map(edits).set(id, { ...edits.get(id), ...edit }));
-  };
-
-  async function save(byPace: boolean) {
-    setProblem(null);
-    setSaved(false);
-    const dated = picked.map((r) => ({
-      chapterId: r.id,
-      opensAt: r.at ? new Date(r.at).getTime() : null,
-    }));
-    if (!byPace && dated.some((c) => Number.isNaN(c.opensAt))) {
-      setProblem("One of the dates is not a date. Check them and save again.");
-      return false;
-    }
-    const input = byPace ? { chapterIds: picked.map((r) => r.id) } : { chapters: dated };
-    if (!(await schedule.run({ readId: read.id, ...input }))) return false;
-    setSavedOver(chapters);
-    setSaved(true);
-    const kept = new Set(picked.map((r) => r.id));
-    setSavedIntros(Object.fromEntries(Object.entries(savedIntros).filter(([id]) => kept.has(id))));
-    return true;
-  }
+  const { book, rows, over, undated, saved, savedIntros, save, change } = draft;
+  const busy = draft.busy || !hydrated;
 
   return (
     <div className="cap-stack" data-gap="5">
@@ -170,9 +113,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
         </p>
       ) : null}
       <ol className="cap-stack" data-gap="3">
-        {rows.map(({ id, title, was, opened, on, at }) => {
-          const fact = facts.get(id);
-          const introOpen = openIntros.has(id);
+        {rows.map(({ id, title, was, opened, on, at, fact, introOpen }) => {
           return (
             <li key={id} className="cap-stack fx-lead-chapter" data-gap="2">
               <div className="cap-spread" data-gap="4" data-align="center">
@@ -215,11 +156,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                     data-variant="link"
                     aria-expanded={introOpen}
                     aria-label={`${savedIntros[id] ? "Edit" : "Write"} the intro to ${title}`}
-                    onClick={() => {
-                      const next = new Set(openIntros);
-                      if (!next.delete(id)) next.add(id);
-                      setOpenIntros(next);
-                    }}
+                    onClick={() => draft.toggleIntro(id)}
                   >
                     {savedIntros[id] ? "Edit intro" : "Write intro"}
                   </button>
@@ -241,7 +178,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                   chapterId={id}
                   title={title}
                   saved={savedIntros[id] ?? ""}
-                  onSaved={(intro) => setSavedIntros({ ...savedIntros, [id]: intro })}
+                  onSaved={(intro) => draft.introSaved(id, intro)}
                 />
               ) : null}
             </li>
@@ -263,7 +200,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
             disabled={busy}
             onClick={() => void save(false)}
           >
-            {schedule.pending ? "Saving..." : "Save the schedule"}
+            {draft.saving ? "Saving..." : "Save the schedule"}
           </button>
           {read.selfPaced ? null : (
             <button
@@ -292,7 +229,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
             : "The leader has not given the read its first day yet, so dates are set by hand."}
         </p>
       )}
-      <FormError error={problem ?? schedule.error} />
+      <FormError error={draft.problem} />
       <ConfirmDialog
         open={repace.subject !== null}
         title="Set every date again from the pace?"

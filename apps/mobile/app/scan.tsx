@@ -1,4 +1,4 @@
-import { useClubsIndex, useSetBookStatus } from "@foxing/client";
+import { useReadsIndex, useSetBookStatus } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -41,8 +41,8 @@ export default function ScanScreen() {
   const [loading, setLoading] = useState(false);
   const setStatus = useSetBookStatus();
   const busy = setStatus.pending;
-  const readingClubs = (useClubsIndex().data?.mine ?? []).filter(
-    (c) => book && c.currentBook?.id === book.id,
+  const readingClubs = (useReadsIndex().data?.mine ?? []).filter(
+    (c) => book && c.book?.id === book.id && c.seat.status === "active",
   );
   const detected = useRef(false);
 
@@ -281,14 +281,14 @@ export default function ScanScreen() {
 
               {/* CLUBS: where the reader's clubs are reading it now. */}
               {readingClubs.length > 0 ? (
-                <Section label="Your clubs reading it">
+                <Section label="Your reads of it">
                   <View className="flex-row" style={{ gap: 8, flexWrap: "wrap" }}>
                     {readingClubs.map((c) => (
                       <PillBtn
                         variant="outline"
                         key={c.id}
-                        label={c.name}
-                        onPress={() => router.push(`/clubs/${c.id}` as never)}
+                        label={c.title}
+                        onPress={() => router.push(`/reads/${c.id}` as never)}
                       />
                     ))}
                   </View>
