@@ -13,6 +13,7 @@
     "routes/find-next-book",
     "routes/goals",
     "routes/highlights",
+    "routes/import",
     "routes/join-code",
     "routes/library",
     "routes/list-edit",
