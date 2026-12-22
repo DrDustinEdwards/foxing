@@ -7,6 +7,8 @@
 //     from client_ts on every synced write).
 //   - session: append-only; only create applies, updates/deletes are no-ops.
 //   - delete: idempotent; deleting a missing row is success.
+//   - reader_chapter: no conflict to resolve. The earliest reached and finished times win, so it always applies; it is never deleted.
+//     A synced position (user_book with progress) also records the chapter it is in, as PUT /books/:id/progress does.
 //   - clientTs is clamped to now + 5 minutes, so a wrong clock cannot win every later conflict.
 //   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
@@ -15,9 +17,15 @@ import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp, type SyncResource } from "../validators/sync";
+import type { readerChapterPayload } from "../validators/chapters";
+import type { z } from "zod";
 import { domainErrors } from "./errors";
+import { getBookById } from "../repositories/catalog";
 import { getUserBook } from "../repositories/library";
+import { recordPlace, syncReaderChapter } from "./reader-chapters";
 import { announceStatus, recordReadingSession } from "./library";
+
+type ReaderChapterPayload = z.infer<typeof readerChapterPayload>;
 
 export type SyncDecision =
   | { action: "insert" }
@@ -84,6 +92,16 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
         op.payload = parsed.data as Record<string, unknown>;
       }
 
+      if (op.resource === "reader_chapter") {
+        if (op.verb === "delete") {
+          results.push({ id: op.id, status: "skipped", action: "noop", reason: "append_only" });
+          continue;
+        }
+        await syncReaderChapter(db, userId, op.payload as ReaderChapterPayload, new Date());
+        results.push({ id: op.id, status: "applied", action: "update" });
+        continue;
+      }
+
       const adapter = syncAdapters[op.resource];
       const existing = await adapter.probe(db, userId, op);
       // A queued shelf change (user_book with a status) writes the same events as PUT /library once it applies.
@@ -114,6 +132,9 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
           continue;
       }
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, wasFinished);
+      const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
+      const book = place?.progress ? await getBookById(db, place.bookId as string) : null;
+      if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       logEvent("sync_apply_failed", { error: err, resource: op.resource }, { level: "error" });
@@ -130,7 +151,10 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
   return results;
 }
 
-const PULL_RESOURCES: SyncResource[] = [
+type PulledResource = keyof typeof syncAdapters;
+
+// reader_chapter is push only: a device reads its chapter records with the book's reader page.
+const PULL_RESOURCES: PulledResource[] = [
   "annotation",
   "user_book",
   "session",
@@ -175,9 +199,9 @@ export async function pullSync(db: Db, userId: string, since: number): Promise<S
   }
 
   const log = await changesAfter(db, userId, since, PULL_PAGE);
-  const keys = new Map<SyncResource, Set<string>>();
+  const keys = new Map<PulledResource, Set<string>>();
   for (const entry of log) {
-    const resource = entry.resource as SyncResource;
+    const resource = entry.resource as PulledResource;
     if (!(resource in syncAdapters)) continue;
     const set = keys.get(resource) ?? new Set<string>();
     set.add(entry.rowId);

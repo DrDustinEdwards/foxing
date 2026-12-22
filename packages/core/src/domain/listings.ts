@@ -16,7 +16,8 @@ const LISTING_LIMIT = 200;
 
 const isListing = eq(books.sourceType, "community");
 
-const hasChapters = sql`EXISTS (SELECT 1 FROM ${bookChapters} WHERE ${bookChapters.bookId} = ${books.id})`;
+// Written out: inside a one-table query Drizzle drops the table from a column's name, which would tie the inner query to itself.
+const hasChapters = sql`EXISTS (SELECT 1 FROM book_chapters c WHERE c.book_id = books.id)`;
 
 const bookRef = {
   id: books.id,
@@ -98,7 +99,7 @@ export async function searchListings(db: Db, query: string): Promise<ListingItem
     .select({
       ...bookRef,
       addedBy: books.addedBy,
-      chapterCount: sql<number>`(SELECT count(*) FROM ${bookChapters} WHERE ${bookChapters.bookId} = ${books.id})`,
+      chapterCount: sql<number>`(SELECT count(*) FROM book_chapters c WHERE c.book_id = books.id)`,
     })
     .from(books)
     .where(

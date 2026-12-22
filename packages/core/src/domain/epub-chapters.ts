@@ -51,6 +51,13 @@ const GUTENBERG_LICENSE = /project gutenberg\S* license$/i;
 const isMatter = (title: string) =>
   MATTER.has(normalizeText(title)) || GUTENBERG_LICENSE.test(title.trim());
 
+// Elements that sit inside a line of text; the end of any other one is a break between words.
+const INLINE = new Set(
+  "a abbr b bdi bdo big cite code del dfn em font i ins kbd mark q rp rt ruby s samp small span strong sub sup tt u var wbr".split(
+    " ",
+  ),
+);
+
 interface Measured {
   text: string;
   length: number;
@@ -90,8 +97,8 @@ function measure(source: string, wanted: ReadonlySet<string>): Measured {
       onclosetag(name) {
         const tag = local(name);
         if (isHidden(tag)) hidden--;
-        // A line break in a heading separates its words.
-        if (tag === "br" && headingTag && !text.endsWith(" ")) text += " ";
+        // The end of a paragraph, a heading or a line separates the words on either side of it.
+        if (!hidden && !INLINE.has(tag) && text && !text.endsWith(" ")) text += " ";
         if (tag === headingTag) {
           heading = text.slice(headingStart).trim() || null;
           headingTag = null;

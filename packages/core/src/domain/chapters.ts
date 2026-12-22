@@ -140,7 +140,8 @@ export async function fillCatalogChapters(
   const missing = and(
     eq(books.sourceType, "catalog"),
     sql`${books.epubUrl} IS NOT NULL`,
-    sql`NOT EXISTS (SELECT 1 FROM ${bookChapters} WHERE ${bookChapters.bookId} = ${books.id})`,
+    // Written out: inside a one-table query Drizzle drops the table from a column's name, which would tie the inner query to itself.
+    sql`NOT EXISTS (SELECT 1 FROM book_chapters c WHERE c.book_id = books.id)`,
   );
   const batch = await db
     .select({ id: books.id, slug: books.slug })
@@ -207,7 +208,7 @@ const chapterInUse = () =>
 
 async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
   if (chapterIds.length === 0) return false;
-  const row = await db.get<{ used: number }>(sql`
+  const [row] = await db.all<{ used: number }>(sql`
     SELECT (
       EXISTS (SELECT 1 FROM ${annotations} WHERE ${inList(annotations.chapterId, chapterIds)})
       OR EXISTS (SELECT 1 FROM ${clubThreads} WHERE ${inList(clubThreads.chapterId, chapterIds)})
@@ -317,38 +318,51 @@ export async function mergeChapter(
     updatedAt: new Date(),
   };
 
+  // Inner queries are written out with their own names: inside a one-table statement Drizzle drops the table from a column's name.
   const src = sql`${chapterId}`;
   const dst = sql`${intoChapterId}`;
+  const twin = (column: string) =>
+    sql.raw(`(SELECT gone.${column} FROM reader_chapters gone
+      WHERE gone.read_through_id = reader_chapters.read_through_id AND gone.chapter_id = `);
+  const earliest = (column: string) =>
+    sql`min(coalesce(${sql.raw(column)}, ${twin(column)}${src})), coalesce(${twin(column)}${src}), ${sql.raw(column)}))`;
+  const bothInRead = (table: string) =>
+    sql`chapter_id = ${src} AND club_id IN (SELECT t.club_id FROM ${sql.raw(table)} t WHERE t.chapter_id = ${dst})`;
   await db.batch([
     db
       .update(annotations)
       .set({ chapterId: intoChapterId })
       .where(eq(annotations.chapterId, chapterId)),
-    // A reader with a record of both keeps the earliest of each time; a reveal carries over.
-    db.run(sql`
-      INSERT INTO reader_chapters (read_through_id, chapter_id, user_id, book_id, reached_at, finished_at, revealed_at, source)
-      SELECT read_through_id, ${dst}, user_id, book_id, reached_at, finished_at, revealed_at, source
-      FROM reader_chapters WHERE chapter_id = ${src}
-      ON CONFLICT (read_through_id, chapter_id) DO UPDATE SET
-        reached_at = min(coalesce(reached_at, excluded.reached_at), coalesce(excluded.reached_at, reached_at)),
-        finished_at = min(coalesce(finished_at, excluded.finished_at), coalesce(excluded.finished_at, finished_at)),
-        revealed_at = coalesce(revealed_at, excluded.revealed_at)`),
-    // Reads that hold both chapters: the posts move to the neighbour's thread and this chapter's thread and place go.
-    db.run(sql`
-      UPDATE ${clubPosts} SET thread_id = (
-        SELECT keep.id FROM ${clubThreads} gone JOIN ${clubThreads} keep
-          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst}
-        WHERE gone.id = ${clubPosts.threadId})
-      WHERE thread_id IN (
-        SELECT gone.id FROM ${clubThreads} gone JOIN ${clubThreads} keep
-          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst}
-        WHERE gone.chapter_id = ${src})`),
-    db.run(sql`
-      DELETE FROM ${clubThreads} WHERE chapter_id = ${src} AND club_id IN (
-        SELECT club_id FROM ${clubThreads} WHERE chapter_id = ${dst})`),
-    db.run(sql`
-      DELETE FROM ${readChapters} WHERE chapter_id = ${src} AND club_id IN (
-        SELECT club_id FROM ${readChapters} WHERE chapter_id = ${dst})`),
+    // A reader with a record of both chapters keeps the earliest of each time, and a reveal; a record of this one alone moves over.
+    db
+      .update(readerChapters)
+      .set({
+        reachedAt: earliest("reached_at"),
+        finishedAt: earliest("finished_at"),
+        revealedAt: earliest("revealed_at"),
+      })
+      .where(
+        sql`chapter_id = ${dst} AND read_through_id IN (SELECT gone.read_through_id FROM reader_chapters gone WHERE gone.chapter_id = ${src})`,
+      ),
+    db
+      .update(readerChapters)
+      .set({ chapterId: intoChapterId })
+      .where(
+        sql`chapter_id = ${src} AND read_through_id NOT IN (SELECT kept.read_through_id FROM reader_chapters kept WHERE kept.chapter_id = ${dst})`,
+      ),
+    // Reads that hold both chapters: the posts move to the neighbour's thread, and this chapter's thread and place go.
+    db
+      .update(clubPosts)
+      .set({
+        threadId: sql`(SELECT keep.id FROM club_threads gone JOIN club_threads keep
+          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst} WHERE gone.id = club_posts.thread_id)`,
+      })
+      .where(
+        sql`thread_id IN (SELECT gone.id FROM club_threads gone JOIN club_threads keep
+          ON keep.club_id = gone.club_id AND keep.chapter_id = ${dst} WHERE gone.chapter_id = ${src})`,
+      ),
+    db.delete(clubThreads).where(bothInRead("club_threads")),
+    db.delete(readChapters).where(bothInRead("read_chapters")),
     // Reads that hold only this chapter: its place and thread become the neighbour's.
     db
       .update(clubThreads)
@@ -358,10 +372,12 @@ export async function mergeChapter(
       .update(readChapters)
       .set({ chapterId: intoChapterId })
       .where(eq(readChapters.chapterId, chapterId)),
-    db.run(sql`
-      UPDATE ${readChapters} SET thread_id = (
-        SELECT t.id FROM ${clubThreads} t WHERE t.club_id = ${readChapters.clubId} AND t.chapter_id = ${dst})
-      WHERE chapter_id = ${dst} AND thread_id IS NULL`),
+    db
+      .update(readChapters)
+      .set({
+        threadId: sql`(SELECT t.id FROM club_threads t WHERE t.club_id = read_chapters.club_id AND t.chapter_id = ${dst})`,
+      })
+      .where(sql`chapter_id = ${dst} AND thread_id IS NULL`),
     db.delete(bookChapters).where(eq(bookChapters.id, chapterId)),
     db.update(bookChapters).set(merged).where(eq(bookChapters.id, intoChapterId)),
   ]);
