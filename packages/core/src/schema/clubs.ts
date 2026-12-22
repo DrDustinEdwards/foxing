@@ -26,6 +26,8 @@ export const clubs = sqliteTable(
     coverUrl: text("cover_url"),
     creatorId: cascadeFk("creator_id", () => user.id),
     currentBookId: text("current_book_id").references(() => books.id, { onDelete: "set null" }),
+    // A read that belongs to a book club points at the club's own row: a published row with no book. Null for a read on its own.
+    clubId: text("club_id").references((): AnySQLiteColumn => clubs.id, { onDelete: "set null" }),
     visibility: text("visibility").notNull().default("public"), // public | private
     memberApproval: bool("member_approval").notNull().default(false),
     maxMembers: integer("max_members"),
@@ -49,7 +51,11 @@ export const clubs = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("clubs_creator_idx").on(t.creatorId), index("clubs_join_code_idx").on(t.joinCode)],
+  (t) => [
+    index("clubs_creator_idx").on(t.creatorId),
+    index("clubs_join_code_idx").on(t.joinCode),
+    index("clubs_club_idx").on(t.clubId),
+  ],
 );
 
 export const clubMembers = sqliteTable(

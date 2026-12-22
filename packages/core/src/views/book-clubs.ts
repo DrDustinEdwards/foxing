@@ -1,0 +1,119 @@
+// Book clubs in their /api/v1 wire shape. Without a place in it a club shows its name, about, leader, member count and what it is
+// reading, and nothing else: no talk, polls or people. A link-only club is "not found" without its code.
+import type * as W from "@foxing/types";
+import type { Db } from "../db";
+import { clubReads, clubsOf, isBookClub, listedClubs } from "../domain/book-clubs";
+import { canModerate, isActiveMember } from "../domain/membership";
+import { readThreads } from "../domain/read-talk";
+import * as clubsRepo from "../repositories/clubs";
+import { getProfileSummaries } from "../repositories/profiles";
+import * as readsRepo from "../repositories/reads";
+import { readMeetings, readPolls } from "./clubs";
+import { readCards } from "./reads";
+import { mySeat, readPeople } from "./seats";
+
+type Row = clubsRepo.Club;
+
+async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
+  const [members, leaders, reads] = await Promise.all([
+    clubsRepo.countActiveMembersFor(
+      db,
+      rows.map((r) => r.id),
+    ),
+    getProfileSummaries(
+      db,
+      rows.map((r) => r.creatorId),
+    ),
+    Promise.all(rows.map((r) => clubReads(db, r.id).then((all) => readCards(db, all.reading)))),
+  ]);
+  return rows.map((r, i) => {
+    const memberCount = members.get(r.id) ?? 0;
+    return {
+      id: r.id,
+      slug: r.slug,
+      name: r.name,
+      about: r.description,
+      coverUrl: r.coverUrl,
+      visibility: r.visibility as W.BookClubCard["visibility"],
+      memberApproval: r.memberApproval,
+      leader: leaders.get(r.creatorId) ?? null,
+      memberCount,
+      canJoin: r.maxMembers == null || memberCount < r.maxMembers,
+      reading: reads[i],
+    };
+  });
+}
+
+/** GET /clubs: public clubs, newest first. */
+export async function listedBookClubs(db: Db): Promise<W.BookClubCard[]> {
+  return cards(db, await listedClubs(db));
+}
+
+/** GET /clubs/mine: the clubs a person is in or waiting on. */
+export async function myBookClubs(db: Db, userId: string): Promise<W.MyBookClubCard[]> {
+  const rows = await clubsOf(db, userId);
+  const found = await cards(
+    db,
+    rows.map((r) => r.read),
+  );
+  return found.map((card, i) => ({
+    ...card,
+    seat: { role: rows[i].seat.role as W.SeatRole, status: rows[i].seat.status as W.SeatStatus },
+  }));
+}
+
+export async function bookClubsIndex(db: Db, userId: string): Promise<W.BookClubsIndex> {
+  const [mine, listed] = await Promise.all([myBookClubs(db, userId), listedBookClubs(db)]);
+  const mineIds = new Set(mine.map((c) => c.id));
+  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)) };
+}
+
+/** One club's card, for the routes that answer with the club they changed. */
+export async function bookClubCard(db: Db, club: Row): Promise<W.BookClubCard> {
+  return (await cards(db, [club]))[0];
+}
+
+/** GET /clubs/:idOrSlug. Null is "not found": no such club, a row that is a read, or a link-only club without its code. */
+export async function bookClubPage(
+  db: Db,
+  idOrSlug: string,
+  viewerId: string | null,
+  code?: string,
+): Promise<W.BookClubPage | null> {
+  const club =
+    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  if (!club || !isBookClub(club)) return null;
+  const seat = viewerId ? await clubsRepo.getMembership(db, club.id, viewerId) : null;
+  const card = await bookClubCard(db, club);
+
+  if (!seat || !viewerId || !isActiveMember(seat.status)) {
+    const known = !!seat && seat.status !== "banned" && seat.status !== "left";
+    if (club.visibility === "private" && !known && code !== club.joinCode) return null;
+    return { view: "public", club: card, seat: seat ? await mySeat(db, seat) : null };
+  }
+
+  const leads = canModerate(seat.role as W.SeatRole);
+  const [reads, people, threads, polls, meetings, statuses] = await Promise.all([
+    clubReads(db, club.id),
+    readPeople(db, seat, {}),
+    readThreads(db, viewerId, club.id).then((page) => page.threads),
+    clubsRepo.listPolls(db, club.id).then((rows) => readPolls(db, rows, viewerId)),
+    clubsRepo.listMeetings(db, club.id).then((rows) => readMeetings(db, rows, viewerId)),
+    leads ? readsRepo.countByStatus(db, club.id) : null,
+  ]);
+  return {
+    view: "member",
+    club: card,
+    seat: await mySeat(db, seat),
+    readBefore: await readCards(db, reads.before),
+    people,
+    threads,
+    polls,
+    meetings,
+    leading: statuses && {
+      joinCode: club.joinCode,
+      waiting: (statuses.get("requested") ?? 0) + (statuses.get("waitlisted") ?? 0),
+      drafts: await readCards(db, reads.drafts),
+    },
+  };
+}

@@ -58,13 +58,14 @@ export function useChapterNotes(readId: string, chapterId: string, firstCursor: 
   });
 }
 
-/** A read's general threads. A chapter's own thread is on its chapter page. */
-export function useReadThreads(readId: string) {
+/** A read's general threads, or with `q` those that mention it. A chapter's own thread is on its chapter page. */
+export function useReadThreads(readId: string, q?: string, enabled = true) {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: talk.threads(readId),
+    queryKey: [...talk.threads(readId), q ?? ""],
+    enabled,
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadThreadsPage>(`/reads/${readId}/threads${qs({ cursor: pageParam })}`),
+      api.get<W.ReadThreadsPage>(`/reads/${readId}/threads${qs({ cursor: pageParam, q })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });

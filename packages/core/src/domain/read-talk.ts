@@ -1,7 +1,12 @@
 // A read's talk, by the gate: one thread for each chapter, open to a reader once they finish that chapter (or ask to see it), and the
 // general threads any seat may read. Notes are read-notes.ts; who holds a seat is the gate's to say (read-gate.ts), never this file's.
 import type * as W from "@foxing/types";
-import { decodeCursor, encodeCursor, olderThan } from "@dustinedwards/site-runtime/d1";
+import {
+  decodeCursor,
+  encodeCursor,
+  likeContains,
+  olderThan,
+} from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
@@ -104,12 +109,24 @@ async function readRef(db: Db, readId: string): Promise<W.ReadRef> {
   return read;
 }
 
-/** A read's general threads, pinned first, then newest. A chapter's thread is on its chapter page, never here. */
+/** Threads with the words in their title or in a post that still stands. The table is named outright: this runs inside a one-table query. */
+const mentions = (q: string) =>
+  or(
+    likeContains(clubThreads.title, q),
+    sql`exists (select 1 from club_posts p where p.thread_id = club_threads.id and p.is_removed = 0
+      and ${likeContains(sql.raw("p.content"), q)})`,
+  );
+
+/**
+ * A read's general threads, pinned first, then newest; with `q`, only those that mention it. A chapter's thread is on its chapter
+ * page, never here.
+ */
 export async function readThreads(
   db: Db,
   viewerId: string,
   readId: string,
   cursor?: string,
+  q?: string,
 ): Promise<W.ReadThreadsPage> {
   const gate = await readGate(db, viewerId, readId);
   if (!gate?.talk) throw domainErrors.notFound("Read not found.");
@@ -122,6 +139,7 @@ export async function readThreads(
         eq(clubThreads.clubId, readId),
         isNull(clubThreads.chapterId),
         eq(clubThreads.isRemoved, false),
+        q ? mentions(q) : undefined,
         // Pinned threads all come with the first page; the pages after it are the rest, newest first.
         after
           ? and(

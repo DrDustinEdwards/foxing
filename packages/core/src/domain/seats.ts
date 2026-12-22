@@ -9,6 +9,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import type { JoinReadInput } from "../validators/reads";
+import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
 import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
@@ -40,6 +41,7 @@ const isClass = (read: Read) => read.priceKind === "group";
 /**
  * Joins a read, or accepts an invitation to it. A free seat is active at once, or waits for the leader or for room. A priced seat
  * is held unpaid for half an hour and goes on to checkout. A link-only read is joined by its code or an invitation, never by its id.
+ * A book club's read is its members' alone, and to them it is an invitation. Joining a club seats the person in what it is reading.
  */
 export async function joinRead(
   db: Db,
@@ -51,7 +53,8 @@ export async function joinRead(
   const now = opts.now ?? new Date();
   const read = await requireClub(db, readId);
   const existing = await clubsRepo.getMembership(db, readId, actor.userId);
-  const invited = existing?.status === "invited";
+  const inClub = await isClubMember(db, read, actor.userId);
+  const invited = existing?.status === "invited" || inClub;
   if (existing?.status === "banned") {
     throw domainErrors.forbidden("You were removed from this read.");
   }
@@ -59,6 +62,7 @@ export async function joinRead(
   if (!read.publishedAt || (read.visibility === "private" && !opts.viaCode && !invited)) {
     throw domainErrors.notFound("Read not found.");
   }
+  if (read.clubId && !inClub) throw domainErrors.forbidden("Join its book club to read with it.");
   // A read its leader marked for adults takes the same confirm as paying does, invited or not.
   if (read.adultsOnly && !(await getProfileById(db, actor.userId))?.adultConfirmedAt) {
     throw domainErrors.adultRequired();
@@ -102,6 +106,7 @@ export async function joinRead(
       clubName: read.name,
       isPrivate: read.visibility === "private",
     });
+    await memberJoined(db, read, actor.userId, now);
   } else if (status === "requested") {
     await emit(db, "club.join.requested", actor, {
       clubId: readId,
@@ -137,13 +142,16 @@ export async function updateSeat(
   return (await clubsRepo.setMemberStatus(db, readId, actor.userId, status, choices)) as Seat;
 }
 
-/** Leaves, or declines an invitation. Never the leader, and never out of a ban: a removed reader who "left" could join again. */
+/**
+ * Leaves, or declines an invitation. Never the leader, and never out of a ban: a removed reader who "left" could join again. Leaving
+ * a book club leaves what it is reading. Returns every read left, for the route to close their live sockets.
+ */
 export async function leaveRead(
   db: Db,
   actor: EventActor,
   readId: string,
   billing: SeatBilling,
-): Promise<void> {
+): Promise<string[]> {
   const read = await requireClub(db, readId);
   const seat = await clubsRepo.getMembership(db, readId, actor.userId);
   if (!seat) throw domainErrors.notFound("Read not found.");
@@ -151,6 +159,7 @@ export async function leaveRead(
     throw domainErrors.conflict("The leader cannot leave. Hand the read over, or end it.");
   }
   if (seat.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
+  await requireFreeToGo(db, read, actor.userId);
   // Stripe first: a leave that Stripe could not stop charging for has not happened, and is asked again.
   if (membership.isActiveMember(seat.status)) await billing.stopSeatBilling(readId, actor.userId);
   await clubsRepo.setMemberStatus(db, readId, actor.userId, "left", {
@@ -159,6 +168,7 @@ export async function leaveRead(
     shareEmail: false,
     shareEmailAt: null,
   });
+  return [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
 }
 
 async function waiting(db: Db, actor: EventActor, readId: string, targetUserId: string) {
@@ -191,6 +201,7 @@ export async function approveSeat(
     payBy:
       status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
   });
+  if (status === "active") await memberJoined(db, read, targetUserId, now);
   await emit(
     db,
     "club.member.approved",
@@ -222,7 +233,10 @@ async function actOn(db: Db, actor: EventActor, readId: string, targetUserId: st
   return target;
 }
 
-/** Removes a person ("Removed" on screen). A paying reader gets the unopened share back. */
+/**
+ * Removes a person ("Removed" on screen). A paying reader gets the unopened share back. Removed from a book club, they are removed
+ * from what it is reading: `gone` is every read they lost, for the route to close their live sockets.
+ */
 export async function banSeat(
   db: Db,
   actor: EventActor,
@@ -230,8 +244,10 @@ export async function banSeat(
   targetUserId: string,
   reason: string | undefined,
   billing: SeatBilling,
-): Promise<Seat> {
+): Promise<{ seat: Seat; gone: string[] }> {
   const target = await actOn(db, actor, readId, targetUserId);
+  const read = await requireClub(db, readId);
+  await requireFreeToGo(db, read, targetUserId);
   // The money goes back first: a removal whose refund Stripe could not make has not happened, and is asked again.
   if (membership.isActiveMember(target.status)) await billing.refundSeat(readId, targetUserId);
   const seat = await clubsRepo.setMemberStatus(db, readId, targetUserId, "banned", {
@@ -243,7 +259,8 @@ export async function banSeat(
     shareEmail: false,
     shareEmailAt: null,
   });
-  return seat as Seat;
+  const gone = [readId, ...(await memberLeft(db, read, targetUserId, "banned", billing))];
+  return { seat: seat as Seat, gone };
 }
 
 /** Lifts a ban: back to `left`, never straight to a seat, so a paid seat is paid for again. */

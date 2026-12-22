@@ -1,14 +1,22 @@
 // A read's polls and meetings, by the gate (a seat reads them and votes or answers; the people leading make, close and call off).
+// A book club is its members' own: any of them starts a poll or a meeting, and ends the one they started.
 // Each write commits to D1, emits, and returns what to tell the read's open screens.
 import type { ReadLiveMessage } from "@foxing/types";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
+import { isBookClub } from "./book-clubs";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { assertAllowed } from "./word-filter";
 import { computePollResult, firstPreferenceTallies } from "./poll-result";
+
+/** Ending a poll or a meeting: the leaders, and in a book club the member who started it. */
+async function mayEnd(db: Db, userId: string, readId: string, startedBy: string) {
+  const own = startedBy === userId && isBookClub(await requireClub(db, readId));
+  await seatIn(db, userId, readId, own ? "post" : "leads");
+}
 
 type Tally = Extract<ReadLiveMessage, { t: "tally" }>;
 
@@ -28,8 +36,9 @@ export async function createPoll(
   readId: string,
   input: clubsRepo.NewClubPoll,
 ): Promise<clubsRepo.ClubPoll> {
-  await seatIn(db, actor.userId, readId, "leads");
   const read = await requireClub(db, readId);
+  // In a book club any member starts one; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
   assertAllowed(input.title, input.description, ...input.options.map((o) => o.label));
   const poll = await clubsRepo.createPoll(db, readId, actor.userId, input);
   await emit(db, "club.poll.created", actor, {
@@ -78,7 +87,7 @@ export async function closePoll(
 ): Promise<{ readId: string; result: ReturnType<typeof computePollResult>; live: Tally }> {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (!poll) throw domainErrors.notFound("Poll not found.");
-  await seatIn(db, actor.userId, poll.clubId, "leads");
+  await mayEnd(db, actor.userId, poll.clubId, poll.createdBy);
   if (poll.isClosed) throw domainErrors.conflict("This poll is already closed.");
 
   const votes = await clubsRepo.listVotes(db, pollId);
@@ -108,8 +117,9 @@ export async function createMeeting(
   readId: string,
   input: Parameters<typeof clubsRepo.createMeeting>[3],
 ): Promise<clubsRepo.ClubMeeting> {
-  await seatIn(db, actor.userId, readId, "leads");
   const read = await requireClub(db, readId);
+  // In a book club any member starts one; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
   assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
   const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
   await emit(db, "club.meeting.created", actor, {
@@ -129,7 +139,7 @@ export async function cancelMeeting(
 ): Promise<clubsRepo.ClubMeeting> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
-  await seatIn(db, actor.userId, meeting.clubId, "leads");
+  await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
   return (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
 }
 
