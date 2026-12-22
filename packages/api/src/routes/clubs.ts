@@ -4,8 +4,6 @@ import { Hono } from "hono";
 import {
   clubPollsMeetingsDomain,
   clubsDomain,
-  clubsRepo,
-  isActiveMember,
   createClubInput,
   createScheduleInput,
   updateClubInput,
@@ -77,17 +75,4 @@ clubRoutes.delete("/clubs/:id/schedule/:scheduleId", rateLimit("write"), async (
     c.req.param("scheduleId"),
   );
   return c.json({ ok: true });
-});
-
-// Membership is checked BEFORE the upgrade, so a non-member never gets a socket into
-// the ClubRoom. The hub forwards the upgrade to the club's own Durable Object; every
-// broadcast is scoped to that one club's sockets by construction (one DO per club).
-clubRoutes.get("/clubs/:id/live", async (c) => {
-  const session = requireSession(c);
-  const clubId = c.req.param("id");
-  const membership = await clubsRepo.getMembership(c.get("db"), clubId, session.id);
-  if (!membership || !isActiveMember(membership.status)) {
-    throw errors.forbidden("Join this club to connect to its live room.");
-  }
-  return c.get("hub").connect(clubId, session.id, c.req.raw);
 });
