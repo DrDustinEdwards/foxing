@@ -376,7 +376,7 @@ describe("a post", () => {
         new Request("https://test.local/posts/photos", {
           method: "POST",
           headers: { "x-test-user": user, "content-length": String(body.length) },
-          body,
+          body: new Blob([body as BlobPart]),
         }),
         { ...env, RATE_LIMITER: undefined } as never,
       );
