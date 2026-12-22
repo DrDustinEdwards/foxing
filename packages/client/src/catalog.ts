@@ -106,3 +106,8 @@ export function useAward(slug: string) {
     queryFn: () => api.get<W.AwardDetail>(`/awards/${encodeURIComponent(slug)}`),
   });
 }
+
+export function useJournal() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.journal, queryFn: () => api.get<W.JournalCard[]>("/journal") });
+}
