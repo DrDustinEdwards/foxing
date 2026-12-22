@@ -169,7 +169,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
 
   return (
     <>
-      <Welcome id={club.id} />
+      <Welcome id={club.id} joinedAt={seat.joinedAt} />
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">
           <section className="cap-stack" data-gap="4">

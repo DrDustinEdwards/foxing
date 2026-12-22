@@ -64,12 +64,19 @@ export function useJoinAsksForm(idOrSlug: string, code?: string) {
 
 const seenKey = (id: string) => `foxing:welcome:${id}`;
 
-/** The leader's welcome, at the top of the page for a new member until they close it. Kept closed on this device. */
-export function Welcome({ id }: { id: string }) {
+const NEW_MEMBER_MS = 14 * 86_400_000;
+
+/**
+ * The leader's welcome, at the top of the page for a new member until they close it. Closing is kept on the device, so it is offered
+ * only in a member's first two weeks: a phone bought a year on does not welcome them again.
+ */
+export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null }) {
   const welcome = useJoinAsks(id).data?.welcome;
   const hydrated = useHydrated();
   const [closed, setClosed] = useState(false);
-  if (!welcome || !hydrated || closed || localStorage.getItem(seenKey(id))) return null;
+  const [now] = useState(() => Date.now());
+  const isNew = joinedAt !== null && now - joinedAt < NEW_MEMBER_MS;
+  if (!welcome || !isNew || !hydrated || closed || localStorage.getItem(seenKey(id))) return null;
   return (
     <aside className="cap-card cap-stack" data-gap="3" aria-label="Welcome">
       <h2 className="cap-title" data-size="4">

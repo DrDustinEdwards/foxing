@@ -161,7 +161,16 @@ describe("leaving, closing and coming back", () => {
 
   it("closes out of sight, comes back as it was within 30 days, and is cleared after", async () => {
     const closed = () => api<{ clubs: W.ClosedClub[] }>("/clubs/closed", { user: "lead" });
+    const mine = async (user: string) =>
+      (await api<{ reads: W.MyReadCard[] }>("/reads/mine", { user })).body.reads;
+    await post(`/reads/${id}/join`, "ann", { agreeRules: true, answers: ["Novels.", "A friend."] });
+    const read = (
+      await post<{ read: W.ReadInfo }>(`/clubs/${id}/reads`, "lead", { bookId: "book" })
+    ).body.read.id;
     expect((await api(`/clubs/${id}`, { method: "DELETE", user: "ann" })).status).toBe(403);
+    // A club still reading is not closed: the read is finished first.
+    expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(409);
+    expect((await post(`/reads/${read}/finish`, "lead")).status).toBe(200);
     expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(200);
     expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
     expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);
@@ -169,9 +178,8 @@ describe("leaving, closing and coming back", () => {
       [],
     );
     expect((await api<{ clubs: unknown[] }>("/clubs")).body.clubs).toEqual([]);
-    expect((await api<{ reads: unknown[] }>("/reads/mine", { user: "lead" })).body.reads).toEqual(
-      [],
-    );
+    // What the club read stays with the people who read it, on its own while the club is closed.
+    expect(await mine("ann")).toMatchObject([{ id: read, club: null }]);
     expect((await closed()).body.clubs).toMatchObject([{ id, name: "Thursday readers" }]);
     expect((await closed()).body.clubs[0].restoreBy).toBeGreaterThan(Date.now() + 29 * 86_400_000);
 
@@ -179,7 +187,12 @@ describe("leaving, closing and coming back", () => {
     expect((await post(`/clubs/${id}/restore`, "ann")).status).toBe(404);
     expect((await post(`/clubs/${id}/restore`, "lead")).status).toBe(200);
     const page = (await api<W.BookClubPage>(`/clubs/${id}`, { user: "ann" })).body;
-    expect(page).toMatchObject({ view: "member", club: { memberCount: 2 } });
+    expect(page).toMatchObject({
+      view: "member",
+      club: { memberCount: 2 },
+      readBefore: [{ id: read }],
+    });
+    expect(await mine("ann")).toMatchObject([{ id: read, club: { id } }]);
     expect((await closed()).body.clubs).toEqual([]);
 
     // Closed 31 days ago: past bringing back, and the nightly job clears it.
@@ -190,7 +203,9 @@ describe("leaving, closing and coming back", () => {
       .where(eq(schema.clubs.id, id));
     expect((await post(`/clubs/${id}/restore`, "lead")).status).toBe(404);
     expect(await bookClubsDomain.clearClosedClubs(db())).toBe(1);
-    expect(await db().select().from(schema.clubs)).toEqual([]);
+    // Its read is left, on its own, with its seats.
+    expect(await db().select().from(schema.clubs)).toMatchObject([{ id: read, clubId: null }]);
+    expect(await mine("ann")).toMatchObject([{ id: read, club: null }]);
   });
 
   it("puts a person on the waiting list when every place is taken", async () => {

@@ -237,7 +237,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
 
   return (
     <>
-      <Welcome id={read.id} />
+      <Welcome id={read.id} joinedAt={seat.joinedAt} />
       <p className="cap-text" data-size="small" data-face="ui">
         {read.book ? (
           <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>
