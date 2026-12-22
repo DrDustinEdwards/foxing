@@ -38,6 +38,8 @@ export type Bindings = {
   // ADMIN_EMAIL unset: nobody.
   ADMIN_EMAIL?: string;
   CO_OWNER_EMAILS?: string;
+  // The Authorization header RevenueCat sends with a phone store's purchase events. Unset: those events are refused.
+  REVENUECAT_WEBHOOK_SECRET?: string;
   // Affiliate ids appended to buy links (core config/affiliate.ts); vars, both optional.
   AMAZON_ASSOC_TAG?: string;
   BOOKSHOP_AFFILIATE_ID?: string;

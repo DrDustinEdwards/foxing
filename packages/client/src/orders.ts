@@ -1,0 +1,96 @@
+// Paying and being paid: a seat's checkout, the reader's orders, and a leader's payouts. Stripe decides what is paid, so nothing here
+// is patched in place; a write refetches what it changed.
+import type * as W from "@foxing/types";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { qs } from "./http";
+import { keys } from "./keys";
+import { useApi } from "./provider";
+import { useWrite } from "./query";
+
+export function useConfirmAdult() {
+  const api = useApi();
+  return useWrite<void, { adultConfirmedAt: number }>({
+    write: () => api.post("/me/adult"),
+    invalidates: () => [keys.me],
+  });
+}
+
+/** The caller sends the buyer to `url`, Stripe's page. */
+export function useSeatCheckout(readId: string) {
+  const api = useApi();
+  return useWrite<W.SeatCheckoutInput, W.CheckoutResult>({
+    write: (input) => api.post(`/reads/${readId}/checkout`, { ...input }),
+    invalidates: () => [keys.orders, keys.clubs],
+  });
+}
+
+export function useOrders() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.orders,
+    queryFn: () => api.get<{ orders: W.Order[] }>("/orders").then((r) => r.orders),
+  });
+}
+
+/** Polled after Stripe sends the buyer back, until Stripe's event has said whether the order is paid. */
+export function useOrder(orderId: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.order(orderId ?? ""),
+    enabled: orderId !== null,
+    queryFn: () => api.get<{ order: W.Order }>(`/orders/${orderId}`).then((r) => r.order),
+    refetchInterval: (query) => (query.state.data?.status === "pending" ? 2000 : false),
+  });
+}
+
+function useOrderWrite(action: "cancel" | "refund") {
+  const api = useApi();
+  return useWrite<string, { order: W.Order }>({
+    write: (orderId) => api.post(`/orders/${orderId}/${action}`),
+    invalidates: () => [keys.orders, keys.clubs, keys.earnings],
+  });
+}
+
+export const useCancelOrder = () => useOrderWrite("cancel");
+export const useRefundOrder = () => useOrderWrite("refund");
+
+export function useLeaderAccount() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.leader,
+    queryFn: () => api.get<{ account: W.LeaderAccount }>("/me/leader").then((r) => r.account),
+  });
+}
+
+function useLeaderLink(to: "onboarding" | "dashboard") {
+  const api = useApi();
+  return useWrite<void, { url: string }>({
+    write: () => api.post(`/me/leader/${to}`),
+    invalidates: () => [keys.leader],
+  });
+}
+
+export const useLeaderOnboarding = () => useLeaderLink("onboarding");
+export const useLeaderDashboard = () => useLeaderLink("dashboard");
+
+export function useLeaderPayouts() {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...keys.leader, "payouts"],
+    queryFn: ({ pageParam }) =>
+      api.get<W.LeaderPayouts>(`/me/leader/payouts${qs({ cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+export function useReadEarnings(readId: string) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...keys.earnings, readId],
+    queryFn: ({ pageParam }) =>
+      api.get<W.ReadEarnings>(`/reads/${readId}/earnings${qs({ cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}

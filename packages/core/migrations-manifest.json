@@ -44,6 +44,7 @@
     "0039_blocks_reports.sql": "77112c5209dcb27cab5b718f2842cbe28a32d8139d6350ea67502578addc7fc5",
     "0040_rebuild_tables.sql": "c2b0012d909eb79f073eb10012b01ea4fbf7da15b1fe689cb1fde3100a89ba92",
     "0041_chapter_spans.sql": "b4c34d4b608fb1a3863c6d442602b697483a6ef072e1819f0f08469ea9f507d4",
+    "0042_payment_transfers.sql": "516d841fa613d842130cec4f2216d3742af2f3c27aeb5ba75254a5c94d6621c5",
     "0043_push_tickets.sql": "0dc5853a11a742ed458e32b96a03ce3ca439a16efddae09cd3da5913478ab8b3",
     "0045_ai_consent.sql": "b0f43e65ce284b6eb379095caecb41b6d586765627969957e061fdc749a69d76"
   }
