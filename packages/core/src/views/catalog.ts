@@ -231,7 +231,8 @@ export async function readerPage(
   idOrSlug: string,
 ): Promise<W.ReaderPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  if (!book || !catalogRepo.isReadable(book) || !book.epubUrl) return null;
+  const own = book?.sourceType === "upload" && !!userId && book.addedBy === userId;
+  if (!book || !(own || catalogRepo.isReadable(book)) || !book.epubUrl) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([
         libraryRepo.getUserBook(db, userId, book.id),

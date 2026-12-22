@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
-import { explodeEpub } from "./lib.ts";
+import { explodeEpub } from "../../packages/core/src/domain/epub-explode.ts";
 import { isNotFound, KEY_PREFIX, numArg, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
 
 const BOOK_CONCURRENCY = 6;

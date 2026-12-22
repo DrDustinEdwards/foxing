@@ -3,11 +3,13 @@ import {
   goalPeriodLabel,
   useCreateShelf,
   useDeleteGoal,
+  useDeleteUpload,
   useDeleteShelf,
   useGoals,
   useLibrary,
   useShelves,
   useStreak,
+  useUploadBook,
 } from "@foxing/client";
 import type { GoalWithProgress, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { useState } from "react";
@@ -71,6 +73,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
         <h1 className="cap-title" data-size="1">
           Your library
         </h1>
+        <UploadBook />
 
         <div className="fx-library-grid">
           <div className="cap-stack" data-gap="6">
@@ -110,7 +113,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                       className="cap-card cap-stack fx-library-card-2"
                       data-gap="5"
                     >
-                      <Link to={`/books/${e.slug}`} className="relative block">
+                      <Link to={bookHref(e.slug)} className="relative block">
                         <CoverImage
                           src={e.coverUrl}
                           alt={`Cover of ${e.title}`}
@@ -140,7 +143,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         ) : null}
                       </Link>
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <Link to={`/books/${e.slug}`} className="fx-library-link-2">
+                        <Link to={bookHref(e.slug)} className="fx-library-link-2">
                           {e.title}
                         </Link>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -148,6 +151,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         </p>
                       </div>
                       <div className="fx-library-box">
+                        {isUploadSlug(e.slug) ? <RemoveUpload bookId={e.bookId} /> : null}
                         <BookStatusControl
                           book={{
                             id: e.bookId,
@@ -177,6 +181,51 @@ export default function Library({ loaderData }: Route.ComponentProps) {
         </div>
       </Container>
     </PageShell>
+  );
+}
+
+// An uploaded book opens straight in the reader: it has no public page.
+const isUploadSlug = (slug: string) => slug.startsWith("u-");
+const bookHref = (slug: string) => (isUploadSlug(slug) ? `/read/${slug}` : `/books/${slug}`);
+
+function UploadBook() {
+  const upload = useUploadBook();
+  return (
+    <div className="cap-stack" data-gap="2">
+      <label className="cap-btn" data-variant="secondary">
+        {upload.pending ? "Adding…" : "Add your own book"}
+        <input
+          type="file"
+          accept=".epub,application/epub+zip"
+          hidden
+          disabled={upload.pending}
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (file) upload.fire(file);
+          }}
+        />
+      </label>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        A DRM-free EPUB. It stays private to you.
+      </p>
+      <FormError error={upload.error} />
+    </div>
+  );
+}
+
+function RemoveUpload({ bookId }: { bookId: string }) {
+  const remove = useDeleteUpload();
+  return (
+    <button
+      type="button"
+      className="cap-btn"
+      data-variant="quiet"
+      disabled={remove.pending}
+      onClick={() => remove.fire({ bookId })}
+    >
+      Remove upload
+    </button>
   );
 }
 

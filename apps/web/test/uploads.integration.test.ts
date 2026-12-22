@@ -1,0 +1,68 @@
+import { env } from "cloudflare:test";
+import { addUpload, createDb, removeUpload, schema, views } from "@foxing/core";
+import { eq } from "drizzle-orm";
+import JSZip from "jszip";
+import { describe, expect, it } from "vitest";
+
+const db = () => createDb(env.DB);
+
+async function epub(encryption?: string): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  zip.file(
+    "META-INF/container.xml",
+    `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`,
+  );
+  zip.file(
+    "c.opf",
+    `<package><metadata><dc:title>My Own Book</dc:title><dc:creator>A. Writer</dc:creator><dc:language>en</dc:language><dc:identifier>x</dc:identifier></metadata>
+     <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+     <spine><itemref idref="c1"/></spine></package>`,
+  );
+  zip.file("c1.xhtml", `<html><body><p>Hello there.</p></body></html>`);
+  if (encryption) zip.file("META-INF/encryption.xml", encryption);
+  return zip.generateAsync({ type: "arraybuffer" });
+}
+
+async function user(id: string) {
+  await db()
+    .insert(schema.user)
+    .values({
+      id,
+      name: id,
+      email: `${id}@example.com`,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  await db().insert(schema.profiles).values({ id, username: id, subscriptionTier: "free" });
+}
+
+describe("uploaded books", () => {
+  it("stores a private, readable book for the uploader only", async () => {
+    await user("up-owner");
+    await user("up-other");
+    const { bookId, slug } = await addUpload(db(), env.MEDIA, { userId: "up-owner" }, await epub());
+
+    expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).not.toBeNull();
+    const [book] = await db().select().from(schema.books).where(eq(schema.books.id, bookId));
+    expect(book).toMatchObject({ title: "My Own Book", author: "A. Writer", sourceType: "upload" });
+
+    expect(await views.readerPage(db(), "up-owner", slug)).not.toBeNull();
+    expect(await views.readerPage(db(), "up-other", slug)).toBeNull();
+    expect(await views.readerPage(db(), null, slug)).toBeNull();
+
+    await removeUpload(db(), env.MEDIA, "up-owner", bookId);
+    expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).toBeNull();
+  });
+
+  it("refuses a DRM book and a file that is not an EPUB", async () => {
+    await user("up-drm");
+    const drm = await epub(
+      `<encryption><EncryptedData><EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></EncryptedData></encryption>`,
+    );
+    await expect(addUpload(db(), env.MEDIA, { userId: "up-drm" }, drm)).rejects.toThrow(/DRM/);
+    await expect(
+      addUpload(db(), env.MEDIA, { userId: "up-drm" }, new TextEncoder().encode("hi").buffer),
+    ).rejects.toThrow(/not a readable EPUB/);
+  });
+});

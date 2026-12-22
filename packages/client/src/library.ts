@@ -269,3 +269,24 @@ export function useMarkNotificationsRead() {
     invalidates: () => [keys.notifications],
   });
 }
+
+/** The reader's own DRM-free EPUB, sent as the raw file: it becomes a private book in the library. */
+export function useUploadBook() {
+  const api = useApi();
+  return useWrite<File, { bookId: string; slug: string; title: string }>({
+    write: (file) =>
+      api.post<{ bookId: string; slug: string; title: string }>(
+        "/uploads",
+        new Blob([file], { type: "application/epub+zip" }),
+      ),
+    invalidates: () => [keys.library],
+  });
+}
+
+export function useDeleteUpload() {
+  const api = useApi();
+  return useWrite<{ bookId: string }>({
+    write: ({ bookId }) => api.delete(`/uploads/${bookId}`),
+    invalidates: () => [keys.library],
+  });
+}

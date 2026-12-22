@@ -25,7 +25,8 @@ export interface ApiClientOptions {
   openSocket?: (url: string) => WebSocket;
 }
 
-type Body = Record<string, unknown> | unknown[] | undefined;
+// A Blob (an uploaded EPUB) is sent as it is, under its own type; anything else is JSON.
+type Body = Record<string, unknown> | unknown[] | Blob | undefined;
 
 export function createApiClient(opts: ApiClientOptions = {}) {
   const base = `${opts.baseUrl ?? ""}/api/v1`;
@@ -38,7 +39,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     signal?: AbortSignal,
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const raw = body instanceof Blob;
+    if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
     Object.assign(headers, await opts.headers?.());
 
     let res: Response;
@@ -46,7 +48,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       res = await doFetch(`${base}${path}`, {
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
         credentials: opts.credentials,
         signal,
       });
