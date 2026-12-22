@@ -1,7 +1,7 @@
 import { useDeleteAnnotation, useUpdateAnnotation } from "@foxing/client";
 import { useAllMyNotes } from "@/lib/reader-data";
 import type * as W from "@foxing/types";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -30,6 +30,11 @@ export default function SavedPassagesScreen() {
   const loading = highlights.isPending;
   const update = useUpdateAnnotation();
   const del = useDeleteAnnotation();
+  // A refused change (Public off a classic, say) is said, and the switch goes back.
+  const refused = update.error ?? del.error;
+  useEffect(() => {
+    if (refused) Alert.alert("Could not save", refused);
+  }, [refused]);
   const [editing, setEditing] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
 

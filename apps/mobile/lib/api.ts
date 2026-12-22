@@ -61,6 +61,7 @@ const KEPT_PRIVATE: Record<string, string> = {
   chapter_closed: "This chapter is not open in your read yet, so the note was kept for you alone.",
   not_allowed:
     "The note has words Foxing does not allow in shared notes, so it was kept for you alone.",
+  unknown_visibility: "Only notes on a classic can be public, so the note was kept for you alone.",
 };
 
 export async function syncNow(): Promise<void> {
