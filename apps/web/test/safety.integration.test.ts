@@ -44,15 +44,13 @@ describe("blocks and reports", () => {
     }
     for (const id of ["ana", "bob", "cy"]) await seedUser(id);
     await seedBook("b1");
-    await d
-      .insert(schema.clubs)
-      .values({
-        id: "c1",
-        name: "C",
-        creatorId: "ana",
-        currentBookId: "b1",
-        publishedAt: new Date(),
-      });
+    await d.insert(schema.clubs).values({
+      id: "c1",
+      name: "C",
+      creatorId: "ana",
+      currentBookId: "b1",
+      publishedAt: new Date(),
+    });
     for (const userId of ["ana", "bob", "cy"])
       await d.insert(schema.clubMembers).values({ clubId: "c1", userId });
     await d.insert(schema.clubThreads).values([
