@@ -19,4 +19,15 @@ test.describe("today (signed in)", () => {
     await page.getByRole("link", { name: /^start a read$/i }).click();
     await expect(page.getByRole("heading", { level: 1, name: /start a read/i })).toBeVisible();
   });
+
+  test("the menu reaches friends, and Me reaches the reading record", async ({ page }) => {
+    await page.goto("/today", { waitUntil: "networkidle" });
+    const menu = page.getByRole("banner");
+    await expect(menu.getByRole("link", { name: "Clubs", exact: true })).toBeVisible();
+    await menu.getByRole("link", { name: "Friends", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Friends" })).toBeVisible();
+    await page.goto("/me", { waitUntil: "networkidle" });
+    await page.getByRole("main").getByRole("link", { name: "Diary", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Your diary" })).toBeVisible();
+  });
 });

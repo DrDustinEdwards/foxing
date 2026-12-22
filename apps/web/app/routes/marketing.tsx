@@ -34,9 +34,9 @@ export const headers = listingPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return [
     ...buildMeta({
-      title: "Foxing: read books together",
+      title: "Foxing: find, read and keep track of books",
       description:
-        "Foxing is where books get read together: start a group around one book, read it free in your browser, and talk about it as you go.",
+        "Foxing is a reading home: find your next book, read the classics free in your browser, keep the record of what you read, and read with friends or a club.",
       pathname: location.pathname,
     }),
     jsonLd(websiteLd()),
@@ -54,8 +54,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <Container className="py-6">
           <Hero
             align="center"
-            title="Read a book together."
-            lead={`Start a group around one book, invite people with a link, and talk about it as you read. ${formatCount(total)} classics, free to read.`}
+            title="Find your next read."
+            lead={`${formatCount(total)} classics, free to read. Keep track of what you finish, and read with friends or a club.`}
             actions={
               <>
                 <div className="fx-hero-search">
@@ -231,10 +231,6 @@ function ValueProps({ total }: { total: number }) {
   return (
     <Container>
       <div className="fx-values">
-        <ValueColumn icon={<PeopleIcon />} heading="Read together.">
-          Start a group around one book and invite people with a link. Leave notes in the margin for
-          each other and talk it over as you go.
-        </ValueColumn>
         <ValueColumn icon={<BookOpenIcon />} heading={`${formatCount(total)} classic books, free.`}>
           Public domain literature, properly formatted for reading on the web. No subscription, no
           paywall, no account required to open a book.
@@ -242,6 +238,10 @@ function ValueProps({ total }: { total: number }) {
         <ValueColumn icon={<ShelfIcon />} heading="Keep the record.">
           Mark what you're reading, finished, or paused. Set a reading goal, keep a diary, and save
           the passages that stay with you.
+        </ValueColumn>
+        <ValueColumn icon={<PeopleIcon />} heading="Read together.">
+          Follow friends, join a book club, or start a group around one book and invite people with
+          a link.
         </ValueColumn>
       </div>
     </Container>

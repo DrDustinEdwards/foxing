@@ -14,8 +14,6 @@ import type { NavUser } from "~/lib/nav.server";
 import { Avatar, avatarInitials } from "../ui";
 
 const OWN = {
-  findnext:
-    "M11 4l1.5 4L16.5 9.5 12.5 11 11 15l-1.5-4L5.5 9.5 9.5 8zM17.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z",
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
   admin: "M12 3.5l7 2.8v4.7c0 4.3-2.9 7.2-7 8.5-4.1-1.3-7-4.2-7-8.5V6.3z",
   signout:
@@ -31,10 +29,6 @@ const COLLECTION_LINKS = [
   { to: "/diary", label: "Diary" },
   { to: "/highlights", label: "Highlights" },
   { to: "/commonplace", label: "Commonplace" },
-];
-const READER_LINKS = [
-  { to: "/feed", label: "Feed" },
-  { to: "/people", label: "People" },
 ];
 
 function MenuLink({
@@ -154,8 +148,7 @@ export function headerAccount(
         links: [
           ...READING_LINKS.map((l) => ({ label: l.label, href: l.to })),
           { label: "Vocabulary", href: "/vocabulary" },
-          ...[...COLLECTION_LINKS, ...READER_LINKS].map((l) => ({ label: l.label, href: l.to })),
-          { label: "Find next book", href: "/find-next-book" },
+          ...COLLECTION_LINKS.map((l) => ({ label: l.label, href: l.to })),
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Profile", href: `/u/${user.username}` },
           { label: "Settings", href: "/settings" },
@@ -235,13 +228,13 @@ function AccountPanel({
 
       <div className="fx-acct-group">
         <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
-        <LinksRow label="Readers" icon={OWN.profile} links={READER_LINKS} />
       </div>
 
-      <div className="fx-acct-group">
-        <MenuLink to="/find-next-book" label="Find next book" icon={OWN.findnext} />
-        {user.isAdmin ? <MenuLink to="/admin" label="Admin dashboard" icon={OWN.admin} /> : null}
-      </div>
+      {user.isAdmin ? (
+        <div className="fx-acct-group">
+          <MenuLink to="/admin" label="Admin dashboard" icon={OWN.admin} />
+        </div>
+      ) : null}
 
       <div className="fx-acct-foots">
         <FooterAction icon={OWN.profile} label="Profile" to={`/u/${user.username}`} />
