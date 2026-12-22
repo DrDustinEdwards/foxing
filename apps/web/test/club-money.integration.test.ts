@@ -423,6 +423,13 @@ describe("a meeting's shared cost", () => {
     });
     expect(await meetingMoney(f, "dee")).toMatchObject({ paidCents: 5000, dueCents: 0 });
     expect((await post(f, "/meetings/m1/checkout", "dee")).status).toBe(409);
+
+    // A share given back is owed again, and the next person pays it.
+    expect((await post(f, "/meetings/m1/rsvp", "cy", { status: "not_going" })).status).toBe(200);
+    expect(await meetingMoney(f, "dee")).toMatchObject({ paidCents: 4000, dueCents: 1000 });
+    expect(await orderOf(await pay(f, "/meetings/m1/checkout", "dee"))).toMatchObject({
+      amountCents: 1000,
+    });
   });
 
   it("counts as covered when less than a card can be charged is left", async () => {
