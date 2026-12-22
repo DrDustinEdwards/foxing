@@ -140,7 +140,7 @@ describe("Today and the daily message (api -> core -> D1)", () => {
       title: "Chapter 4",
       isOpen: true,
       finishedAt: null,
-      // The one gate: a seat may write on an open chapter, and sees the group once it finishes.
+      // The gate's row "seat, open, not finished": write yes (a shared note before finishing is accepted), group only once finished.
       gate: { text: true, guidance: true, group: false, write: true },
     });
     expect(read.continueWith?.chapterId).toBe("c2");
