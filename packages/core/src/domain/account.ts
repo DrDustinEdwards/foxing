@@ -2,12 +2,16 @@
 // (packages/core/test/account-export.test.ts) fails if a table with a foreign key to `user` is neither here nor excluded.
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
-import { and, eq, getTableName, inArray, or } from "drizzle-orm";
+import type { AccountRead, SeatRole } from "@foxing/types";
+import { eq, getTableName, inArray, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { noBilling, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
+import { canTakeOver, handOverStatements, readState } from "./reads";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
+import { chapterSpans } from "../repositories/reads";
 import {
   account,
   activityEvents,
@@ -203,96 +207,99 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
   return out;
 }
 
-export type ClubHandover = {
-  clubId: string;
-  name: string;
-  candidates: { userId: string; name: string; role: string }[];
-  suggested: string | null;
-};
-
-/** One person leaving must not delete everyone else's discussion, so the owner of a club hands it over. */
-export async function clubsToHandOver(db: Db, userId: string): Promise<ClubHandover[]> {
-  const owned = await db
-    .select({ id: clubs.id, name: clubs.name })
-    .from(clubs)
-    .where(eq(clubs.creatorId, userId));
-  const out: ClubHandover[] = [];
-  for (const club of owned) {
-    const members = await db
-      .select({
-        userId: clubMembers.userId,
-        status: clubMembers.status,
-        role: clubMembers.role,
-        joinedAt: clubMembers.joinedAt,
-        username: profiles.username,
-        displayName: profiles.displayName,
-      })
+/**
+ * GET /account/reads: what deleting the account does to each read the person leads, so one person leaving never deletes everyone
+ * else's talk. A read goes to someone who may take it over (domain/reads.ts canTakeOver), or is canceled with refunds and goes with
+ * the account. `refundCents` is PAY's to fill.
+ */
+export async function accountReads(
+  db: Db,
+  userId: string,
+  billing: SeatBilling = noBilling,
+): Promise<AccountRead[]> {
+  const led = await db.select().from(clubs).where(eq(clubs.creatorId, userId));
+  const spans = await chapterSpans(
+    db,
+    led.map((r) => r.id),
+  );
+  const out: AccountRead[] = [];
+  for (const read of led) {
+    const seats = await db
+      .select({ seat: clubMembers, username: profiles.username, displayName: profiles.displayName })
       .from(clubMembers)
       .leftJoin(profiles, eq(profiles.id, clubMembers.userId))
-      .where(eq(clubMembers.clubId, club.id));
-    const candidates = rankSuccessors(members, userId).map((m) => ({
-      userId: m.userId,
-      name: m.displayName || m.username || "A member",
-      role: m.role,
-    }));
+      .where(eq(clubMembers.clubId, read.id));
+    const ranked = rankSuccessors(
+      seats.map((s) => ({ ...s.seat, name: s.displayName || s.username || "A reader" })),
+      userId,
+    );
+    const candidates: AccountRead["candidates"] = [];
+    let ownRelease = false;
+    // A draft has nobody in it who knows it: it goes with the account.
+    for (const seat of read.publishedAt ? ranked : []) {
+      const answer = await canTakeOver(db, read, seat, billing);
+      ownRelease ||= answer === "own_release";
+      if (answer === "ok") {
+        candidates.push({ userId: seat.userId, name: seat.name, role: seat.role as SeatRole });
+      }
+    }
+    const state = readState(read, spans.get(read.id), Date.now());
     out.push({
-      clubId: club.id,
-      name: club.name,
+      read: { id: read.id, slug: read.slug, title: read.name },
+      state,
+      isPaid: !!read.priceCents,
+      outcome:
+        candidates.length > 0
+          ? "hand_over"
+          : ownRelease && state === "finished"
+            ? "keep"
+            : "cancel",
       candidates,
       suggested: candidates[0]?.userId ?? null,
+      refundCents: 0,
     });
   }
   return out;
 }
 
-/** The owner's choice per club: a candidate's user id, or null to delete it. A club left out gets its suggested successor. */
+/** The leader's choice per read: who takes it over, or null to cancel it. A read left out goes to its suggested successor. */
 export type ClubSuccessors = Record<string, string | null>;
 
-async function handoverStatements(
-  db: Db,
-  userId: string,
-  chosen: ClubSuccessors,
-): Promise<BatchItem<"sqlite">[]> {
-  const plan = await clubsToHandOver(db, userId);
-  const owned = new Set(plan.map((c) => c.clubId));
+/** The hand-overs a deletion makes, and the reads it cancels instead. A pick nobody may make is refused before anything is deleted. */
+async function handoverPlan(db: Db, userId: string, chosen: ClubSuccessors, billing: SeatBilling) {
+  const plan = await accountReads(db, userId, billing);
+  const led = new Set(plan.map((r) => r.read.id));
   for (const id of Object.keys(chosen)) {
-    if (!owned.has(id)) throw domainErrors.validation("That club is not yours to hand over.");
+    if (!led.has(id)) throw domainErrors.validation("That read is not yours to hand over.");
   }
   const stmts: BatchItem<"sqlite">[] = [];
-  for (const club of plan) {
-    const pick = club.clubId in chosen ? chosen[club.clubId] : club.suggested;
-    if (pick === null) continue; // deleted with the account
-    if (!club.candidates.some((c) => c.userId === pick)) {
-      throw domainErrors.validation(`Pick an active member to take over ${club.name}.`);
+  const canceled: string[] = [];
+  for (const { read, candidates, suggested, state } of plan) {
+    const pick = read.id in chosen ? chosen[read.id] : suggested;
+    if (pick === null) {
+      if (state !== "draft" && state !== "cancelled") canceled.push(read.id); // codespell:ignore
+      continue;
     }
-    stmts.push(
-      db
-        .update(clubs)
-        .set({ creatorId: pick, updatedAt: new Date() })
-        .where(eq(clubs.id, club.clubId)),
-      db
-        .update(clubMembers)
-        .set({ role: "owner" })
-        .where(and(eq(clubMembers.clubId, club.clubId), eq(clubMembers.userId, pick))),
-      db.insert(notifications).values({
-        userId: pick,
-        type: "club_ownership",
-        title: `You now own ${club.name}`,
-        body: "Its creator deleted their account and handed the club to you.",
-        data: { clubId: club.clubId },
-      }),
-    );
+    if (!candidates.some((c) => c.userId === pick)) {
+      throw domainErrors.validation(`Pick someone who can take over ${read.title}.`);
+    }
+    stmts.push(...handOverStatements(db, { id: read.id, name: read.title }, userId, pick, true));
   }
-  return stmts;
+  return { stmts, canceled };
 }
 
-/** Rows a deletion removes before Better Auth's: club hand-overs, user-owned rows, then sign-in codes kept under the email. */
+/**
+ * Rows a deletion removes before Better Auth's: read hand-overs, user-owned rows, then sign-in codes kept under the email. A read
+ * nobody takes over is canceled first, so its paid seats are refunded before it goes with the account.
+ */
 async function erasureStatements(
   db: Db,
   userId: string,
   successors: ClubSuccessors,
+  billing: SeatBilling,
 ): Promise<BatchItem<"sqlite">[]> {
-  const handover = await handoverStatements(db, userId, successors);
+  const { stmts: handover, canceled } = await handoverPlan(db, userId, successors, billing);
+  for (const readId of canceled) await billing.closeReadBilling(readId, "canceled");
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   return [
@@ -309,8 +316,9 @@ export async function eraseAccountData(
   db: Db,
   userId: string,
   successors: ClubSuccessors = {},
+  billing: SeatBilling = noBilling,
 ): Promise<void> {
-  const stmts = await erasureStatements(db, userId, successors);
+  const stmts = await erasureStatements(db, userId, successors, billing);
   if (stmts.length > 0) await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 }
 
@@ -318,8 +326,9 @@ export async function checkSuccessors(
   db: Db,
   userId: string,
   successors: ClubSuccessors,
+  billing: SeatBilling = noBilling,
 ): Promise<void> {
-  await handoverStatements(db, userId, successors);
+  await handoverPlan(db, userId, successors, billing);
 }
 
 /** GDPR erasure by an admin, one D1 batch so a failure leaves nothing half-done. */
@@ -327,9 +336,10 @@ export async function deleteAccount(
   db: Db,
   userId: string,
   successors: ClubSuccessors = {},
+  billing: SeatBilling = noBilling,
 ): Promise<void> {
   const stmts: BatchItem<"sqlite">[] = [
-    ...(await erasureStatements(db, userId, successors)),
+    ...(await erasureStatements(db, userId, successors, billing)),
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(passkey).where(eq(passkey.userId, userId)),

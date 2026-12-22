@@ -5,7 +5,14 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
-import { billing, canOpenBookFile, createDb } from "@foxing/core";
+import {
+  billing,
+  BOOK_INDEX_FILES,
+  bookIndexCut,
+  canOpenBookFile,
+  createDb,
+  isPrivateSlug,
+} from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
 import { edgeCache } from "../app/lib/cache.server";
@@ -97,19 +104,24 @@ app.get("/reader-assets/*", async (c) => {
 
   // Only a classic's files are public. An upload's, a release's and any other slug with a prefix are private: the gate is asked on
   // every request and the answer is never stored for anyone else.
-  const slashAt = rest.indexOf("/");
-  const slug = slashAt < 0 ? rest : rest.slice(0, slashAt);
-  if (slug.includes("_")) {
+  const [slug] = rest.split("/");
+  if (isPrivateSlug(slug)) {
     const user = await sessionUserFromRequest(c.req.raw, c.env);
-    const allowed = await canOpenBookFile(
-      createDb(c.env.DB),
-      user?.id ?? null,
-      slug,
-      rest.slice(slug.length + 1),
-    );
-    if (!allowed) return plainNotFound();
+    const db = createDb(c.env.DB);
+    const viewerId = user?.id ?? null;
+    const path = rest.slice(slug.length + 1);
+    const cacheControl = "private, no-store";
+    if (!(await canOpenBookFile(db, viewerId, slug, path))) {
+      // The files that list a book's chapters go to a seat without the chapters still closed to it.
+      const cut = BOOK_INDEX_FILES.has(path) ? await bookIndexCut(db, viewerId, slug) : null;
+      const stored = cut && (await c.env.MEDIA.get(`reader/${rest}`));
+      if (!stored) return plainNotFound();
+      return Response.json(cut(await stored.json()), {
+        headers: { "Cache-Control": cacheControl, "X-Robots-Tag": "noindex" },
+      });
+    }
     return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
-      cacheControl: "private, no-store",
+      cacheControl,
       noindex: true,
     });
   }

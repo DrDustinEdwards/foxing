@@ -1,3 +1,5 @@
+import type * as W from "@foxing/types";
+
 // Plus is $7.99/month or $79.99/year, both with a 7-day free trial (Dustin, 2026-12-03). Price IDs come from Worker env and
 // their amounts must match these. The paywall reads its copy from here, so this is the one place to change a price.
 export const TRIAL_DAYS = 7;
@@ -23,6 +25,24 @@ export const SEAT_HOLD_MS = 35 * 60_000;
 
 /** The RevenueCat entitlement that is Foxing Plus; the one in the RevenueCat dashboard must carry this identifier. */
 export const PLUS_ENTITLEMENT = "plus";
+
+/**
+ * What the phone may show about buying, by its app store and the store's country. Every code is three letters, as StoreKit gives
+ * them; Google Play gives two, which the phone turns into three before it compares. It is here and not in the app so a store's
+ * ruling is answered by a deploy, with no app release.
+ * - `plusInAppRegions`: where the app sells Plus as an in-app purchase.
+ * - `seatLinkRegions`: where the app may show a seat's price and a link to the read's page on the website, which is where seats
+ *   are sold. Apple allows the link on its US storefront; Google only inside a paid program, so Android shows neither.
+ * - `plusProducts`: the stores' product ids for Plus, the names RevenueCat reports them by.
+ */
+export const PHONE_BUYING = {
+  plusInAppRegions: ["USA"],
+  seatLinkRegions: { ios: ["USA"], android: [] },
+  plusProducts: {
+    ios: { monthly: "app.foxing.plus.monthly", yearly: "app.foxing.plus.yearly" },
+    android: { monthly: "plus:monthly", yearly: "plus:yearly" },
+  },
+} satisfies Pick<W.ReadProfileFields, "plusInAppRegions" | "seatLinkRegions" | "plusProducts">;
 
 /** How long an approved reader has to pay for a seat. */
 export const APPROVED_PAY_MS = 72 * 60 * 60_000;

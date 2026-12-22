@@ -1,5 +1,14 @@
-// Pure club-membership state machine: no DB; the clubs domain layer composes it with repo reads and writes.
+// The seat state machine, pure: no DB. A read is a row of `clubs` and a seat a row of `club_members`; domain/seats.ts composes these
+// rules with the reads and writes. Roles: owner is the leader, moderator a co-leader, member a reader.
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
+
+/** How long an unpaid seat is held for a reader who chose to pay. */
+export const SEAT_HOLD_MS = 30 * 60 * 1000;
+/** How long an approved reader has to pay before the seat goes back to `left`. */
+export const APPROVED_PAY_MS = 72 * 60 * 60 * 1000;
+
+/** The statuses that hold a seat: text, notes and talk are theirs. Access stays while Stripe retries a failed payment. */
+export const SEATED = ["active", "past_due"] as const satisfies readonly ClubMemberStatus[];
 
 export const ROLE_RANK: Record<ClubMemberRole, number> = {
   member: 0,
@@ -8,7 +17,12 @@ export const ROLE_RANK: Record<ClubMemberRole, number> = {
 };
 
 export function isActiveMember(status: string | null | undefined): boolean {
-  return status === "active";
+  return status === "active" || status === "past_due";
+}
+
+/** From these (and from no seat at all) a reader may join; any other status already has its own next step. */
+export function canJoinFrom(status: string | null | undefined): boolean {
+  return status == null || status === "left" || status === "invited" || status === "ended";
 }
 
 /** Whether the status is a seat in the read: reading, or reading while Stripe retries this month's payment. */
@@ -20,13 +34,18 @@ export function canModerate(role: ClubMemberRole | null | undefined): boolean {
   return role === "owner" || role === "moderator";
 }
 
+/** Where joining lands. An invitation is the leader's approval already; a paid seat is never active before Stripe says paid. */
 export function resolveJoinStatus(
-  club: { memberApproval: boolean; maxMembers: number | null },
-  activeCount: number,
-): Extract<ClubMemberStatus, "active" | "requested" | "waitlisted"> {
-  if (club.memberApproval) return "requested";
-  if (club.maxMembers != null && activeCount >= club.maxMembers) return "waitlisted";
-  return "active";
+  read: { memberApproval: boolean; maxMembers: number | null; paid?: boolean; invited?: boolean },
+  seatsTaken: number,
+): Extract<ClubMemberStatus, "active" | "requested" | "waitlisted" | "pending_payment"> {
+  if (read.memberApproval && !read.invited) return "requested";
+  if (read.maxMembers != null && seatsTaken >= read.maxMembers) return "waitlisted";
+  return approvedStatus(read.paid ?? false);
+}
+
+export function approvedStatus(paid: boolean): "active" | "pending_payment" {
+  return paid ? "pending_payment" : "active";
 }
 
 export function canApprove(current: string): boolean {
@@ -43,7 +62,7 @@ export function canActOn(actorRole: ClubMemberRole, targetRole: ClubMemberRole):
   return false;
 }
 
-/** Only an owner may change roles, never their own; ownership transfer is out of scope. */
+/** Only the leader may change roles, never their own; leadership moves by hand-over (domain/reads.ts). */
 export function canSetRole(
   actorRole: ClubMemberRole,
   targetRole: ClubMemberRole,
