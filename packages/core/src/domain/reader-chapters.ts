@@ -98,6 +98,34 @@ async function mark(
   return rows.map(toReaderChapter);
 }
 
+/** The chapter a Readium position is in, and how far through it; null when the position is in no chapter. */
+export async function chapterAtLocator(
+  db: Db,
+  book: Pick<typeof books.$inferSelect, "id" | "slug" | "epubUrl">,
+  locator: unknown,
+  bucket?: R2Bucket,
+) {
+  const place = locatorPlace(locator);
+  if (!place) return null;
+  // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
+  const inFile = () =>
+    db
+      .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
+      .from(bookChapters)
+      .where(
+        and(
+          eq(bookChapters.bookId, book.id),
+          sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
+        ),
+      )
+      .orderBy(bookChapters.position);
+  let here = await inFile();
+  // The first position saved in a book whose chapters nobody has asked for yet fills them.
+  if (here.length === 0 && (await ensureChapters(db, bucket, book, "if-none")).length > 0)
+    here = await inFile();
+  return chapterAt(here, asPosition(place));
+}
+
 /**
  * A saved position: its chapter is reached, and finished when the position is in the chapter's last twentieth. The chapter before
  * it is finished too if this trip had reached it. Returns the chapters whose record this position touched.
@@ -113,27 +141,10 @@ export async function recordPlace(
   now: Date,
   bucket?: R2Bucket,
 ): Promise<ReaderChapter[]> {
-  const place = locatorPlace(locator);
-  if (!place || !(await maySeeBook(db, userId, book))) return [];
-  const bookId = book.id;
-  // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
-  const inFile = () =>
-    db
-      .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
-      .from(bookChapters)
-      .where(
-        and(
-          eq(bookChapters.bookId, bookId),
-          sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
-        ),
-      )
-      .orderBy(bookChapters.position);
-  let here = await inFile();
-  // The first position saved in a book whose chapters nobody has asked for yet fills them.
-  if (here.length === 0 && (await ensureChapters(db, bucket, book, "if-none")).length > 0)
-    here = await inFile();
-  const at = chapterAt(here, asPosition(place));
+  if (!(await maySeeBook(db, userId, book))) return [];
+  const at = await chapterAtLocator(db, book, locator, bucket);
   if (!at) return [];
+  const bookId = book.id;
 
   const tripId = await currentTrip(db, userId, bookId, now);
   // Opening a chapter finishes the one before it if this trip had reached it, and any front matter or part heading passed on the
