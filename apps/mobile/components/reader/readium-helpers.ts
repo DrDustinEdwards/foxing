@@ -82,12 +82,12 @@ export function closestPosition(positions: Locator[], fraction: number): Locator
 
 /** Words on one page of a chapter: its word count over the number of reading positions inside it; 0 when unknown. */
 export async function chapterWordsPerPage(
-  epubUrl: string,
+  bookKey: string,
   href: string,
   positions: Locator[],
 ): Promise<number> {
   try {
-    const { text } = await getChapterContent(epubUrl, href);
+    const { text } = await getChapterContent(bookKey, href);
     const words = text.split(/\s+/).filter(Boolean).length;
     return Math.round(words / (positions.filter((p) => p.href === href).length || 1));
   } catch {

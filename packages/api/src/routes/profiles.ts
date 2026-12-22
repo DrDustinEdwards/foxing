@@ -5,12 +5,15 @@ import {
   assertAllowed,
   onboardInput,
   onboardProfile,
+  plusRepo,
+  type Profile,
   profilesRepo,
   updateMeInput,
   username as usernameSchema,
   visibilityPrefsInput,
   views,
 } from "@foxing/core";
+import type { Context } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
@@ -24,9 +27,17 @@ function usernameRace(err: unknown): never {
   throw isUniqueViolation(err) ? errors.conflict("That username is taken.") : err;
 }
 
-profileRoutes.get("/me", (c) => {
+/** The reader's own profile as the apps see it. */
+const mine = async (c: Context<Env>, profile: Profile) =>
+  views.myProfile(profile, await plusRepo.plusProvider(c.get("db"), profile.id));
+
+profileRoutes.get("/me", async (c) => {
   const session = requireSession(c);
-  return c.json(views.me(session, c.get("profile")));
+  const profile = c.get("profile");
+  return c.json({
+    user: { id: session.id, email: session.email },
+    profile: profile && (await mine(c, profile)),
+  });
 });
 
 profileRoutes.get("/me/onboarding", async (c) => {
@@ -41,7 +52,7 @@ profileRoutes.post("/me/onboard", rateLimit("write"), async (c) => {
   const taken = await profilesRepo.getProfileByUsername(c.get("db"), input.username);
   if (taken) throw errors.conflict("That username is taken.");
   const profile = await onboardProfile(c.get("db"), session.id, input).catch(usernameRace);
-  return c.json({ profile: views.myProfile(profile) }, 201);
+  return c.json({ profile: await mine(c, profile) }, 201);
 });
 
 profileRoutes.patch("/me", rateLimit("write"), async (c) => {
@@ -50,7 +61,7 @@ profileRoutes.patch("/me", rateLimit("write"), async (c) => {
   const patch = await parseJson(c, updateMeInput);
   assertAllowed(patch.displayName, patch.bio, patch.customUrl, ...(patch.favoriteGenres ?? []));
   const profile = await profilesRepo.updateProfile(c.get("db"), session.id, patch);
-  return c.json({ profile: profile && views.myProfile(profile) });
+  return c.json({ profile: profile && (await mine(c, profile)) });
 });
 
 // Session-gated so it is not an open enumeration endpoint; the user's own username counts as available.
@@ -73,7 +84,7 @@ profileRoutes.patch("/me/username", rateLimit("write"), async (c) => {
   const profile = await profilesRepo
     .updateUsername(c.get("db"), session.id, username)
     .catch(usernameRace);
-  return c.json({ profile: profile && views.myProfile(profile) });
+  return c.json({ profile: profile && (await mine(c, profile)) });
 });
 
 profileRoutes.patch("/me/visibility", rateLimit("write"), async (c) => {

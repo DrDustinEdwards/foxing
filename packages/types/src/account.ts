@@ -1,8 +1,8 @@
 import type { BookCard, Visibility } from "./common";
 import type { GenreFacet } from "./catalog";
-import type { ReadNotificationPrefs } from "./services";
+import type { ReadNotificationPrefs, ReadProfileFields } from "./services";
 
-export interface MyProfile {
+export interface MyProfile extends ReadProfileFields {
   id: string;
   username: string;
   displayName: string | null;

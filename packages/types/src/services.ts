@@ -81,12 +81,14 @@ export interface ReadNotificationPrefs {
 /** What `MyProfile` gains. */
 export interface ReadProfileFields {
   adultConfirmedAt: number | null;
-  /** Where Plus was bought, so settings opens the right place to manage it. */
+  /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
-  /** Store countries where the phone may sell Plus in the app (setting `plus_in_app_regions`); the phone compares the store's country to it before showing any way to buy. */
+  /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
   plusInAppRegions: string[];
-  /** RevenueCat product ids for the monthly and yearly Plus, so they are not fixed in the app. */
-  plusProducts: { monthly: string; yearly: string };
+  /** Store countries where the phone may show a seat's price and a link to the read's page on the website, where seats are sold. Anywhere else it shows neither. */
+  seatLinkRegions: { ios: string[]; android: string[] };
+  /** Each store's product ids for the monthly and yearly Plus, as RevenueCat reports them, so they are not fixed in the app. */
+  plusProducts: Record<"ios" | "android", { monthly: string; yearly: string }>;
   notificationPrefs: ReadNotificationPrefs;
 }
 
@@ -125,6 +127,13 @@ export interface Order {
   createdAt: number;
 }
 
+/** The age range the phone's app store declares for the reader; a bound the store did not give is null. Foxing stores no age. */
+export interface AgeSignalInput {
+  source: "apple" | "google";
+  lowerBound: number | null;
+  upperBound: number | null;
+}
+
 /** The seat's choices are taken before payment, so they survive the trip to Stripe. */
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
@@ -160,12 +169,16 @@ export interface ReadEarnings {
   grossCents: number;
   cardFeeCents: number;
   foxingFeeCents: number;
+  /** What readers were given back, in full. The leader's part of it is in `takenBackCents`. */
   refundedCents: number;
-  /** The leader's share. */
+  /** Payments whose share has not reached the leader yet. */
+  unsettledCents: number;
+  /** The leader's share of refunds, taken back from them. */
+  takenBackCents: number;
+  /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;
-  orders: (Pick<Order, "id" | "price" | "status" | "refundedCents" | "createdAt"> & {
-    buyer: ProfileSummary | null;
-  })[];
+  /** `refundableCents` is what the leader could give back now. */
+  orders: (Order & { buyer: ProfileSummary | null })[];
   nextCursor: NextCursor;
 }
 

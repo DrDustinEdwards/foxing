@@ -274,6 +274,49 @@ describe("Plus", () => {
   });
 });
 
+describe("the app store's age range", () => {
+  it("under 18 takes back and refuses the 18-or-older confirm until the store says 18 or over", async () => {
+    const f = fakeStripe();
+    await adult("reader");
+    const signal = (lowerBound: number | null, upperBound: number | null) =>
+      post(f, "/me/age-signal", "reader", { source: "apple", lowerBound, upperBound });
+    // A range that says neither changes nothing.
+    expect((await signal(16, null)).status).toBe(200);
+    expect((await profileOf("reader")).adultConfirmedAt).not.toBeNull();
+
+    // A seat's checkout already open is closed with it.
+    await seedRead("r1");
+    const open = await startSeat(f, "r1", "reader");
+    await signal(13, 15);
+    expect(f.asked.expired).toEqual([`cs_${open}`]);
+    expect((await orderOf(open)).status).toBe("expired");
+    expect(await profileOf("reader")).toMatchObject({ adultConfirmedAt: null });
+    expect((await profileOf("reader")).storeUnder18At).not.toBeNull();
+    const refused = await post(f, "/me/adult", "reader");
+    expect(refused.status).toBe(403);
+    expect(await json<{ code: string }>(refused)).toMatchObject({ code: "adult_required" });
+
+    await signal(18, null);
+    expect((await profileOf("reader")).storeUnder18At).toBeNull();
+    expect((await post(f, "/me/adult", "reader")).status).toBe(200);
+    // The profile carries the confirm and the server's rule for what the phone may show about buying.
+    const me = await json<{ profile: Record<string, unknown> }>(
+      await callApi(f.api, "/me", { user: "reader" }),
+    );
+    expect(me.profile).toMatchObject({
+      adultConfirmedAt: expect.any(Number),
+      plusFrom: null,
+      plusInAppRegions: ["USA"],
+      seatLinkRegions: { ios: ["USA"], android: [] },
+      plusProducts: {
+        ios: { monthly: "app.foxing.plus.monthly" },
+        android: { yearly: "plus:yearly" },
+      },
+    });
+    expect((await post(f, "/me/age-signal", "reader", { source: "web" })).status).toBe(422);
+  });
+});
+
 describe("Plus bought in the phone app", () => {
   const hook = (f: Fake, event: Call, secret = "rc-secret") =>
     f.api.fetch(
@@ -308,6 +351,11 @@ describe("Plus bought in the phone app", () => {
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
     expect((await hook(f, event("rc_1", "INITIAL_PURCHASE"))).status).toBe(200);
     expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // Settings can send the reader to the right place to manage it.
+    const me = await json<{ profile: { plusFrom: string } }>(
+      await callApi(f.api, "/me", { user: "reader" }),
+    );
+    expect(me.profile.plusFrom).toBe("apple");
     expect(await db().select().from(schema.orders)).toMatchObject([
       {
         kind: "plus",

@@ -304,7 +304,7 @@ export function withoutClosedChapters(value: unknown, mayOpen: (path: string) =>
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) {
     return value
-      .filter((v) => typeof v?.href !== "string" || mayOpen(v.href.split("#")[0]))
+      .filter((v) => typeof v?.href !== "string" || mayOpen(v.href.split(/[#?]/)[0]))
       .map((v) => withoutClosedChapters(v, mayOpen));
   }
   return Object.fromEntries(
