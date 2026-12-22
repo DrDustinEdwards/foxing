@@ -64,7 +64,7 @@ export async function readClubs(
     const rows = await db
       .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
       .from(clubs)
-      .where(inArray(clubs.id, chunk));
+      .where(and(inArray(clubs.id, chunk), isNull(clubs.deletedAt)));
     for (const c of rows) found.set(c.id, c);
   }
   return found;
@@ -121,6 +121,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
         : null,
       seatsTaken,
       canJoin: isJoinable(r, state) && (r.maxMembers == null || seatsTaken < r.maxMembers),
+      full: isJoinable(r, state) && r.maxMembers != null && seatsTaken >= r.maxMembers,
       club: (r.clubId && ownClubs.get(r.clubId)) || null,
     };
   });

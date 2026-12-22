@@ -1,4 +1,5 @@
-import { useInvite, useRotateInviteCode } from "@foxing/client";
+import { useRotateInviteCode } from "@foxing/client";
+import { useInvite } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { FormError } from "../ui";

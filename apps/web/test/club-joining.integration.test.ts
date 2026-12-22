@@ -1,9 +1,11 @@
+import { bookClubsDomain, schema } from "@foxing/core";
 import type * as W from "@foxing/types";
-import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, db, post, seatOf, seedChapters, wipe } from "./reads-seed";
+import * as seed from "./reads-seed";
 import { seedUser } from "./test-api";
+
+const { api, db, post, seatOf } = seed;
 
 type Club = { club: W.BookClubCard };
 const patch = (id: string, user: string, body: object) =>
@@ -14,9 +16,9 @@ const asks = (id: string, user: string, code = "") =>
 let id: string;
 
 beforeEach(async () => {
-  await wipe();
+  await seed.wipe();
   for (const user of ["lead", "ann", "bob"]) await seedUser(user);
-  await seedChapters("book", 2);
+  await seed.seedChapters("book", 2);
   const made = await post<Club>("/clubs", "lead", {
     name: "Thursday readers",
     rules: "Be kind.",
@@ -129,5 +131,84 @@ describe("joining a book club", () => {
     expect(card.memberCan).toEqual(["poll"]);
     await db().update(schema.clubs).set({ memberCan: null }).where(eq(schema.clubs.id, id));
     expect((await post(`/reads/${id}/threads`, "ann", { title: "Hello" })).status).toBe(201);
+  });
+});
+
+describe("leaving, closing and coming back", () => {
+  beforeEach(async () => {
+    await patch(id, "lead", { rules: null, joinQuestions: [] });
+    await post(`/reads/${id}/join`, "ann");
+  });
+
+  it("leaves what a person wrote unless they take it down as they go", async () => {
+    const thread = await post<{ thread: { id: string } }>(`/reads/${id}/threads`, "ann", {
+      title: "Hello",
+      body: "First.",
+    });
+    const posts = () => db().select().from(schema.clubPosts);
+    await api(`/reads/${id}/seats/me`, { method: "DELETE", user: "ann" });
+    expect((await posts()).map((p) => p.isRemoved)).toEqual([false]);
+    await post(`/reads/${id}/join`, "ann");
+    await post(`/threads/${thread.body.thread.id}/posts`, "lead", { content: "Welcome." });
+    await api(`/reads/${id}/seats/me?keepWriting=0`, { method: "DELETE", user: "ann" });
+    // Her post shows as taken down, by her; the leader's answer and the discussion stay.
+    expect((await posts()).map((p) => [p.authorId, p.isRemoved, p.removedBy])).toEqual([
+      ["ann", true, "ann"],
+      ["lead", false, null],
+    ]);
+    expect((await db().select().from(schema.clubThreads))[0].isRemoved).toBe(false);
+  });
+
+  it("closes out of sight, comes back as it was within 30 days, and is cleared after", async () => {
+    const closed = () => api<{ clubs: W.ClosedClub[] }>("/clubs/closed", { user: "lead" });
+    expect((await api(`/clubs/${id}`, { method: "DELETE", user: "ann" })).status).toBe(403);
+    expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(200);
+    expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
+    expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);
+    expect((await api<{ clubs: unknown[] }>("/clubs/mine", { user: "ann" })).body.clubs).toEqual(
+      [],
+    );
+    expect((await api<{ clubs: unknown[] }>("/clubs")).body.clubs).toEqual([]);
+    expect((await api<{ reads: unknown[] }>("/reads/mine", { user: "lead" })).body.reads).toEqual(
+      [],
+    );
+    expect((await closed()).body.clubs).toMatchObject([{ id, name: "Thursday readers" }]);
+    expect((await closed()).body.clubs[0].restoreBy).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+
+    // Only its leader brings it back; its members are in it again.
+    expect((await post(`/clubs/${id}/restore`, "ann")).status).toBe(404);
+    expect((await post(`/clubs/${id}/restore`, "lead")).status).toBe(200);
+    const page = (await api<W.BookClubPage>(`/clubs/${id}`, { user: "ann" })).body;
+    expect(page).toMatchObject({ view: "member", club: { memberCount: 2 } });
+    expect((await closed()).body.clubs).toEqual([]);
+
+    // Closed 31 days ago: past bringing back, and the nightly job clears it.
+    await api(`/clubs/${id}`, { method: "DELETE", user: "lead" });
+    await db()
+      .update(schema.clubs)
+      .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
+      .where(eq(schema.clubs.id, id));
+    expect((await post(`/clubs/${id}/restore`, "lead")).status).toBe(404);
+    expect(await bookClubsDomain.clearClosedClubs(db())).toBe(1);
+    expect(await db().select().from(schema.clubs)).toEqual([]);
+  });
+
+  it("puts a person on the waiting list when every place is taken", async () => {
+    await db().update(schema.clubs).set({ maxMembers: 2 }).where(eq(schema.clubs.id, id));
+    const card = (await api<W.BookClubPage>(`/clubs/${id}`, { user: "bob" })).body.club;
+    expect(card).toMatchObject({ canJoin: false, full: true });
+    expect((await post(`/reads/${id}/join`, "bob")).status).toBe(201);
+    expect(await seatOf(id, "bob")).toMatchObject({ status: "waitlisted" });
+  });
+
+  it("reopens a read its leader finished", async () => {
+    const made = await post<{ read: W.ReadInfo }>(`/clubs/${id}/reads`, "lead", { bookId: "book" });
+    const readId = made.body.read.id;
+    await post(`/reads/${readId}/finish`, "lead");
+    expect((await post(`/reads/${readId}/reopen`, "ann")).status).toBe(403);
+    const again = await post<{ read: W.ReadInfo }>(`/reads/${readId}/reopen`, "lead");
+    expect(again.body.read).toMatchObject({ state: "running", finishedAt: null });
+    const page = (await api<W.BookClubMemberPage>(`/clubs/${id}`, { user: "ann" })).body;
+    expect(page.club.reading.map((r) => r.id)).toEqual([readId]);
   });
 });

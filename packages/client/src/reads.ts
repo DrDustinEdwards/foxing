@@ -171,26 +171,6 @@ export function useJoinRead() {
   });
 }
 
-/** The people leading invite by username; the answer names who was invited and who was passed over. */
-export function useInvite() {
-  const api = useApi();
-  return useWrite<OfRead & { usernames: string[] }, { invited: string[]; skipped: string[] }>({
-    write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
-    invalidates: all,
-  });
-}
-
-/** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
-export function useJoinAsks(idOrSlug: string, code?: string) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...keys.reads, "joining", idOrSlug, code ?? ""],
-    queryFn: () =>
-      api.get<W.JoinAsks>(`/reads/${enc(idOrSlug)}/joining${code ? `?code=${enc(code)}` : ""}`),
-    retry: false,
-  });
-}
-
 /** The read a join code opens, read before joining. `club` and `memberCount` are the club screens' and go with them. */
 export function useInvitePreview(code: string) {
   const api = useApi();
@@ -224,8 +204,9 @@ export function useUpdateSeat() {
 /** Leaves the read, or declines an invitation to it. */
 export function useLeaveRead() {
   const api = useApi();
-  return useWrite<OfRead, { ok: true }>({
-    write: ({ readId }) => api.delete(`/reads/${readId}/seats/me`),
+  return useWrite<OfRead & { keepWriting?: boolean }, { ok: true }>({
+    write: ({ readId, keepWriting = true }) =>
+      api.delete(`/reads/${readId}/seats/me${keepWriting ? "" : "?keepWriting=0"}`),
     invalidates: all,
   });
 }

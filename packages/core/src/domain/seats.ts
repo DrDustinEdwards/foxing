@@ -3,6 +3,7 @@
 // `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type * as W from "@foxing/types";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 import { emit, type EventActor } from "../events";
@@ -10,6 +11,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { blockedWithLeaders } from "../repositories/safety";
+import { annotations, clubPosts, clubThreads } from "../schema";
 import type { JoinReadInput } from "../validators/reads";
 import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
 import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
@@ -202,6 +204,7 @@ export async function leaveRead(
   actor: EventActor,
   readId: string,
   billing: SeatBilling,
+  keepWriting = true,
 ): Promise<string[]> {
   const read = await requireClub(db, readId);
   const seat = await clubsRepo.getMembership(db, readId, actor.userId);
@@ -219,7 +222,40 @@ export async function leaveRead(
     shareEmail: false,
     shareEmailAt: null,
   });
-  return [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
+  const left = [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
+  if (!keepWriting) await takeDownOwn(db, actor.userId, left);
+  return left;
+}
+
+/**
+ * A person leaving takes what they wrote with them: their posts in these reads show as taken down, and the notes they shared with
+ * them become their own again. A discussion they started stays, with its title, for the people who answered in it.
+ */
+async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
+  const mine = db
+    .select({ id: clubThreads.id })
+    .from(clubThreads)
+    .where(inArray(clubThreads.clubId, readIds));
+  await db
+    .update(clubPosts)
+    .set({ isRemoved: true, removedAt: new Date(), removedBy: userId })
+    .where(
+      and(
+        eq(clubPosts.authorId, userId),
+        eq(clubPosts.isRemoved, false),
+        inArray(clubPosts.threadId, mine),
+      ),
+    );
+  await db
+    .update(annotations)
+    .set({ visibility: "private" })
+    .where(
+      and(
+        eq(annotations.userId, userId),
+        inArray(annotations.clubId, readIds),
+        ne(annotations.visibility, "private"),
+      ),
+    );
 }
 
 async function waiting(db: Db, actor: EventActor, readId: string, targetUserId: string) {

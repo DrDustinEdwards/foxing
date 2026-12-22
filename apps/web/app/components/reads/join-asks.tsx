@@ -1,6 +1,6 @@
 // What a read or a club asks of a person before they join: its rules, agreed to with a tick, and an answer to each of the leader's
 // questions. And what it says to them once they are in: the leader's welcome, shown until they close it.
-import { useJoinAsks } from "@foxing/client";
+import { useJoinAsks } from "@foxing/client/book-clubs";
 import type { JoinReadInput } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";

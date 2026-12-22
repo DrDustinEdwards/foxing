@@ -172,7 +172,8 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
             open={asking.subject !== null}
             title={`Close ${club.name}?`}
             body={[
-              "Its members, discussions, polls and meetings go with it. This cannot be undone.",
+              "Nobody can find or open it once it is closed.",
+              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls and meetings are gone for good.",
             ]}
             action="Close the club"
             cancelLabel="Keep it"

@@ -26,6 +26,8 @@ export interface BookClubCard extends BookClubRef {
   leader: ProfileSummary | null;
   memberCount: number;
   canJoin: boolean;
+  /** Every place is taken: joining puts the person on the waiting list. */
+  full: boolean;
   goalBooks: number | null;
   /** For adults: joining asks for the 18 or older confirmation, and so does each of the club's reads. */
   adultsOnly: boolean;
@@ -37,10 +39,19 @@ export interface BookClubCard extends BookClubRef {
 
 export type MyBookClubCard = BookClubCard & { seat: Pick<MySeat, "role" | "status"> };
 
-/** GET /clubs/mine and GET /clubs together. */
+export interface ClosedClub {
+  id: string;
+  name: string;
+  /** After this it is cleared for good. */
+  restoreBy: number;
+}
+
+/** GET /clubs/mine, GET /clubs and GET /clubs/closed together. */
 export interface BookClubsIndex {
   mine: MyBookClubCard[];
   discover: BookClubCard[];
+  /** Clubs the reader closed and can still bring back. */
+  closed: ClosedClub[];
 }
 
 /** GET /clubs/:idOrSlug without a place in the club: its name, about, leader and what it is reading, and nothing else. */

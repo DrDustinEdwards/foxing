@@ -43,7 +43,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"], string>> = {
   requested: "You asked to join. The club's leader has not answered yet.",
-  waitlisted: "You asked to join. The club's leader has not answered yet.",
+  waitlisted: "You are on the waiting list. You are told when a place is yours.",
   banned: "You cannot join this club.",
 };
 
@@ -87,7 +87,7 @@ function PublicClub({
           </button>
           <FormError error={confirmAdult.error} />
         </div>
-      ) : club.canJoin || seat?.status === "invited" ? (
+      ) : club.canJoin || club.full || seat?.status === "invited" ? (
         <div className="cap-stack" data-gap="3" data-align="start">
           {asks.fields}
           <button
@@ -103,9 +103,11 @@ function PublicClub({
           >
             {seat?.status === "invited"
               ? "Accept the invitation"
-              : club.memberApproval
-                ? "Ask to join"
-                : "Join this club"}
+              : club.full
+                ? "Join the waiting list"
+                : club.memberApproval
+                  ? "Ask to join"
+                  : "Join this club"}
           </button>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             Joining is free. You get a seat in what the club is reading.
@@ -221,7 +223,7 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "member" ? (
           <MemberClub page={page} viewerId={loaderData.viewerId} />
         ) : (
-          <PublicClub page={page} code={loaderData.code} adult={loaderData.adult} />
+          <PublicClub {...loaderData} page={page} />
         )}
       </Container>
     </PageShell>

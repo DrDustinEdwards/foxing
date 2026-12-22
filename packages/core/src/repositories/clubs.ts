@@ -40,6 +40,7 @@ const listed = and(
   eq(clubs.visibility, "public"),
   isNotNull(clubs.publishedAt),
   isNull(clubs.cancelledAt),
+  isNull(clubs.deletedAt),
 );
 
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
@@ -104,18 +105,33 @@ export async function createClub(
   return club;
 }
 
+/** A club its leader closed is gone to every lookup here; only book-clubs.ts, which restores it, reads past this. */
+const open = isNull(clubs.deletedAt);
+
 export async function getClubById(db: Db, id: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.id, id)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.id, id), open))
+    .limit(1);
   return row ?? null;
 }
 
 export async function getClubBySlug(db: Db, slug: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.slug, slug)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.slug, slug), open))
+    .limit(1);
   return row ?? null;
 }
 
 export async function getClubByJoinCode(db: Db, code: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.joinCode, code)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.joinCode, code), open))
+    .limit(1);
   return row ?? null;
 }
 

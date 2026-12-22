@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLeaveRead, useReadPeople } from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
@@ -66,16 +67,48 @@ export function Leave({
   onLeft: () => void;
 }) {
   const leave = useLeaveRead();
-  return (
-    <div className="cap-stack" data-gap="3" data-align="start">
-      <button
-        type="button"
-        className="cap-btn"
-        disabled={leave.pending}
-        onClick={() => void leave.run({ readId }).then((left) => left && onLeft())}
-      >
+  // Asked once more before going, with the choice of what happens to what they wrote.
+  const [asking, setAsking] = useState(false);
+  const [takeDown, setTakeDown] = useState(false);
+  if (!asking)
+    return (
+      <button type="button" className="cap-btn" onClick={() => setAsking(true)}>
         {label}
       </button>
+    );
+  return (
+    <div className="cap-stack" data-gap="3" data-align="start">
+      <label className="cap-cluster" data-gap="3">
+        <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
+        <span className="cap-text" data-size="small" data-face="ui">
+          Take down what I wrote here as I go
+        </span>
+      </label>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        {takeDown
+          ? "Your posts will show as taken down, and the notes you shared here become yours alone."
+          : "Your posts and shared notes stay for the others."}
+      </p>
+      <div className="cap-cluster" data-gap="3">
+        <button
+          type="button"
+          className="cap-btn"
+          disabled={leave.pending}
+          onClick={() =>
+            void leave.run({ readId, keepWriting: !takeDown }).then((left) => left && onLeft())
+          }
+        >
+          {leave.pending ? "Leaving..." : label}
+        </button>
+        <button
+          type="button"
+          className="cap-btn"
+          data-variant="quiet"
+          onClick={() => setAsking(false)}
+        >
+          Stay
+        </button>
+      </div>
       {note ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {note}

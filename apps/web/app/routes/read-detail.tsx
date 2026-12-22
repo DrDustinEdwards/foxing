@@ -86,7 +86,12 @@ function Join({ page, code, adult }: JoinProps) {
 
   const waiting = seat ? WAITING[seat.status] : undefined;
   if (waiting) return <p className="cap-text">{waiting}</p>;
-  if (!read.canJoin && seat?.status !== "invited" && seat?.status !== "pending_payment")
+  if (
+    !read.canJoin &&
+    !read.full &&
+    seat?.status !== "invited" &&
+    seat?.status !== "pending_payment"
+  )
     return <p className="cap-text">This read is not taking new readers.</p>;
   const unpaid = seat?.status === "pending_payment";
   if ((read.adultsOnly || (read.price && read.price.kind !== "group")) && !confirmed)
@@ -122,12 +127,19 @@ function Join({ page, code, adult }: JoinProps) {
           ? `Pay for your seat (${priceWords(read.price)})`
           : seat?.status === "invited"
             ? "Accept the invitation"
-            : page.memberApproval
-              ? "Ask to join"
-              : read.price
-                ? `Join (${priceWords(read.price)})`
-                : "Join this read"}
+            : read.full
+              ? "Join the waiting list"
+              : page.memberApproval
+                ? "Ask to join"
+                : read.price
+                  ? `Join (${priceWords(read.price)})`
+                  : "Join this read"}
       </button>
+      {read.full && !unpaid ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Every seat is taken. You are told when one is yours.
+        </p>
+      ) : null}
       <FormError error={join.error ?? byCode.error ?? checkout.error} />
     </div>
   );

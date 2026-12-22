@@ -1,7 +1,7 @@
 // Book clubs: a standing group that reads one book after another. A club is a published row of `clubs` with no book; each book it
 // reads is a read whose `club_id` points at it, and the club's members get a seat there. The club's own seats, talk and polls are a
 // read's (seats.ts, read-talk.ts) on the club's row; this file holds only what joins a club to its reads.
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { z } from "zod";
@@ -248,7 +248,14 @@ export async function memberLeft(
   return gone;
 }
 
-/** The leader closes the club. Its reads stay, each on its own; a club still reading is finished or handed on first. */
+/** A closed club can be brought back for this long. */
+export const RESTORE_DAYS = 30;
+const RESTORE_MS = RESTORE_DAYS * 86_400_000;
+
+/**
+ * The leader closes the club. A club still reading is finished or handed on first. The row is kept, unpublished and marked closed, so
+ * nobody finds it; its members, talk and reads stay as they were for 30 days, and then it is cleared.
+ */
 export async function deleteBookClub(db: Db, actor: EventActor, clubId: string): Promise<void> {
   await requireBookClub(db, clubId);
   await requireLeader(db, clubId, actor.userId);
@@ -256,8 +263,43 @@ export async function deleteBookClub(db: Db, actor: EventActor, clubId: string):
   if (reading.length > 0) {
     throw domainErrors.conflict("Finish what the club is reading before you close the club.");
   }
-  await db.update(clubs).set({ clubId: null }).where(eq(clubs.clubId, clubId));
-  await clubsRepo.deleteClub(db, clubId);
+  await clubsRepo.updateClub(db, clubId, { deletedAt: new Date(), publishedAt: null });
+}
+
+const closedBy = (userId: string, nowMs: number) =>
+  and(eq(clubs.creatorId, userId), gte(clubs.deletedAt, new Date(nowMs - RESTORE_MS)));
+
+/** The clubs a leader closed and can still bring back, newest first. */
+export function closedClubs(db: Db, userId: string, nowMs = Date.now()): Promise<Row[]> {
+  return db.select().from(clubs).where(closedBy(userId, nowMs)).orderBy(desc(clubs.deletedAt));
+}
+
+/** The leader brings a closed club back as it was: its members, talk and what it read. */
+export async function restoreBookClub(
+  db: Db,
+  actor: EventActor,
+  clubId: string,
+  nowMs = Date.now(),
+): Promise<Row> {
+  const [club] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.id, clubId), closedBy(actor.userId, nowMs)));
+  if (!club) throw domainErrors.notFound("Book club not found.");
+  // A club is published as it is made, so that day is the one it gets back.
+  return (await clubsRepo.updateClub(db, clubId, {
+    deletedAt: null,
+    publishedAt: club.createdAt,
+  }))!;
+}
+
+/** The nightly job: a club closed more than 30 days ago goes for good. Its reads stay, each on its own. */
+export async function clearClosedClubs(db: Db, nowMs = Date.now()): Promise<number> {
+  const gone = await db
+    .delete(clubs)
+    .where(lt(clubs.deletedAt, new Date(nowMs - RESTORE_MS)))
+    .returning({ id: clubs.id });
+  return gone.length;
 }
 
 /** `isBookClub`, for a query. */

@@ -98,24 +98,6 @@ export function useMorePosts(threadId: string, firstCursor: string | null) {
   });
 }
 
-/** The ratings readers shared with a read. `show` asks to see them before the viewer has finished the book. */
-export function useReadRatings(readId: string, show = false) {
-  const api = useApi();
-  return useSeededQuery({
-    queryKey: [...keys.reads, "ratings", readId, show],
-    queryFn: () => api.get<W.ReadRatings>(`/reads/${readId}/ratings${show ? "?show=1" : ""}`),
-  });
-}
-
-/** The viewer's rating of the read's book, shared with the read or kept to themselves. */
-export function useShareRating() {
-  const api = useApi();
-  return useWrite<W.ShareRatingInput & { readId: string }>({
-    write: ({ readId, ...input }) => api.put(`/reads/${readId}/rating`, input),
-    invalidates: ({ readId }) => [[...keys.reads, "ratings", readId], keys.diary],
-  });
-}
-
 export function useCreateThread() {
   const api = useApi();
   return useWrite<W.CreateReadThreadInput & { readId: string }, { thread: W.ReadThreadItem }>({

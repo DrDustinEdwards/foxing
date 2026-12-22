@@ -1,10 +1,11 @@
-import { useBookClubsIndex } from "@foxing/client/book-clubs";
+import { useBookClubsIndex, useRestoreBookClub } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
 import type { BookClubCard, BookClubsIndex } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
+import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState } from "~/components/ui";
+import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -41,7 +42,8 @@ function ClubRow({ club }: { club: BookClubCard }) {
 }
 
 export default function Clubs({ loaderData }: Route.ComponentProps) {
-  const { mine, discover } = useBookClubsIndex(loaderData).data;
+  const { mine, discover, closed } = useBookClubsIndex(loaderData).data;
+  const restore = useRestoreBookClub();
 
   return (
     <PageShell>
@@ -82,6 +84,31 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
             </div>
           )}
         </section>
+
+        {closed.length > 0 ? (
+          <section className="cap-stack" data-gap="4">
+            <h2 className="fx-clubs-caps">Closed by you</h2>
+            <ul className="cap-stack" data-gap="3">
+              {closed.map((club) => (
+                <li key={club.id} className="cap-cluster" data-gap="4" data-align="center">
+                  <span className="cap-text" data-face="ui">
+                    {club.name} · can come back until <Time at={club.restoreBy} format="date" />
+                  </span>
+                  <button
+                    type="button"
+                    className="cap-btn"
+                    data-size="sm"
+                    disabled={restore.pending}
+                    onClick={() => restore.fire({ clubId: club.id })}
+                  >
+                    Bring it back
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <FormError error={restore.error} />
+          </section>
+        ) : null}
       </Container>
     </PageShell>
   );

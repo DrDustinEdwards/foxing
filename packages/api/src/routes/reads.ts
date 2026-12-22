@@ -117,6 +117,12 @@ readRoutes.post("/reads/:id/finish", rateLimit("write"), async (c) => {
   return c.json(await readOf(c, read));
 });
 
+readRoutes.post("/reads/:id/reopen", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const read = await readsDomain.reopenRead(c.get("db"), actor, c.req.param("id"));
+  return c.json(await readOf(c, read));
+});
+
 readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const id = c.req.param("id");
@@ -285,7 +291,14 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const left = await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  // `?keepWriting=0`: the person's posts there are taken down and their shared notes made private as they go.
+  const left = await seatsDomain.leaveRead(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    readBilling(c),
+    c.req.query("keepWriting") !== "0",
+  );
   await Promise.all(left.map((readId) => c.get("hub").disconnect(readId, actor.userId)));
   return c.json({ ok: true });
 });

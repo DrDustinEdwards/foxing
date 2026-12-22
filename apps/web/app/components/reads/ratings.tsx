@@ -1,5 +1,5 @@
 // The ratings a read's people chose to share: your own first, then everyone's once you have finished the book or ask to see.
-import { useReadRatings, useShareRating } from "@foxing/client";
+import { useReadRatings, useShareRating } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";

@@ -3,7 +3,14 @@
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
-import { clubReads, clubsOf, isBookClub, listedClubs } from "../domain/book-clubs";
+import {
+  RESTORE_DAYS,
+  closedClubs,
+  clubReads,
+  clubsOf,
+  isBookClub,
+  listedClubs,
+} from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readThreads } from "../domain/read-talk";
 import * as clubsRepo from "../repositories/clubs";
@@ -40,6 +47,7 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       leader: leaders.get(r.creatorId) ?? null,
       memberCount,
       canJoin: r.maxMembers == null || memberCount < r.maxMembers,
+      full: r.maxMembers != null && memberCount >= r.maxMembers,
       goalBooks: r.goalBooks,
       adultsOnly: r.adultsOnly,
       memberCan: r.memberCan
@@ -67,10 +75,23 @@ export async function myBookClubs(db: Db, userId: string): Promise<W.MyBookClubC
   );
 }
 
+/** GET /clubs/closed: the clubs a leader closed and can still bring back. */
+export async function closedBookClubs(db: Db, userId: string): Promise<W.ClosedClub[]> {
+  return (await closedClubs(db, userId)).map((c) => ({
+    id: c.id,
+    name: c.name,
+    restoreBy: (c.deletedAt?.getTime() ?? 0) + RESTORE_DAYS * 86_400_000,
+  }));
+}
+
 export async function bookClubsIndex(db: Db, userId: string): Promise<W.BookClubsIndex> {
-  const [mine, listed] = await Promise.all([myBookClubs(db, userId), listedBookClubs(db)]);
+  const [mine, listed, closed] = await Promise.all([
+    myBookClubs(db, userId),
+    listedBookClubs(db),
+    closedBookClubs(db, userId),
+  ]);
   const mineIds = new Set(mine.map((c) => c.id));
-  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)) };
+  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)), closed };
 }
 
 /** One club's card, for the routes that answer with the club they changed. */

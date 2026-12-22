@@ -140,6 +140,8 @@ export interface ReadCard extends ReadRef {
   price: ReadPrice | null;
   seatsTaken: number;
   canJoin: boolean;
+  /** It takes readers but every seat is taken: joining puts the person on the waiting list. */
+  full: boolean;
   /** The book club the read belongs to: its members get a seat, and nobody else joins. Null for a read on its own. */
   club: BookClubRef | null;
 }

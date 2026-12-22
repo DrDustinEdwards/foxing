@@ -8,6 +8,7 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   isNotNull,
   max,
   min,
@@ -152,6 +153,7 @@ export function listSeatsForUser(db: Db, userId: string) {
       and(
         eq(clubMembers.userId, userId),
         notInArray(clubMembers.status, ["left", "ended", "banned"]),
+        isNull(clubs.deletedAt),
       ),
     )
     .orderBy(sql`${clubs.updatedAt} DESC`);
@@ -167,7 +169,7 @@ export async function countOpenReads(db: Db, userId: string) {
       and(
         eq(clubMembers.userId, userId),
         inArray(clubMembers.status, SEATED),
-        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL`,
+        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL AND ${clubs.deletedAt} IS NULL`,
       ),
     )
     .groupBy(sql`1`);

@@ -28,6 +28,19 @@ bookClubRoutes.get("/clubs/mine", async (c) => {
   return c.json({ clubs: await views.myBookClubs(c.get("db"), session.id) });
 });
 
+bookClubRoutes.get("/clubs/closed", async (c) => {
+  const session = requireSession(c);
+  return c.json({ clubs: await views.closedBookClubs(c.get("db"), session.id) });
+});
+
+// A club its leader closed comes back as it was, for 30 days after.
+bookClubRoutes.post("/clubs/:id/restore", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const club = await bookClubsDomain.restoreBookClub(db, actor, c.req.param("id"));
+  return c.json({ club: await views.bookClubCard(db, club) });
+});
+
 bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   const viewerId = c.get("session")?.id ?? null;
   const page = await views.bookClubPage(

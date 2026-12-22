@@ -244,6 +244,20 @@ export async function finishRead(
   return finished ?? read;
 }
 
+/**
+ * The leader reopens a read they finished: its seats are as they were and people can join again. Not a read with monthly seats,
+ * whose charging stopped when it was finished and is not started again from here.
+ */
+export async function reopenRead(db: Db, actor: EventActor, readId: string): Promise<Read> {
+  const read = await running(db, actor, readId);
+  if (!read.finishedAt) return read;
+  if (read.priceCents && read.priceKind === "monthly")
+    throw domainErrors.conflict(
+      "A read with monthly seats cannot be reopened. Start the next read with the same people.",
+    );
+  return (await clubsRepo.updateClub(db, readId, { finishedAt: null })) ?? read;
+}
+
 /** The seats still waiting for one: these end with the read whatever it costs. */
 const WAITING = ["invited", "requested", "waitlisted", "pending_payment"] as const;
 

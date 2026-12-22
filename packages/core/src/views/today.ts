@@ -63,6 +63,7 @@ function waitingCard(
         : null,
     seatsTaken: w.seatsTaken,
     canJoin: read.maxMembers === null || w.seatsTaken < read.maxMembers,
+    full: read.maxMembers !== null && w.seatsTaken >= read.maxMembers,
     club: (read.clubId && ownClubs.get(read.clubId)) || null,
     seat: { role: w.role as W.SeatRole, status: w.status as W.SeatStatus },
   };
