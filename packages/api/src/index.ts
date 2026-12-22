@@ -16,6 +16,7 @@ import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
 import { bookClubRoutes } from "./routes/book-clubs";
 import { catalogRoutes } from "./routes/catalog";
+import { bookForumRoutes } from "./routes/book-forum";
 import { chapterRoutes } from "./routes/chapters";
 import { readTalkRoutes } from "./routes/read-talk";
 import { readRoutes } from "./routes/reads";
@@ -71,6 +72,7 @@ export function createApi(deps: ApiDeps) {
 
   app.route("/", catalogRoutes);
   app.route("/", chapterRoutes);
+  app.route("/", bookForumRoutes);
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
   app.route("/", uploadRoutes);

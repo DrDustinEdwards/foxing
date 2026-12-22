@@ -14,7 +14,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import { likeSummary } from "../repositories/reactions";
 import { forgetHeld, hasBlocked, notBlocked, notHeld } from "../repositories/safety";
-import { bookChapters, clubPosts, clubThreads, clubs, readChapters } from "../schema";
+import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
 import { queueHeld, screen } from "./screen";
@@ -107,13 +107,16 @@ async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.Read
   }));
 }
 
+/** A forum's ref names its book, which is where its pages live. */
 async function readRef(db: Db, readId: string): Promise<W.ReadRef> {
   const [read] = await db
-    .select({ id: clubs.id, slug: clubs.slug, title: clubs.name })
+    .select({ id: clubs.id, slug: clubs.slug, title: clubs.name, bookSlug: books.slug })
     .from(clubs)
+    .leftJoin(books, and(eq(books.id, clubs.currentBookId), eq(clubs.isForum, true)))
     .where(eq(clubs.id, readId));
   if (!read) throw domainErrors.notFound("Read not found.");
-  return read;
+  const { bookSlug, ...ref } = read;
+  return bookSlug ? { ...ref, bookSlug } : ref;
 }
 
 /** Threads with the words in their title or in a post that still stands. The table is named outright: this runs inside a one-table query. */
@@ -236,7 +239,36 @@ export async function chapterThread(
     .where(and(eq(readChapters.clubId, readId), eq(readChapters.chapterId, chapterId)));
   if (!row) return null;
   if (row.threadId) return clubsRepo.getThreadById(db, row.threadId);
-  // One thread a chapter in a read (club_threads_chapter_uq): the second of two arrivals inserts nothing and reads the first's.
+  const thread = await openChapterThread(db, readId, chapterId);
+  if (!thread) return null;
+  await db
+    .update(readChapters)
+    .set({ threadId: thread.id })
+    .where(
+      and(
+        eq(readChapters.clubId, readId),
+        eq(readChapters.chapterId, chapterId),
+        isNull(readChapters.threadId),
+      ),
+    );
+  return thread;
+}
+
+/**
+ * The one thread of a chapter of the read's own book (club_threads_chapter_uq), made when it is not there: the second of two arrivals
+ * inserts nothing and reads the first's. A forum's chapters have no schedule row, so this is all there is to theirs.
+ */
+export async function openChapterThread(
+  db: Db,
+  readId: string,
+  chapterId: string,
+): Promise<Thread | null> {
+  const [row] = await db
+    .select({ title: bookChapters.title, bookId: bookChapters.bookId, creatorId: clubs.creatorId })
+    .from(bookChapters)
+    .innerJoin(clubs, eq(clubs.currentBookId, bookChapters.bookId))
+    .where(and(eq(clubs.id, readId), eq(bookChapters.id, chapterId)));
+  if (!row) return null;
   await db
     .insert(clubThreads)
     .values({
@@ -252,16 +284,6 @@ export async function chapterThread(
     .select()
     .from(clubThreads)
     .where(and(eq(clubThreads.clubId, readId), eq(clubThreads.chapterId, chapterId)));
-  await db
-    .update(readChapters)
-    .set({ threadId: thread.id })
-    .where(
-      and(
-        eq(readChapters.clubId, readId),
-        eq(readChapters.chapterId, chapterId),
-        isNull(readChapters.threadId),
-      ),
-    );
   return thread;
 }
 

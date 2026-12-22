@@ -25,7 +25,10 @@ export function ThreadsSection({
   threads,
   canWrite,
   search = false,
+  base,
 }: {
+  /** Where its thread pages live when that is not under the read: a book's forum. */
+  base?: string;
   readId: string;
   slug: string;
   threads: ReadThreadItem[];
@@ -123,7 +126,7 @@ export function ThreadsSection({
         <ul className="cap-stack" data-gap="3">
           {shown.map((t) => (
             <li key={t.id}>
-              <Link to={`/reads/${slug}/t/${t.id}`}>
+              <Link to={`${base ?? `/reads/${slug}`}/t/${t.id}`}>
                 <div className="cap-card">
                   {t.type === "announcement" || t.isPinned ? (
                     <p className="fx-club-sections-caps">

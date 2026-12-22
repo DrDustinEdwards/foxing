@@ -118,6 +118,8 @@ export interface ReadRef {
   id: string;
   slug: string | null;
   title: string;
+  /** Only on a book's forum: the book its pages live under. */
+  bookSlug?: string;
 }
 
 /** A read in a list. */

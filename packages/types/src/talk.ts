@@ -222,3 +222,19 @@ export interface SyncReaderChapterPayload {
 
 /** What POST /sync says about one queued note, beside its usual status. */
 export type SyncNoteOutcome = Pick<SaveNoteResult, "keptPrivate">;
+
+/** A chapter of the book on its forum: its talk opens once the reader has got that far. */
+export interface ForumChapter {
+  chapterId: string;
+  title: string;
+  open: boolean;
+  /** 0 while closed. */
+  postCount: number;
+}
+
+/** GET /books/:id/forum: the book's open talk page. */
+export interface BookForumPage extends ReadThreadsPage {
+  forum: ReadRef & { bookSlug: string };
+  canWrite: boolean;
+  chapters: ForumChapter[];
+}
