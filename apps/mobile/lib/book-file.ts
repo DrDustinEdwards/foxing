@@ -12,6 +12,11 @@ const ROOT = `${FileSystem.documentDirectory}books/`;
 // Where files sat before they were kept per reader.
 const OLD_ROOT = `${FileSystem.documentDirectory}epubs/`;
 
+/** The folder that holds everything this phone keeps for one reader. */
+export function readerFolder(userId: string): string {
+  return `${ROOT}${userId}/`;
+}
+
 /** Where that copy sits once `ensureBookFile` has answered. */
 export function bookFileOnPhone(key: string): string {
   return `${ROOT}${key}.epub`;

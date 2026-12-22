@@ -218,7 +218,8 @@ export default function Reader() {
     }
   }
 
-  if (readerPage.isPending || !prefsLoaded) return <ReaderPending />;
+  if (readerPage.isPending || !prefsLoaded || (book && initialCfi === undefined))
+    return <ReaderPending />;
 
   if (!book || !userId) return <ReaderMissingBook onBack={() => router.back()} />;
 

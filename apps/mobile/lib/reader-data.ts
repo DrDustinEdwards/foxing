@@ -56,6 +56,21 @@ export function useReaderWrites(bookId: string | null) {
         finishedAt?: number | null;
       }) {
         if (!bookId) return;
+        // The loaded pages follow the save, so a reopen (or a relaunch with no connection) starts at this place, not the one first loaded.
+        const { progress, progressPct, status } = fields;
+        if (progress !== undefined)
+          qc.setQueryData<W.ReaderPage>(keys.readerPage(bookId), (page) =>
+            page ? { ...page, initialLocator: progress } : page,
+          );
+        qc.setQueryData<W.MyBookState>(keys.myBook(bookId), (mine) =>
+          mine
+            ? {
+                ...mine,
+                ...(progressPct === undefined ? {} : { progressPct }),
+                ...(status === undefined ? {} : { status }),
+              }
+            : mine,
+        );
         void queueWrite({ resource: "user_book", verb: "update", payload: { bookId, ...fields } });
       },
       logSession(s: {

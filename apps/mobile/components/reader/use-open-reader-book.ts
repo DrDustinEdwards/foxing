@@ -19,15 +19,23 @@ export function useOpenReaderBook({
   writes: ReturnType<typeof useReaderWrites>;
   setProgress: Dispatch<SetStateAction<number>>;
 }) {
-  const [initialCfi, setInitialCfi] = useState<string | null>(null);
+  // undefined until the place to open at is known; null when the book opens at its start.
+  const [initialCfi, setInitialCfi] = useState<string | null | undefined>(undefined);
   const opened = useRef(false);
+  // A page restored from the phone is refreshed first, since another device may have read further; a slow connection is not waited for.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), 5000);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (!readerPage.data || opened.current) return;
+    if (readerPage.isFetching && !waited) return;
     if (userId && myBook.isPending) return;
     opened.current = true;
     const saved = readerPage.data.initialLocator;
     // oxlint-disable-next-line react/set-state-in-effect -- one-time seed once the book and shelf entry have loaded
-    if (saved) setInitialCfi(encodeLocator(saved));
+    setInitialCfi(saved ? encodeLocator(saved) : null);
     if (myBook.data?.progressPct) setProgress(myBook.data.progressPct / 100);
     const status = myBook.data?.status ?? null;
     if (userId && (!status || status === "want" || status === "abandoned")) {
@@ -36,6 +44,15 @@ export function useOpenReaderBook({
         ...(myBook.data?.startedAt ? {} : { startedAt: Date.now() }),
       });
     }
-  }, [readerPage.data, userId, myBook.isPending, myBook.data, writes, setProgress]);
+  }, [
+    readerPage.data,
+    readerPage.isFetching,
+    waited,
+    userId,
+    myBook.isPending,
+    myBook.data,
+    writes,
+    setProgress,
+  ]);
   return initialCfi;
 }
