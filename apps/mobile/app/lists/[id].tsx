@@ -21,6 +21,7 @@ import {
 import { ErrorScreen } from "@/components/ui/error-state";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Plus, Trash, Eye, EyeSlash, MagnifyingGlass, PencilSimple } from "phosphor-react-native";
+import { ReportButton } from "@/components/safety/report-button";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ListLikeButton } from "@/components/lists/list-like-button";
@@ -136,11 +137,19 @@ export default function ListDetailScreen() {
             <PencilSimple color={colors.textSecondary} size={20} />
           </Pressable>
         ) : (
-          <ListLikeButton
-            listId={info.id}
-            liked={page?.liked ?? false}
-            count={page?.likeCount ?? 0}
-          />
+          <>
+            <ReportButton
+              person={page?.owner ?? null}
+              targetType="reader_list"
+              targetId={info.id}
+              onBlocked={() => router.back()}
+            />
+            <ListLikeButton
+              listId={info.id}
+              liked={page?.liked ?? false}
+              count={page?.likeCount ?? 0}
+            />
+          </>
         )}
       </BackHeader>
 
