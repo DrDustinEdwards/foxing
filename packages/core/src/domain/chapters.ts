@@ -17,6 +17,7 @@ import { chapterSpans, joinSpans } from "./chapter-position";
 import { extractChapters } from "./epub-chapters";
 import type { ReadBookFile } from "./epub-package";
 import { DomainError, domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import { bookAccess, mayOpenChapter } from "./read-gate";
 
 export type BookChapterRow = typeof bookChapters.$inferSelect;
@@ -246,6 +247,8 @@ export async function setChapters(
   if (!mayEdit(book, viewerId))
     throw domainErrors.forbidden("Only its owner can change this list.");
   const kind = bookKind(book);
+  // An upload is private to its reader; a listing's or a release's chapter titles are shown to others.
+  if (kind !== "upload") assertAllowed(...input.chapters.map((c) => c.title));
   const existing = await listChapters(db, book.id);
   const byId = new Map(existing.map((c) => [c.id, c]));
   const kept = new Set<string>();

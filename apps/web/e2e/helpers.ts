@@ -24,3 +24,13 @@ export async function failApiWrite(page: Page, url: RegExp, method: string) {
       : route.continue(),
   );
 }
+
+/** The signed-in account's handle, read from its own page. */
+export async function handleFromMe(page: Page): Promise<string> {
+  await page.goto("/me");
+  const handle = await page
+    .getByText(/^@[a-z0-9_.-]+$/i)
+    .first()
+    .innerText();
+  return handle.replace(/^@/, "").trim();
+}

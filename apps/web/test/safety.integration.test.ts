@@ -238,6 +238,14 @@ describe("blocks and reports", () => {
       (await send("/diary", { bookId: "b1", review: "kys", visibility: "public" })).status,
     ).toBe(422);
 
+    // A read, its chapter intros and a book a leader lists are written for others.
+    expect((await send("/reads", { title: "kys", timezone: "UTC" })).status).toBe(422);
+    const made = await send("/reads", { title: "Slow Emma", timezone: "UTC" });
+    const { read } = (await made.json()) as { read: { id: string } };
+    expect((await send(`/reads/${read.id}`, { about: "kys" }, "PATCH")).status).toBe(422);
+    const listing = { title: "Emma", author: "Jane Austen", chapters: [{ title: "kys" }] };
+    expect((await send("/listings", listing)).status).toBe(422);
+
     expect((await note("public")).status).toBe(422);
     const mine = await note("private");
     expect(mine.status).toBe(201);
