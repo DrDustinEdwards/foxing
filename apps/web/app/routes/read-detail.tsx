@@ -15,7 +15,8 @@ import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { PollsSection } from "~/components/reads/polls";
-import { MeetingsSection, ThreadsSection } from "~/components/reads/read-talk";
+import { MeetingsSection } from "~/components/reads/meetings";
+import { ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
@@ -252,7 +253,12 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
           <PollsSection readId={read.id} polls={page.polls} leads={leads} />
         </div>
         <aside className="cap-stack" data-gap="7">
-          <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
+          <MeetingsSection
+            base={`/reads/${slug}`}
+            readId={read.id}
+            meetings={page.meetings}
+            leads={leads}
+          />
           <Members readId={read.id} title="Readers" />
           {seat.role === "owner" ? null : (
             <Leave

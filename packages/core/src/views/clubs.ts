@@ -1,9 +1,14 @@
 // A read's polls and meetings with the viewer's own answers.
 import type * as W from "@foxing/types";
+import { inArray } from "drizzle-orm";
 import type { Db } from "../db";
+import { isBookClub } from "../domain/book-clubs";
 import { readStartedBy } from "../domain/club-polls-meetings";
 import { resultOf, talliesOf } from "../domain/poll-result";
+import { readGate } from "../domain/read-gate";
 import * as clubsRepo from "../repositories/clubs";
+import * as profilesRepo from "../repositories/profiles";
+import { bookChapters, clubMeetingRsvps, clubs, clubThreads } from "../schema";
 import { bookRefs, ms } from "./wire";
 
 /**
@@ -57,27 +62,117 @@ export async function readPolls(
   );
 }
 
-/** A read's meetings with their RSVP counts and the viewer's own answer. */
-export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId: string | null) {
-  return Promise.all(
-    meetings.map(async (m): Promise<W.ClubMeetingItem> => {
-      const rsvps = await clubsRepo.listRsvps(db, m.id);
-      const counts: Record<W.RsvpStatus, number> = { going: 0, maybe: 0, not_going: 0 };
-      for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
-      const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
-      return {
-        id: m.id,
-        title: m.title,
-        description: m.description,
-        meetingDate: m.meetingDate.getTime(),
-        endDate: ms(m.endDate),
-        meetingType: m.meetingType,
-        locationName: m.locationName,
-        locationUrl: m.locationUrl,
-        isCancelled: m.isCancelled,
-        rsvps: counts,
-        myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
-      };
-    }),
-  );
+/** A read's meetings: who answered what, the viewer's own answer, and whether the viewer may change each. */
+export async function readMeetings(
+  db: Db,
+  meetings: clubsRepo.ClubMeeting[],
+  viewerId: string | null,
+): Promise<W.ClubMeetingItem[]> {
+  if (meetings.length === 0) return [];
+  const ids = meetings.map((m) => m.id);
+  const club = await clubsRepo.getClubById(db, meetings[0].clubId);
+  const [gate, answers, threads, chapters, reads] = await Promise.all([
+    viewerId ? readGate(db, viewerId, meetings[0].clubId) : null,
+    db
+      .select()
+      .from(clubMeetingRsvps)
+      .where(inArray(clubMeetingRsvps.meetingId, ids))
+      .orderBy(clubMeetingRsvps.updatedAt),
+    db
+      .select({ id: clubThreads.id, meetingId: clubThreads.meetingId })
+      .from(clubThreads)
+      .where(inArray(clubThreads.meetingId, ids)),
+    db
+      .select({ id: bookChapters.id, title: bookChapters.title })
+      .from(bookChapters)
+      .where(
+        inArray(
+          bookChapters.id,
+          meetings.flatMap((m) => [m.fromChapterId, m.toChapterId]).filter((id) => id !== null),
+        ),
+      ),
+    db
+      .select({ id: clubs.id, title: clubs.name })
+      .from(clubs)
+      .where(
+        inArray(
+          clubs.id,
+          meetings.map((m) => m.readId).filter((id) => id !== null),
+        ),
+      ),
+  ]);
+  const names = await profilesRepo.getProfileSummaries(db, [
+    ...answers.map((r) => r.userId),
+    ...meetings.flatMap((m) => m.hostId ?? []),
+  ]);
+  const nameOf = (id: string) =>
+    names.get(id)?.displayName ?? names.get(id)?.username ?? "A reader";
+  const titleOf = (rows: { id: string; title: string }[], id: string | null) =>
+    rows.find((r) => r.id === id)?.title;
+
+  return meetings.map((m) => {
+    const rsvps = answers.filter((r) => r.meetingId === m.id);
+    const counts: Record<W.RsvpStatus, number> = {
+      going: 0,
+      maybe: 0,
+      not_going: 0,
+      waitlisted: 0,
+    };
+    for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
+    const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
+    const canChange =
+      !!viewerId &&
+      (!!gate?.leads ||
+        m.hostId === viewerId ||
+        (m.createdBy === viewerId && !!club && isBookClub(club)));
+    const people = (status: W.RsvpStatus): W.MeetingPerson[] =>
+      rsvps
+        .filter((r) => r.status === status)
+        .map((r) => ({
+          id: r.userId,
+          name: nameOf(r.userId),
+          bringing: r.bringing,
+          ...(canChange && { attended: r.attended }),
+        }));
+    const [from, to, readTitle] = [
+      titleOf(chapters, m.fromChapterId),
+      titleOf(chapters, m.toChapterId),
+      titleOf(reads, m.readId),
+    ];
+    return {
+      id: m.id,
+      title: m.title,
+      description: m.description,
+      meetingDate: m.meetingDate.getTime(),
+      endDate: ms(m.endDate),
+      meetingType: m.meetingType,
+      locationName: m.locationName,
+      locationAddress: m.locationAddress,
+      locationUrl: m.locationUrl,
+      isCancelled: m.isCancelled,
+      revision: m.revision,
+      repeat: m.seriesId ? (m.recurrenceRule as W.MeetingRepeat) : null,
+      rsvpLimit: m.rsvpLimit,
+      host: m.hostId ? { id: m.hostId, name: nameOf(m.hostId) } : null,
+      discusses:
+        m.readId && m.fromChapterId && m.toChapterId && from && to && readTitle
+          ? {
+              readId: m.readId,
+              readTitle,
+              fromChapterId: m.fromChapterId,
+              toChapterId: m.toChapterId,
+              from,
+              to,
+            }
+          : null,
+      rsvps: counts,
+      myRsvp: mine && mine.status in counts ? (mine.status as W.RsvpStatus) : null,
+      myBringing: mine?.bringing ?? null,
+      going: people("going"),
+      maybe: people("maybe"),
+      waiting: people("waitlisted"),
+      threadId: threads.find((t) => t.meetingId === m.id)?.id ?? null,
+      canChange,
+    };
+  });
 }

@@ -188,18 +188,20 @@ const handlers: EventHandlers = {
   },
 
   "club.meeting.created": (_actor, payload) => {
-    const { recipientIds, clubId, clubName, meetingTitle, meetingId } = payload as {
+    const { recipientIds, clubId, clubName, meetingTitle, meetingId, news } = payload as {
       recipientIds: string[];
       clubId: string;
       clubName: string;
       meetingTitle: string;
       meetingId: string;
+      /** What happened to a meeting people already know of; without it the meeting is new. */
+      news?: string;
     };
     return {
       notifications: recipientIds.map((userId) => ({
         userId,
         type: "meeting_reminder" as const,
-        title: `New meeting in ${clubName}`,
+        title: news ?? `New meeting in ${clubName}`,
         body: meetingTitle,
         data: { meetingId, clubId },
       })),

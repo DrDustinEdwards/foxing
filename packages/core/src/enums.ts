@@ -109,6 +109,8 @@ export const pollType = z.enum(pollTypeValues);
 export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as const);
 export const meetingType = z.enum(meetingTypeValues);
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
+/** A repeat makes this meeting and the next three. */
+export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
 export const reportTargetValues = tuple([

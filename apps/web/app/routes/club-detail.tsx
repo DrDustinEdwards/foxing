@@ -11,7 +11,8 @@ import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { PollsSection } from "~/components/reads/polls";
-import { MeetingsSection, ThreadsSection } from "~/components/reads/read-talk";
+import { MeetingsSection } from "~/components/reads/meetings";
+import { ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
@@ -143,7 +144,12 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
           ) : null}
         </div>
         <aside className="cap-stack" data-gap="7">
-          <MeetingsSection readId={club.id} meetings={page.meetings} leads />
+          <MeetingsSection
+            base={`/clubs/${slug}`}
+            readId={club.id}
+            meetings={page.meetings}
+            leads
+          />
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
           {seat.role === "owner" ? null : (
             <Leave

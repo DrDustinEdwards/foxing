@@ -1,6 +1,17 @@
 export type ClubRole = "owner" | "moderator" | "member";
 
-export type RsvpStatus = "going" | "maybe" | "not_going";
+/** `waitlisted` is given, never asked for: "going" to a full meeting. */
+export type RsvpStatus = "going" | "maybe" | "not_going" | "waitlisted";
+/** What a person can answer. */
+export type RsvpAnswer = Exclude<RsvpStatus, "waitlisted">;
+export type MeetingRepeat = "weekly" | "biweekly" | "monthly";
+export interface MeetingPerson {
+  id: string;
+  name: string;
+  bringing: string | null;
+  /** Whether they came; only the people who run the meeting are sent it. */
+  attended?: boolean | null;
+}
 
 export interface ClubPollItem {
   id: string;
@@ -50,10 +61,34 @@ export interface ClubMeetingItem {
   endDate: number | null;
   meetingType: string;
   locationName: string | null;
+  locationAddress: string | null;
   locationUrl: string | null;
   isCancelled: boolean;
+  /** Raised by each change; a calendar that holds the meeting takes the newer one. */
+  revision: number;
+  repeat: MeetingRepeat | null;
+  rsvpLimit: number | null;
+  host: { id: string; name: string } | null;
+  /** The chapters it discusses, by title, and the read they are in. */
+  discusses: {
+    readId: string;
+    readTitle: string;
+    fromChapterId: string;
+    toChapterId: string;
+    from: string;
+    to: string;
+  } | null;
   rsvps: Record<RsvpStatus, number>;
   myRsvp: RsvpStatus | null;
+  myBringing: string | null;
+  /** Who answered, the longest-standing first. */
+  going: MeetingPerson[];
+  maybe: MeetingPerson[];
+  waiting: MeetingPerson[];
+  /** The meeting's own thread, once someone has opened it. */
+  threadId: string | null;
+  /** The viewer may change it or call it off. */
+  canChange: boolean;
 }
 
 /** The keepalive frames of a club's live socket. The ClubRoom registers this exact

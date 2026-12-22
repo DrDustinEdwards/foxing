@@ -20,6 +20,7 @@ export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
+export * as clubMeetingsDomain from "./club-meetings";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 
 export * as socialDomain from "./social";

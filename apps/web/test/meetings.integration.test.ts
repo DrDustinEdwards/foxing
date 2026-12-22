@@ -1,0 +1,199 @@
+import type * as W from "@foxing/types";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import * as schema from "@foxing/core/schema";
+import { api, DAY, db, post, seedChapters, seedClub, wipe } from "./reads-seed";
+
+type Made = { meeting: W.ReadMeeting };
+let clubId = "";
+const soon = Date.now() + 3 * DAY;
+const meet = (body: Partial<W.CreateMeetingInput> = {}, user = "lead") =>
+  post<Made>(`/reads/${clubId}/meetings`, user, {
+    title: "Chapter night",
+    meetingDate: soon,
+    ...body,
+  });
+const change = (id: string, user: string, body: W.UpdateMeetingInput) =>
+  api<Made>(`/meetings/${id}`, { method: "PATCH", user, body });
+const answer = (id: string, user: string, status: W.RsvpAnswer, bringing?: string) =>
+  post<{ status: W.RsvpStatus }>(`/meetings/${id}/rsvp`, user, { status, bringing });
+const page = async (user = "lead") =>
+  (await api<W.BookClubMemberPage>(`/clubs/${clubId}`, { user })).body;
+const shown = async (id: string, user = "lead") =>
+  (await page(user)).meetings.find((m) => m.id === id) as W.ReadMeeting;
+const told = async (user: string) =>
+  (await db().select().from(schema.notifications).where(eq(schema.notifications.userId, user)))
+    .filter((n) => n.type === "meeting_reminder")
+    .map((n) => n.title);
+
+beforeEach(async () => {
+  await wipe();
+  clubId = await seedClub("ann", "bob", "cy");
+});
+
+describe("the meeting page", () => {
+  it("shows the place, the link, the host and who is coming with what they bring", async () => {
+    const { body, status } = await meet({
+      meetingType: "hybrid",
+      locationName: "The Owl Cafe",
+      locationAddress: "12 High Street",
+      locationUrl: "https://meet.example/owl",
+      endDate: soon + 3_600_000,
+      hostId: "ann",
+    });
+    expect(status).toBe(201);
+    const id = body.meeting.id;
+    expect((await answer(id, "bob", "going", "the wine")).body.status).toBe("going");
+    await answer(id, "cy", "maybe");
+
+    const m = await shown(id, "cy");
+    expect(m).toMatchObject({
+      locationName: "The Owl Cafe",
+      locationAddress: "12 High Street",
+      locationUrl: "https://meet.example/owl",
+      host: { id: "ann" },
+      rsvps: { going: 1, maybe: 1 },
+      myRsvp: "maybe",
+      canChange: false,
+    });
+    expect(m.going).toEqual([{ id: "bob", name: expect.any(String), bringing: "the wine" }]);
+    // The host changes the meeting; another member does not.
+    expect((await shown(id, "ann")).canChange).toBe(true);
+    expect((await change(id, "cy", { title: "Mine now" })).status).toBe(403);
+    expect((await meet({ hostId: "stranger" })).status).toBe(422);
+    expect((await meet({ endDate: soon - 1 })).status).toBe(422);
+  });
+
+  it("tells people when a meeting moves or is called off, and raises its revision", async () => {
+    const id = (await meet()).body.meeting.id;
+    await answer(id, "bob", "not_going");
+    // A new title alone tells nobody.
+    expect(
+      (await change(id, "lead", { title: "Chapter night, again" })).body.meeting.revision,
+    ).toBe(1);
+    expect(await told("ann")).toEqual(["New meeting in Thursday readers"]);
+
+    const moved = await change(id, "lead", { meetingDate: soon + DAY });
+    expect(moved.body.meeting).toMatchObject({ revision: 2, meetingDate: soon + DAY });
+    expect(await told("ann")).toContain("A meeting moved");
+    // Someone who said they are not coming is left alone.
+    expect(await told("bob")).not.toContain("A meeting moved");
+
+    expect((await post<Made>(`/meetings/${id}/cancel`, "lead")).body.meeting.isCancelled).toBe(
+      true,
+    );
+    expect(await told("ann")).toContain("A meeting was called off");
+    expect((await answer(id, "ann", "going")).status).toBe(409);
+    expect((await change(id, "lead", { title: "Back on" })).status).toBe(409);
+  });
+
+  it("keeps a limit: the next person waits, and takes the place that opens", async () => {
+    const id = (await meet({ rsvpLimit: 1 })).body.meeting.id;
+    expect((await answer(id, "ann", "going")).body.status).toBe("going");
+    expect((await answer(id, "bob", "going")).body.status).toBe("waitlisted");
+    expect((await answer(id, "cy", "going")).body.status).toBe("waitlisted");
+    // Asking again does not lose bob's place in the line.
+    expect((await answer(id, "bob", "going")).body.status).toBe("waitlisted");
+    const full = await shown(id, "bob");
+    expect(full).toMatchObject({ rsvps: { going: 1, waitlisted: 2 }, myRsvp: "waitlisted" });
+    expect(full.waiting.map((p) => p.id)).toEqual(["bob", "cy"]);
+
+    await answer(id, "ann", "not_going");
+    expect((await shown(id, "bob")).myRsvp).toBe("going");
+    expect((await shown(id, "cy")).myRsvp).toBe("waitlisted");
+    expect(await told("bob")).toContain("A place opened: you are going");
+    // A bigger limit seats the rest.
+    await change(id, "lead", { rsvpLimit: 2 });
+    expect((await shown(id, "cy")).myRsvp).toBe("going");
+  });
+
+  it("repeats: the meeting and the next three, changed or called off one at a time or from one on", async () => {
+    const first = (await meet({ repeat: "weekly", endDate: soon + 3_600_000 })).body.meeting;
+    expect(first.repeat).toBe("weekly");
+    const all = (await page()).meetings;
+    expect(all.map((m) => m.meetingDate - soon)).toEqual([0, 7 * DAY, 14 * DAY, 21 * DAY]);
+    expect(all.every((m) => m.endDate === m.meetingDate + 3_600_000)).toBe(true);
+    // One notice for the lot.
+    expect(await told("ann")).toHaveLength(1);
+
+    await change(all[1].id, "lead", {
+      meetingDate: all[1].meetingDate + DAY,
+      locationName: "Upstairs",
+      scope: "following",
+    });
+    const after = (await page()).meetings;
+    expect(after.map((m) => m.meetingDate - soon)).toEqual([0, 8 * DAY, 15 * DAY, 22 * DAY]);
+    expect(after.map((m) => m.locationName)).toEqual([null, "Upstairs", "Upstairs", "Upstairs"]);
+
+    await change(after[3].id, "lead", { title: "The last one" });
+    expect(
+      (await page()).meetings.map((m) => m.title).filter((t) => t === "The last one"),
+    ).toHaveLength(1);
+
+    await post(`/meetings/${after[2].id}/cancel`, "lead", { scope: "following" });
+    expect((await page()).meetings.map((m) => m.isCancelled)).toEqual([false, false, true, true]);
+  });
+
+  it("says which chapters a meeting discusses, from a read of the club only", async () => {
+    await seedChapters("book", 3);
+    await seedChapters("other", 2);
+    const read = await post<{ read: W.ReadCard }>(`/clubs/${clubId}/reads`, "lead", {
+      bookId: "book",
+    });
+    expect(read.status).toBe(201);
+    const { reads } = (
+      await api<{ reads: W.MeetingRead[] }>(`/reads/${clubId}/meeting-reads`, { user: "ann" })
+    ).body;
+    expect(reads).toHaveLength(1);
+    const [one, two] = reads[0].chapters;
+
+    const made = await meet({
+      discussesReadId: reads[0].id,
+      fromChapterId: one.id,
+      toChapterId: two.id,
+    });
+    expect(made.body.meeting.discusses).toMatchObject({ from: one.title, to: two.title });
+    // Backwards, or a chapter of another book: refused.
+    expect(
+      (await meet({ discussesReadId: reads[0].id, fromChapterId: two.id, toChapterId: one.id }))
+        .status,
+    ).toBe(422);
+    const [stray] = await db()
+      .select()
+      .from(schema.bookChapters)
+      .where(eq(schema.bookChapters.bookId, "other"));
+    expect((await meet({ discussesReadId: reads[0].id, fromChapterId: stray.id })).status).toBe(
+      422,
+    );
+    expect((await meet({ discussesReadId: "nope", fromChapterId: one.id })).status).toBe(422);
+  });
+
+  it("records a meeting that already happened, quietly, and who came", async () => {
+    const was = await meet({ meetingDate: Date.now() - DAY, title: "Last month" });
+    expect(was.status).toBe(201);
+    expect(await told("ann")).toEqual([]);
+    // Only the people leading enter the past.
+    expect((await meet({ meetingDate: Date.now() - DAY }, "ann")).status).toBe(403);
+    const id = was.body.meeting.id;
+    expect((await answer(id, "ann", "going")).status).toBe(409);
+
+    expect(
+      (await post(`/meetings/${id}/attended`, "ann", { userId: "ann", attended: true })).status,
+    ).toBe(403);
+    await post(`/meetings/${id}/attended`, "lead", { userId: "ann", attended: true });
+    const [row] = await db()
+      .select()
+      .from(schema.clubMeetingRsvps)
+      .where(eq(schema.clubMeetingRsvps.meetingId, id));
+    expect(row).toMatchObject({ userId: "ann", attended: true });
+  });
+
+  it("gives each meeting one thread, made on first use", async () => {
+    const id = (await meet()).body.meeting.id;
+    expect((await shown(id)).threadId).toBeNull();
+    const first = await post<{ threadId: string }>(`/meetings/${id}/thread`, "ann");
+    const again = await post<{ threadId: string }>(`/meetings/${id}/thread`, "bob");
+    expect(again.body.threadId).toBe(first.body.threadId);
+    expect((await shown(id)).threadId).toBe(first.body.threadId);
+  });
+});

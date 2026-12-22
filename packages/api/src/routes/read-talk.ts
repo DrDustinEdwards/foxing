@@ -5,8 +5,12 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import {
+  attendanceInput,
+  cancelMeetingInput,
   chapterNotes,
+  clubMeetingsDomain,
   clubPollsMeetingsDomain,
+  clubsRepo,
   createMeetingInput,
   createPollInput,
   createPostInput,
@@ -17,6 +21,7 @@ import {
   removeInput,
   revealChapter,
   rsvpInput,
+  updateMeetingInput,
   views,
   votePollInput,
 } from "@foxing/core";
@@ -24,6 +29,8 @@ import { errors } from "../error";
 import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+
+type Db = Env["Variables"]["db"];
 
 export const readTalkRoutes = new Hono<Env>();
 
@@ -187,26 +194,72 @@ readTalkRoutes.post("/polls/:id/close", rateLimit("write"), async (c) => {
   return c.json({ result });
 });
 
+/** One meeting as its screens show it, for the person asking. */
+async function meetingItem(
+  db: Db,
+  meeting: Parameters<typeof views.readMeetings>[1][number],
+  viewerId: string,
+) {
+  const [item] = await views.readMeetings(db, [meeting], viewerId);
+  return { meeting: item };
+}
+
 readTalkRoutes.post("/reads/:id/meetings", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const db = c.get("db");
   const input = await parseJson(c, createMeetingInput);
-  const made = await clubPollsMeetingsDomain.createMeeting(db, actor, c.req.param("id"), input);
-  const [meeting] = await views.readMeetings(db, [made], actor.userId);
-  return c.json({ meeting }, 201);
+  const made = await clubMeetingsDomain.createMeeting(db, actor, c.req.param("id"), input);
+  return c.json(await meetingItem(db, made, actor.userId), 201);
+});
+
+/** What a meeting of this read or club can discuss: its reads and their chapters. */
+readTalkRoutes.get("/reads/:id/meeting-reads", async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const gate = await readGate(db, actor.userId, c.req.param("id"));
+  const club = gate?.talk ? await clubsRepo.getClubById(db, c.req.param("id")) : null;
+  if (!club) return c.json({ reads: [] });
+  return c.json({ reads: await clubMeetingsDomain.discussable(db, club) });
+});
+
+readTalkRoutes.patch("/meetings/:id", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const input = await parseJson(c, updateMeetingInput);
+  const changed = await clubMeetingsDomain.updateMeeting(db, actor, c.req.param("id"), input);
+  return c.json(await meetingItem(db, changed, actor.userId));
 });
 
 readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const db = c.get("db");
-  const called = await clubPollsMeetingsDomain.cancelMeeting(db, actor, c.req.param("id"));
-  const [meeting] = await views.readMeetings(db, [called], actor.userId);
-  return c.json({ meeting });
+  // The body is optional: without one, only this meeting is called off.
+  const { scope } = cancelMeetingInput.parse(await c.req.json().catch(() => ({})));
+  const called = await clubMeetingsDomain.cancelMeeting(db, actor, c.req.param("id"), scope);
+  return c.json(await meetingItem(db, called, actor.userId));
 });
 
 readTalkRoutes.post("/meetings/:id/rsvp", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { status } = await parseJson(c, rsvpInput);
-  await clubPollsMeetingsDomain.rsvpMeeting(c.get("db"), actor, c.req.param("id"), status);
-  return c.json({ ok: true });
+  const input = await parseJson(c, rsvpInput);
+  const { status } = await clubMeetingsDomain.rsvpMeeting(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    input,
+  );
+  return c.json({ ok: true, status });
+});
+
+readTalkRoutes.post("/meetings/:id/attended", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const input = await parseJson(c, attendanceInput);
+  const meeting = await clubMeetingsDomain.markAttended(db, actor, c.req.param("id"), input);
+  return c.json(await meetingItem(db, meeting, actor.userId));
+});
+
+readTalkRoutes.post("/meetings/:id/thread", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  return c.json(await clubMeetingsDomain.meetingThread(c.get("db"), actor, c.req.param("id")));
 });
