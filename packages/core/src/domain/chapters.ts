@@ -247,10 +247,16 @@ export async function setChapters(
   if (!mayEdit(book, viewerId))
     throw domainErrors.forbidden("Only its owner can change this list.");
   const kind = bookKind(book);
-  // An upload is private to its reader; a listing's or a release's chapter titles are shown to others.
-  if (kind !== "upload") assertAllowed(...input.chapters.map((c) => c.title));
   const existing = await listChapters(db, book.id);
   const byId = new Map(existing.map((c) => [c.id, c]));
+  // An upload is private to its reader; a listing's or a release's chapter titles are shown to others. A title left as it was is not checked again.
+  if (kind !== "upload") {
+    assertAllowed(
+      ...input.chapters
+        .filter((c) => !c.id || byId.get(c.id)?.title !== c.title)
+        .map((c) => c.title),
+    );
+  }
   const kept = new Set<string>();
   for (const c of input.chapters) {
     if (c.id === undefined) {
