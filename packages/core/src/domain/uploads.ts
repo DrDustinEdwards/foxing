@@ -13,7 +13,7 @@ import {
   explodeEpub,
   HELD_BYTES,
   ORIGINAL_FILE,
-  readText,
+  readEntryText,
   type ExplodeResult,
   type PutFile,
 } from "./epub-explode";
@@ -44,7 +44,7 @@ const storage = <T>(work: Promise<T>): Promise<T> =>
   });
 
 async function refuseDrm(zip: Zip): Promise<void> {
-  const encryption = (await readText(zip, "META-INF/encryption.xml")) ?? "";
+  const encryption = (await readEntryText(zip, "META-INF/encryption.xml")) ?? "";
   const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || zip.entries.has("META-INF/rights.xml"))
     throw new BookFileError("This book has DRM. Foxing only opens DRM-free books.");

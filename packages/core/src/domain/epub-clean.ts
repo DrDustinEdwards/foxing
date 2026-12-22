@@ -164,7 +164,7 @@ export async function* cleanBookMarkup(
     out = [];
     return bytes;
   };
-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  const decoder = new TextDecoder();
   for await (const chunk of source) {
     const text = decoder.decode(chunk, { stream: true });
     unfinished += text.length;

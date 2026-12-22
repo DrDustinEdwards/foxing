@@ -81,7 +81,7 @@ function textCounter() {
 }
 
 /** A small file as text; null when the archive has none of that name. */
-export async function readText(zip: Zip, name: string): Promise<string | null> {
+export async function readEntryText(zip: Zip, name: string): Promise<string | null> {
   const entry = zip.entries.get(name);
   if (!entry) return null;
   if (entry.size > MAX_XML_BYTES) throw new BookFileError(TOO_LARGE);
@@ -91,7 +91,7 @@ export async function readText(zip: Zip, name: string): Promise<string | null> {
 }
 
 export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult> {
-  const read = (path: string) => readText(zip, path);
+  const read = (path: string) => readEntryText(zip, path);
   const { title, author, language, identifier, items, spine, navHref, ncxHref } =
     await readPackage(read);
 

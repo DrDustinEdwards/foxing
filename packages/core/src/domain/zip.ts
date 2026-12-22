@@ -1,8 +1,5 @@
 // Reads a ZIP from storage a window at a time and inflates one file at a time, so memory stays flat whatever the book's size.
 // The limits are checked against the archive's directory first, then again while inflating: a crafted directory can lie.
-import { posix } from "node:path";
-import { pipeline } from "node:stream/promises";
-import { createInflateRaw } from "node:zlib";
 
 /** What is wrong with a book's file, in words for the reader. */
 export class BookFileError extends Error {}
@@ -86,12 +83,40 @@ export async function openZip(source: ZipSource, limits?: ZipLimits): Promise<Zi
   return { entries, read };
 }
 
-/** Node's zlib makes no more output until the last was taken, so a bomb expands only as far as it is read. */
+/** A pulled stream: the packed bytes are read only as fast as the output is taken, so a bomb expands only as far as it is read. */
 async function* inflate(packed: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
-  const inflater = createInflateRaw({ chunkSize: SLICE_BYTES });
-  const fed = pipeline(packed, inflater).catch(() => {}); // the loop below throws the same error
-  yield* inflater as AsyncIterable<Uint8Array>;
-  await fed;
+  const chunks = packed[Symbol.asyncIterator]();
+  const source = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await chunks.next();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    cancel: () => void chunks.return?.(),
+  });
+  const reader = source.pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } catch (err) {
+    if (err instanceof BookFileError) throw err;
+    throw new BookFileError(UNREADABLE);
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+/** The name as a path inside the book's folder: "../" cannot climb out of it. */
+function insideBook(name: string): string {
+  const kept: string[] = [];
+  for (const part of name.split("/")) {
+    if (part === "..") kept.pop();
+    else if (part && part !== ".") kept.push(part);
+  }
+  return kept.join("/");
 }
 
 async function directoryBytes(
@@ -121,7 +146,7 @@ function readDirectory(directory: Uint8Array, limits?: ZipLimits): Map<string, Z
     const nameEnd = nameStart + data.getUint16(at + 28, true);
     const rawName = new TextDecoder().decode(directory.subarray(nameStart, nameEnd));
     const entry = {
-      name: posix.join("/", rawName).slice(1), // "../" cannot climb out of the book's folder
+      name: insideBook(rawName),
       size: data.getUint32(at + 24, true),
       packed: data.getUint32(at + 20, true),
       method: data.getUint16(at + 10, true),
