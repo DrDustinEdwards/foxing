@@ -1,5 +1,5 @@
-// A read's polls and meetings, by the gate (a seat reads them and votes or answers; the people leading make, close and call off), and
-// the club screens' old schedule. Each write commits to D1, emits, and returns what to tell the read's open screens.
+// A read's polls and meetings, by the gate (a seat reads them and votes or answers; the people leading make, close and call off).
+// Each write commits to D1, emits, and returns what to tell the read's open screens.
 import type { ReadLiveMessage } from "@foxing/types";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";

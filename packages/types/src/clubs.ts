@@ -1,13 +1,5 @@
 export type ClubRole = "owner" | "moderator" | "member";
 
-export type ClubMemberStatus =
-  | "active"
-  | "invited"
-  | "requested"
-  | "waitlisted"
-  | "banned"
-  | "left";
-
 export type RsvpStatus = "going" | "maybe" | "not_going";
 
 export interface ClubPollItem {

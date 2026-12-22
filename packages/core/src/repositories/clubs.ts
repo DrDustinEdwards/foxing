@@ -1,5 +1,5 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
-// Club data access: no permission logic and no event emission (domain/clubs.ts); writes run after the domain layer authorized them,
+// Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
 // and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";

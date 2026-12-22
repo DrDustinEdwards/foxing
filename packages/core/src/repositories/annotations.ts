@@ -1,7 +1,7 @@
 // What a profile shows of a person's highlights. Notes are saved, changed and listed for their readers in domain/read-notes.ts and note-lists.ts.
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { annotations, bookChapters, books } from "../schema";
+import { annotations, books } from "../schema";
 
 export type Annotation = typeof annotations.$inferSelect;
 
@@ -45,7 +45,6 @@ function selectCards(db: Db) {
       selectedText: annotations.selectedText,
       body: annotations.body,
       color: annotations.color,
-      chapter: bookChapters.title,
       sourceTitle: annotations.sourceTitle,
       visibility: annotations.visibility,
       createdAt: annotations.createdAt,
@@ -55,8 +54,7 @@ function selectCards(db: Db) {
       bookAuthor: books.author,
     })
     .from(annotations)
-    .leftJoin(books, eq(annotations.bookId, books.id))
-    .leftJoin(bookChapters, eq(annotations.chapterId, bookChapters.id));
+    .leftJoin(books, eq(annotations.bookId, books.id));
 }
 
 export async function listPublicHighlights(
