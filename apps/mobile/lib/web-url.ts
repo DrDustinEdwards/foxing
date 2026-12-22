@@ -8,3 +8,20 @@ export function webUrlOrNull(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+/** The link that admits a reader to a club: the invite link when the club has a code to give, else its page. */
+export function clubInviteUrl(club: {
+  id: string;
+  slug?: string | null;
+  joinCode?: string | null;
+}) {
+  return club.joinCode
+    ? `foxing.app/join/${club.joinCode}`
+    : `foxing.app/clubs/${club.slug ?? club.id}`;
+}
+
+/** The invite code in what a reader typed or pasted: a bare code or an invite link. */
+export function inviteCodeFrom(text: string): string {
+  const parts = text.trim().split(/[/?#]/).filter(Boolean);
+  return (parts[parts.length - 1] ?? "").toUpperCase();
+}

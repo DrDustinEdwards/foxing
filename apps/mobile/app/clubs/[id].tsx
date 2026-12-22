@@ -78,29 +78,33 @@ export default function ClubDetailScreen() {
   return (
     <Screen>
       <BackHeader title={club.name}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({
-              pathname: "/quote-card",
-              params: {
-                type: "club_invite",
-                clubId: club.id,
-                clubName: club.name,
-                bookId: club.currentBook?.id ?? "",
-                bookTitle: club.currentBook?.title ?? "",
-                author: club.currentBook?.author ?? "",
-                coverUrl: club.currentBook?.coverUrl ?? "",
-                memberCount: String(club.memberCount),
-              },
-            } as never)
-          }
-          hitSlop={6}
-          style={{ padding: 6, marginRight: 4 }}
-          accessibilityLabel="Share club invite"
-        >
-          <ShareNetwork color={colors.textPrimary} size={18} />
-        </Pressable>
+        {/* A private club admits only through its invite code, which moderators hold. */}
+        {club.visibility === "public" || club.joinCode ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: "/quote-card",
+                params: {
+                  type: "club_invite",
+                  clubId: club.id,
+                  joinCode: club.joinCode ?? "",
+                  clubName: club.name,
+                  bookId: club.currentBook?.id ?? "",
+                  bookTitle: club.currentBook?.title ?? "",
+                  author: club.currentBook?.author ?? "",
+                  coverUrl: club.currentBook?.coverUrl ?? "",
+                  memberCount: String(club.memberCount),
+                },
+              } as never)
+            }
+            hitSlop={6}
+            style={{ padding: 6, marginRight: 4 }}
+            accessibilityLabel="Share club invite"
+          >
+            <ShareNetwork color={colors.textPrimary} size={18} />
+          </Pressable>
+        ) : null}
         <ClubJoinCta
           page={page}
           busy={join.pending || leave.pending}
@@ -155,7 +159,8 @@ export default function ClubDetailScreen() {
           <ReadingTab page={page} onOpenBook={(slug) => router.push(`/book/${slug}` as never)} />
         ) : tab === "members" ? (
           <MembersTab
-            members={page.members.filter((m) => m.status === "active")}
+            clubId={club.id}
+            members={page.members.filter((m) => m.status === "active" || m.status === "requested")}
             onOpenMember={(username) => router.push(`/u/${username}` as never)}
           />
         ) : (

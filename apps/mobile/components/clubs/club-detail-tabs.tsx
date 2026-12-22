@@ -1,3 +1,5 @@
+import { useApproveMember, useUpdateClub } from "@foxing/client";
+import { BookSearch } from "@/components/clubs/create-club-steps";
 import type * as W from "@foxing/types";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, Image, TextInput as RNTextInput } from "react-native";
@@ -211,6 +213,8 @@ export function ReadingTab({
     () => [...page.schedule].sort((a, b) => a.unlockDate - b.unlockDate),
     [page.schedule],
   );
+  const update = useUpdateClub();
+  const [picking, setPicking] = useState(false);
   return (
     <View>
       {club.currentBook ? (
@@ -266,6 +270,31 @@ export function ReadingTab({
           </Text>
         </View>
       )}
+
+      {page.isModerator ? (
+        <View style={{ marginBottom: 16 }}>
+          {picking ? (
+            <BookSearch
+              onPick={(book) => {
+                setPicking(false);
+                update.fire({ clubId: club.id, currentBookId: book.id });
+              }}
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              disabled={update.pending}
+              onPress={() => setPicking(true)}
+              className="self-start px-3 py-2 rounded-full border"
+              style={{ borderColor: colors.borderInteractive }}
+            >
+              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
+                {club.currentBook ? "Change book" : "Choose a book"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
 
       <View className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
         <Text
@@ -387,13 +416,17 @@ export function ReadingTab({
 }
 
 export function MembersTab({
+  clubId,
   members,
   onOpenMember,
 }: {
+  clubId: string;
+  /** Active members; a moderator's list also holds readers asking to join. */
   members: W.ClubMemberItem[];
   onOpenMember: (username: string) => void;
 }) {
   const colors = useColors();
+  const approve = useApproveMember();
   if (members.length === 0) {
     return (
       <View style={{ paddingVertical: 32, alignItems: "center" }}>
@@ -426,10 +459,27 @@ export function MembersTab({
                 style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}
                 numberOfLines={1}
               >
-                @{m.profile?.username ?? "reader"} · {m.role}
+                @{m.profile?.username ?? "reader"} ·{" "}
+                {m.status === "requested" ? "asked to join" : m.role}
               </Text>
             </View>
-            <CaretRight color={colors.textTertiary} size={14} />
+            {m.status === "requested" ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={approve.pending}
+                onPress={() => approve.fire({ clubId, userId: m.userId })}
+                className="px-3 py-1 rounded-full"
+                style={{ backgroundColor: colors.brandUi }}
+              >
+                <Text
+                  style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textOnBrand }}
+                >
+                  Approve
+                </Text>
+              </Pressable>
+            ) : (
+              <CaretRight color={colors.textTertiary} size={14} />
+            )}
           </Pressable>
         );
       })}

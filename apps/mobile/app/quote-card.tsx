@@ -1,3 +1,4 @@
+import { clubInviteUrl } from "@/lib/web-url";
 import { useMemo, useRef, useState, useCallback } from "react";
 import { View, Text, Pressable, TextInput, Share } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -28,6 +29,7 @@ export default function QuoteCardScreen() {
     highlightCount?: string;
     progress?: string;
     clubId?: string;
+    joinCode?: string;
     clubName?: string;
     memberCount?: string;
   }>();
@@ -77,7 +79,7 @@ export default function QuoteCardScreen() {
 
   const deepLink =
     cardType === "club_invite" && clubId
-      ? `foxing.app/clubs/${clubId}`
+      ? clubInviteUrl({ id: clubId, joinCode: params.joinCode })
       : bookId
         ? `foxing.app/books/${bookId}`
         : "foxing.app";
