@@ -118,7 +118,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
                 ))}
               </div>
             )}
-            {leads ? <PickBook clubId={club.id} slug={club.slug} /> : null}
+            {leads ? <PickBook clubId={club.id} slug={club.slug ?? club.id} /> : null}
           </section>
           <ThreadsSection
             readId={club.id}
