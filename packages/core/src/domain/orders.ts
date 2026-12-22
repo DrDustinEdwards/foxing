@@ -180,8 +180,9 @@ export async function startSeatCheckout(
   const club = await requireClub(m.db, clubId);
   const seat = await clubsRepo.getMembership(m.db, clubId, buyer.userId);
   const leads = club.creatorId === buyer.userId;
-  // A link-only read is found by its code or by an invitation, never by its id.
-  if (club.visibility === "private" && !leads && !seat && input.code !== club.joinCode)
+  // A link-only read is found by its code or by an invitation, never by its id; a writer's closed page takes nobody new.
+  const known = club.isWriter ? seat?.status === "invited" : !!seat;
+  if (club.visibility === "private" && !leads && !known && input.code !== club.joinCode)
     throw domainErrors.notFound("Read not found.");
   if (!sells(club) || !club.priceCents || !club.priceKind)
     throw domainErrors.conflict("This read is not selling seats.");
@@ -373,6 +374,8 @@ export async function closeReadBilling(
   const failed: unknown[] = [];
   for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
     try {
+      // A page whose membership ends still takes support: only its seats close.
+      if (why === "ending" && order.kind !== "seat") continue;
       if (order.status === "pending") {
         if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
         if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);

@@ -146,7 +146,7 @@ export async function writerPage(
     adultsOnly: page.adultsOnly,
     isOpen: page.visibility === "public",
     price: membershipPrice(page),
-    takesSupport: !!pays,
+    takesSupport: !!pays && seat?.status !== "banned",
     books: onPage.map((b) => ({
       book: refOf(b),
       description: b.description,

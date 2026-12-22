@@ -294,7 +294,8 @@ export async function startGiftCheckout(
 ): Promise<OpenedCheckout> {
   const club = await requireClub(m.db, clubId);
   await requireActive(m.db, clubId, buyer.userId);
-  if (!sells(club) || !club.priceCents || !club.priceKind || club.priceKind === "group")
+  const one = club.priceKind !== "group" && !club.isWriter;
+  if (!sells(club) || !club.priceCents || !club.priceKind || !one)
     throw domainErrors.conflict("This read is not selling seats.");
   if (club.memberApproval)
     throw domainErrors.conflict("The leader approves each reader here. Ask them to invite yours.");
@@ -409,10 +410,7 @@ export async function endGiftedSeats(db: Db, now = new Date()): Promise<number> 
   return over.length;
 }
 
-/**
- * POST /reads/:id/give: a member gives the club or read an amount they choose, and anyone gives a writer one on the writer's page,
- * membership or none. It buys nothing; only its leader can give it back.
- */
+/** POST /reads/:id/give: a member gives a club or read an amount, and anyone a writer. Only its leader can give it back. */
 export async function startGive(
   m: Money,
   buyer: Buyer,

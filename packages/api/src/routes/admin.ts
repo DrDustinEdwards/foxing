@@ -366,6 +366,7 @@ adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), async (c) =
 adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
+  found(await adminRepo.hasClubAdmin(c.get("db"), id));
   // Its paid seats are refunded and its monthly seats stopped before its rows go.
   await readBilling(c).closeReadBilling(id, "canceled");
   found(await adminRepo.deleteClubAdmin(c.get("db"), id));

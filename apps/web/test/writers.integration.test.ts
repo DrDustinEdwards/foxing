@@ -359,8 +359,18 @@ describe("a writer's money", () => {
     expect((await give("ann", id)).status).toBe(404);
     expect((await give("mem", id)).status).toBe(200);
     await setPage();
-    await db().insert(schema.blocks).values({ blockerId: "ada", blockedId: "ann" });
-    expect((await give("ann", id)).status).toBe(404);
+    for (const [blockerId, blockedId] of [
+      ["ada", "ann"],
+      ["ann", "ada"],
+    ]) {
+      await db().delete(schema.blocks);
+      await db().insert(schema.blocks).values({ blockerId, blockedId });
+      expect((await give("ann", id)).status).toBe(404);
+    }
+    // Someone the writer removed is not blocked, and still gives nothing.
+    expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBeLessThan(300);
+    expect((await give("mem", id)).status).toBe(404);
+    expect((await pageOf("mem"))!.takesSupport).toBe(false);
 
     await adult("bo");
     await setPage({ price: null }, "bo");
@@ -388,13 +398,54 @@ describe("a writer's money", () => {
     expect((await post(f, `/orders/${first}/refund`, "mem")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 500 }]);
 
-    // Ready an hour ago: it opened then, in the month already paid for.
+    // Dated three days ago and ready an hour ago: it opened an hour ago, in the month already paid for.
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: new Date(Date.now() - 3 * DAY) })
+      .where(eq(schema.readChapters.chapterId, book.ids[0]));
     await db()
       .update(schema.bookChapters)
       .set({ status: "ready", readyAt: new Date(Date.now() - 60 * 60_000) })
       .where(chapter);
     expect((await post(f, `/orders/${second}/refund`, "nan")).status).toBe(409);
     expect(f.asked.refunds).toHaveLength(1);
+    // Taken off the page, the book opened nothing to a member.
+    expect((await as("ada", `/releases/${book.id}/page`, "DELETE")).status).toBeLessThan(300);
+    expect((await post(f, `/orders/${second}/refund`, "nan")).status).toBe(200);
+    expect(f.asked.refunds).toHaveLength(2);
+  });
+
+  it("lets only the writer give a support payment back, and takes the share back with it", async () => {
+    const id = await writer();
+    await adult("ann");
+    const { orderId } = await json<{ orderId: string }>(await give("ann", id));
+    await paid(f, orderId);
+    await sweep(f);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
+    expect((await post(f, `/orders/${orderId}/refund`, "ada")).status).toBe(200);
+    await sweep(f);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 846 }]);
+  });
+
+  it("sells no gift of a membership, and keeps an open support checkout when the membership ends", async () => {
+    const id = await writer();
+    await buySeat(f, id, "mem");
+    expect((await post(f, `/reads/${id}/gift`, "mem")).status).toBe(409);
+    await give("mem", id);
+    expect((await setPage({ price: null })).status).toBe(200);
+    expect(f.asked.expired).toEqual([]);
+  });
+
+  it("takes back nobody who left once the page is closed, and is not an admin's club to delete", async () => {
+    const id = await writer();
+    await buySeat(f, id, "mem");
+    expect((await as("mem", `/reads/${id}/seats/me`, "DELETE")).status).toBeLessThan(300);
+    await setPage({ isOpen: false });
+    expect((await post(f, `/reads/${id}/checkout`, "mem")).status).toBe(404);
+    await adult("admin");
+    expect((await as("admin", `/admin/clubs/${id}`, "DELETE")).status).toBe(404);
+    expect(await db().select().from(schema.clubs)).toHaveLength(1);
   });
 });
 

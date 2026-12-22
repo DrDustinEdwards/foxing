@@ -1,48 +1,27 @@
 // What a visitor does on a writer's page: become a member or stop, share an email as a follower, and say they are 18 for a page for adults.
-import { useCancelOrder } from "@foxing/client";
-import { money, personName, priceWords } from "@foxing/client/read-words";
+import { personName, priceWords } from "@foxing/client/read-words";
 import { useShareEmail } from "@foxing/client/writers";
 import type { MySeat, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { GiveForm } from "./clubs/club-money";
 import { ConfirmAdult, FOR_ADULTS, Join, TO_PAY } from "./reads/join";
-import { Leave } from "./reads/members";
+import { Leave, Payment } from "./reads/members";
 import { FormError } from "./ui";
 import { UpdateCard } from "./update-card";
 
 const reload = () => window.location.reload();
 
 function Member({ page, seat }: { page: WriterPage; seat: MySeat }) {
-  const stop = useCancelOrder();
-  const { order } = seat;
-  const until = order?.endsAtPeriodEnd ? order.periodEnd : null;
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
-      <p className="cap-text">
-        {until ? (
-          <>
-            You are a member until <Time at={until} format="date" />. You will not be charged again.
-          </>
-        ) : (
-          `You are a member${order ? `, at ${money(order.price.cents, order.price.currency)} a month` : ""}.`
-        )}
-      </p>
+      <p className="cap-text">You are a member.</p>
       {seat.status === "past_due" ? <UpdateCard what="your membership" /> : null}
-      {until ? null : order ? (
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={stop.pending}
-          onClick={() => void stop.run(order.id)}
-        >
-          Stop at the end of the month
-        </button>
+      {seat.order ? (
+        <Payment order={seat.order} onLeft={reload} />
       ) : (
         <Leave readId={page.id} label="Leave" onLeft={reload} />
       )}
-      <FormError error={stop.error} />
     </div>
   );
 }

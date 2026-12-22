@@ -5,6 +5,7 @@ import type { ReadChapterItem, ReadPublicPage, ReadSeatPage } from "@foxing/type
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
+import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
 import { Leave, Members } from "~/components/reads/members";
@@ -206,6 +207,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
+        <PaidNote />
         <div className="cap-stack" data-gap="3">
           <h1 className="cap-title" data-size="1">
             {read.title}

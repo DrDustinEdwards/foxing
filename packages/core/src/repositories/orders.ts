@@ -6,6 +6,7 @@ import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
 import {
   bookChapters,
+  books,
   billingEvents,
   clubMembers,
   clubs,
@@ -461,9 +462,13 @@ export type ReadClock = {
   lastOpenedAt: number | null;
 };
 
-/** A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened. */
+/**
+ * A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened, and neither has one on a
+ * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`).
+ */
 export async function readClock(db: Db, clubId: string, now: Date): Promise<ReadClock> {
-  const openedAt = sql`case when ${bookChapters.status} = 'ready' then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
+  const onPage = sql`(${clubs.isWriter} = 0 or (${books.freeChapters} is not null and ${books.withdrawnAt} is null))`;
+  const openedAt = sql`case when ${bookChapters.status} = 'ready' and ${onPage} then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
   const [row] = await db
     .select({
       chapters: sql<number>`count(*)`,
@@ -474,6 +479,8 @@ export async function readClock(db: Db, clubId: string, now: Date): Promise<Read
     })
     .from(readChapters)
     .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+    .innerJoin(books, eq(books.id, bookChapters.bookId))
+    .innerJoin(clubs, eq(clubs.id, readChapters.clubId))
     .where(eq(readChapters.clubId, clubId));
   return row;
 }

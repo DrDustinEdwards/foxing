@@ -8,6 +8,7 @@ import type { WriterBook, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useNavigate } from "react-router";
+import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { ReadRow } from "~/components/reads/read-row";
 import { FollowButton } from "~/components/social/follow-button";
@@ -144,6 +145,7 @@ export default function Writer({ loaderData, params }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
+        <PaidNote />
         <header className="cap-stack" data-gap="3">
           <h1 className="cap-title" data-size="1">
             {name}

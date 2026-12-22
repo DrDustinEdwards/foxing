@@ -139,6 +139,11 @@ export async function requireSupporter(
 ): Promise<void> {
   const seat = await getMembership(db, page.id, userId);
   const sees = page.visibility === "public" || (!!seat && holdsSeat(seat.status));
-  if (!sees || page.cancelledAt || (await blockedWithLeaders(db, userId, page.id)))
+  if (
+    !sees ||
+    seat?.status === "banned" ||
+    page.cancelledAt ||
+    (await blockedWithLeaders(db, userId, page.id))
+  )
     throw domainErrors.notFound("Writer not found.");
 }

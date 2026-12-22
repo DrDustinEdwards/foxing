@@ -266,6 +266,15 @@ describe("a refund", () => {
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 
+  it("counts a chapter still a draft on its day as not opened", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedChapters("r1", 2, 2);
+    const orderId = await buySeat(f, "r1", "reader");
+    await db().update(schema.bookChapters).set({ status: "draft" });
+    expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
+  });
+
   it("gives back the unopened share when the leader removes a reader or cancels the read", async () => {
     const f = fakeStripe();
     await seedRead("r1");

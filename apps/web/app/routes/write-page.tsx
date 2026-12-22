@@ -9,6 +9,7 @@ import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
+import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { Emails } from "~/components/reads/lead-people";
 import { Field, submitted, Tick, WriteHeading } from "~/components/release-fields";
 import { Container, FormError } from "~/components/ui";
@@ -197,6 +198,7 @@ export default function WritePage({ loaderData }: Route.ComponentProps) {
         <Settings page={page} />
         {page ? (
           <>
+            <LeadEarnings readId={page.id} />
             <Emails readId={page.id} />
             <Recommendations recommends={recommends} />
           </>
