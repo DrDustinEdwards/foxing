@@ -142,9 +142,7 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
         </View>
       ) : null}
 
-      {leading.joinCode ? (
-        <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />
-      ) : null}
+      <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />
 
       <NextBookSheet clubId={club.id} visible={sheet === "book"} onClose={() => setSheet(null)} />
       <ClubSheet

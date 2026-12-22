@@ -283,6 +283,8 @@ export function leadFacts(page: LeaderPage) {
   return {
     isLeader,
     over,
+    /** The join link's code while it lets people in: a draft's link opens nothing yet, and an ended read takes nobody. */
+    joinCode: read.publishedAt && !over ? page.leading.joinCode : null,
     /** What Details offers besides the form and the join link: a pause, the ways to end, and the next read. */
     pauses: !!read.publishedAt && !over && !read.selfPaced,
     ends: isLeader && !over,
