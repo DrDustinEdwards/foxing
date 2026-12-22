@@ -23,6 +23,7 @@ import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { reportInCall } from "./video-rooms";
 import { removeNote } from "./read-notes";
+import { messageForReport } from "./messages";
 import { removePost } from "./read-posts";
 import * as readTalk from "./read-talk";
 import { assertAllowed } from "./word-filter";
@@ -98,12 +99,19 @@ export async function report(db: Db, actor: EventActor, input: CreateReportInput
     !!(await readGate(db, actor.userId, target.read))?.talk;
   if (!target || !seen) throw domainErrors.notFound("There is nothing here to report.");
   if (target.author === actor.userId) throw domainErrors.validation("You cannot report yourself.");
+  // A message is reported only by the reader it was sent to, and the report keeps the few messages before it.
+  const said =
+    input.targetType === "message"
+      ? await messageForReport(db, actor.userId, input.targetId)
+      : target.text;
+  if (input.targetType === "message" && !said)
+    throw domainErrors.notFound("There is nothing here to report.");
   await safetyRepo.createReport(db, {
     ...input,
     reporterId: actor.userId,
     reportedUserId: target.author,
     clubId: target.read,
-    reportedText: target.text?.slice(0, 5000) ?? null,
+    reportedText: said?.slice(0, 5000) ?? null,
   });
 }
 

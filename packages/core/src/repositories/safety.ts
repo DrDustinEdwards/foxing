@@ -27,6 +27,7 @@ import {
   clubs,
   diaryEntries,
   follows,
+  messages,
   profiles,
   readingLists,
   reports,
@@ -187,6 +188,15 @@ const TARGETS = {
     listed: sql<number>`${clubs.visibility} = 'public'`,
     text: sql<string>`${clubs.name} || coalesce(char(10) || ${clubs.description}, '')`,
   },
+  // A one-to-one message, reported by the reader it was sent to (domain/messages.ts says who that is).
+  message: {
+    table: messages,
+    id: messages.id,
+    author: messages.senderId,
+    shared: and(isNull(messages.removedAt), isNull(messages.heldAt)),
+    read: nothing,
+    text: messages.body,
+  },
 };
 
 const HELD_BACK = "Held before anyone saw it, and not let through.";
@@ -199,6 +209,7 @@ const HELD = {
   club_thread: [clubThreads, clubThreads.id],
   annotation: [annotations, annotations.id],
   book_review: [diaryEntries, diaryEntries.id],
+  message: [messages, messages.id],
 } as const;
 
 export type Screened = keyof typeof HELD;
@@ -239,8 +250,9 @@ export async function takeDownHeld(
   db: Db,
   target: { targetType: string; targetId: string },
   by: string,
+  reason = HELD_BACK,
 ) {
-  const gone = { removedBy: by, removedAt: new Date(), removedReason: HELD_BACK };
+  const gone = { removedBy: by, removedAt: new Date(), removedReason: reason };
   const id = target.targetId;
   if (target.targetType === "club_post")
     await db
@@ -254,6 +266,8 @@ export async function takeDownHeld(
       .where(eq(clubThreads.id, id));
   else if (target.targetType === "annotation")
     await db.update(annotations).set(gone).where(eq(annotations.id, id));
+  else if (target.targetType === "message")
+    await db.update(messages).set(gone).where(eq(messages.id, id));
   else if (target.targetType === "book_review")
     await db
       .update(diaryEntries)
@@ -419,6 +433,10 @@ export async function closeReport(
   if (row?.held) {
     if (status === "dismissed") await release(db, row);
     else await takeDownHeld(db, row, by);
+    await closeReportsOn(db, row, status);
+  } else if (row?.targetType === "message" && status === "actioned") {
+    // A reported message has no leader to take it down: the admin's yes does, for both readers.
+    await takeDownHeld(db, row, by, "Reported, and removed by Foxing.");
     await closeReportsOn(db, row, status);
   }
   return !!row;

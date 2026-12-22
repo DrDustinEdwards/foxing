@@ -96,6 +96,7 @@ export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
+export * as messagesDomain from "./messages";
 export * as readPosts from "./read-posts";
 export * as readTalk from "./read-talk";
 export { readTogether } from "./read-together";

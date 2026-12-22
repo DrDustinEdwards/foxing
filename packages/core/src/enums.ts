@@ -127,6 +127,7 @@ export const reportTargetValues = tuple([
   "ai_answer", // a companion answer, reported by the reader it was written for
   "read", // the read itself: it is about its leader, so it goes to the admin alone
   "video_call", // a person in a meeting's video room; the id is "<meeting id>:<their user id>"
+  "message", // a one-to-one message, reported by the reader it was sent to: it goes to the admin alone
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 

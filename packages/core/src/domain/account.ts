@@ -30,6 +30,7 @@ import {
   clubPollVotes,
   clubPolls,
   clubPosts,
+  messages,
   clubThreads,
   clubs,
   companionMessages,
@@ -144,6 +145,8 @@ const REGISTRY: Entry[] = [
   ),
   byColumn("clubPollVotes", clubPollVotes, clubPollVotes.userId),
   byColumn("clubMeetingRsvps", clubMeetingRsvps, clubMeetingRsvps.userId),
+  // What the reader sent. What was sent to them is the other reader's.
+  byColumn("messages", messages, messages.senderId),
   byColumn("clubPosts", clubPosts, clubPosts.authorId),
   byColumn("clubThreads", clubThreads, clubThreads.authorId),
   byColumn("clubPolls", clubPolls, clubPolls.createdBy),
