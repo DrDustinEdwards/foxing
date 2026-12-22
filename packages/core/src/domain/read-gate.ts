@@ -12,13 +12,25 @@
 // shown to others under this same table; a post needs `group` as well as `write`, since a thread the reader cannot see cannot be
 // answered. A private note is allowed wherever `text` is yes. A canceled read keeps what had opened, to read only.
 //
+// A book's forum (clubs.is_forum) is every signed-in reader's with no seat: its general threads are open, and a chapter's thread opens
+// once the reader has got that far in the book (any chapter at or after it reached, or the book finished on their shelf). It has no
+// leaders, no schedule, no notes and no text of its own.
+//
 // A chapter outside the read's schedule (a part page, front matter) follows the next scheduled chapter in the book, and one after the
 // last scheduled chapter follows that last one: it opens when the chapter it follows opens, and counts as finished or revealed with it.
 import type { GateAnswers } from "@foxing/types";
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Db } from "../db";
 import type { Book } from "../repositories/catalog/books";
-import { bookChapters, books, clubMembers, clubs, readChapters, readerChapters } from "../schema";
+import {
+  bookChapters,
+  books,
+  clubMembers,
+  clubs,
+  readChapters,
+  readerChapters,
+  userBooks,
+} from "../schema";
 import { bookKind, listChapters } from "./chapters";
 import { canModerate, holdsSeat } from "./membership";
 import type { ClubMemberRole } from "../enums";
@@ -61,7 +73,7 @@ export interface ReadGate {
   leads: boolean;
   /** An active or past-due seat in a published read, the people leading it included. */
   seat: boolean;
-  /** The read's general talk, which belongs to no chapter: a seat reads its threads, polls and meetings. */
+  /** The read's general talk, which belongs to no chapter: a seat reads its threads, polls and meetings. Any signed-in reader in a forum. */
   talk: boolean;
   /** And writes there (a post, a vote, an RSVP) unless the read is canceled or a leader muted them. */
   post: boolean;
@@ -153,6 +165,57 @@ const readChapterRows = (db: Db, readId: string) =>
     .where(eq(readChapters.clubId, readId))
     .orderBy(readChapters.position);
 
+/** A forum's gate: see the top of the file. `muted` is an admin's mute of this reader there. */
+async function forumGate(
+  db: Db,
+  viewerId: string | null,
+  forum: { id: string; currentBookId: string | null },
+  muted: boolean,
+): Promise<ReadGate> {
+  const bookId = forum.currentBookId;
+  const [order, reached, [shelf]] = await Promise.all([
+    bookId ? bookOrder(db, bookId) : [],
+    viewerId && bookId
+      ? db
+          .selectDistinct({ chapterId: readerChapters.chapterId })
+          .from(readerChapters)
+          .where(and(eq(readerChapters.userId, viewerId), eq(readerChapters.bookId, bookId)))
+      : [],
+    viewerId && bookId
+      ? db
+          .select({ status: userBooks.status })
+          .from(userBooks)
+          .where(and(eq(userBooks.userId, viewerId), eq(userBooks.bookId, bookId)))
+      : [],
+  ]);
+  const got = new Set<string>(reached.map((r: { chapterId: string }) => r.chapterId));
+  const ids: string[] = order;
+  const far =
+    shelf?.status === "finished"
+      ? ids.length
+      : Math.max(-1, ...ids.map((id, i) => (got.has(id) ? i : -1)));
+  const isOpen = (chapterId: string) => {
+    const at = ids.indexOf(chapterId);
+    return !!viewerId && at >= 0 && at <= far;
+  };
+  return {
+    readId: forum.id,
+    bookId,
+    leads: false,
+    seat: false,
+    talk: !!viewerId,
+    post: !!viewerId && !muted,
+    chapters: [],
+    isOpen,
+    answers: (chapterId) => ({
+      text: false,
+      guidance: false,
+      group: isOpen(chapterId),
+      write: isOpen(chapterId) && !muted,
+    }),
+  };
+}
+
 /** The gate for one viewer in one read; null when there is no such read. A viewer with no seat gets answers too, all of them no. */
 export async function readGate(
   db: Db,
@@ -181,6 +244,8 @@ export async function readGate(
       : { finished: new Set<string>(), revealed: new Set<string>() },
     bookId ? bookOrder(db, bookId) : [],
   ]);
+  if (read.isForum)
+    return forumGate(db, viewerId, read, !!member?.mutedUntil && member.mutedUntil > now);
   const { leads, seat } = seatIn(read, member);
   const classic = !!book && bookKind(book) === "classic";
   // An admin's withdrawal closes the text to everyone, the people leading the read included.

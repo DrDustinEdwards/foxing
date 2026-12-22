@@ -72,6 +72,10 @@ export default [
     route("reads/:slug/lead", "routes/read-lead.tsx"),
     route("reads/:slug/t/:threadId", "routes/read-thread.tsx"),
     route("reads/:slug/chapters/:chapterId", "routes/read-chapter.tsx"),
+    route("books/:slug/talk", "routes/book-talk.tsx"),
+    route("books/:slug/talk/t/:threadId", "routes/read-thread.tsx", {
+      id: "routes/book-talk-thread",
+    }),
     route("payouts", "routes/payouts.tsx"),
     route("clubs", "routes/clubs.tsx"),
     route("clubs/new", "routes/club-new.tsx"),
