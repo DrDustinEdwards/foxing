@@ -97,6 +97,7 @@ export function createApi(deps: ApiDeps) {
 }
 
 export { errors, AppError } from "./error";
+export { readBilling } from "./routes/reads";
 export { rateLimit } from "./middleware/rate-limit";
 export { chapterInput } from "./routes/releases";
 export type { ApiDeps, Bindings, ClubLiveHub, Env, SessionUser, Variables } from "./types";

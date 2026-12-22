@@ -1,5 +1,5 @@
 import { qs, useApi } from "@foxing/client";
-import type { SearchSuggest } from "@foxing/types";
+import type { ListingItem, SearchSuggest } from "@foxing/types";
 import { Combobox, type ComboboxOption } from "capsomer/react/combobox";
 import { useRef } from "react";
 
@@ -11,6 +11,7 @@ export function BookCombobox({
   placeholder = "Search the catalog by title or author",
   error,
   disabled,
+  listings,
   onPick,
 }: {
   label: string;
@@ -18,15 +19,26 @@ export function BookCombobox({
   placeholder?: string;
   error?: React.ReactNode;
   disabled?: boolean;
+  /** Also find listings: books Foxing holds no text for, with a chapter list someone typed. */
+  listings?: boolean;
   onPick: (book: SuggestedBook) => void;
 }) {
   const api = useApi();
   const found = useRef(new Map<string, SuggestedBook>());
 
   async function search(q: string, signal: AbortSignal): Promise<ComboboxOption[]> {
-    const { books } = await api.get<SearchSuggest>(`/search/suggest${qs({ q })}`, signal);
-    found.current = new Map(books.map((b) => [b.id, b]));
-    return books.map((b) => ({ value: b.id, label: b.title, hint: b.author }));
+    const [{ books }, listed] = await Promise.all([
+      api.get<SearchSuggest>(`/search/suggest${qs({ q })}`, signal),
+      listings
+        ? api.get<{ listings: ListingItem[] }>(`/listings${qs({ q })}`, signal)
+        : { listings: [] },
+    ]);
+    const typed = listed.listings.map((l) => ({ ...l.book, hint: `${l.book.author} · a listing` }));
+    found.current = new Map([...books, ...typed].map((b) => [b.id, b]));
+    return [
+      ...books.map((b) => ({ value: b.id, label: b.title, hint: b.author })),
+      ...typed.map((b) => ({ value: b.id, label: b.title, hint: b.hint })),
+    ];
   }
 
   return (
