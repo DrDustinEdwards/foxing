@@ -58,7 +58,7 @@ const DEFAULT_LOCAL_REMINDERS: LocalReminders = {
   master: true,
   dailyReminder: false,
   reminderTime: "20:00",
-  streakAtRisk: true,
+  streakAtRisk: false,
 };
 
 interface ReadingDefaults {
@@ -110,7 +110,8 @@ export default function SettingsScreen() {
       if (!mounted) return;
       if (local) {
         try {
-          setReminders({ ...DEFAULT_LOCAL_REMINDERS, ...JSON.parse(local) });
+          // Saved reminders from before the streak switch had the streak notice on.
+          setReminders({ ...DEFAULT_LOCAL_REMINDERS, streakAtRisk: true, ...JSON.parse(local) });
         } catch {
           /* ignore */
         }
@@ -295,6 +296,11 @@ export default function SettingsScreen() {
               onChange={(t) => void updateReminders({ ...reminders, reminderTime: t })}
             />
           ) : null}
+          <ToggleRow
+            label="Streak reminder at 8 PM"
+            value={reminders.streakAtRisk}
+            onChange={(v) => void updateReminders({ ...reminders, streakAtRisk: v })}
+          />
           {NOTIFICATION_CATEGORIES.map((cat) => (
             <ToggleRow
               key={cat}

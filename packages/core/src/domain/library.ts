@@ -1,5 +1,5 @@
 // changeBookStatus is the single write path for shelf status: it upserts user_books AND emits the events (reading -> started_book,
-// finished -> finished_book + books_finished streak total), on the core write path so web and mobile feeds stay in parity.
+// finished -> finished_book + books_finished streak total + goal_met), on the core write path so web and mobile feeds stay in parity.
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
@@ -32,6 +32,22 @@ export async function announceStatus(
   } else if (status === "finished" && !wasFinished) {
     const title = await bookTitle(db, bookId);
     await emit(db, "library.status.finished", actor, { bookId, title });
+
+    // goal_met: a books goal whose period is running and whose finished count now equals its target.
+    const [goals, profile] = await Promise.all([
+      goalsRepo.listGoals(db, actor.userId),
+      profilesRepo.getProfileById(db, actor.userId),
+    ]);
+    const tz = profile?.timezone ?? null;
+    const now = Date.now();
+    for (const g of goals) {
+      if (g.type !== "books") continue;
+      const { start, end } = goalsRepo.periodRange(g.periodType, g.year, g.month, g.week, tz);
+      if (now < start.getTime() || now >= end.getTime()) continue;
+      if ((await goalsRepo.countFinishedInPeriod(db, actor.userId, g, tz)) === g.target) {
+        await emit(db, "goal.met", actor, { goalId: g.id, target: g.target });
+      }
+    }
   }
 }
 

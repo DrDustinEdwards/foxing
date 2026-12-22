@@ -52,7 +52,7 @@ describe("stored reader preferences", () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("{not json")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("[1,2]")).toEqual(DEFAULT_SETTINGS);
-    expect(parseLayers("42")).toEqual({ mine: true, read: true, everyone: false });
+    expect(parseLayers("42")).toEqual({ mine: true, read: true, friends: true, everyone: false });
   });
   it("keeps known keys of the right type and drops the rest", () => {
     const s = parseSettings(
@@ -70,6 +70,7 @@ describe("stored reader preferences", () => {
     expect(parseLayers(JSON.stringify({ mine: false, read: "yes" }))).toEqual({
       mine: false,
       read: true,
+      friends: true,
       everyone: false,
     });
   });

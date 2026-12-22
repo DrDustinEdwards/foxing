@@ -12,6 +12,7 @@ import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helper
 import type { NotificationPrefs } from "../domain/push";
 import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
+import { clubs } from "./clubs";
 
 type Locator = Record<string, unknown>;
 
@@ -127,7 +128,9 @@ export const diaryEntries = sqliteTable(
     review: text("review"),
     containsSpoilers: bool("contains_spoilers").notNull().default(false),
     visibility: text("visibility").notNull().default("private"), // private | friends | public
+    clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }), // a rating shared with a book club
     slug: text("slug"),
+    heldAt: ts("held_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -135,6 +138,7 @@ export const diaryEntries = sqliteTable(
     index("diary_user_book_idx").on(t.userId, t.bookId),
     index("diary_updated_idx").on(t.updatedAt),
     index("diary_book_visibility_idx").on(t.bookId, t.visibility, t.logDate),
+    index("diary_club_idx").on(t.clubId),
   ],
 );
 

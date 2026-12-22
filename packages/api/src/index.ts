@@ -15,7 +15,9 @@ import { adminRoutes } from "./routes/admin";
 import { adminRoleRoutes } from "./routes/admin-roles";
 import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
+import { bookClubRoutes } from "./routes/book-clubs";
 import { catalogRoutes } from "./routes/catalog";
+import { bookForumRoutes } from "./routes/book-forum";
 import { chapterRoutes } from "./routes/chapters";
 import { readTalkRoutes } from "./routes/read-talk";
 import { readRoutes } from "./routes/reads";
@@ -76,6 +78,7 @@ export function createApi(deps: ApiDeps) {
 
   app.route("/", catalogRoutes);
   app.route("/", chapterRoutes);
+  app.route("/", bookForumRoutes);
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
   app.route("/", uploadRoutes);
@@ -90,6 +93,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", readTalkRoutes);
   app.route("/", videoRoomRoutes);
   app.route("/", readRoutes);
+  app.route("/", bookClubRoutes);
   app.route("/", socialRoutes);
   app.route("/", diaryRoutes);
   app.route("/", reactionRoutes);

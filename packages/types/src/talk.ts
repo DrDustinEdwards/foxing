@@ -4,7 +4,8 @@ import type { BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Locator, PopularHighlight } from "./reader";
 import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
 
-export type NoteVisibility = "private" | "read" | "public";
+/** `friends` is the writer's close friends, who see the note inside the book once they have reached its chapter. */
+export type NoteVisibility = "private" | "friends" | "read" | "public";
 
 export type NoteType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
 
@@ -73,6 +74,8 @@ export interface BookNotes {
   leader: ReadNote[];
   /** Notes from the chapters whose group talk is open to the viewer. */
   group: ReadNote[];
+  /** Notes the viewer's close friends shared with their friends, in the chapters the viewer has reached. First page only. */
+  friends: ReadNote[];
   /** Classics only. */
   popular: PopularHighlight[];
   nextCursor: NextCursor;
@@ -216,3 +219,19 @@ export interface SyncReaderChapterPayload {
 
 /** What POST /sync says about one queued note, beside its usual status. */
 export type SyncNoteOutcome = Pick<SaveNoteResult, "keptPrivate">;
+
+/** A chapter of the book on its forum: its talk opens once the reader has got that far. */
+export interface ForumChapter {
+  chapterId: string;
+  title: string;
+  open: boolean;
+  /** 0 while closed. */
+  postCount: number;
+}
+
+/** GET /books/:id/forum: the book's open talk page. */
+export interface BookForumPage extends ReadThreadsPage {
+  forum: ReadRef & { bookSlug: string };
+  canWrite: boolean;
+  chapters: ForumChapter[];
+}

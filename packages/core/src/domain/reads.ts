@@ -202,7 +202,14 @@ export async function publishRead(
   const read = await requireLeader(db, readId, actor.userId);
   if (read.publishedAt) return read;
   requirePublishable(await publishNeeds(db, read, billing));
-  return (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
+  const published = (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
+  // A book club's read seats its members as it is made, so publishing is when they hear of it.
+  if (published.clubId && !published.priceCents) {
+    for (const userId of await clubsRepo.listActiveMemberIds(db, readId, actor.userId)) {
+      await emit(db, "read.seat.confirmed", { userId }, { readId, readTitle: read.name });
+    }
+  }
+  return published;
 }
 
 async function running(db: Db, actor: EventActor, readId: string): Promise<Read> {

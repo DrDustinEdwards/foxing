@@ -40,7 +40,7 @@ export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMe
 readTalkRoutes.get("/reads/:id/live", async (c) => {
   const session = requireSession(c);
   const gate = await readGate(c.get("db"), session.id, c.req.param("id"));
-  if (!gate?.seat && !gate?.leads) throw errors.forbidden("Join this read to connect to it.");
+  if (!gate?.talk) throw errors.forbidden("Join this read to connect to it.");
   return c.get("hub").connect(gate.readId, session.id, c.req.raw);
 });
 
@@ -89,6 +89,7 @@ readTalkRoutes.get("/reads/:id/threads", async (c) => {
       session.id,
       c.req.param("id"),
       c.req.query("cursor") || undefined,
+      c.req.query("q")?.trim().slice(0, 120) || undefined,
     ),
   );
 });
