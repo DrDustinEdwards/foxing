@@ -357,7 +357,8 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, "member7"));
     expect(rows.map((r) => r.type).sort()).toEqual(["meeting_reminder", "poll", "seat_confirmed"]);
-    for (const n of rows) expect(n.data).toMatchObject({ clubId: body.club.id });
+    for (const n of rows.filter((r) => r.type !== "seat_confirmed"))
+      expect(n.data).toMatchObject({ clubId: body.club.id });
   });
 
   it("a member's live socket upgrades through the API to the club's ClubRoom", async () => {

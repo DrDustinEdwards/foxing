@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import { books } from "../schema";
 import { domainErrors } from "./errors";
+import { fillChapters } from "./chapters";
 import { changeBookStatus } from "./library";
 import { explodeEpub, UNPACK_LIMIT_MESSAGE, type ExplodeResult } from "./epub-explode";
 
@@ -84,6 +85,12 @@ export async function addUpload(
     await deleteFiles(bucket, slug); // no half-stored book
     throw err;
   }
+  // A contents list that cannot be read does not refuse the book: it has no chapters until they are next asked for.
+  await fillChapters(
+    db,
+    bookId,
+    async (path) => exploded.files.get(path)?.toString("utf-8") ?? null,
+  ).catch(() => 0);
   try {
     await changeBookStatus(db, actor, bookId, "reading");
   } catch (err) {

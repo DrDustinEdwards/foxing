@@ -2,7 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useClubsIndex, useRegisterPush } from "@foxing/client";
 import { useEffect } from "react";
 import { Platform } from "react-native";
-import { expoPushToken } from "@/lib/local-notifications";
+import { useRouter } from "expo-router";
+import { expoPushToken, onNotificationTap } from "@/lib/local-notifications";
+import { notificationRoute } from "@/lib/notification-route";
 
 /** The token this device last registered, kept so sign-out can take it off the account. */
 export const PUSH_TOKEN_KEY = "push_token";
@@ -25,4 +27,17 @@ export function usePushSignUp(signedIn: boolean) {
       }
     });
   }, [signedIn, seated, run]);
+
+  // A tapped push opens what it is about.
+  const router = useRouter();
+  useEffect(() => {
+    if (!signedIn) return;
+    return onNotificationTap((data) => {
+      const route = notificationRoute({
+        type: typeof data.type === "string" ? data.type : "",
+        data,
+      });
+      if (route) router.push(route as never);
+    });
+  }, [signedIn, router]);
 }

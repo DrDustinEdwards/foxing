@@ -177,7 +177,10 @@ export function usePassageComment() {
 /** Called on every settled page turn, so it patches the cached progress instead of refetching. */
 export function useSaveProgress() {
   const api = useApi();
-  return useWrite<{ bookId: string; locator: W.Locator; progressPct: number }>({
+  return useWrite<
+    { bookId: string; locator: W.Locator; progressPct: number },
+    W.SaveProgressResult
+  >({
     write: ({ bookId, ...input }) => api.put(`/books/${bookId}/progress`, input),
     optimistic: ({ bookId, locator, progressPct }) => [
       patch<W.MyBookState>(keys.myBook(bookId), (s) => ({
