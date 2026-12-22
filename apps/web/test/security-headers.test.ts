@@ -76,4 +76,15 @@ describe("security headers the live check cannot reach", () => {
     const page = await fetchPath("/reader-assets/sample-book/ch1.xhtml");
     expect(page.response.headers.get("Cache-Control")).toContain("immutable");
   });
+
+  it("an upload's or a release's files are not found by anyone signed out, even where the file exists", async () => {
+    for (const slug of ["u_someones", "r_a_release"]) {
+      await env.MEDIA.put(`reader/${slug}/ch-one.xhtml`, "<p>Private.</p>");
+      await env.MEDIA.put(`reader/${slug}/manifest.json`, "{}");
+      for (const file of ["ch-one.xhtml", "manifest.json"]) {
+        const { response } = await fetchPath(`/reader-assets/${slug}/${file}`);
+        expect(response.status).toBe(404);
+      }
+    }
+  });
 });

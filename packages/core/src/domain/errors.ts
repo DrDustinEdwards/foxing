@@ -17,4 +17,13 @@ export const domainErrors = {
   conflict: (message: string) => new DomainError("conflict", message, 409),
   planRequired: () => new DomainError("plus_required", "This is a Foxing Plus feature.", 403),
   validation: (message = "Invalid request.") => new DomainError("validation", message, 422),
+  // The refusals a read's screens act on (ReadErrorCode in @foxing/types).
+  seatRequired: (message = "Join this read first.") =>
+    new DomainError("seat_required", message, 403),
+  readFull: () => new DomainError("read_full", "Every seat in this read is taken.", 409),
+  adultRequired: () =>
+    new DomainError("adult_required", "Confirm that you are 18 or older first.", 403),
+  payoutsRequired: (message = "This read's leader cannot take payments yet.") =>
+    new DomainError("payouts_required", message, 409),
+  quota: (message: string) => new DomainError("quota", message, 409),
 };

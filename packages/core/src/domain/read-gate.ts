@@ -248,10 +248,41 @@ export const BOOK_INDEX_FILES: ReadonlySet<string> = new Set([
   "position-list.json",
 ]);
 
+/** Only a classic's slug takes the public, cached file path: `u_`, `r_` and any other slug with a prefix go through the gate. */
+export const isPrivateSlug = (slug: string): boolean => slug.includes("_");
+
 /**
- * Whether this viewer may be sent one stored file of a book, by the book's slug and the file's path under it. A chapter's file goes to
- * those who may open that chapter; pictures, styles and fonts go to anyone who may open any of the book. The index files are refused to
- * a viewer who holds only some chapters: the caller sends those cut down to `bookAccess`.
+ * The stored files of a book this viewer may be sent, by the book's slug: all of them, none (null), or a test of a file's path under
+ * the slug. A chapter's file goes to those who may open that chapter; pictures, styles and fonts go to anyone who may open any of
+ * the book.
+ */
+async function openBookFiles(
+  db: Db,
+  viewerId: string | null,
+  slug: string,
+  now: Date,
+): Promise<"all" | ((path: string) => boolean) | null> {
+  const [book] = await db.select().from(books).where(eq(books.slug, slug)).limit(1);
+  const access = book ? await bookAccess(db, viewerId, book, now) : null;
+  if (!access || access === "all") return access;
+  if (access.size === 0) return null;
+  // A chapter can cover several files and a file several chapters: the file goes to whoever may open any chapter with a piece in it.
+  const listed = new Set<string>();
+  const open = new Set<string>();
+  for (const c of await listChapters(db, book.id)) {
+    for (const href of [c.href, ...(c.spans ?? []).map((s) => s.href)]) {
+      if (!href) continue;
+      listed.add(href);
+      if (access.has(c.id)) open.add(href);
+    }
+  }
+  // No chapter's file: a picture, style or font comes with any open chapter; a page of text that no chapter lists goes to nobody.
+  return (path) => (listed.has(path) ? open.has(path) : !/\.x?html?$/i.test(path));
+}
+
+/**
+ * Whether this viewer may be sent one stored file of a book, by the book's slug and the file's path under it. The index files are
+ * refused to a viewer who holds only some chapters: the caller sends those cut down with `bookIndexCut`.
  */
 export async function canOpenBookFile(
   db: Db,
@@ -260,16 +291,38 @@ export async function canOpenBookFile(
   path: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const [book] = await db.select().from(books).where(eq(books.slug, slug)).limit(1);
-  const access = book ? await bookAccess(db, viewerId, book, now) : null;
-  if (!access) return false;
-  if (access === "all") return true;
-  if (BOOK_INDEX_FILES.has(path)) return false;
-  // A chapter can cover several files and a file several chapters: the file goes to whoever may open any chapter with a piece in it.
-  const holders = (await listChapters(db, book!.id)).filter(
-    (c) => c.href === path || c.spans?.some((s) => s.href === path),
+  const files = await openBookFiles(db, viewerId, slug, now);
+  if (!files) return false;
+  return files === "all" || (!BOOK_INDEX_FILES.has(path) && files(path));
+}
+
+/**
+ * A manifest or position list without the chapters still closed: every entry whose `href` is a file the viewer may not be sent is
+ * taken out, wherever it sits, so the answer never lists what it holds back.
+ */
+export function withoutClosedChapters(value: unknown, mayOpen: (path: string) => boolean): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return value
+      .filter((v) => typeof v?.href !== "string" || mayOpen(v.href.split("#")[0]))
+      .map((v) => withoutClosedChapters(v, mayOpen));
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [k, withoutClosedChapters(v, mayOpen)]),
   );
-  if (holders.length > 0) return holders.some((c) => access.has(c.id));
-  // No chapter's file: a picture, style or font comes with any open chapter; a page of text that no chapter lists goes to nobody.
-  return access.size > 0 && !/\.x?html?$/i.test(path);
+}
+
+/**
+ * How to cut a book's index file down for a viewer who holds only some of its chapters; null when they hold none of the book. A
+ * viewer who holds all of it is sent the file as stored (`canOpenBookFile`).
+ */
+export async function bookIndexCut(
+  db: Db,
+  viewerId: string | null,
+  slug: string,
+  now: Date = new Date(),
+): Promise<((index: unknown) => unknown) | null> {
+  const files = await openBookFiles(db, viewerId, slug, now);
+  if (!files) return null;
+  return (index) => (files === "all" ? index : withoutClosedChapters(index, files));
 }

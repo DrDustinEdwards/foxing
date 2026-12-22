@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import {
   addUpload,
   createDb,
-  isUploadSlug,
+  isPrivateSlug,
   removeUpload,
   schema,
   UPLOAD_MAX_BYTES,
@@ -51,7 +51,7 @@ describe("uploaded books", () => {
     await user("up-other");
     const { bookId, slug } = await addUpload(db(), env.MEDIA, { userId: "up-owner" }, await epub());
 
-    expect(isUploadSlug(slug)).toBe(true);
+    expect(isPrivateSlug(slug)).toBe(true);
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).not.toBeNull();
     const [book] = await db().select().from(schema.books).where(eq(schema.books.id, bookId));
     expect(book).toMatchObject({ title: "My Own Book", author: "A. Writer", sourceType: "upload" });

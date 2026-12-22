@@ -2,6 +2,7 @@
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import { canModerateRole } from "../domain/clubs";
+import { isActiveMember } from "../domain/membership";
 import { firstPreferenceTallies } from "../domain/poll-result";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -59,8 +60,8 @@ export async function readableClub(db: Db, idOrSlug: string, viewerId: string | 
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
   if (!club) return null;
   const membership = viewerId ? await clubsRepo.getMembership(db, club.id, viewerId) : null;
-  const isMember = membership?.status === "active";
-  if (club.visibility === "private" && !isMember) return null;
+  const isMember = isActiveMember(membership?.status);
+  if ((club.visibility === "private" || !club.publishedAt) && !isMember) return null;
   return { club, membership, isMember };
 }
 
@@ -76,6 +77,56 @@ function thread(t: clubsRepo.ClubThread, people: Map<string, W.ProfileSummary>):
     author: people.get(t.authorId) ?? null,
     createdAt: t.createdAt.getTime(),
   };
+}
+
+/** A read's polls with their first-choice tallies and the viewer's own vote. */
+export function readPolls(db: Db, polls: clubsRepo.ClubPoll[], viewerId: string | null) {
+  return Promise.all(
+    polls.map(async (poll): Promise<W.ClubPollItem> => {
+      const votes = await clubsRepo.listVotes(db, poll.id);
+      return {
+        id: poll.id,
+        title: poll.title,
+        description: poll.description,
+        pollType: poll.pollType as W.ClubPollItem["pollType"],
+        options: poll.options ?? [],
+        closesAt: ms(poll.closesAt),
+        isClosed: poll.isClosed,
+        createdBy: poll.createdBy,
+        tallies: firstPreferenceTallies(
+          (poll.options ?? []).map((o) => o.id),
+          votes.map((v) => v.ranks),
+        ),
+        voteCount: votes.length,
+        myVote: viewerId ? (votes.find((v) => v.userId === viewerId)?.ranks ?? null) : null,
+      };
+    }),
+  );
+}
+
+/** A read's meetings with their RSVP counts and the viewer's own answer. */
+export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId: string | null) {
+  return Promise.all(
+    meetings.map(async (m): Promise<W.ClubMeetingItem> => {
+      const rsvps = await clubsRepo.listRsvps(db, m.id);
+      const counts: Record<W.RsvpStatus, number> = { going: 0, maybe: 0, not_going: 0 };
+      for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
+      const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
+      return {
+        id: m.id,
+        title: m.title,
+        description: m.description,
+        meetingDate: m.meetingDate.getTime(),
+        endDate: ms(m.endDate),
+        meetingType: m.meetingType,
+        locationName: m.locationName,
+        locationUrl: m.locationUrl,
+        isCancelled: m.isCancelled,
+        rsvps: counts,
+        myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
+      };
+    }),
+  );
 }
 
 export async function clubPage(
@@ -97,60 +148,20 @@ export async function clubPage(
     bookRefs(db, [club.currentBookId]),
   ]);
   // Moderators see the whole roster with ban and mute details; everyone else sees active members without them.
-  const roster = isModerator ? members : members.filter((m) => m.status === "active");
+  const roster = isModerator ? members : members.filter((m) => isActiveMember(m.status));
   const people = await getProfileSummaries(db, [
     ...threads.map((t) => t.authorId),
     ...roster.map((m) => m.userId),
   ]);
 
   const [pollItems, meetingItems] = await Promise.all([
-    Promise.all(
-      polls.map(async (poll): Promise<W.ClubPollItem> => {
-        const votes = await clubsRepo.listVotes(db, poll.id);
-        return {
-          id: poll.id,
-          title: poll.title,
-          description: poll.description,
-          pollType: poll.pollType as W.ClubPollItem["pollType"],
-          options: poll.options ?? [],
-          closesAt: ms(poll.closesAt),
-          isClosed: poll.isClosed,
-          createdBy: poll.createdBy,
-          tallies: firstPreferenceTallies(
-            (poll.options ?? []).map((o) => o.id),
-            votes.map((v) => v.ranks),
-          ),
-          voteCount: votes.length,
-          myVote: viewerId ? (votes.find((v) => v.userId === viewerId)?.ranks ?? null) : null,
-        };
-      }),
-    ),
-    Promise.all(
-      meetings.map(async (m): Promise<W.ClubMeetingItem> => {
-        const rsvps = await clubsRepo.listRsvps(db, m.id);
-        const counts: Record<W.RsvpStatus, number> = { going: 0, maybe: 0, not_going: 0 };
-        for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
-        const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
-        return {
-          id: m.id,
-          title: m.title,
-          description: m.description,
-          meetingDate: m.meetingDate.getTime(),
-          endDate: ms(m.endDate),
-          meetingType: m.meetingType,
-          locationName: m.locationName,
-          locationUrl: m.locationUrl,
-          isCancelled: m.isCancelled,
-          rsvps: counts,
-          myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
-        };
-      }),
-    ),
+    readPolls(db, polls, viewerId),
+    readMeetings(db, meetings, viewerId),
   ]);
 
   return {
     club: {
-      ...card(club, members.filter((m) => m.status === "active").length, books),
+      ...card(club, members.filter((m) => isActiveMember(m.status)).length, books),
       creatorId: club.creatorId,
       clubType: club.clubType,
       memberApproval: club.memberApproval,
