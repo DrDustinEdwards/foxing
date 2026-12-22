@@ -9,6 +9,7 @@ import {
   createListing,
   createListingInput,
   fillCatalogChapters,
+  refreshCatalogContents,
   finishChapter,
   finishChapterInput,
   mergeChapter,
@@ -118,18 +119,46 @@ chapterRoutes.post("/listings/:id/copy", rateLimit("write"), async (c) => {
   return c.json(await copyListing(c.get("db"), session.id, c.req.param("id")), 201);
 });
 
+/** The book storage, for an admin's catalog job. */
+function adminStorage(c: Context<Env>): R2Bucket {
+  requireAdmin(c);
+  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
+  return c.env.MEDIA;
+}
+
 // Fills the chapters of catalog books that have none yet, a few books a call: each book is read from storage file by file.
 // Repeat with `after` set to the answer's `next` until `remaining` is 0. Safe to repeat: a filled book is never filled twice.
 chapterRoutes.post("/admin/catalog/chapters/fill", rateLimit("write"), async (c) => {
-  requireAdmin(c);
-  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
+  const media = adminStorage(c);
   const input = await parseOptionalJson(
     c,
     z.object({ limit: z.number().int().min(1).max(10).default(3), after: z.string().optional() }),
   );
-  const result = await fillCatalogChapters(c.get("db"), c.env.MEDIA, input);
+  const result = await fillCatalogChapters(c.get("db"), media, input);
   await audit(c, "catalog.chapters.fill", {
     filled: result.filled.length,
+    failed: result.failed.map((f) => f.slug),
+    remaining: result.remaining,
+  });
+  return c.json(result);
+});
+
+// Gives the stored catalog books' contents their anchors, a few books a call; `undo` puts each manifest back as it was. Repeat with
+// `after` set to the answer's `next` until it is null.
+chapterRoutes.post("/admin/catalog/contents/refresh", rateLimit("write"), async (c) => {
+  const media = adminStorage(c);
+  const input = await parseOptionalJson(
+    c,
+    z.object({
+      limit: z.number().int().min(1).max(20).default(10),
+      after: z.string().optional(),
+      undo: z.boolean().optional(),
+    }),
+  );
+  const result = await refreshCatalogContents(c.get("db"), media, input);
+  await audit(c, "catalog.contents.refresh", {
+    undo: input.undo ?? false,
+    changed: result.changed.length,
     failed: result.failed.map((f) => f.slug),
     remaining: result.remaining,
   });

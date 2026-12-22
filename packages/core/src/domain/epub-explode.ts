@@ -163,7 +163,7 @@ export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<Exp
   };
 }
 
-function tocLinks(entries: ContentsEntry[]): RwpmManifest["toc"] {
+export function tocLinks(entries: ContentsEntry[]): { href: string; title: string }[] {
   // An entry keeps its anchor, so the contents can open a chapter that starts part way down a file.
   return entries.flatMap(({ href, fragment, title }) =>
     href === null
