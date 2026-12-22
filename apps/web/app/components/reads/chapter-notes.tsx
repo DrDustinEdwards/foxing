@@ -24,6 +24,8 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
   const remove = useDeleteAnnotation();
   const save = useSaveNote();
   const [answering, setAnswering] = useState(false);
+  // One id per answer being written: sending it again after a failure the server did not have saves it once.
+  const [answerId, setAnswerId] = useState(() => crypto.randomUUID());
   const own = note.author?.id === viewerId;
 
   async function answer(e: React.FormEvent<HTMLFormElement>) {
@@ -31,7 +33,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
     const body = String(new FormData(e.currentTarget).get("body") ?? "").trim();
     if (!body) return;
     const saved = await save.run({
-      id: crypto.randomUUID(),
+      id: answerId,
       type: "comment",
       bookId,
       chapterId: place.chapterId,
@@ -40,7 +42,9 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
       visibility: "read",
       readId: place.readId,
     });
-    if (saved) setAnswering(false);
+    if (!saved) return;
+    setAnswering(false);
+    setAnswerId(crypto.randomUUID());
   }
 
   return (

@@ -250,7 +250,10 @@ export async function createEngine(opts: CreateEngineOptions): Promise<ReaderEng
  */
 function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectableRule[] {
   return toc.flatMap((entry, i) => {
-    const title = (entry.title ?? "").replace(/[\n\r\f]+/g, " ").replace(/[\\"]/g, "\\$&");
+    // Every character but letters, digits and spaces goes in as its code point, so nothing in a title can end the string.
+    const title = (entry.title ?? "")
+      .trim()
+      .replace(/[^\p{L}\p{N} ]/gu, (c) => `\\${c.codePointAt(0)!.toString(16)} `);
     const file = entry.href.split("#")[0]!;
     if (!title || toc.findIndex((e) => e.href.split("#")[0] === file) !== i) return [];
     const css = `body::before{content:"${title}";display:block;margin:1em 0 1.5em;font-size:1.5em;font-weight:600;line-height:1.25;text-align:start;text-indent:0;break-after:avoid}`;
