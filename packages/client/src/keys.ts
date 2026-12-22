@@ -32,10 +32,13 @@ export const keys = {
     ["reads", "people", readId, status ?? ""] as const,
   readEmails: (readId: string) => ["reads", "emails", readId] as const,
   readReports: (readId: string) => ["reads", "reports", readId] as const,
-  /** Book clubs sit under reads: a seat taken, left or approved with a club's id rereads the club too. */
+  /**
+   * Book clubs sit under reads: a seat taken, left or approved with a club's id rereads the club too. A club's page is among the read
+   * pages, so its threads, polls and meetings are reread and patched by the same writes.
+   */
   bookClubsIndex: ["reads", "clubs", "index"] as const,
   bookClubPage: (idOrSlug: string, code?: string) =>
-    ["reads", "clubs", "page", idOrSlug, code ?? ""] as const,
+    ["reads", "page", "club", idOrSlug, code ?? ""] as const,
   feed: ["feed"] as const,
   profiles: ["profiles"] as const,
   profile: (username: string) => ["profiles", username] as const,
