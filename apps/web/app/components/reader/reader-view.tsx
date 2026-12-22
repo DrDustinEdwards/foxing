@@ -33,6 +33,7 @@ import {
 } from "./reader-types";
 import { ProgressScrubber } from "./reader-scrubber";
 import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
+import { useCompanionPanel } from "./reader-companion";
 import { AttributionPopover, EditPopover, NoteComposer, SelectionToolbar } from "./reader-popovers";
 import {
   ContentsList,
@@ -256,10 +257,10 @@ export function ReaderView(props: ReaderViewProps) {
     [redraw, rememberSettings],
   );
 
-  const clearNativeSelection = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    for (const f of Array.from(container.querySelectorAll("iframe"))) {
+  const dismissSelection = useCallback(() => {
+    setSelection(null);
+    setNoteDraft(null);
+    for (const f of Array.from(containerRef.current?.querySelectorAll("iframe") ?? [])) {
       f.contentWindow?.getSelection?.()?.removeAllRanges();
     }
   }, []);
@@ -283,11 +284,9 @@ export function ReaderView(props: ReaderViewProps) {
         visibility: shareToClub && canShareToClub ? "club" : undefined,
       });
       if (!saved) return; // keep the selection and the typed note to try again
-      setSelection(null);
-      setNoteDraft(null);
-      clearNativeSelection();
+      dismissSelection();
     },
-    [selection, requireSignIn, persistAnnotation, clearNativeSelection, canShareToClub],
+    [selection, requireSignIn, persistAnnotation, dismissSelection, canShareToClub],
   );
 
   const addBookmark = useCallback(async () => {
@@ -322,6 +321,7 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const canvas = READING_CANVAS[settings.theme];
+  const companion = useCompanionPanel(book.id, chapter, canvas);
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
   const marks = annotations.filter(
     (a) => (a.type === "highlight" || a.type === "note") && a.locator,
@@ -344,6 +344,7 @@ export function ReaderView(props: ReaderViewProps) {
         panel={panel}
         onTogglePanel={(p) => setPanel(panel === p ? null : p)}
         onBookmark={() => void addBookmark()}
+        onAsk={() => requireSignIn() && companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
         clubsCount={others.filter((o) => o.layer !== "public").length}
@@ -399,10 +400,12 @@ export function ReaderView(props: ReaderViewProps) {
           canShareToClub={canShareToClub}
           onColor={(c, share) => void highlightSelection(c, undefined, share)}
           onNote={() => setNoteDraft({ color: "amber", text: "" })}
-          onDismiss={() => {
-            setSelection(null);
-            clearNativeSelection();
+          onExplain={() => {
+            if (!requireSignIn()) return;
+            companion.open(selection.text);
+            dismissSelection();
           }}
+          onDismiss={dismissSelection}
         />
       ) : null}
 
@@ -416,11 +419,7 @@ export function ReaderView(props: ReaderViewProps) {
           onSave={(share) =>
             void highlightSelection(noteDraft.color, noteDraft.text.trim() || undefined, share)
           }
-          onCancel={() => {
-            setNoteDraft(null);
-            setSelection(null);
-            clearNativeSelection();
-          }}
+          onCancel={dismissSelection}
         />
       ) : null}
 
@@ -460,6 +459,8 @@ export function ReaderView(props: ReaderViewProps) {
           }}
         />
       ) : null}
+
+      {companion.panel}
 
       {panel === "toc" ? (
         <SidePanel title="Contents" onClose={() => setPanel(null)} canvas={canvas}>

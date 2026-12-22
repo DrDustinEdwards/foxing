@@ -222,12 +222,14 @@ export function AttributionPopover({
 export function SelectionToolbar({
   onColor,
   onNote,
+  onExplain,
   onDismiss,
   canvas,
   canShareToClub,
 }: {
   onColor: (c: HighlightColor, shareToClub: boolean) => void;
   onNote: () => void;
+  onExplain: () => void;
   onDismiss: () => void;
   canvas: { bg: string; text: string };
   canShareToClub: boolean;
@@ -255,6 +257,9 @@ export function SelectionToolbar({
       <span className="fx-reader-popovers-label-8" aria-hidden />
       <button type="button" onClick={onNote} className="fx-reader-popovers-btn-6">
         Note
+      </button>
+      <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
+        Explain
       </button>
       {canShareToClub ? (
         <button
