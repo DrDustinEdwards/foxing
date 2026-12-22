@@ -1,5 +1,5 @@
 import type * as W from "@foxing/types";
-import { schema } from "@foxing/core";
+import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, db, post, seedChapters, wipe } from "./reads-seed";
@@ -54,6 +54,7 @@ describe("a book's forum", () => {
     expect((await api<{ clubs: unknown[] }>("/clubs")).body.clubs).toEqual([]);
     expect((await api(`/reads/${id}`, { user: "ann" })).status).toBe(404);
     expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
+    expect(await views.pageKind(db(), id, "ann")).toBeNull();
     expect((await post(`/reads/${id}/join`, "ann")).status).not.toBe(200);
     // Nobody leads it: no announcement, no poll, no pin.
     expect(
@@ -77,6 +78,7 @@ describe("a book's forum", () => {
     const made = await post<{ thread: W.ReadThreadItem }>(`/reads/${id}/threads`, "ann", {
       title: "Which translation?",
       body: "I have the Garnett.",
+      hasSpoilers: true,
     });
     expect(made.status).toBe(201);
     const threadId = made.body.thread.id;
@@ -86,6 +88,8 @@ describe("a book's forum", () => {
     const page = await api<W.ReadThreadPage>(`/threads/${threadId}`, { user: "bob" });
     expect(page.body.read).toMatchObject({ id, bookSlug: "book-book" });
     expect(page.body.posts.map((p) => p.content)).toEqual(["I have the Garnett.", "Maude here."]);
+    // The tick on a new thread covers its opening post.
+    expect(page.body.posts.map((p) => p.hasSpoiler)).toEqual([true, false]);
     expect((await forum("bob", "?q=garnett")).body.threads.map((t) => t.id)).toEqual([threadId]);
     expect((await forum("bob", "?q=nothing")).body.threads).toEqual([]);
 

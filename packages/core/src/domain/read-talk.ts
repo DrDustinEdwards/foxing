@@ -296,7 +296,11 @@ export async function createThread(
     title: input.title,
     hasSpoilers: input.hasSpoilers,
   });
-  if (input.body) await clubsRepo.createPost(db, thread.id, actor.userId, { content: input.body });
+  if (input.body)
+    await clubsRepo.createPost(db, thread.id, actor.userId, {
+      content: input.body,
+      hasSpoiler: input.hasSpoilers,
+    });
   if (thread.type === "announcement") {
     await emit(db, "club.thread.announced", actor, {
       recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
