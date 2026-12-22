@@ -1,10 +1,12 @@
 // Sync executors: one adapter per single-owner resource. The pure conflict decision is domain/sync.ts (resolveSyncOp); this file only executes
 // it against D1, scoped to the session user (payload.user_id never trusted).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { normalizeText } from "../domain/text";
+import { isAllowed } from "../domain/word-filter";
 import { recomputeBookRating } from "./diary";
 import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
 import {
@@ -40,6 +42,30 @@ export type SyncAdapter = {
   keyOf(row: Record<string, unknown>): string;
 };
 
+/**
+ * A queued note or review is never dropped: "private" when the word filter would refuse the row as shared, to write in
+ * place of its visibility. A queued update may carry the visibility without the text, so the stored row fills the gaps.
+ */
+async function keptPrivate(
+  db: Db,
+  table: typeof annotations | typeof diaryEntries,
+  text: SQLiteColumn,
+  userId: string,
+  op: SyncOp,
+): Promise<{ visibility?: "private" }> {
+  const p = (op.payload ?? {}) as Record<string, unknown>;
+  const [stored] = await db
+    .select({ text, visibility: table.visibility })
+    .from(table)
+    .where(and(eq(table.id, op.id), eq(table.userId, userId)))
+    .limit(1);
+  const visibility = p.visibility ?? stored?.visibility ?? "private";
+  const written = text.name in p ? p[text.name] : stored?.text;
+  return visibility !== "private" && !isAllowed(written as string | null)
+    ? { visibility: "private" }
+    : {};
+}
+
 const annotationAdapter: SyncAdapter = {
   async probe(db, userId, op) {
     const [row] = await db
@@ -68,6 +94,7 @@ const annotationAdapter: SyncAdapter = {
       containsSpoilers: (p.containsSpoilers as boolean) ?? false,
       isPinned: (p.isPinned as boolean) ?? false,
       updatedAt: new Date(op.clientTs),
+      ...(await keptPrivate(db, annotations, annotations.body, userId, op)),
     });
   },
   async update(db, userId, op) {
@@ -87,10 +114,17 @@ const annotationAdapter: SyncAdapter = {
     if ("selectedText" in p) {
       set.normalizedText = p.selectedText ? normalizeText(p.selectedText as string) : null;
     }
+    // Never a club comment: its club reads it whatever its visibility, and it is written online only.
     await db
       .update(annotations)
-      .set(set)
-      .where(and(eq(annotations.id, op.id), eq(annotations.userId, userId)));
+      .set({ ...set, ...(await keptPrivate(db, annotations, annotations.body, userId, op)) })
+      .where(
+        and(
+          eq(annotations.id, op.id),
+          eq(annotations.userId, userId),
+          ne(annotations.type, "comment"),
+        ),
+      );
   },
   async remove(db, userId, op) {
     await db
@@ -320,6 +354,7 @@ const diaryAdapter: SyncAdapter = {
       containsSpoilers: (p.containsSpoilers as boolean) ?? false,
       visibility: (p.visibility as string) ?? "private",
       updatedAt: new Date(op.clientTs),
+      ...(await keptPrivate(db, diaryEntries, diaryEntries.review, userId, op)),
     });
     await recomputeBookRating(db, p.bookId as string);
   },
@@ -329,7 +364,7 @@ const diaryAdapter: SyncAdapter = {
     if ("logDate" in p) set.logDate = toDate(p.logDate as number | null);
     await db
       .update(diaryEntries)
-      .set(set)
+      .set({ ...set, ...(await keptPrivate(db, diaryEntries, diaryEntries.review, userId, op)) })
       .where(and(eq(diaryEntries.id, op.id), eq(diaryEntries.userId, userId)));
     if ("ratingHalf" in p || "logDate" in p) await recomputeEntryBook(db, userId, op.id);
   },

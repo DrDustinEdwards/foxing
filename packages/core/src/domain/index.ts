@@ -1,6 +1,7 @@
 export * from "./account";
 export * from "./onboarding";
 export * from "./text";
+export * from "./word-filter";
 export * as annotationsDomain from "./annotations";
 export { resolveDefaultAnnotationVisibility } from "./annotations";
 export * as readerAnnotationsDomain from "./reader-annotations";

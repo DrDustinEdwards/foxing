@@ -38,6 +38,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   return (
     <AuthShell
       title="Sign in"
+      terms
       subtitle={next ? "Sign in again to go on." : undefined}
       footer={
         <>
