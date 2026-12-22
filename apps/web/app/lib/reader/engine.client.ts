@@ -65,6 +65,8 @@ interface EngineListeners {
 export interface CreateEngineOptions {
   container: HTMLElement;
   manifestUrl: string;
+  /** A release: each chapter's title, from the contents, is drawn above its text. */
+  drawTitles?: boolean;
   initialLocator: Locator | null;
   settings: ReaderSettings;
   listeners: EngineListeners;
@@ -242,6 +244,33 @@ export async function createEngine(opts: CreateEngineOptions): Promise<ReaderEng
   }
 }
 
+/**
+ * A chapter's title above its text, as a style sheet for that one file. The file holds no heading and none is written into it: a
+ * rename shows at once and no note's place moves.
+ */
+function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectableRule[] {
+  return toc.flatMap((entry, i) => {
+    const title = (entry.title ?? "").replace(/[\n\r\f]+/g, " ").replace(/[\\"]/g, "\\$&");
+    const file = entry.href.split("#")[0]!;
+    if (!title || toc.findIndex((e) => e.href.split("#")[0] === file) !== i) return [];
+    const css = `body::before{content:"${title}";display:block;margin:1em 0 1.5em;font-size:1.5em;font-weight:600;line-height:1.25;text-align:start;text-indent:0;break-after:avoid}`;
+    return [
+      {
+        resources: [file],
+        append: [
+          {
+            id: `foxing-chapter-title-${i}`,
+            as: "link",
+            rel: "stylesheet",
+            target: "head",
+            blob: new Blob([css], { type: "text/css" }),
+          },
+        ],
+      },
+    ];
+  });
+}
+
 async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   const { container, manifestUrl, initialLocator, settings, listeners } = opts;
 
@@ -310,7 +339,13 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   const nav = new EpubNavigator(host, pub, navListeners, positions, initial, {
     preferences: initialEpubPreferences(settings),
     defaults: {},
-    injectables: { rules: [readerFramePolicy(pageNonce())], allowedDomains: [] },
+    injectables: {
+      rules: [
+        readerFramePolicy(pageNonce()),
+        ...(opts.drawTitles ? chapterTitleRules(manifest.toc?.items ?? []) : []),
+      ],
+      allowedDomains: [],
+    },
   } as never);
   await nonceReadiumInjectables(nav);
   await nav.load().catch((error: unknown) => {

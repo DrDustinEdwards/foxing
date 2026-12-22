@@ -45,6 +45,7 @@ import {
 interface ReaderViewProps {
   book: { id: string; slug: string; title: string; author: string };
   manifestUrl: string;
+  drawTitles: boolean;
   signedIn: boolean;
   loginHref: string;
   layers: BookNotes;
@@ -164,6 +165,7 @@ export function ReaderView(props: ReaderViewProps) {
         const opts: CreateEngineOptions = {
           container: containerRef.current,
           manifestUrl,
+          drawTitles: props.drawTitles,
           initialLocator,
           settings: initial,
           listeners: {

@@ -1,5 +1,5 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
-import { bookNotes, catalogRepo, views } from "@foxing/core";
+import { bookKind, bookNotes, catalogRepo, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
@@ -31,6 +31,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     book,
     // Absolute, so the <base href> Readium injects into each blob: frame is absolute: relative URLs do not resolve against an opaque blob: base.
     manifestUrl: `${origin}/reader-assets/${book.slug}/manifest.json`,
+    drawTitles: bookKind(row) === "release",
     signedIn: !!userId,
     loginHref: signInHref(`/read/${book.slug}`),
     layers,
