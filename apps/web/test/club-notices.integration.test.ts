@@ -374,7 +374,7 @@ describe("a meeting as a calendar file", () => {
     title: "Chapter 12; wine, cheese",
     description: "Bring a question.\nRead to the end of chapter 12.",
     meetingDate: new Date(Date.UTC(2027, 0, 8, 1)),
-    endDate: null,
+    endDate: null as Date | null,
     locationName: "The Blue Door",
     locationAddress: "12 Elm Street, Waco",
     locationUrl: null,
