@@ -121,7 +121,12 @@ const TARGETS = {
     table: clubPosts,
     id: clubPosts.id,
     author: clubPosts.authorId,
-    shared: and(eq(clubPosts.isRemoved, false), isNull(clubPosts.heldAt)),
+    // A post in a held thread is held with it: nobody but its writer has seen it, so nobody reports it.
+    shared: and(
+      eq(clubPosts.isRemoved, false),
+      isNull(clubPosts.heldAt),
+      sql`NOT EXISTS (SELECT 1 FROM club_threads WHERE id = ${clubPosts.threadId} AND held_at IS NOT NULL)`,
+    ),
     read: sql<string | null>`(SELECT club_id FROM club_threads WHERE id = ${clubPosts.threadId})`,
     text: clubPosts.content,
   },

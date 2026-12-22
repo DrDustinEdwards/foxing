@@ -154,6 +154,17 @@ describe("the screen on shared writing", () => {
     expect((await list("cy")).threads.map((t) => t.id)).not.toContain(thread.id);
     expect((await call(`/threads/${thread.id}`, { user: "cy" })).status).toBe(404);
     expect((await call(`/threads/${thread.id}`, { user: "bob" })).status).toBe(200);
+    // Its first post is behind the same hold: another reader who somehow had its id can neither react to it nor report it.
+    const [first] = await db()
+      .select({ id: schema.clubPosts.id })
+      .from(schema.clubPosts)
+      .where(eq(schema.clubPosts.threadId, thread.id));
+    const report = await call("/reports", {
+      method: "POST",
+      user: "cy",
+      body: { targetType: "club_post", targetId: first?.id, reason: "spam" },
+    });
+    expect(report.status).toBe(404);
   });
 
   it("holds a shared review and a shared note, and never reads a private one", async () => {
