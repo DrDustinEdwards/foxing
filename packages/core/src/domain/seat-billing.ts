@@ -13,16 +13,17 @@ import { each, leaderLeaves } from "./settle";
 export function seatBilling(m: Money, isAdmin: (email: string) => boolean): SeatBilling {
   return {
     refundSeat: (readId, userId) => orders.refundSeat(m, readId, userId),
-    stopSeatBilling: (readId, userId) => orders.stopSeatBilling(m, readId, userId),
+    stopSeatBilling: (readId, userId) => stopSeatBilling(m, readId, userId),
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
     refundOnCancel: (readId) => refundOnCancel(m.db, readId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
     payoutsEnabled: async (userId) => (await paymentsRepo.paysTo(m.db, userId, isAdmin)) !== null,
     async leaderChanged(readId, toUserId) {
       const pays = await paymentsRepo.paysTo(m.db, toUserId, isAdmin);
-      await ordersRepo.setReadTransfer(m.db, readId, pays === "leader" ? "leader" : "none");
+      // A new leader who cannot be paid yet is still owed their share: the job sends it the day Stripe says their account works.
+      await paymentsRepo.setReadTransfer(m.db, readId, pays === "house" ? "none" : "leader");
       // The hand-over is already theirs: a subscription Stripe will not stop now is logged for a person to stop.
-      await orders.stopSeatBilling(m, readId, toUserId).catch((err) => {
+      await stopSeatBilling(m, readId, toUserId).catch((err) => {
         logEvent(
           "billing_end_failed",
           { userId: toUserId, readId, error: String(err) },
@@ -31,6 +32,13 @@ export function seatBilling(m: Money, isAdmin: (email: string) => boolean): Seat
       });
     },
   };
+}
+
+/** A reader left a read of their own accord: a monthly seat stops charging, and nothing is refunded. */
+async function stopSeatBilling(m: Money, clubId: string, userId: string): Promise<void> {
+  const order = await ordersRepo.getSeatOrder(m.db, clubId, userId);
+  if (order?.stripeSubscriptionId)
+    await m.client.endSubscription(order.stripeSubscriptionId, "now");
 }
 
 /** What canceling the read now would give back to its readers in all: shown to a leader before they cancel or delete their account. */
@@ -64,6 +72,7 @@ export async function finishEndedReads(m: Money, now = new Date()): Promise<numb
     reads.map((r) => r.id),
   );
   const over = reads.filter((r) => readState(r, spans.get(r.id), now.getTime()) === "finished");
+  let finished = 0;
   await each(
     "read_finish",
     over,
@@ -71,7 +80,8 @@ export async function finishEndedReads(m: Money, now = new Date()): Promise<numb
     async (read) => {
       await orders.closeReadBilling(m, read.id, "finished");
       await clubsRepo.updateClub(m.db, read.id, { finishedAt: now });
+      finished += 1;
     },
   );
-  return over.length;
+  return finished;
 }

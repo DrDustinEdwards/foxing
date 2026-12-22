@@ -263,21 +263,6 @@ export async function getPaymentByIntent(db: Db, paymentIntentId: string) {
   return row ?? null;
 }
 
-/** A read has a new leader: its monthly seats' coming payments are shared with them, or stay with Foxing on a house read. */
-export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
-  await db
-    .update(orders)
-    .set({ transfer })
-    .where(
-      and(
-        eq(orders.clubId, clubId),
-        eq(orders.kind, "seat"),
-        eq(orders.priceKind, "monthly"),
-        inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
-      ),
-    );
-}
-
 /** A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing. */
 export function insertPaymentStmt(
   db: Db,

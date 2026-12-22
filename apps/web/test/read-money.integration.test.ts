@@ -70,6 +70,13 @@ async function coLeaderSeat(f: Fake) {
   return orderId;
 }
 
+/** Stripe says the co-leader's subscription is gone: the seat it paid for is the new leader's own by now, and stays. */
+async function keepsSeat(f: Fake, orderId: string) {
+  f.set.subs.set("sub_co", { status: "canceled", orderId });
+  await f.send("customer.subscription.deleted", { id: "sub_co" });
+  expect(await seatOf("r1", "co")).toMatchObject({ status: "active", role: "owner" });
+}
+
 describe("a read's money", () => {
   it("takes a price only from a leader who can be paid, or from Foxing itself", async () => {
     const f = fakeStripe();
@@ -184,17 +191,31 @@ describe("a read's money", () => {
 
     f.set.down = true;
     expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(500);
+    // Readers were told before Stripe was asked.
+    const told = await db().select().from(schema.notifications);
+    expect(told.filter((n) => n.type === "read_cancelled")).toMatchObject([
+      // codespell:ignore
+      { userId: "stays", body: "Any refund you are due is on its way." },
+    ]);
     f.set.down = false;
     expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(200);
     expect(f.asked.ended.map((e) => e.id)).toContain("sub_stays");
+    expect(
+      (await db().select().from(schema.notifications)).filter((n) => n.type === "read_cancelled"), // codespell:ignore
+    ).toHaveLength(1);
   });
 
   it("stops the monthly seats of a read that finished by itself", async () => {
     const f = fakeStripe();
     await seedRead("r1", { priceKind: "monthly" });
-    // Its last chapter opened fifteen days ago and nobody tapped Finish.
-    await seedChapters("r1", 3, 0, Date.now() - 15 * DAY);
+    await seedChapters("r1", 3, 0);
     const orderId = await buySeat(f, "r1", "reader");
+    // Its last chapter opened fifteen days ago and nobody tapped Finish: it sells no more seats.
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: new Date(Date.now() - 15 * DAY) });
+    await adult("late");
+    expect((await post(f, "/reads/r1/checkout", "late")).status).toBe(409);
     await subscribed(orderId, "sub_1");
     expect(await finishEndedReads(f.m)).toBe(1);
     expect(f.asked.ended).toEqual([{ id: "sub_1", when: "now" }]);
@@ -209,6 +230,16 @@ describe("a read's money", () => {
     expect((await call(f, "DELETE", "/clubs/r1", "leader")).status).toBe(409);
     await adult("admin");
     expect((await call(f, "DELETE", "/admin/clubs/r1", "admin")).status).toBe(200);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+  });
+
+  it("refunds a read's orders when it is deleted after its price was cleared", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedChapters("r1", 1, 3);
+    await buySeat(f, "r1", "reader");
+    await db().update(schema.clubs).set({ priceCents: null, priceKind: null });
+    expect((await call(f, "DELETE", "/clubs/r1", "leader")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 
@@ -253,10 +284,7 @@ describe("a read's money", () => {
     await payable("co");
     expect((await post(f, "/reads/r1/hand-over", "leader", { userId: "co" })).status).toBe(200);
     expect(f.asked.ended).toEqual([{ id: "sub_co", when: "now" }]);
-    // Stripe then says the subscription is gone: the seat it paid for is now the leader's own, and stays.
-    f.set.subs.set("sub_co", { status: "canceled", orderId });
-    await f.send("customer.subscription.deleted", { id: "sub_co" });
-    expect(await seatOf("r1", "co")).toMatchObject({ status: "active", role: "owner" });
+    await keepsSeat(f, orderId);
     // What was paid before the hand-over stays the old leader's; the next month's is the new leader's.
     expect((await paymentsOf(orderId))[0]).toMatchObject({ leaderId: "leader" });
     await f.send("invoice.paid", {
@@ -332,9 +360,11 @@ describe("a leader who deletes their account", () => {
     const f = await monthlyRead();
     await coLeaderSeat(f);
     await payable("co");
+    const orderId = (await db().select().from(schema.orders))[0].id;
     expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
     expect(f.asked.ended).toEqual([{ id: "sub_co", when: "now" }]);
     expect(f.asked.refunds).toHaveLength(0);
     expect((await db().select().from(schema.clubs))[0]).toMatchObject({ creatorId: "co" });
+    await keepsSeat(f, orderId);
   });
 });

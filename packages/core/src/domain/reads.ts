@@ -240,26 +240,32 @@ export async function cancelRead(
 ): Promise<{ read: Read; refunds: number; ended: string[] }> {
   const read = await requireLeader(db, readId, actor.userId);
   if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
+  const paid = !!read.priceCents && read.priceKind !== "group";
   if (read.cancelledAt) {
-    // Asked again: the refunds Stripe could not make the first time are made now.
-    return { read, refunds: await billing.closeReadBilling(readId, "canceled"), ended: [] };
+    // Asked again: the refunds Stripe could not make the first time are made now, and the seats that ended are said again.
+    const refunds = await billing.closeReadBilling(readId, "canceled");
+    const rows = await db
+      .select({ userId: clubMembers.userId })
+      .from(clubMembers)
+      .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.status, "ended")));
+    return { read, refunds, ended: rows.map((r) => r.userId) };
   }
   const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: now });
   await readsRepo.moveUnopened(db, readId, now, null);
   const told = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
-  const paid = !!read.priceCents && read.priceKind !== "group";
   const ended = await readsRepo.endSeats(
     db,
     readId,
     paid ? [...SEATED, ...WAITING] : WAITING,
     read.creatorId,
   );
-  const refunds = await billing.closeReadBilling(readId, "canceled");
+  // Readers are told before Stripe is asked, so a fault at Stripe never leaves them untold.
   const recipientIds = told.filter((id) => id !== actor.userId);
   if (recipientIds.length > 0) {
-    const payload = { recipientIds, readId, readTitle: read.name, refunded: refunds > 0 };
+    const payload = { recipientIds, readId, readTitle: read.name, refunded: paid };
     await emit(db, "read.canceled", actor, payload);
   }
+  const refunds = await billing.closeReadBilling(readId, "canceled");
   return { read: canceled ?? read, refunds, ended };
 }
 
@@ -289,7 +295,7 @@ export function handOverStatements(
       .where(and(inRead(clubMembers), eq(clubMembers.userId, fromId))),
     db
       .update(clubMembers)
-      .set({ role: "owner" })
+      .set({ role: "owner", status: "active", payBy: null })
       .where(and(inRead(clubMembers), eq(clubMembers.userId, toId))),
     db
       .update(clubThreads)

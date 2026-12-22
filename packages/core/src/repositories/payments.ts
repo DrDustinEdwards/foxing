@@ -96,6 +96,32 @@ export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
   return row.cents;
 }
 
+/**
+ * A read has a new leader: what its monthly seats and its open checkouts pay from now on is shared with them, or stays with Foxing
+ * on a house read. Not a class's order with a buyer, which is a leader paying for their own class.
+ */
+export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
+  await db
+    .update(orders)
+    .set({ transfer })
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        eq(orders.kind, "seat"),
+        or(
+          and(
+            eq(orders.priceKind, "monthly"),
+            inArray(orders.status, ["paid", "past_due", "disputed"]),
+          ),
+          and(
+            eq(orders.status, "pending"),
+            or(ne(orders.priceKind, "group"), isNull(orders.userId)),
+          ),
+        ),
+      ),
+    );
+}
+
 // What the five-minute job clears before it settles
 
 /** Dated reads no leader has finished or canceled that still have a monthly seat charging. */

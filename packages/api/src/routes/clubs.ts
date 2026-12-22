@@ -25,6 +25,7 @@ import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Context } from "hono";
 import type { Env } from "../types";
+import { readBilling } from "./reads";
 
 export const clubRoutes = new Hono<Env>();
 
@@ -78,7 +79,7 @@ clubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
 
 clubRoutes.delete("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  await clubsDomain.deleteClub(c.get("db"), actor, c.req.param("id"));
+  await clubsDomain.deleteClub(c.get("db"), actor, c.req.param("id"), readBilling(c));
   return c.json({ ok: true });
 });
 

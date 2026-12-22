@@ -7,7 +7,7 @@ import type { ClubMemberRole } from "../enums";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { books } from "../schema";
-import { requireActive, requireClub, requireModerator } from "./club-guards";
+import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { assertAllowed } from "./word-filter";
 import * as membership from "./membership";
@@ -62,7 +62,12 @@ export async function updateClub(
   return updated;
 }
 
-export async function deleteClub(db: Db, actor: EventActor, clubId: string): Promise<void> {
+export async function deleteClub(
+  db: Db,
+  actor: EventActor,
+  clubId: string,
+  billing: SeatBilling,
+): Promise<void> {
   const club = await requireClub(db, clubId);
   if (club.creatorId !== actor.userId) {
     throw domainErrors.forbidden("Only the club creator can delete it.");
@@ -72,6 +77,8 @@ export async function deleteClub(db: Db, actor: EventActor, clubId: string): Pro
   }
   // An explicit creator action on their own club. Deleting an account instead hands the
   // club to another member (deleteAccount in account.ts).
+  // Whatever its price is now, an order it once took is refunded and stopped before its rows go.
+  await billing.closeReadBilling(clubId, "canceled");
   await clubsRepo.deleteClub(db, clubId);
 }
 

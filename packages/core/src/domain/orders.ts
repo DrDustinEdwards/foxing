@@ -20,9 +20,11 @@ import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
+import { readState } from "./reads";
 import { DomainError, domainErrors } from "./errors";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
+import { chapterSpans } from "../repositories/reads";
 
 export type Money = { db: Db; client: BillingClient };
 export type Buyer = { userId: string; email: string };
@@ -256,7 +258,10 @@ export async function startSeatCheckout(
     !club.priceKind
   )
     throw domainErrors.conflict("This read is not selling seats.");
-  if (club.finishedAt && !club.selfPaced) throw domainErrors.conflict("This read has finished.");
+  // Finished by its leader or by its dates: its last chapter opened two weeks ago.
+  const span = (await chapterSpans(m.db, [clubId])).get(clubId);
+  if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
+    throw domainErrors.conflict("This read has finished.");
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
   if (!profile?.adultConfirmedAt) throw adultRequired();
 
@@ -411,13 +416,6 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
 export async function refundSeat(m: Money, clubId: string, userId: string): Promise<number> {
   const order = await ordersRepo.getSeatOrder(m.db, clubId, userId);
   return order ? refund(m, order, "removed", new Date()) : 0;
-}
-
-/** A reader left a read of their own accord: a monthly seat stops charging, and nothing is refunded. */
-export async function stopSeatBilling(m: Money, clubId: string, userId: string): Promise<void> {
-  const order = await ordersRepo.getSeatOrder(m.db, clubId, userId);
-  if (order?.stripeSubscriptionId)
-    await m.client.endSubscription(order.stripeSubscriptionId, "now");
 }
 
 /**
