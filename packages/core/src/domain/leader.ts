@@ -66,7 +66,7 @@ async function leaderLink(
   to: "onboarding" | "dashboard",
   origin: string,
 ): Promise<string> {
-  const page = `${origin}/settings?payouts=`;
+  const page = `${origin}/payouts?stripe=`;
   const link = await m.client.createLeaderLink({
     accountId,
     to,
