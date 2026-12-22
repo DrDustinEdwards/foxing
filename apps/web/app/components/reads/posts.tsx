@@ -1,6 +1,6 @@
 // A thread's posts and its reply box, on the thread's own page and under a chapter. Who may read and write was the gate's to say;
 // this only shows the answer.
-import { useCreatePost, usePinPost, useRemovePost } from "@foxing/client";
+import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/client";
 import type { ReadThreadPage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
@@ -25,6 +25,7 @@ export function Posts({
   const create = useCreatePost();
   const remove = useRemovePost();
   const pin = usePinPost();
+  const like = useLikePost();
   const hydrated = useHydrated();
 
   async function post(e: React.FormEvent<HTMLFormElement>) {
@@ -52,6 +53,15 @@ export function Posts({
                   {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />
                 </p>
                 <div className="cap-cluster" data-gap="4">
+                  <button
+                    type="button"
+                    className="fx-club-sections-btn"
+                    aria-pressed={p.likedByMe}
+                    disabled={own || like.pending}
+                    onClick={() => like.fire({ ...at, postId: p.id, on: !p.likedByMe })}
+                  >
+                    {p.likeCount > 0 ? `Like · ${p.likeCount}` : "Like"}
+                  </button>
                   {leads ? (
                     <button
                       type="button"
@@ -84,7 +94,7 @@ export function Posts({
           })
         )}
       </ul>
-      <FormError error={remove.error ?? pin.error} />
+      <FormError error={remove.error ?? pin.error ?? like.error} />
 
       {page.canWrite ? (
         <form onSubmit={(e) => void post(e)} className="cap-stack" data-gap="3">

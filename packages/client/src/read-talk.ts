@@ -135,6 +135,17 @@ export function useRemovePost() {
   });
 }
 
+export function useLikePost() {
+  const api = useApi();
+  return useWrite<Required<Place> & { postId: string; on: boolean }>({
+    write: ({ postId, on }) => {
+      const body = { targetType: "club_post", targetId: postId, kind: "like" };
+      return on ? api.put("/reactions", body) : api.delete("/reactions", body);
+    },
+    invalidates: shows,
+  });
+}
+
 export function usePinPost() {
   const api = useApi();
   return useWrite<Required<Place> & { postId: string; on: boolean }>({
