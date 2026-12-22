@@ -3,6 +3,7 @@ import { createDb, getRecommendations, schema } from "@foxing/core";
 import type { StructuredCaller } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { suggestedBooks } from "../app/lib/recommendations.server";
 import { seedUser } from "./test-api";
 
 const db = () => createDb(env.DB);
@@ -203,5 +204,18 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
     expect(set.isPlus).toBe(true);
     expect(set.aiPersonalized).toBe(false);
     expect(set.recommendations.length).toBeGreaterThan(0);
+  });
+
+  it("keeps Today's suggestions for a reader and gives none when the lookup fails", async () => {
+    await seedUser("today", "free", { favoriteGenres: null });
+    await env.APP_KV.delete("today-suggested:today");
+    const first = await suggestedBooks(env, "today");
+    expect(first.length).toBeGreaterThan(0);
+    expect(await env.APP_KV.get("today-suggested:today", "json")).toEqual(first);
+
+    await env.APP_KV.put("today-suggested:today", JSON.stringify(first.slice(0, 1)));
+    expect(await suggestedBooks(env, "today")).toEqual(first.slice(0, 1));
+
+    expect(await suggestedBooks({ ...env, DB: undefined } as unknown as Env, "nobody")).toEqual([]);
   });
 });
