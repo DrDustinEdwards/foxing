@@ -1,4 +1,4 @@
-import { failedRequestMessage, useBookAnnotations } from "@foxing/client";
+import { failedRequestMessage, useBookNotes } from "@foxing/client";
 import { useState, useCallback, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Share } from "react-native";
 import { File, Paths } from "expo-file-system";
@@ -30,6 +30,7 @@ interface HighlightsSheetProps {
   bookTitle: string;
   bookAuthor?: string;
   bookId: string;
+  readId: string | null;
   onNavigate: (cfi: string) => void;
   onClose: () => void;
 }
@@ -41,11 +42,12 @@ export function HighlightsSheet({
   bookTitle,
   bookAuthor = "",
   bookId,
+  readId,
   onNavigate,
   onClose,
 }: HighlightsSheetProps) {
   const colors = useColors();
-  const layers = useBookAnnotations(bookId);
+  const layers = useBookNotes(bookId, readId);
   const loading = layers.isPending;
   const error = failedRequestMessage(layers.error);
   const mine = layers.data?.mine;
@@ -56,10 +58,11 @@ export function HighlightsSheet({
         .map((m) => ({
           id: m.id,
           cfi: encodeLocator(m.locator!),
-          text: m.selectedText ?? "",
+          text: m.quote ?? "",
           color: m.color ?? "",
           note: m.body,
-          chapter: m.chapter,
+          // A note carries no chapter name; the position it was made at does.
+          chapter: typeof m.locator!.title === "string" ? m.locator!.title : null,
         }))
         .reverse(),
     [mine],

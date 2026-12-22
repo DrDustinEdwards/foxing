@@ -125,6 +125,13 @@ app.get("/reader-assets/*", async (c) => {
     });
   }
 
+  // A book's manifest can be written again (its contents list), so it is asked for afresh after five minutes and never stored here.
+  if (rest === `${slug}/manifest.json`)
+    return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
+      cacheControl: "public, max-age=300",
+      noindex: true,
+    });
+
   const cache = edgeCache();
   // stored=2 abandons copies cached while stored pages lacked the XML declaration's closing "?" (immutable, so they would live a year).
   const mediaRequest = new Request(`${url.toString()}${url.search ? "&" : "?"}stored=2`, {

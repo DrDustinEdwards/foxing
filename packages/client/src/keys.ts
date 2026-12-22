@@ -25,6 +25,8 @@ export const keys = {
   readsIndex: ["reads", "index"] as const,
   readsList: (query: object) => ["reads", "list", query] as const,
   readPages: ["reads", "page"] as const,
+  /** Every chapter page of every read: a note or a finished chapter changes what they show. */
+  readChapters: ["reads", "chapter"] as const,
   readPage: (idOrSlug: string, code?: string) => ["reads", "page", idOrSlug, code ?? ""] as const,
   readPeople: (readId: string, status?: string) =>
     ["reads", "people", readId, status ?? ""] as const,
@@ -33,8 +35,6 @@ export const keys = {
   clubsIndex: ["clubs", "index"] as const,
   clubPages: ["clubs", "page"] as const,
   clubPage: (idOrSlug: string) => ["clubs", "page", idOrSlug] as const,
-  threads: ["clubs", "thread"] as const,
-  thread: (id: string) => ["clubs", "thread", id] as const,
   feed: ["feed"] as const,
   profiles: ["profiles"] as const,
   profile: (username: string) => ["profiles", username] as const,

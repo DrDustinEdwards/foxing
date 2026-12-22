@@ -1,4 +1,4 @@
-import { createDb, views, type HighlightColor } from "@foxing/core";
+import { createDb, myNotes, type HighlightColor } from "@foxing/core";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -23,7 +23,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
   const db = createDb(env.DB);
-  return { highlights: await views.myAnnotations(db, user.id, ["highlight"]) };
+  // The list is searched and filtered in the browser, so it comes whole: the newest 500.
+  const { notes } = await myNotes(db, user.id, { types: ["highlight"], limit: 500 });
+  return { highlights: notes };
 }
 
 // The dot is the reader's own tint for the saved color (the same palette the reader paints with); a name it does not know
@@ -64,7 +66,7 @@ export default function Highlights({ loaderData }: Route.ComponentProps) {
     if (book !== "all" && bookKey(h) !== book) return false;
     if (q) {
       const hay =
-        `${h.selectedText ?? ""} ${h.bookTitle ?? ""} ${h.sourceTitle ?? ""} ${h.bookAuthor ?? ""}`.toLowerCase();
+        `${h.quote ?? ""} ${h.book?.title ?? ""} ${h.sourceTitle ?? ""} ${h.book?.author ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -112,9 +114,9 @@ export default function Highlights({ loaderData }: Route.ComponentProps) {
                     <span className="fx-highlights-dot">
                       <ColorDot color={h.color} />
                     </span>
-                    <blockquote className="italic fx-highlights-quote">{h.selectedText}</blockquote>
+                    <blockquote className="italic fx-highlights-quote">{h.quote}</blockquote>
                   </div>
-                  {h.chapter ? <p className="fx-highlights-text">{h.chapter}</p> : null}
+                  {h.chapterTitle ? <p className="fx-highlights-text">{h.chapterTitle}</p> : null}
                 </>
               )}
             />

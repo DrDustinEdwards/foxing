@@ -1,16 +1,15 @@
 // GET /today: the first screen. Each read the viewer has a seat in, with the chapter that is theirs to read now.
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
-import { isOpen, seatToday } from "../domain/today";
+import { readGate, type ReadGate } from "../domain/read-gate";
+import { seatToday } from "../domain/today";
 import * as profilesRepo from "../repositories/profiles";
 import * as todayRepo from "../repositories/today";
 import type { SeatChapter } from "../repositories/today";
 import { bookRefs, ms } from "./wire";
 
-/** What a seat may see of one of its own chapters: guidance once it opens, the group's talk once finished or revealed. */
-function chapterItem(c: SeatChapter, selfPaced: boolean, nowMs: number): W.ReadChapterItem {
-  const open = isOpen(c, selfPaced, nowMs);
-  const group = open && Boolean(c.finishedAt ?? c.revealedAt);
+/** One of the seat's own chapters, with the read's gate saying what of it the seat may see. */
+function chapterItem(c: SeatChapter, gate: ReadGate): W.ReadChapterItem {
   return {
     chapterId: c.chapterId,
     title: c.title,
@@ -18,8 +17,8 @@ function chapterItem(c: SeatChapter, selfPaced: boolean, nowMs: number): W.ReadC
     reachedAt: c.reachedAt ? ms(c.reachedAt) : null,
     finishedAt: c.finishedAt ? ms(c.finishedAt) : null,
     revealedAt: c.revealedAt ? ms(c.revealedAt) : null,
-    isOpen: open,
-    gate: { text: open, guidance: open, group, write: group },
+    isOpen: gate.isOpen(c.chapterId),
+    gate: gate.answers(c.chapterId),
   };
 }
 
@@ -71,7 +70,7 @@ export async function today(db: Db, userId: string, nowMs: number): Promise<W.To
     todayRepo.seatChapters(db, [userId]),
     todayRepo.waitingReads(db, userId),
   ]);
-  const [books, notes, leaders] = await Promise.all([
+  const [books, notes, leaders, gates] = await Promise.all([
     bookRefs(db, [...seats.map((s) => s.bookId), ...waits.map((w) => w.read.currentBookId)]),
     todayRepo.leaderNoteCounts(
       db,
@@ -82,16 +81,18 @@ export async function today(db: Db, userId: string, nowMs: number): Promise<W.To
       db,
       waits.map((w) => w.read.creatorId),
     ),
+    Promise.all(seats.map((s) => readGate(db, userId, s.readId, new Date(nowMs)))),
   ]);
   const waiting = waits.map((w) => waitingCard(w, books, leaders, nowMs));
   const noteCount = new Map(notes.map((n) => [`${n.readId}/${n.chapterId}`, n.count]));
 
-  const reads = seats.flatMap((seat): W.TodayRead[] => {
+  const reads = seats.flatMap((seat, i): W.TodayRead[] => {
     const book = seat.bookId ? books.get(seat.bookId) : undefined;
-    if (!book) return [];
+    const gate = gates[i];
+    if (!book || !gate) return [];
     const mine = chapters.filter((c) => c.readId === seat.readId);
     const t = seatToday(mine, seat.selfPaced, nowMs);
-    const item = (c: SeatChapter | null) => (c ? chapterItem(c, seat.selfPaced, nowMs) : null);
+    const item = (c: SeatChapter | null) => (c ? chapterItem(c, gate) : null);
     return [
       {
         read: { id: seat.readId, slug: seat.slug, title: seat.title, book },

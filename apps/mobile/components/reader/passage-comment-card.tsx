@@ -15,22 +15,21 @@ export function CommentCard({
   onToggleReveal,
   onReply,
 }: {
-  comment: W.ResolvedComment;
-  replies: W.ResolvedComment[];
+  comment: W.ReadNote;
+  replies: W.ReadNote[];
   revealed: boolean;
   onToggleReveal: () => void;
   onReply: () => void;
 }) {
   const colors = useColors();
-  const name = comment.author.displayName ?? comment.author.username ?? "Reader";
-  // Collapsed when the author flagged a spoiler or it sits ahead of where the viewer is.
-  const gated = comment.gate.spoiler || comment.gate.ahead;
+  const name = comment.author?.displayName ?? comment.author?.username ?? "Reader";
+  const gated = comment.containsSpoilers;
   const hidden = gated && !revealed;
 
   return (
     <View className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
       <Avatar
-        profile={{ avatarUrl: comment.author.avatarUrl ?? null, displayName: name, username: "" }}
+        profile={{ avatarUrl: comment.author?.avatarUrl ?? null, displayName: name, username: "" }}
         size={36}
         style={{ marginRight: 10 }}
       />
@@ -47,11 +46,7 @@ export function CommentCard({
           hidden={hidden}
           gated={gated}
           body={comment.body}
-          hiddenLabel={
-            comment.gate.spoiler
-              ? "Spoiler, tap to reveal"
-              : "Further on than you are, tap to reveal"
-          }
+          hiddenLabel="Spoiler, tap to reveal"
           shownLabel="Shown, tap to hide"
           onToggle={onToggleReveal}
           accessibilityRole="button"
@@ -93,7 +88,7 @@ export function CommentCard({
                     }}
                     numberOfLines={1}
                   >
-                    {r.author.displayName ?? r.author.username ?? "Reader"}
+                    {r.author?.displayName ?? r.author?.username ?? "Reader"}
                   </Text>
                   <Text
                     style={{

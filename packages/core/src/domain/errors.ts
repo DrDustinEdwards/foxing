@@ -20,6 +20,7 @@ export const domainErrors = {
   // The refusals a read's screens act on (ReadErrorCode in @foxing/types).
   seatRequired: (message = "Join this read first.") =>
     new DomainError("seat_required", message, 403),
+  chapterClosed: () => new DomainError("chapter_closed", "This chapter is not open yet.", 403),
   readFull: () => new DomainError("read_full", "Every seat in this read is taken.", 409),
   adultRequired: () =>
     new DomainError("adult_required", "Confirm that you are 18 or older first.", 403),
