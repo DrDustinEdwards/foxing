@@ -30,6 +30,7 @@ export const annotations = sqliteTable(
     chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }),
     // A shared note a leader took down.
     removedAt: ts("removed_at"),
+    heldAt: ts("held_at"), // the screen was unsure: its writer sees it, marked as waiting, until a person looks
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedReason: text("removed_reason"),
     sourceTitle: text("source_title"), // external commonplace
