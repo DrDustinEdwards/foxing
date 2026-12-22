@@ -46,7 +46,8 @@ export function useFinishChapter() {
   >({
     write: ({ bookId, chapterId, ...input }) =>
       api.put(`${book(bookId)}/chapters/${encodeURIComponent(chapterId)}/finished`, input),
-    invalidates: () => [keys.readerPages, keys.clubs],
+    // Finishing a chapter opens its talk in every read of the book.
+    invalidates: () => [keys.readerPages, keys.clubs, keys.reads],
   });
 }
 

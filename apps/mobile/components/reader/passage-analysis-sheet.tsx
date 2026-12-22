@@ -9,12 +9,14 @@ export function PassageAnalysisSheet({
   visible,
   passage,
   bookId,
+  readId,
   onSavePassage,
   onClose,
 }: {
   visible: boolean;
   passage: string;
   bookId: string;
+  readId?: string;
   onSavePassage: () => void;
   onClose: () => void;
 }) {
@@ -33,6 +35,7 @@ export function PassageAnalysisSheet({
       request={{
         action: "passage_analysis",
         bookId,
+        readId,
         selection: { text: passage.slice(0, 4000) },
       }}
       onClose={onClose}

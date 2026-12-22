@@ -6,7 +6,6 @@ import { isActiveMember } from "../domain/membership";
 import { firstPreferenceTallies } from "../domain/poll-result";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
-import { hasBlocked } from "../repositories/safety";
 import { bookRefs, ms } from "./wire";
 
 async function cards(db: Db, clubs: clubsRepo.Club[]): Promise<W.ClubCard[]> {
@@ -176,7 +175,8 @@ export async function clubPage(
       : null,
     isMember,
     isModerator,
-    threads: threads.map((t) => thread(t, people)),
+    // As the gate has it: the read's general threads, to a seat. A chapter's own thread is reached from its chapter page.
+    threads: threads.filter((t) => isMember && !t.chapterId).map((t) => thread(t, people)),
     members: roster.map((m) => ({
       userId: m.userId,
       profile: people.get(m.userId) ?? null,
@@ -193,45 +193,6 @@ export async function clubPage(
       id: s.id,
       chapterName: s.chapterName,
       unlockDate: s.unlockDate.getTime(),
-    })),
-  };
-}
-
-export async function threadPage(
-  db: Db,
-  threadId: string,
-  viewerId: string | null,
-  clubIdOrSlug?: string,
-): Promise<W.ThreadPage | null> {
-  const t = await clubsRepo.getThreadById(db, threadId);
-  if (!t || t.isRemoved) return null;
-  const found = await readableClub(db, t.clubId, viewerId);
-  if (!found) return null;
-  const { club, isMember } = found;
-  if (await hasBlocked(db, viewerId, t.authorId)) return null;
-  if (clubIdOrSlug && clubIdOrSlug !== club.id && clubIdOrSlug !== club.slug) return null;
-
-  // A chapter-gated thread shows no posts before its chapter's unlock date, however the reader got here.
-  const unlock = t.chapter
-    ? (await clubsRepo.listSchedule(db, club.id)).find((s) => s.chapterName === t.chapter)
-        ?.unlockDate
-    : undefined;
-  const posts =
-    unlock && unlock.getTime() > Date.now() ? [] : await clubsRepo.listPosts(db, t.id, viewerId);
-  const people = await getProfileSummaries(db, [t.authorId, ...posts.map((p) => p.authorId)]);
-  return {
-    club: { id: club.id, slug: club.slug, name: club.name },
-    isMember,
-    thread: { ...thread(t, people), bookId: t.bookId },
-    posts: posts.map((p) => ({
-      id: p.id,
-      parentPostId: p.parentPostId,
-      content: p.content,
-      hasSpoiler: p.hasSpoiler,
-      isEdited: p.isEdited,
-      isPinned: p.isPinned,
-      author: people.get(p.authorId) ?? null,
-      createdAt: p.createdAt.getTime(),
     })),
   };
 }

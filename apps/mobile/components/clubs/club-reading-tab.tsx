@@ -273,7 +273,7 @@ export function NowReading({
   page: W.ClubPage;
   onRead: (bookId: string) => void;
   /** The chapter's thread when one exists, else null: the screen starts one. */
-  onDiscuss: (chapterName: string, threadId: string | null) => void;
+  onDiscuss: (threadId: string | null) => void;
 }) {
   const colors = useColors();
   const [now] = useState(() => Date.now());
@@ -302,7 +302,7 @@ export function NowReading({
       </View>
       {[
         book ? { label: "Read", onPress: () => onRead(book.id) } : null,
-        { label: "Discuss", onPress: () => onDiscuss(current.chapterName, thread?.id ?? null) },
+        { label: "Discuss", onPress: () => onDiscuss(thread?.id ?? null) },
       ].map((action) =>
         action ? (
           <Pressable

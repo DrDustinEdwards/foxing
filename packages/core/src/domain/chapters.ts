@@ -211,7 +211,12 @@ export async function bookChapterList(
   const access = bookKind(book) === "listing" ? "all" : await bookAccess(db, viewerId, book);
   if (!access) throw domainErrors.notFound("Book not found.");
   const rows = (await ensureChapters(db, bucket, book)).filter((c) => mayOpenChapter(access, c.id));
-  return { bookId: book.id, chapters: rows.map(toBookChapter), canEdit: mayEdit(book, viewerId) };
+  return {
+    bookId: book.id,
+    chapters: rows.map(toBookChapter),
+    drawTitles: bookKind(book) === "release",
+    canEdit: mayEdit(book, viewerId),
+  };
 }
 
 const chapterInUse = () =>

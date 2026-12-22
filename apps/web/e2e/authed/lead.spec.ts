@@ -49,7 +49,7 @@ test.describe("leading a read (signed in)", () => {
         .getByRole("alertdialog")
         .getByRole("button", { name: /^delete the draft$/i })
         .click();
-      await expect(page).toHaveURL(/\/clubs$/);
+      await expect(page).toHaveURL(/\/reads$/);
       await expect(page.getByText(title)).toHaveCount(0);
     });
   });

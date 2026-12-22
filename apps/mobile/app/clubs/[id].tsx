@@ -28,7 +28,6 @@ export default function ClubDetailScreen() {
   const [tab, setTab] = useState<Tab>("discussions");
   const [starterOpen, setStarterOpen] = useState(false);
   const [newThreadOpen, setNewThreadOpen] = useState(false);
-  const [threadChapter, setThreadChapter] = useState("");
   const [threadQuery, setThreadQuery] = useState("");
 
   const sortedThreads = useMemo(() => {
@@ -113,11 +112,9 @@ export default function ClubDetailScreen() {
       <NowReading
         page={page}
         onRead={(bookId) => router.push(`/reader/${bookId}` as never)}
-        onDiscuss={(chapterName, threadId) => {
-          if (threadId) return router.push(`/clubs/thread/${threadId}` as never);
-          setThreadChapter(chapterName);
-          setNewThreadOpen(true);
-        }}
+        onDiscuss={(threadId) =>
+          threadId ? router.push(`/clubs/thread/${threadId}` as never) : setNewThreadOpen(true)
+        }
       />
 
       <View className="flex-row px-2 mb-2">
@@ -156,10 +153,7 @@ export default function ClubDetailScreen() {
             nextUnlock={nextUnlock}
             isLocked={isLocked}
             onAiStarter={() => setStarterOpen(true)}
-            onNewThread={() => {
-              setThreadChapter("");
-              setNewThreadOpen(true);
-            }}
+            onNewThread={() => setNewThreadOpen(true)}
             onOpen={(t) => {
               if (isLocked(t)) return;
               router.push(`/clubs/thread/${t.id}` as never);
@@ -193,7 +187,6 @@ export default function ClubDetailScreen() {
       <NewThreadSheet
         visible={newThreadOpen}
         clubId={club.id}
-        defaultChapter={threadChapter}
         onClose={() => setNewThreadOpen(false)}
         onPosted={(threadId) => {
           setNewThreadOpen(false);

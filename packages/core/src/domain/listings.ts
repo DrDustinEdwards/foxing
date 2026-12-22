@@ -75,6 +75,7 @@ async function addListing(
     book: made,
     bookId: made.id,
     chapters: (await listChapters(db, made.id)).map(toBookChapter),
+    drawTitles: false,
     canEdit: true,
   };
 }
