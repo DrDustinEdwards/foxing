@@ -21,8 +21,11 @@ import { DomainError, domainErrors } from "./errors";
 export type BookChapterRow = typeof bookChapters.$inferSelect;
 type BookRow = typeof books.$inferSelect;
 
-/** The most chapters a book's list may hold (a read's limit, design check finding 17). */
+/** The most chapters a person may type or keep in a list (a read's limit, design check finding 17). */
 export const CHAPTER_LIMIT = 400;
+// A book's own contents are kept whole up to this many: Le Morte d'Arthur has 534, and a chapter left out would leave its pages in none.
+export const FILE_CHAPTER_LIMIT = 1000;
+const FILL_READS = 500;
 
 export function listChapters(db: Db, bookId: string): Promise<BookChapterRow[]> {
   return db
@@ -59,7 +62,7 @@ const placeKey = (c: { href: string | null; fragment: string | null }) =>
  */
 export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): Promise<number> {
   const { chapters, readingOrder, lengths } = await extractChapters(read);
-  const found = chapters.slice(0, CHAPTER_LIMIT);
+  const found = chapters.slice(0, FILE_CHAPTER_LIMIT);
   const spans = chapterSpans(found, readingOrder, lengths);
   const stored = new Map((await listChapters(db, bookId)).map((c) => [placeKey(c), c.id]));
   const now = new Date();
@@ -151,15 +154,21 @@ export async function fillCatalogChapters(
     .limit(opts.limit);
   const filled: { slug: string; chapters: number }[] = [];
   const failed: { slug: string; error: string }[] = [];
+  // A request may make about a thousand reads, and a long book is several hundred files: stop taking books once half are spent.
+  let reads = 0;
+  let last: string | null = null;
   for (const book of batch) {
+    if (reads >= FILL_READS) break;
+    last = book.slug;
+    const stored = storedBookReader(bucket, book.slug);
     try {
-      const chapters = await fillChapters(db, book.id, storedBookReader(bucket, book.slug));
+      const chapters = await fillChapters(db, book.id, (path) => (reads++, stored(path)));
       filled.push({ slug: book.slug, chapters });
     } catch (err) {
       failed.push({ slug: book.slug, error: err instanceof Error ? err.message : String(err) });
     }
   }
-  const next = batch.at(-1)?.slug ?? null;
+  const next = last;
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)` })
     .from(books)

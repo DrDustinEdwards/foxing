@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { CHAPTER_LIMIT } from "../domain/chapters";
+import { CHAPTER_LIMIT, FILE_CHAPTER_LIMIT } from "../domain/chapters";
 
 const title = z.string().trim().min(1).max(300);
 
 export const setBookChaptersInput = z.object({
   chapters: z
     .array(z.object({ id: z.string().min(1).optional(), title, isBody: z.boolean().optional() }))
-    .max(CHAPTER_LIMIT),
+    .max(FILE_CHAPTER_LIMIT),
 });
 
 export const mergeChapterInput = z.object({ intoChapterId: z.string().min(1) });
