@@ -1,0 +1,68 @@
+// The screen: the cheapest model reads a piece of shared writing after the word filter has passed it. It answers one thing, clear or
+// hold. A held piece waits for a person in the reports queue and its writer still sees it; the model removes nothing and bans nobody.
+// When the call fails, or no caller is set, the answer is clear: the word filter alone has decided. The cost is Foxing's.
+import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import type { ReportReason } from "@foxing/types";
+import { reportReasonValues } from "../enums";
+import type { StructuredCaller } from "./client";
+import { resolveModel } from "./models";
+
+/** Posts are capped at 20,000 characters where they are written; the screen reads all of one. */
+const SCREEN_TEXT_CAP = 20_000;
+const SCREEN_MAX_TOKENS = 200;
+
+const SCREEN_SCHEMA = {
+  type: "object",
+  properties: {
+    verdict: { type: "string", enum: ["clear", "hold"] },
+    reason: { type: "string", enum: [...reportReasonValues] },
+  },
+  required: ["verdict", "reason"],
+  additionalProperties: false,
+};
+
+const SYSTEM =
+  "You screen one piece of writing before other readers see it on Foxing, a site where people read books together and talk " +
+  "about them. Answer hold only when a person should look at it first: a threat or an attack on a person or a group of people, " +
+  "sexual content about anyone under 18, sexually explicit writing that is not a quotation from the book under discussion, an " +
+  "advertisement, scam or repeated promotion, someone's private details such as a home address or phone number, or encouragement " +
+  "to self-harm. Answer clear for everything else. Strong opinions, swearing, disagreement, and frank talk about what happens in " +
+  "a book, including violence, sex, racism and suicide as subjects of the book, are all clear. If you are unsure whether it is " +
+  "book talk, answer clear. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
+  UNTRUSTED_DATA_RULE;
+
+export type ScreenAnswer = { hold: false } | { hold: true; reason: ReportReason };
+
+const CLEAR: ScreenAnswer = { hold: false };
+
+/** Reads the texts as one piece. Never throws: a failed call answers clear. */
+export async function screenWriting(
+  caller: StructuredCaller | null,
+  ...texts: (string | null | undefined)[]
+): Promise<ScreenAnswer> {
+  const text = texts
+    .filter((t): t is string => !!t?.trim())
+    .join("\n\n")
+    .slice(0, SCREEN_TEXT_CAP);
+  if (!caller || !text) return CLEAR;
+  try {
+    const { value } = await caller(
+      {
+        model: resolveModel("fast"),
+        system: SYSTEM,
+        messages: [{ role: "user", content: untrusted("writing", text) }],
+        maxTokens: SCREEN_MAX_TOKENS,
+        feature: "screen",
+      },
+      SCREEN_SCHEMA,
+    );
+    const answer = value as { verdict?: unknown; reason?: unknown };
+    if (answer.verdict !== "hold") return CLEAR;
+    const reason = reportReasonValues.find((r) => r === answer.reason) ?? "other";
+    return { hold: true, reason };
+  } catch (err) {
+    logEvent("screen_failed", { error: err }, { level: "error" });
+    return CLEAR;
+  }
+}
