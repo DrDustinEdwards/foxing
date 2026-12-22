@@ -6,7 +6,14 @@ export * as libraryDomain from "./library";
 export { changeBookStatus } from "./library";
 
 export * from "./errors";
-export { addUpload, removeUpload, uploadFilesOf, UPLOAD_MAX_BYTES } from "./uploads";
+export {
+  addUpload,
+  removeUpload,
+  sweepUploads,
+  unpackUpload,
+  uploadFilesOf,
+  UPLOAD_MAX_BYTES,
+} from "./uploads";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export type { SeatBilling } from "./club-guards";

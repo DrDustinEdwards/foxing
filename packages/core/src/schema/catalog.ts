@@ -27,7 +27,7 @@ export const books = sqliteTable(
     coverUrl: text("cover_url"),
     epubUrl: text("epub_url"),
     source: text("source").notNull(),
-    sourceType: text("source_type").notNull(), // catalog | community
+    sourceType: text("source_type").notNull(), // catalog | community | upload
     language: text("language").notNull(),
     subjects: json<string[]>("subjects"),
     moodTags: json<string[]>("mood_tags"),
