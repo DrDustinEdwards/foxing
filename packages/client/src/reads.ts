@@ -239,6 +239,29 @@ export const useUnbanSeat = () => useSeatMove<OfSeat, Person>("unban");
 export const useMuteSeat = () => useSeatMove<OfSeat & W.MuteSeatInput, Person>("mute");
 export const useSetSeatRole = () => useSeatMove<OfSeat & W.SetSeatRoleInput, Person>("role");
 
+/** The leaders' queue: open reports on what readers wrote in the read. Who reported is never sent. */
+export function useReadReports(readId: string, enabled = true) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: keys.readReports(readId),
+    queryFn: ({ pageParam }) =>
+      api.get<W.ReadReportsPage>(`/reads/${readId}/reports${search({ cursor: pageParam })}`),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+/** `remove` takes the reported post, thread or note down; `dismiss` lets it stand. Either answers every report of it. */
+export function useCloseReadReport() {
+  const api = useApi();
+  return useWrite<OfRead & { reportId: string } & W.CloseReadReportInput, { ok: true }>({
+    write: ({ readId, reportId, ...input }) =>
+      api.post(`/reads/${readId}/reports/${reportId}`, input),
+    invalidates: all,
+  });
+}
+
 /** The leader's alone: the addresses of current seats whose reader ticked the box. */
 export function useReadEmails(readId: string, enabled = true) {
   const api = useApi();
