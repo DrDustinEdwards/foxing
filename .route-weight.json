@@ -35,40 +35,40 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 255000,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 255600,
+      "reason": "public chart demo hydrates the reading charts; the shared route list gained the writer's three pages"
     },
     "routes/demos/stats": {
-      "budget_bytes": 257500,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 258100,
+      "reason": "public chart demo hydrates the reading charts; the shared route list gained the writer's three pages"
     },
     "routes/demos/year": {
-      "budget_bytes": 256000,
-      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports"
+      "budget_bytes": 256600,
+      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the shared route list gained the writer's three pages"
     },
     "routes/email-confirm": {
-      "budget_bytes": 221200,
-      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports"
+      "budget_bytes": 221800,
+      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the shared route list gained the writer's three pages"
     },
     "routes/login": {
-      "budget_bytes": 220800,
-      "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports"
+      "budget_bytes": 221400,
+      "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the shared route list gained the writer's three pages"
     },
     "routes/read": {
-      "budget_bytes": 227000,
-      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports"
+      "budget_bytes": 227600,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the shared route list gained the writer's three pages"
     },
     "routes/search": {
-      "budget_bytes": 233400,
-      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports"
+      "budget_bytes": 234000,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the shared route list gained the writer's three pages"
     },
     "routes/sign-in-confirm": {
-      "budget_bytes": 220500,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 221100,
+      "reason": "hydrates React for the sign-in form; the shared route list gained the writer's three pages"
     },
     "routes/signup": {
-      "budget_bytes": 220500,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 221100,
+      "reason": "hydrates React for the sign-in form; the shared route list gained the writer's three pages"
     }
   },
   "baseline": {
