@@ -45,8 +45,8 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           <h1 className="cap-title" data-size="1">
             Book clubs
           </h1>
-          <ButtonLink to="/clubs/new" variant="primary">
-            New club
+          <ButtonLink to="/reads/new" variant="primary">
+            Start a read
           </ButtonLink>
         </div>
 
