@@ -1,4 +1,5 @@
 import { useCreateRead } from "@foxing/client";
+import { fieldsProblem, newReadFrom } from "@foxing/client/read-form";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -6,7 +7,7 @@ import { PageShell } from "~/components/page-shell";
 import { ReadFields } from "~/components/reads/read-fields";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import { fieldsProblem, newReadFrom } from "~/lib/read-form";
+import { formFields } from "~/lib/read-form";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-new";
@@ -30,10 +31,10 @@ export default function ReadNew() {
     e.preventDefault();
     // The read keeps its leader's zone: chapters open by that clock.
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const input = newReadFrom(new FormData(e.currentTarget), zone);
-    setProblem(fieldsProblem(input));
-    if (fieldsProblem(input)) return;
-    const made = await run(input);
+    const typed = formFields(new FormData(e.currentTarget));
+    setProblem(fieldsProblem(typed));
+    if (fieldsProblem(typed)) return;
+    const made = await run(newReadFrom(typed, zone));
     if (made) void navigate(`/reads/${made.read.slug ?? made.read.id}/lead`);
   }
 

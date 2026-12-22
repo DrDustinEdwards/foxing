@@ -1,7 +1,7 @@
 import { useClosePoll, useRsvp, useVotePoll } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
-import { View, Text, Pressable, Alert } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { Plus } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -10,21 +10,32 @@ import { ClubPollCard } from "./club-poll-card";
 import { AddMeetingModal, AddPollModal } from "./meeting-poll-modals";
 import { SectionLabel } from "@/components/ui/section-label";
 
-export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
+/** A read's meetings and polls, as its seats see them; the people leading add and close them. */
+export function MeetingsPollsSection({
+  readId,
+  meetings: all,
+  polls: allPolls,
+  leads,
+}: {
+  readId: string;
+  meetings: W.ReadMeeting[];
+  polls: W.ReadPoll[];
+  leads: boolean;
+}) {
   const colors = useColors();
-  const clubId = page.club.id;
-  const canModerate = page.isModerator;
+  const clubId = readId;
+  const canModerate = leads;
   const rsvp = useRsvp();
   const votePoll = useVotePoll();
   const closePoll = useClosePoll();
   const [addMeetingOpen, setAddMeetingOpen] = useState(false);
   const [addPollOpen, setAddPollOpen] = useState(false);
   const [now] = useState(() => Date.now());
-  const upcoming = page.meetings
+  const upcoming = all
     .filter((m) => !m.isCancelled && (m.endDate ?? m.meetingDate) >= now)
     .sort((a, b) => a.meetingDate - b.meetingDate);
   const meetings = upcoming.slice(0, 5);
-  const openPolls = page.polls.filter((p) => !p.isClosed);
+  const openPolls = allPolls.filter((p) => !p.isClosed);
   const polls = openPolls.slice(0, 3);
 
   return (
@@ -58,7 +69,7 @@ export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
           <ClubMeetingCard
             key={m.id}
             m={m}
-            canRsvp={page.isMember}
+            canRsvp
             onRsvp={(meetingId, status) => rsvp.fire({ readId: clubId, meetingId, status })}
           />
         ))
@@ -98,13 +109,9 @@ export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
           <View key={p.id}>
             <ClubPollCard
               p={p}
-              onVote={(pollId, optionId) => {
-                if (!page.isMember) {
-                  Alert.alert("Join to vote", "Only members of this club can vote in its polls.");
-                  return;
-                }
-                votePoll.fire({ readId: clubId, pollId, ranks: [optionId] });
-              }}
+              onVote={(pollId, optionId) =>
+                votePoll.fire({ readId: clubId, pollId, ranks: [optionId] })
+              }
             />
             {canModerate ? (
               <Pressable

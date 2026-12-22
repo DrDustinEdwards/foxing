@@ -15,6 +15,7 @@ export function useBookChapters(bookId: string) {
   return useQuery({
     queryKey: keys.chapters(bookId),
     queryFn: () => api.get<W.BookChapters>(`${book(bookId)}/chapters`),
+    enabled: !!bookId,
   });
 }
 

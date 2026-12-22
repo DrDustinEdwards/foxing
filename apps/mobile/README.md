@@ -29,7 +29,7 @@ https://foxing.app.
 ## Layout
 
 ```
-app/          Expo Router screens: (auth), (tabs), book, reader, clubs, u/[username], ...
+app/          Expo Router screens: (auth), (tabs), book, reader, reads, u/[username], ...
 components/   Screen pieces, grouped by area; ui/ holds Screen and SheetScaffold
 lib/          api.ts (the one connection), sync-queue.ts, reader helpers, import.ts
 ```

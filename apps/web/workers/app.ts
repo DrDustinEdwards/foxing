@@ -24,11 +24,13 @@ import {
 import {
   billing,
   createDb,
+  finishEndedReads,
   leaderDomain,
   orderEvents,
   type ordersDomain,
   renderMemoRepo,
   socialRepo,
+  sweepUploads,
   syncRepo,
 } from "@foxing/core";
 import type { ServerBuild } from "react-router";
@@ -133,13 +135,18 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "push-sweep": runPushSweep,
+  "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
-  "payment-sweep": (env) => withMoney(env, orderEvents.sweepPayments),
+  "payment-sweep": (env) =>
+    withMoney(env, async (m) => ({
+      ...(await orderEvents.sweepPayments(m)),
+      readsFinished: await finishEndedReads(m),
+    })),
   "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
   "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),
 };

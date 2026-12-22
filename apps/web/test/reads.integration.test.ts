@@ -249,7 +249,8 @@ describe("a read's life", () => {
     ]);
     expect((await post(`/reads/${id}/join`, "bob")).status).toBe(409);
     expect((await api<W.ReadsPage>("/reads")).body.reads).toHaveLength(0);
-    expect((await post(`/reads/${id}/cancel`, "lead")).status).toBe(409);
+    // Asked again, it only makes any refund Stripe could not make the first time.
+    expect((await post(`/reads/${id}/cancel`, "lead")).status).toBe(200);
   });
 
   it("canceling tells every seat once, and ends at once everyone still waiting for one", async () => {
@@ -470,8 +471,8 @@ describe("seat moves", () => {
     const joined = await post<W.JoinResult>(`/reads/${id}/join`, "ann");
     expect(joined.body.seat.status).toBe("pending_payment");
     const hold = (joined.body.seat.payBy ?? 0) - Date.now();
-    expect(hold).toBeGreaterThan(29 * 60_000);
-    expect(hold).toBeLessThanOrEqual(30 * 60_000);
+    expect(hold).toBeGreaterThan(34 * 60_000);
+    expect(hold).toBeLessThanOrEqual(35 * 60_000);
     expect((await page(id, "ann")).body.view).toBe("public"); // no talk before paying
     expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe(
       "pending_payment",
@@ -496,6 +497,23 @@ describe("seat moves", () => {
     expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe(
       "requested",
     );
+  });
+
+  it("for adults: marked only by a leader of 18 or over, and joined only with the same confirm", async () => {
+    const id = await seedRead("lead", "book", [1]);
+    expect((await patch(`/reads/${id}`, "lead", { adultsOnly: true })).body.code).toBe(
+      "adult_required",
+    );
+    await confirmAdult("lead");
+    expect((await patch(`/reads/${id}`, "lead", { adultsOnly: true })).status).toBe(200);
+    // Anyone can see the mark before they join.
+    const shown = (await page(id, "ann")).body as W.ReadPublicPage;
+    expect(shown.read.adultsOnly).toBe(true);
+    const refused = await post(`/reads/${id}/join`, "ann");
+    expect([refused.status, refused.body.code]).toEqual([403, "adult_required"]);
+    expect(await status(id, "ann")).toBeUndefined();
+    await confirmAdult("ann");
+    expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe("active");
   });
 
   it("a class: readers join free until the seats its payer bought are used", async () => {

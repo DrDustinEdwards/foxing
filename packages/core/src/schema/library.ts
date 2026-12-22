@@ -38,7 +38,6 @@ export const profiles = sqliteTable("profiles", {
   // Stripe billing. The webhook is the single writer of these + tier.
   stripeCustomerId: text("stripe_customer_id"),
   // No longer written: the open checkout is now the reader's pending order (orders_pending_plus_uq).
-  checkoutStartedAt: ts("checkout_started_at"),
   // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
   aiConsentAt: ts("ai_consent_at"),
   subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...

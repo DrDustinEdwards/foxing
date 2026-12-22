@@ -2,10 +2,8 @@
 // rules with the reads and writes. Roles: owner is the leader, moderator a co-leader, member a reader.
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 
-/** How long an unpaid seat is held for a reader who chose to pay. */
-export const SEAT_HOLD_MS = 30 * 60 * 1000;
-/** How long an approved reader has to pay before the seat goes back to `left`. */
-export const APPROVED_PAY_MS = 72 * 60 * 60 * 1000;
+// How long an unpaid seat is held, and how long an approved reader has to pay, are billing's (billing/config.ts).
+export { APPROVED_PAY_MS, SEAT_HOLD_MS } from "../billing/config";
 
 /** The statuses that hold a seat: text, notes and talk are theirs. Access stays while Stripe retries a failed payment. */
 export const SEATED = ["active", "past_due"] as const satisfies readonly ClubMemberStatus[];

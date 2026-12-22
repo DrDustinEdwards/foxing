@@ -4,15 +4,15 @@ import {
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
-  useLeaderPayouts,
 } from "@foxing/client";
+import { PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, ShowMore } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
-import { money } from "~/lib/read-form";
+import { money } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/payouts";
 
@@ -27,28 +27,11 @@ export function meta() {
   return noindexPageMeta("Payouts | Foxing");
 }
 
-const STATUS = {
-  none: "Not set up yet.",
-  incomplete: "Stripe is not ready to pay you yet. Continue to see if it needs anything.",
-  enabled: "Set up. Stripe can pay you.",
-  restricted: "Stripe has paused payouts until you give it what it asks for.",
-};
-
-const PAID: Record<string, string> = {
-  pending: "on its way",
-  in_transit: "on its way",
-  paid: "paid",
-  failed: "failed",
-  canceled: "canceled",
-};
-
 function Paid() {
-  const list = useLeaderPayouts();
-  const pages = list.data?.pages ?? [];
-  const payouts = pages.flatMap((p) => p.payouts);
-  if (list.isPending) return null;
+  const { list, payouts, first } = usePaidOut();
   if (list.isLoadingError) return <FormError error="Your payouts did not load. Reload the page." />;
-  const { currency, balanceCents } = pages[0];
+  if (!first) return null;
+  const { currency, balanceCents } = first;
   return (
     <section className="cap-stack" data-gap="3">
       <h2 className="cap-title" data-size="4">
@@ -69,7 +52,7 @@ function Paid() {
             <li key={p.id} className="cap-spread fx-lead-chapter" data-gap="4">
               <span className="cap-text">{money(p.amountCents, currency)}</span>
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {PAID[p.status] ?? p.status} · <Time at={p.arrivesAt} format="date" />
+                {PAYOUT_WORDS[p.status] ?? p.status} · <Time at={p.arrivesAt} format="date" />
               </span>
             </li>
           ))}
@@ -133,7 +116,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
               ? "Loading..."
               : !status
                 ? "Your payout account did not load. Reload the page."
-                : STATUS[status]}
+                : PAYOUTS_WORDS[status]}
           </p>
           {status && adult ? (
             <div className="cap-cluster" data-gap="3">
