@@ -36,6 +36,12 @@ async function seatHoldsWholeRelease(db: Db, userId: string, book: Book): Promis
           where ${readChapters.clubId} = ${clubs.id}
             and (${readChapters.opensAt} is null or ${readChapters.opensAt} > ${now} or ${bookChapters.status} <> 'ready')
         )`,
+        // A ready chapter the read has not taken up is not theirs yet either.
+        sql`not exists (
+          select 1 from ${bookChapters}
+          where ${bookChapters.bookId} = ${book.id} and ${bookChapters.status} = 'ready' and ${bookChapters.href} is not null
+            and ${bookChapters.id} not in (select ${readChapters.chapterId} from ${readChapters} where ${readChapters.clubId} = ${clubs.id})
+        )`,
       ),
     )
     .limit(1);

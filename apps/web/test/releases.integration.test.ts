@@ -495,6 +495,23 @@ describe("the compiled EPUB", () => {
       .set({ opensAt: new Date(Date.now() - 1000) });
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     expect((await call(`/releases/${book.id}/epub`, { user: "stranger" })).status).toBe(404);
+    // A chapter the writer adds later is not in their read, so the whole book is no longer theirs.
+    const later = await chapter(book.id, {
+      title: "Three",
+      format: "markdown",
+      content: "More.",
+      status: "ready",
+    });
+    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
+    await db()
+      .insert(schema.readChapters)
+      .values({
+        clubId: "read1",
+        chapterId: later.chapter!.id,
+        position: 3,
+        opensAt: new Date(Date.now() - 1000),
+      });
+    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     await db()
       .update(schema.clubMembers)
       .set({ status: "left" })
