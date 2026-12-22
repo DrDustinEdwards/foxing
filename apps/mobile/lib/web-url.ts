@@ -28,6 +28,10 @@ export function clubInviteUrl(club: {
     : `foxing.app/reads/${club.slug ?? club.id}`;
 }
 
+/** A book club's own page on the website, for a share. A read's stays foxing.app/reads/<slug>. */
+export const bookClubUrl = (club: { id: string; slug?: string | null }) =>
+  `foxing.app/clubs/${club.slug ?? club.id}`;
+
 /** Where an invite code waits while the person signs in (AsyncStorage); the root layout returns them to it once. */
 export const PENDING_JOIN_KEY = "pending_join_code";
 

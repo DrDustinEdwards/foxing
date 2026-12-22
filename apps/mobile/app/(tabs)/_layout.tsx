@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Books, Sun, UserCircle, UsersThree } from "phosphor-react-native";
+import { Books, Compass, Sun, UserCircle, UsersThree } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -29,11 +29,11 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="reads"
+        name="browse"
         options={{
-          title: "Reads",
-          tabBarAccessibilityLabel: "Reads tab",
-          tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
+          title: "Discover",
+          tabBarAccessibilityLabel: "Discover tab",
+          tabBarIcon: ({ color, size }) => <Compass color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -42,6 +42,14 @@ export default function TabsLayout() {
           title: "Library",
           tabBarAccessibilityLabel: "Library tab",
           tabBarIcon: ({ color, size }) => <Books color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="reads"
+        options={{
+          title: "Clubs",
+          tabBarAccessibilityLabel: "Clubs tab",
+          tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
