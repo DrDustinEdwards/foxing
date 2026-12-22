@@ -1,6 +1,6 @@
 import { useFeed } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { FeedRows } from "~/components/social/feed-rows";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
@@ -19,7 +19,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return noindexPageMeta("Your feed | Foxing");
+  return noindexPageMeta("Friends | Foxing");
 }
 
 export default function Feed({ loaderData }: Route.ComponentProps) {
@@ -28,10 +28,21 @@ export default function Feed({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <PageHeader title="Feed" />
+        <PageHeader
+          title="Friends"
+          actions={
+            <ButtonLink to="/people" className="cap-keep">
+              People
+            </ButtonLink>
+          }
+        />
 
         <div className="cap-stack" data-gap="6">
-          {rows.length === 0 ? <EmptyState title="Your feed is quiet" /> : <FeedRows rows={rows} />}
+          {rows.length === 0 ? (
+            <EmptyState title="Nothing from friends yet" />
+          ) : (
+            <FeedRows rows={rows} />
+          )}
 
           {nextCursor ? (
             <div className="cap-text" data-align="center">
