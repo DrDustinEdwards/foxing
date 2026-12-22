@@ -1,6 +1,7 @@
 // Book clubs. A club is a standing group that reads one book after another: each book is a read that belongs to the club, and the
 // club's members get a seat in it. A club's own seats, talk, polls and people use the read routes with the club's id
 // (`/reads/:id/join`, `/reads/:id/threads`, `/reads/:id/people` and the rest); only what is the club's alone is here.
+import type { BuyLink } from "./catalog";
 import type { ProfileSummary } from "./common";
 import type { CreateReadInput, MySeat, ReadCard, ReadPeoplePage } from "./reads";
 import type { ReadMeeting, ReadPoll, ReadThreadItem } from "./talk";
@@ -24,6 +25,18 @@ export interface BookClubCard extends BookClubRef {
   canJoin: boolean;
   /** What the club is reading now, newest first; empty between books. */
   reading: ReadCard[];
+  /** Foxing has checked who runs the club: a bookshop, a library, a charity. Only then does the club show its own links. */
+  isVerified: boolean;
+  /** The club's own site and shop. Null until the club is verified. */
+  websiteUrl: string | null;
+  shopUrl: string | null;
+}
+
+/** Where to get one of the books a club is reading: the club's own shop first, then the shops and a library search. */
+export interface ClubBookLinks {
+  bookId: string;
+  title: string;
+  links: BuyLink[];
 }
 
 export type MyBookClubCard = BookClubCard & { seat: Pick<MySeat, "role" | "status"> };
@@ -40,6 +53,7 @@ export interface BookClubPublicPage {
   club: BookClubCard;
   /** The viewer's requested, invited or ended place. */
   seat: MySeat | null;
+  getTheBook: ClubBookLinks[];
 }
 
 /** GET /clubs/:idOrSlug for a member. */
@@ -47,6 +61,7 @@ export interface BookClubMemberPage {
   view: "member";
   club: BookClubCard;
   seat: MySeat;
+  getTheBook: ClubBookLinks[];
   /** The club's finished reads, newest first. */
   readBefore: ReadCard[];
   /** The first page of members; the rest is GET /reads/:id/people with the club's id. */
@@ -59,6 +74,9 @@ export interface BookClubMemberPage {
   leading: {
     joinCode: string | null;
     waiting: number;
+    /** What the leader typed, shown or not. */
+    websiteUrl: string | null;
+    shopUrl: string | null;
     /** Reads the club's leaders have started and not yet published. */
     drafts: ReadCard[];
   } | null;
@@ -78,6 +96,8 @@ export interface CreateBookClubInput {
 export type UpdateBookClubInput = Partial<Omit<CreateBookClubInput, "about" | "coverUrl">> & {
   about?: string | null;
   coverUrl?: string | null;
+  websiteUrl?: string | null;
+  shopUrl?: string | null;
 };
 
 /**

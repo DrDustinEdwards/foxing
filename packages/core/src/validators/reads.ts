@@ -81,9 +81,13 @@ export const updateBookClubInput = z
     ...clubFields,
     about: clubFields.about.nullable(),
     coverUrl: clubFields.coverUrl.nullable(),
+    // The club's own shop and site. Its page shows them once Foxing has verified the club.
+    shopUrl: webUrl(300).nullable(),
+    websiteUrl: webUrl(300).nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
+export type UpdateBookClubInput = z.infer<typeof updateBookClubInput>;
 /** "Pick our next book": any of a read's fields, and the book. The club decides who may see it. */
 export const startClubReadInput = z
   .object(readFields)

@@ -19,7 +19,7 @@ import {
   clubs,
   notifications,
 } from "../schema";
-import type { UpdateReadInput } from "../validators/reads";
+import type { UpdateBookClubInput, UpdateReadInput } from "../validators/reads";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
@@ -70,7 +70,10 @@ async function usableBook(db: Db, userId: string, bookId: string): Promise<void>
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
 }
 
-function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
+/** A read's fields and, for a book club's row, the club's own links. */
+type ReadPatch = UpdateReadInput & Pick<UpdateBookClubInput, "shopUrl" | "websiteUrl">;
+
+function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const { price } = input;
   const set: Partial<typeof clubs.$inferInsert> = {
     name: input.title,
@@ -86,6 +89,8 @@ function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
     pace: input.pace,
     selfPaced: input.selfPaced,
     adultsOnly: input.adultsOnly,
+    shopUrl: input.shopUrl,
+    websiteUrl: input.websiteUrl,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -126,7 +131,7 @@ export async function updateRead(
   db: Db,
   actor: EventActor,
   readId: string,
-  patch: UpdateReadInput,
+  patch: ReadPatch,
   billing: SeatBilling,
   now = new Date(),
 ): Promise<Read> {

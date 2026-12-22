@@ -41,7 +41,10 @@ const readBookKind = (book: Pick<Book, "sourceType">): W.ReadBookKind => {
   return kind === "upload" ? "listing" : kind;
 };
 
-async function booksOf(db: Db, reads: Read[]): Promise<Map<string, Book>> {
+export async function booksOf(
+  db: Db,
+  reads: Pick<Read, "currentBookId">[],
+): Promise<Map<string, Book>> {
   const ids = [...new Set(reads.flatMap((r) => (r.currentBookId ? [r.currentBookId] : [])))];
   const found = new Map<string, Book>();
   for (const chunk of chunked(ids)) {
