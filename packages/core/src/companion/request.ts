@@ -16,6 +16,9 @@ import { type CompanionReading, NO_READING } from "./registry";
 /** The actions that need nothing but the selection: a definition and a translation. */
 const SELECTION_ONLY = new Set(["word_lookup", "bilingual_paragraph"]);
 
+/** How far past the saved place a selection may sit and still count as read: a few pages, in characters. */
+const SELECTION_REACH = 6000;
+
 export type ReadingRequest = {
   userId: string;
   book: Book;
@@ -90,12 +93,13 @@ export async function readingFor(
   let text: string | null = null;
   if (current && mayOpen(current.id)) {
     text = await chapterText(deps.bucket, book.slug, current, leading ? undefined : place!);
-    // A selection can sit just past the last saved place: the reader has plainly read that far.
+    // A selection can sit just past the last saved place, which trails the page by one save: the reader has plainly read that far.
+    // Only that far: text further on is not taken on the app's word.
     const wanted = req.selection?.text.trim();
     if (wanted && !text.includes(wanted)) {
       const whole = await chapterText(deps.bucket, book.slug, current);
-      const at = whole.indexOf(wanted);
-      if (at >= 0) text = whole.slice(0, at + wanted.length);
+      const end = whole.indexOf(wanted) + wanted.length;
+      if (end >= wanted.length && end <= text.length + SELECTION_REACH) text = whole.slice(0, end);
     }
   }
 

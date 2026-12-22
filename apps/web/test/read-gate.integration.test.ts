@@ -207,9 +207,16 @@ describe("the gate on stored reads (local D1)", () => {
     const gate = (await readGate(db(), "reader", "read", NOW))!;
     expect([one, two, three].map((id) => gate.answers(id).text)).toEqual([true, true, true]);
 
+    // The read's general talk has no chapter: a seat reads it and writes in it, a muted reader only reads, a stranger neither.
+    expect(gate).toMatchObject({ talk: true, post: true });
+    expect(await readGate(db(), "stranger", "read", NOW)).toMatchObject({
+      talk: false,
+      post: false,
+    });
     await db()
       .update(schema.clubMembers)
       .set({ mutedUntil: new Date(NOW.getTime() + HOUR) });
+    expect(await readGate(db(), "reader", "read", NOW)).toMatchObject({ talk: true, post: false });
     expect((await readGate(db(), "reader", "read", NOW))!.answers(one)).toEqual({
       text: true,
       guidance: true,

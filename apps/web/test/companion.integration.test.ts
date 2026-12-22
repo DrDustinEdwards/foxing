@@ -279,6 +279,24 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(sent?.system).toContain("ENDING OF One");
     expect(sent?.system).not.toContain("Two");
 
+    // Only just past: in a long chapter, text far beyond the saved place is not taken on the app's word.
+    const [{ slug }] = await db()
+      .select({ slug: schema.books.slug })
+      .from(schema.books)
+      .where(eq(schema.books.id, bookId));
+    await env.MEDIA.put(
+      `reader/${slug}/c0.xhtml`,
+      `<html><body><p>OPENING OF One. ${"filler ".repeat(4000)}FAR END OF One.</p></body></html>`,
+    );
+    const far = await call(apiWith(stubCaller()), "u_sel", {
+      action: "passage_analysis",
+      bookId,
+      selection: { text: "FAR END OF One." },
+    });
+    await far.text();
+    expect(sent?.system).toContain("OPENING OF One");
+    expect(sent?.system).not.toContain("FAR END");
+
     const forged = await call(apiWith(stubCaller()), "u_sel", {
       action: "chat",
       bookId,
