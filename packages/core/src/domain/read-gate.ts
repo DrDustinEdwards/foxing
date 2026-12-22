@@ -11,6 +11,9 @@
 // A classic's text is public, so `text` is always yes for it. A shared note written before the chapter is finished is accepted and
 // shown to others under this same table; a post needs `group` as well as `write`, since a thread the reader cannot see cannot be
 // answered. A private note is allowed wherever `text` is yes. A canceled read keeps what had opened, to read only.
+//
+// A chapter outside the read's schedule (a part page, front matter) follows the next scheduled chapter in the book, and one after the
+// last scheduled chapter follows that last one: it opens when the chapter it follows opens, and counts as finished or revealed with it.
 import type { GateAnswers } from "@foxing/types";
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Db } from "../db";
@@ -112,6 +115,29 @@ export function chapterIsOpen(
   return !!chapter.opensAt && chapter.opensAt <= until;
 }
 
+/** For each chapter of a book in order, the scheduled chapter it follows: itself when scheduled. See the top of the file. */
+export function followedChapters(
+  order: readonly string[],
+  scheduled: ReadonlySet<string>,
+): (chapterId: string) => string {
+  const follows = new Map<string, string>();
+  let next = order.findLast((id) => scheduled.has(id));
+  for (const id of order.toReversed()) {
+    if (scheduled.has(id)) next = id;
+    else if (next) follows.set(id, next);
+  }
+  return (chapterId) => follows.get(chapterId) ?? chapterId;
+}
+
+const bookOrder = async (db: Db, bookId: string) =>
+  (
+    await db
+      .select({ id: bookChapters.id })
+      .from(bookChapters)
+      .where(eq(bookChapters.bookId, bookId))
+      .orderBy(bookChapters.position)
+  ).map((c) => c.id);
+
 const readChapterRows = (db: Db, readId: string) =>
   db
     .select({
@@ -137,7 +163,7 @@ export async function readGate(
   const [read] = await db.select().from(clubs).where(eq(clubs.id, readId)).limit(1);
   if (!read) return null;
   const bookId = read.currentBookId;
-  const [[member], [book], chapters, marks] = await Promise.all([
+  const [[member], [book], chapters, marks, order] = await Promise.all([
     viewerId
       ? db
           .select({
@@ -153,6 +179,7 @@ export async function readGate(
     viewerId && bookId
       ? readerMarks(db, viewerId, bookId)
       : { finished: new Set<string>(), revealed: new Set<string>() },
+    bookId ? bookOrder(db, bookId) : [],
   ]);
   const { leads, seat } = seatIn(read, member);
   const classic = !!book && bookKind(book) === "classic";
@@ -161,6 +188,7 @@ export async function readGate(
   const openIds = new Set(
     chapters.filter((c) => chapterIsOpen(read, c, now)).map((c) => c.chapterId),
   );
+  const followed = followedChapters(order, new Set(chapters.map((c) => c.chapterId)));
   const closed =
     (!!read.cancelledAt && read.cancelledAt <= now) ||
     (!!member?.mutedUntil && member.mutedUntil > now);
@@ -172,15 +200,16 @@ export async function readGate(
     talk: seat,
     post: seat && !closed,
     chapters,
-    isOpen: (chapterId) => openIds.has(chapterId),
+    isOpen: (chapterId) => openIds.has(followed(chapterId)),
     answers(chapterId) {
+      const ids = [chapterId, followed(chapterId)];
       const a = gateAnswers({
         classic,
         leads,
         seat,
-        open: openIds.has(chapterId),
-        finished: marks.finished.has(chapterId),
-        revealed: marks.revealed.has(chapterId),
+        open: openIds.has(ids[1]),
+        finished: ids.some((id) => marks.finished.has(id)),
+        revealed: ids.some((id) => marks.revealed.has(id)),
         closed,
       });
       return withdrawn ? { ...a, text: false } : a;
@@ -218,10 +247,15 @@ export async function bookAccess(
   if (held.length === 0) return null;
   if (held.some((s) => seatIn(s.read, s).leads)) return "all";
 
+  const order = await bookOrder(db, book.id);
   const open = new Set<string>();
   for (const s of held) {
-    for (const c of await readChapterRows(db, s.read.id))
-      if (chapterIsOpen(s.read, c, now)) open.add(c.chapterId);
+    const rows = await readChapterRows(db, s.read.id);
+    const opened = new Set(
+      rows.filter((c) => chapterIsOpen(s.read, c, now)).map((c) => c.chapterId),
+    );
+    const followed = followedChapters(order, new Set(rows.map((c) => c.chapterId)));
+    for (const id of order) if (opened.has(followed(id))) open.add(id);
   }
   return open;
 }

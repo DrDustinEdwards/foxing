@@ -9,6 +9,7 @@ import {
   readGate,
   schema,
 } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NOW, ago, markChapter, seedPeople, seedRelease as release } from "./read-fixture";
 import { seedBook } from "./test-api";
@@ -164,6 +165,37 @@ describe("the gate on stored reads (local D1)", () => {
     addedBy: "writer",
     withdrawnBy: null,
   };
+
+  it("opens a chapter outside the schedule with the scheduled chapter it comes before, or the last one", async () => {
+    const [one, two, three] = await seedRelease();
+    // A foreword before chapter 1 and an afterword after chapter 3, neither scheduled; chapter 2 leaves the schedule too.
+    const [foreword, afterword] = (
+      await db()
+        .insert(schema.bookChapters)
+        .values([
+          { bookId: "rel", position: -1, title: "Foreword", href: "f.xhtml", isBody: false },
+          { bookId: "rel", position: 3, title: "Afterword", href: "a.xhtml", isBody: false },
+        ])
+        .returning({ id: schema.bookChapters.id })
+    ).map((c) => c.id);
+    await db().delete(schema.readChapters).where(eq(schema.readChapters.chapterId, two));
+
+    const gate = (await readGate(db(), "reader", "read", NOW))!;
+    // The foreword follows chapter 1, which is open; chapter 2 and the afterword follow chapter 3, which has no date.
+    expect(gate.answers(foreword)).toEqual({
+      text: true,
+      guidance: true,
+      group: false,
+      write: true,
+    });
+    expect([two, three, afterword].map((id) => gate.isOpen(id))).toEqual([false, false, false]);
+    expect(gate.answers(afterword).text).toBe(false);
+    expect(await bookAccess(db(), "reader", BOOK, NOW)).toEqual(new Set([foreword, one]));
+
+    // Finishing the chapter it follows opens the foreword's shared notes as well.
+    await markChapter("reader", one, "finishedAt");
+    expect((await readGate(db(), "reader", "read", NOW))!.answers(foreword).group).toBe(true);
+  });
 
   it("opens a release as far as a seat's chapters have opened, and to nobody else", async () => {
     const [one] = await seedRelease();
