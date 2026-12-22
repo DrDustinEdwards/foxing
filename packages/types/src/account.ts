@@ -1,5 +1,6 @@
 import type { BookCard, Visibility } from "./common";
 import type { GenreFacet } from "./catalog";
+import type { ReadNotificationPrefs } from "./services";
 
 export interface MyProfile {
   id: string;
@@ -18,10 +19,7 @@ export interface MyProfile {
     progress?: "public" | "private";
     defaultAnnotation?: Visibility;
   };
-  notificationPrefs: {
-    categories?: Record<string, boolean>;
-    quietHours?: { start: string; end: string };
-  };
+  notificationPrefs: ReadNotificationPrefs;
   createdAt: number;
 }
 

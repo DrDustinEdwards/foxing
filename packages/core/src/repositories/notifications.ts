@@ -1,6 +1,6 @@
 // Notifications are WRITTEN only by the core event emitter; this is the read + mark-read surface. Push delivery is gated in domain/push.ts.
-import { olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { inList, olderThan } from "@dustinedwards/site-runtime/d1";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { notifications } from "../schema";
 
@@ -54,19 +54,53 @@ export async function markAllRead(db: Db, userId: string): Promise<void> {
     .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
 }
 
-/** Notifications created since a cutoff whose push has not been handled yet, oldest first. */
-export async function listUnpushedSince(db: Db, sinceMs: number): Promise<Notification[]> {
+/** When a row is due: its deliver_at, or when it was written. */
+const dueAt = sql<number>`coalesce(${notifications.deliverAt}, ${notifications.createdAt})`;
+
+/** Notifications not yet sent whose time has come, oldest first. One that became due before `sinceMs` is too stale to send. */
+export async function listDue(db: Db, sinceMs: number, nowMs: number): Promise<Notification[]> {
   return db
     .select()
     .from(notifications)
-    .where(and(isNull(notifications.pushedAt), gt(notifications.createdAt, new Date(sinceMs))))
-    .orderBy(asc(notifications.createdAt))
+    .where(
+      and(isNull(notifications.pushedAt), sql`${dueAt} > ${sinceMs}`, sql`${dueAt} <= ${nowMs}`),
+    )
+    .orderBy(asc(dueAt))
     .limit(500);
 }
 
+/** Sent, or settled as not to be sent: the sweep leaves it alone from here. */
 export async function markPushed(db: Db, id: string, nowMs: number): Promise<void> {
   await db
     .update(notifications)
     .set({ pushedAt: new Date(nowMs) })
     .where(eq(notifications.id, id));
+}
+
+export async function markEmailed(db: Db, id: string, nowMs: number): Promise<void> {
+  await db
+    .update(notifications)
+    .set({ emailedAt: new Date(nowMs) })
+    .where(eq(notifications.id, id));
+}
+
+/** Quiet hours: hold the row until they end. */
+export async function delayUntil(db: Db, id: string, untilMs: number): Promise<void> {
+  await db
+    .update(notifications)
+    .set({ deliverAt: new Date(untilMs) })
+    .where(eq(notifications.id, id));
+}
+
+/** When each of these readers last got a daily message. */
+export async function lastDailyAt(db: Db, userIds: string[]): Promise<Map<string, number>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await db
+    .select({ userId: notifications.userId, at: sql<number>`max(${notifications.createdAt})` })
+    .from(notifications)
+    .where(
+      and(inList(notifications.userId, userIds), sql`${notifications.dedupeKey} LIKE 'daily:%'`),
+    )
+    .groupBy(notifications.userId);
+  return new Map(rows.map((r) => [r.userId, Number(r.at)]));
 }

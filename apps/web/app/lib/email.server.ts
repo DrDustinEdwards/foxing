@@ -1,6 +1,6 @@
 // Transactional email via the Cloudflare Email Service send_email binding (EMAIL), rendered by Capsomer's email templates (which escape every value and refuse a non-https link).
 
-import { EmailNotSent, sendEmail } from "@dustinedwards/site-runtime/email";
+import { EmailNotSent, isRecipientSuppressed, sendEmail } from "@dustinedwards/site-runtime/email";
 import { type NoticeDetail, SIGN_IN_EXPIRES_IN_WORDS } from "@dustinedwards/site-runtime/sign-in";
 import {
   type Brand,
@@ -13,6 +13,8 @@ import {
 } from "capsomer/email";
 
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
+import { NOTIFICATION_LABELS, notificationPath } from "@foxing/client";
+import { push } from "@foxing/core";
 
 /** The brand of every mail, which ends with the mailing address. */
 const common = {
@@ -21,7 +23,12 @@ const common = {
 };
 
 /** Sends one mail; a link or code in `secrets` and the recipient are cut out of a logged error, never the body. */
-async function send(env: Env, to: string, mail: Rendered, secrets: string[] = []): Promise<void> {
+async function send(
+  env: Env,
+  to: string,
+  mail: Rendered & { headers?: Record<string, string> },
+  secrets: string[] = [],
+): Promise<void> {
   // A .invalid address never resolves (RFC 2606): the e2e accounts use them, and mail to one only bounces, which counts
   // against foxing.app's sending reputation.
   if (/@[^@]*\.invalid$/i.test(to)) return;
@@ -102,3 +109,45 @@ export function sendSecurityNoticeEmail(env: Env, to: string, detail: NoticeDeta
   const url = new URL("/settings", env.BETTER_AUTH_URL).href;
   return send(env, to, renderEmail(securityNotice, { ...common, to, ...detail, url }));
 }
+
+const notification: Template<{ title: string; body: string | null; url: string }> = {
+  name: "notification",
+  subject: (d) => d.title,
+  blocks: (d) => [
+    { type: "heading", text: d.title },
+    ...(d.body ? [{ type: "paragraph" as const, text: d.body.split("\n") }] : []),
+    { type: "button", label: "Open Foxing", url: d.url },
+  ],
+};
+
+/**
+ * The email copy of one notification, with its category's unsubscribe link in the footer and in the headers a mail app's own
+ * unsubscribe button uses (RFC 8058; developers.cloudflare.com/email-service/reference/headers). Refuses to send without the
+ * signing secret, since a notification email with no way out must not go.
+ */
+export async function sendNotificationEmail(env: Env, mail: push.NotificationEmail): Promise<void> {
+  if (!env.EMAIL_LINK_SECRET) throw new EmailNotSent("not_configured");
+  const token = await push.unsubscribeToken(env.EMAIL_LINK_SECRET, mail.userId, mail.category);
+  const at = (path: string) => new URL(path, env.BETTER_AUTH_URL).href;
+  const label = NOTIFICATION_LABELS[mail.category].label.toLowerCase();
+  const rendered = renderEmail(notification, {
+    ...common,
+    footer: [
+      { text: `Stop emails about ${label}`, url: at(`/email/unsubscribe?token=${token}`) },
+      { text: "All notification settings", url: at("/settings") },
+      ...common.footer,
+    ],
+    to: mail.to,
+    title: mail.title,
+    body: mail.body,
+    url: at(notificationPath(mail.data) ?? "/today"),
+  });
+  const headers = {
+    "List-Unsubscribe": `<${at(`/api/v1/email/unsubscribe?token=${token}`)}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  };
+  return send(env, mail.to, { ...rendered, headers }, [token]);
+}
+
+/** A suppressed address bounced or complained: it is never mailed again, so the copy is given up, not retried. */
+export const emailUndeliverable = isRecipientSuppressed;

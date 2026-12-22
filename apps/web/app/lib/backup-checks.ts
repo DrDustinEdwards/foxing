@@ -1,7 +1,7 @@
 // What the nightly dump must leave out, carry and count (d1-dump's runCheckedBackup checks them).
 // EXCLUDED because a backup copy is one more place a credential could leak from, and restoring one revives it:
 // session (bearer tokens), verification (one-time values), account (Google/Apple links; recreated at next sign-in),
-// push_tokens (anyone holding one can push; the app registers again), preview_links (a restore would bring back a
+// push_tokens and push_tickets (anyone holding a token can push; the app registers again), preview_links (a restore would bring back a
 // revoked link). Passkeys are KEPT: public keys only, and readers would otherwise add theirs again.
 // FTS5 tables are not excluded: d1-dump skips shadow tables and dumps these through their columns with rowid.
 // d1-dump fails the night on a dumped column named for a credential (allow it below with a reason) and on an excluded
@@ -11,6 +11,7 @@ export const BACKUP_EXCLUDE = [
   "verification",
   "account",
   "push_tokens",
+  "push_tickets",
   "preview_links",
 ] as const;
 

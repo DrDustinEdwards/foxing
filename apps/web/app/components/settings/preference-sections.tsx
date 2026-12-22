@@ -1,11 +1,12 @@
 import {
+  NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   useBillingPortal,
   usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
-import type { PeoplePage } from "@foxing/types";
+import type { PeoplePage, ReadNotificationPrefs } from "@foxing/types";
 import { useState } from "react";
 import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -149,15 +150,39 @@ export function VisibilitySection({ initial }: { initial: VisibilityValues }) {
   );
 }
 
-export function NotificationsSection({
-  initial,
+function TimeField({
+  label,
+  value,
+  onChange,
 }: {
-  initial: {
-    categories: Record<string, boolean>;
-    quietHours: { start: string; end: string } | null;
-  };
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
 }) {
+  return (
+    <label
+      className="cap-stack cap-text"
+      data-gap="2"
+      data-size="small"
+      data-tone="muted"
+      data-face="ui"
+    >
+      {label}
+      <input
+        type="time"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={inputClass}
+      />
+    </label>
+  );
+}
+
+export function NotificationsSection({ initial }: { initial: ReadNotificationPrefs }) {
   const [categories, setCategories] = useState(initial.categories);
+  const [emailCategories, setEmailCategories] = useState(initial.emailCategories);
+  const [emailCopies, setEmailCopies] = useState(initial.emailCopies);
+  const [dailyAt, setDailyAt] = useState(initial.dailyAt);
   const [quietOn, setQuietOn] = useState(Boolean(initial.quietHours));
   const [start, setStart] = useState(initial.quietHours?.start ?? "22:00");
   const [end, setEnd] = useState(initial.quietHours?.end ?? "07:00");
@@ -167,7 +192,13 @@ export function NotificationsSection({
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setStatus(null);
-    const saved = await run({ categories, quietHours: quietOn ? { start, end } : null });
+    const saved = await run({
+      categories,
+      emailCategories,
+      emailCopies,
+      dailyAt,
+      quietHours: quietOn ? { start, end } : null,
+    });
     if (saved) setStatus("saved");
   }
 
@@ -175,48 +206,38 @@ export function NotificationsSection({
     <Card title="Notifications">
       <form onSubmit={(e) => void save(e)} className="cap-stack">
         <div className="cap-stack" data-gap="4">
-          {Object.keys(NOTIFICATION_LABELS).map((cat) => (
-            <ToggleRow
-              key={cat}
-              checked={categories[cat] ?? false}
-              onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}
-              label={NOTIFICATION_LABELS[cat].label}
-            />
+          {NOTIFICATION_CATEGORIES.map((cat) => (
+            <div key={cat} className="cap-stack" data-gap="2">
+              <ToggleRow
+                checked={categories[cat] ?? false}
+                onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}
+                label={NOTIFICATION_LABELS[cat].label}
+              />
+              {categories[cat] ? (
+                <ToggleRow
+                  checked={emailCategories[cat] ?? true}
+                  onChange={(on) => setEmailCategories((c) => ({ ...c, [cat]: on }))}
+                  label={`${NOTIFICATION_LABELS[cat].label} by email`}
+                />
+              ) : null}
+            </div>
           ))}
         </div>
+        <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+          Emails go when no phone is set up for alerts. A problem with a payment and a cancelled
+          read are always emailed.
+        </p>
+        <ToggleRow
+          checked={emailCopies}
+          onChange={setEmailCopies}
+          label="Email me as well as alerting my phone"
+        />
+        <TimeField label="Send my daily message at" value={dailyAt} onChange={setDailyAt} />
         <ToggleRow checked={quietOn} onChange={setQuietOn} label="Quiet hours" />
         {quietOn ? (
           <div className="cap-cluster" data-gap="4">
-            <label
-              className="cap-stack cap-text"
-              data-gap="2"
-              data-size="small"
-              data-tone="muted"
-              data-face="ui"
-            >
-              From
-              <input
-                type="time"
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label
-              className="cap-stack cap-text"
-              data-gap="2"
-              data-size="small"
-              data-tone="muted"
-              data-face="ui"
-            >
-              To
-              <input
-                type="time"
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-                className={inputClass}
-              />
-            </label>
+            <TimeField label="From" value={start} onChange={setStart} />
+            <TimeField label="To" value={end} onChange={setEnd} />
           </div>
         ) : null}
         <SubmitRow

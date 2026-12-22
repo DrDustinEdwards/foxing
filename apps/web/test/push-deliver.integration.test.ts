@@ -50,17 +50,30 @@ async function seed(opts: {
   return n.id;
 }
 
-// Stub Expo: one ticket per message, in request order; a token containing "dead" is DeviceNotRegistered.
-function stubFetch(): { fetchImpl: typeof fetch; calls: number } {
+// Stub Expo: one ticket per message, in request order; a token containing "dead" is DeviceNotRegistered. A receipts request
+// answers "ok" for each id, or the error named in `receiptErrors`.
+function stubFetch(receiptErrors: Record<string, string> = {}): {
+  fetchImpl: typeof fetch;
+  calls: number;
+} {
   const state = { calls: 0 };
-  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
     state.calls++;
-    const batch = JSON.parse(String(init?.body ?? "[]")) as Array<{ to: string }>;
-    const data = batch.map((m) =>
-      m.to.includes("dead")
-        ? { status: "error", details: { error: "DeviceNotRegistered" } }
-        : { status: "ok", id: "r1" },
-    );
+    const sent = JSON.parse(String(init?.body ?? "[]"));
+    const data = url.endsWith("/getReceipts")
+      ? Object.fromEntries(
+          (sent as { ids: string[] }).ids.map((id) => [
+            id,
+            receiptErrors[id]
+              ? { status: "error", details: { error: receiptErrors[id] } }
+              : { status: "ok" },
+          ]),
+        )
+      : (sent as Array<{ to: string }>).map((m) =>
+          m.to.includes("dead")
+            ? { status: "error", details: { error: "DeviceNotRegistered" } }
+            : { status: "ok", id: `ticket-${m.to}` },
+        );
     return new Response(JSON.stringify({ data }), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -74,13 +87,36 @@ function stubFetch(): { fetchImpl: typeof fetch; calls: number } {
   };
 }
 
+/** A mailer that records what it was handed, or fails with `error`. */
+function stubMailer(error?: Error) {
+  const sent: push.NotificationEmail[] = [];
+  return {
+    sent,
+    sendEmail: async (mail: push.NotificationEmail) => {
+      if (error) throw error;
+      sent.push(mail);
+    },
+  };
+}
+
+async function wipe() {
+  const d = db();
+  for (const t of [
+    schema.pushTickets,
+    schema.pushTokens,
+    schema.notifications,
+    schema.profiles,
+    schema.user,
+  ]) {
+    await d.delete(t);
+  }
+}
+
+const HOUR = 60 * 60 * 1000;
+const row = async () => (await db().select().from(schema.notifications))[0];
+
 describe("push delivery (core -> local D1, stub Expo)", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [schema.pushTokens, schema.notifications, schema.profiles, schema.user]) {
-      await d.delete(t);
-    }
-  });
+  beforeEach(wipe);
 
   it("delivers to live tokens and prunes DeviceNotRegistered", async () => {
     const id = await seed({
@@ -106,10 +142,9 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
     await expect(
       push.deliverPush(db(), { fetchImpl: down, nowUtcMs: NOON_ISH }, id),
     ).rejects.toThrow("push not delivered");
-    const sweep = await push.sweepPushDeliveries(db(), { fetchImpl: down, nowUtcMs: NOON_ISH }, 0);
-    expect(sweep).toEqual({ scanned: 1, delivered: 0 });
-    const [row] = await db().select().from(schema.notifications);
-    expect(row.pushedAt).toBeNull();
+    const sweep = await push.sweepPushDeliveries(db(), { fetchImpl: down, nowUtcMs: Date.now() });
+    expect(sweep).toEqual({ scanned: 1, delivered: 0, emailed: 0 });
+    expect((await row()).pushedAt).toBeNull();
   });
 
   it.each([
@@ -117,11 +152,7 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
       "category_off",
       { prefs: { categories: { club_replies: false } }, tokens: ["ExponentPushToken[x]"] },
     ],
-    [
-      "quiet_hours",
-      { prefs: { quietHours: { start: "09:00", end: "11:00" } }, tokens: ["ExponentPushToken[x]"] },
-    ],
-    ["no_tokens", { tokens: [] }],
+    ["no_channel", { tokens: [] }],
   ])("sends nothing and reports %s", async (reason, opts) => {
     const id = await seed({ ...opts, notifType: "post_reply" });
     const stub = stubFetch();
@@ -129,5 +160,201 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
     expect(res.reason).toBe(reason);
     expect(res.delivered).toBe(0);
     expect(stub.calls).toBe(0);
+  });
+
+  it("holds a notification through quiet hours and sends it when they end, never dropping it", async () => {
+    const now = Date.now() + 1000;
+    // Quiet for the hour around now, in UTC.
+    const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+    const quietHours = { start: hhmm(now - 30 * 60_000), end: hhmm(now + 30 * 60_000) };
+    await seed({
+      timezone: "UTC",
+      prefs: { quietHours },
+      tokens: ["ExponentPushToken[x]"],
+      notifType: "chapter_open",
+    });
+    const stub = stubFetch();
+    const during = await push.sweepPushDeliveries(db(), {
+      fetchImpl: stub.fetchImpl,
+      nowUtcMs: now,
+    });
+    expect(during).toEqual({ scanned: 1, delivered: 0, emailed: 0 });
+    expect(stub.calls).toBe(0);
+    const held = await row();
+    expect(held.pushedAt).toBeNull();
+    const until = held.deliverAt?.getTime() ?? 0;
+    expect(until).toBeGreaterThan(now);
+    expect(until - now).toBeLessThanOrEqual(30 * 60_000);
+
+    // Still held a minute before the end; sent at the end.
+    const early = await push.sweepPushDeliveries(db(), {
+      fetchImpl: stub.fetchImpl,
+      nowUtcMs: until - 60_000,
+    });
+    expect(early.scanned).toBe(0);
+    const after = await push.sweepPushDeliveries(db(), {
+      fetchImpl: stub.fetchImpl,
+      nowUtcMs: until,
+    });
+    expect(after).toEqual({ scanned: 1, delivered: 1, emailed: 0 });
+    expect((await row()).pushedAt).not.toBeNull();
+    // Settled: a later sweep finds nothing.
+    const again = await push.sweepPushDeliveries(db(), {
+      fetchImpl: stub.fetchImpl,
+      nowUtcMs: until + 5 * 60_000,
+    });
+    expect(again.scanned).toBe(0);
+  });
+
+  it("gives up on a notification more than a day past its time", async () => {
+    await seed({ tokens: ["ExponentPushToken[x]"], notifType: "post_reply" });
+    const stub = stubFetch();
+    const late = await push.sweepPushDeliveries(db(), {
+      fetchImpl: stub.fetchImpl,
+      nowUtcMs: Date.now() + 25 * HOUR,
+    });
+    expect(late.scanned).toBe(0);
+    expect(stub.calls).toBe(0);
+  });
+});
+
+describe("email copies (core -> local D1, stub mailer)", () => {
+  beforeEach(wipe);
+  const deps = (mailer: ReturnType<typeof stubMailer>, fetchImpl = stubFetch().fetchImpl) => ({
+    fetchImpl,
+    nowUtcMs: Date.now(),
+    sendEmail: mailer.sendEmail,
+  });
+
+  it("emails a reader with no phone, once, with names and titles only", async () => {
+    await seed({ tokens: [], notifType: "chapter_open" });
+    const mailer = stubMailer();
+    const sweep = await push.sweepPushDeliveries(db(), deps(mailer));
+    expect(sweep).toEqual({ scanned: 1, delivered: 0, emailed: 1 });
+    expect(mailer.sent).toEqual([
+      {
+        to: "u1@example.com",
+        userId: "u1",
+        type: "chapter_open",
+        category: "reads",
+        title: "Hi",
+        body: "there",
+        data: null,
+      },
+    ]);
+    const sent = await row();
+    expect(sent.emailedAt).not.toBeNull();
+    expect(sent.pushedAt).not.toBeNull();
+    await push.sweepPushDeliveries(db(), deps(mailer));
+    expect(mailer.sent).toHaveLength(1);
+  });
+
+  it("sends no email to a reader with a phone unless they ask for copies", async () => {
+    const id = await seed({ tokens: ["ExponentPushToken[x]"], notifType: "chapter_open" });
+    const mailer = stubMailer();
+    expect(await push.deliverPush(db(), deps(mailer), id)).toMatchObject({
+      delivered: 1,
+      emailed: false,
+    });
+    await db()
+      .update(schema.profiles)
+      .set({ notificationPrefs: { emailCopies: true } });
+    expect(await push.deliverPush(db(), deps(mailer), id)).toMatchObject({
+      delivered: 1,
+      emailed: true,
+    });
+    expect(mailer.sent).toHaveLength(1);
+  });
+
+  it("an unsubscribed category is not emailed, but a payment problem always is", async () => {
+    const prefs = { emailCategories: { reads: false } };
+    const quiet = await seed({ tokens: [], prefs, notifType: "chapter_open" });
+    const mailer = stubMailer();
+    expect((await push.deliverPush(db(), deps(mailer), quiet)).reason).toBe("no_channel");
+    const [money] = await db()
+      .insert(schema.notifications)
+      .values({ userId: "u1", type: "payment_problem", title: "A payment did not go through" })
+      .returning();
+    expect(await push.deliverPush(db(), deps(mailer), money.id)).toMatchObject({ emailed: true });
+    expect(mailer.sent.map((m) => m.type)).toEqual(["payment_problem"]);
+  });
+
+  it("an email that fails is tried again by the next sweep; a suppressed address is given up", async () => {
+    await seed({ tokens: [], notifType: "chapter_open" });
+    const failing = stubMailer(new Error("E_DAILY_LIMIT_EXCEEDED"));
+    await push.sweepPushDeliveries(db(), deps(failing));
+    expect((await row()).pushedAt).toBeNull();
+    const working = stubMailer();
+    expect((await push.sweepPushDeliveries(db(), deps(working))).emailed).toBe(1);
+
+    await db().update(schema.notifications).set({ pushedAt: null, emailedAt: null });
+    await push.sweepPushDeliveries(db(), { ...deps(failing), isUndeliverable: () => true });
+    expect((await row()).pushedAt).not.toBeNull();
+  });
+
+  it("when the push then fails, the retry does not email a second time", async () => {
+    await seed({
+      tokens: ["ExponentPushToken[x]"],
+      prefs: { emailCopies: true },
+      notifType: "chapter_open",
+    });
+    const mailer = stubMailer();
+    const down = (async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch;
+    await push.sweepPushDeliveries(db(), deps(mailer, down));
+    expect(mailer.sent).toHaveLength(1);
+    expect((await row()).pushedAt).toBeNull();
+    const retry = await push.sweepPushDeliveries(db(), deps(mailer));
+    expect(retry).toEqual({ scanned: 1, delivered: 1, emailed: 0 });
+    expect(mailer.sent).toHaveLength(1);
+  });
+});
+
+describe("push receipts (core -> local D1, stub Expo)", () => {
+  beforeEach(wipe);
+
+  it("keeps each ticket, and 15 minutes on deletes the token a receipt says is gone", async () => {
+    const now = Date.now();
+    const id = await seed({
+      tokens: ["ExponentPushToken[kept]", "ExponentPushToken[gone]"],
+      notifType: "post_reply",
+    });
+    await push.deliverPush(db(), { fetchImpl: stubFetch().fetchImpl, nowUtcMs: now }, id);
+    expect(await db().select().from(schema.pushTickets)).toHaveLength(2);
+
+    const receipts = stubFetch({ "ticket-ExponentPushToken[gone]": "DeviceNotRegistered" });
+    const tooSoon = await push.sweepPushReceipts(db(), {
+      fetchImpl: receipts.fetchImpl,
+      nowUtcMs: now + 10 * 60_000,
+    });
+    expect(tooSoon).toEqual({ checked: 0, pruned: 0, errors: 0 });
+    expect(receipts.calls).toBe(0);
+
+    const ready = await push.sweepPushReceipts(db(), {
+      fetchImpl: receipts.fetchImpl,
+      nowUtcMs: now + 16 * 60_000,
+    });
+    expect(ready).toEqual({ checked: 2, pruned: 1, errors: 0 });
+    const tokens = await db().select().from(schema.pushTokens);
+    expect(tokens.map((t) => t.token)).toEqual(["ExponentPushToken[kept]"]);
+    expect(await db().select().from(schema.pushTickets)).toHaveLength(0);
+  });
+
+  it("counts a credential fault without deleting the token, and drops tickets past a day unread", async () => {
+    const now = Date.now();
+    const id = await seed({ tokens: ["ExponentPushToken[a]"], notifType: "post_reply" });
+    await push.deliverPush(db(), { fetchImpl: stubFetch().fetchImpl, nowUtcMs: now }, id);
+    const bad = stubFetch({ "ticket-ExponentPushToken[a]": "InvalidCredentials" });
+    expect(
+      await push.sweepPushReceipts(db(), { fetchImpl: bad.fetchImpl, nowUtcMs: now + HOUR }),
+    ).toEqual({ checked: 1, pruned: 0, errors: 1 });
+    expect(await db().select().from(schema.pushTokens)).toHaveLength(1);
+
+    await push.deliverPush(db(), { fetchImpl: stubFetch().fetchImpl, nowUtcMs: now }, id);
+    const stale = stubFetch();
+    await push.sweepPushReceipts(db(), { fetchImpl: stale.fetchImpl, nowUtcMs: now + 25 * HOUR });
+    expect(stale.calls).toBe(0);
+    expect(await db().select().from(schema.pushTickets)).toHaveLength(0);
   });
 });

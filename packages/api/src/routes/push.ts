@@ -3,11 +3,13 @@ import {
   notificationPrefsInput,
   notificationsRepo,
   profilesRepo,
+  push,
   pushRegisterInput,
   pushRepo,
   views,
 } from "@foxing/core";
 import { Hono } from "hono";
+import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -43,10 +45,29 @@ pushRoutes.post("/notifications/read", rateLimit("write"), async (c) => {
 
 pushRoutes.patch("/me/notification-prefs", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const prefs = await parseJson(c, notificationPrefsInput);
+  const { quietHours, ...changed } = await parseJson(c, notificationPrefsInput);
+  const stored =
+    (await profilesRepo.getProfileById(c.get("db"), session.id))?.notificationPrefs ?? {};
   await profilesRepo.setNotificationPrefs(c.get("db"), session.id, {
-    categories: prefs.categories,
-    quietHours: prefs.quietHours ?? undefined,
+    ...stored,
+    ...changed,
+    // null switches quiet hours off; left out keeps them.
+    quietHours: quietHours === undefined ? stored.quietHours : quietHours,
   });
+  return c.json({ ok: true });
+});
+
+pushRoutes.get("/today", async (c) => {
+  const session = requireSession(c);
+  return c.json(await views.today(c.get("db"), session.id, Date.now()));
+});
+
+// The link in a notification email, and the mail app's own one-click button (RFC 8058 posts here with no session): the signed token is
+// the whole proof. Turns off that category's email copies only.
+pushRoutes.post("/email/unsubscribe", rateLimit("write"), async (c) => {
+  const secret = c.env.EMAIL_LINK_SECRET;
+  const found = secret ? await push.readUnsubscribeToken(secret, c.req.query("token") ?? "") : null;
+  if (!found) throw errors.notFound("That unsubscribe link is not valid.");
+  await push.setEmailCategory(c.get("db"), found.userId, found.category, false);
   return c.json({ ok: true });
 });

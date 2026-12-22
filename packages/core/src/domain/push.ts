@@ -1,14 +1,23 @@
-// Push gate: a pure decision on whether a PUSH goes out now, from the notification type, the user's notification_prefs and timezone. In-app
-// notifications always land. High-signal categories default on, noisy ones (reactions, poll activity) off, so an unconfigured user is not spammed.
+// The delivery gate: a pure decision on what goes out for one notification now (a push, an email copy, or a wait until quiet hours
+// end), from its type, the reader's notification_prefs, timezone and whether a phone is registered. In-app notifications always land.
+// High-signal categories default on, noisy ones (reactions, poll activity) off, so an unconfigured reader is not spammed.
 
 export type QuietHours = { start: string; end: string } | null | undefined;
 export type NotificationPrefs = {
   categories?: Record<string, boolean>;
+  /** What an email's unsubscribe link turns off; push is left as it is. */
+  emailCategories?: Record<string, boolean>;
+  /** Email copies even with a phone registered. */
+  emailCopies?: boolean;
+  /** HH:MM in the reader's zone: when the daily message goes. */
+  dailyAt?: string;
   quietHours?: QuietHours;
 };
 
+export const DEFAULT_DAILY_AT = "08:00";
+
 export const PUSH_CATEGORIES = [
-  "streak",
+  "reads",
   "club_replies",
   "meetings",
   "announcements",
@@ -21,7 +30,7 @@ export const PUSH_CATEGORIES = [
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 const CATEGORY_DEFAULT: Record<PushCategory, boolean> = {
-  streak: true,
+  reads: true,
   club_replies: true,
   meetings: true,
   announcements: true,
@@ -33,7 +42,14 @@ const CATEGORY_DEFAULT: Record<PushCategory, boolean> = {
 };
 
 const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
-  streak_at_risk: "streak",
+  chapter_open: "reads",
+  leader_note: "reads",
+  read_starting: "reads",
+  seat_confirmed: "reads",
+  seat_approved: "reads",
+  payment_problem: "reads",
+  read_changed: "reads",
+  read_cancelled: "reads",
   thread_reply: "club_replies",
   post_reply: "club_replies",
   meeting_reminder: "meetings",
@@ -43,7 +59,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   poll: "club_activity",
   club_request: "club_admin",
   club_approval: "club_admin",
-  goal_met: "milestones",
+  club_ownership: "club_admin",
   badge_earned: "milestones",
 };
 
@@ -60,6 +76,17 @@ export function categoryEnabled(category: PushCategory, prefs?: NotificationPref
 function hhmmToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return (h % 24) * 60 + (m % 60);
+}
+
+/** The zone itself, or UTC for a stored one Intl does not know. */
+export function knownZone(timezone: string | null | undefined): string {
+  if (!timezone) return "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    return timezone;
+  } catch {
+    return "UTC";
+  }
 }
 
 /** Local minutes-since-midnight in an IANA timezone; Intl, no tz database bundled. */
@@ -92,22 +119,54 @@ export function inQuietHours(nowUtcMs: number, timezone: string, quiet: QuietHou
   return start < end ? now >= start && now < end : now >= start || now < end;
 }
 
-export type PushDecision = {
-  deliver: boolean;
-  reason: "ok" | "unknown_category" | "category_off" | "quiet_hours";
-};
+/** The first moment at or after `nowUtcMs` that is outside the quiet window; `nowUtcMs` itself when it already is. */
+export function quietEndsAt(nowUtcMs: number, timezone: string, quiet: QuietHours): number {
+  if (!inQuietHours(nowUtcMs, timezone, quiet)) return nowUtcMs;
+  const now = localMinutes(nowUtcMs, timezone);
+  const wait = (hhmmToMinutes(quiet!.end) - now + 1440) % 1440;
+  const startOfMinute = nowUtcMs - (nowUtcMs % 60_000);
+  // A clock change inside the window can leave the result an hour short; the sweep then finds it still quiet and waits again.
+  return startOfMinute + wait * 60_000;
+}
 
-export function shouldDeliverPush(input: {
+/** Whether the reader's daily message is due: their clock is within `windowMinutes` after their chosen time. */
+export function dailyMessageDue(
+  nowUtcMs: number,
+  timezone: string,
+  prefs: NotificationPrefs | null | undefined,
+  windowMinutes: number,
+): boolean {
+  const at = hhmmToMinutes(prefs?.dailyAt ?? DEFAULT_DAILY_AT);
+  const since = (localMinutes(nowUtcMs, timezone) - at + 1440) % 1440;
+  return since < windowMinutes;
+}
+
+/** A paid seat's trouble and a cancelled read are mailed whatever the reader switched off: money and access depend on them. */
+const ALWAYS_EMAILED = new Set(["payment_problem", "read_cancelled"]);
+
+export type DeliveryPlan =
+  | { action: "send"; category: PushCategory; push: boolean; email: boolean }
+  | { action: "wait"; until: number }
+  | { action: "skip"; reason: "unknown_category" | "category_off" };
+
+export function planDelivery(input: {
   notificationType: string;
   prefs?: NotificationPrefs | null;
   timezone?: string | null;
   nowUtcMs: number;
-}): PushDecision {
+  hasPushToken: boolean;
+}): DeliveryPlan {
+  const { prefs, hasPushToken, nowUtcMs } = input;
   const category = pushCategoryFor(input.notificationType);
-  if (!category) return { deliver: false, reason: "unknown_category" };
-  if (!categoryEnabled(category, input.prefs)) return { deliver: false, reason: "category_off" };
-  if (inQuietHours(input.nowUtcMs, input.timezone ?? "UTC", input.prefs?.quietHours)) {
-    return { deliver: false, reason: "quiet_hours" };
+  if (!category) return { action: "skip", reason: "unknown_category" };
+  const always = ALWAYS_EMAILED.has(input.notificationType);
+  const on = categoryEnabled(category, prefs);
+  if (!on && !always) return { action: "skip", reason: "category_off" };
+  const timezone = input.timezone ?? "UTC";
+  if (inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
+    return { action: "wait", until: quietEndsAt(nowUtcMs, timezone, prefs?.quietHours) };
   }
-  return { deliver: true, reason: "ok" };
+  const wantsEmail =
+    (!hasPushToken || prefs?.emailCopies === true) && prefs?.emailCategories?.[category] !== false;
+  return { action: "send", category, push: on && hasPushToken, email: always || wantsEmail };
 }

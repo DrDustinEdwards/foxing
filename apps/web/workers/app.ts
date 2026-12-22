@@ -79,7 +79,7 @@ function isPublicPath(pathname: string): boolean {
 
 /** Hover-prefetch exclusions beyond the package's own: routes that redirect, spend a one-time link, or act on GET. */
 const PREFETCH_EXCLUDE = [
-  "/home",
+  "/today",
   "/me",
   "/settings",
   "/library",

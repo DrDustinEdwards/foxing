@@ -20,7 +20,7 @@ import type { Route } from "./+types/marketing";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
-  if (user) throw redirect("/home");
+  if (user) throw redirect("/today");
   const [pick, browse, journal] = await Promise.all([
     catalogRepo.getTodaysPick(db),
     catalogRepo.listBooks(db, { sort: "title", pageSize: 10 }),

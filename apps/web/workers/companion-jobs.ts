@@ -4,23 +4,27 @@ import {
   companion,
   companionRepo,
   createDb,
+  dailyMessage,
   push,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { anthropicCaller, anthropicFactChecker } from "../app/lib/anthropic.server";
+import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
 export type CacheJobMessage = { bookId: string; factCheck?: true };
 
-// Push sweep: kept off the notification write path so core stays binding-free. A failed delivery is retried until it is older than the lookback.
-const PUSH_SWEEP_LOOKBACK_MS = 10 * 60 * 1000;
-
+// The notification sweep, kept off the write path so core stays binding-free: writes the daily message of each reader whose time has
+// come, sends what is due as a push, an email copy or both, and reads the receipts of earlier pushes.
 export async function runPushSweep(env: Env): Promise<void> {
-  const now = Date.now();
-  await push.sweepPushDeliveries(
-    createDb(env.DB),
-    { fetchImpl: fetch, nowUtcMs: now },
-    now - PUSH_SWEEP_LOOKBACK_MS,
-  );
+  const db = createDb(env.DB);
+  const deps = { fetchImpl: fetch, nowUtcMs: Date.now() };
+  await dailyMessage.writeDailyMessages(db, deps.nowUtcMs);
+  await push.sweepPushDeliveries(db, {
+    ...deps,
+    sendEmail: (mail) => sendNotificationEmail(env, mail),
+    isUndeliverable: emailUndeliverable,
+  });
+  await push.sweepPushReceipts(db, deps);
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";

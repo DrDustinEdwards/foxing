@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 test.describe("header nav (signed in)", () => {
   test("every account-panel destination resolves without a 404", async ({ page }) => {
-    await page.goto("/home", { waitUntil: "networkidle" });
+    await page.goto("/today", { waitUntil: "networkidle" });
     const header = page.getByRole("banner");
     await header.getByRole("button", { name: /your account/i }).click();
     const panel = header.getByRole("group", { name: /your account/i });

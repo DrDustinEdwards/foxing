@@ -14,6 +14,7 @@ export const keys = {
   streak: ["streak"] as const,
   vocabulary: ["vocabulary"] as const,
   notifications: ["notifications"] as const,
+  today: ["today"] as const,
   clubs: ["clubs"] as const,
   clubsIndex: ["clubs", "index"] as const,
   clubPages: ["clubs", "page"] as const,

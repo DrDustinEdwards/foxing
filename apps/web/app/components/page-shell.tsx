@@ -19,7 +19,7 @@ import { BooksPanel, booksGroups, PicksPanel, picksGroups } from "./nav/header-p
 import { Container } from "./ui";
 
 const YOUR_FOXING = [
-  { href: "/home", label: "Home" },
+  { href: "/today", label: "Today" },
   { href: "/library", label: "Library" },
   { href: "/diary", label: "Diary" },
   { href: "/feed", label: "Feed" },
@@ -112,7 +112,7 @@ function SiteNav() {
     <>
       <SiteHeader
         logo={{
-          href: user ? "/home" : "/",
+          href: user ? "/today" : "/",
           label: "Foxing",
           mark: (
             <span className="fx-logo-mark" aria-hidden="true">

@@ -160,8 +160,14 @@ export const notificationTypeValues = tuple([
   "announcement",
   "reaction",
   "badge_earned",
-  "goal_met",
-  "streak_at_risk",
+  "chapter_open",
+  "leader_note",
+  "read_starting",
+  "seat_confirmed",
+  "seat_approved",
+  "payment_problem",
+  "read_changed",
+  "read_cancelled",
 ] as const);
 export const notificationType = z.enum(notificationTypeValues);
 export type NotificationType = z.infer<typeof notificationType>;
