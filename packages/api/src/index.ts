@@ -19,6 +19,7 @@ import { clubRoutes } from "./routes/clubs";
 import { companionRoutes } from "./routes/companion";
 import { companionOpsRoutes } from "./routes/companion-ops";
 import { diaryRoutes } from "./routes/diary";
+import { dictionaryRoutes } from "./routes/dictionary";
 import { libraryRoutes } from "./routes/library";
 import { profileRoutes } from "./routes/profiles";
 import { pushRoutes } from "./routes/push";
@@ -72,6 +73,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", accountRoutes);
   app.route("/", companionRoutes);
   app.route("/", companionOpsRoutes);
+  app.route("/", dictionaryRoutes);
   app.route("/", billingRoutes);
   app.route("/", stripeWebhookRoutes);
   app.route("/", clubRoutes);

@@ -6,6 +6,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { StoredSense } from "../domain/dictionary";
 import { cascadeFk, createdAt, idPk, json } from "./_helpers";
 import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
@@ -60,15 +61,13 @@ export const chapterDigests = sqliteTable("chapter_digests", {
   createdAt: createdAt(),
 });
 
-type DictionarySense = { partOfSpeech: string; definition: string; example: string | null };
-
-// The free lookup, loaded from Wiktionary data.
+// The free lookup, loaded from Wiktionary data by scripts/dictionary (never by a migration or the app).
 export const dictionaryWords = sqliteTable(
   "dictionary_words",
   {
     language: text("language").notNull(),
     word: text("word").notNull(),
-    senses: json<DictionarySense[]>("senses").notNull(),
+    senses: json<StoredSense[]>("senses").notNull(),
   },
   (t) => [primaryKey({ columns: [t.language, t.word] })],
 );
