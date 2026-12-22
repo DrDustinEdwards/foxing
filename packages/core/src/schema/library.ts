@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
-import { books } from "./catalog";
+import { bookChapters, books } from "./catalog";
 
 type Locator = Record<string, unknown>;
 
@@ -50,6 +50,7 @@ export const profiles = sqliteTable("profiles", {
   isSuspended: bool("is_suspended").notNull().default(false),
   timezone: text("timezone"),
   onboardedAt: ts("onboarded_at"),
+  adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -93,6 +94,27 @@ export const readThroughs = sqliteTable(
     progressPct: real("progress_pct").notNull().default(0),
   },
   (t) => [index("read_throughs_ub_idx").on(t.userId, t.bookId)],
+);
+
+// What a reader did with each chapter on one trip through the book. Jumping past a chapter finishes nothing, and revealed_at ("Show me
+// anyway") never counts as finished.
+export const readerChapters = sqliteTable(
+  "reader_chapters",
+  {
+    readThroughId: cascadeFk("read_through_id", () => readThroughs.id),
+    chapterId: cascadeFk("chapter_id", () => bookChapters.id),
+    userId: cascadeFk("user_id", () => user.id),
+    bookId: cascadeFk("book_id", () => books.id),
+    reachedAt: ts("reached_at"),
+    finishedAt: ts("finished_at"),
+    revealedAt: ts("revealed_at"),
+    source: text("source").notNull(), // position | done
+  },
+  (t) => [
+    primaryKey({ columns: [t.readThroughId, t.chapterId] }),
+    index("reader_chapters_user_book_idx").on(t.userId, t.bookId),
+    index("reader_chapters_chapter_idx").on(t.chapterId),
+  ],
 );
 
 export const diaryEntries = sqliteTable(

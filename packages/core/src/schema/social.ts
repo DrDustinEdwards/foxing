@@ -8,6 +8,7 @@ import {
   primaryKey,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { clubs } from "./clubs";
 import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 import { books } from "./catalog";
@@ -64,6 +65,8 @@ export const reports = sqliteTable(
     status: text("status").notNull().default("open"),
     createdAt: createdAt(),
     handledAt: ts("handled_at"),
+    clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
+    reportedText: text("reported_text"),
   },
   (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
 );

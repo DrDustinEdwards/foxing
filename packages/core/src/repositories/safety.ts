@@ -1,6 +1,7 @@
 // Blocks and reports. Every read of other people's writing takes notBlocked, so what a blocked person writes is never fetched.
 import { and, desc, eq, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import type { ReportTarget } from "../enums";
 import {
@@ -90,8 +91,15 @@ export async function reportedAuthor(
   return row?.author ?? null;
 }
 
+// One open report per person and target, decided inside the insert so two requests at once cannot both add one.
 export async function createReport(db: Db, values: typeof reports.$inferInsert): Promise<void> {
-  await db.insert(reports).values(values);
+  const v = { id: nanoid(), createdAt: new Date(), ...values };
+  await db.run(sql`INSERT INTO reports
+      (id, reporter_id, target_type, target_id, reported_user_id, reason, note, status, created_at, club_id, reported_text)
+    SELECT ${v.id}, ${v.reporterId}, ${v.targetType}, ${v.targetId}, ${v.reportedUserId ?? null}, ${v.reason},
+      ${v.note ?? null}, 'open', ${v.createdAt.getTime()}, ${v.clubId ?? null}, ${v.reportedText ?? null}
+    WHERE NOT EXISTS (SELECT 1 FROM reports WHERE reporter_id = ${v.reporterId}
+      AND target_type = ${v.targetType} AND target_id = ${v.targetId} AND status = 'open')`);
 }
 
 /** Open reports, oldest first, each with what was written. */

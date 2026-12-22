@@ -1,10 +1,96 @@
 // Stripe is the source of truth; profiles carries the projected tier/status (written only by the webhook). billing_events is the
 // idempotency ledger: one row per event id, so a duplicate delivery is a no-op.
-import { sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { createdAt } from "./_helpers";
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
+import { user } from "./auth";
+import { clubs } from "./clubs";
 
 export const billingEvents = sqliteTable("billing_events", {
   id: text("id").primaryKey(), // Stripe event id (evt_...)
   type: text("type").notNull(),
   createdAt: createdAt(),
+});
+
+// One row per thing bought: a seat, a class's seats, or Plus. A financial record, so it outlives the buyer's account and the read.
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: idPk(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: a school that is not a user
+    kind: text("kind").notNull(), // seat | plus
+    clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
+    priceKind: text("price_kind").notNull(), // once | monthly | group
+    seatCount: integer("seat_count").notNull().default(1),
+    amountCents: integer("amount_cents").notNull(),
+    feeCents: integer("fee_cents").notNull().default(0), // Foxing's share
+    cardFeeCents: integer("card_fee_cents").notNull().default(0), // the payment provider's
+    currency: text("currency").notNull(),
+    refundedCents: integer("refunded_cents").notNull().default(0),
+    status: text("status").notNull().default("pending"), // pending | paid | past_due | cancelled | refunded | disputed | expired // codespell:ignore
+    transfer: text("transfer").notNull().default("leader"), // leader | none: a house read, or the leader is the payer
+    periodEnd: ts("period_end"),
+    endsAtPeriodEnd: bool("ends_at_period_end").notNull().default(false),
+    provider: text("provider").notNull().default("stripe"), // stripe | apple | google
+    providerRef: text("provider_ref"),
+    stripeCheckoutId: text("stripe_checkout_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    stripeTransferId: text("stripe_transfer_id"),
+    payerName: text("payer_name"),
+    payerEmail: text("payer_email"),
+    invoiceRef: text("invoice_ref"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("orders_user_idx").on(t.userId, t.createdAt),
+    index("orders_club_idx").on(t.clubId),
+    uniqueIndex("orders_provider_ref_uq").on(t.provider, t.providerRef),
+    uniqueIndex("orders_checkout_uq").on(t.stripeCheckoutId),
+    uniqueIndex("orders_subscription_uq").on(t.stripeSubscriptionId),
+    uniqueIndex("orders_payment_intent_uq").on(t.stripePaymentIntentId),
+    // The checkout claim: one open order per person and thing bought. Two indexes, so two orders whose reads are gone never collide.
+    uniqueIndex("orders_pending_seat_uq")
+      .on(t.userId, t.clubId)
+      .where(sql`status = 'pending' AND kind = 'seat'`),
+    uniqueIndex("orders_pending_plus_uq")
+      .on(t.userId)
+      .where(sql`status = 'pending' AND kind = 'plus'`),
+  ],
+);
+
+// Each renewal of a monthly order.
+export const orderPayments = sqliteTable(
+  "order_payments",
+  {
+    id: idPk(),
+    orderId: cascadeFk("order_id", () => orders.id),
+    stripeInvoiceId: text("stripe_invoice_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    amountCents: integer("amount_cents").notNull(),
+    feeCents: integer("fee_cents").notNull().default(0),
+    cardFeeCents: integer("card_fee_cents").notNull().default(0),
+    refundedCents: integer("refunded_cents").notNull().default(0),
+    paidAt: ts("paid_at").notNull(),
+  },
+  (t) => [
+    index("order_payments_order_idx").on(t.orderId),
+    uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
+    uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
+  ],
+);
+
+// A leader's Stripe Connect account, projected from Stripe.
+export const leaderAccounts = sqliteTable("leader_accounts", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  stripeAccountId: text("stripe_account_id").notNull().unique(),
+  status: text("status").notNull().default("incomplete"), // incomplete | enabled | restricted
+  payoutsEnabled: bool("payouts_enabled").notNull().default(false),
+  country: text("country"),
+  currency: text("currency"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
