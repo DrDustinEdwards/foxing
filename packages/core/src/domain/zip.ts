@@ -94,7 +94,11 @@ async function* inflate(packed: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8
     },
     cancel: () => void chunks.return?.(),
   });
-  const reader = source.pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const reader = source
+    .pipeThrough(
+      new DecompressionStream("deflate-raw") as ReadableWritablePair<Uint8Array, Uint8Array>,
+    )
+    .getReader();
   try {
     for (;;) {
       const { done, value } = await reader.read();
