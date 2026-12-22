@@ -177,5 +177,4 @@ ALTER TABLE `notifications` ADD `dedupe_key` text;--> statement-breakpoint
 CREATE INDEX `notifications_deliver_idx` ON `notifications` (`deliver_at`);--> statement-breakpoint
 CREATE UNIQUE INDEX `notifications_dedupe_uq` ON `notifications` (`user_id`,`dedupe_key`);--> statement-breakpoint
 ALTER TABLE `reports` ADD `club_id` text REFERENCES `clubs`(`id`) ON DELETE set null;--> statement-breakpoint
-ALTER TABLE `reports` ADD `reported_text` text;--> statement-breakpoint
-CREATE UNIQUE INDEX `reports_one_open_idx` ON `reports` (`reporter_id`,`target_type`,`target_id`) WHERE `status` = 'open';
+ALTER TABLE `reports` ADD `reported_text` text;

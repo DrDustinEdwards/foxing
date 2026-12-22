@@ -90,8 +90,21 @@ export async function reportedAuthor(
   return row?.author ?? null;
 }
 
+// One open report per person and target: reporting the same thing twice changes nothing.
 export async function createReport(db: Db, values: typeof reports.$inferInsert): Promise<void> {
-  await db.insert(reports).values(values);
+  const [open] = await db
+    .select({ id: reports.id })
+    .from(reports)
+    .where(
+      and(
+        eq(reports.reporterId, values.reporterId),
+        eq(reports.targetType, values.targetType),
+        eq(reports.targetId, values.targetId),
+        eq(reports.status, "open"),
+      ),
+    )
+    .limit(1);
+  if (!open) await db.insert(reports).values(values);
 }
 
 /** Open reports, oldest first, each with what was written. */

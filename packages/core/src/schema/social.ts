@@ -8,7 +8,6 @@ import {
   primaryKey,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { sql } from "drizzle-orm";
 import { clubs } from "./clubs";
 import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
@@ -69,13 +68,7 @@ export const reports = sqliteTable(
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
     reportedText: text("reported_text"),
   },
-  (t) => [
-    index("reports_status_idx").on(t.status, t.createdAt),
-    // One open report per person and target.
-    uniqueIndex("reports_one_open_idx")
-      .on(t.reporterId, t.targetType, t.targetId)
-      .where(sql`${t.status} = 'open'`),
-  ],
+  (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
 );
 
 export const readingLists = sqliteTable(
