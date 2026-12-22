@@ -110,3 +110,28 @@ export interface MyBookState {
   startedAt: number | null;
   finishedAt: number | null;
 }
+
+/** One book from a reader's Goodreads or StoryGraph file. */
+export interface ImportShelfRow {
+  title: string;
+  author: string;
+  isbn13?: string;
+  status: ShelfStatus;
+  /** The day it was finished, when the file says. */
+  finishedAt?: number;
+  /** 1 to 10 halves of a star. */
+  ratingHalf?: number;
+  review?: string;
+}
+
+/** POST /library/import: what became of the rows sent. */
+export interface ImportShelfResult {
+  /** Shelved as a book Foxing has. */
+  matched: number;
+  /** Shelved as a book Foxing does not carry: kept by title and author, with nothing to read. */
+  kept: number;
+  /** Already on the reader's shelf, and left as it was. */
+  already: number;
+  /** Not taken: the title or author is not allowed. */
+  skipped: number;
+}

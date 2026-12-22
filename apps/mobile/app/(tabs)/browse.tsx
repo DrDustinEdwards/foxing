@@ -1,4 +1,3 @@
-import { BackHeader } from "@/components/ui/back-header";
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { keys, useDiscover, useRecommendations } from "@foxing/client";
@@ -35,7 +34,18 @@ export default function Discover() {
 
   return (
     <Screen>
-      <BackHeader title="Browse" />
+      <Text
+        accessibilityRole="header"
+        style={{
+          fontFamily: Fonts.displayBold,
+          fontSize: 22,
+          color: colors.textPrimary,
+          paddingHorizontal: 16,
+          paddingTop: 8,
+        }}
+      >
+        Discover
+      </Text>
       <PullScroll refresh={[keys.discover, keys.recommendations]}>
         <View className="px-4 pt-2 pb-3">
           <Pressable

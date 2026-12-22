@@ -41,6 +41,10 @@ export type Bindings = {
   CO_OWNER_EMAILS?: string;
   // The Authorization header RevenueCat sends with a phone store's purchase events. Unset: those events are refused.
   REVENUECAT_WEBHOOK_SECRET?: string;
+  // The shop (core shop/): Printful's private token and Stripe's secrets. Without all three the shop is closed.
+  PRINTFUL_TOKEN?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
   // Affiliate ids appended to buy links (core config/affiliate.ts); vars, both optional.
   AMAZON_ASSOC_TAG?: string;
   BOOKSHOP_AFFILIATE_ID?: string;

@@ -1,8 +1,8 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
-// the read over and sees the emails readers chose to share.
+// the read over and sees the emails readers chose to share. A book club's members are the same list, with the club's id.
 import { personName } from "@foxing/client/read-words";
-import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
-import type { ReadPerson } from "@foxing/types";
+import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { LeadEmails } from "@/components/lead/lead-emails";
@@ -22,14 +22,19 @@ import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 
 const nameOf = (p: ReadPerson) => personName(p.profile);
 
+/** A club's seats are never sold, limited or invited one by one. */
+const CLUB_LISTS: SeatStatus[] = ["active", "requested", "banned"];
+
 /** Removing asks why, which an alert cannot: the reason is kept with the read. */
 function RemoveSheet({
   person,
+  club,
   pending,
   onClose,
   onRemove,
 }: {
   person: ReadPerson | null;
+  club: boolean;
   pending: boolean;
   onClose: () => void;
   onRemove: (reason: string) => void;
@@ -52,13 +57,14 @@ function RemoveSheet({
       contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
     >
       <Line>
-        They lose the book, the notes and the talk at once, and cannot join again unless you lift
-        the ban.
+        {club
+          ? "They leave the club and the books it is reading at once, and cannot join again unless you lift the ban."
+          : "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban."}
       </Line>
-      <Line>A paying reader is refunded for the chapters that had not opened.</Line>
+      {club ? null : <Line>A paying reader is refunded for the chapters that had not opened.</Line>}
       <TextField
         label="Why"
-        help="Kept with the read. The reader is not shown it."
+        help={`Kept with the ${club ? "club" : "read"}. The reader is not shown it.`}
         maxLength={500}
         value={reason}
         onChangeText={setReason}
@@ -80,20 +86,26 @@ function RemoveSheet({
 
 export function LeadPeople({
   page,
+  club = false,
   isLeader,
   viewerId,
 }: {
-  page: LeaderPage;
+  /** A read's page, or as much of a book club's: its id and how many are waiting. */
+  page: { read: { id: string }; leading: { waiting: number }; chapters: readonly unknown[] };
+  /** The people are a book club's members. */
+  club?: boolean;
   isLeader: boolean;
   viewerId: string | null;
 }) {
   const readId = page.read.id;
   const total = page.chapters.length;
+  const what = club ? "club" : "read";
   const now = useNow();
   const [removing, setRemoving] = useState<ReadPerson | null>(null);
   const { status, setStatus, list, people, pending, error, ban, handOver, actions } = useLeadPeople(
     {
       page,
+      club,
       isLeader,
       viewerId,
       now,
@@ -101,7 +113,7 @@ export function LeadPeople({
         if (act === "remove") return setRemoving(p);
         const name = nameOf(p);
         confirmAct({
-          title: `Hand the read over to ${name}?`,
+          title: `Hand the ${what} over to ${name}?`,
           body: [
             `${name} becomes its leader and you become a co-leader.`,
             "Only they can hand it back.",
@@ -117,6 +129,7 @@ export function LeadPeople({
 
   function facts(p: ReadPerson): string {
     if (!p.leading) return "";
+    if (club && status === "active") return "";
     if (status === "active" || status === "past_due") {
       const last = p.leading.lastFinishedAt
         ? `, the last ${whenText(p.leading.lastFinishedAt)}`
@@ -131,7 +144,7 @@ export function LeadPeople({
   return (
     <View style={{ gap: 14 }}>
       <View accessibilityLabel="Show" className="flex-row flex-wrap" style={{ gap: 8 }}>
-        {SEAT_LISTS.map((l) => (
+        {SEAT_LISTS.filter((l) => !club || CLUB_LISTS.includes(l.value)).map((l) => (
           <Pill
             key={l.value}
             label={l.label}
@@ -188,10 +201,11 @@ export function LeadPeople({
       <ShowMore list={list} />
       <Problem error={error} />
 
-      {isLeader ? <LeadEmails readId={readId} /> : null}
+      {isLeader && !club ? <LeadEmails readId={readId} /> : null}
 
       <RemoveSheet
         person={removing}
+        club={club}
         pending={ban.pending}
         onClose={() => setRemoving(null)}
         onRemove={(reason) => {

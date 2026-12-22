@@ -90,6 +90,7 @@ describe("newReadFrom", () => {
       pace: { chaptersPerOpening: 1, weekdays: [1, 2, 3, 4, 5, 6, 7] },
       visibility: "public",
       memberApproval: false,
+      adultsOnly: false,
       timezone: "America/Chicago",
     });
   });

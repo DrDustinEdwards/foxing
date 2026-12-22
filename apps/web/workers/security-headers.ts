@@ -10,13 +10,14 @@ import { TRUSTED_TYPES_NAMES } from "@dustinedwards/site-runtime/trusted-types";
 /**
  * What Foxing loads beyond its own origin:
  * - img: covers.foxing.app (the R2 custom domain every cover_url names); an avatar on another host would be blocked.
+ *   files.cdn.printful.com: the shop's product pictures.
  * - script, frame: Cloudflare Turnstile on the email sign-in link.
  * - connect: nothing beyond 'self' (/api/v1, /api/auth, the club-room WebSocket).
  * The Web Analytics beacon is asked for by name below (cloudflareWebAnalytics).
  */
 const SITE_SOURCES: CspSources = {
   script: [TURNSTILE_ORIGIN],
-  img: [COVER_ORIGIN],
+  img: [COVER_ORIGIN, "https://files.cdn.printful.com"],
   frame: [TURNSTILE_ORIGIN],
 };
 
