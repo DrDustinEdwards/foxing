@@ -41,6 +41,9 @@ export const keys = {
   readerPage: (idOrSlug: string) => ["books", "reader", idOrSlug] as const,
   author: (slug: string) => ["authors", slug] as const,
   recommendations: ["recommendations"] as const,
+  botm: ["botm"] as const,
+  picks: ["picks"] as const,
+  pickClub: (slug: string) => ["picks", slug] as const,
 };
 
 export interface CatalogQuery {

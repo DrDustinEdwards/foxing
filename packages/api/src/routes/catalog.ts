@@ -1,6 +1,6 @@
 // Catalog endpoints: public, viewer-independent reads (books, authors, search), so
 // each answer is cacheable at the edge. Recommendations are the one per-reader read.
-import { getRecommendations, views } from "@foxing/core";
+import { catalogRepo, getRecommendations, views } from "@foxing/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { errors } from "../error";
@@ -63,6 +63,21 @@ catalogRoutes.get("/authors/:slug", async (c) => {
   const author = await views.author(c.get("db"), c.req.param("slug"));
   if (!author) throw errors.notFound("Author not found.");
   return c.json(author, 200, EDGE_CACHE);
+});
+
+// Foxing's Book of the Month (newest first) and the external book clubs' picks.
+catalogRoutes.get("/botm", async (c) => {
+  return c.json(await catalogRepo.listBotm(c.get("db")), 200, EDGE_CACHE);
+});
+
+catalogRoutes.get("/picks", async (c) => {
+  return c.json(await catalogRepo.listExternalClubs(c.get("db")), 200, EDGE_CACHE);
+});
+
+catalogRoutes.get("/picks/:slug", async (c) => {
+  const club = await catalogRepo.getClubBySlug(c.get("db"), c.req.param("slug"));
+  if (!club) throw errors.notFound("Book club not found.");
+  return c.json(club, 200, EDGE_CACHE);
 });
 
 // ?refresh=1 asks the AI tier for a fresh pick (Plus only, rate-limited like a write).
