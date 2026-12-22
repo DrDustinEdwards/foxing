@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@foxing/core/schema";
 import { api, DAY, db, post, seedChapters, seedClub, wipe } from "./reads-seed";
+import { seedUser } from "./test-api";
 
 type Made = { meeting: W.ReadMeeting };
 let clubId = "";
@@ -186,6 +187,24 @@ describe("the meeting page", () => {
       .from(schema.clubMeetingRsvps)
       .where(eq(schema.clubMeetingRsvps.meetingId, id));
     expect(row).toMatchObject({ userId: "ann", attended: true });
+  });
+
+  it("hands a seat the meeting as a calendar file that follows each change, and nobody else", async () => {
+    await seedUser("out");
+    const id = (await meet({ locationName: "The Owl Cafe" })).body.meeting.id;
+    const file = () => api(`/meetings/${id}.ics`, { user: "ann" });
+    const first = await file();
+    expect(first.status).toBe(200);
+    expect(first.text).toContain(`UID:meeting-${id}@foxing.app`);
+    expect(first.text).toContain("SUMMARY:Chapter night (Thursday readers)");
+    expect(first.text).toContain("SEQUENCE:0");
+    await change(id, "lead", { locationName: "Upstairs" });
+    await post(`/meetings/${id}/cancel`, "lead");
+    const off = (await file()).text;
+    expect(off).toContain("SEQUENCE:2");
+    expect(off).toContain("STATUS:CANCELLED");
+    expect((await api(`/meetings/${id}.ics`, { user: "out" })).status).toBe(404);
+    expect((await api("/meetings/nope.ics", { user: "ann" })).status).toBe(404);
   });
 
   it("gives each meeting one thread, made on first use", async () => {

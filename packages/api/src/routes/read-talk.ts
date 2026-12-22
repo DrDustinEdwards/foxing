@@ -15,6 +15,7 @@ import {
   createPollInput,
   createPostInput,
   createThreadInput,
+  meetingCalendar,
   pinInput,
   readGate,
   readTalk,
@@ -237,6 +238,26 @@ readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
   const { scope } = cancelMeetingInput.parse(await c.req.json().catch(() => ({})));
   const called = await clubMeetingsDomain.cancelMeeting(db, actor, c.req.param("id"), scope);
   return c.json(await meetingItem(db, called, actor.userId));
+});
+
+// "Add to calendar": the meeting as a calendar file, to anyone the gate lets read the group's talk.
+readTalkRoutes.get("/meetings/:file{[^/]+\\.ics}", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const id = c.req.param("file").slice(0, -".ics".length);
+  const file = await meetingCalendar.meetingCalendarFile(
+    db,
+    id,
+    new URL(c.req.url).origin,
+    Date.now(),
+  );
+  const gate = file && (await readGate(db, session.id, file.readId));
+  if (!file || !gate?.talk) throw errors.notFound("Meeting not found.");
+  return c.body(file.body, 200, {
+    "Content-Type": "text/calendar; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${file.filename}"`,
+    "Cache-Control": "private, no-store",
+  });
 });
 
 readTalkRoutes.post("/meetings/:id/rsvp", rateLimit("write"), async (c) => {
