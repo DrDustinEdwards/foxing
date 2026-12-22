@@ -1,8 +1,9 @@
-// A club is a read now: the old club addresses land on the read's.
+// A club that became a read: its old addresses land on the read's. The bare list is a temporary redirect, because
+// /clubs is about to list book clubs again and a browser keeps a permanent one.
 import { redirect } from "react-router";
 import type { Route } from "./+types/club-redirect";
 
 export function loader({ params }: Route.LoaderArgs) {
-  const read = params.slug ? `/${params.slug}` : "";
-  return redirect(`/reads${read}${params.threadId ? `/t/${params.threadId}` : ""}`, 301);
+  if (!params.slug) return redirect("/reads", 302);
+  return redirect(`/reads/${params.slug}${params.threadId ? `/t/${params.threadId}` : ""}`, 301);
 }

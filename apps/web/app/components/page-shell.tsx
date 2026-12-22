@@ -28,7 +28,7 @@ const WITH_OTHERS = [
   { id: "friends", href: "/feed", label: "Friends" },
   { id: "reads", href: "/reads", label: "Reads" },
 ];
-// The small-screen tab bar, the phone app's five.
+// The small-screen tab bar.
 const TABS = [
   TODAY,
   { href: "/books", label: "Books" },
@@ -243,7 +243,9 @@ export function PageShell({ children }: { children: React.ReactNode }) {
           tabs={TABS.map((t) => ({
             href: t.href,
             label: t.label,
-            current: isCurrent(pathname, t.href),
+            current: (t.href === "/books" ? BOOKS_PATHS : [t.href]).some((p) =>
+              isCurrent(pathname, p),
+            ),
           }))}
         />
       ) : null}

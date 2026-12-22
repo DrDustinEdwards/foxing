@@ -1,4 +1,4 @@
-// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and the four it lacks pass their own path.
+// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and the three it lacks pass their own path.
 import type { HeaderAccount } from "capsomer/react/site-header";
 import {
   Icon,
@@ -11,6 +11,7 @@ import {
 } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import { Avatar, avatarInitials } from "../ui";
 
 const OWN = {
@@ -19,17 +20,8 @@ const OWN = {
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
-const READING_LINKS = [
-  { to: "/stats", label: "Stats", icon: iconStats },
-  { to: "/goals", label: "Goals", icon: iconGoals },
-  { to: "/year", label: "Year in reading", icon: iconAward },
-];
-const COLLECTION_LINKS = [
-  { to: "/lists", label: "Lists" },
-  { to: "/diary", label: "Diary" },
-  { to: "/highlights", label: "Highlights" },
-  { to: "/commonplace", label: "Commonplace" },
-];
+const READING_ICONS = [iconStats, iconGoals, iconAward];
+const ME_LINK = { to: "/me", label: "Me" };
 
 function MenuLink({
   to,
@@ -146,9 +138,10 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ...READING_LINKS.map((l) => ({ label: l.label, href: l.to })),
-          { label: "Vocabulary", href: "/vocabulary" },
-          ...COLLECTION_LINKS.map((l) => ({ label: l.label, href: l.to })),
+          ...[ME_LINK, ...READING_LINKS, VOCABULARY_LINK, ...COLLECTION_LINKS].map((l) => ({
+            label: l.label,
+            href: l.to,
+          })),
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Profile", href: `/u/${user.username}` },
           { label: "Settings", href: "/settings" },
@@ -220,10 +213,11 @@ function AccountPanel({
       </dl>
 
       <div className="fx-acct-group">
-        {READING_LINKS.map((l) => (
-          <MenuLink key={l.to} to={l.to} label={l.label} icon={l.icon} />
+        <MenuLink {...ME_LINK} icon={OWN.profile} />
+        {READING_LINKS.map((l, i) => (
+          <MenuLink key={l.to} {...l} icon={READING_ICONS[i]} />
         ))}
-        <MenuLink to="/vocabulary" label="Vocabulary" sublabel={vocab} icon={iconBook} />
+        <MenuLink {...VOCABULARY_LINK} sublabel={vocab} icon={iconBook} />
       </div>
 
       <div className="fx-acct-group">

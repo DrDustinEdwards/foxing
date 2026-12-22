@@ -81,7 +81,7 @@ export default function Guide() {
 
         <Section id="follow" heading="Following other readers">
           <Prose>
-            Follow any reader from a public profile, and their activity appears in your home feed. A
+            Follow any reader from a public profile, and their activity appears under Friends. A
             public profile shows favorite books, recent reviews, and reading stats. You control what
             others see from Settings.
           </Prose>

@@ -38,7 +38,7 @@ export default function Feed({ loaderData }: Route.ComponentProps) {
 
         <div className="cap-stack" data-gap="6">
           {rows.length === 0 ? (
-            <EmptyState title="Your feed is quiet" />
+            <EmptyState title="Nothing from friends yet" />
           ) : (
             <ul className="cap-stack" data-gap="4">
               {rows.map((row) =>

@@ -36,7 +36,7 @@ export function meta({ location }: Route.MetaArgs) {
     ...buildMeta({
       title: "Foxing: find, read and keep track of books",
       description:
-        "Foxing is a reading home: find your next book, read the classics free in your browser, keep the record of what you read, and read with friends or a club.",
+        "Foxing is a home for readers: find your next book, read the classics free in your browser, track what you finish, and follow friends.",
       pathname: location.pathname,
     }),
     jsonLd(websiteLd()),
@@ -55,7 +55,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <Hero
             align="center"
             title="Find your next read."
-            lead={`${formatCount(total)} classics, free to read. Keep track of what you finish, and read with friends or a club.`}
+            lead={`${formatCount(total)} classics, free to read. Keep track of what you finish, and read with friends.`}
             actions={
               <>
                 <div className="fx-hero-search">
@@ -70,7 +70,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
         </Container>
 
-        <ValueProps total={total} />
+        <ValueProps />
 
         {/* Today's Pick: a published Book of the Month, or a staff pick. */}
         {pick ? (
@@ -227,11 +227,11 @@ function PeopleIcon() {
   );
 }
 
-function ValueProps({ total }: { total: number }) {
+function ValueProps() {
   return (
     <Container>
       <div className="fx-values">
-        <ValueColumn icon={<BookOpenIcon />} heading={`${formatCount(total)} classic books, free.`}>
+        <ValueColumn icon={<BookOpenIcon />} heading="Read in your browser.">
           Public domain literature, properly formatted for reading on the web. No subscription, no
           paywall, no account required to open a book.
         </ValueColumn>
@@ -240,8 +240,7 @@ function ValueProps({ total }: { total: number }) {
           the passages that stay with you.
         </ValueColumn>
         <ValueColumn icon={<PeopleIcon />} heading="Read together.">
-          Follow friends, join a book club, or start a group around one book and invite people with
-          a link.
+          Follow friends, or start a group around one book and invite people with a link.
         </ValueColumn>
       </div>
     </Container>

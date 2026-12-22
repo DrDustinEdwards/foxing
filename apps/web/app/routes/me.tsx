@@ -5,6 +5,7 @@ import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import type { Route } from "./+types/me";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -36,24 +37,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 // The whole reading record, one click from here.
 const RECORD = [
-  {
-    title: "Reading record",
-    links: [
-      { to: "/diary", label: "Diary" },
-      { to: "/stats", label: "Stats" },
-      { to: "/goals", label: "Goals" },
-      { to: "/year", label: "Year in reading" },
-    ],
-  },
-  {
-    title: "Collections",
-    links: [
-      { to: "/lists", label: "Lists" },
-      { to: "/highlights", label: "Highlights" },
-      { to: "/commonplace", label: "Commonplace" },
-      { to: "/vocabulary", label: "Vocabulary" },
-    ],
-  },
+  { title: "Reading record", links: READING_LINKS },
+  { title: "Collections", links: [...COLLECTION_LINKS, VOCABULARY_LINK] },
 ];
 
 function LinkRow({ label, links }: { label: string; links: { to: string; label: string }[] }) {

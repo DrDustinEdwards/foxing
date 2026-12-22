@@ -26,7 +26,9 @@ test.describe("today (signed in)", () => {
     await expect(menu.getByRole("link", { name: "Clubs", exact: true })).toBeVisible();
     await menu.getByRole("link", { name: "Friends", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Friends" })).toBeVisible();
-    await page.goto("/me", { waitUntil: "networkidle" });
+    await menu.getByRole("button", { name: /your account/i }).click();
+    await menu.getByRole("link", { name: "Me", exact: true }).click();
+    await expect(page).toHaveURL(/\/me$/);
     await page.getByRole("main").getByRole("link", { name: "Diary", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Your diary" })).toBeVisible();
   });
