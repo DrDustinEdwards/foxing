@@ -74,7 +74,7 @@ export function AboutField({ about }: { about?: string | null }) {
 }
 
 /** What a person meets on joining: the rules they agree to, the leader's questions, and a welcome once they have a seat. */
-export function JoiningFields({
+function JoiningFields({
   from,
 }: {
   from?: { rules: string | null; joinQuestions: string[]; welcome: string | null };

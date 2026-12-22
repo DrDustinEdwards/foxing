@@ -232,11 +232,18 @@ async function giveSeat(
 ): Promise<Seat | null> {
   if (!(await hasRoom(db, read, now, freed))) return null;
   const status = membership.approvedStatus(!!read.priceCents && !isClass(read));
-  const seat = await clubsRepo.seatWaiting(db, read.id, userId, status, {
-    joinedAt: status === "active" ? now : null,
-    payBy:
-      status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
-  });
+  const seat = await clubsRepo.setMemberStatus(
+    db,
+    read.id,
+    userId,
+    status,
+    {
+      joinedAt: status === "active" ? now : null,
+      payBy:
+        status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
+    },
+    ["requested", "waitlisted"],
+  );
   if (!seat) return null;
   if (status === "active") await memberJoined(db, read, userId, now);
   await emit(

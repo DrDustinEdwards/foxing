@@ -2,7 +2,7 @@ import { likeContains } from "@dustinedwards/site-runtime/d1";
 // Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
 // and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { customAlphabet, nanoid } from "nanoid";
 import { chunked, type Db } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
@@ -179,28 +179,23 @@ export async function getMembership(
   return row ?? null;
 }
 
-export async function countActiveMembers(db: Db, clubId: string): Promise<number> {
+async function countSeats(db: Db, clubId: string, ...which: SQL[]): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)` })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED)));
+    .where(and(eq(clubMembers.clubId, clubId), ...which));
   return row?.n ?? 0;
 }
 
+export const countActiveMembers = (db: Db, clubId: string) =>
+  countSeats(db, clubId, inArray(clubMembers.status, SEATED));
+
 /** Seats held for people who have been let in and still have time to pay. */
-export async function countHeldSeats(db: Db, clubId: string, now: Date): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(clubMembers)
-    .where(
-      and(
-        eq(clubMembers.clubId, clubId),
-        eq(clubMembers.status, "pending_payment"),
-        gt(clubMembers.payBy, now),
-      ),
-    );
-  return row?.n ?? 0;
-}
+export const countHeldSeats = (db: Db, clubId: string, now: Date) =>
+  countSeats(db, clubId, eq(clubMembers.status, "pending_payment"), gt(clubMembers.payBy, now));
+
+export const countWaitlisted = (db: Db, clubId: string) =>
+  countSeats(db, clubId, eq(clubMembers.status, "waitlisted"));
 
 export async function countActiveMembersFor(
   db: Db,
@@ -256,17 +251,25 @@ export async function upsertMembership(
   return row;
 }
 
+/** `from` makes the change only while the seat is still in one of those states: a ban, a decline or a leave in the meantime stands. */
 export async function setMemberStatus(
   db: Db,
   clubId: string,
   userId: string,
   status: ClubMemberStatus,
   extra: Partial<typeof clubMembers.$inferInsert> = {},
+  from?: ClubMemberStatus[],
 ): Promise<ClubMember | null> {
   const [row] = await db
     .update(clubMembers)
     .set({ status, ...extra })
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)))
+    .where(
+      and(
+        eq(clubMembers.clubId, clubId),
+        eq(clubMembers.userId, userId),
+        from && inArray(clubMembers.status, from),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -298,36 +301,6 @@ export async function setMemberMute(
     .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)))
     .returning();
   return row ?? null;
-}
-
-/** Lets a waiting person in, only if they are still waiting: a ban, a decline or a leave in the meantime stands. */
-export async function seatWaiting(
-  db: Db,
-  clubId: string,
-  userId: string,
-  status: ClubMemberStatus,
-  extra: Partial<typeof clubMembers.$inferInsert>,
-): Promise<ClubMember | null> {
-  const [row] = await db
-    .update(clubMembers)
-    .set({ status, ...extra })
-    .where(
-      and(
-        eq(clubMembers.clubId, clubId),
-        eq(clubMembers.userId, userId),
-        inArray(clubMembers.status, ["requested", "waitlisted"]),
-      ),
-    )
-    .returning();
-  return row ?? null;
-}
-
-export async function countWaitlisted(db: Db, clubId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.status, "waitlisted")));
-  return row?.n ?? 0;
 }
 
 /** Everyone on a waiting list of a running read, longest wait first. */
