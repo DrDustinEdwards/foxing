@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { compileEpub, PNG } from "./release-fixtures";
 import { describe, expect, it } from "vitest";
-import { UNPACK_LIMIT_MESSAGE } from "../src/domain/epub-explode";
+import { BookFileError } from "../src/domain/zip";
 import { placeChapterIds, splitEpub } from "../src/domain/release-import";
 
 const page = (body: string, head = "") =>
@@ -213,7 +213,7 @@ describe("splitEpub", () => {
     });
     await expect(splitEpub(drm, MAX)).rejects.toThrow(/DRM/);
     const big = await epub({ docs: { "1.xhtml": page(`<p>${"x".repeat(5000)}</p>`) } });
-    await expect(splitEpub(big, 1000)).rejects.toThrow(UNPACK_LIMIT_MESSAGE);
+    await expect(splitEpub(big, 1000)).rejects.toThrow(BookFileError);
     await expect(splitEpub(await epub({ docs: { "1.xhtml": page("") } }), MAX)).rejects.toThrow();
     await expect(
       splitEpub(new TextEncoder().encode("not a zip").buffer as ArrayBuffer, MAX),

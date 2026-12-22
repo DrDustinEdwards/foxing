@@ -3,7 +3,7 @@
 // or holds more than one chapter at a time.
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
-import { CHARS_PER_POSITION, type PositionList, type RwpmManifest } from "./epub-explode";
+import { CHARS_PER_POSITION, type ExplodeResult } from "./epub-explode";
 
 export interface EpubChapterSource {
   id: string;
@@ -172,11 +172,11 @@ export function releaseManifest(
   meta: ReleaseBookMeta,
   chapters: { id: string; title: string; chars: number }[],
   resources: Pick<EpubResourceSource, "path" | "type">[],
-): { manifest: RwpmManifest; positionList: PositionList } {
+): Pick<ExplodeResult, "manifest" | "positionList"> {
   const readingOrder = chapters.map((c) => ({ href: chapterFile(c.id), type: XHTML }));
   const counts = chapters.map((c) => Math.max(1, Math.ceil(c.chars / CHARS_PER_POSITION)));
   const total = counts.reduce((a, b) => a + b, 0);
-  const positions: PositionList["positions"] = [];
+  const positions: ExplodeResult["positionList"]["positions"] = [];
   counts.forEach((count, i) => {
     for (let k = 0; k < count; k++) {
       const position = positions.length + 1;

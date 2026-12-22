@@ -3,9 +3,8 @@
 // no scripts, and no picture that is not inside the file itself. cleanBookMarkup runs last, as for every book file.
 import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { parseDocument } from "htmlparser2";
-import JSZip from "jszip";
 import { cleanBookMarkup } from "./epub-clean";
-import { unpackedBytes } from "./epub-explode";
+import { BookFileError, openZip, UNREADABLE, type Zip } from "./zip";
 import { domainErrors } from "./errors";
 
 export const CHAPTER_MAX_BYTES = 2 * 1024 * 1024; // cleaned body, UTF-8
@@ -95,9 +94,20 @@ function clean(nodes: Node[], stats: { text: string[]; pictures: number }): stri
   return out;
 }
 
-function cleanBody(html: string): { body: string; words: number } {
+/** A file's pieces as one. */
+export async function heldBytes(chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>) {
+  const parts: Uint8Array[] = [];
+  for await (const chunk of chunks) parts.push(chunk);
+  return Buffer.concat(parts);
+}
+
+/** cleanBookMarkup over a text held whole. */
+export const cleanMarkup = async (markup: string): Promise<string> =>
+  (await heldBytes(cleanBookMarkup([new TextEncoder().encode(markup)]))).toString("utf-8");
+
+async function cleanBody(html: string): Promise<{ body: string; words: number }> {
   const stats = { text: [] as string[], pictures: 0 };
-  const body = cleanBookMarkup(clean(parseDocument(html).children, stats)).trim();
+  const body = (await cleanMarkup(clean(parseDocument(html).children, stats))).trim();
   const words = stats.text.join("").split(/\s+/).filter(Boolean).length;
   if (words === 0 && stats.pictures === 0) throw refuse("This chapter has no text.");
   if (new TextEncoder().encode(body).byteLength > CHAPTER_MAX_BYTES)
@@ -168,6 +178,15 @@ const PICTURE_TYPES: Record<string, string> = {
   gif: "image/gif",
 };
 
+/** A ZIP held whole in memory, refused past `maxBytes` once opened. */
+export function openZipBytes(bytes: ArrayBuffer, maxBytes: number): Promise<Zip> {
+  const held = new Uint8Array(bytes);
+  return openZip(
+    { size: held.length, read: async (offset, length) => held.subarray(offset, offset + length) },
+    { files: 5000, fileBytes: maxBytes, totalBytes: maxBytes },
+  );
+}
+
 async function docxHtml(bytes: ArrayBuffer): Promise<string> {
   const NOT_DOCX = "That file is not a Word document. Save it as .docx and send it again.";
   if (bytes.byteLength > DOCX_MAX_BYTES) throw refuse("That Word file is over 10 MB.");
@@ -176,17 +195,23 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
     throw refuse(
       "That file has a password, or is an older .doc file. Save it as .docx with no password and send it again.",
     );
-  let zip: JSZip;
+  let zip: Zip;
   try {
-    zip = await JSZip.loadAsync(bytes);
-  } catch {
-    throw refuse(NOT_DOCX);
+    zip = await openZipBytes(bytes, DOCX_UNPACKED_MAX_BYTES);
+  } catch (err) {
+    throw refuse(
+      err instanceof BookFileError && err.message !== UNREADABLE
+        ? "That Word file is too large once opened."
+        : NOT_DOCX,
+    );
   }
-  if (unpackedBytes(zip) > DOCX_UNPACKED_MAX_BYTES)
-    throw refuse("That Word file is too large once opened.");
+  const file = async (path: string) => {
+    const entry = zip.entries.get(path);
+    return entry ? heldBytes(zip.read(entry)) : undefined;
+  };
 
   const part = async (path: string): Promise<Xml | undefined> => {
-    const text = await zip.file(path)?.async("string");
+    const text = (await file(path))?.toString("utf-8");
     return text === undefined
       ? undefined
       : kids(parseDocument(text, { xmlMode: true }) as unknown as Xml)[0];
@@ -236,7 +261,7 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
     const type = PICTURE_TYPES[rel?.target.split(".").pop()?.toLowerCase() ?? ""];
     if (!rel || rel.external || !type) return "";
     const path = rel.target.startsWith("/") ? rel.target.slice(1) : `word/${rel.target}`;
-    const data = await zip.file(path)?.async("base64");
+    const data = (await file(path))?.toString("base64");
     return data ? `<img src="data:${type};base64,${data}" alt="${escapeAttribute(alt)}">` : "";
   }
 

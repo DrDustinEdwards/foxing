@@ -1,7 +1,6 @@
 import JSZip from "jszip";
 import { compileEpub, PNG } from "./release-fixtures";
 import { describe, expect, it } from "vitest";
-import { stripToText } from "../src/domain/epub-explode";
 import { releaseFileVersion, releaseManifest } from "../src/domain/release-epub";
 
 const doc = (title: string, body: string, head = "") =>
@@ -163,7 +162,7 @@ describe("releaseEpubFiles", () => {
 
 describe("releaseManifest", () => {
   it("lists only the chapters given, with a position for every 1,500 characters", () => {
-    const open = chapters.slice(0, 2).map((c) => ({ ...c, chars: stripToText(c.document).length }));
+    const open = chapters.slice(0, 2).map((c) => ({ ...c, chars: c.document.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length }));
     const { manifest, positionList } = releaseManifest(meta, open, resources);
     expect(manifest.readingOrder).toEqual([
       { href: "ch-t_1.xhtml", type: "application/xhtml+xml" },

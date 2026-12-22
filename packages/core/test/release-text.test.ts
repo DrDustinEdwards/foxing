@@ -2,13 +2,13 @@
 import { parseDocument } from "htmlparser2";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { cleanBookMarkup } from "../src/domain/epub-clean";
 import {
   CHAPTER_MAX_BYTES,
   DOCX_MAX_BYTES,
   chapterBody,
   chapterBodyOf,
   chapterDocument,
+  cleanMarkup,
 } from "../src/domain/release-text";
 
 const PNG =
@@ -59,7 +59,7 @@ describe("HTML intake", () => {
     expect(body).toBe(
       `<h2 id="one">One &amp; two</h2><p>A <em>fine</em>\u00a0day<br/>and <a href="https://example.com/?a=1&amp;b=2">a link</a>.</p><hr/><img src="${PICTURE}" alt="The &quot;sea&quot;" width="10"/>`,
     );
-    expect(cleanBookMarkup(body)).toBe(body);
+    expect(await cleanMarkup(body)).toBe(body);
     expect(words).toBe(9);
   });
 
@@ -126,7 +126,7 @@ describe("Markdown intake", () => {
     expect(body).toContain(`<a href="#user-content-fn-1" id="user-content-fnref-1">1</a>`);
     expect(body).toContain(`<li id="user-content-fn-1">`);
     expect(body).not.toMatch(/class=|heading-anchor|aria-|data-/);
-    expect(cleanBookMarkup(body)).toBe(body);
+    expect(await cleanMarkup(body)).toBe(body);
     expect(words).toBe(18);
   });
 
@@ -183,7 +183,7 @@ describe("Word intake", () => {
         "<p>Plain <strong>bold</strong> not <strong><em>both</em></strong><u>u</u>n<s>s</s><sup>2</sup><sub>3</sub><br/>next\ttab &lt;&amp;&gt;\u2011</p>" +
         "<blockquote><p>Quoted</p></blockquote><hr/><hr/><hr/>",
     );
-    expect(cleanBookMarkup(body)).toBe(body);
+    expect(await cleanMarkup(body)).toBe(body);
   });
 
   it("nests bulleted and numbered lists by what the numbering says", async () => {
@@ -334,7 +334,7 @@ describe("the stored file", () => {
     );
     const document = chapterDocument({ title: 'Storm & "Calm" <1>', language: "en-GB", body });
     expect(chapterBodyOf(document)).toBe(body);
-    expect(cleanBookMarkup(document)).toBe(document);
+    expect(await cleanMarkup(document)).toBe(document);
     expect(document.startsWith('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n')).toBe(
       true,
     );

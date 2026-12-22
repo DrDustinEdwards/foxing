@@ -7,10 +7,10 @@
 // placeChapterIds.
 import { decodeHTML } from "entities";
 import { Parser } from "htmlparser2";
-import { cleanBookMarkup } from "./epub-clean";
 import { extractChapters } from "./epub-chapters";
 import { explodeEpub } from "./epub-explode";
 import { archivePath, readPackage } from "./epub-package";
+import { cleanMarkup, heldBytes, openZipBytes } from "./release-text";
 import { refuseDrm } from "./uploads";
 
 export interface ImportedRelease {
@@ -73,15 +73,19 @@ export function placeChapterIds(document: string, ids: string[]): string {
 }
 
 /**
- * Splits a DRM-free EPUB at its contents points into one XHTML document per chapter. Throws Error(UNPACK_LIMIT_MESSAGE) past
- * maxUnpackedBytes, a DomainError for DRM, and plain Errors for an unreadable file; the caller words them for the writer.
+ * Splits a DRM-free EPUB at its contents points into one XHTML document per chapter. Throws a BookFileError, worded for the
+ * writer, past maxUnpackedBytes, for DRM and for a file that is not an EPUB; any other error is an unreadable file.
  */
 export async function splitEpub(
   bytes: ArrayBuffer,
   maxUnpackedBytes: number,
 ): Promise<ImportedRelease> {
-  const { manifest, files } = await explodeEpub(Buffer.from(bytes), maxUnpackedBytes);
-  refuseDrm(files);
+  const zip = await openZipBytes(bytes, maxUnpackedBytes);
+  await refuseDrm(zip);
+  const files = new Map<string, Awaited<ReturnType<typeof heldBytes>>>();
+  const { manifest } = await explodeEpub(zip, async (path, _size, chunks) => {
+    files.set(path, await heldBytes(chunks));
+  });
   const text = (path: string) =>
     (files.get(path)?.toString("utf-8") ?? "").replace(
       // eslint-disable-next-line no-control-regex
@@ -362,7 +366,7 @@ export async function splitEpub(
   if (!chapters.some((c) => c.hasContent)) throw new Error("no readable text");
   const place = new Map(chapters.map((c, i) => [c, i]));
   const language = manifest.metadata.language || "en";
-  const documents = chapters.map((c) => {
+  const documents = chapters.map(async (c) => {
     const body = c.out
       .join("")
       .replace(
@@ -382,7 +386,7 @@ export async function splitEpub(
         .join("") +
       c.styles.map((s) => `<style>${escText(s)}</style>`).join("");
     const namespaces = new Map([["xmlns:epub", "http://www.idpf.org/2007/ops"], ...c.namespaces]);
-    const document = cleanBookMarkup(
+    const document = await cleanMarkup(
       `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n` +
         `<html xmlns="http://www.w3.org/1999/xhtml"${[...namespaces].map(([k, v]) => ` ${k}="${escAttr(v)}"`).join("")}` +
         ` lang="${escAttr(language)}" xml:lang="${escAttr(language)}">\n` +
@@ -397,7 +401,7 @@ export async function splitEpub(
     title,
     author,
     language,
-    chapters: documents,
+    chapters: await Promise.all(documents),
     resources,
     resourceTypes,
     coverPath: coverPath && resources.has(coverPath) ? coverPath : null,

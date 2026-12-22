@@ -6,10 +6,10 @@ import { chunked, rowsPerInsert, type Db } from "../db";
 import { annotations, bookChapters, books, clubMembers, clubs, readChapters } from "../schema";
 import { CHAPTER_LIMIT, toBookChapter } from "./chapters";
 import { bookFileText } from "./epub-chapters";
-import { UNPACK_LIMIT_MESSAGE } from "./epub-explode";
 import { DomainError, domainErrors } from "./errors";
 import { placeChapterIds, splitEpub } from "./release-import";
 import { chapterBody, chapterBodyOf, chapterDocument, type ChapterSource } from "./release-text";
+import { BookFileError, UNREADABLE } from "./zip";
 
 import {
   chapterPath,
@@ -238,9 +238,7 @@ export async function startReleaseImport(
 function importProblem(err: unknown): string {
   if (err instanceof DomainError) return err.message;
   if (err instanceof ImportRefused) return err.message;
-  return err instanceof Error && err.message === UNPACK_LIMIT_MESSAGE
-    ? "That book is too large once opened."
-    : "That file is not a readable EPUB.";
+  return err instanceof BookFileError ? err.message : UNREADABLE;
 }
 
 class ImportRefused extends Error {}

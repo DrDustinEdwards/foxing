@@ -31,6 +31,7 @@ import {
   releasesDomain,
   renderMemoRepo,
   socialRepo,
+  sweepUploads,
   syncRepo,
 } from "@foxing/core";
 import type { ServerBuild } from "react-router";
@@ -138,6 +139,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
+  "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,
