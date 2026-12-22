@@ -3,7 +3,7 @@
 // an imported EPUB's pictures and styles sit under res/. index.json beside them holds what the reader's manifest needs without
 // opening a chapter. Foxing's form and Carrel both come in through putReleaseChapter. Who may open a chapter is the gate's to say.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, ne, notExists, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Db } from "../db";
 import { bookChapters, bookRights, books, clubMembers, clubs } from "../schema";
@@ -244,17 +244,22 @@ export async function removeRelease(
   bookId: string,
 ): Promise<{ withdrawn: boolean }> {
   const book = await ownRelease(db, userId, bookId);
-  if ((await everPublished(db, book.id)).length > 0) {
-    if (!book.withdrawnAt)
-      await db
-        .update(books)
-        .set({ withdrawnAt: new Date(), withdrawnBy: "writer", updatedAt: new Date() })
-        .where(eq(books.id, book.id));
-    return { withdrawn: true };
+  // One statement decides and deletes, so a read published at the same moment cannot lose its book. The row goes before the files:
+  // a failed delete leaves a release that still opens.
+  const [deleted] = await db
+    .delete(books)
+    .where(and(eq(books.id, book.id), notExists(everPublished(db, book.id))))
+    .returning({ id: books.id });
+  if (deleted) {
+    await deleteFiles(bucket, book.slug);
+    return { withdrawn: false };
   }
-  await db.delete(books).where(eq(books.id, book.id)); // the row first: a failed delete leaves a release that still opens
-  await deleteFiles(bucket, book.slug);
-  return { withdrawn: false };
+  if (!book.withdrawnAt)
+    await db
+      .update(books)
+      .set({ withdrawnAt: new Date(), withdrawnBy: "writer", updatedAt: new Date() })
+      .where(eq(books.id, book.id));
+  return { withdrawn: true };
 }
 
 /** An admin's withdrawal closes the files to everyone at once (the gate reads withdrawn_by). False when there is no such release. */
