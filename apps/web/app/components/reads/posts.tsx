@@ -7,6 +7,7 @@ import {
   useMorePosts,
   usePinPost,
   useRemovePost,
+  useSendPostPhoto,
 } from "@foxing/client";
 import { personName, REACTION_WORDS } from "@foxing/client/read-words";
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
@@ -18,6 +19,27 @@ import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
 
 type At = { readId: string; threadId: string };
+
+/** The longest side a posted picture keeps: enough for a page of a book to be read. */
+const PHOTO_SIDE = 1600;
+
+/** The picture redrawn no larger than a screen needs, as a JPEG: small to send, and without what the camera wrote into it. */
+async function shrunk(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("no picture"))),
+      "image/jpeg",
+      0.85,
+    ),
+  );
+}
 
 /** The reactions anyone gives, then "Good point", which the people leading give and everyone sees once given. */
 function Reactions({
@@ -67,9 +89,12 @@ function PostForm({
   at,
   post,
   parent,
+  photos = false,
   onDone,
 }: {
   at: At;
+  /** A club or a read takes one picture with a new post. */
+  photos?: boolean;
   /** Set to change a post that stands; left out to write a new one. */
   post?: ReadPostItem;
   /** The post being answered. */
@@ -78,8 +103,11 @@ function PostForm({
 }) {
   const create = useCreatePost();
   const edit = useEditPost();
+  const sendPhoto = useSendPostPhoto();
   const hydrated = useHydrated();
-  const { pending, error } = post ? edit : create;
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const pending = create.pending || edit.pending || sendPhoto.pending;
+  const error = (post ? edit : create).error ?? sendPhoto.error ?? photoError;
   const id = `post-${post?.id ?? parent?.id ?? at.threadId}`;
   const label = post
     ? "Change your post"
@@ -94,9 +122,18 @@ function PostForm({
     const content = String(data.get("content") ?? "").trim();
     if (!content) return;
     const hasSpoiler = data.get("spoiler") === "on";
+    const file = data.get("photo");
+    let imageKey: string | undefined;
+    setPhotoError(null);
+    if (file instanceof File && file.size > 0) {
+      const small = await shrunk(file).catch(() => null);
+      if (!small) return setPhotoError("That file is not a picture Foxing can read.");
+      imageKey = (await sendPhoto.run(small))?.imageKey;
+      if (!imageKey) return;
+    }
     const done = post
       ? await edit.run({ ...at, postId: post.id, content, hasSpoiler })
-      : await create.run({ ...at, content, hasSpoiler, parentPostId: parent?.id });
+      : await create.run({ ...at, content, hasSpoiler, imageKey, parentPostId: parent?.id });
     if (!done) return;
     form.reset();
     onDone?.();
@@ -121,6 +158,14 @@ function PostForm({
           @username tells that reader.
         </p>
       </div>
+      {photos && !post ? (
+        <div className="cap-field">
+          <label htmlFor={`${id}-photo`} className="block fx-club-thread-field">
+            Add a picture (optional)
+          </label>
+          <input id={`${id}-photo`} type="file" name="photo" accept="image/*" />
+        </div>
+      ) : null}
       <label className="cap-cluster" data-gap="3">
         <input type="checkbox" name="spoiler" defaultChecked={post?.hasSpoiler} />
         <span className="cap-text" data-size="small" data-face="ui">
@@ -155,8 +200,10 @@ function Post({
   viewerId,
   leads,
   canWrite,
+  photos,
   onBlocked,
 }: {
+  photos: boolean;
   post: ReadPostItem;
   /** The answers to it on this page, oldest first. */
   replies: ReadPostItem[];
@@ -177,7 +224,17 @@ function Post({
     <li className="cap-stack" data-gap="3">
       <div className="cap-card cap-stack" data-gap="3">
         {shown ? (
-          <p className="fx-club-thread-text">{p.content}</p>
+          <>
+            <p className="fx-club-thread-text">{p.content}</p>
+            {p.hasPhoto ? (
+              <img
+                src={`/api/v1/posts/${p.id}/photo`}
+                alt={`Posted by ${personName(p.author)}`}
+                loading="lazy"
+                className="fx-post-photo"
+              />
+            ) : null}
+          </>
         ) : (
           <p className="cap-text" data-tone="dim" data-face="ui">
             This gives something away.{" "}
@@ -245,6 +302,7 @@ function Post({
             at={at}
             post={form === "edit" ? p : undefined}
             parent={form === "reply" ? p : undefined}
+            photos={photos}
             onDone={() => setForm(null)}
           />
         ) : null}
@@ -264,6 +322,7 @@ function Post({
               viewerId={viewerId}
               leads={leads}
               canWrite={canWrite}
+              photos={photos}
               onBlocked={onBlocked}
             />
           ))}
@@ -307,6 +366,8 @@ export function Posts({
 }) {
   const { read, thread } = page;
   const at = { readId: read.id, threadId: thread.id };
+  // A book's forum takes words only.
+  const photos = !read.bookSlug;
   const more = useMorePosts(thread.id, page.nextCursor);
   const posts = [...page.posts, ...(more.data?.pages.flatMap((p) => p.posts) ?? [])];
 
@@ -327,6 +388,7 @@ export function Posts({
               viewerId={viewerId}
               leads={leads}
               canWrite={page.canWrite}
+              photos={photos}
               onBlocked={onBlocked}
             />
           ))
@@ -342,7 +404,7 @@ export function Posts({
           {more.isFetchingNextPage ? "Loading..." : "Show more posts"}
         </button>
       ) : null}
-      {page.canWrite ? <PostForm at={at} /> : null}
+      {page.canWrite ? <PostForm at={at} photos={photos} /> : null}
     </div>
   );
 }

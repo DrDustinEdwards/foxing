@@ -109,8 +109,8 @@ export function useCreateThread() {
 export function useCreatePost() {
   const api = useApi();
   return useWrite<W.CreatePostInput & Required<Place>, { post: W.ReadPostItem }>({
-    write: ({ threadId, content, parentPostId, hasSpoiler }) =>
-      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler }),
+    write: ({ threadId, content, parentPostId, hasSpoiler, imageKey }) =>
+      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler, imageKey }),
     invalidates: shows,
   });
 }
@@ -146,6 +146,14 @@ export function useRemovePost() {
     write: ({ postId, reason }) => api.delete(`/posts/${postId}`, reason ? { reason } : undefined),
     optimistic: ({ postId }) => withoutPost(postId),
     invalidates: shows,
+  });
+}
+
+/** Sends a post's picture ahead of the post; `imageKey` then goes on useCreatePost. Redraw it first (the apps do) so it is small. */
+export function useSendPostPhoto() {
+  const api = useApi();
+  return useWrite<Blob, { imageKey: string }>({
+    write: (photo) => api.post("/posts/photos", photo),
   });
 }
 

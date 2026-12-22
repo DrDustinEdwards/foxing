@@ -31,10 +31,12 @@ export const createPostInput = z.object({
   content: z.string().min(1).max(20000),
   parentPostId: z.string().min(1).optional(),
   hasSpoiler: z.boolean().optional(),
+  /** From POST /posts/photos: the one picture the post carries. */
+  imageKey: z.string().min(1).max(200).optional(),
 });
 export type CreatePostInput = z.infer<typeof createPostInput>;
 
-export const editPostInput = createPostInput.omit({ parentPostId: true });
+export const editPostInput = createPostInput.omit({ parentPostId: true, imageKey: true });
 
 export const removePostInput = z.object({
   reason: z.string().max(500).optional(),

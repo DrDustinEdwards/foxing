@@ -263,3 +263,8 @@
 .fx-post-replies {
   margin-inline-start: var(--space-6);
 }
+.fx-post-photo {
+  max-inline-size: min(100%, 32rem);
+  block-size: auto;
+  border-radius: var(--radius-m);
+}

@@ -147,6 +147,8 @@ export interface ReadPostItem {
   hasSpoiler: boolean;
   isPinned: boolean;
   isEdited: boolean;
+  /** It carries a picture: GET /posts/:id/photo, through the gate like the post. */
+  hasPhoto: boolean;
   author: ProfileSummary | null;
   /** Every kind given, the viewer's own marked. `likeCount` and `likedByMe` are its "like" alone. */
   reactions: PostReactionCount[];
@@ -186,6 +188,8 @@ export interface CreatePostInput {
   content: string;
   parentPostId?: string;
   hasSpoiler?: boolean;
+  /** From POST /posts/photos. Refused in a book's forum. */
+  imageKey?: string;
 }
 
 /** DELETE of another person's note, post or thread by a leader. */

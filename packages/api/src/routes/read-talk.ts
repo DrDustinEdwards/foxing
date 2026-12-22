@@ -13,6 +13,7 @@ import {
   createThreadInput,
   editPostInput,
   pinInput,
+  postPhotos,
   readGate,
   readTalk,
   removeInput,
@@ -131,6 +132,34 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
   );
   await tellRead(c, readId, live);
   return c.json({ post }, 201);
+});
+
+// A post's one picture: sent first as the raw bytes of the request, then named by the post. Served only to who may read the post.
+readTalkRoutes.post("/posts/photos", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  if (!c.env.MEDIA) throw errors.serviceUnavailable("Pictures are not set up.");
+  if (Number(c.req.header("Content-Length")) > postPhotos.PHOTO_MAX_BYTES)
+    throw errors.tooLarge("That picture is over 5 MB.");
+  const body = await c.req.raw.arrayBuffer();
+  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, body), 201);
+});
+
+readTalkRoutes.get("/posts/:id/photo", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const id = c.req.param("id");
+  const photo =
+    c.env.MEDIA && (await readTalk.postViewer(db, session.id, id))
+      ? await postPhotos.postPhoto(db, c.env.MEDIA, id)
+      : null;
+  if (!photo) throw errors.notFound("Post not found.");
+  return new Response(photo.body, {
+    headers: {
+      "Content-Type": photo.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 });
 
 readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {

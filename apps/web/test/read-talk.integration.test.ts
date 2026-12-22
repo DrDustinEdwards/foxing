@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { createDb, readTalk, schema } from "@foxing/core";
+import { createDb, postPhotos, readTalk, schema } from "@foxing/core";
 import type { ChapterPage, ReadThreadPage, ReadThreadsPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -362,5 +362,57 @@ describe("a post", () => {
     await post("writer", `/threads/${id}/posts`, { content: "One more" });
     expect(await unread("reader")).toBe(true);
     expect(await unread("slow")).toBe(true);
+  });
+
+  it("carries one picture its writer sent, shown only to who may read the post, with the camera's data taken out", async () => {
+    const id = await thread();
+    // A tiny JPEG: start, an Exif part, a quantization part, start of scan, end.
+    const jpeg = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xdb, 0x00,
+      0x03, 0x01, 0xff, 0xda, 0x00, 0x02, 0x11, 0xff, 0xd9,
+    ]);
+    const send = (user: string, body: Uint8Array) =>
+      api.fetch(
+        new Request("https://test.local/posts/photos", {
+          method: "POST",
+          headers: { "x-test-user": user, "content-length": String(body.length) },
+          body,
+        }),
+        { ...env, RATE_LIMITER: undefined } as never,
+      );
+    expect((await send("reader", new TextEncoder().encode("<html>"))).status).toBe(422);
+    const sent = await send("reader", jpeg);
+    expect(sent.status).toBe(201);
+    const { imageKey } = await json<{ imageKey: string }>(sent);
+
+    // Only its sender may post it, and only once.
+    expect((await post("slow", `/threads/${id}/posts`, { content: "Mine", imageKey })).status).toBe(
+      422,
+    );
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "My copy", imageKey }),
+    );
+    expect(
+      (await post("reader", `/threads/${id}/posts`, { content: "Again", imageKey })).status,
+    ).toBe(422);
+    expect((await page("slow", id)).posts.at(-1)).toMatchObject({
+      content: "My copy",
+      hasPhoto: true,
+    });
+
+    const photo = await call(`/posts/${made.post.id}/photo`, { user: "slow" });
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("content-type")).toBe("image/jpeg");
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    expect(bytes.length).toBe(jpeg.length - 10);
+    expect(postPhotos.photoKind(bytes)).toBe("image/jpeg");
+    expect((await call(`/posts/${made.post.id}/photo`, { user: "stranger" })).status).toBe(404);
+
+    // A picture nobody posted goes once it is a day old; a posted one stays.
+    const spare = await json<{ imageKey: string }>(await send("slow", jpeg));
+    expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA)).toBe(0);
+    expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, Date.now() + 25 * 3_600_000)).toBe(1);
+    expect(await env.MEDIA.head(spare.imageKey)).toBeNull();
+    expect(await env.MEDIA.head(imageKey)).not.toBeNull();
   });
 });

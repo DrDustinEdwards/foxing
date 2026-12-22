@@ -18,6 +18,7 @@ export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
+export * as postPhotos from "./post-photos";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";

@@ -16,6 +16,7 @@ import { reactionSummary } from "../repositories/reactions";
 import { hasBlocked, notBlocked } from "../repositories/safety";
 import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { domainErrors } from "./errors";
+import { assertOwnPhoto } from "./post-photos";
 import { readGate, type ReadGate } from "./read-gate";
 import { markSeen, namedIn, unreadThreads } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
@@ -105,6 +106,7 @@ async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.Read
       hasSpoiler: p.hasSpoiler,
       isPinned: p.isPinned,
       isEdited: p.isEdited,
+      hasPhoto: !!p.imageKey,
       author: people.get(p.authorId) ?? null,
       reactions,
       likeCount: like?.count ?? 0,
@@ -343,6 +345,11 @@ export async function createPost(
   const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
   if (input.parentPostId && (!parent || parent.isRemoved || parent.threadId !== thread.id))
     throw domainErrors.notFound("That post is not there to answer.");
+  if (input.imageKey) {
+    // Without a seat this is a book's forum, where anyone signed in writes: it takes words only.
+    if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
+    await assertOwnPhoto(db, actor.userId, input.imageKey);
+  }
   const post = await clubsRepo.createPost(db, thread.id, actor.userId, input);
 
   // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
