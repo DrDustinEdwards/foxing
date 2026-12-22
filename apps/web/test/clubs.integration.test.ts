@@ -253,7 +253,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
 
     // Making a poll or a meeting is the leaders'; a seat votes and answers. Without a seat neither is there.
     await seedUser("stranger6", "free");
-    const poll0 = { title: "Mine", options: [{ id: "a", label: "A" }] };
+    const poll0 = { title: "Mine", options: ["a", "b"].map((id) => ({ id, label: id })) };
     for (const [user, status] of [
       ["voter6", 403],
       ["stranger6", 404],
