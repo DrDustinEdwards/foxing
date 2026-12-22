@@ -16,7 +16,7 @@ export interface Writer {
 
 type Step = "report" | "block" | "sent";
 
-/** Report a piece of writing, or block the person who wrote it. */
+/** Report a piece of writing, or block the person who wrote it. Without a person (an AI answer) there is nothing to block. */
 export function ReportSheet({
   visible,
   person,
@@ -26,7 +26,7 @@ export function ReportSheet({
   onBlocked,
 }: {
   visible: boolean;
-  person: Writer;
+  person?: Writer;
   targetType: ReportTarget;
   targetId: string;
   onClose: () => void;
@@ -38,7 +38,7 @@ export function ReportSheet({
   const [note, setNote] = useState("");
   const report = useReport();
   const block = useBlock();
-  const name = person.displayName ?? person.username ?? "this reader";
+  const name = person?.displayName ?? person?.username ?? "this reader";
   const pending = report.pending || block.pending;
   const error = step === "block" ? block.error : report.error;
   const body = { fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary, lineHeight: 22 };
@@ -56,7 +56,7 @@ export function ReportSheet({
     if (step === "sent") {
       close();
     } else if (step === "block") {
-      if (await block.run({ userId: person.id, on: true })) {
+      if (person && (await block.run({ userId: person.id, on: true }))) {
         close();
         onBlocked?.();
       }
@@ -142,7 +142,9 @@ export function ReportSheet({
           : button(step === "sent" ? "Done" : "Send report", () => void submit(), colors.brandUi)}
         {step === "block"
           ? button("Cancel", () => setStep("report"))
-          : button(`Block ${name}`, () => setStep("block"))}
+          : person
+            ? button(`Block ${name}`, () => setStep("block"))
+            : null}
       </View>
     </SheetScaffold>
   );
