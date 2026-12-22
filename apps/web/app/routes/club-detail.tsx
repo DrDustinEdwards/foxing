@@ -10,7 +10,8 @@ import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
-import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
+import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
+import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
@@ -122,10 +123,10 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
           </section>
           <ThreadsSection
             readId={club.id}
-            slug={slug}
+            base={`/reads/${slug}`}
             threads={page.threads}
             canWrite={canWrite}
-            search
+            leads={leads}
           />
           <PollsSection readId={club.id} polls={page.polls} leads={leads} member={viewerId} />
           {page.readBefore.length > 0 ? (

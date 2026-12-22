@@ -34,6 +34,8 @@ export const createPostInput = z.object({
 });
 export type CreatePostInput = z.infer<typeof createPostInput>;
 
+export const editPostInput = createPostInput.omit({ parentPostId: true });
+
 export const removePostInput = z.object({
   reason: z.string().max(500).optional(),
 });

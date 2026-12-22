@@ -34,6 +34,12 @@ export type EmitResult = {
 
 export type EventHandlers = Record<string, (actor: EventActor, payload: unknown) => EmitResult>;
 
+const POST_NOTICE = {
+  thread_reply: "New reply in your thread",
+  post_reply: "Someone replied to you",
+  mention: "Someone mentioned you",
+} as const;
+
 const handlers: EventHandlers = {
   "profile.onboarded": (_actor, payload) => {
     const { username } = payload as { username: string };
@@ -134,7 +140,7 @@ const handlers: EventHandlers = {
 
   "club.post.created": (_actor, payload) => {
     const { notify, threadId, threadTitle } = payload as {
-      notify: { userId: string; type: "thread_reply" | "post_reply" }[];
+      notify: { userId: string; type: "thread_reply" | "post_reply" | "mention" }[];
       threadId: string;
       threadTitle: string;
     };
@@ -142,7 +148,7 @@ const handlers: EventHandlers = {
       notifications: notify.map((n) => ({
         userId: n.userId,
         type: n.type,
-        title: n.type === "thread_reply" ? "New reply in your thread" : "Someone replied to you",
+        title: POST_NOTICE[n.type],
         body: threadTitle,
         data: { threadId },
       })),

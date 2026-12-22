@@ -14,7 +14,8 @@ import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
-import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
+import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
+import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
@@ -247,7 +248,13 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
               </ol>
             )}
           </section>
-          <ThreadsSection readId={read.id} slug={slug} threads={page.threads} canWrite={canWrite} />
+          <ThreadsSection
+            readId={read.id}
+            base={`/reads/${slug}`}
+            threads={page.threads}
+            canWrite={canWrite}
+            leads={leads}
+          />
           <PollsSection readId={read.id} polls={page.polls} leads={leads} />
         </div>
         <aside className="cap-stack" data-gap="7">

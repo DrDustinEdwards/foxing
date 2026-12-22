@@ -12,11 +12,12 @@ import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
-import { likeSummary } from "../repositories/reactions";
+import { reactionSummary } from "../repositories/reactions";
 import { hasBlocked, notBlocked } from "../repositories/safety";
 import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
+import { markSeen, namedIn, unreadThreads } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
 type Thread = clubsRepo.ClubThread;
@@ -45,12 +46,18 @@ async function openThread(db: Db, viewerId: string, threadId: string) {
   return { thread, gate, ...threadAccess(gate, thread) };
 }
 
-async function threadItems(db: Db, rows: Thread[]): Promise<W.ReadThreadItem[]> {
+async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.ReadThreadItem[]> {
   if (rows.length === 0) return [];
-  const [people, counts] = await Promise.all([
+  const [people, unread, counts] = await Promise.all([
     getProfileSummaries(
       db,
       rows.filter((t) => !t.chapterId).map((t) => t.authorId),
+    ),
+    unreadThreads(
+      db,
+      viewerId,
+      rows[0].clubId,
+      rows.map((t) => t.id),
     ),
     db
       .select({ threadId: clubPosts.threadId, n: sql<number>`count(*)` })
@@ -74,6 +81,7 @@ async function threadItems(db: Db, rows: Thread[]): Promise<W.ReadThreadItem[]> 
     // A chapter's own thread belongs to the read, not to a person.
     author: t.chapterId ? null : (people.get(t.authorId) ?? null),
     postCount: postCount.get(t.id) ?? 0,
+    unread: unread.has(t.id),
     createdAt: t.createdAt.getTime(),
   }));
 }
@@ -85,19 +93,25 @@ async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.Read
       db,
       rows.map((p) => p.authorId),
     ),
-    likeSummary(db, "club_post", ids, viewerId),
+    reactionSummary(db, "club_post", ids, viewerId),
   ]);
-  return rows.map((p) => ({
-    id: p.id,
-    parentPostId: p.parentPostId,
-    content: p.content,
-    hasSpoiler: p.hasSpoiler,
-    isPinned: p.isPinned,
-    author: people.get(p.authorId) ?? null,
-    likeCount: likes.get(p.id)?.likeCount ?? 0,
-    likedByMe: likes.get(p.id)?.likedByMe ?? false,
-    createdAt: p.createdAt.getTime(),
-  }));
+  return rows.map((p) => {
+    const reactions = (likes.get(p.id) ?? []) as W.PostReactionCount[];
+    const like = reactions.find((r) => r.kind === "like");
+    return {
+      id: p.id,
+      parentPostId: p.parentPostId,
+      content: p.content,
+      hasSpoiler: p.hasSpoiler,
+      isPinned: p.isPinned,
+      isEdited: p.isEdited,
+      author: people.get(p.authorId) ?? null,
+      reactions,
+      likeCount: like?.count ?? 0,
+      likedByMe: like?.mine ?? false,
+      createdAt: p.createdAt.getTime(),
+    };
+  });
 }
 
 /** A forum's ref names its book, which is where its pages live. */
@@ -162,7 +176,7 @@ export async function readThreads(
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   return {
-    threads: await threadItems(db, page),
+    threads: await threadItems(db, page, viewerId),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -199,9 +213,10 @@ export async function threadPage(
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
+  await markSeen(db, viewerId, thread.clubId, thread.id);
   return {
     read: await readRef(db, thread.clubId),
-    thread: (await threadItems(db, [thread]))[0],
+    thread: (await threadItems(db, [thread], viewerId))[0],
     canWrite: write,
     posts: await postItems(db, viewerId, page),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
@@ -310,7 +325,7 @@ export async function createThread(
     });
   }
   return {
-    thread: (await threadItems(db, [thread]))[0],
+    thread: (await threadItems(db, [thread], actor.userId))[0],
     readId,
     live: { t: "thread", threadId: thread.id, chapterId: null },
   };
@@ -322,7 +337,7 @@ export async function createPost(
   threadId: string,
   input: W.CreatePostInput,
 ): Promise<{ post: W.ReadPostItem } & Told> {
-  const { thread, write } = await openThread(db, actor.userId, threadId);
+  const { thread, write, gate } = await openThread(db, actor.userId, threadId);
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
   assertAllowed(input.content);
   const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
@@ -331,7 +346,7 @@ export async function createPost(
   const post = await clubsRepo.createPost(db, thread.id, actor.userId, input);
 
   // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
-  const notify: { userId: string; type: "thread_reply" | "post_reply" }[] = [];
+  const notify: { userId: string; type: "thread_reply" | "post_reply" | "mention" }[] = [];
   if (!thread.chapterId && thread.authorId !== actor.userId)
     notify.push({ userId: thread.authorId, type: "thread_reply" });
   if (
@@ -340,6 +355,19 @@ export async function createPost(
     !notify.some((n) => n.userId === parent.authorId)
   )
     notify.push({ userId: parent.authorId, type: "post_reply" });
+  const named = await namedIn(db, {
+    readId: thread.clubId,
+    chapterId: thread.chapterId,
+    authorId: actor.userId,
+    leads: gate.leads,
+    content: input.content,
+    mayRead: async (userId) => {
+      const theirs = await readGate(db, userId, thread.clubId);
+      return !!theirs && threadAccess(theirs, thread).read;
+    },
+  });
+  for (const userId of named)
+    if (!notify.some((n) => n.userId === userId)) notify.push({ userId, type: "mention" });
   if (notify.length > 0)
     await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
   return {
@@ -354,6 +382,34 @@ async function openPost(db: Db, viewerId: string, postId: string) {
   const post = await clubsRepo.getPostById(db, postId);
   if (!post || post.isRemoved) throw domainErrors.notFound("Post not found.");
   return { post, ...(await openThread(db, viewerId, post.threadId)) };
+}
+
+/** Its writer changes what a post says, while they may still write there. It is marked as edited, and nobody is told again. */
+export async function editPost(
+  db: Db,
+  userId: string,
+  postId: string,
+  input: W.EditPostInput,
+): Promise<{ post: W.ReadPostItem } & Told> {
+  const { post, thread, write } = await openPost(db, userId, postId);
+  if (post.authorId !== userId) throw domainErrors.notFound("Post not found.");
+  if (!write) throw domainErrors.forbidden("You cannot write in this read.");
+  assertAllowed(input.content);
+  const [row] = await db
+    .update(clubPosts)
+    .set({
+      content: input.content,
+      hasSpoiler: input.hasSpoiler ?? post.hasSpoiler,
+      isEdited: true,
+      updatedAt: new Date(),
+    })
+    .where(eq(clubPosts.id, post.id))
+    .returning();
+  return {
+    post: (await postItems(db, userId, [row]))[0],
+    readId: thread.clubId,
+    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
+  };
 }
 
 /** Its writer takes a general thread down, or a leader does and may say why. A chapter's thread is never removed. */
@@ -411,10 +467,14 @@ export async function pinPost(db: Db, userId: string, postId: string, on: boolea
   };
 }
 
-/** Whether the gate shows this viewer a post: whoever may read its thread may react to it. */
-export async function maySeePost(db: Db, viewerId: string, postId: string): Promise<boolean> {
+/** How the gate shows this viewer a post: whoever may read its thread may react to it, and a leader may mark it. Null when hidden. */
+export async function postViewer(
+  db: Db,
+  viewerId: string,
+  postId: string,
+): Promise<{ leads: boolean } | null> {
   return openPost(db, viewerId, postId).then(
-    () => true,
-    () => false,
+    ({ gate }) => ({ leads: gate.leads }),
+    () => null,
   );
 }

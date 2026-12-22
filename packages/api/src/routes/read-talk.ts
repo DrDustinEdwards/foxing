@@ -11,6 +11,7 @@ import {
   createPollInput,
   createPostInput,
   createThreadInput,
+  editPostInput,
   pinInput,
   readGate,
   readTalk,
@@ -130,6 +131,19 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
   );
   await tellRead(c, readId, live);
   return c.json({ post }, 201);
+});
+
+readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const input = await parseJson(c, editPostInput);
+  const { post, readId, live } = await readTalk.editPost(
+    c.get("db"),
+    session.id,
+    c.req.param("id"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ post });
 });
 
 // Its writer removes it; a leader takes another person's down, and may say why. Pins are the leaders'.

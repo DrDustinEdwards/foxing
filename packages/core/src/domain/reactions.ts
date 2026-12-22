@@ -1,4 +1,5 @@
 // Reactions over the one reactions table. Target existence is checked via owner resolution; a reaction on a public target notifies its author (never self).
+import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
@@ -6,14 +7,14 @@ import * as readerSocial from "../repositories/reader-social";
 import * as reactionsRepo from "../repositories/reactions";
 import type { ReactionTarget } from "../repositories/reactions";
 import { maySeeSharedNote } from "./note-lists";
-import { maySeePost } from "./read-talk";
+import { postViewer } from "./read-talk";
 import type { ReactionInput } from "../validators/social";
 import { domainErrors } from "./errors";
 
 /** Whoever may see a thing may react to it: a note shared with a read by that read's gate, a review by its audience. */
 async function canReact(db: Db, viewerId: string, target: ReactionTarget): Promise<boolean> {
   const { owner, visibility } = target;
-  if (target.postId) return maySeePost(db, viewerId, target.postId);
+  if (target.postId) return !!(await postViewer(db, viewerId, target.postId));
   if (owner === viewerId || visibility === "public") return true;
   if (target.readId) return maySeeSharedNote(db, viewerId, { ...target, readId: target.readId });
   if (visibility === "friends") {
@@ -30,6 +31,14 @@ export async function addReaction(db: Db, actor: EventActor, input: ReactionInpu
   // A target the actor cannot read answers like a missing one: no existence oracle for private rows.
   if (!target || !(await canReact(db, actor.userId, target))) {
     throw domainErrors.notFound("That item no longer exists.");
+  }
+  // A post takes the fixed five, and "Good point" from the people leading its read; anything else is not a reaction.
+  if (target.postId) {
+    const leaderMark = kind === LEADER_REACTION;
+    if (!leaderMark && !(POST_REACTIONS as readonly string[]).includes(kind))
+      throw domainErrors.validation("That is not a reaction.");
+    if (leaderMark && !(await postViewer(db, actor.userId, target.postId))?.leads)
+      throw domainErrors.forbidden("Only the people leading a read mark a good point.");
   }
   const ownerId = target.owner;
 

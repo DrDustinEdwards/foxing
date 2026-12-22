@@ -1,7 +1,8 @@
 import { usePinThread, useReadLive, useRemoveThread, useThreadPage } from "@foxing/client";
 import { readTalk } from "@foxing/core";
 import { Link } from "capsomer/react/link";
-import { useNavigate } from "react-router";
+import type { ReadRef } from "@foxing/types";
+import { redirect, useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Posts } from "~/components/reads/posts";
 import { SafetyActions } from "~/components/social/safety-actions";
@@ -14,8 +15,15 @@ import type { Route } from "./+types/read-thread";
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId, leads } = await seatViewer(context.get(cloudflareContext).env, request);
   const page = await gated(() => readTalk.threadPage(db, viewerId, params.threadId));
+  // One address a thread: a link that names only the thread, or an old slug, lands on it.
+  const at = `${homeOf(page.read)}/t/${page.thread.id}`;
+  // A move within the site asks for the same address with ".data" on its end.
+  if (new URL(request.url).pathname.replace(/\.data$/, "") !== at) throw redirect(at);
   return { page, viewerId, leads: await leads(page.read.id) };
 }
+
+const homeOf = (read: ReadRef) =>
+  read.bookSlug ? `/books/${read.bookSlug}/talk` : `/reads/${read.slug ?? read.id}`;
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return noindexPageMeta(`${loaderData?.page.thread.title ?? "Thread"} | Foxing`);
@@ -26,7 +34,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
   const page = useThreadPage(params.threadId, loaderData.page).data;
   const { read, thread } = page;
   const at = { readId: read.id, threadId: thread.id };
-  const home = read.bookSlug ? `/books/${read.bookSlug}/talk` : `/reads/${read.slug ?? read.id}`;
+  const home = homeOf(read);
   const navigate = useNavigate();
   // A thread that is gone for you (taken down, or started by someone you blocked) leaves you at the read, or the book's talk page.
   const leave = () => void navigate(home);

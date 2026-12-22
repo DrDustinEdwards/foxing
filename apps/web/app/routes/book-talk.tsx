@@ -5,7 +5,7 @@ import { bookForum, catalogRepo, createDb } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { PageShell } from "~/components/page-shell";
-import { ThreadsSection } from "~/components/reads/read-talk";
+import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
@@ -60,11 +60,9 @@ export default function BookTalk({ loaderData }: Route.ComponentProps) {
 
         <ThreadsSection
           readId={page.forum.id}
-          slug={book.slug}
           base={`${home}/talk`}
           threads={page.threads}
           canWrite={page.canWrite}
-          search
         />
 
         {page.chapters.length > 0 ? (

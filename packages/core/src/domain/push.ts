@@ -53,6 +53,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   read_cancelled: "reads", // codespell:ignore
   thread_reply: "club_replies",
   post_reply: "club_replies",
+  mention: "club_replies",
   meeting_reminder: "meetings",
   announcement: "announcements",
   new_follower: "follows",

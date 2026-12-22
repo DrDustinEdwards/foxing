@@ -85,6 +85,19 @@ export function useThreadPage<S extends W.ReadThreadPage | undefined = undefined
   );
 }
 
+/** Further pages of a thread's posts; the first comes with the thread's page. */
+export function useMorePosts(threadId: string, firstCursor: string | null) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...talk.thread(threadId), "more", firstCursor],
+    enabled: firstCursor !== null,
+    queryFn: ({ pageParam }) =>
+      api.get<W.ReadThreadPage>(`/threads/${threadId}${qs({ cursor: pageParam })}`),
+    initialPageParam: firstCursor,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
 export function useCreateThread() {
   const api = useApi();
   return useWrite<W.CreateReadThreadInput & { readId: string }, { thread: W.ReadThreadItem }>({
@@ -136,11 +149,23 @@ export function useRemovePost() {
   });
 }
 
+export function useEditPost() {
+  const api = useApi();
+  return useWrite<Required<Place> & W.EditPostInput & { postId: string }, { post: W.ReadPostItem }>(
+    {
+      write: ({ postId, content, hasSpoiler }) =>
+        api.patch(`/posts/${postId}`, { content, hasSpoiler }),
+      invalidates: shows,
+    },
+  );
+}
+
+/** A reaction on a post, given or taken back: `kind` is one of POST_REACTIONS, or LEADER_REACTION from the people leading. "like" when left out. */
 export function useLikePost() {
   const api = useApi();
-  return useWrite<Required<Place> & { postId: string; on: boolean }>({
-    write: ({ postId, on }) => {
-      const body = { targetType: "club_post", targetId: postId, kind: "like" };
+  return useWrite<Required<Place> & { postId: string; on: boolean; kind?: W.PostReaction }>({
+    write: ({ postId, on, kind = "like" }) => {
+      const body = { targetType: "club_post", targetId: postId, kind };
       return on ? api.put("/reactions", body) : api.delete("/reactions", body);
     },
     invalidates: shows,

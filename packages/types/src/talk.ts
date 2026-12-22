@@ -124,7 +124,20 @@ export interface ReadThreadItem {
   hasSpoilers: boolean;
   author: ProfileSummary | null;
   postCount: number;
+  /** Someone else has written here since the viewer last opened it. Always false without a seat. */
+  unread: boolean;
   createdAt: number;
+}
+
+/** The reactions a post takes from anyone who can read it. */
+export const POST_REACTIONS = ["like", "love", "laugh", "wow", "sad"] as const;
+/** And the one the people leading its read give: "Good point". */
+export const LEADER_REACTION = "good_point";
+export type PostReaction = (typeof POST_REACTIONS)[number] | typeof LEADER_REACTION;
+export interface PostReactionCount {
+  kind: PostReaction;
+  count: number;
+  mine: boolean;
 }
 
 export interface ReadPostItem {
@@ -133,7 +146,10 @@ export interface ReadPostItem {
   content: string;
   hasSpoiler: boolean;
   isPinned: boolean;
+  isEdited: boolean;
   author: ProfileSummary | null;
+  /** Every kind given, the viewer's own marked. `likeCount` and `likedByMe` are its "like" alone. */
+  reactions: PostReactionCount[];
   likeCount: number;
   likedByMe: boolean;
   createdAt: number;
@@ -159,6 +175,11 @@ export interface CreateReadThreadInput {
   /** An announcement tells everyone in the read; leaders only. */
   type?: ReadThreadItem["type"];
   hasSpoilers?: boolean;
+}
+
+export interface EditPostInput {
+  content: string;
+  hasSpoiler?: boolean;
 }
 
 export interface CreatePostInput {

@@ -159,6 +159,7 @@ export const notificationTypeValues = tuple([
   "club_ownership",
   "thread_reply",
   "post_reply",
+  "mention",
   "poll",
   "meeting_reminder",
   "announcement",

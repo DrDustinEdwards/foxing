@@ -257,3 +257,110 @@ describe("a chapter's page", () => {
     expect((await call(`/reads/read/chapters/${ids[0]}`)).status).toBe(401);
   });
 });
+
+describe("a post", () => {
+  type Made = { post: { id: string } };
+  const thread = async () =>
+    (
+      await json<{ thread: { id: string } }>(
+        await post("slow", "/reads/read/threads", { title: "Hello all", body: "First" }),
+      )
+    ).thread.id;
+  const page = async (user: string, id: string) =>
+    json<ReadThreadPage>(await call(`/threads/${id}`, { user }));
+  const react = (user: string, targetId: string, kind: string, method = "PUT") =>
+    post(user, "/reactions", { targetType: "club_post", targetId, kind }, method);
+
+  it("is its writer's to change while they may write, marked as edited, through the word filter", async () => {
+    const id = await thread();
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "Teh end" }),
+    );
+    const edit = (user: string, body: object) =>
+      post(user, `/posts/${made.post.id}`, body, "PATCH");
+    expect((await edit("slow", { content: "Mine now" })).status).toBe(404);
+    expect((await edit("reader", { content: "kys" })).status).toBe(422);
+    const changed = await edit("reader", { content: "The end", hasSpoiler: true });
+    expect(changed.status).toBe(200);
+    expect((await page("slow", id)).posts.at(-1)).toMatchObject({
+      content: "The end",
+      isEdited: true,
+      hasSpoiler: true,
+    });
+    expect(sent.at(-1)!.message).toEqual({ t: "post", threadId: id, chapterId: null });
+  });
+
+  it("takes the five reactions from anyone who reads it, and a good point from the people leading", async () => {
+    const id = await thread();
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "Well" }),
+    );
+    expect((await react("slow", made.post.id, "love")).status).toBeLessThan(300);
+    expect((await react("writer", made.post.id, "love")).status).toBeLessThan(300);
+    expect((await react("slow", made.post.id, "like")).status).toBeLessThan(300);
+    expect((await react("slow", made.post.id, "party")).status).toBe(422);
+    expect((await react("slow", made.post.id, "good_point")).status).toBe(403);
+    expect((await react("co", made.post.id, "good_point")).status).toBeLessThan(300);
+    expect((await react("stranger", made.post.id, "like")).status).toBe(404);
+    const seen = (await page("slow", id)).posts.at(-1)!;
+    expect(seen).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect([...seen.reactions].sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
+      { kind: "good_point", count: 1, mine: false },
+      { kind: "like", count: 1, mine: true },
+      { kind: "love", count: 2, mine: true },
+    ]);
+    await react("slow", made.post.id, "love", "DELETE");
+    expect((await page("slow", id)).posts.at(-1)!.reactions).toContainEqual({
+      kind: "love",
+      count: 1,
+      mine: false,
+    });
+  });
+
+  it("tells the people it names who can read it, and a leader's @club tells every seat", async () => {
+    const id = await thread();
+    await db().delete(schema.notifications);
+    await post("reader", `/threads/${id}/posts`, {
+      content: "@slow and @stranger and @reader, see @nobody. Also @club",
+    });
+    const told = async () =>
+      (await db().select().from(schema.notifications)).map((n) => `${n.userId}:${n.type}`).sort();
+    // Slow started the thread, so the reply notice is theirs already; a stranger has no seat; nobody is told twice.
+    expect(await told()).toEqual(["slow:thread_reply"]);
+    await db().delete(schema.notifications);
+    await post("slow", `/threads/${id}/posts`, { content: "Thanks @reader" });
+    expect(await told()).toEqual(["reader:mention"]);
+
+    await db().delete(schema.notifications);
+    await call("/blocks/co", { method: "POST", user: "muted" });
+    await post("co", `/threads/${id}/posts`, { content: "@club we start Monday" });
+    expect(await told()).toEqual(["reader:mention", "slow:thread_reply", "writer:mention"]);
+
+    // In a chapter's thread only those the chapter's talk is open to.
+    const chapter = await json<ChapterPage>(
+      await call(`/reads/read/chapters/${ids[0]}`, { user: "reader" }),
+    );
+    await db().delete(schema.notifications);
+    await post("writer", `/threads/${chapter.thread!.thread.id}/posts`, {
+      content: "@club and @slow",
+    });
+    expect(await told()).toEqual(["co:mention", "reader:mention"]);
+  });
+
+  it("marks a thread new for a seat until they open it", async () => {
+    const id = await thread();
+    const unread = async (user: string) =>
+      (await json<ReadThreadsPage>(await call("/reads/read/threads", { user }))).threads[0].unread;
+    // Only slow has written, and nothing of your own is new to you.
+    expect(await unread("slow")).toBe(false);
+    await db()
+      .update(schema.clubMembers)
+      .set({ joinedAt: ago(1) });
+    expect(await unread("reader")).toBe(true);
+    await page("reader", id);
+    expect(await unread("reader")).toBe(false);
+    await post("writer", `/threads/${id}/posts`, { content: "One more" });
+    expect(await unread("reader")).toBe(true);
+    expect(await unread("slow")).toBe(true);
+  });
+});
