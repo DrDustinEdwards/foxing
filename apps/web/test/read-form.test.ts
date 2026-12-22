@@ -120,6 +120,11 @@ describe("the read's form", () => {
     expect(wrong({ priceKind: "once", priceDollars: "0.50" })).toMatch(/price/);
     expect(wrong({ priceKind: "once", priceDollars: "5.555" })).toMatch(/price/);
     expect(wrong({ priceKind: "monthly", priceDollars: "5.5" })).toBeNull();
+    // From one dollar to ten thousand, as the web's own field allows.
+    expect(wrong({ priceKind: "once", priceDollars: "0.99" })).toMatch(/price/);
+    expect(wrong({ priceKind: "once", priceDollars: "1" })).toBeNull();
+    expect(wrong({ priceKind: "once", priceDollars: "10000" })).toBeNull();
+    expect(wrong({ priceKind: "once", priceDollars: "10000.01" })).toMatch(/price/);
   });
 
   it("an edit sends a changed price in cents, and null when the read is made free", () => {
