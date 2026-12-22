@@ -1,4 +1,4 @@
-// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then Foxing's Hono app
+// Steps in order: refuse the Carrel key off its prefix, Carrel's chapter intake and site API (/api/carrel/v1), then Foxing's Hono app
 // (/api/auth, /api/v1, reader assets, pictures); anything it has no route for passes to the page (React Router).
 // aislop-ignore-next-line ai-slop/hallucinated-import -- a Workers built-in, not an npm package
 import { exports as workerExports, WorkerEntrypoint } from "cloudflare:workers";
@@ -29,6 +29,7 @@ import {
   leaderDomain,
   orderEvents,
   type ordersDomain,
+  releasesDomain,
   renderMemoRepo,
   socialRepo,
   sweepUploads,
@@ -41,6 +42,7 @@ import {
   carrelStep,
   runCarrelMaintenance,
 } from "../app/lib/carrel/site-api.server";
+import { carrelReleaseStep } from "../app/lib/carrel/release-chapters.server";
 import { INDEXNOW_KEY } from "../app/lib/indexnow";
 import { ROBOTS_DISALLOW, SITE_NAME } from "../app/lib/seo";
 import { FONT_PRELOADS } from "../app/lib/preloads";
@@ -135,6 +137,8 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
+  "sweep-withdrawn-releases": (env) =>
+    releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
   "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
   "site-api-maintenance": runCarrelMaintenance,
@@ -271,6 +275,10 @@ async function adminList(request: Request, env: Env): Promise<Response> {
   return withSecurityHeaders(res, request);
 }
 
+const SHOP_HOST = "shop.foxing.app";
+const shopPath = (pathname: string) =>
+  pathname === "/" ? "/shop" : under(pathname, "/shop") ? pathname : `/shop${pathname}`;
+
 const site = defineSite<Env>({
   name: "Foxing",
   serverBuild,
@@ -290,7 +298,7 @@ const site = defineSite<Env>({
   }),
   speculationExclude: PREFETCH_EXCLUDE,
   operator: (env) => operatorTools(env, () => cronJobs(env)),
-  steps: [carrelKeyOffPrefix, carrelStep, hono],
+  steps: [carrelKeyOffPrefix, carrelReleaseStep, carrelStep, hono],
   cacheable: (_request, url) => isPublicPath(url.pathname),
   preloads: [...FONT_PRELOADS],
   // A Journal post Carrel deleted or trashed answers 410 (gone_paths); an API's 404 stays one.
@@ -302,10 +310,15 @@ const site = defineSite<Env>({
   },
   wrap: (handler) => {
     const copies = withMarkdownCopies(handler);
-    return (request, env, ctx) =>
-      new URL(request.url).pathname === ADMIN_LIST_PATH
+    return async (request, env, ctx) => {
+      const { hostname, pathname, search } = new URL(request.url);
+      // The shop's own address: the shop lives on foxing.app, where the account, cart and payments are.
+      if (hostname === SHOP_HOST)
+        return Response.redirect(`${SITE_ORIGIN}${shopPath(pathname)}${search}`, 301);
+      return pathname === ADMIN_LIST_PATH
         ? adminList(request, env)
         : withAdminIdleSignOut(request, env, () => copies(request, env, ctx));
+    };
   },
   cron: (env) => cronLists(env),
 });

@@ -8,6 +8,7 @@ import {
   type RevenueCatEvent,
   handleRevenueCatEvent,
   orderEvents,
+  shop,
 } from "@foxing/core";
 import { errors } from "../error";
 import { readBody, WEBHOOK_BODY_MAX_BYTES } from "../http";
@@ -29,6 +30,13 @@ webhookRoutes.post("/webhooks/stripe", async (c) => {
     event = await m.client.verifyWebhook(payload, signature);
   } catch {
     throw errors.forbidden("Invalid signature.");
+  }
+  if (shop.isShopEvent(event)) {
+    const settings = shop.shopSettings(c.env);
+    // Paid and not sendable: fail, so Stripe keeps the event and sends it again.
+    if (!settings) throw errors.serviceUnavailable("The shop is not open.");
+    await shop.fulfill(settings.printfulToken, event.object);
+    return c.json({ received: true });
   }
   const result = await orderEvents.handleStripeEvent(m, event);
   return c.json({ received: true, ...(result === "duplicate" ? { duplicate: true } : {}) });

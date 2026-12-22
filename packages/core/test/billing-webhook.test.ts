@@ -413,7 +413,7 @@ describe("the Stripe client", () => {
     const fields = new URLSearchParams(sent[0].body);
     expect(Object.fromEntries(fields)).toMatchObject({
       mode: "payment",
-      "payment_method_types[0]": "card",
+      "allowed_payment_method_types[0]": "card",
       "line_items[0][price_data][unit_amount]": "1000",
       "line_items[0][price_data][currency]": "usd",
       "line_items[0][price_data][product_data][name]": "Seat in Emma",
