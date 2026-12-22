@@ -1,0 +1,215 @@
+// The chapter page, notes, threads, polls and meetings of a read (CONTRACT.md).
+import type { ClubMeetingItem, ClubPollItem } from "./clubs";
+import type { BookRef, NextCursor, ProfileSummary } from "./common";
+import type { Locator, PopularHighlight } from "./reader";
+import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
+
+export type NoteVisibility = "private" | "read" | "public";
+
+export type NoteType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
+
+/** Every note, everywhere: the reader's margin, the chapter page, the lists under Me. */
+export interface ReadNote {
+  id: string;
+  type: NoteType;
+  bookId: string | null;
+  /** Null unless the note is shared with a read. */
+  readId: string | null;
+  chapterId: string | null;
+  /** Null on a note typed from the reader's own copy. */
+  locator: Locator | null;
+  quote: string | null;
+  body: string | null;
+  color: string | null;
+  visibility: NoteVisibility;
+  parentId: string | null;
+  isPinned: boolean;
+  containsSpoilers: boolean;
+  author: ProfileSummary | null;
+  likeCount: number;
+  likedByMe: boolean;
+  replyCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** The one shape a note is saved with: POST /annotations, and the `annotation` payload of POST /sync. */
+export interface SaveNoteInput {
+  /** Made by the app, so a repeated send is the same note. */
+  id: string;
+  type: NoteType;
+  bookId: string | null;
+  /** Omitted takes the reader's default. */
+  visibility?: NoteVisibility;
+  /** Required for `read`, refused otherwise. */
+  readId?: string;
+  /** Only when there is no locator; otherwise the server works it out. */
+  chapterId?: string;
+  locator?: Locator | null;
+  /** The selected text, or up to 300 typed characters without a locator. */
+  quote?: string;
+  body?: string;
+  color?: string;
+  /** The note this replies to. */
+  parentId?: string;
+  containsSpoilers?: boolean;
+  /** Commonplace from outside Foxing. */
+  sourceTitle?: string;
+}
+
+export type UpdateNoteInput = Partial<
+  Pick<ReadNote, "body" | "color" | "visibility" | "containsSpoilers"> & { readId: string }
+>;
+
+export interface SaveNoteResult {
+  note: ReadNote;
+  /** Set when a queued shared note was saved as private instead, never dropped. */
+  keptPrivate: "seat_ended" | "chapter_closed" | "not_allowed" | "unknown_visibility" | null;
+}
+
+/** GET /books/:id/notes?read=&chapter=&cursor=: the reader's layers. `mine` and `popular` come with the first page only. */
+export interface BookNotes {
+  mine: ReadNote[];
+  leader: ReadNote[];
+  /** Notes from the chapters whose group talk is open to the viewer. */
+  group: ReadNote[];
+  /** Classics only. */
+  popular: PopularHighlight[];
+  nextCursor: NextCursor;
+}
+
+/** GET /annotations?types=: the reader's own notes across every book, newest first. */
+export interface MyNotesPage {
+  notes: (ReadNote & {
+    book: BookRef | null;
+    chapterTitle: string | null;
+    sourceTitle: string | null;
+  })[];
+  nextCursor: NextCursor;
+}
+
+/** GET /reads/:id/chapters/:chapterId */
+export interface ChapterPage {
+  read: ReadRef & { book: BookRef; bookKind: ReadBookKind };
+  chapter: ReadChapterItem;
+  previousChapterId: string | null;
+  nextChapterId: string | null;
+  intro: string | null;
+  mine: ReadNote[];
+  /** Null until the chapter opens. */
+  leaderNotes: ReadNote[] | null;
+  /** In book order. Null until the viewer finishes the chapter or asks to see it; so is `thread`. */
+  groupNotes: ReadNotesPage | null;
+  thread: ReadThreadPage | null;
+}
+
+/** GET /reads/:id/chapters/:chapterId/notes?cursor=: further pages of the group's notes. */
+export interface ReadNotesPage {
+  notes: ReadNote[];
+  nextCursor: NextCursor;
+}
+
+// Threads, posts, polls, meetings
+
+export interface ReadThreadItem {
+  id: string;
+  title: string;
+  type: "discussion" | "announcement";
+  /** Set on a chapter's own thread, which has no author. */
+  chapterId: string | null;
+  isPinned: boolean;
+  hasSpoilers: boolean;
+  author: ProfileSummary | null;
+  postCount: number;
+  createdAt: number;
+}
+
+export interface ReadPostItem {
+  id: string;
+  parentPostId: string | null;
+  content: string;
+  hasSpoiler: boolean;
+  isPinned: boolean;
+  author: ProfileSummary | null;
+  likeCount: number;
+  likedByMe: boolean;
+  createdAt: number;
+}
+
+/** General threads only; a chapter's thread is on its chapter page. */
+export interface ReadThreadsPage {
+  threads: ReadThreadItem[];
+  nextCursor: NextCursor;
+}
+
+export interface ReadThreadPage {
+  read: ReadRef;
+  thread: ReadThreadItem;
+  canWrite: boolean;
+  posts: ReadPostItem[];
+  nextCursor: NextCursor;
+}
+
+export interface CreateReadThreadInput {
+  title: string;
+  body?: string;
+  /** An announcement tells everyone in the read; leaders only. */
+  type?: ReadThreadItem["type"];
+  hasSpoilers?: boolean;
+}
+
+export interface CreatePostInput {
+  content: string;
+  parentPostId?: string;
+  hasSpoiler?: boolean;
+}
+
+/** DELETE of another person's note, post or thread by a leader. */
+export interface RemoveInput {
+  reason?: string;
+}
+
+export type ReadPoll = ClubPollItem;
+export type ReadMeeting = ClubMeetingItem;
+
+export interface CreatePollInput {
+  title: string;
+  description?: string;
+  pollType: ReadPoll["pollType"];
+  options: ReadPoll["options"];
+  closesAt?: number;
+}
+
+export interface CreateMeetingInput {
+  title: string;
+  description?: string;
+  meetingDate: number;
+  endDate?: number;
+  meetingType?: "virtual" | "in_person" | "hybrid";
+  locationName?: string;
+  locationUrl?: string;
+}
+
+/** What the server sends down a read's socket: ids only. Screens refetch through the gated API. */
+export type ReadLiveMessage =
+  | { t: "presence"; users: string[] }
+  | { t: "thread"; threadId: string; chapterId: string | null }
+  | { t: "post"; threadId: string; chapterId: string | null }
+  | { t: "note"; chapterId: string }
+  | { t: "schedule" }
+  | { t: "seat" }
+  | { t: "tally"; pollId: string; tallies: Record<string, number>; closed?: boolean }
+  | { t: "pong" };
+
+// Offline
+
+/** `reader_chapter` in POST /sync: the earliest time wins, and it is never stale. */
+export interface SyncReaderChapterPayload {
+  bookId: string;
+  chapterId: string;
+  reachedAt?: number;
+  finishedAt?: number;
+}
+
+/** What POST /sync says about one queued note, beside its usual status. */
+export type SyncNoteOutcome = Pick<SaveNoteResult, "keptPrivate">;
