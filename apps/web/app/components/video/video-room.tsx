@@ -1,22 +1,26 @@
 // The room page's body: the rules and the way in, then the call. The video SDK is in video-call.client.tsx and is fetched only when
 // someone presses the button, so no other page's scripts carry it and the server never loads it.
 import {
+  mayEnter,
+  ROOM_KIND_LABEL,
+  ROOM_OVER,
+  ROOM_QUIET,
+  ROOM_RULES,
+  roomLine,
   roomReportTarget,
   useCloseRoom,
   useJoinRoom,
+  useLiveRoomStatus,
   useRemoveFromRoom,
+  useTimeLeft,
 } from "@foxing/client/video-rooms";
 import type { RoomJoin, RoomStatus } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { lazy, Suspense, useState } from "react";
+import { type ComponentProps, lazy, Suspense, useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
-import { mayEnter, ROOM_KIND_LABEL, roomLine, useLiveRoomStatus } from "./room-card";
 
 const VideoCall = lazy(() => import("./video-call.client"));
-
-const QUIET =
-  "A quiet hour: say your goal at the start, keep your microphone off while everyone works, and say how it went at the end.";
 
 export function VideoRoom({
   seed,
@@ -46,15 +50,15 @@ export function VideoRoom({
         <h1 className="fx-club-thread-title">{status.title}</h1>
         <p className="cap-text" data-size="small" data-face="ui">
           {ROOM_KIND_LABEL[status.kind]}
-          {status.kind === "meeting" ? "" : `. ${QUIET}`}
+          {status.kind === "meeting" ? "" : `. ${ROOM_QUIET}`}
         </p>
       </div>
 
       {call && !over ? (
         <Suspense fallback={<p role="status">Loading the room.</p>}>
-          <VideoCall
+          <TimedCall
             call={call}
-            onOver={setOver}
+            onOver={(why) => setOver(ROOM_OVER[why])}
             onEnd={call.host ? () => void close.run(at) : undefined}
             onRemove={call.host ? (userId) => remove.fire({ ...at, userId }) : undefined}
             actions={(person) =>
@@ -73,12 +77,9 @@ export function VideoRoom({
         <div className="cap-stack" data-gap="3">
           <p role="status">{over ?? roomLine(status)}</p>
           <ul className="cap-text" data-size="small" data-face="ui">
-            <li>Your camera and microphone start off. You turn them on.</li>
-            <li>
-              The host lets each person in from a waiting room, and can mute or remove anyone.
-            </li>
-            <li>Nothing is recorded, and nobody can share a screen.</li>
-            <li>Everyone here is 18 or older and has been a member for at least a day.</li>
+            {ROOM_RULES.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
           </ul>
           {mayEnter(status) && !over ? (
             <p>
@@ -98,4 +99,9 @@ export function VideoRoom({
       )}
     </div>
   );
+}
+
+/** The call, with the room's clock: the call's own file takes nothing of Foxing's but types. */
+function TimedCall(props: Omit<ComponentProps<typeof VideoCall>, "left">) {
+  return <VideoCall {...props} left={useTimeLeft(props.call.endsAt)} />;
 }

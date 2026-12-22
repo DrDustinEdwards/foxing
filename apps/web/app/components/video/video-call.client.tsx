@@ -1,7 +1,7 @@
 // The call itself, on Cloudflare RealtimeKit's core SDK with Foxing's own screen. Client only (.client: the server build leaves it
 // out) and loaded lazily by video-room.tsx. The token came from the server after its checks; what a person may do in the call
 // (no screen share, no recording, the host's waiting room) is set by their preset there, so nothing here can widen it.
-// It imports the SDK and React and nothing else of Foxing's: what it shares with other pages would be moved into the scripts every
+// It imports the SDK and React and nothing else of Foxing's but types: what it shares with other pages would be moved into the scripts every
 // page loads. Report and Remove come in from video-room.tsx.
 import {
   RealtimeKitProvider,
@@ -10,8 +10,9 @@ import {
   useRealtimeKitMeeting,
   useRealtimeKitSelector,
 } from "@cloudflare/realtimekit-react";
+import type { RoomOver } from "@foxing/client/video-rooms";
 import type { RoomJoin } from "@foxing/types";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 type Props = {
   call: RoomJoin;
@@ -19,19 +20,15 @@ type Props = {
   actions: (person: { id: string; name: string }) => ReactNode;
   /** The host's Remove, by Foxing user id. */
   onRemove?: (userId: string) => void;
-  /** The call is over for this person; the sentence says why. */
-  onOver: (why: string) => void;
+  /** The call is over for this person, and why. */
+  onOver: (why: RoomOver) => void;
+  /** How long until the room's time is up, in milliseconds. */
+  left: number;
   /** The host's "End the call for everyone". */
   onEnd?: () => void;
 };
 
-const OVER: Record<string, string> = {
-  kicked: "The host removed you from this call.",
-  rejected: "The host did not let you in.",
-  ended: "This call has ended.",
-  left: "You left the call.",
-  failed: "The call could not connect. Check your connection and try again.",
-};
+const OVER: readonly string[] = ["kicked", "rejected", "ended", "left"] satisfies RoomOver[];
 
 export default function VideoCall(props: Props) {
   const [meeting, initMeeting] = useRealtimeKitClient();
@@ -44,7 +41,7 @@ export default function VideoCall(props: Props) {
     // Everyone comes in with the microphone and the camera off.
     void initMeeting({ authToken: call.token, defaults: { audio: false, video: false } })
       .then((made) => made?.join())
-      .catch(() => onOver(OVER.failed));
+      .catch(() => onOver("failed"));
   }, [initMeeting, call.token, onOver]);
 
   // Leaving the page leaves the call.
@@ -57,24 +54,23 @@ export default function VideoCall(props: Props) {
   );
 }
 
-function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
+function Call({ call, left, actions, onRemove, onOver, onEnd }: Props) {
   const { meeting } = useRealtimeKitMeeting();
   const state = useRealtimeKitSelector((m) => m.self.roomState);
   const others = useRealtimeKitSelector((m) => m.participants.joined.toArray());
   const waiting = useRealtimeKitSelector((m) => m.participants.waitlisted.toArray());
   const micOn = useRealtimeKitSelector((m) => m.self.audioEnabled);
   const camOn = useRealtimeKitSelector((m) => m.self.videoEnabled);
-  const left = useTimeLeft(call.endsAt);
 
   useEffect(() => {
-    if (OVER[state]) onOver(OVER[state]);
+    if (OVER.includes(state)) onOver(state as RoomOver);
   }, [state, onOver]);
 
   // The room's time is up: this browser leaves by itself, and the server shuts the room for anyone who does not.
   useEffect(() => {
     if (left > 0) return;
     leave(meeting);
-    onOver(OVER.ended);
+    onOver("ended");
   }, [left, meeting, onOver]);
 
   if (state === "init") return <p role="status">Connecting.</p>;
@@ -243,14 +239,4 @@ function Voice({ person }: { person: RTKParticipant }) {
   }, [audioEnabled, audioTrack]);
   // oxlint-disable-next-line jsx-a11y/media-has-caption -- a live voice: there is nothing to caption ahead of time
   return <audio ref={ref} autoPlay />;
-}
-
-/** Milliseconds until the room's time is up, counted down every 15 seconds. */
-function useTimeLeft(endsAt: number) {
-  const [left, setLeft] = useState(() => endsAt - Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setLeft(endsAt - Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, [endsAt]);
-  return left;
 }
