@@ -11,7 +11,6 @@ import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
-import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
 import { ThreadRow } from "@/components/reads/thread-row";
@@ -252,7 +251,7 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const canWrite = read.state !== "cancelled" && !muted; // codespell:ignore
   const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
-  const [sheet, setSheet] = useState<"thread" | "starter" | null>(null);
+  const [sheet, setSheet] = useState<"thread" | null>(null);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   const openThread = (threadId: string) => {
     setSheet(null);
@@ -310,11 +309,8 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
       ))}
       {canWrite ? (
-        <View className="flex-row" style={{ gap: 8, marginTop: 8 }}>
+        <View className="flex-row" style={{ marginTop: 8 }}>
           <Button label="New thread" quiet onPress={() => setSheet("thread")} />
-          {leads && read.book ? (
-            <Button label="Draft questions with AI" quiet onPress={() => setSheet("starter")} />
-          ) : null}
         </View>
       ) : null}
 
@@ -349,14 +345,6 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
       <NewThreadSheet
         visible={sheet === "thread"}
         clubId={read.id}
-        onClose={() => setSheet(null)}
-        onPosted={openThread}
-      />
-      <DiscussionStarterSheet
-        visible={sheet === "starter"}
-        clubId={read.id}
-        bookTitle={read.book?.title ?? null}
-        bookId={read.book?.id ?? null}
         onClose={() => setSheet(null)}
         onPosted={openThread}
       />
