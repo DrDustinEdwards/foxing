@@ -45,20 +45,20 @@
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/email-confirm": {
-      "budget_bytes": 219400,
-      "reason": "hydrates React for the email-change link"
+      "budget_bytes": 219900,
+      "reason": "hydrates React for the email-change link; the shared route list gained the writer's three pages"
     },
     "routes/login": {
-      "budget_bytes": 219000,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 219500,
+      "reason": "hydrates React for the sign-in form; the shared route list gained the writer's three pages"
     },
     "routes/read": {
       "budget_bytes": 226000,
       "reason": "the in-browser book reader hydrates React and carries report and block"
     },
     "routes/search": {
-      "budget_bytes": 231500,
-      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step"
+      "budget_bytes": 232400,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; the shared route list gained the writer's three pages"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 218900,
