@@ -13,6 +13,8 @@ export type ReadErrorCode =
   | "chapter_closed"
   | "chapter_in_use"
   | "file_preparing"
+  /** The word filter refused shared writing; `detail` says why and links the terms. */
+  | "not_allowed"
   | "payment_required"
   | "payouts_required"
   | "plus_required"

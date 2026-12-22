@@ -28,6 +28,8 @@ describe("blocks and reports", () => {
       schema.blocks,
       schema.adminAuditLog,
       schema.annotations,
+      schema.diaryEntries,
+      schema.readingLists,
       schema.closeFriends,
       schema.follows,
       schema.clubPosts,
@@ -163,5 +165,170 @@ describe("blocks and reports", () => {
     const [row] = await db().select().from(schema.reports);
     expect(row.status).toBe("actioned");
     expect(row.handledAt).toBeInstanceOf(Date);
+  });
+
+  it("takes reports on a shared review and a public list, never a private one", async () => {
+    const d = db();
+    await d.insert(schema.diaryEntries).values([
+      {
+        id: "d-public",
+        userId: "bob",
+        bookId: "b1",
+        review: "Loved it",
+        visibility: "public",
+        logDate: new Date(),
+      },
+      {
+        id: "d-private",
+        userId: "bob",
+        bookId: "b1",
+        review: "Mine",
+        visibility: "private",
+        logDate: new Date(),
+      },
+    ]);
+    await d.insert(schema.readingLists).values([
+      { id: "l-public", userId: "bob", title: "Sea books", isPublic: true },
+      { id: "l-private", userId: "bob", title: "Later", isPublic: false },
+    ]);
+    const on = (targetType: string, targetId: string) =>
+      report("ana", { targetType, targetId, reason: "spam" });
+
+    expect((await on("book_review", "d-public")).status).toBe(201);
+    expect((await on("reader_list", "l-public")).status).toBe(201);
+    expect((await on("book_review", "d-private")).status).toBe(404);
+    await d.insert(schema.diaryEntries).values({
+      id: "d-rating",
+      userId: "bob",
+      bookId: "b1",
+      ratingHalf: 8,
+      visibility: "public",
+      logDate: new Date(),
+    });
+    expect((await on("book_review", "d-rating")).status).toBe(404);
+    expect((await on("reader_list", "l-private")).status).toBe(404);
+
+    await seedUser("admin");
+    const { items } = (await (await call("/admin/reports", { user: "admin" })).json()) as {
+      items: { content: string; reported: string }[];
+    };
+    expect(items.map((r) => r.content)).toEqual(["Loved it", "Sea books"]);
+  });
+
+  it("refuses shared writing with a blocked word and says why; private writing is not checked", async () => {
+    const send = (path: string, body: unknown, method = "POST") =>
+      call(path, { method, user: "bob", body });
+    const note = (visibility: string) =>
+      send("/annotations", { bookId: "b1", type: "note", body: "kys", visibility });
+
+    const refused = await send("/threads/t1/posts", { content: "Just KYS." });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({
+      code: "not_allowed",
+      detail: expect.stringContaining("terms#what-is-not-allowed"),
+    });
+    expect((await send("/threads/t1/posts", { content: "The keys to chapter 3" })).status).toBe(
+      201,
+    );
+    expect((await send("/clubs/c1/threads", { title: "kys" })).status).toBe(422);
+    expect((await send("/me", { bio: "kys" }, "PATCH")).status).toBe(422);
+    expect((await send("/lists", { title: "kys", isPublic: true })).status).toBe(422);
+    expect((await send("/lists", { title: "kys" })).status).toBe(201);
+    expect(
+      (await send("/diary", { bookId: "b1", review: "kys", visibility: "public" })).status,
+    ).toBe(422);
+
+    expect((await note("public")).status).toBe(422);
+    const mine = await note("private");
+    expect(mine.status).toBe(201);
+    const { annotation: saved } = (await mine.json()) as { annotation: { id: string } };
+    expect((await send(`/annotations/${saved.id}`, { visibility: "public" }, "PATCH")).status).toBe(
+      422,
+    );
+    expect(
+      (await send(`/annotations/${saved.id}`, { body: "Better", visibility: "public" }, "PATCH"))
+        .status,
+    ).toBe(200);
+  });
+
+  it("checks genres and public shelves, club comments whatever their visibility, and leaves old text alone on other edits", async () => {
+    const send = (path: string, body: unknown, method = "POST") =>
+      call(path, { method, user: "bob", body });
+    expect((await send("/me", { favoriteGenres: ["kys"] }, "PATCH")).status).toBe(422);
+    expect((await send("/shelves", { name: "kys", isPublic: true })).status).toBe(422);
+    expect((await send("/shelves", { name: "kys" })).status).toBe(201);
+
+    await annotation("c-bob", "bob", {
+      type: "comment",
+      clubId: "c1",
+      visibility: "club",
+      body: "Hi",
+    });
+    const hide = { visibility: "private", body: "kys" };
+    expect((await send("/annotations/c-bob", hide, "PATCH")).status).toBe(422);
+    await call("/sync", {
+      method: "POST",
+      user: "bob",
+      body: {
+        ops: [
+          {
+            id: "c-bob",
+            resource: "annotation",
+            verb: "update",
+            clientTs: Date.now() + 1000,
+            payload: hide,
+          },
+        ],
+      },
+    });
+    const [comment] = await db().select().from(schema.annotations);
+    expect(comment).toMatchObject({ body: "Hi", visibility: "club" });
+
+    await annotation("a-old", "bob", { body: "kys" });
+    expect((await send("/annotations/a-old", { isPinned: true }, "PATCH")).status).toBe(200);
+  });
+
+  it("keeps a queued note private instead of dropping it when the filter refuses it", async () => {
+    const op = (id: string, verb: string, payload: unknown) => ({
+      id,
+      resource: "annotation",
+      verb,
+      clientTs: Date.now(),
+      payload,
+    });
+    await call("/sync", {
+      method: "POST",
+      user: "bob",
+      body: {
+        ops: [
+          op("s1", "create", { bookId: "b1", type: "note", body: "kys", visibility: "public" }),
+          op("s2", "create", { bookId: "b1", type: "note", body: "Fine", visibility: "public" }),
+        ],
+      },
+    });
+    const rows = async () =>
+      (await db().select().from(schema.annotations).orderBy(schema.annotations.id)).map((r) => [
+        r.id,
+        r.body,
+        r.visibility,
+      ]);
+    expect(await rows()).toEqual([
+      ["s1", "kys", "private"],
+      ["s2", "Fine", "public"],
+    ]);
+
+    const later = (id: string, payload: unknown) => ({
+      ...op(id, "update", payload),
+      clientTs: Date.now() + 1000,
+    });
+    await call("/sync", {
+      method: "POST",
+      user: "bob",
+      body: { ops: [later("s1", { visibility: "public" }), later("s2", { body: "kys" })] },
+    });
+    expect(await rows()).toEqual([
+      ["s1", "kys", "private"],
+      ["s2", "kys", "private"],
+    ]);
   });
 });
