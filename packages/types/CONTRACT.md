@@ -260,7 +260,7 @@ Cache keys: `clubs`, `clubsIndex`, `clubPages`, `clubPage` and `accountClubs` be
 | notification categories                             | `streak` goes, `reads` is new; types `streak_at_risk` and `goal_met` go, `ReadNotificationType` is new                                                                                                                 |
 | activity                                            | joining a read writes no `joined_club` row                                                                                                                                                                             |
 | companion                                           | `word_aspect`, `language_difficulty`, `deep_dive`, `semantic_search`, `word_wise`, `chapter_feature`, `recommendations`, `reading_personality`, `book_insight` go; `story_so_far` is new. `GET /recommendations` stays |
-| `ReportTarget`                                      | gains `read`, in item 6; `book_review` and `reader_list` are live                                                                                                                                                      |
+| `ReportTarget`                                      | `read`, `book_review` and `reader_list` are live                                                                                                                                                                       |
 
 ### Routes
 
