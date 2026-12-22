@@ -1,20 +1,14 @@
 import { type Browser, type Frame, type Locator, type Page, expect, test } from "@playwright/test";
 
-// THE THREE-ACCOUNT GATE for the social reading moat. Three real browser sessions, each
-// signed in through the visible login form (no minted tokens, no header sessions):
-//   A = club owner, shares a highlight to the club via the visible "Share to club" control
-//   B = club member, sees A's highlight attributed IN-READER and replies via the popover
-//   C = NOT a member, and NEVER sees A's highlight in ANY layer, nor the thread
-// The "C never sees it" assertion is the hard gate. Plus one progress-gate assertion.
+// The three-reader gate on shared notes. Three real browser sessions, each signed in through the visible sign-in form:
+//   A leads a read of the book and shares a highlight with it through the visible "Share with my read" control
+//   B holds a seat, sees A's highlight in the reader and answers it in the popover
+//   C holds no seat and never sees the highlight in any layer, nor the answer
+// "C never sees it" is the hard gate.
 //
-// State (accounts + club + membership + current read) is seeded by
-// scripts/seed-e2e-social.mjs; every interaction UNDER TEST here is a real click/type on
-// a visible control, per the e2e rule.
+// The accounts come from scripts/seed-e2e-social.mjs. The read itself is made here, through A's and B's own calls to the site
+// (ensureRead): that is setup, and every step under test is a click or typing on a visible control.
 const SLUG = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
-
-// The Contents entry all three readers open, so each lands on the same page of the same
-// chapter (same device profile, default settings) and can find A's passage there.
-const TOC_ENTRY = 2;
 
 // A paragraph of real prose rather than a heading, a byline or a one-line title.
 const MIN_WORDS = 8;
@@ -157,8 +151,9 @@ async function isMarked(passage: Passage): Promise<boolean> {
   return paragraphs[passage.index]?.marked ?? false;
 }
 
-// Open the book and jump to the shared chapter through the visible Contents list.
-async function openReader(browser: Browser, storageState: string): Promise<Page> {
+// Open the book and jump to the read's first open chapter through the visible Contents list, so each reader lands on the same
+// page of the same chapter (same device profile, default settings) and can find A's passage there.
+async function openReader(browser: Browser, storageState: string, chapter: string): Promise<Page> {
   const ctx = await browser.newContext({ storageState });
   const page = await ctx.newPage();
   await page.goto(`/read/${SLUG}`);
@@ -169,8 +164,7 @@ async function openReader(browser: Browser, storageState: string): Promise<Page>
   await page.getByRole("button", { name: "Contents" }).click();
   const toc = page.getByRole("navigation", { name: /table of contents/i });
   await expect(toc).toBeVisible();
-  const entries = toc.getByRole("button");
-  await entries.nth(Math.min(TOC_ENTRY, (await entries.count()) - 1)).click();
+  await toc.getByRole("button", { name: chapter, exact: true }).first().click();
   await expect(toc).toHaveCount(0);
   // The jump has landed when the position moved, or the reader already stood at the start
   // of a resource (a reader whose saved place is that chapter's first page).
@@ -184,24 +178,99 @@ async function openReader(browser: Browser, storageState: string): Promise<Page>
   return page;
 }
 
-// Remove the club highlights A left in this book. The test deletes its own highlight as its
-// last step, so every run that failed before that step left one behind, and by 31 Oct 36 of
-// them covered every paragraph of the shared chapter: findParagraph found no unmarked passage
-// and the gate failed before testing anything. This is setup through A's own API, not a step
-// under test; the share and the delete under test stay clicks on visible controls.
-async function clearLeftoverClubHighlights(browser: Browser, storageState: string): Promise<void> {
+type Api = {
+  get: (path: string) => Promise<unknown>;
+  send: (method: string, path: string, data?: unknown) => Promise<unknown>;
+};
+
+// One reader's own calls to the site, each checked.
+async function apiOf(
+  browser: Browser,
+  storageState: string,
+): Promise<Api & { close: () => Promise<void> }> {
   const ctx = await browser.newContext({ storageState });
-  const list = await ctx.request.get("/api/v1/annotations?types=highlight");
-  expect(list.ok(), `listing A's highlights answered ${list.status()}`).toBe(true);
-  const { annotations } = (await list.json()) as {
-    annotations: { id: string; bookSlug: string | null; visibility: string }[];
+  const send = async (method: string, path: string, data?: unknown) => {
+    const res = await ctx.request.fetch(`/api/v1${path}`, { method, data });
+    expect(res.ok(), `${method} ${path} answered ${res.status()}: ${await res.text()}`).toBe(true);
+    return res.status() === 204 ? null : res.json();
   };
-  for (const a of annotations) {
-    if (a.bookSlug !== SLUG || a.visibility !== "club") continue;
-    const res = await ctx.request.delete(`/api/v1/annotations/${a.id}`);
-    expect(res.ok(), `deleting a leftover highlight answered ${res.status()}`).toBe(true);
+  return { get: (path) => send("GET", path), send, close: () => ctx.close() };
+}
+
+type MyReads = {
+  reads: {
+    id: string;
+    state: string;
+    book: { slug: string } | null;
+    seat: { role: string; status: string };
+  }[];
+};
+const holds = (list: MyReads, readId?: string) =>
+  list.reads.find(
+    (r) =>
+      (readId ? r.id === readId : r.book?.slug === SLUG && r.seat.role === "owner") &&
+      r.seat.status === "active" &&
+      (r.state === "draft" || r.state === "open" || r.state === "running"),
+  );
+
+/**
+ * A leads a read of the book that has started, with every chapter open, and B holds a seat in it. Made once and found again on
+ * later runs: A's own calls make, schedule and publish it, and B's own call joins it. Answers the title of its first open chapter.
+ */
+async function ensureRead(browser: Browser): Promise<string> {
+  const a = await apiOf(browser, "e2e/.auth/plus.json");
+  const b = await apiOf(browser, "e2e/.auth/social-b.json");
+  const book = (await a.get(`/books/${SLUG}/chapters`)) as {
+    bookId: string;
+    chapters: { id: string; isBody: boolean }[];
+  };
+  let read = holds((await a.get("/reads/mine")) as MyReads);
+  if (!read) {
+    const made = (await a.send("POST", "/reads", {
+      title: "E2E social read",
+      about: "The shared-notes test reads here.",
+      bookId: book.bookId,
+      timezone: "America/Chicago",
+      visibility: "private",
+    })) as { read: { id: string } };
+    read = {
+      id: made.read.id,
+      state: "draft",
+      book: { slug: SLUG },
+      seat: { role: "owner", status: "active" },
+    };
   }
-  await ctx.close();
+  type ReadPage = {
+    chapters: { title: string; isOpen: boolean; opensAt: number | null }[];
+    leading: { joinCode: string | null } | null;
+  };
+  const page = (await a.get(`/reads/${read.id}`)) as ReadPage;
+  if (!page.chapters.some((c) => c.opensAt !== null && c.opensAt <= Date.now())) {
+    const opened = Date.now() - 3_600_000;
+    await a.send("PUT", `/reads/${read.id}/schedule`, {
+      chapters: book.chapters
+        .filter((c) => c.isBody)
+        .map((c) => ({ chapterId: c.id, opensAt: opened })),
+    });
+  }
+  if (read.state === "draft") await a.send("POST", `/reads/${read.id}/publish`);
+  // The read is private, so B joins by its invite code, as a reader with the link would.
+  if (!holds((await b.get("/reads/mine")) as MyReads, read.id))
+    await b.send("POST", `/join/${page.leading?.joinCode}`);
+  // The highlights A shared and never removed, from runs that failed before their last step: enough of them cover every paragraph
+  // of the chapter, and the test then finds no unmarked passage.
+  const mine = (await a.get("/annotations?types=highlight")) as {
+    notes: { id: string; visibility: string; book: { slug: string } | null }[];
+  };
+  for (const n of mine.notes) {
+    if (n.book?.slug === SLUG && n.visibility === "read")
+      await a.send("DELETE", `/annotations/${n.id}`);
+  }
+  const first = ((await a.get(`/reads/${read.id}`)) as ReadPage).chapters.find((c) => c.isOpen);
+  expect(first, "the read has no open chapter").toBeDefined();
+  await a.close();
+  await b.close();
+  return first!.title;
 }
 
 // Tap a passage the way a reader does: a single click on its first line. Decorations
@@ -220,14 +289,14 @@ async function tapOpen(passage: Passage, popover: Locator): Promise<void> {
   await expect(popover).toBeVisible();
 }
 
-test.describe("social reading: three-account gate", () => {
-  test("A shares to club, B sees + replies, C never sees it", async ({ browser }) => {
+test.describe("social reading: three-reader gate", () => {
+  test("A shares with the read, B sees and answers, C never sees it", async ({ browser }) => {
     // Three signed-in readers against the live site, each opening a book and paging to a
     // chapter, then A undoing its highlight.
     test.setTimeout(240_000);
 
-    await clearLeftoverClubHighlights(browser, "e2e/.auth/plus.json");
-    const a = await openReader(browser, "e2e/.auth/plus.json");
+    const chapter = await ensureRead(browser);
+    const a = await openReader(browser, "e2e/.auth/plus.json", chapter);
     // A passage A has not marked yet: one A already highlighted opens A's edit popover on
     // a click instead of a fresh selection.
     const passage = await findParagraph(a, undefined, true);
@@ -236,10 +305,9 @@ test.describe("social reading: three-account gate", () => {
     await passage.frame.locator("p").nth(passage.index).click({ clickCount: 3 });
     const toolbar = a.getByRole("toolbar", { name: /highlight selection/i });
     await expect(toolbar).toBeVisible();
-    // The "Share to club" toggle only renders when this book is a current read of one of
-    // your active clubs -- the seed guarantees it for A.
-    await toolbar.getByRole("button", { name: /share to club/i }).click();
-    // Any color commits the highlight; with the toggle on it is saved club-visible.
+    // "Share with my read" only shows to a reader with a seat in a read of this book: A leads one.
+    await toolbar.getByRole("button", { name: /share with my read/i }).click();
+    // Any color saves the highlight; with the toggle on it is shared with the read.
     await toolbar
       .getByRole("button", { name: /highlight:/i })
       .first()
@@ -250,9 +318,10 @@ test.describe("social reading: three-account gate", () => {
     await expect(a.getByText(/^Saving/)).toHaveCount(0);
     await expect(a.getByText(/could not/i)).toHaveCount(0);
 
-    const b = await openReader(browser, "e2e/.auth/social-b.json");
-    // The chip's name carries the count of club annotations after the label.
-    await b.getByRole("button", { name: /^my clubs/i }).click();
+    const b = await openReader(browser, "e2e/.auth/social-b.json", chapter);
+    // The chip's name carries the count of the read's notes after the label. The layer is on from the start for a new reader.
+    const readLayer = b.getByRole("button", { name: /^my read/i });
+    if ((await readLayer.getAttribute("aria-pressed")) !== "true") await readLayer.click();
     const bPassage = await findParagraph(b, passage.text);
     // Tapping A's shared passage opens the attribution popover.
     const attribution = b.getByRole("dialog", { name: /annotation by/i });
@@ -264,12 +333,12 @@ test.describe("social reading: three-account gate", () => {
     await attribution.getByRole("button", { name: /^reply$/i }).click();
     await expect(attribution.getByText(replyText)).toBeVisible();
 
-    const c = await openReader(browser, "e2e/.auth/social-c.json");
-    // A non-member has no club annotations at all: the chip carries no count.
-    await expect(c.getByRole("button", { name: "My clubs", exact: true })).toBeVisible();
-    // Turn on every social layer C can: a non-member must still see nothing of the club.
-    await c.getByRole("button", { name: /^my clubs/i }).click();
-    await c.getByRole("button", { name: /^everyone/i }).click();
+    const c = await openReader(browser, "e2e/.auth/social-c.json", chapter);
+    // A reader with no seat has no read layer at all.
+    await expect(c.getByRole("button", { name: /^my read/i })).toHaveCount(0);
+    // With every layer C has turned on, C still sees nothing of the read.
+    const everyone = c.getByRole("button", { name: /^everyone/i });
+    if ((await everyone.getAttribute("aria-pressed")) !== "true") await everyone.click();
     // Tapping the very passage A shared opens no attribution popover for C.
     const cPassage = await findParagraph(c, passage.text);
     expect(await isMarked(cPassage)).toBe(false);

@@ -3,18 +3,21 @@ import { highlightPalette, useColors } from "@/constants/colors";
 import type { HighlightColor } from "@/components/reader/floating-pill";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import type { PassageCommentMarker, ReaderRef } from "@/components/reader/reader-types";
-import type { useBookAnnotations } from "@foxing/client";
+import { passageNotes } from "@/lib/reader-data";
+import type * as W from "@foxing/types";
 
 // Pushes the reader's own highlights, popular highlights and passage comments into the native reader.
 export function useReaderLayerSync({
   readerRef,
   ready,
   layers,
+  readId,
   popularEnabled,
 }: {
   readerRef: RefObject<ReaderRef | null>;
   ready: boolean;
-  layers: ReturnType<typeof useBookAnnotations>;
+  layers: W.BookNotes | undefined;
+  readId: string | null;
   popularEnabled: boolean;
 }) {
   const colors = useColors();
@@ -30,7 +33,7 @@ export function useReaderLayerSync({
   useEffect(() => {
     if (!ready) return;
     const current = new Set<string>();
-    for (const m of layers.data?.mine ?? []) {
+    for (const m of layers?.mine ?? []) {
       if (m.type === "highlight" && m.locator) {
         const cfi = encodeLocator(m.locator);
         current.add(cfi);
@@ -41,7 +44,7 @@ export function useReaderLayerSync({
       if (!current.has(cfi)) readerRef.current?.removeHighlight(cfi);
     }
     painted.current = current;
-  }, [ready, layers.data?.mine, readerRef]);
+  }, [ready, layers?.mine, readerRef]);
 
   useEffect(() => {
     if (!ready) return;
@@ -49,20 +52,19 @@ export function useReaderLayerSync({
       readerRef.current?.setPopularHighlights([]);
       return;
     }
-    const list = (layers.data?.popular ?? [])
+    const list = (layers?.popular ?? [])
       .filter((p) => p.count >= 3 && p.locator)
       .map((p) => ({ text: p.normalizedText, cfi: encodeLocator(p.locator!), count: p.count }));
     readerRef.current?.setPopularHighlights(list, colors.textTertiary);
-  }, [ready, layers.data?.popular, popularEnabled, colors.textTertiary, readerRef]);
+  }, [ready, layers?.popular, popularEnabled, colors.textTertiary, readerRef]);
 
   useEffect(() => {
     if (!ready) return;
-    const markers: PassageCommentMarker[] = (layers.data?.comments ?? [])
-      .filter((c) => !c.parentId && c.locator)
-      .map((c) => ({
-        cfi: encodeLocator(c.locator!),
-        passageText: (c.locator?.text as { highlight?: string } | undefined)?.highlight ?? "",
-      }));
+    const markers: PassageCommentMarker[] = passageNotes(layers, readId).map((c) => ({
+      cfi: encodeLocator(c.locator!),
+      passageText:
+        c.quote ?? (c.locator?.text as { highlight?: string } | undefined)?.highlight ?? "",
+    }));
     readerRef.current?.setPassageComments(markers, colors.brandUi);
-  }, [ready, layers.data?.comments, colors.brandUi, readerRef]);
+  }, [ready, layers, readId, colors.brandUi, readerRef]);
 }

@@ -17,7 +17,7 @@ const PUBLIC_LINKS = [
 ];
 const SIGNED_IN_LINKS = [
   { to: "/lists", label: "Reading lists" },
-  { to: "/clubs", label: "Reading clubs" },
+  { to: "/reads", label: "Reads" },
   { to: "/people", label: "Readers" },
   { to: "/today", label: "Today" },
   { to: "/library", label: "Your library" },
@@ -100,8 +100,8 @@ export async function liveCommands(q: string, signal: AbortSignal, go: Go): Prom
     ...(data.clubs ?? []).map((c) => ({
       id: `club:${c.slug}`,
       label: c.name,
-      group: "Clubs",
-      run: () => go(`/clubs/${c.slug}`),
+      group: "Reads",
+      run: () => go(`/reads/${c.slug}`),
     })),
   ];
 }

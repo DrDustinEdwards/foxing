@@ -1,0 +1,24 @@
+// What a read's thread and chapter pages load: the signed-in reader, and whether they lead the read.
+import { createDb, DomainError, readGate } from "@foxing/core";
+import { requireProfile } from "./profile.server";
+
+/** A page the gate does not show is "not found", exactly as its API answers. */
+export async function gated<T>(load: () => Promise<T | null>): Promise<T> {
+  try {
+    const page = await load();
+    if (page) return page;
+  } catch (err) {
+    if (!(err instanceof DomainError) || err.status !== 404) throw err;
+  }
+  throw new Response("Not found", { status: 404 });
+}
+
+export async function seatViewer(env: Env, request: Request) {
+  const { user } = await requireProfile(env, request);
+  const db = createDb(env.DB);
+  return {
+    db,
+    viewerId: user.id,
+    leads: async (readId: string) => !!(await readGate(db, user.id, readId))?.leads,
+  };
+}

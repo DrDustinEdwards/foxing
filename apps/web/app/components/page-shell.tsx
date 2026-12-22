@@ -22,7 +22,7 @@ import { Container } from "./ui";
 // (footer and account menu), off the main menu.
 const SIGNED_IN = [
   { id: "today", href: "/today", label: "Today" },
-  { id: "reads", href: "/clubs", label: "Reads" },
+  { id: "reads", href: "/reads", label: "Reads" },
   { id: "library", href: "/library", label: "Library" },
 ];
 

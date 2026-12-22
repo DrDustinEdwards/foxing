@@ -19,6 +19,7 @@ export function useCompanion() {
   const [done, setDone] = useState<Partial<CompanionDone>>({});
   const last = useRef<CompanionRequest | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const agreeing = useRef(false);
 
   const run = useCallback(
     async (req: CompanionRequest): Promise<string | null> => {
@@ -63,19 +64,30 @@ export function useCompanion() {
     [api],
   );
 
-  /** The reader's one-time yes to sending their text to Anthropic; the request it interrupted then runs. */
-  const consent = useCallback(async () => {
+  /** The reader's one-time yes to sending their text to Anthropic; the request it interrupted then runs, and its answer comes back as `run`'s does. */
+  const consent = useCallback(async (): Promise<string | null> => {
+    // A second tap before the first is answered asks nothing.
+    if (agreeing.current) return null;
+    agreeing.current = true;
+    setPending(true);
     try {
       await api.post("/companion/consent");
     } catch (err) {
       setError(err);
-      return;
+      setPending(false);
+      return null;
+    } finally {
+      agreeing.current = false;
     }
-    if (last.current) await run(last.current);
+    // A sheet closed meanwhile (reset) has nothing left to ask.
+    if (last.current) return run(last.current);
+    setPending(false);
+    return null;
   }, [api, run]);
 
   const reset = useCallback(() => {
     abort.current?.abort();
+    last.current = null;
     setText("");
     setDone({});
     setError(null);
