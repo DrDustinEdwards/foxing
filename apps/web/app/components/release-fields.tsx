@@ -132,7 +132,7 @@ export function RightsFields({ basis, statement }: { basis?: RightsBasis; statem
           {RIGHTS_BASIS_LABELS[b]}
         </label>
       ))}
-      <Field id="statement" label="In your words. For a licence, say who gave it and when.">
+      <Field id="statement" label="In your words. For a license, say who gave it and when.">
         <textarea
           id="statement"
           name="statement"

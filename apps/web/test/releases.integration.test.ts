@@ -225,7 +225,7 @@ describe("a release outside its writer's pages", () => {
     ]);
   });
 
-  it("never shows in the catalogue: search, suggestions or the book's public page", async () => {
+  it("never shows in the catalog: search, suggestions or the book's public page", async () => {
     const book = await release("writer", { ...NEW, title: "Zyxwvut Unfindable" });
     for (const path of [
       "/search?q=Zyxwvut",

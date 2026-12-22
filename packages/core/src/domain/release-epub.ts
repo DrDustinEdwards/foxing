@@ -1,6 +1,7 @@
 // A release as files: the compiled EPUB 3 (the finished ebook, and the file that goes to print) and the web reader's manifest. Both are
 // built from the stored chapter documents (ch-<chapter id>.xhtml) and the imported resources under res/; nothing here reads a database
 // or holds more than one chapter at a time.
+import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { createHash } from "node:crypto";
 import { CHARS_PER_POSITION, type PositionList, type RwpmManifest } from "./epub-explode";
 
@@ -33,14 +34,6 @@ const XHTML = "application/xhtml+xml";
 const PUBLISHER = "Foxing Press";
 
 const chapterFile = (id: string) => `ch-${id}.xhtml`;
-
-function esc(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 /** A path as a relative URL: each part escaped, the slashes kept. */
 function urlPath(path: string): string {
@@ -104,7 +97,7 @@ export async function* releaseEpubFiles(
     const body = await r.open();
     if (!body) continue;
     items.push(
-      `<item id="r${i}" href="${esc(urlPath(r.path))}" media-type="${esc(r.type)}"${
+      `<item id="r${i}" href="${escapeHtml(urlPath(r.path))}" media-type="${escapeHtml(r.type)}"${
         r.path === coverPath ? ' properties="cover-image"' : ""
       }/>`,
     );
@@ -116,15 +109,15 @@ export async function* releaseEpubFiles(
   yield file(
     "OEBPS/package.opf",
     `<?xml version="1.0" encoding="utf-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="${esc(language)}">
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="${escapeHtml(language)}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-<dc:identifier id="pub-id">${esc(meta.identifier)}</dc:identifier>
-<dc:title>${esc(meta.title)}</dc:title>
-<dc:creator>${esc(meta.author)}</dc:creator>
-<dc:language>${esc(language)}</dc:language>
+<dc:identifier id="pub-id">${escapeHtml(meta.identifier)}</dc:identifier>
+<dc:title>${escapeHtml(meta.title)}</dc:title>
+<dc:creator>${escapeHtml(meta.author)}</dc:creator>
+<dc:language>${escapeHtml(language)}</dc:language>
 <dc:publisher>${PUBLISHER}</dc:publisher>
-${meta.description ? `<dc:description>${esc(meta.description)}</dc:description>\n` : ""}${
-      meta.rights ? `<dc:rights>${esc(meta.rights)}</dc:rights>\n` : ""
+${meta.description ? `<dc:description>${escapeHtml(meta.description)}</dc:description>\n` : ""}${
+      meta.rights ? `<dc:rights>${escapeHtml(meta.rights)}</dc:rights>\n` : ""
     }<meta property="dcterms:modified">${modified}</meta>
 </metadata>
 <manifest>
@@ -140,12 +133,12 @@ ${packed.map((_, i) => `<itemref idref="c${i}"/>`).join("\n")}
     "OEBPS/nav.xhtml",
     `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${esc(language)}" xml:lang="${esc(language)}">
-<head><meta charset="utf-8"/><title>${esc(meta.title)}</title></head>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${escapeHtml(language)}" xml:lang="${escapeHtml(language)}">
+<head><meta charset="utf-8"/><title>${escapeHtml(meta.title)}</title></head>
 <body>
 <nav epub:type="toc" id="toc"><h1>Contents</h1>
 <ol>
-${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${esc(c.title)}</a></li>`).join("\n")}
+${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${escapeHtml(c.title)}</a></li>`).join("\n")}
 </ol>
 </nav>
 </body>
@@ -155,14 +148,14 @@ ${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${esc(c.title)}
   yield file(
     "OEBPS/toc.ncx",
     `<?xml version="1.0" encoding="utf-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="${esc(language)}">
-<head><meta name="dtb:uid" content="${esc(meta.identifier)}"/></head>
-<docTitle><text>${esc(meta.title)}</text></docTitle>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="${escapeHtml(language)}">
+<head><meta name="dtb:uid" content="${escapeHtml(meta.identifier)}"/></head>
+<docTitle><text>${escapeHtml(meta.title)}</text></docTitle>
 <navMap>
 ${packed
   .map(
     (c, i) =>
-      `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${esc(c.title)}</text></navLabel><content src="${urlPath(chapterFile(c.id))}"/></navPoint>`,
+      `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(c.title)}</text></navLabel><content src="${urlPath(chapterFile(c.id))}"/></navPoint>`,
   )
   .join("\n")}
 </navMap>

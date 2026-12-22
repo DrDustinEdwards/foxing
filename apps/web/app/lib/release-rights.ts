@@ -3,7 +3,7 @@ import type { RightsBasis } from "@foxing/types";
 
 export const RIGHTS_BASIS_LABELS: Record<RightsBasis, string> = {
   own_work: "I wrote this and hold the rights",
-  licensed: "I have the rights holder's permission (a licence)",
+  licensed: "I have the rights holder's permission (a license)",
   public_domain: "It is in the public domain in the United States",
 };
 

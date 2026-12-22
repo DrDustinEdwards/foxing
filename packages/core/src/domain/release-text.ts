@@ -307,7 +307,7 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
     return pieces;
   }
 
-  /** Word cuts one phrase into many runs; neighbours with the same marks and link become one element. */
+  /** Word cuts one phrase into many runs; neighbors with the same marks and link become one element. */
   function join(pieces: Piece[]): string {
     let out = "";
     for (let i = 0; i < pieces.length;) {
