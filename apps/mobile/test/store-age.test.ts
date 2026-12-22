@@ -4,6 +4,7 @@ const store = vi.hoisted(() => ({
   status: "SHARED" as string | null,
   range: { lowerBound: 13 as number | null, upperBound: 15 as number | null },
   sent: true,
+  asked: false,
   run: vi.fn(),
   fire: vi.fn(),
 }));
@@ -12,13 +13,16 @@ vi.mock("@foxing/client", () => ({
   useSendAgeSignal: () => ({ run: store.run, pending: false, error: null }),
 }));
 vi.mock("expo-age-range", () => ({
-  requestAgeSignalsAccessAsync: async () => store.status,
+  requestAgeSignalsAccessAsync: async () => {
+    store.asked = true;
+    return store.status;
+  },
   requestAgeRangeAsync: async () => store.range,
 }));
-const effects = vi.hoisted(() => [] as (() => void)[]);
+const effects = vi.hoisted(() => [] as { run: () => void; deps: unknown[] }[]);
 vi.mock("react", () => ({
   useState: (v: unknown) => [v, () => {}],
-  useEffect: (run: () => void) => void effects.push(run),
+  useEffect: (run: () => void, deps: unknown[]) => void effects.push({ run, deps }),
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
 
@@ -98,24 +102,35 @@ test("an under-18 answer that was not sent stops the confirm; a sent one, or an 
 });
 
 async function signIn(userId: string | undefined, over: Partial<typeof store> = {}) {
-  Object.assign(store, { status: "SHARED", range: { lowerBound: 13, upperBound: 15 } }, over);
+  Object.assign(store, { range: { lowerBound: 13, upperBound: 15 }, asked: false }, over);
   store.run.mockReset();
   effects.length = 0;
   storeAge(userId);
-  effects.forEach((run) => run());
+  effects.forEach((effect) => effect.run());
   await new Promise((done) => setTimeout(done));
 }
 
-test("every signed-in reader's store answer goes to the server, with no adult step asked for", async () => {
+test("a signed-in reader the store says is under 18 is told to the server, with no screen of Google's shown", async () => {
   await signIn("u1");
   expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 13, upperBound: 15 });
-  await signIn("u1", { range: { lowerBound: 18, upperBound: null } });
-  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 18, upperBound: null });
+  expect(store.asked).toBe(false);
+  // Asked again only for another reader.
+  expect(effects[0].deps).toEqual(["u1", store.run]);
 });
 
-test("nothing is sent with nobody signed in, or when the store gives no answer", async () => {
+test("at sign-in nothing is sent for an adult, with nobody signed in, or with no answer", async () => {
+  await signIn("u1", { range: { lowerBound: 18, upperBound: null } });
+  expect(store.run).not.toHaveBeenCalled();
   await signIn(undefined);
   expect(store.run).not.toHaveBeenCalled();
-  await signIn("u1", { status: "NOT_SHARED" });
+  await signIn("u1", { range: { lowerBound: null, upperBound: null } });
   expect(store.run).not.toHaveBeenCalled();
+});
+
+test("Apple's range that starts at 18 is an adult's, whatever its upper gate", () => {
+  expect(ageSignal("ios", 26, { lowerBound: 18, upperBound: 21 })).toEqual({
+    source: "apple",
+    lowerBound: 18,
+    upperBound: null,
+  });
 });

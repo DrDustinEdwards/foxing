@@ -52,9 +52,10 @@ function RootLayout() {
   const { data: session, isPending: authLoading } = authClient.useSession();
   const signedIn = !!session?.user;
   useSavedPages(session?.user.id ?? null);
-  useStoreAge(session?.user.id);
   const me = useMe(undefined, signedIn);
   const onboarded = me.data ? me.data.profile !== null : null;
+  // The server keeps the store's answer on the profile, so there is nothing to ask before one exists.
+  useStoreAge(onboarded ? session?.user.id : undefined);
   const [splashTimeoutReached, setSplashTimeoutReached] = useState(false);
   const segments = useSegments();
   const router = useRouter();
