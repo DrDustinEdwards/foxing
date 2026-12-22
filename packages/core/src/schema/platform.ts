@@ -67,3 +67,14 @@ export const pushTokens = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.token] })],
 );
+
+// An Expo ticket waiting for its receipt, where a token Apple or Google has dropped first shows (about 15 minutes after the send).
+export const pushTickets = sqliteTable(
+  "push_tickets",
+  {
+    ticketId: text("ticket_id").primaryKey(),
+    token: text("token").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_tickets_created_idx").on(t.createdAt)],
+);

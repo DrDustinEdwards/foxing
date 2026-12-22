@@ -1,6 +1,7 @@
 export * from "./account";
 export * from "./onboarding";
 export * from "./text";
+export * from "./word-filter";
 export * as annotationsDomain from "./annotations";
 export { resolveDefaultAnnotationVisibility } from "./annotations";
 export * as readerAnnotationsDomain from "./reader-annotations";
@@ -48,8 +49,9 @@ export { resolveSyncOp } from "./sync";
 export type { SyncDecision, SyncOpResult, SyncPull } from "./sync";
 
 export * as pushDomain from "./push";
-export { shouldDeliverPush } from "./push";
-export type { NotificationPrefs, PushDecision, PushCategory } from "./push";
+export * as dailyMessage from "./daily-message";
+export { planDelivery } from "./push";
+export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
 export * as ordersDomain from "./orders";
 export * as leaderDomain from "./leader";
@@ -66,4 +68,14 @@ export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
 
 export { cleanBookMarkup } from "./epub-clean";
+
+export * from "./chapter-position";
+export { extractChapters, bookFileText } from "./epub-chapters";
+export type { ExtractedChapter, ExtractedChapters } from "./epub-chapters";
+export type { ReadBookFile } from "./epub-package";
+export * from "./chapters";
+export * from "./chapter-text";
+export * from "./reader-chapters";
+export * from "./listings";
+export { bookFile, epubStream } from "./book-file";
 export * as dictionaryDomain from "./dictionary";

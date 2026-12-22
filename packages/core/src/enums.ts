@@ -116,6 +116,8 @@ export const reportTargetValues = tuple([
   "club_thread",
   "annotation",
   "profile",
+  "book_review",
+  "reader_list",
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
@@ -160,8 +162,15 @@ export const notificationTypeValues = tuple([
   "announcement",
   "reaction",
   "badge_earned",
-  "goal_met",
-  "streak_at_risk",
+  "chapter_open",
+  "leader_note",
+  "read_starting",
+  "seat_confirmed",
+  "seat_approved",
+  "payment_problem",
+  "read_changed",
+  "chapter_not_ready",
+  "read_cancelled", // codespell:ignore
 ] as const);
 export const notificationType = z.enum(notificationTypeValues);
 export type NotificationType = z.infer<typeof notificationType>;

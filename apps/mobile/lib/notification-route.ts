@@ -1,0 +1,38 @@
+/**
+ * The phone screen a notification opens, from its type and `data`: a row on the notifications screen and a
+ * tapped push carry the same two. Null when it points nowhere.
+ */
+export function notificationRoute(n: {
+  type: string;
+  data: Record<string, unknown>;
+}): string | null {
+  const str = (k: string) => (typeof n.data[k] === "string" ? (n.data[k] as string) : null);
+  switch (n.type) {
+    case "thread_reply":
+    case "post_reply":
+    case "announcement": {
+      const threadId = str("threadId");
+      return threadId ? `/clubs/thread/${threadId}` : null;
+    }
+    case "club_approval":
+    case "club_request":
+    case "poll":
+    case "meeting_reminder": {
+      const clubId = str("clubId");
+      return clubId ? `/clubs/${clubId}` : "/(tabs)/clubs";
+    }
+    case "new_follower":
+      return "/follows";
+    case "goal_met":
+      return "/goals";
+    case "reaction": {
+      const target = str("targetId");
+      return str("targetType") === "reading_list" && target ? `/lists/${target}` : null;
+    }
+    default: {
+      // The read's own kinds (a chapter opening, a leader's note, a seat): the read is the club.
+      const readId = str("readId");
+      return readId ? `/clubs/${readId}` : null;
+    }
+  }
+}

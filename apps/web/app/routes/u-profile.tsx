@@ -321,6 +321,9 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                         {d.visibility === "friends" ? "Close friends" : "Private"}
                       </p>
                     ) : null}
+                    {d.review ? (
+                      <SafetyActions person={profile} targetType="book_review" targetId={d.id} />
+                    ) : null}
                   </li>
                 ))}
               </ul>

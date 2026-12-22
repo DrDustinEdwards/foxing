@@ -87,8 +87,8 @@ export function useSetVisibility() {
   });
 }
 
-export const NOTIFICATION_LABELS: Record<string, { label: string }> = {
-  streak: { label: "Reading streak reminders" },
+export const NOTIFICATION_LABELS: Record<W.NotificationCategory, { label: string }> = {
+  reads: { label: "Your reads" },
   club_replies: { label: "Club replies" },
   meetings: { label: "Club meetings" },
   announcements: { label: "Foxing announcements" },
@@ -98,19 +98,15 @@ export const NOTIFICATION_LABELS: Record<string, { label: string }> = {
   club_admin: { label: "Club admin" },
   milestones: { label: "Reading milestones" },
 };
+export const NOTIFICATION_CATEGORIES = Object.keys(NOTIFICATION_LABELS) as W.NotificationCategory[];
 
+/** A field left out keeps what is stored. */
 export function useSetNotificationPrefs() {
   const api = useApi();
-  return useWrite<{
-    categories: Record<string, boolean>;
-    quietHours: { start: string; end: string } | null;
-  }>({
+  return useWrite<Partial<W.ReadNotificationPrefs>>({
     write: (prefs) => api.patch("/me/notification-prefs", prefs),
-    optimistic: ({ categories, quietHours }) => [
-      patchMe((p) => ({
-        ...p,
-        notificationPrefs: { categories, ...(quietHours ? { quietHours } : {}) },
-      })),
+    optimistic: (prefs) => [
+      patchMe((p) => ({ ...p, notificationPrefs: { ...p.notificationPrefs, ...prefs } })),
     ],
     invalidates: () => [keys.me],
   });

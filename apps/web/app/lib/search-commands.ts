@@ -19,7 +19,7 @@ const SIGNED_IN_LINKS = [
   { to: "/lists", label: "Reading lists" },
   { to: "/clubs", label: "Reading clubs" },
   { to: "/people", label: "Readers" },
-  { to: "/home", label: "Home" },
+  { to: "/today", label: "Today" },
   { to: "/library", label: "Your library" },
   { to: "/settings", label: "Settings" },
 ];

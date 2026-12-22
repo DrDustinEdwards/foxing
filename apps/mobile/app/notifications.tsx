@@ -15,6 +15,7 @@ import {
   Megaphone,
 } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
+import { notificationRoute } from "@/lib/notification-route";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { relativeTime } from "@/lib/relative-time";
@@ -250,33 +251,4 @@ function flattenBuckets(buckets: Record<BucketKey, W.NotificationItem[]>): ListI
     for (const r of list) out.push({ kind: "row", row: r });
   }
   return out;
-}
-
-function notificationRoute(n: W.NotificationItem): string | null {
-  const str = (k: string) => (typeof n.data[k] === "string" ? (n.data[k] as string) : null);
-  switch (n.type) {
-    case "thread_reply":
-    case "post_reply":
-    case "announcement": {
-      const threadId = str("threadId");
-      return threadId ? `/clubs/thread/${threadId}` : null;
-    }
-    case "club_approval":
-    case "club_request":
-    case "poll":
-    case "meeting_reminder": {
-      const clubId = str("clubId");
-      return clubId ? `/clubs/${clubId}` : "/(tabs)/clubs";
-    }
-    case "new_follower":
-      return "/follows";
-    case "goal_met":
-      return "/goals";
-    case "reaction": {
-      const target = str("targetId");
-      return str("targetType") === "reading_list" && target ? `/lists/${target}` : null;
-    }
-    default:
-      return null;
-  }
 }

@@ -3,10 +3,13 @@ import { Hono } from "hono";
 import {
   annotationsDomain,
   annotationsRepo,
+  catalogRepo,
   createAnnotationInput,
   createPassageCommentInput,
   libraryRepo,
   loadReaderAnnotations,
+  maySee,
+  recordPlace,
   saveProgressInput,
   type AnnotationType,
   annotationTypeValues,
@@ -76,7 +79,7 @@ annotationRoutes.post("/annotations/comments", rateLimit("write"), async (c) => 
 annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const body = await parseJson(c, updateAnnotationInput.omit({ id: true }));
-  const annotation = await annotationsRepo.updateAnnotation(c.get("db"), session.id, {
+  const annotation = await annotationsDomain.updateAnnotation(c.get("db"), session.id, {
     ...body,
     id: c.req.param("id"),
   });
@@ -91,13 +94,15 @@ annotationRoutes.delete("/annotations/:id", rateLimit("write"), async (c) => {
   return c.json({ ok });
 });
 
-// Save reading position; the first write starts the book (status reading).
+// Save reading position; the first write starts the book (status reading). The answer says which chapters this position reached or
+// finished, so the reader can open their talk without asking again.
 annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const body = await parseJson(c, saveProgressInput.omit({ bookId: true }));
-  const userBook = await libraryRepo.upsertProgress(c.get("db"), session.id, {
-    ...body,
-    bookId: c.req.param("bookId"),
-  });
-  return c.json({ progressPct: userBook.progressPct });
+  const db = c.get("db");
+  const book = await catalogRepo.getBookById(db, c.req.param("bookId"));
+  if (!book || !maySee(book, session.id)) throw errors.notFound("Book not found.");
+  const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
+  const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);
+  return c.json({ progressPct: userBook.progressPct, chapters });
 });

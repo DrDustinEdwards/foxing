@@ -65,6 +65,8 @@ const PUBLIC_EXACT = new Set([
   "/privacy",
   "/terms",
   "/accessibility",
+  "/support",
+  "/delete-account",
   "/about",
   "/features",
   "/guide",
@@ -88,7 +90,7 @@ function isPublicPath(pathname: string): boolean {
 
 /** Hover-prefetch exclusions beyond the package's own: routes that redirect, spend a one-time link, or act on GET. */
 const PREFETCH_EXCLUDE = [
-  "/home",
+  "/today",
   "/me",
   "/settings",
   "/library",
@@ -199,12 +201,14 @@ const COPIED = new Set([
   "/awards",
   "/book-of-the-month",
   "/books",
+  "/delete-account",
   "/features",
   "/guide",
   "/journal",
   "/journal/archive",
   "/picks",
   "/privacy",
+  "/support",
   "/terms",
 ]);
 const COPIED_UNDER = ["/awards/", "/picks/", "/journal/", "/books/", "/authors/"];

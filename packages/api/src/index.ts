@@ -15,6 +15,7 @@ import { adminRoleRoutes } from "./routes/admin-roles";
 import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
 import { catalogRoutes } from "./routes/catalog";
+import { chapterRoutes } from "./routes/chapters";
 import { clubRoutes } from "./routes/clubs";
 import { companionRoutes } from "./routes/companion";
 import { companionOpsRoutes } from "./routes/companion-ops";
@@ -67,6 +68,7 @@ export function createApi(deps: ApiDeps) {
   });
 
   app.route("/", catalogRoutes);
+  app.route("/", chapterRoutes);
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
   app.route("/", uploadRoutes);

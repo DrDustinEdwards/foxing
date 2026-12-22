@@ -21,6 +21,10 @@ type NotificationWrite = {
   title: string;
   body?: string | null;
   data?: Record<string, unknown> | null;
+  /** A second write with the same key for the same person is dropped. */
+  dedupeKey?: string;
+  /** Shown in the app only: the reader's next daily message speaks for it, so no push or email of its own. */
+  folded?: boolean;
 };
 
 export type EmitResult = {
@@ -50,23 +54,6 @@ const handlers: EventHandlers = {
   "library.status.finished": (_actor, payload) => {
     const { bookId, title } = payload as { bookId: string; title: string };
     return { activity: { type: "finished_book", bookId, data: { title }, visibility: "public" } };
-  },
-
-  "goal.met": (actor, payload) => {
-    const { goalType, target } = payload as {
-      goalType: string;
-      target: number;
-    };
-    return {
-      notifications: [
-        {
-          userId: actor.userId,
-          type: "goal_met",
-          title: "Goal reached",
-          body: `You reached your goal of ${target} ${goalType}.`,
-        },
-      ],
-    };
   },
 
   // (no DB reads), so the domain layer loads active members and hands them here.
@@ -284,6 +271,97 @@ const handlers: EventHandlers = {
     };
   },
 
+  // A read's own events. Titles name the read only: nothing a gate could hide is ever in a notification.
+  "read.seat.confirmed": (actor, payload) => {
+    const { readId, readTitle } = payload as { readId: string; readTitle: string };
+    return {
+      notifications: [
+        {
+          userId: actor.userId,
+          type: "seat_confirmed",
+          title: `You have a seat in ${readTitle}`,
+          data: { readId },
+          dedupeKey: `seat:${readId}`,
+        },
+      ],
+    };
+  },
+
+  "read.seat.approved": (_actor, payload) => {
+    const { userId, readId, readTitle } = payload as {
+      userId: string;
+      readId: string;
+      readTitle: string;
+    };
+    return {
+      notifications: [
+        {
+          userId,
+          type: "seat_approved",
+          title: `Your seat in ${readTitle} was approved`,
+          data: { readId },
+          dedupeKey: `seat:${readId}`,
+        },
+      ],
+    };
+  },
+
+  "read.payment.problem": (_actor, payload) => {
+    const { userId, readId, readTitle, orderId } = payload as {
+      userId: string;
+      readId: string;
+      readTitle: string;
+      orderId: string;
+    };
+    return {
+      notifications: [
+        {
+          userId,
+          type: "payment_problem",
+          title: `A payment for ${readTitle} did not go through`,
+          body: "Update your payment to keep your seat.",
+          data: { readId, orderId },
+        },
+      ],
+    };
+  },
+
+  "read.changed": (_actor, payload) => {
+    const { recipientIds, readId, readTitle } = payload as {
+      recipientIds: string[];
+      readId: string;
+      readTitle: string;
+    };
+    return {
+      notifications: recipientIds.map((userId) => ({
+        userId,
+        type: "read_changed" as const,
+        title: `The schedule changed in ${readTitle}`,
+        data: { readId },
+        folded: true,
+      })),
+    };
+  },
+
+  "read.canceled": (_actor, payload) => {
+    const { recipientIds, readId, readTitle, refunded } = payload as {
+      recipientIds: string[];
+      readId: string;
+      readTitle: string;
+      refunded: boolean;
+    };
+    return {
+      notifications: recipientIds.map((userId) => ({
+        userId,
+        type: "read_cancelled" as const, // codespell:ignore
+        title: `${readTitle} was canceled`,
+        body: refunded ? "Your payment is being refunded in full." : null,
+        data: { readId },
+        dedupeKey: `canceled:${readId}`,
+      })),
+    };
+  },
+
   "reaction.created": (_actor, payload) => {
     // Notification to the target owner (never self; the domain drops self-reactions).
     const { ownerId, targetType, targetId, kind } = payload as {
@@ -332,13 +410,18 @@ export async function emit(
   }
   for (const n of result.notifications ?? []) {
     stmts.push(
-      db.insert(notifications).values({
-        userId: n.userId,
-        type: n.type,
-        title: n.title,
-        body: n.body ?? null,
-        data: n.data ?? null,
-      }),
+      db
+        .insert(notifications)
+        .values({
+          userId: n.userId,
+          type: n.type,
+          title: n.title,
+          body: n.body ?? null,
+          data: n.data ?? null,
+          dedupeKey: n.dedupeKey ?? null,
+          pushedAt: n.folded ? new Date() : null,
+        })
+        .onConflictDoNothing(),
     );
   }
 

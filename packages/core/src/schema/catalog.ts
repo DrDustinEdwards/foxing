@@ -64,8 +64,11 @@ export const books = sqliteTable(
   ],
 );
 
-// Ids never change, so notes, threads and reading records can hang off them. A position belongs to the last chapter with its href whose
-// start_progression is not greater than its own progression.
+/** One piece of a chapter: `from` up to `to` (0 to 1) of the file at `href`. `weight` is the length of its text, in characters. */
+export type ChapterSpan = { href: string; from: number; to: number; weight: number };
+
+// Ids never change, so notes, threads and reading records can hang off them. A chapter runs from its contents entry to the next one,
+// so it can cover part of a file or several; `spans` lists the pieces, and a position belongs to the chapter whose piece holds it.
 export const bookChapters = sqliteTable(
   "book_chapters",
   {
@@ -76,6 +79,7 @@ export const bookChapters = sqliteTable(
     href: text("href"), // null when Foxing has no text (a listing)
     fragment: text("fragment"),
     startProgression: real("start_progression").notNull().default(0),
+    spans: json<ChapterSpan[]>("spans"), // null when Foxing has no text
     isBody: bool("is_body").notNull().default(true),
     status: text("status").notNull().default("ready"), // draft | ready
     readyAt: ts("ready_at"), // a due chapter that was not ready opens at this time
