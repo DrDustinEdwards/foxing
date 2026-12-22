@@ -71,7 +71,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
                   <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
-              {o.status === "paid" ? (
+              {o.refundableCents > 0 ? (
                 <button
                   type="button"
                   className="cap-btn"

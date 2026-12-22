@@ -18,7 +18,9 @@ import type { Route } from "./+types/payouts";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { profile } = await requireProfile(context.get(cloudflareContext).env, request);
-  return { adult: !!profile.adultConfirmedAt };
+  // Stripe sends the leader back with ?stripe=refresh when its link ran out before they finished.
+  const expired = new URL(request.url).searchParams.get("stripe") === "refresh";
+  return { adult: !!profile.adultConfirmedAt, expired };
 }
 
 export function meta() {
@@ -125,6 +127,9 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
         )}
 
         <section className="cap-stack" data-gap="3">
+          {loaderData.expired && status !== "enabled" ? (
+            <p className="cap-text">Stripe's link ran out. Continue to get a new one.</p>
+          ) : null}
           <p className="cap-text" role="status">
             {account.isPending
               ? "Loading..."
