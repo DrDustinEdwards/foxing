@@ -43,6 +43,8 @@ export function useCompanion() {
               setText(answer);
             } else if (event === "error") {
               failed = new ApiError(502, "companion", data);
+            } else if (event === "refused") {
+              failed = new ApiError(422, "ai_refused", data);
             } else if (event === "done") {
               setDone(JSON.parse(data) as Partial<CompanionDone>);
             }

@@ -7,11 +7,12 @@ import {
   structured,
 } from "@dustinedwards/site-runtime/anthropic";
 import { recordAiOutcome } from "@dustinedwards/site-runtime/health";
-import type { companion } from "@foxing/core";
+import { companion } from "@foxing/core";
 
 const APP = "foxing";
 
 function failed(result: MessageFailure): Error {
+  if (result.kind === "refusal") return new companion.CompanionRefused();
   return new Error(`The model call did not finish (${result.kind}).`);
 }
 

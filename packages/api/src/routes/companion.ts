@@ -130,11 +130,21 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
         }
       }
     } catch (err) {
-      await stream.writeSSE({
-        event: "error",
-        data: "The companion could not complete that request.",
-      });
-      logEvent("companion_stream_failed", { action: input.action, error: err }, { level: "error" });
+      // The model declining is an answer of a kind: the reader is told so, and that asking again will not change it.
+      const refused = err instanceof companion.CompanionRefused;
+      await stream.writeSSE(
+        refused
+          ? {
+              event: "refused",
+              data: "The AI would not answer that. Try another passage or question.",
+            }
+          : { event: "error", data: "The companion could not complete that request." },
+      );
+      logEvent(
+        refused ? "companion_refused" : "companion_stream_failed",
+        { action: input.action, ...(refused ? {} : { error: err }) },
+        { level: refused ? "warn" : "error" },
+      );
       return;
     }
 

@@ -12,10 +12,10 @@ function stubCaller(text = "Hello, reader."): companion.CompanionCaller {
   };
 }
 
-function throwingCaller(): companion.CompanionCaller {
+function throwingCaller(error = new Error("model call failed")): companion.CompanionCaller {
   // oxlint-disable-next-line eslint/require-yield -- throws on first iteration by design, never yields
   return async function* boom() {
-    throw new Error("model call failed");
+    throw error;
   };
 }
 
@@ -527,10 +527,23 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     });
     expect(failed.status).toBe(200);
     expect(await failed.text()).toContain("event: error");
+    // The model declining is told apart from a reply that broke off, so the reader is not asked to try the same thing again.
+    const declined = await call(
+      apiWith(throwingCaller(new companion.CompanionRefused())),
+      "u_over",
+      {
+        action: "chat",
+        bookId,
+        message: "hi",
+      },
+    );
+    const told = await declined.text();
+    expect(told).toContain("event: refused");
+    expect(told).toContain("The AI would not answer that.");
     // The question is not kept without its answer, so a second try does not store it twice.
     expect(await db().select().from(schema.companionMessages)).toHaveLength(0);
     const afterFailure = await usage();
-    expect(afterFailure.requests).toBe(1);
+    expect(afterFailure.requests).toBe(2);
     expect(afterFailure.costCents).toBeGreaterThan(0);
 
     // One cent under the ceiling: of five requests sent at once, only the first reservation fits.
@@ -552,7 +565,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(refused.code).toBe("quota");
     expect(refused.resets_at).toBeTruthy();
     await Promise.all(results.map((r) => r.text().catch(() => "")));
-    expect((await usage()).requests).toBe(2);
+    expect((await usage()).requests).toBe(3);
   });
 
   it("rejects a cached-only action name at the validation boundary", async () => {
