@@ -48,6 +48,7 @@
     "0043_push_tickets.sql": "0dc5853a11a742ed458e32b96a03ce3ca439a16efddae09cd3da5913478ab8b3",
     "0045_ai_consent.sql": "b0f43e65ce284b6eb379095caecb41b6d586765627969957e061fdc749a69d76",
     "0046_store_age_signal.sql": "8c452131bebe81ffac741d97f8e9e7aee0cd7119b58ee9315b7b030e108d0c10",
-    "0047_read_adults_only.sql": "972c0a2d159c6c61021b430a647f74d86652f30cd3a1f0d59aa16eee9bf6bf5d"
+    "0047_read_adults_only.sql": "972c0a2d159c6c61021b430a647f74d86652f30cd3a1f0d59aa16eee9bf6bf5d",
+    "0050_video_rooms.sql": "c124491df80b2ff0ea719a529623efd1c49de54d143ac1a1cfae71fd1ae30171"
   }
 }

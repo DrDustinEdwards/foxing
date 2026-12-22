@@ -13,7 +13,6 @@ import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helper
 import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
 
-type Bookstore = Record<string, unknown>; // absorbs the 7 bookstore_* cols + hours
 type Pace = { chaptersPerOpening: number; weekdays: number[] }; // ISO weekdays, 1 is Monday
 type PollOption = { id: string; label: string; bookId?: string };
 
@@ -27,15 +26,11 @@ export const clubs = sqliteTable(
     coverUrl: text("cover_url"),
     creatorId: cascadeFk("creator_id", () => user.id),
     currentBookId: text("current_book_id").references(() => books.id, { onDelete: "set null" }),
-    clubType: text("club_type").notNull().default("reader"), // reader | bookstore
     visibility: text("visibility").notNull().default("public"), // public | private
     memberApproval: bool("member_approval").notNull().default(false),
     maxMembers: integer("max_members"),
-    readingPace: text("reading_pace"),
-    chaptersPerWeek: integer("chapters_per_week"),
     genreTags: json<string[]>("genre_tags"),
     joinCode: text("join_code"), // replaces per-row invite codes
-    bookstore: json<Bookstore>("bookstore"),
     isVerified: bool("is_verified").notNull().default(false),
     verifiedAt: ts("verified_at"),
     verifiedBy: text("verified_by").references(() => user.id, { onDelete: "set null" }),
@@ -93,7 +88,6 @@ export const clubThreads = sqliteTable(
     authorId: cascadeFk("author_id", () => user.id),
     type: text("type").notNull().default("discussion"), // discussion | announcement
     title: text("title").notNull(),
-    chapter: text("chapter"),
     chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }), // a chapter's own thread
     isPinned: bool("is_pinned").notNull().default(false),
     isAiStarter: bool("is_ai_starter").notNull().default(false), // AI-generated ONLY
@@ -230,28 +224,4 @@ export const clubMeetingRsvps = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.meetingId, t.userId] })],
-);
-
-export const clubSchedule = sqliteTable(
-  "club_schedule",
-  {
-    id: idPk(),
-    clubId: cascadeFk("club_id", () => clubs.id),
-    chapterName: text("chapter_name").notNull(),
-    unlockDate: ts("unlock_date").notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [index("club_schedule_club_idx").on(t.clubId)],
-);
-
-export const clubBooks = sqliteTable(
-  "club_books",
-  {
-    id: idPk(),
-    clubId: cascadeFk("club_id", () => clubs.id),
-    bookId: cascadeFk("book_id", () => books.id),
-    startedAt: ts("started_at"),
-    finishedAt: ts("finished_at"),
-  },
-  (t) => [index("club_books_club_idx").on(t.clubId)],
 );

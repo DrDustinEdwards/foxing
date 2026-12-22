@@ -1,44 +1,6 @@
 import { z } from "zod";
 import { webUrl } from "./web-url";
-import {
-  clubThreadType,
-  clubVisibility,
-  meetingKind,
-  meetingType,
-  pollType,
-  rsvpStatus,
-} from "../enums";
-
-export const createClubInput = z.object({
-  name: z.string().min(1).max(120),
-  description: z.string().max(4000).optional(),
-  coverUrl: webUrl().optional(),
-  visibility: clubVisibility.optional(),
-  memberApproval: z.boolean().optional(),
-  maxMembers: z.number().int().positive().max(100000).optional(),
-  readingPace: z.string().max(120).optional(),
-  chaptersPerWeek: z.number().int().positive().max(100).optional(),
-  genreTags: z.array(z.string().max(60)).max(20).optional(),
-  currentBookId: z.string().min(1).optional(),
-});
-export type CreateClubInput = z.infer<typeof createClubInput>;
-
-export const updateClubInput = z
-  .object({
-    name: z.string().min(1).max(120).optional(),
-    description: z.string().max(4000).nullable().optional(),
-    coverUrl: webUrl().nullable().optional(),
-    visibility: clubVisibility.optional(),
-    memberApproval: z.boolean().optional(),
-    maxMembers: z.number().int().positive().max(100000).nullable().optional(),
-    readingPace: z.string().max(120).nullable().optional(),
-    chaptersPerWeek: z.number().int().positive().max(100).nullable().optional(),
-    genreTags: z.array(z.string().max(60)).max(20).nullable().optional(),
-    // A club's current read may be any book already in D1 (catalog or community).
-    currentBookId: z.string().min(1).nullable().optional(),
-  })
-  .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
-export type UpdateClubInput = z.infer<typeof updateClubInput>;
+import { clubThreadType, meetingKind, meetingType, pollType, rsvpStatus } from "../enums";
 
 export const muteMemberInput = z.object({
   // minutes from now; omit or 0 to unmute.
@@ -59,7 +21,6 @@ export const createThreadInput = z.object({
   type: clubThreadType.optional(),
   title: z.string().min(1).max(240),
   bookId: z.string().min(1).optional(),
-  chapter: z.string().max(120).optional(),
   hasSpoilers: z.boolean().optional(),
   expiresAt: z.number().int().optional(), // epoch ms, announcements
   body: z.string().min(1).max(20000).optional(),
@@ -128,9 +89,3 @@ export const rsvpInput = z.object({
   status: rsvpStatus,
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
-
-export const createScheduleInput = z.object({
-  chapterName: z.string().min(1).max(240),
-  unlockDate: z.number().int(), // epoch ms
-});
-export type CreateScheduleInput = z.infer<typeof createScheduleInput>;
