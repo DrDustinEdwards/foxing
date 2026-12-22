@@ -1,0 +1,283 @@
+// Classes, a leader's payouts and earnings, and the nightly compare with Stripe.
+import { leaderDomain, orderEvents, ordersRepo, schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import {
+  type Fake,
+  DAY,
+  adult,
+  buySeat,
+  db,
+  fakeStripe,
+  json,
+  leaderOf,
+  orderOf,
+  paymentsOf,
+  paid,
+  post,
+  seatOf,
+  seedRead,
+  startSeat,
+  sweep,
+} from "./money";
+import { callApi, seedUser } from "./test-api";
+
+/** Stripe says the school's invoice for 30 seats is paid, with this much charged at Stripe; the class then has its seats. */
+async function invoicePaid(f: Fake, orderId: string, cents: number) {
+  await f.send("invoice.paid", {
+    id: `in_${orderId}`,
+    amount_paid: cents,
+    metadata: { order_id: orderId },
+  });
+  expect((await orderOf(orderId)).status).toBe("paid");
+  const [read] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, "c1"));
+  expect(read.seatsPaid).toBe(30);
+}
+
+describe("a class", () => {
+  it("is paid for by its leader, who is not then paid for it", async () => {
+    const f = fakeStripe();
+    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await adult("reader");
+    expect((await post(f, "/reads/c1/checkout", "leader")).status).toBe(422);
+    const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
+    expect(f.asked.sessions[0]).toMatchObject({ quantity: 25, line: { amountCents: 800 } });
+    expect(await orderOf(orderId)).toMatchObject({
+      amountCents: 20000,
+      seatCount: 25,
+      transfer: "none",
+    });
+    await paid(f, orderId);
+    await paid(f, orderId);
+    const [read] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, "c1"));
+    expect(read.seatsPaid).toBe(25);
+    expect(f.asked.transfers).toHaveLength(0);
+  });
+
+  it("can be invoiced to a school, which pays the leader", async () => {
+    const f = fakeStripe();
+    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await adult("reader");
+    const invoice = { payerName: "Lincoln High", payerEmail: "office@lincoln.example" };
+    expect((await post(f, "/reads/c1/checkout", "reader", { seatCount: 5, invoice })).status).toBe(
+      403,
+    );
+    const res = await post(f, "/reads/c1/checkout", "leader", { seatCount: 30, invoice });
+    const { url, orderId } = await json<{ url: string; orderId: string }>(res);
+    expect(url).toBe("https://stub.stripe/invoice");
+    expect(f.asked.invoices).toMatchObject([
+      { ...invoice, amountCents: 24000, currency: "usd", daysUntilDue: 30, orderId },
+    ]);
+    expect(await orderOf(orderId)).toMatchObject({
+      status: "pending",
+      invoiceRef: `in_${orderId}`,
+      transfer: "leader",
+      payerName: "Lincoln High",
+    });
+    // An invoice is not closed by the one-day sweep; a school takes its time.
+    await sweep(f, new Date(Date.now() + 5 * DAY));
+    expect((await orderOf(orderId)).status).toBe("pending");
+
+    await invoicePaid(f, orderId, 24000);
+    await sweep(f);
+    // (24000 - 59) * 0.85
+    expect(f.asked.transfers).toMatchObject([{ amountCents: 20349 }]);
+  });
+
+  it("gets its seats when the school pays by check and the invoice is marked paid at Stripe", async () => {
+    const f = fakeStripe();
+    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    const invoice = { payerName: "Lincoln High", payerEmail: "office@lincoln.example" };
+    const res = await post(f, "/reads/c1/checkout", "leader", { seatCount: 30, invoice });
+    const { orderId } = await json<{ orderId: string }>(res);
+    f.client.getInvoicePayment = async () => null;
+    await invoicePaid(f, orderId, 0);
+    // The money never came through Stripe, so nothing is sent from it.
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(0);
+  });
+});
+
+describe("a leader", () => {
+  it("sets up payouts on Stripe's form, once", async () => {
+    const f = fakeStripe();
+    await seedUser("new");
+    expect(await json(await callApi(f.api, "/me/leader", { user: "new" }))).toEqual({
+      account: { status: "none", payoutsEnabled: false, country: null, currency: null },
+    });
+    expect((await post(f, "/me/leader/onboarding", "new")).status).toBe(403);
+    expect((await post(f, "/me/leader/dashboard", "new")).status).toBe(404);
+    await post(f, "/me/adult", "new");
+    f.set.leaderReady = false;
+    for (let i = 0; i < 2; i++)
+      expect(await json(await post(f, "/me/leader/onboarding", "new"))).toEqual({
+        url: "https://stub.stripe/onboarding",
+      });
+    expect(f.asked.accounts).toEqual([
+      { email: "new@example.com", name: "new", idempotencyKey: "leader:new" },
+    ]);
+    expect(await leaderOf("new")).toMatchObject({
+      stripeAccountId: "acct_new",
+      status: "incomplete",
+    });
+
+    // Back from the form: the page asks, and Stripe is read again.
+    f.set.leaderReady = true;
+    expect(await json(await callApi(f.api, "/me/leader", { user: "new" }))).toEqual({
+      account: { status: "enabled", payoutsEnabled: true, country: "US", currency: "usd" },
+    });
+    // Stripe later says the account stopped working.
+    f.set.leaderReady = false;
+    await f.send("account.updated", { id: "acct_new" }, "acct_new");
+    expect(await leaderOf("new")).toMatchObject({ status: "restricted", payoutsEnabled: false });
+    expect(await json(await post(f, "/me/leader/dashboard", "new"))).toEqual({
+      url: "https://stub.stripe/dashboard",
+    });
+  });
+
+  it("sees what a read has earned, and nobody else does", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const kept = await buySeat(f, "r1", "one");
+    const back = await buySeat(f, "r1", "two");
+    await post(f, `/orders/${back}/refund`, "leader");
+    await sweep(f);
+    expect((await callApi(f.api, "/reads/r1/earnings", { user: "one" })).status).toBe(403);
+    const earned = await json<Record<string, unknown>>(
+      await callApi(f.api, "/reads/r1/earnings", { user: "leader" }),
+    );
+    expect(earned).toMatchObject({
+      currency: "usd",
+      paidSeats: 1,
+      grossCents: 2000,
+      cardFeeCents: 118,
+      foxingFeeCents: 284,
+      refundedCents: 1000,
+      netCents: 799,
+      nextCursor: null,
+    });
+    expect(earned.orders).toMatchObject([
+      { id: back, status: "refunded", buyer: { username: "two" } },
+      {
+        id: kept,
+        status: "paid",
+        price: { cents: 1000, kind: "once" },
+        buyer: { username: "one" },
+      },
+    ]);
+  });
+
+  it("is paid out at most once a month, once enough is waiting", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const now = new Date("2027-02-10T09:00:00Z");
+    f.set.balanceCents = 2499;
+    expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 0 });
+    f.set.balanceCents = 6000;
+    expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 1 });
+    expect(f.asked.payouts).toEqual([
+      {
+        accountId: "acct_leader",
+        amountCents: 6000,
+        currency: "usd",
+        idempotencyKey: "payout:acct_leader:2027-02:6000",
+      },
+    ]);
+    f.set.payoutList = [
+      { id: "po_1", amountCents: 6000, status: "paid", arrivesAt: Date.parse("2027-02-12") },
+    ];
+    expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-20T09:00:00Z"))).toEqual({
+      paid: 0,
+    });
+    expect(await leaderDomain.payLeaders(f.m, new Date("2027-03-01T09:00:00Z"))).toEqual({
+      paid: 1,
+    });
+    expect(
+      await json(await callApi(f.api, "/me/leader/payouts", { user: "leader" })),
+    ).toMatchObject({ currency: "usd", balanceCents: 6000, payouts: [{ id: "po_1" }] });
+  });
+
+  it("is never paid out a share that is owed back to a refunded buyer", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const orderId = await buySeat(f, "r1", "reader");
+    // Refunded the next day: the share is in the leader's Stripe balance but not yet available, so Stripe will not take it back.
+    f.set.refuseReversal = true;
+    f.set.pendingCents = 799;
+    await post(f, `/orders/${orderId}/refund`, "leader");
+    await sweep(f);
+    // Not written off as a debt: the money is still there to take.
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 0 });
+
+    // The share becomes available with the rest of the leader's money. The payout leaves it where it is.
+    f.set.pendingCents = 0;
+    f.set.balanceCents = 3000;
+    const now = new Date("2027-02-10T09:00:00Z");
+    expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 0 });
+    f.set.balanceCents = 4000;
+    expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 1 });
+    expect(f.asked.payouts).toMatchObject([{ amountCents: 3201 }]);
+
+    // And the job takes it back as soon as Stripe lets it.
+    f.set.refuseReversal = false;
+    await sweep(f);
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 799 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
+    f.set.balanceCents = 2600;
+    expect(await leaderDomain.payLeaders(f.m, new Date("2027-03-10T09:00:00Z"))).toEqual({
+      paid: 1,
+    });
+    expect(f.asked.payouts.at(-1)).toMatchObject({ amountCents: 2600 });
+  });
+});
+
+describe("the nightly compare", () => {
+  it("corrects what a missed event left wrong", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const orderId = await buySeat(f, "r1", "reader");
+    await seedRead("r2", { priceKind: "monthly" });
+    await db().insert(schema.orders).values({
+      id: "o_monthly",
+      userId: "reader",
+      kind: "seat",
+      clubId: "r2",
+      priceKind: "monthly",
+      amountCents: 1000,
+      currency: "usd",
+      status: "paid",
+      stripeSubscriptionId: "sub_gone",
+    });
+    await db().insert(schema.clubMembers).values({ clubId: "r2", userId: "reader" });
+    expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 0 });
+
+    // Stripe refunded the seat and ended the subscription, and neither event arrived.
+    f.set.refunded.set(`pi_${orderId}`, 1000);
+    f.set.subs.set("sub_gone", { status: "canceled" });
+    expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 2 });
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+    expect((await seatOf("r1", "reader")).status).toBe("ended");
+    await sweep(f);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
+    expect((await orderOf("o_monthly")).status).toBe(ordersRepo.CANCELED);
+    expect((await seatOf("r2", "reader")).status).toBe("ended");
+    expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 0 });
+  });
+
+  it("goes on past a row Stripe cannot read, and sees a leader's account Stripe has stopped", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const lost = await buySeat(f, "r1", "one");
+    const kept = await buySeat(f, "r1", "two");
+    const read = f.client.getPayment;
+    f.client.getPayment = async (intent) => {
+      if (intent === `pi_${lost}`) throw new Error("No such payment");
+      return read(intent);
+    };
+    f.set.refunded.set(`pi_${kept}`, 1000);
+    f.set.leaderReady = false;
+    expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 1 });
+    expect((await orderOf(kept)).status).toBe("refunded");
+    expect(await leaderOf("leader")).toMatchObject({ status: "restricted" });
+  });
+});
