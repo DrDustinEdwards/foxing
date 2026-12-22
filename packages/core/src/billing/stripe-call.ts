@@ -2,18 +2,23 @@
 /** The Stripe API version every request uses, pinned so it never changes silently; the webhook endpoints in the Stripe Dashboard must use it too, since an endpoint's version decides event shape. Foxhound pins the same. */
 export const STRIPE_API_VERSION = "2026-11-18.endive";
 
-/** A request Stripe answered with an error. `refused` is Stripe saying no (4xx), which a retry will not change. */
+/**
+ * A request Stripe answered with an error. `refused` is Stripe saying no (4xx), which a retry will not change. Its fields are not
+ * named `status` and `code`: the API answers a thrown error that has those as the error says, and what Stripe told Foxing (a 401 for
+ * a bad key, say) is never what Foxing should tell a reader. Uncaught, this is a logged 500.
+ */
 export class StripeError extends Error {
   constructor(
-    public status: number,
-    public code: string | null,
+    public httpStatus: number,
+    public stripeCode: string | null,
     what: string,
   ) {
-    super(`Stripe ${what} answered ${status}${code ? ` (${code})` : ""}.`);
+    super(`Stripe ${what} answered ${httpStatus}${stripeCode ? ` (${stripeCode})` : ""}.`);
     this.name = "StripeError";
   }
   get refused(): boolean {
-    return this.status >= 400 && this.status < 500 && this.status !== 429 && this.status !== 409;
+    const s = this.httpStatus;
+    return s >= 400 && s < 500 && s !== 429 && s !== 409;
   }
 }
 

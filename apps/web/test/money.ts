@@ -4,6 +4,7 @@ import { env } from "cloudflare:test";
 import {
   type BillingClient,
   type BillingSubscriptionLite,
+  billing,
   createDb,
   orderEvents,
   schema,
@@ -23,6 +24,7 @@ export function fakeStripe() {
     sessions: [] as Parameters<BillingClient["createCheckoutSession"]>[0][],
     expired: [] as string[],
     invoices: [] as Call[],
+    voided: [] as string[],
     ended: [] as { id: string; when: string }[],
     refunds: [] as Call[],
     transfers: [] as Call[],
@@ -36,8 +38,13 @@ export function fakeStripe() {
     current: undefined as Partial<BillingSubscriptionLite> | null | undefined,
     cardFeeCents: 59 as number | null,
     refunded: new Map<string, number>(),
+    /** What Stripe has taken back of each transfer. */
+    reversed: new Map<string, number>(),
     refuseReversal: false,
-    failCheckout: false,
+    refuseRefund: false,
+    /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
+    checkoutError: null as Error | null,
+    invoiceError: null as Error | null,
     leaderReady: true,
     balanceCents: 0,
     payoutList: [] as { id: string; amountCents: number; status: string; arrivesAt: number }[],
@@ -57,7 +64,7 @@ export function fakeStripe() {
   });
   const client: BillingClient = {
     async createCheckoutSession(a) {
-      if (set.failCheckout) throw new Error("Stripe is down");
+      if (set.checkoutError) throw set.checkoutError;
       asked.sessions.push(a);
       return { id: `cs_${a.orderId}`, url: "https://stub.stripe/checkout" };
     },
@@ -68,8 +75,12 @@ export function fakeStripe() {
       return { url: "https://stub.stripe/portal" };
     },
     async createInvoice(a) {
+      if (set.invoiceError) throw set.invoiceError;
       asked.invoices.push(a);
       return { id: `in_${a.orderId}`, url: "https://stub.stripe/invoice" };
+    },
+    async voidInvoice(id) {
+      asked.voided.push(id);
     },
     async verifyWebhook() {
       if (!set.event) throw new Error("bad signature");
@@ -101,15 +112,30 @@ export function fakeStripe() {
       };
     },
     async createRefund(a) {
+      if (set.refuseRefund)
+        throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
       asked.refunds.push(a);
+      set.refunded.set(
+        a.paymentIntentId,
+        (set.refunded.get(a.paymentIntentId) ?? 0) + a.amountCents,
+      );
     },
+    // As Stripe does, a request repeated with the same key makes nothing new and answers as it did the first time.
     async createTransfer(a) {
+      const made = asked.transfers.findIndex((t) => t.idempotencyKey === a.idempotencyKey);
+      if (made >= 0) return { id: `tr_${made + 1}` };
       asked.transfers.push(a);
       return { id: `tr_${asked.transfers.length}` };
     },
     async reverseTransfer(a) {
+      if (asked.reversals.some((r) => r.idempotencyKey === a.idempotencyKey)) return true;
+      if (set.refuseReversal) return false;
       asked.reversals.push(a);
-      return !set.refuseReversal;
+      set.reversed.set(a.transferId, (set.reversed.get(a.transferId) ?? 0) + a.amountCents);
+      return true;
+    },
+    async getTransferReversed(transferId) {
+      return set.reversed.get(transferId) ?? 0;
     },
     async createLeaderAccount(a) {
       asked.accounts.push(a);
@@ -239,11 +265,15 @@ export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
     ...extra,
   });
 
-/** A reader with a paid seat in the read; returns the order id. */
+/** The five-minute job, the only place a leader's share is sent or taken back. */
+export const sweep = (f: Fake, now?: Date) => orderEvents.sweepPayments(f.m, now);
+
+/** A reader with a paid seat in the read, its leader's share sent; returns the order id. */
 export async function buySeat(f: Fake, readId: string, user: string) {
   await adult(user);
   const orderId = await startSeat(f, readId, user);
   await paid(f, orderId);
+  await sweep(f);
   return orderId;
 }
 

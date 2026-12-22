@@ -72,13 +72,19 @@ export const orderPayments = sqliteTable(
     feeCents: integer("fee_cents").notNull().default(0),
     cardFeeCents: integer("card_fee_cents").notNull().default(0),
     refundedCents: integer("refunded_cents").notNull().default(0),
-    stripeTransferId: text("stripe_transfer_id"), // null: not sent yet, or the order's transfer is none
-    reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back for refunds
+    // Who led the read when this was paid, so the share and any debt stay theirs after a handover. Null: Foxing keeps it all.
+    leaderId: text("leader_id").references(() => user.id, { onDelete: "set null" }),
+    // What is sent to the leader: their share less what they owed. Null until the split is written; the difference was kept for debt.
+    transferCents: integer("transfer_cents"),
+    stripeTransferId: text("stripe_transfer_id"),
+    reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back from Stripe for refunds
+    debtCents: integer("debt_cents").notNull().default(0), // of the leader's share of refunds, what Stripe could not take back
     paidAt: ts("paid_at").notNull(),
     settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
   },
   (t) => [
     index("order_payments_order_idx").on(t.orderId),
+    index("order_payments_leader_idx").on(t.leaderId),
     uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
     uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
   ],
@@ -94,7 +100,6 @@ export const leaderAccounts = sqliteTable("leader_accounts", {
   payoutsEnabled: bool("payouts_enabled").notNull().default(false),
   country: text("country"),
   currency: text("currency"),
-  owedCents: integer("owed_cents").notNull().default(0), // refunds Stripe could not take back; comes out of later transfers
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

@@ -77,6 +77,8 @@ export interface BillingClient extends ConnectClient {
   createPortalSession(args: BillingPortalArgs): Promise<{ url: string }>;
   /** A Stripe-hosted invoice, emailed to a payer who is not a Foxing user. */
   createInvoice(args: BillingInvoiceArgs): Promise<{ id: string; url: string }>;
+  /** Cancels an invoice nobody should pay any more. One already paid or void is left as it is. */
+  voidInvoice(invoiceId: string): Promise<void>;
   verifyWebhook(payload: string, signature: string): Promise<BillingEventLite>;
   getSubscription(subscriptionId: string): Promise<BillingSubscriptionLite>;
   /** The customer's current Plus subscription: one whose price is a Plus price. A seat's subscription never counts. */
@@ -264,23 +266,39 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       return { id: invoice.id, url: open.hosted_invoice_url };
     },
 
+    // https://docs.stripe.com/api/invoices/void
+    async voidInvoice(invoiceId) {
+      try {
+        await call("POST", `invoices/${id(invoiceId)}/void`);
+      } catch (err) {
+        if (!(err instanceof StripeError && err.refused)) throw err;
+      }
+    },
+
     // Stripe-Signature: t=<seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">, one v1 per secret in rotation.
     async verifyWebhook(payload, signature) {
       const parts = signature.split(",").map((p) => p.split("=") as [string, string]);
       const t = parts.find(([k]) => k === "t")?.[1] ?? "";
-      let ok = false;
-      for (const secret of config.webhookSecrets) {
-        const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
-        for (const [k, v] of parts) if (k === "v1" && (await safeEqual(v, expected))) ok = true;
-      }
-      if (!ok || Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS)
-        throw new Error("Stripe webhook signature is not valid.");
+      const signedBy = await Promise.all(
+        config.webhookSecrets.map(async (secret) => {
+          const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
+          let ok = false;
+          for (const [k, v] of parts) if (k === "v1" && (await safeEqual(v, expected))) ok = true;
+          return ok;
+        }),
+      );
+      const invalid = () => new Error("Stripe webhook signature is not valid.");
+      if (!signedBy.includes(true)) throw invalid();
+      if (Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS) throw invalid();
       const event = JSON.parse(payload) as {
         id: string;
         type: string;
         account?: string;
         data: { object: Record<string, unknown> };
       };
+      // An event about a leader's account must come signed by the connected accounts' endpoint, and Foxing's own by Foxing's:
+      // neither endpoint's secret can vouch for the other's events.
+      if (!signedBy[event.account ? 1 : 0]) throw invalid();
       return {
         id: event.id,
         type: event.type,
@@ -316,7 +334,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           await call("POST", `subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: true });
       } catch (err) {
         // Already ended at Stripe: there is nothing left to stop. A key without the right to stop it is a failure, not that.
-        const denied = err instanceof StripeError && (err.status === 401 || err.status === 403);
+        const denied =
+          err instanceof StripeError && (err.httpStatus === 401 || err.httpStatus === 403);
         if (denied || !(err instanceof StripeError && err.refused)) throw err;
       }
     },

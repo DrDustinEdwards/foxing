@@ -1,8 +1,8 @@
 // Leaders' accounts, and the money of each payment after it is paid: the card fee, the split, the leader's transfer, taking a
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { clubMembers, clubs, leaderAccounts, orderPayments, orders } from "../schema";
+import { leaderAccounts, orderPayments, orders, profiles } from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -46,130 +46,126 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
 
 // Settling: the card fee, the split and the leader's transfer of each payment, and taking a refund's share back
 
-export type PaymentToSettle = { payment: OrderPayment; order: Order; leaderId: string | null };
+const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
 
-export async function listUnsettledPayments(db: Db, limit: number): Promise<PaymentToSettle[]> {
+/**
+ * Payments not finished at Stripe, oldest first. One whose leader cannot be paid yet is left out, so it never holds up the rest; it
+ * comes back the day Stripe says the leader's account works.
+ */
+export async function listUnsettledPayments(db: Db, limit: number) {
   return db
-    .select({ payment: orderPayments, order: orders, leaderId: clubs.creatorId })
+    .select({ payment: orderPayments, order: orders })
     .from(orderPayments)
     .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-    .leftJoin(clubs, eq(clubs.id, orders.clubId))
-    .where(isNull(orderPayments.settledAt))
+    .leftJoin(leaderAccounts, eq(leaderAccounts.userId, orderPayments.leaderId))
+    .where(
+      and(
+        isNull(orderPayments.settledAt),
+        or(
+          isNull(orderPayments.leaderId),
+          eq(leaderAccounts.status, "enabled"),
+          gte(orderPayments.refundedCents, orderPayments.amountCents),
+        ),
+      ),
+    )
     .orderBy(orderPayments.paidAt)
     .limit(limit);
 }
 
-/** Payments whose leader still holds part of a refund: reversed < ceil(share * refunded / amount), compared without division. */
+/**
+ * Writes one payment's split, once: the card fee, Foxing's fee, and what goes to the leader. What the leader owes for earlier refunds
+ * (their payments' debt, less what was already kept from their shares) is kept from this share in the same statement, so two payments
+ * settled at once cannot both keep it. The order's totals follow its payments.
+ */
+export function splitStmts(
+  db: Db,
+  payment: OrderPayment,
+  split: { cardFeeCents: number; feeCents: number; leaderCents: number },
+  now: Date,
+): Stmt[] {
+  const owed = sql`(SELECT coalesce(sum(p.debt_cents - (p.amount_cents - p.card_fee_cents - p.fee_cents - p.transfer_cents)), 0)
+    FROM order_payments p WHERE p.leader_id = ${payment.leaderId} AND p.transfer_cents IS NOT NULL)`;
+  return [
+    db
+      .update(orderPayments)
+      .set({
+        cardFeeCents: split.cardFeeCents,
+        feeCents: split.feeCents,
+        transferCents: sql`${split.leaderCents} - min(${split.leaderCents}, max(0, ${owed}))`,
+      })
+      .where(and(eq(orderPayments.id, payment.id), isNull(orderPayments.transferCents))),
+    db
+      .update(orders)
+      .set({
+        feeCents: sql`(SELECT coalesce(sum(fee_cents), 0) FROM order_payments WHERE order_id = ${payment.orderId})`,
+        cardFeeCents: sql`(SELECT coalesce(sum(card_fee_cents), 0) FROM order_payments WHERE order_id = ${payment.orderId})`,
+        updatedAt: now,
+      })
+      .where(eq(orders.id, payment.orderId)),
+  ];
+}
+
+export async function getPayment(db: Db, id: string): Promise<OrderPayment | null> {
+  const [row] = await db.select().from(orderPayments).where(eq(orderPayments.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function setSettled(db: Db, id: string, transferId: string | null, now: Date) {
+  await db
+    .update(orderPayments)
+    .set({ stripeTransferId: transferId, settledAt: now })
+    .where(and(eq(orderPayments.id, id), isNull(orderPayments.settledAt)));
+}
+
+/** Settled payments whose leader has not yet given back their share of a refund: reversed + debt < ceil(share * refunded / amount). */
 export async function listPaymentsToReverse(db: Db, limit: number): Promise<OrderPayment[]> {
   return db
     .select()
     .from(orderPayments)
     .where(
       and(
-        isNotNull(orderPayments.stripeTransferId),
-        sql`${orderPayments.reversedCents} * ${orderPayments.amountCents}
-            < (${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents}) * ${orderPayments.refundedCents}`,
+        isNotNull(orderPayments.settledAt),
+        sql`(${orderPayments.reversedCents} + ${orderPayments.debtCents}) * ${orderPayments.amountCents}
+            < ${share} * ${orderPayments.refundedCents}`,
       ),
     )
+    .orderBy(orderPayments.paidAt)
     .limit(limit);
 }
 
-/** Payments that bought nothing: the buyer was removed while paying, or the checkout had already been closed (its read was canceled). */
-export async function listUnseatedPayments(db: Db) {
+/** What was taken back at Stripe and what the leader owes instead, written only if nobody else has written since `payment` was read. */
+export async function setReversed(
+  db: Db,
+  payment: OrderPayment,
+  values: { reversedCents: number; debtCents: number },
+) {
+  await db
+    .update(orderPayments)
+    .set(values)
+    .where(
+      and(
+        eq(orderPayments.id, payment.id),
+        eq(orderPayments.reversedCents, payment.reversedCents),
+        eq(orderPayments.debtCents, payment.debtCents),
+      ),
+    );
+}
+
+/** Payments that bought nothing: the order had closed, or its buyer had been removed, before the money arrived. */
+export async function listUnseatedPayments(db: Db, limit: number) {
   return db
     .select({ payment: orderPayments, order: orders })
     .from(orderPayments)
     .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-    .leftJoin(
-      clubMembers,
-      and(eq(clubMembers.clubId, orders.clubId), eq(clubMembers.userId, orders.userId)),
-    )
     .where(
       and(
         eq(orders.kind, "seat"),
+        eq(orders.status, "expired"),
         lt(orderPayments.refundedCents, orderPayments.amountCents),
-        or(
-          eq(orders.status, "expired"),
-          and(
-            inArray(orders.priceKind, ["once", "monthly"]),
-            inArray(orders.status, ["paid", "past_due"]),
-            eq(clubMembers.status, "banned"),
-          ),
-        ),
       ),
     )
-    .limit(25);
-}
-
-export function settlePaymentStmts(
-  db: Db,
-  payment: OrderPayment,
-  values: { cardFeeCents: number; feeCents: number; stripeTransferId: string | null },
-  owed: { userId: string; takenCents: number } | null,
-  now: Date,
-): Stmt[] {
-  const stmts: Stmt[] = [
-    db
-      .update(orderPayments)
-      .set({ ...values, settledAt: now })
-      .where(and(eq(orderPayments.id, payment.id), isNull(orderPayments.settledAt))),
-    db
-      .update(orders)
-      .set({
-        feeCents: sql`${orders.feeCents} + ${values.feeCents}`,
-        cardFeeCents: sql`${orders.cardFeeCents} + ${values.cardFeeCents}`,
-        updatedAt: now,
-      })
-      .where(eq(orders.id, payment.orderId)),
-  ];
-  if (owed && owed.takenCents > 0)
-    stmts.push(
-      db
-        .update(leaderAccounts)
-        .set({ owedCents: sql`${leaderAccounts.owedCents} - ${owed.takenCents}`, updatedAt: now })
-        .where(eq(leaderAccounts.userId, owed.userId)),
-    );
-  return stmts;
-}
-
-export function reversedStmts(
-  db: Db,
-  payment: OrderPayment,
-  dueCents: number,
-  /** Stripe would not take the money back, so the read's leader owes it. */
-  owed: boolean,
-): Stmt[] {
-  const stmts: Stmt[] = [
-    db
-      .update(orderPayments)
-      .set({ reversedCents: dueCents })
-      .where(
-        and(
-          eq(orderPayments.id, payment.id),
-          eq(orderPayments.reversedCents, payment.reversedCents),
-        ),
-      ),
-  ];
-  if (owed)
-    stmts.push(
-      db
-        .update(leaderAccounts)
-        .set({
-          owedCents: sql`${leaderAccounts.owedCents} + ${dueCents - payment.reversedCents}`,
-          updatedAt: new Date(),
-        })
-        .where(
-          eq(
-            leaderAccounts.userId,
-            db
-              .select({ id: clubs.creatorId })
-              .from(orders)
-              .innerJoin(clubs, eq(clubs.id, orders.clubId))
-              .where(eq(orders.id, payment.orderId)),
-          ),
-        ),
-    );
-  return stmts;
+    .orderBy(orderPayments.paidAt)
+    .limit(limit);
 }
 
 /** A refund Stripe reports: the payment's total rises to it, never falls, and the order's total follows its payments. */
@@ -217,5 +213,20 @@ export async function listLiveSubscriptions(db: Db, limit: number): Promise<Orde
       ),
     )
     .orderBy(orders.updatedAt)
+    .limit(limit);
+}
+
+/** Readers whose Plus was bought at Stripe before orders existed: on Plus, with a Stripe customer and no Stripe Plus order. */
+export async function listPlusWithoutOrder(db: Db, limit: number) {
+  return db
+    .select({ id: profiles.id, customerId: profiles.stripeCustomerId })
+    .from(profiles)
+    .where(
+      and(
+        eq(profiles.subscriptionTier, "plus"),
+        isNotNull(profiles.stripeCustomerId),
+        sql`NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = ${profiles.id} AND o.kind = 'plus' AND o.status IN ('paid', 'past_due'))`,
+      ),
+    )
     .limit(limit);
 }

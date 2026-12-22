@@ -11,7 +11,6 @@ import {
   notifications,
   orderPayments,
   orders,
-  profiles,
   readChapters,
   readerChapters,
 } from "../schema";
@@ -95,6 +94,23 @@ export async function getPendingOrder(db: Db, userId: string, clubId: string | n
   return row ?? null;
 }
 
+/** Whether this payer already has an unpaid invoice for the class. */
+export async function hasOpenInvoice(db: Db, clubId: string, payerEmail: string) {
+  const rows = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        eq(orders.status, "pending"),
+        isNotNull(orders.invoiceRef),
+        eq(sql`lower(${orders.payerEmail})`, payerEmail.toLowerCase()),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** A person's newest order that still gives a seat in the read. */
 export async function getSeatOrder(db: Db, clubId: string, userId: string): Promise<Order | null> {
   const [row] = await db
@@ -156,7 +172,8 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
         foxingFeeCents: sql<number>`coalesce(sum(${orderPayments.feeCents}), 0)`,
         refundedCents: sql<number>`coalesce(sum(${orderPayments.refundedCents}), 0)`,
         netCents: sql<number>`coalesce(sum(case when ${orderPayments.settledAt} is null then 0
-          else ${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents} - ${orderPayments.reversedCents} end), 0)`,
+          else ${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents}
+            - ${orderPayments.reversedCents} - ${orderPayments.debtCents} end), 0)`,
       })
       .from(orderPayments)
       .innerJoin(orders, eq(orders.id, orderPayments.orderId))
@@ -172,22 +189,6 @@ export async function insertOrder(db: Db, values: typeof orders.$inferInsert): P
 
 export function insertOrderStmt(db: Db, values: typeof orders.$inferInsert): Stmt {
   return db.insert(orders).values(values).onConflictDoNothing();
-}
-
-/** A phone store's Plus order, made or brought up to date: one row per store subscription. */
-export function storeOrderStmt(
-  db: Db,
-  values: typeof orders.$inferInsert & { providerRef: string },
-): Stmt {
-  const { status, periodEnd, endsAtPeriodEnd, updatedAt } = values;
-  return db
-    .insert(orders)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [orders.provider, orders.providerRef],
-      set: { status, periodEnd, endsAtPeriodEnd, updatedAt },
-      setWhere: sql`${orders.updatedAt} <= excluded.updated_at`,
-    });
 }
 
 export async function setOrder(
@@ -235,17 +236,29 @@ export async function getPaymentByIntent(db: Db, paymentIntentId: string) {
   return row ?? null;
 }
 
-export function insertPaymentStmt(db: Db, values: typeof orderPayments.$inferInsert): Stmt {
+/** A payment of the order. It belongs to whoever leads the read at this moment, unless the order's money stays with Foxing. */
+export function insertPaymentStmt(
+  db: Db,
+  order: Order,
+  values: Omit<typeof orderPayments.$inferInsert, "orderId" | "leaderId">,
+): Stmt {
   return db
     .insert(orderPayments)
-    .values(values)
+    .values({
+      ...values,
+      orderId: order.id,
+      leaderId:
+        order.transfer === "leader" && order.clubId
+          ? sql`(SELECT creator_id FROM clubs WHERE id = ${order.clubId})`
+          : null,
+    })
     .onConflictDoNothing({ target: orderPayments.stripePaymentIntentId });
 }
 
 // Seats
 
-/** The seat states that take one of a read's seats. */
-const HOLDS_A_SEAT = sql`('active', 'past_due', 'pending_payment')`;
+/** The seat states that take one of a read's seats, a seat still being paid for included. */
+const TAKES_A_SEAT = sql`('active', 'past_due', 'pending_payment')`;
 
 /**
  * Holds a seat for someone on their way to pay: one statement, so the last seat cannot go to two people. False when the read is full
@@ -268,7 +281,7 @@ export async function holdSeat(
     SELECT ${seat.clubId}, ${seat.userId}, 'pending_payment', 'member', ${payBy}, ${seat.ownCopy}, ${seat.shareEmail}, ${sharedAt}
     WHERE (SELECT max_members FROM clubs WHERE id = ${seat.clubId}) IS NULL
        OR (SELECT count(*) FROM club_members
-            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND status IN ${HOLDS_A_SEAT})
+            WHERE club_id = ${seat.clubId} AND user_id != ${seat.userId} AND status IN ${TAKES_A_SEAT})
           < (SELECT max_members FROM clubs WHERE id = ${seat.clubId})
     ON CONFLICT (club_id, user_id) DO UPDATE SET
       status = 'pending_payment',
@@ -344,8 +357,9 @@ export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
 }
 
 /**
- * What "Stripe says paid" writes for an order still pending: a class's seats are added to its read, the buyer is seated, the order is
- * paid. Each statement checks the order is pending, the order's own last, so a second "paid" for the same order writes nothing.
+ * What "Stripe says paid" writes: for an order still pending, a class's seats are added to its read, the buyer is seated and the
+ * order is paid. Each statement checks the order is pending, the order's own last, so a second "paid" for the same order writes
+ * nothing. An order already closed stays closed and only learns its Stripe ids.
  */
 export function paidStmts(
   db: Db,
@@ -374,73 +388,36 @@ export function paidStmts(
       );
     else if (order.userId) {
       stmts.push(seatPaidStmt(db, { ...order, clubId: order.clubId, userId: order.userId }, now));
-      stmts.push(
-        db
-          .insert(notifications)
-          .values({
-            userId: order.userId,
-            type: "seat_confirmed",
-            title: "Your seat is confirmed",
-            data: { readId: order.clubId, orderId: order.id },
-            dedupeKey: `seat_confirmed:${order.id}`,
-          })
-          .onConflictDoNothing(),
-      );
+      if (order.status === "pending")
+        stmts.push(
+          db
+            .insert(notifications)
+            .values({
+              userId: order.userId,
+              type: "seat_confirmed",
+              title: "Your seat is confirmed",
+              data: { readId: order.clubId, orderId: order.id },
+              dedupeKey: `seat_confirmed:${order.id}`,
+            })
+            .onConflictDoNothing(),
+        );
     }
   }
-  stmts.push(setOrderStmt(db, order.id, { ...ids, status: "paid" }, ["pending"]));
+  stmts.push(
+    db
+      .update(orders)
+      .set({
+        ...ids,
+        // Someone removed from the read while they were paying gets no seat, so the order is closed and its payment goes back.
+        status: sql`CASE WHEN EXISTS (SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId}
+          AND status = 'banned' AND ${order.priceKind} != 'group') THEN 'expired' ELSE 'paid' END`,
+        updatedAt: now,
+      })
+      .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),
+    // Paid after Foxing had closed it: the ids are kept, so the refund can stop a monthly seat's subscription.
+    setOrderStmt(db, order.id, ids, ["expired"]),
+  );
   return stmts;
-}
-
-/**
- * The one place the Plus tier is written. Plus is on while any of the reader's Plus orders, from Stripe or a phone store, is paid or
- * still being retried; `status` and `periodEnd` describe the order that just changed.
- */
-export function plusTierStmt(db: Db, userId: string, status: string, periodEnd: Date | null): Stmt {
-  return db
-    .update(profiles)
-    .set({
-      subscriptionTier: sql`CASE WHEN EXISTS (
-        SELECT 1 FROM orders WHERE user_id = ${userId} AND kind = 'plus' AND status IN ('paid', 'past_due')
-      ) THEN 'plus' ELSE 'free' END`,
-      subscriptionStatus: status,
-      subscriptionPeriodEnd: periodEnd,
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, userId));
-}
-
-/** Stripe bills one Plus subscription per reader: orders for any other one have ended, whatever their last event said. */
-export function endOtherPlusStmt(db: Db, userId: string, subscriptionId: string): Stmt {
-  return db
-    .update(orders)
-    .set({ status: CANCELED, updatedAt: new Date() })
-    .where(
-      and(
-        eq(orders.userId, userId),
-        eq(orders.kind, "plus"),
-        eq(orders.provider, "stripe"),
-        inArray(orders.status, ["paid", "past_due"]),
-        sql`${orders.stripeSubscriptionId} IS NOT ${subscriptionId}`,
-      ),
-    );
-}
-
-/** Where the reader's Plus was bought, so settings opens the right place to manage it. */
-export async function plusProvider(db: Db, userId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ provider: orders.provider })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.userId, userId),
-        eq(orders.kind, "plus"),
-        inArray(orders.status, ["paid", "past_due"]),
-      ),
-    )
-    .orderBy(desc(orders.createdAt))
-    .limit(1);
-  return row?.provider ?? null;
 }
 
 // What the refund rule reads

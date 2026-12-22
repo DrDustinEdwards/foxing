@@ -1,6 +1,6 @@
 // Plus, on the web through Stripe and on a phone through its store.
 import { env } from "cloudflare:test";
-import { ordersRepo, schema } from "@foxing/core";
+import { billing, orderEvents, ordersRepo, schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
 import {
   type Call,
@@ -53,13 +53,45 @@ describe("Plus", () => {
     expect(f.asked.sessions).toHaveLength(0);
   });
 
-  it("frees the claim when Stripe will not open a session", async () => {
+  it("frees the claim only when Stripe plainly refuses to open a session", async () => {
     const f = fakeStripe();
     await seedUser("reader");
-    f.set.failCheckout = true;
+    f.set.checkoutError = new billing.StripeError(
+      400,
+      "parameter_invalid",
+      "POST checkout/sessions",
+    );
     expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(500);
-    f.set.failCheckout = false;
-    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(200);
+    const [refused] = await db().select().from(schema.orders);
+    expect(refused.status).toBe("expired");
+
+    // A timeout says nothing: the session may exist. The order stays open, and the next press asks for the same session again.
+    f.set.checkoutError = new Error("timed out");
+    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(500);
+    f.set.checkoutError = null;
+    const res = await post(f, "/billing/checkout", "reader", { plan: "monthly" });
+    expect(res.status).toBe(200);
+    const open = (await db().select().from(schema.orders)).filter((o) => o.status === "pending");
+    expect(open).toHaveLength(1);
+    expect(f.asked.sessions).toMatchObject([{ idempotencyKey: `checkout:${open[0].id}` }]);
+  });
+
+  it("turns Plus on for a checkout Stripe took payment for after Foxing had closed it", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    const res = await post(f, "/billing/checkout", "reader", { plan: "monthly" });
+    const { orderId } = await json<{ orderId: string }>(res);
+    await db().update(schema.orders).set({ status: "expired" });
+    await paid(f, orderId, { subscription: "sub_plus", client_reference_id: "reader" });
+    expect(await orderOf(orderId)).toMatchObject({
+      status: "paid",
+      stripeSubscriptionId: "sub_plus",
+    });
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // The subscription's own event finds the same order and keeps Plus on.
+    await f.send("customer.subscription.updated", { id: "sub_plus", customer: `cus_${orderId}` });
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    expect(await db().select().from(schema.orders)).toHaveLength(1);
   });
 
   it("turns Plus on when Stripe says the checkout was paid, once", async () => {
@@ -207,6 +239,14 @@ describe("Plus", () => {
     };
     const gone = await callApi(f.api, "/account", { method: "DELETE", user: "other", body: {} });
     expect(gone.status).toBe(204);
+
+    // Nor does Stripe failing to say what the reader subscribes to.
+    await seedUser("third", "plus", { stripeCustomerId: "cus_3" });
+    f.client.getCurrentSubscription = async () => {
+      throw new Error("Stripe is down");
+    };
+    const third = await callApi(f.api, "/account", { method: "DELETE", user: "third", body: {} });
+    expect(third.status).toBe(204);
   });
 });
 
@@ -227,6 +267,8 @@ describe("Plus bought in the phone app", () => {
     app_user_id: "reader",
     store: "APP_STORE",
     original_transaction_id: "apple_1",
+    environment: "PRODUCTION",
+    entitlement_ids: ["plus"],
     event_timestamp_ms: t0,
     purchased_at_ms: t0,
     expiration_at_ms: t0 + 30 * DAY,
@@ -277,6 +319,94 @@ describe("Plus bought in the phone app", () => {
     );
     expect((await db().select().from(schema.orders))[0].status).toBe(ordersRepo.CANCELED);
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("counts only a real purchase of Plus", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    // A store's test purchase, another product, and an event that is not about a subscription's state.
+    await hook(f, event("rc_1", "INITIAL_PURCHASE", { environment: "SANDBOX" }));
+    await hook(f, event("rc_2", "INITIAL_PURCHASE", { entitlement_ids: ["other"] }));
+    await hook(f, event("rc_3", "TEST"));
+    expect(await db().select().from(schema.orders)).toHaveLength(0);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("keeps Plus while the store retries a failed card, and ends it at once on a refund", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await hook(f, event("rc_1", "INITIAL_PURCHASE", { expiration_at_ms: t0 - DAY }));
+    // The paid time is over and the store is still trying the card: RevenueCat has not said it expired.
+    await hook(
+      f,
+      event("rc_2", "BILLING_ISSUE", { event_timestamp_ms: t0 + 1, expiration_at_ms: t0 - DAY }),
+    );
+    expect((await db().select().from(schema.orders))[0].status).toBe("past_due");
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    await hook(f, event("rc_3", "RENEWAL", { event_timestamp_ms: t0 + 2 }));
+    // Canceling runs to the end of the paid time; a refund by the store does not.
+    await hook(
+      f,
+      event("rc_4", "CANCELLATION", { event_timestamp_ms: t0 + 3, cancel_reason: "UNSUBSCRIBE" }),
+    );
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    await hook(
+      f,
+      event("rc_5", "CANCELLATION", {
+        event_timestamp_ms: t0 + 4,
+        cancel_reason: "CUSTOMER_SUPPORT",
+      }),
+    );
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("moves with the store account to the reader who restores it", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await seedUser("other");
+    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
+    await hook(f, {
+      id: "rc_2",
+      type: "TRANSFER",
+      environment: "PRODUCTION",
+      store: "APP_STORE",
+      event_timestamp_ms: t0 + 1,
+      transferred_from: ["reader"],
+      transferred_to: ["other"],
+    });
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    expect((await profileOf("other")).subscriptionTier).toBe("plus");
+    expect(await db().select().from(schema.orders)).toMatchObject([{ userId: "other" }]);
+  });
+
+  it("is ended by the nightly compare when its end was never reported", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
+    const soon = new Date(t0 + 40 * DAY);
+    expect(await orderEvents.compareWithStripe(f.m, soon)).toMatchObject({ corrected: 0 });
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    const late = new Date(t0 + 70 * DAY);
+    expect(await orderEvents.compareWithStripe(f.m, late)).toMatchObject({ corrected: 1 });
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("leaves on Plus a reader who subscribed at Stripe before orders existed", async () => {
+    const f = fakeStripe();
+    await seedUser("old", "plus", { stripeCustomerId: "cus_old" });
+    await seedUser("comped", "plus", { stripeCustomerId: "cus_comped" });
+    const current = f.client.getCurrentSubscription;
+    // "comped" was given Plus by an administrator: Stripe has no subscription for them, and the compare leaves them alone.
+    f.client.getCurrentSubscription = async (customerId) =>
+      customerId === "cus_old" ? current(customerId) : null;
+    await orderEvents.compareWithStripe(f.m);
+    expect(await db().select().from(schema.orders)).toMatchObject([
+      { userId: "old", kind: "plus", status: "paid", stripeSubscriptionId: "sub_plus" },
+    ]);
+    expect((await profileOf("comped")).subscriptionTier).toBe("plus");
+    // So a phone store's event about another subscription of theirs cannot take Plus away.
+    await hook(f, event("rc_1", "EXPIRATION", { app_user_id: "old" }));
+    expect((await profileOf("old")).subscriptionTier).toBe("plus");
   });
 
   it("is refused until its secret is set", async () => {

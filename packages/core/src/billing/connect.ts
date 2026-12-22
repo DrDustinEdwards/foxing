@@ -23,7 +23,9 @@ export interface ConnectClient {
     orderId: string;
     idempotencyKey: string;
   }): Promise<{ id: string }>;
-  /** False when Stripe would not take the money back, which it refuses when the leader's balance is smaller. */
+  /** How much of a transfer Stripe has taken back so far. */
+  getTransferReversed(transferId: string): Promise<number>;
+  /** False when Stripe would not take the money back because the leader's balance is smaller; any other failure throws. */
   reverseTransfer(args: {
     transferId: string;
     amountCents: number;
@@ -86,9 +88,18 @@ export function connectCalls(call: StripeCall): ConnectClient {
         );
         return true;
       } catch (err) {
-        if (err instanceof StripeError && err.refused) return false;
+        // https://docs.stripe.com/error-codes#balance-insufficient
+        if (err instanceof StripeError && err.stripeCode === "balance_insufficient") return false;
         throw err;
       }
+    },
+
+    async getTransferReversed(transferId) {
+      const transfer = await call<{ amount_reversed: number }>(
+        "GET",
+        `transfers/${id(transferId)}`,
+      );
+      return transfer.amount_reversed;
     },
 
     // Accounts v2, as Stripe asks of a new platform (https://docs.stripe.com/connect/marketplace/tasks/create): the leader only receives

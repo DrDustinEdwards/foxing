@@ -8,6 +8,7 @@ import {
   type BillingPlan,
   type BillingPriceConfig,
   APPROVED_PAY_MS,
+  CHECKOUT_MS,
   INVOICE_DAYS,
   PLUS_PRICING,
   SEAT_HOLD_MS,
@@ -22,7 +23,7 @@ import type { Order } from "../repositories/orders";
 import { user } from "../schema";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
-import { applyRefund, settlePayments } from "./order-events";
+import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
@@ -100,7 +101,8 @@ type OpenedCheckout = { url: string; orderId: string };
 
 /**
  * Opens the order's Stripe checkout. The order id is the idempotency key, so a second click, a second tab or a retried request gets
- * the same session back and never a second one. A session Stripe would not open frees the claim.
+ * the same session back and never a second one. Only Stripe's plain no frees the claim: after a timeout or a fault at Stripe the
+ * session may exist and be paid, so the order stays open for it.
  */
 async function openCheckout(
   m: Money,
@@ -121,14 +123,15 @@ async function openCheckout(
       clientReferenceId: buyer.userId,
       existingCustomerId: profile?.stripeCustomerId ?? null,
       idempotencyKey: `checkout:${order.id}`,
-      expiresAt: Math.floor((order.createdAt.getTime() + SEAT_HOLD_MS) / 1000),
+      expiresAt: Math.floor((order.createdAt.getTime() + CHECKOUT_MS) / 1000),
     });
     await ordersRepo.setOrder(m.db, order.id, { stripeCheckoutId: opened.id }, "pending");
     return { url: opened.url, orderId: order.id };
   } catch (err) {
     // Stripe answers 409 while the first request with this key is still running.
-    if (err instanceof StripeError && err.status === 409) throw checkoutOpen();
-    await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+    if (err instanceof StripeError && err.httpStatus === 409) throw checkoutOpen();
+    if (err instanceof StripeError && err.refused)
+      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
     throw err;
   }
 }
@@ -264,6 +267,8 @@ export async function startSeatCheckout(
   if (input.invoice) {
     if (!group || !leads)
       throw domainErrors.forbidden("Only a class's leader can ask for an invoice.");
+    if (await ordersRepo.hasOpenInvoice(m.db, clubId, input.invoice.payerEmail))
+      throw domainErrors.conflict("This payer already has an unpaid invoice for this class.");
     const made = await ordersRepo.insertOrder(m.db, {
       ...order,
       payerName: input.invoice.payerName,
@@ -282,7 +287,8 @@ export async function startSeatCheckout(
       await ordersRepo.setOrder(m.db, made.id, { invoiceRef: invoice.id }, "pending");
       return { url: invoice.url, orderId: made.id };
     } catch (err) {
-      await ordersRepo.setOrder(m.db, made.id, { status: "expired" }, "pending");
+      if (err instanceof StripeError && err.refused)
+        await ordersRepo.setOrder(m.db, made.id, { status: "expired" }, "pending");
       throw err;
     }
   }
@@ -347,24 +353,27 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
 }
 
 /**
- * Refunds what the rule allows of the order's newest payment, and stops a monthly seat at once. Returns the cents refunded, 0 when the
- * rule allows nothing. The refund is written down here, by the code Stripe's own event runs, and the leader's share is taken back.
+ * Refunds what the rule allows of the order's newest payment, then stops a monthly seat at once. Returns the cents refunded, 0 when
+ * the rule allows nothing. The money goes back first: a subscription stopped first would end the order, and an ended order is refunded
+ * nothing. The refund is written down here by the code Stripe's own event runs; the five-minute job takes the leader's share back.
  */
 async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
-  if (order.stripeSubscriptionId && (cents > 0 || by !== "buyer"))
+  if (cents > 0 && payment?.stripePaymentIntentId) {
+    const total = payment.refundedCents + cents;
+    await m.client.createRefund({
+      paymentIntentId: payment.stripePaymentIntentId,
+      amountCents: cents,
+      idempotencyKey: `refund:${payment.id}:${total}`,
+    });
+    await applyRefund(m.db, payment.stripePaymentIntentId, total, now);
+  }
+  // Also when the month was refunded by an earlier try that could not then stop the subscription.
+  const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
+  if (order.stripeSubscriptionId && (cents > 0 || by !== "buyer" || refunded))
     await m.client.endSubscription(order.stripeSubscriptionId, "now");
-  if (cents === 0 || !payment?.stripePaymentIntentId) return 0;
-  const total = payment.refundedCents + cents;
-  await m.client.createRefund({
-    paymentIntentId: payment.stripePaymentIntentId,
-    amountCents: cents,
-    idempotencyKey: `refund:${payment.id}:${total}`,
-  });
-  await applyRefund(m.db, payment.stripePaymentIntentId, total, now);
-  await settlePayments(m, now);
-  return cents;
+  return payment?.stripePaymentIntentId ? cents : 0;
 }
 
 /** POST /orders/:id/refund: the buyer by the rule, or the read's leader for any order in it. */
@@ -408,6 +417,7 @@ export async function closeReadBilling(
   for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
     if (order.status === "pending") {
       if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
+      if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
       await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
     } else if (why === "canceled") {
       if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
@@ -431,8 +441,16 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
     });
   // Plus by the customer, which also finds a subscription from before orders existed.
   const profile = await profilesRepo.getProfileById(m.db, userId);
-  const plus = profile?.stripeCustomerId
-    ? await m.client.getCurrentSubscription(profile.stripeCustomerId)
+  const customerId = profile?.stripeCustomerId;
+  const plus = customerId
+    ? await m.client.getCurrentSubscription(customerId).catch((err) => {
+        logEvent(
+          "billing_end_failed",
+          { userId, customerId, error: String(err) },
+          { level: "error" },
+        );
+        return null;
+      })
     : null;
   if (plus && tierForStatus(plus.status) === "plus") await end(plus.id);
   for (const order of await ordersRepo.listOrdersForUser(m.db, userId)) {

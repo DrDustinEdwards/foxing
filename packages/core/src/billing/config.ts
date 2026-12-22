@@ -15,8 +15,14 @@ export const LEADER_SHARE_PERCENT = 85;
 /** Stripe charges Foxing for every month a leader is paid out (https://stripe.com/connect/pricing), so a leader is paid once a month, and only once this much is waiting. */
 export const MIN_PAYOUT_CENTS = 2500;
 
-/** How long a seat is held while its buyer is at Stripe; the checkout session expires at the same time. */
-export const SEAT_HOLD_MS = 30 * 60_000;
+/** How long a checkout can be paid. Stripe's shortest is 30 minutes from when the session is made (https://docs.stripe.com/api/checkout/sessions/create), and the order is made a moment before it. */
+export const CHECKOUT_MS = 31 * 60_000;
+
+/** How long a seat is held for its buyer: longer than the checkout, so a seat is never given away while it can still be paid for. */
+export const SEAT_HOLD_MS = 35 * 60_000;
+
+/** The RevenueCat entitlement that is Foxing Plus; the one in the RevenueCat dashboard must carry this identifier. */
+export const PLUS_ENTITLEMENT = "plus";
 
 /** How long an approved reader has to pay for a seat. */
 export const APPROVED_PAY_MS = 72 * 60 * 60_000;

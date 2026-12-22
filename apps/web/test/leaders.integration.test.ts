@@ -16,6 +16,7 @@ import {
   seatOf,
   seedRead,
   startSeat,
+  sweep,
 } from "./money";
 import { callApi, seedUser } from "./test-api";
 
@@ -71,6 +72,7 @@ describe("a class", () => {
     expect((await orderOf(orderId)).status).toBe("paid");
     const [read] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, "c1"));
     expect(read.seatsPaid).toBe(30);
+    await sweep(f);
     // (24000 - 59) * 0.85
     expect(f.asked.transfers).toMatchObject([{ amountCents: 20349 }]);
   });
@@ -119,6 +121,7 @@ describe("a leader", () => {
     const kept = await buySeat(f, "r1", "one");
     const back = await buySeat(f, "r1", "two");
     await post(f, `/orders/${back}/refund`, "leader");
+    await sweep(f);
     expect((await callApi(f.api, "/reads/r1/earnings", { user: "one" })).status).toBe(403);
     const earned = await json<Record<string, unknown>>(
       await callApi(f.api, "/reads/r1/earnings", { user: "leader" }),
@@ -201,6 +204,7 @@ describe("the nightly compare", () => {
     expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 2 });
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
+    await sweep(f);
     expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
     expect((await orderOf("o_monthly")).status).toBe(ordersRepo.CANCELED);
     expect((await seatOf("r2", "reader")).status).toBe("ended");

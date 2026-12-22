@@ -255,7 +255,7 @@ describe("the Stripe client", () => {
     return sent;
   }
 
-  it("verifies an event signed with either endpoint's secret and names its account", async () => {
+  it("verifies each endpoint's events with that endpoint's secret only", async () => {
     const body = JSON.stringify({
       id: "evt_1",
       type: "account.updated",
@@ -265,19 +265,33 @@ describe("the Stripe client", () => {
     const header = async (secret: string, t: number, payload = body) =>
       `t=${t},v1=${await hmacSha256Hex(secret, `${t}.${payload}`)}`;
     const now = Math.floor(Date.now() / 1000);
-    for (const secret of config.webhookSecrets)
-      expect(await client.verifyWebhook(body, await header(secret, now))).toEqual({
-        id: "evt_1",
-        type: "account.updated",
-        object: { id: "acct_1" },
-        account: "acct_1",
-      });
+    // An event about a leader's account comes from the connected accounts' endpoint.
+    expect(await client.verifyWebhook(body, await header("whsec_connect", now))).toEqual({
+      id: "evt_1",
+      type: "account.updated",
+      object: { id: "acct_1" },
+      account: "acct_1",
+    });
+    await expect(client.verifyWebhook(body, await header("whsec_main", now))).rejects.toThrow();
+    // Foxing's own events come from Foxing's endpoint: the connected accounts' secret cannot say an order was paid.
+    const own = JSON.stringify({
+      id: "evt_2",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_1" } },
+    });
+    expect(await client.verifyWebhook(own, await header("whsec_main", now, own))).toMatchObject({
+      id: "evt_2",
+      account: null,
+    });
+    await expect(
+      client.verifyWebhook(own, await header("whsec_connect", now, own)),
+    ).rejects.toThrow();
     await expect(client.verifyWebhook(body, await header("whsec_other", now))).rejects.toThrow();
     await expect(
-      client.verifyWebhook(body + " ", await header("whsec_main", now)),
+      client.verifyWebhook(body + " ", await header("whsec_connect", now)),
     ).rejects.toThrow();
     await expect(
-      client.verifyWebhook(body, await header("whsec_main", now - 600)),
+      client.verifyWebhook(body, await header("whsec_connect", now - 600)),
     ).rejects.toThrow();
     await expect(client.verifyWebhook(body, "")).rejects.toThrow();
   });
@@ -372,7 +386,11 @@ describe("the Stripe client", () => {
       { body: { id: "tr_1" } },
       { body: { id: "trr_1" } },
       { status: 400, body: { error: { code: "balance_insufficient" } } },
+      { status: 400, body: { error: { code: "transfers_not_allowed" } } },
       { status: 500, body: {} },
+      { body: { id: "tr_1", amount_reversed: 200 } },
+      { body: { id: "in_1", status: "void" } },
+      { status: 400, body: { error: { code: "invoice_not_editable" } } },
     );
     await client.createTransfer({
       accountId: "acct_1",
@@ -396,8 +414,18 @@ describe("the Stripe client", () => {
       body: "amount=200",
     });
     expect(await client.reverseTransfer(back)).toBe(false);
-    // Stripe being down is not a refusal: the next run asks again.
+    // Only a balance too small is "will not give it back". Any other no, and Stripe being down, fail: the next run asks again.
     await expect(client.reverseTransfer(back)).rejects.toThrow();
+    await expect(client.reverseTransfer(back)).rejects.toThrow();
+    expect(await client.getTransferReversed("tr_1")).toBe(200);
+    expect(sent[5]).toMatchObject({
+      method: "GET",
+      url: "https://api.stripe.com/v1/transfers/tr_1",
+    });
+    await client.voidInvoice("in_1");
+    expect(sent[6]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
+    // An invoice already paid or void is left as it is.
+    await client.voidInvoice("in_1");
   });
 
   it("makes a leader's account that only receives transfers and is paid out when Foxing says", async () => {

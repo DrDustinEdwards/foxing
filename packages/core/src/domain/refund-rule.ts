@@ -11,7 +11,7 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * What a refund asked for now returns. The leader may give back all of it at any time. Otherwise: a read with dated chapters is refunded
  * in full until its second chapter opens, and after that only its unopened share when the leader cancels it or removes the reader; a
  * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
- * if no chapter has opened in it.
+ * if no chapter has opened in it. A class's seats were paid for together and are given back together, only when its read is canceled.
  */
 export function refundableCents(a: {
   by: RefundAsk;
@@ -25,6 +25,7 @@ export function refundableCents(a: {
 }): number {
   if (a.order.kind !== "seat" || !a.payment) return 0;
   if (a.order.status !== "paid" && a.order.status !== "past_due") return 0;
+  if (a.order.priceKind === "group" && a.by !== "canceled") return 0;
   const left = a.payment.amountCents - a.payment.refundedCents;
   const paidAt = a.payment.paidAt.getTime();
   if (a.by === "leader") return left;
