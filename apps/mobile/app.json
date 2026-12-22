@@ -12,14 +12,29 @@
       "bundleIdentifier": "com.foxing.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": ["applinks:foxing.app"]
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#1a1208"
       },
-      "package": "com.foxing.app"
+      "package": "com.foxing.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "foxing.app",
+              "pathPrefix": "/join/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -44,11 +59,8 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36,
             "minSdkVersion": 24,
-            "buildToolsVersion": "36.0.0",
-            "kotlinVersion": "2.1.20",
+            "kotlinVersion": "2.3.20",
             "enableCoreLibraryDesugaring": true
           },
           "ios": {
@@ -57,6 +69,7 @@
         }
       ],
       "./plugins/with-desugaring",
+      "./plugins/with-readium-pods",
       "expo-asset",
       [
         "expo-camera",
