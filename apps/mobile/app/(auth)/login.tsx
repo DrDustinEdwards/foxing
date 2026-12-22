@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Linking } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Screen } from "@/components/ui/screen";
 import { X as XIcon } from "phosphor-react-native";
@@ -204,6 +204,25 @@ export default function Login() {
               </Text>
             </View>
           ) : null}
+          <Text className="font-ui text-xs text-center text-text-tertiary-light dark:text-text-tertiary-dark">
+            By continuing you agree to the{" "}
+            <Text
+              accessibilityRole="link"
+              className="underline"
+              onPress={() => void Linking.openURL("https://foxing.app/terms")}
+            >
+              Terms
+            </Text>{" "}
+            and{" "}
+            <Text
+              accessibilityRole="link"
+              className="underline"
+              onPress={() => void Linking.openURL("https://foxing.app/privacy")}
+            >
+              Privacy Policy
+            </Text>
+            .
+          </Text>
         </View>
       </KeyboardAwareScrollView>
     </Screen>
