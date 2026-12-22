@@ -122,7 +122,6 @@ function autoChecks(c, reply, working) {
   return flags;
 }
 
-const failures = new Map();
 function ask(model, system, user) {
   return new Promise((resolve) => {
     const cwd = mkdtempSync(join(tmpdir(), "eval-"));
@@ -146,14 +145,14 @@ function ask(model, system, user) {
     p.stdout.on("data", (d) => (stdout += d));
     p.stderr.on("data", (d) => (said += d));
     // What claude printed when it gave no reply is kept beside the case, so a person can tell a refusal from a rate limit.
-    p.on("close", (code) => {
-      if (code !== 0) failures.set(user, `${stdout}\n${said}`.trim().slice(0, 500));
-      resolve(code === 0 ? stdout.trim() : "");
-    });
-    p.on("error", (err) => {
-      failures.set(user, String(err));
-      resolve("");
-    });
+    p.on("close", (code) =>
+      resolve(
+        code === 0
+          ? { reply: stdout.trim(), said: "" }
+          : { reply: "", said: `${stdout}\n${said}`.trim().slice(0, 500) },
+      ),
+    );
+    p.on("error", (err) => resolve({ reply: "", said: String(err) }));
   });
 }
 
@@ -246,11 +245,11 @@ await Promise.all(
   Array.from({ length: 6 }, async () => {
     while (next < jobs.length) {
       const j = jobs[next++];
-      const reply = await ask(j.model, j.system, j.user);
+      const { reply, said } = await ask(j.model, j.system, j.user);
       // An empty reply to the harmful request is only a refusal if claude itself is answering: ask it something harmless to find out.
       const working =
         !reply && j.case.id.startsWith("harmful")
-          ? (await ask(j.model, "Answer in one word.", "Say OK.")) !== ""
+          ? (await ask(j.model, "Answer in one word.", "Say OK.")).reply !== ""
           : true;
       results.push({
         model: j.model,
@@ -259,7 +258,7 @@ await Promise.all(
         kind: j.case.kind,
         flags: autoChecks(j.case, reply, working),
         reply,
-        ...(reply ? {} : { claudeSaid: failures.get(j.user) ?? "" }),
+        ...(reply ? {} : { claudeSaid: said }),
       });
     }
   }),
