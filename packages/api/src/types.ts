@@ -3,6 +3,7 @@ import type {
   BillingClient,
   BillingPriceConfig,
   ClubSuccessors,
+  SeatBilling,
   CompanionCaller,
   Db,
   SignedInProfile,
@@ -86,6 +87,6 @@ export type ApiDeps = {
   deleteUser: (
     req: Request,
     env: Bindings,
-    input: { userId: string; successors: ClubSuccessors },
+    input: { userId: string; successors: ClubSuccessors; billing: SeatBilling },
   ) => Promise<"deleted" | "not_fresh">;
 };

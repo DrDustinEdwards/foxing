@@ -243,7 +243,7 @@ function Endings({ page }: { page: LeaderPage }) {
     if (ending === "cancel") must(await cancel.run({ readId }));
     if (ending === "delete") {
       must(await remove.run({ readId }));
-      void navigate("/clubs");
+      void navigate("/reads");
     }
   }
 

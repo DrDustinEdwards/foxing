@@ -174,14 +174,13 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
   const { db, client } = m;
   const due = paymentsRepo.shareDue(payment);
   const transferId = payment.stripeTransferId;
-  const reversed = transferId
-    ? Math.max(payment.reversedCents, await client.getTransferReversed(transferId))
-    : payment.reversedCents;
+  const transfer = transferId ? await client.getTransfer(transferId) : null;
+  const reversed = Math.max(payment.reversedCents, transfer?.reversedCents ?? 0);
   const outstanding = Math.max(0, due - reversed - payment.debtCents);
   const ask = transferId ? Math.min(outstanding, (payment.transferCents ?? 0) - reversed) : 0;
   let took = 0;
   let debt = outstanding - ask;
-  if (transferId && ask > 0) {
+  if (transferId && transfer && ask > 0) {
     // Stripe answers a repeated key with its first answer, a refusal included, so the key changes each hour the job must ask again.
     const hour = Math.floor(now.getTime() / HOUR_MS);
     const ok = await client.reverseTransfer({
@@ -191,22 +190,38 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
     });
     if (ok) took = ask;
     else {
-      const account = payment.leaderId
-        ? await paymentsRepo.getLeaderAccount(db, payment.leaderId)
-        : null;
-      const balance = account
-        ? await client.getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
-        : null;
-      debt += Math.max(
-        0,
-        ask - Math.max(0, balance ? balance.availableCents + balance.pendingCents : 0),
-      );
+      // Asked of the account the transfer went to, which outlives the leader's row here when they delete their Foxing account.
+      const balance = await client.getLeaderBalance(transfer.accountId, transfer.currency);
+      debt += Math.max(0, ask - Math.max(0, balance.availableCents + balance.pendingCents));
     }
   }
   await paymentsRepo.setReversed(db, payment, {
     reversedCents: reversed + took,
     debtCents: payment.debtCents + debt,
   });
+}
+
+/**
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
+ * a read they handed over can still be refunded, and Stripe takes a refunded share back only from money still in the leader's Stripe
+ * balance, which the five-minute job finds through the transfer once their row is gone. What Stripe holds for them, and payments
+ * whose share had not been sent yet, are logged for a person to send when the refunds have run out.
+ */
+export async function leaderLeaves(m: Money, userId: string) {
+  const account = await paymentsRepo.getLeaderAccount(m.db, userId);
+  if (!account) return;
+  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
+  // An account Stripe has closed must not keep its owner from deleting theirs.
+  const balance = await m.client
+    .getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
+    .catch((err) => ({ error: String(err) }));
+  const empty = !("error" in balance) && balance.availableCents + balance.pendingCents === 0;
+  if (empty && unsentCents === 0) return;
+  logEvent(
+    "billing_leader_left",
+    { accountId: account.stripeAccountId, unsentCents, ...balance },
+    { level: "error" },
+  );
 }
 
 /**

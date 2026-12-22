@@ -38,8 +38,7 @@ function suggestKeyFor(url: URL): Request {
 const api = createApi({
   resolveSession: (req, env) => sessionUserFromRequest(req, env as unknown as Env),
   isFresh: (req, env) => isFreshSession(req, env as unknown as Env),
-  deleteUser: (req, env, { successors }) =>
-    deleteUserAccount(req, env as unknown as Env, successors),
+  deleteUser: (req, env, left) => deleteUserAccount(req, env as unknown as Env, left),
   checkAdminAccess: async (req, env, email) =>
     (await accessAdmin(req, env as unknown as Env, { admins: [email] })) !== null,
   // Without ANTHROPIC_API_KEY only companion calls fail, cleanly.

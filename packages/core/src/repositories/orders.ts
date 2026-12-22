@@ -2,7 +2,7 @@
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
 import { type SQL, and, desc, eq, inArray, isNotNull, lt, ne, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { Db } from "../db";
+import { chunked, type Db } from "../db";
 import {
   billingEvents,
   clubMembers,
@@ -244,12 +244,13 @@ export function setOrderStmt(
 }
 
 export async function listPayments(db: Db, orderIds: string[]): Promise<OrderPayment[]> {
-  if (orderIds.length === 0) return [];
-  return db
-    .select()
-    .from(orderPayments)
-    .where(inArray(orderPayments.orderId, orderIds))
-    .orderBy(desc(orderPayments.paidAt));
+  const rows: OrderPayment[] = [];
+  for (const chunk of chunked(orderIds)) {
+    rows.push(
+      ...(await db.select().from(orderPayments).where(inArray(orderPayments.orderId, chunk))),
+    );
+  }
+  return rows.sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime());
 }
 
 export async function getPaymentByIntent(db: Db, paymentIntentId: string) {
@@ -360,7 +361,8 @@ export function setSeatStmt(
 
 /**
  * Ends the seat one reader's order paid for (never called for a class's order, whose buyer is the leader). A seat the reader has
- * since bought again with another order is that order's, and stays, while that order is paid for or its dispute is undecided.
+ * since bought again with another order is that order's, and stays, while that order is paid for or its dispute is undecided. So
+ * does the seat of someone who has since taken the read over: a leader's seat is not one an order pays for.
  */
 export function endSeatStmt(db: Db, order: Order): Stmt {
   const [clubId, userId] = [order.clubId ?? "", order.userId ?? ""];
@@ -372,7 +374,8 @@ export function endSeatStmt(db: Db, order: Order): Stmt {
     inArray(orders.status, ["paid", "past_due", "disputed"]),
   );
   const bought = db.select({ id: orders.id }).from(orders).where(again);
-  return setSeatStmt(db, clubId, userId, "ended", ["active", "past_due"], notExists(bought));
+  const stays = and(notExists(bought), ne(clubMembers.role, "owner"));
+  return setSeatStmt(db, clubId, userId, "ended", ["active", "past_due"], stays);
 }
 
 /**

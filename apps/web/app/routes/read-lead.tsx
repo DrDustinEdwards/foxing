@@ -114,7 +114,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
   const { read, leading } = page;
   const { isLeader, earns, undated } = leadFacts(page);
   // The read's own page still lives under /clubs; that address will redirect when it moves.
-  const path = `/clubs/${read.slug ?? read.id}`;
+  const path = `/reads/${read.slug ?? read.id}`;
 
   return (
     <PageShell>

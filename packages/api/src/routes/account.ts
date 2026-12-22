@@ -41,13 +41,13 @@ accountRoutes.get("/account/export", async (c) => {
 
 accountRoutes.get("/account/reads", async (c) => {
   const session = requireSession(c);
-  return c.json({ reads: await accountReads(c.get("db"), session.id, readBilling) });
+  return c.json({ reads: await accountReads(c.get("db"), session.id, readBilling(c)) });
 });
 
 // The same answer in the club screens' shape, until the account sheets read /account/reads.
 accountRoutes.get("/account/clubs", async (c) => {
   const session = requireSession(c);
-  const reads = await accountReads(c.get("db"), session.id, readBilling);
+  const reads = await accountReads(c.get("db"), session.id, readBilling(c));
   return c.json({
     clubs: reads.map((r) => ({
       clubId: r.read.id,
@@ -64,7 +64,7 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseOptionalJson(c, deleteAccountInput);
   // A bad pick is refused before anything is deleted.
-  await checkSuccessors(c.get("db"), session.id, input.successors, readBilling);
+  await checkSuccessors(c.get("db"), session.id, input.successors, readBilling(c));
   // Nothing may go on charging a card whose owner is gone; checked fresh first, so a refused deletion stops nothing.
   if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("delete your account");
   await ordersDomain.endBuyerBilling(
@@ -74,6 +74,7 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
   const done = await c.get("deleteUser")(c.req.raw, c.env, {
     userId: session.id,
     successors: input.successors,
+    billing: readBilling(c),
   });
   if (done === "not_fresh") throw notFresh("delete your account");
   return c.body(null, 204);
