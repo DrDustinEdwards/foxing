@@ -19,7 +19,6 @@ export async function loadLeaderPage(env: Env, request: Request, idOrSlug: strin
   return {
     page: page as LeaderPage,
     intros: Object.fromEntries([...intros].filter(([, intro]) => intro)) as Record<string, string>,
-    isLeader: page.seat.role === "owner",
     viewerId: user.id,
   };
 }

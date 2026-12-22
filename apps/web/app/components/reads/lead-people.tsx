@@ -5,6 +5,7 @@ import {
   useBanSeat,
   useDeclineSeat,
   useExportReadEmails,
+  useHandOverRead,
   useMuteSeat,
   useReadEmails,
   useReadPeople,
@@ -20,6 +21,7 @@ import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import type { LeaderPage } from "~/lib/reads.server";
 import { FormError } from "../ui";
+import { must } from "./read-fields";
 
 const LISTS: { value: SeatStatus; label: string }[] = [
   { value: "active", label: "With a seat" },
@@ -35,7 +37,8 @@ const ROLE = { owner: "Leader", moderator: "Co-leader", member: "" };
 const nameOf = (p: ReadPerson) => p.profile?.displayName ?? p.profile?.username ?? "A reader";
 
 function Emails({ readId }: { readId: string }) {
-  const emails = useReadEmails(readId).data?.emails ?? [];
+  const shared = useReadEmails(readId);
+  const emails = shared.data?.emails ?? [];
   const download = useExportReadEmails();
 
   async function save() {
@@ -54,9 +57,13 @@ function Emails({ readId }: { readId: string }) {
         Emails
       </h2>
       <p className="cap-text" data-size="small" data-tone="muted">
-        {emails.length === 0
-          ? "No reader has chosen to share an email with you."
-          : `${emails.length} ${emails.length === 1 ? "reader has" : "readers have"} chosen to share an email with you. Each download is recorded.`}
+        {shared.isPending
+          ? "Loading..."
+          : shared.isError
+            ? "The list did not load. Reload the page."
+            : emails.length === 0
+              ? "No reader has chosen to share an email with you."
+              : `${emails.length} ${emails.length === 1 ? "reader has" : "readers have"} chosen to share an email with you. Each download is recorded.`}
       </p>
       {emails.length > 0 ? (
         <div>
@@ -99,41 +106,56 @@ export function LeadPeople({
   const unban = useUnbanSeat();
   const mute = useMuteSeat();
   const role = useSetSeatRole();
-  const writes = [approve, decline, ban, unban, mute, role];
+  const handOver = useHandOverRead();
+  const writes = [approve, decline, ban, unban, mute, role, handOver];
   const pending = writes.some((w) => w.pending);
-  const removing = useConfirmAction<ReadPerson>();
+  const asking = useConfirmAction<{ person: ReadPerson; act: "remove" | "handOver" }>();
+  /** One act at a time: an earlier act's error does not stay beside a later one that worked. */
+  const fresh = (act: () => void) => () => {
+    for (const w of writes) w.reset();
+    act();
+  };
 
   function actions(p: ReadPerson) {
     const seat = { readId, userId: p.userId };
     const state = p.leading?.status;
     if (state === "requested" || state === "waitlisted") {
       return [
-        { label: "Let in", run: () => approve.fire(seat) },
-        { label: "Decline", run: () => decline.fire(seat) },
+        { label: "Let in", run: fresh(() => approve.fire(seat)) },
+        { label: "Decline", run: fresh(() => decline.fire(seat)) },
       ];
     }
-    if (state === "banned") return [{ label: "Lift the ban", run: () => unban.fire(seat) }];
+    if (state === "banned") return [{ label: "Lift the ban", run: fresh(() => unban.fire(seat)) }];
     // Nobody acts on the leader or on themselves, and a co-leader not on another co-leader.
     if (p.role === "owner" || p.userId === viewerId) return [];
     if (p.role === "moderator" && !isLeader) return [];
     const muted = (p.leading?.mutedUntil ?? 0) > now;
+    const ask = (act: "remove" | "handOver") => (e: React.MouseEvent) =>
+      fresh(() => asking.ask({ person: p, act }, e.currentTarget))();
     return [
       ...(isLeader && state === "active"
         ? [
             p.role === "moderator"
-              ? { label: "Make a reader", run: () => role.fire({ ...seat, role: "member" }) }
-              : { label: "Make co-leader", run: () => role.fire({ ...seat, role: "moderator" }) },
+              ? { label: "Make a reader", run: fresh(() => role.fire({ ...seat, role: "member" })) }
+              : {
+                  label: "Make co-leader",
+                  run: fresh(() => role.fire({ ...seat, role: "moderator" })),
+                },
+            { label: "Hand over the read", run: ask("handOver") },
           ]
         : []),
       muted
-        ? { label: "Unmute", run: () => mute.fire({ ...seat, minutes: 0 }) }
-        : { label: "Mute for a week", run: () => mute.fire({ ...seat, minutes: 7 * 24 * 60 }) },
-      {
-        label: "Remove",
-        run: (e: React.MouseEvent) => removing.ask(p, e.currentTarget),
-      },
+        ? { label: "Unmute", run: fresh(() => mute.fire({ ...seat, minutes: 0 })) }
+        : {
+            label: "Mute for a week",
+            run: fresh(() => mute.fire({ ...seat, minutes: 7 * 24 * 60 })),
+          },
+      { label: "Remove", run: ask("remove") },
     ];
   }
+
+  const asked = asking.subject;
+  const askedName = asked ? nameOf(asked.person) : "this reader";
 
   return (
     <div className="cap-stack" data-gap="7">
@@ -147,7 +169,11 @@ export function LeadPeople({
         />
         {people.length === 0 ? (
           <p className="cap-text" data-tone="dim">
-            {list.isPending ? "Loading..." : "Nobody."}
+            {list.isPending
+              ? "Loading..."
+              : list.isError
+                ? "The list did not load. Reload the page."
+                : "Nobody."}
           </p>
         ) : (
           <ul className="cap-stack" data-gap="3">
@@ -170,7 +196,7 @@ export function LeadPeople({
                           {p.leading.chaptersFinished} of {total} chapters finished
                           {p.leading.lastFinishedAt ? (
                             <>
-                              , the last <Time at={p.leading.lastFinishedAt} format="date" />
+                              , the last <Time at={p.leading.lastFinishedAt} format="exact" />
                             </>
                           ) : null}
                           {p.leading.mutedUntil && p.leading.mutedUntil > now ? " · muted" : ""}
@@ -179,7 +205,7 @@ export function LeadPeople({
                         (p.leading.banReason ?? "")
                       ) : p.leading.requestedAt ? (
                         <>
-                          Asked <Time at={p.leading.requestedAt} format="date" />
+                          Asked <Time at={p.leading.requestedAt} format="exact" />
                         </>
                       ) : null}
                     </span>
@@ -192,6 +218,7 @@ export function LeadPeople({
                       type="button"
                       className="cap-btn"
                       disabled={pending}
+                      aria-label={`${a.label}: ${nameOf(p)}`}
                       onClick={a.run}
                     >
                       {a.label}
@@ -220,8 +247,8 @@ export function LeadPeople({
       {isLeader ? <Emails readId={readId} /> : null}
 
       <ConfirmDialog
-        open={removing.subject !== null}
-        title={`Remove ${removing.subject ? nameOf(removing.subject) : "this reader"}?`}
+        open={asked?.act === "remove"}
+        title={`Remove ${askedName}?`}
         body={[
           "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban.",
           "A paying reader is refunded for the chapters that had not opened.",
@@ -229,10 +256,24 @@ export function LeadPeople({
         reason={{ label: "Why", note: "Kept with the read. The reader is not shown it." }}
         action="Remove"
         cancelLabel="Keep them"
-        perform={async (reason) => {
-          if (removing.subject) await ban.run({ readId, userId: removing.subject.userId, reason });
-        }}
-        {...removing.props}
+        perform={async (reason) =>
+          must(asked && (await ban.run({ readId, userId: asked.person.userId, reason })))
+        }
+        {...asking.props}
+      />
+      <ConfirmDialog
+        open={asked?.act === "handOver"}
+        title={`Hand the read over to ${askedName}?`}
+        body={[
+          `${askedName} becomes its leader and you become a co-leader.`,
+          "Only they can hand it back.",
+        ]}
+        action="Hand it over"
+        cancelLabel="Keep leading"
+        perform={async () =>
+          must(asked && (await handOver.run({ readId, userId: asked.person.userId })))
+        }
+        {...asking.props}
       />
     </div>
   );

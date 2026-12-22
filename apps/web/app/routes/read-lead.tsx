@@ -6,7 +6,7 @@ import { PageShell } from "~/components/page-shell";
 import { LeadDetails } from "~/components/reads/lead-details";
 import { LeadPeople } from "~/components/reads/lead-people";
 import { LeadSchedule } from "~/components/reads/lead-schedule";
-import { Container, FormError } from "~/components/ui";
+import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { type LeaderPage, loadLeaderPage } from "~/lib/reads.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -28,18 +28,23 @@ const STATE: Record<ReadState, string> = {
   cancelled: "Canceled", // codespell:ignore
 };
 
-const NEEDS: Record<ReadLeading["publishNeeds"][number], React.ReactNode> = {
+const NEEDS: Record<ReadLeading["publishNeeds"][number], string> = {
   book: "Choose its book, under Details.",
   chapters: "Add its chapters, under Schedule.",
-  payouts: (
-    <>
-      A read with a price needs your payouts set up, in <Link to="/settings">Settings</Link>.
-    </>
-  ),
+  payouts: "A read with a price needs your payouts set up first.",
   adult: "A read with a price needs you to confirm you are 18 or over.",
 };
 
-function Publish({ readId, needs }: { readId: string; needs: ReadLeading["publishNeeds"] }) {
+function Publish({
+  readId,
+  needs,
+  undated,
+}: {
+  readId: string;
+  needs: ReadLeading["publishNeeds"];
+  /** Chapters in the read with no date: they would never open. */
+  undated: number;
+}) {
   const publish = usePublishRead();
   return (
     <section className="cap-card cap-stack" data-gap="3">
@@ -59,6 +64,12 @@ function Publish({ readId, needs }: { readId: string; needs: ReadLeading["publis
           Ready. Publishing opens it to readers; after that its book stays.
         </p>
       )}
+      {undated > 0 ? (
+        <p className="cap-text" data-size="small" data-tone="crit">
+          {undated} {undated === 1 ? "chapter has" : "chapters have"} no date yet and will not open
+          until given one, under Schedule.
+        </p>
+      ) : null}
       <div>
         <button
           type="button"
@@ -76,10 +87,22 @@ function Publish({ readId, needs }: { readId: string; needs: ReadLeading["publis
 }
 
 export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
-  const { intros, isLeader, viewerId } = loaderData;
-  // The loader let only a leader in, and every write here leaves them one.
-  const page = useReadPage(params.slug, loaderData.page).data as LeaderPage;
+  const { intros, viewerId } = loaderData;
+  const live = useReadPage(params.slug, loaderData.page).data;
+  // The leader may take the role away, or end this person's seat, while the page is open.
+  if (live.view !== "seat" || !live.leading) {
+    return (
+      <PageShell>
+        <Container>
+          <EmptyState title="You no longer lead this read." />
+        </Container>
+      </PageShell>
+    );
+  }
+  const page = live as LeaderPage;
   const { read, leading } = page;
+  const isLeader = page.seat.role === "owner";
+  const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
   // The read's own page still lives under /clubs; that address will redirect when it moves.
   const path = `/clubs/${read.slug ?? read.id}`;
 
@@ -91,8 +114,9 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
             {read.title}
           </h1>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            {STATE[read.state]} · {read.seatsTaken} {read.seatsTaken === 1 ? "seat" : "seats"} taken
-            {read.state === "draft" ? null : (
+            {STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state]} ·{" "}
+            {read.seatsTaken} {read.seatsTaken === 1 ? "seat" : "seats"} taken
+            {!read.publishedAt ? null : (
               <>
                 {" · "}
                 <Link to={path}>See it as a reader</Link>
@@ -102,7 +126,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
         </div>
 
         {read.state === "draft" && isLeader ? (
-          <Publish readId={read.id} needs={leading.publishNeeds} />
+          <Publish readId={read.id} needs={leading.publishNeeds} undated={undated} />
         ) : null}
 
         <Tabs defaultValue="schedule">
@@ -114,7 +138,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
             <TabsTrigger value="details">Details</TabsTrigger>
           </TabsList>
           <TabsContent value="schedule">
-            <LeadSchedule page={page} intros={intros} />
+            <LeadSchedule page={page} intros={intros} isLeader={isLeader} />
           </TabsContent>
           <TabsContent value="people">
             <LeadPeople page={page} isLeader={isLeader} viewerId={viewerId} />

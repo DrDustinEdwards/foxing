@@ -1,8 +1,9 @@
 import { useCreateRead } from "@foxing/client";
 import { useHydrated } from "capsomer/react/hooks";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
-import { ReadFields, newReadFrom } from "~/components/reads/read-fields";
+import { ReadFields, fieldsProblem, newReadFrom } from "~/components/reads/read-fields";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
@@ -22,12 +23,16 @@ export default function ReadNew() {
   const navigate = useNavigate();
   const hydrated = useHydrated();
   const { run, pending, error } = useCreateRead();
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // The read keeps its leader's zone: chapters open by that clock.
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const made = await run(newReadFrom(new FormData(e.currentTarget), zone));
+    const input = newReadFrom(new FormData(e.currentTarget), zone);
+    setProblem(fieldsProblem(input));
+    if (fieldsProblem(input)) return;
+    const made = await run(input);
     if (made) void navigate(`/reads/${made.read.slug ?? made.read.id}/lead`);
   }
 
@@ -45,7 +50,7 @@ export default function ReadNew() {
         </div>
         <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
           <ReadFields />
-          <FormError error={error} />
+          <FormError error={problem ?? error} />
           <button
             type="submit"
             disabled={pending || !hydrated}

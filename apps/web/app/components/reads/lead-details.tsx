@@ -5,50 +5,54 @@ import {
   useFinishRead,
   usePauseRead,
   useRotateInviteCode,
+  useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
-import { useHydrated } from "capsomer/react/hooks";
+import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { LeaderPage } from "~/lib/reads.server";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
-import { Field, ReadFields, readFieldsFrom } from "./read-fields";
+import { AboutField, Field, ReadFields, changedFields, fieldsProblem, must } from "./read-fields";
 
 function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const { read } = page;
   const update = useUpdateRead();
   const [saved, setSaved] = useState(false);
-  const hydrated = useHydrated();
-  const zone = hydrated ? Intl.DateTimeFormat().resolvedOptions().timeZone : read.timezone;
+  const [problem, setProblem] = useState<string | null>(null);
+  const zone = useBrowserZone(read.timezone);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
     const form = new FormData(e.currentTarget);
+    const about = String(form.get("about") ?? "").trim() || null;
     const fields = isLeader
-      ? { ...readFieldsFrom(form), ...(form.get("moveZone") === "on" && { timezone: zone }) }
-      : { about: String(form.get("about") ?? "").trim() || null };
-    if (await update.run({ readId: read.id, ...fields })) setSaved(true);
+      ? { ...changedFields(form, read), ...(form.get("moveZone") === "on" && { timezone: zone }) }
+      : about === read.about
+        ? {}
+        : { about };
+    setProblem(fieldsProblem(fields));
+    if (fieldsProblem(fields)) return;
+    // Nothing changed is already saved.
+    if (Object.keys(fields).length === 0 || (await update.run({ readId: read.id, ...fields }))) {
+      setSaved(true);
+    }
   }
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
       {isLeader ? (
-        <ReadFields read={read} bookFixed={read.state !== "draft"} />
+        <ReadFields
+          read={read}
+          bookFixed={!!read.publishedAt}
+          hasChapters={page.chapters.length > 0}
+        />
       ) : (
-        <Field id="about" label="About">
-          <textarea
-            id="about"
-            name="about"
-            rows={4}
-            maxLength={5000}
-            defaultValue={read.about ?? ""}
-            className="cap-input py-2 fx-club-new-input"
-          />
-        </Field>
+        <AboutField about={read.about} />
       )}
       {isLeader && zone !== read.timezone ? (
         <label className="cap-text cap-cluster" data-size="small" data-face="ui" data-gap="3">
@@ -56,13 +60,20 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
           Move the read to my time zone, {zone.replaceAll("_", " ")}
         </label>
       ) : null}
+      {isLeader && page.chapters.length > 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          A new first day, time, pace or zone does not move chapters that already have a date: use
+          "Set the dates from the pace" under Schedule. Turning on self-paced in a published read
+          opens every chapter at once.
+        </p>
+      ) : null}
       <SubmitRow
         disabled={update.pending}
         pending={update.pending}
         label="Save"
         pendingLabel="Saving..."
         done={saved ? "Saved." : null}
-        error={update.error}
+        error={problem ?? update.error}
       />
     </form>
   );
@@ -71,9 +82,10 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
 function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const rotate = useRotateInviteCode();
   const hydrated = useHydrated();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const code = page.leading.joinCode;
-  if (!code) return null;
+  // A draft's link opens nothing yet, and an ended read takes nobody.
+  if (!code || !page.read.publishedAt || isOver(page)) return null;
   const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
   return (
     <section className="cap-stack" data-gap="3">
@@ -83,12 +95,17 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
       <p className="cap-text" data-size="small" data-face="ui">
         {link}
       </p>
-      <div className="cap-cluster" data-gap="3">
+      <div className="cap-cluster" data-gap="3" data-align="center">
         <button
           type="button"
           className="cap-btn"
           disabled={!hydrated}
-          onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}
+          onClick={() =>
+            void navigator.clipboard.writeText(link).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
         >
           {copied ? "Copied" : "Copy"}
         </button>
@@ -99,7 +116,7 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
             data-variant="quiet"
             disabled={rotate.pending}
             onClick={() => {
-              setCopied(false);
+              setCopied(null);
               rotate.fire({ readId: page.read.id });
             }}
           >
@@ -107,8 +124,102 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
           </button>
         ) : null}
       </div>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
+        {copied === false
+          ? "Your browser did not allow the copy: select the link and copy it."
+          : isLeader
+            ? "A new link stops the old one working."
+            : ""}
+      </p>
       <FormError error={rotate.error} />
     </section>
+  );
+}
+
+const isOver = (page: LeaderPage) => !!(page.read.finishedAt ?? page.read.cancelledAt); // codespell:ignore
+
+function Pause({ readId }: { readId: string }) {
+  const pause = usePauseRead();
+  const [paused, setPaused] = useState(false);
+
+  async function onPause(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPaused(false);
+    const days = Number(new FormData(e.currentTarget).get("days"));
+    if (await pause.run({ readId, days })) setPaused(true);
+  }
+
+  return (
+    <form onSubmit={(e) => void onPause(e)} className="cap-stack" data-gap="3">
+      <h2 className="cap-title" data-size="4">
+        Pause
+      </h2>
+      <p className="cap-text" data-size="small" data-tone="muted">
+        Every chapter that has not opened moves later, and the readers are told.
+      </p>
+      <div className="cap-cluster" data-gap="3" data-align="end">
+        <Field id="days" label="Days">
+          <input
+            id="days"
+            name="days"
+            type="number"
+            min={1}
+            max={365}
+            required
+            defaultValue={7}
+            className="cap-input py-2 fx-lead-short"
+          />
+        </Field>
+        <button type="submit" className="cap-btn" disabled={pause.pending}>
+          {pause.pending ? "Moving..." : "Move the dates"}
+        </button>
+      </div>
+      {paused ? (
+        <p className="cap-text" data-size="small" data-tone="dim" role="status">
+          Moved.
+        </p>
+      ) : null}
+      <FormError error={pause.error} />
+    </form>
+  );
+}
+
+/** "Start the next read with these people": a draft that invites every seat of this one. */
+function NextRead({ page }: { page: LeaderPage }) {
+  const navigate = useNavigate();
+  const next = useStartNextRead();
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const title = String(new FormData(e.currentTarget).get("nextTitle") ?? "").trim();
+    const made = await next.run({ readId: page.read.id, title });
+    if (made) void navigate(`/reads/${made.read.slug ?? made.read.id}/lead`);
+  }
+
+  return (
+    <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="3">
+      <h2 className="cap-title" data-size="4">
+        Start the next read with these people
+      </h2>
+      <p className="cap-text" data-size="small" data-tone="muted">
+        A new draft. Everyone with a seat here is invited to it when you publish.
+      </p>
+      <div className="cap-cluster" data-gap="3" data-align="end">
+        <Field id="nextTitle" label="Its title">
+          <input
+            id="nextTitle"
+            name="nextTitle"
+            required
+            maxLength={120}
+            className="cap-input py-2"
+          />
+        </Field>
+        <button type="submit" className="cap-btn" disabled={next.pending}>
+          {next.pending ? "Starting..." : "Start the draft"}
+        </button>
+      </div>
+      <FormError error={next.error} />
+    </form>
   );
 }
 
@@ -139,86 +250,46 @@ const ENDINGS: Record<Ending, { title: string; body: string[]; action: string }>
   },
 };
 
-/** Pause moves every chapter that has not opened; finish, cancel and delete end the read. */
+/** Finish and cancel end a published read; a draft is deleted. */
 function Endings({ page }: { page: LeaderPage }) {
   const { read } = page;
   const navigate = useNavigate();
-  const pause = usePauseRead();
   const finish = useFinishRead();
   const cancel = useCancelRead();
   const remove = useDeleteRead();
   const confirm = useConfirmAction<Ending>();
-  const [paused, setPaused] = useState(false);
-  const live = read.state === "open" || read.state === "running";
 
   async function perform(ending: Ending) {
     const readId = read.id;
-    if (ending === "finish") await finish.run({ readId });
-    if (ending === "cancel") await cancel.run({ readId });
-    if (ending === "delete" && (await remove.run({ readId }))) void navigate("/clubs");
+    if (ending === "finish") must(await finish.run({ readId }));
+    if (ending === "cancel") must(await cancel.run({ readId }));
+    if (ending === "delete") {
+      must(await remove.run({ readId }));
+      void navigate("/clubs");
+    }
   }
 
-  async function onPause(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setPaused(false);
-    const days = Number(new FormData(e.currentTarget).get("days"));
-    if (await pause.run({ readId: read.id, days })) setPaused(true);
-  }
-
-  if (read.state === "finished" || read.state === "cancelled") return null; // codespell:ignore
   const ending = confirm.subject;
   return (
     <section className="cap-stack" data-gap="4">
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
-      {live && !read.selfPaced ? (
-        <form onSubmit={(e) => void onPause(e)} className="cap-stack" data-gap="3">
-          <h2 className="cap-title" data-size="4">
-            Pause
-          </h2>
-          <p className="cap-text" data-size="small" data-tone="muted">
-            Every chapter that has not opened moves later, and the readers are told.
-          </p>
-          <div className="cap-cluster" data-gap="3" data-align="end">
-            <Field id="days" label="Days">
-              <input
-                id="days"
-                name="days"
-                type="number"
-                min={1}
-                max={365}
-                required
-                defaultValue={7}
-                className="cap-input py-2 fx-lead-short"
-              />
-            </Field>
-            <button type="submit" className="cap-btn" disabled={pause.pending}>
-              {pause.pending ? "Moving..." : "Move the dates"}
-            </button>
-          </div>
-          {paused ? (
-            <p className="cap-text" data-size="small" data-tone="dim" role="status">
-              Moved.
-            </p>
-          ) : null}
-          <FormError error={pause.error} />
-        </form>
-      ) : null}
-
       <h2 className="cap-title" data-size="4">
         End
       </h2>
       <div className="cap-cluster" data-gap="3">
-        {(live ? (["finish", "cancel"] as const) : (["delete"] as const)).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className="cap-btn"
-            data-variant={kind === "finish" ? undefined : "danger"}
-            onClick={(e) => confirm.ask(kind, e.currentTarget)}
-          >
-            {ENDINGS[kind].action}
-          </button>
-        ))}
+        {(read.publishedAt ? (["finish", "cancel"] as const) : (["delete"] as const)).map(
+          (kind) => (
+            <button
+              key={kind}
+              type="button"
+              className="cap-btn"
+              data-variant={kind === "finish" ? undefined : "danger"}
+              onClick={(e) => confirm.ask(kind, e.currentTarget)}
+            >
+              {ENDINGS[kind].action}
+            </button>
+          ),
+        )}
       </div>
       <FormError error={finish.error ?? cancel.error ?? remove.error} />
       <ConfirmDialog
@@ -233,11 +304,15 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
+  const { read } = page;
+  const over = isOver(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
       <JoinLink page={page} isLeader={isLeader} />
-      {isLeader ? <Endings page={page} /> : null}
+      {read.publishedAt && !over && !read.selfPaced ? <Pause readId={read.id} /> : null}
+      {isLeader && !over ? <Endings page={page} /> : null}
+      {isLeader && read.publishedAt ? <NextRead page={page} /> : null}
     </div>
   );
 }

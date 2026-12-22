@@ -3,11 +3,17 @@ import type { BookRef, CreateReadInput, ReadInfo, ReadPace, UpdateReadInput } fr
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
 import { BookCombobox } from "../book-combobox";
+import { ListingForm } from "./listing-form";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
 type Picked = Pick<BookRef, "id" | "title" | "author">;
+
+/** For a confirm dialog, which stays open only when its action throws: the hook has put the reason on the page behind it. */
+export function must(done: unknown): void {
+  if (!done) throw new Error("That did not work. Close this to see why.");
+}
 
 export function Field({
   id,
@@ -27,11 +33,27 @@ export function Field({
       </label>
       {children}
       {help ? (
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        <p id={`${id}-help`} className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {help}
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function AboutField({ about }: { about?: string | null }) {
+  return (
+    <Field id="about" label="About" help="Who it is for and how you will lead it.">
+      <textarea
+        id="about"
+        name="about"
+        rows={3}
+        maxLength={5000}
+        defaultValue={about ?? ""}
+        aria-describedby="about-help"
+        className="cap-input py-2 fx-club-new-input"
+      />
+    </Field>
   );
 }
 
@@ -54,8 +76,17 @@ function Check({ name, label, on }: { name: string; label: string; on?: boolean 
  * `read` fills the fields when editing. `bookFixed` is a published read, whose book stays. Uncontrolled inputs, read back by
  * `readFieldsFrom`; only the book and the two choices that show or hide other fields are state.
  */
-export function ReadFields({ read, bookFixed }: { read?: ReadInfo; bookFixed?: boolean }) {
+export function ReadFields({
+  read,
+  bookFixed,
+  hasChapters,
+}: {
+  read?: ReadInfo;
+  bookFixed?: boolean;
+  hasChapters?: boolean;
+}) {
   const [book, setBook] = useState<Picked | null>(read?.book ?? null);
+  const [adding, setAdding] = useState(false);
   const [selfPaced, setSelfPaced] = useState(read?.selfPaced ?? false);
   const [priceKind, setPriceKind] = useState<string>(read?.price?.kind ?? "free");
   const pace: ReadPace = read?.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY };
@@ -72,16 +103,7 @@ export function ReadFields({ read, bookFixed }: { read?: ReadInfo; bookFixed?: b
           className="cap-input py-2 fx-club-new-input"
         />
       </Field>
-      <Field id="about" label="About" help="Who it is for and how you will lead it.">
-        <textarea
-          id="about"
-          name="about"
-          rows={3}
-          maxLength={5000}
-          defaultValue={read?.about ?? ""}
-          className="cap-input py-2 fx-club-new-input"
-        />
-      </Field>
+      <AboutField about={read?.about} />
 
       <div className="cap-stack" data-gap="2">
         <input type="hidden" name="bookId" value={book?.id ?? ""} />
@@ -93,11 +115,37 @@ export function ReadFields({ read, bookFixed }: { read?: ReadInfo; bookFixed?: b
         ) : null}
         {bookFixed ? null : (
           <BookCombobox
+            listings
             label={book ? "Change the book" : "Book"}
-            help="A classic, a book released on Foxing, or a listing. You can choose it later."
+            help={
+              hasChapters
+                ? "Changing the book clears the schedule and every intro."
+                : "You can choose it later."
+            }
             onPick={setBook}
           />
         )}
+        {bookFixed ? null : (
+          <div>
+            <button
+              type="button"
+              className="cap-btn"
+              data-variant="link"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              The book is not on Foxing
+            </button>
+          </div>
+        )}
+        {adding && !bookFixed ? (
+          <ListingForm
+            onMade={(made) => {
+              setBook(made);
+              setAdding(false);
+            }}
+          />
+        ) : null}
       </div>
 
       <div className="cap-cluster" data-gap="5" data-align="end">
@@ -186,6 +234,7 @@ export function ReadFields({ read, bookFixed }: { read?: ReadInfo; bookFixed?: b
       <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
         <input
           id="seatLimit"
+          aria-describedby="seatLimit-help"
           name="seatLimit"
           type="number"
           min={1}
@@ -246,7 +295,7 @@ export function readFieldsFrom(form: FormData): UpdateReadInput & { title: strin
       ? undefined
       : {
           chaptersPerOpening: Number(text("chaptersPerOpening")) || 1,
-          weekdays: weekdays.length > 0 ? weekdays : EVERY_DAY,
+          weekdays,
         },
     visibility: form.get("visibility") === "private" ? ("private" as const) : ("public" as const),
     memberApproval: form.get("memberApproval") === "on",
@@ -256,6 +305,42 @@ export function readFieldsFrom(form: FormData): UpdateReadInput & { title: strin
         ? { cents: Math.round(Number(text("priceDollars")) * 100), currency: "usd", kind }
         : null,
   };
+}
+
+/** What the form may not send, in words for its leader; null when it may. */
+export function fieldsProblem(fields: UpdateReadInput): string | null {
+  if (fields.pace?.weekdays.length === 0) return "Tick a day or more for chapters to open on.";
+  return null;
+}
+
+/** The read's fields as the form would send them unchanged, so a save sends only what its leader changed. */
+function fieldsOf(read: ReadInfo): ReturnType<typeof readFieldsFrom> {
+  return {
+    title: read.title,
+    about: read.about,
+    bookId: read.book?.id,
+    startsOn: read.startsOn,
+    openTime: read.openTime,
+    selfPaced: read.selfPaced,
+    pace: read.selfPaced
+      ? undefined
+      : (read.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY }),
+    visibility: read.visibility,
+    memberApproval: read.memberApproval,
+    seatLimit: read.seatLimit,
+    price: read.price,
+  };
+}
+
+/** Only the fields the leader changed: an old form left open does not write back what someone else has since changed. */
+export function changedFields(form: FormData, read: ReadInfo): UpdateReadInput {
+  const was = fieldsOf(read);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return Object.fromEntries(
+    Object.entries(readFieldsFrom(form)).filter(
+      ([key, value]) => !same(value, was[key as keyof typeof was]),
+    ),
+  );
 }
 
 /** A new read takes no nulls: an empty field is left out. */
