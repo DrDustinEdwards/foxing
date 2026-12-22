@@ -4,13 +4,13 @@ import {
   createDb,
   isUploadSlug,
   removeUpload,
-  removeUploads,
   schema,
   UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
+import { seedUser, testApi } from "./test-api";
 import { describe, expect, it } from "vitest";
 
 const db = () => createDb(env.DB);
@@ -65,13 +65,21 @@ describe("uploaded books", () => {
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).toBeNull();
   });
 
-  it("removes every upload of a reader whose account is going, and nobody else's", async () => {
+  it("removes every upload of a reader whose account an admin deletes, and nobody else's", async () => {
     await user("up-leaving");
     await user("up-staying");
     const gone = await addUpload(db(), env.MEDIA, { userId: "up-leaving" }, await epub());
     const kept = await addUpload(db(), env.MEDIA, { userId: "up-staying" }, await epub());
 
-    await removeUploads(db(), env.MEDIA, "up-leaving");
+    await seedUser("admin");
+    const res = await testApi({ checkAdminAccess: async () => true }).fetch(
+      new Request("https://test.local/admin/users/up-leaving", {
+        method: "DELETE",
+        headers: { "x-test-user": "admin" },
+      }),
+      env as never,
+    );
+    expect(res.status).toBe(200);
 
     expect(await env.MEDIA.list({ prefix: `reader/${gone.slug}/` })).toMatchObject({ objects: [] });
     expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();
