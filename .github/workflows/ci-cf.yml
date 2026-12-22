@@ -116,8 +116,9 @@ jobs:
     uses: DrDustinEdwards/devkit/.github/workflows/worker-deploy.yml@7eec4763da6186efa81cb8ae3a2a7505383c46e1 # v1.0.4
     with:
       worker-name: foxing
-      # site-runtime withAdminIdle's key, minted once by the deploy and never shown (devkit "generated-secrets").
-      generated-secrets: ADMIN_IDLE_SECRET
+      # Minted once by the deploy and never shown (devkit "generated-secrets"): site-runtime withAdminIdle's key, and the key that
+      # signs the unsubscribe links in notification emails.
+      generated-secrets: ADMIN_IDLE_SECRET EMAIL_LINK_SECRET
       health-url: https://foxing.app/health
       verify-command: node "$DEVKIT_DIR/bin/verify-deploy.mjs" https://foxing.app
       working-directory: apps/web

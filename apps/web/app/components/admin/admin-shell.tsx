@@ -55,7 +55,7 @@ export function AdminShell({ title, children }: { title?: string; children: Reac
       documentTitle={false}
       renderLink={routerRenderLink}
       themePrefKey={THEME_PREF_KEY}
-      viewSite="/home"
+      viewSite="/today"
       account={{
         name: user?.displayName ?? "Admin",
         initials: avatarInitials(user?.displayName ?? "Admin"),

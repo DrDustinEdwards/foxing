@@ -291,7 +291,12 @@ describe("Done with this chapter", () => {
       results: { status: string }[];
     };
     expect(other.results[0].status).not.toBe("applied");
-    expect(await save("ch-other", "OEBPS/c1.xhtml", 0.5)).toEqual({ reached: [], finished: [] });
+    const saved = await callApi(api, `/books/${bookId}/progress`, {
+      method: "PUT",
+      user: "ch-other",
+      body: { locator: at("OEBPS/c1.xhtml", 0.5), progressPct: 10 },
+    });
+    expect(saved.status).toBe(404);
     expect(
       await db()
         .select()

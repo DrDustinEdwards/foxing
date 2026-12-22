@@ -15,4 +15,6 @@ export const TRACKED_PAGES = [
   "/app-guide",
   "/privacy",
   "/terms",
+  "/support",
+  "/delete-account",
 ] as const;

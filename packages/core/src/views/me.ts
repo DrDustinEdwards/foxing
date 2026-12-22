@@ -2,7 +2,7 @@ import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import type { Profile } from "../repositories/profiles";
-import { categoryEnabled, PUSH_CATEGORIES } from "../domain/push";
+import { categoryEnabled, DEFAULT_DAILY_AT, PUSH_CATEGORIES } from "../domain/push";
 import { isPublicPref } from "./visibility";
 import { ms } from "./wire";
 
@@ -19,7 +19,13 @@ function visibility(v: Profile["visibility"]): W.MyProfile["visibility"] {
 function notificationPrefs(prefs: Profile["notificationPrefs"]): W.MyProfile["notificationPrefs"] {
   return {
     categories: Object.fromEntries(PUSH_CATEGORIES.map((c) => [c, categoryEnabled(c, prefs)])),
-    ...(prefs?.quietHours ? { quietHours: prefs.quietHours } : {}),
+    // An email copy follows its category unless the reader unsubscribed from it.
+    emailCategories: Object.fromEntries(
+      PUSH_CATEGORIES.map((c) => [c, prefs?.emailCategories?.[c] !== false]),
+    ),
+    emailCopies: prefs?.emailCopies === true,
+    dailyAt: prefs?.dailyAt ?? DEFAULT_DAILY_AT,
+    quietHours: prefs?.quietHours ?? null,
   };
 }
 

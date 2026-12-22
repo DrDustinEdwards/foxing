@@ -13,3 +13,4 @@ export * from "./dictionary";
 export * from "./goals";
 export * from "./months";
 export * from "./username";
+export * from "./today";

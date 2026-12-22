@@ -4,6 +4,7 @@ import {
   companion,
   companionRepo,
   createDb,
+  dailyMessage,
   push,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -12,20 +13,32 @@ import {
   anthropicFactChecker,
   anthropicStructured,
 } from "../app/lib/anthropic.server";
+import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
 // chapterId: one chapter digest the companion route would not wait for (core companion/request.ts).
 export type CacheJobMessage = { bookId: string; factCheck?: true; chapterId?: string };
 
-// Push sweep: kept off the notification write path so core stays binding-free. A failed delivery is retried until it is older than the lookback.
-const PUSH_SWEEP_LOOKBACK_MS = 10 * 60 * 1000;
-
+// The notification sweep, kept off the write path so core stays binding-free: writes the daily message of each reader whose time has
+// come, sends what is due as a push, an email copy or both, and reads the receipts of earlier pushes.
 export async function runPushSweep(env: Env): Promise<void> {
-  const now = Date.now();
-  await push.sweepPushDeliveries(
-    createDb(env.DB),
-    { fetchImpl: fetch, nowUtcMs: now },
-    now - PUSH_SWEEP_LOOKBACK_MS,
-  );
+  const db = createDb(env.DB);
+  const deps = { fetchImpl: fetch, nowUtcMs: Date.now() };
+  const steps = [
+    () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
+    () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
+    () =>
+      push.sweepPushDeliveries(db, {
+        ...deps,
+        // Without the link key no unsubscribe link can be signed, so no email copy is sent at all.
+        sendEmail: env.EMAIL_LINK_SECRET ? (mail) => sendNotificationEmail(env, mail) : undefined,
+        isUndeliverable: emailUndeliverable,
+      }),
+    () => push.sweepPushReceipts(db, deps),
+  ];
+  // Each step runs whatever the one before did, so a fault in the daily message never holds back a push; the job still fails.
+  const faults: unknown[] = [];
+  for (const step of steps) await step().catch((err: unknown) => faults.push(err));
+  if (faults.length > 0) throw faults[0];
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";

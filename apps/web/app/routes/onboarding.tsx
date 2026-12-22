@@ -211,7 +211,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
       <div>
         <button
           type="button"
-          onClick={() => void navigate("/home")}
+          onClick={() => void navigate("/today")}
           className="fx-onboarding-btn-2"
         >
           Skip for now

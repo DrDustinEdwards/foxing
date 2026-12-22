@@ -1,22 +1,28 @@
 import { z } from "zod";
+import { PUSH_CATEGORIES } from "../domain/push";
 import { pushPlatform } from "../enums";
 
 export const pushRegisterInput = z.object({
-  token: z.string().min(1).max(256),
+  // The two bracketed forms Expo's own server SDK accepts (isExpoPushToken): anything else could never be delivered.
+  token: z
+    .string()
+    .max(256)
+    .regex(/^Expo(nent)?PushToken\[[^\]\s]+\]$/),
   platform: pushPlatform, // ios | android
 });
 export type PushRegisterInput = z.infer<typeof pushRegisterInput>;
 
-// notification_prefs (json on profiles): per-category booleans + quiet hours in the profile timezone, each a 24-hour HH:MM (zod's ISO time without seconds, so 99:99 is refused).
+// notification_prefs (json on profiles): per-category booleans for the alert and for its email copy, the daily message's time and quiet
+// hours, both in the profile timezone as a 24-hour HH:MM (zod's ISO time without seconds, so 99:99 is refused). A field left out keeps
+// what is stored, so an app that knows only categories and quiet hours changes nothing else.
+const hhmm = z.iso.time({ precision: -1 });
+const categoryFlags = z.partialRecord(z.enum(PUSH_CATEGORIES), z.boolean());
 export const notificationPrefsInput = z.object({
-  categories: z.record(z.string(), z.boolean()).optional(),
-  quietHours: z
-    .object({
-      start: z.iso.time({ precision: -1 }),
-      end: z.iso.time({ precision: -1 }),
-    })
-    .nullable()
-    .optional(),
+  categories: categoryFlags.optional(),
+  emailCategories: categoryFlags.optional(),
+  emailCopies: z.boolean().optional(),
+  dailyAt: hhmm.optional(),
+  quietHours: z.object({ start: hhmm, end: hhmm }).nullable().optional(),
 });
 export type NotificationPrefsInput = z.infer<typeof notificationPrefsInput>;
 
