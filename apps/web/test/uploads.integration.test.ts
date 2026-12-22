@@ -70,6 +70,10 @@ describe("uploaded books", () => {
       `<encryption><EncryptedData><EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></EncryptedData></encryption>`,
     );
     await expect(addUpload(db(), env.MEDIA, { userId: "up-drm" }, drm)).rejects.toThrow(/DRM/);
+    const quoted = await epub(
+      `<encryption><EncryptedData><EncryptionMethod Algorithm='http://www.w3.org/2001/04/xmlenc#aes128-cbc'/></EncryptedData></encryption>`,
+    );
+    await expect(addUpload(db(), env.MEDIA, { userId: "up-drm" }, quoted)).rejects.toThrow(/DRM/);
     await expect(
       addUpload(db(), env.MEDIA, { userId: "up-drm" }, new TextEncoder().encode("hi").buffer),
     ).rejects.toThrow(/not a readable EPUB/);

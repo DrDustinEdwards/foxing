@@ -23,7 +23,7 @@ export function isUploadSlug(slug: string): boolean {
 
 function refuseDrm(files: ExplodeResult["files"]): void {
   const encryption = files.get("META-INF/encryption.xml")?.toString("utf-8") ?? "";
-  const algorithms = [...encryption.matchAll(/Algorithm="([^"]+)"/g)].map((m) => m[1]);
+  const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || files.has("META-INF/rights.xml"))
     throw domainErrors.validation("This book has DRM. Foxing only opens DRM-free books.");
 }
@@ -82,7 +82,13 @@ export async function addUpload(
     await deleteFiles(bucket, slug); // no half-stored book
     throw err;
   }
-  await changeBookStatus(db, actor, bookId, "reading");
+  try {
+    await changeBookStatus(db, actor, bookId, "reading");
+  } catch (err) {
+    await db.delete(books).where(eq(books.id, bookId));
+    await deleteFiles(bucket, slug);
+    throw err;
+  }
   return { bookId, slug, title };
 }
 
@@ -97,8 +103,8 @@ export async function removeUpload(
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.addedBy, userId), eq(books.sourceType, "upload")));
   if (!book) throw domainErrors.notFound("Book not found.");
+  await db.delete(books).where(eq(books.id, book.id)); // the row first: a failed delete leaves a book that still opens
   await deleteFiles(bucket, book.slug);
-  await db.delete(books).where(eq(books.id, book.id));
 }
 
 async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
