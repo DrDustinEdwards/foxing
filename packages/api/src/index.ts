@@ -21,14 +21,15 @@ import { companionRoutes } from "./routes/companion";
 import { companionOpsRoutes } from "./routes/companion-ops";
 import { diaryRoutes } from "./routes/diary";
 import { dictionaryRoutes } from "./routes/dictionary";
+import { leaderRoutes } from "./routes/leader";
 import { libraryRoutes } from "./routes/library";
 import { profileRoutes } from "./routes/profiles";
 import { pushRoutes } from "./routes/push";
 import { reactionRoutes } from "./routes/reactions";
 import { socialRoutes } from "./routes/social";
-import { stripeWebhookRoutes } from "./routes/webhooks-stripe";
 import { syncRoutes } from "./routes/sync";
 import { uploadRoutes } from "./routes/uploads";
+import { webhookRoutes } from "./routes/webhooks";
 import type { ApiDeps, Env } from "./types";
 
 /** What an API answer gets when its route names no Cache-Control: the reader's own, never stored. */
@@ -77,7 +78,8 @@ export function createApi(deps: ApiDeps) {
   app.route("/", companionOpsRoutes);
   app.route("/", dictionaryRoutes);
   app.route("/", billingRoutes);
-  app.route("/", stripeWebhookRoutes);
+  app.route("/", leaderRoutes);
+  app.route("/", webhookRoutes);
   app.route("/", clubRoutes);
   app.route("/", socialRoutes);
   app.route("/", diaryRoutes);

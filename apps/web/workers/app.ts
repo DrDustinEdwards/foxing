@@ -21,7 +21,16 @@ import {
   siteWorker,
   type FetchHandler,
 } from "@dustinedwards/site-runtime/worker";
-import { createDb, renderMemoRepo, socialRepo, syncRepo } from "@foxing/core";
+import {
+  billing,
+  createDb,
+  leaderDomain,
+  orderEvents,
+  type ordersDomain,
+  renderMemoRepo,
+  socialRepo,
+  syncRepo,
+} from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
@@ -124,7 +133,17 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
+  "payment-sweep": (env) => withMoney(env, orderEvents.sweepPayments),
+  "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
+  "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),
 };
+
+/** The money jobs talk to Stripe; until its secrets are set there is nothing for them to do. */
+function withMoney<T>(env: Env, job: (m: ordersDomain.Money) => Promise<T>) {
+  const stripe = billing.stripeSettings(env);
+  if (!stripe) return Promise.resolve({ skipped: "Stripe is not set up" });
+  return job({ db: createDb(env.DB), client: billing.createStripeBilling(stripe) });
+}
 
 const withRun =
   (env: Env) =>

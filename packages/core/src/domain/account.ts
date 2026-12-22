@@ -35,6 +35,7 @@ import {
   journalPostVersions,
   journalPosts,
   leaderAccounts,
+  orderPayments,
   notifications,
   orders,
   passkey,
@@ -178,7 +179,7 @@ export const USER_SCOPED_TABLE_NAMES: ReadonlySet<string> = new Set(
   REGISTRY.map((e) => e.tableName),
 );
 
-/** Tables with a foreign key to `user` left out on purpose: Better Auth's own rows (its deleteUser removes them) and public content whose FK is ON DELETE SET NULL, so attribution is nulled and the content stays. */
+/** Tables with a foreign key to `user` left out on purpose: Better Auth's own rows (its deleteUser removes them), public content whose FK is ON DELETE SET NULL, so attribution is nulled and the content stays, and the payments of other people's orders, which name the read's leader and stay without them (a leader's own money is in their leader account and at Stripe). */
 export const ACCOUNT_EXPORT_EXCLUDED: ReadonlySet<string> = new Set([
   getTableName(user),
   getTableName(session),
@@ -190,6 +191,7 @@ export const ACCOUNT_EXPORT_EXCLUDED: ReadonlySet<string> = new Set([
   getTableName(journalPosts),
   getTableName(journalPostVersions),
   getTableName(announcements),
+  getTableName(orderPayments),
 ]);
 
 export async function exportAccount(db: Db, userId: string): Promise<Record<string, unknown[]>> {
