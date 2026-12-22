@@ -525,16 +525,14 @@ describe("merging a chapter that reads are talking about", () => {
       { clubId: "both", chapterId: b.id, position: 1, threadId: "both-b" },
       { clubId: "only", chapterId: a.id, position: 0, threadId: "only-a" },
     ]);
-    await d
-      .insert(schema.annotations)
-      .values({
-        id: "note-a",
-        userId: "ch-other",
-        bookId: book,
-        type: "note",
-        body: "x",
-        chapterId: a.id,
-      });
+    await d.insert(schema.annotations).values({
+      id: "note-a",
+      userId: "ch-other",
+      bookId: book,
+      type: "note",
+      body: "x",
+      chapterId: a.id,
+    });
     // ch-other finished A long ago and B just now; ch-copier has only reached A.
     const trip = (id: string, userId: string) =>
       d.insert(schema.readThroughs).values({ id, userId, bookId: book, startedAt: new Date(1) });
