@@ -164,7 +164,8 @@ async function calendarFor(
     env.BETTER_AUTH_URL,
     Date.now(),
   );
-  if (!file) return undefined;
+  // A meeting called off since the reminder was written sends no file to add.
+  if (!file || file.isCancelled) return undefined;
   const bytes = new TextEncoder().encode(file.body);
   return [
     { content: bytes, filename: file.filename, type: "text/calendar", disposition: "attachment" },

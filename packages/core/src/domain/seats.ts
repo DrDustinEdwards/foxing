@@ -92,7 +92,7 @@ export async function joinRead(
       paid: !!read.priceCents && !isClass(read),
       invited,
     },
-    taken,
+    await takenWithLine(db, read, taken, now),
   );
   await clubsRepo.upsertMembership(db, readId, actor.userId, {
     status,
@@ -195,12 +195,34 @@ export async function approveSeat(
   now = new Date(),
 ): Promise<Seat> {
   await waiting(db, actor, readId, targetUserId);
-  const seat = await giveSeat(db, await requireClub(db, readId), targetUserId, now);
-  if (!seat) throw domainErrors.readFull();
+  const read = await requireClub(db, readId);
+  if (!(await hasRoom(db, read, now, false))) throw domainErrors.readFull();
+  const seat = await giveSeat(db, read, targetUserId, now);
+  if (!seat) throw domainErrors.conflict("That person is not waiting for a seat.");
   return seat;
 }
 
-/** Seats a waiting person and tells them, or null when the read is full. `freed`: a seat opened and they were next in line. */
+/** The seats a newcomer finds taken: a seat held for someone to pay counts, and while anyone waits, every seat does. */
+async function takenWithLine(db: Db, read: Read, taken: number, now: Date): Promise<number> {
+  if (read.maxMembers == null) return taken;
+  const waiting = await clubsRepo.countWaitlisted(db, read.id);
+  const held = await clubsRepo.countHeldSeats(db, read.id, now);
+  return waiting > 0 ? Math.max(taken + held, read.maxMembers) : taken + held;
+}
+
+/** Whether one more person fits. `counting`: seats held for people let in and still to pay count as taken. */
+async function hasRoom(db: Db, read: Read, now: Date, counting: boolean): Promise<boolean> {
+  const held = counting ? await clubsRepo.countHeldSeats(db, read.id, now) : 0;
+  const taken = (await clubsRepo.countActiveMembers(db, read.id)) + held;
+  return isClass(read)
+    ? taken - 1 < read.seatsPaid
+    : read.maxMembers == null || taken < read.maxMembers;
+}
+
+/**
+ * Seats a waiting person and tells them. Null when the read is full, or when they are no longer waiting. `freed`: a seat opened
+ * and they were next in line.
+ */
 async function giveSeat(
   db: Db,
   read: Read,
@@ -208,19 +230,14 @@ async function giveSeat(
   now: Date,
   freed = false,
 ): Promise<Seat | null> {
-  // The line moves one seat at a time: a seat held for someone still to pay is not given to the next person too.
-  const held = freed ? await clubsRepo.countHeldSeats(db, read.id, now) : 0;
-  const taken = (await clubsRepo.countActiveMembers(db, read.id)) + held;
-  const full = isClass(read)
-    ? taken - 1 >= read.seatsPaid
-    : read.maxMembers != null && taken >= read.maxMembers;
-  if (full) return null;
+  if (!(await hasRoom(db, read, now, freed))) return null;
   const status = membership.approvedStatus(!!read.priceCents && !isClass(read));
-  const seat = await clubsRepo.setMemberStatus(db, read.id, userId, status, {
+  const seat = await clubsRepo.seatWaiting(db, read.id, userId, status, {
     joinedAt: status === "active" ? now : null,
     payBy:
       status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
   });
+  if (!seat) return null;
   if (status === "active") await memberJoined(db, read, userId, now);
   await emit(
     db,
@@ -244,12 +261,23 @@ async function giveSeat(
  */
 export async function seatTheWaiting(db: Db, now = new Date()): Promise<number> {
   let seated = 0;
-  const full = new Set<string>();
+  const closed = new Set<string>();
   for (const { readId, userId } of await clubsRepo.listWaitlisted(db)) {
-    if (full.has(readId)) continue;
+    if (closed.has(readId)) continue;
     const read = await requireClub(db, readId);
-    if (await giveSeat(db, read, userId, now, true)) seated += 1;
-    else full.add(readId);
+    const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
+    // A read that stopped taking readers, or whose leader now approves each one, seats nobody by itself.
+    const open = !read.memberApproval && isJoinable(read, readState(read, span, now.getTime()));
+    if (!open || !(await hasRoom(db, read, now, true))) {
+      closed.add(readId);
+      continue;
+    }
+    // What joining asks of a person is asked again now: they keep their place in line until it holds.
+    const may =
+      !(await blockedWithLeaders(db, userId, readId)) &&
+      (!read.adultsOnly || !!(await getProfileById(db, userId))?.adultConfirmedAt) &&
+      (await readsRepo.countOpenReads(db, userId)).joined < JOINED_LIMIT;
+    if (may && (await giveSeat(db, read, userId, now, true))) seated += 1;
   }
   return seated;
 }

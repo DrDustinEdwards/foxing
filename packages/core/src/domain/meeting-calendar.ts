@@ -1,5 +1,6 @@
 // A meeting as a calendar file (iCalendar, RFC 5545): what "Add to calendar" downloads and what the meeting's emails carry. The
-// same meeting always has the same UID, and each edit raises SEQUENCE, so a calendar that already holds it updates its copy.
+// same meeting always has the same UID, and each edit raises SEQUENCE, so a calendar that already holds it updates its copy. It
+// is a plain file to import, with no METHOD: an invitation or a cancellation would need an organizer's address (RFC 5546).
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { bookChapters } from "../schema";
@@ -11,12 +12,18 @@ const HOUR_MS = 60 * 60 * 1000;
 /** 20270107T010000Z */
 const stamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, "");
 
-/** Text values escape backslash, semicolon, comma and line breaks (RFC 5545 3.3.11). */
+/**
+ * Text values escape backslash, semicolon, comma and line breaks (RFC 5545 3.3.11). Other control characters are dropped: a bare
+ * carriage return would start a new line in some readers.
+ */
 const text = (value: string) =>
   value
+    .replace(/\r\n?/g, "\n")
+    // oxlint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
     .replace(/\\/g, "\\\\")
     .replace(/([;,])/g, "\\$1")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\n/g, "\\n");
 
 /** A line is at most 75 octets; a longer one continues on lines that begin with a space (RFC 5545 3.1). */
 function fold(line: string): string {
@@ -71,6 +78,11 @@ export function calendarText({
   reading,
   nowMs,
 }: MeetingCalendar): string {
+  // An hour when no end is given, or the end given is not after the start.
+  const end =
+    meeting.endDate && meeting.endDate > meeting.meetingDate
+      ? meeting.endDate
+      : new Date(meeting.meetingDate.getTime() + HOUR_MS);
   const place = [meeting.locationName, meeting.locationAddress].filter(Boolean).join(", ");
   const about = [
     reading && `Read to the end of ${reading.chapterTitle}: ${reading.url}`,
@@ -84,14 +96,12 @@ export function calendarText({
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Foxing//Meetings//EN",
-    // A meeting called off is sent as a cancellation, so the calendar takes it out.
-    `METHOD:${meeting.isCancelled ? "CANCEL" : "PUBLISH"}`,
     "BEGIN:VEVENT",
     `UID:meeting-${meeting.id}@foxing.app`,
     `DTSTAMP:${stamp(new Date(nowMs))}`,
     `SEQUENCE:${revision + (meeting.isCancelled ? 1 : 0)}`,
     `DTSTART:${stamp(meeting.meetingDate)}`,
-    `DTEND:${stamp(meeting.endDate ?? new Date(meeting.meetingDate.getTime() + HOUR_MS))}`,
+    `DTEND:${stamp(end)}`,
     `SUMMARY:${text(`${meeting.title} (${groupName})`)}`,
     `DESCRIPTION:${text(about)}`,
     ...(place || meeting.locationUrl
@@ -111,11 +121,12 @@ export async function meetingCalendarFile(
   meetingId: string,
   origin: string,
   nowMs: number,
-): Promise<{ readId: string; filename: string; body: string } | null> {
+): Promise<{ readId: string; filename: string; body: string; isCancelled: boolean } | null> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   const group = meeting && (await clubsRepo.getClubById(db, meeting.clubId));
   if (!meeting || !group) return null;
   const at = (path: string) => new URL(path, origin).href;
+  const slug = group.slug ?? group.id;
   const [read, chapter] = await Promise.all([
     meeting.readId ? clubsRepo.getClubById(db, meeting.readId) : null,
     meeting.toChapterId
@@ -124,15 +135,19 @@ export async function meetingCalendarFile(
   ]);
   return {
     readId: group.id,
-    filename: `${group.slug}-meeting.ics`,
+    isCancelled: meeting.isCancelled,
+    filename: `${slug}-meeting.ics`,
     body: calendarText({
       meeting,
       groupName: group.name,
-      url: at(`/reads/${group.slug}`),
+      url: at(`/reads/${slug}`),
       revision: meeting.revision,
       reading:
         read && chapter
-          ? { chapterTitle: chapter.title, url: at(`/reads/${read.slug}/chapters/${chapter.id}`) }
+          ? {
+              chapterTitle: chapter.title,
+              url: at(`/reads/${read.slug ?? read.id}/chapters/${chapter.id}`),
+            }
           : null,
       nowMs,
     }),

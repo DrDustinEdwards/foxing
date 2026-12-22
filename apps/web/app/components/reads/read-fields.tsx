@@ -236,23 +236,28 @@ export function ReadFields({
           />
         </>
       )}
-      <Check
-        name="adultsOnly"
-        label="For adults: readers confirm they are 18 or over"
-        on={read?.adultsOnly}
-      />
-      <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
-        <input
-          id="seatLimit"
-          aria-describedby="seatLimit-help"
-          name="seatLimit"
-          type="number"
-          min={1}
-          max={2000}
-          defaultValue={read?.seatLimit ?? ""}
-          className="cap-input py-2 fx-lead-short"
-        />
-      </Field>
+      {/* Every member of a club has a seat in what it reads, so its read has no seat limit and no mark of its own. */}
+      {clubs ? null : (
+        <>
+          <Check
+            name="adultsOnly"
+            label="For adults: readers confirm they are 18 or over"
+            on={read?.adultsOnly}
+          />
+          <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
+            <input
+              id="seatLimit"
+              aria-describedby="seatLimit-help"
+              name="seatLimit"
+              type="number"
+              min={1}
+              max={2000}
+              defaultValue={read?.seatLimit ?? ""}
+              className="cap-input py-2 fx-lead-short"
+            />
+          </Field>
+        </>
+      )}
 
       <div className="cap-cluster" data-gap="5" data-align="end">
         <Field id="priceKind" label="Price">
@@ -353,7 +358,7 @@ export function ReadFields({
       {club ? (
         <details className="cap-stack" data-gap="5">
           <summary className="cap-text" data-face="ui">
-            Dates, a seat limit or a price (all optional)
+            Dates or a price (all optional)
           </summary>
           {more}
         </details>

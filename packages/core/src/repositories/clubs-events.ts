@@ -9,9 +9,23 @@ import {
   clubPolls,
   clubPollVotes,
   clubs,
+  notifications,
   profiles,
 } from "../schema";
-import { and, desc, eq, gt, inArray, isNull, lte, ne, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 
 export type NewClubPoll = {
   title: string;
@@ -84,12 +98,18 @@ export async function closePoll(db: Db, id: string): Promise<ClubPoll | null> {
   return row ?? null;
 }
 
-/** Open polls whose closing time has come. */
-export async function listPollsDue(db: Db, nowMs: number): Promise<ClubPoll[]> {
+/** Open polls whose closing time came in a span of time. */
+export async function listPollsDue(db: Db, fromMs: number, toMs: number): Promise<ClubPoll[]> {
   return db
     .select()
     .from(clubPolls)
-    .where(and(eq(clubPolls.isClosed, false), lte(clubPolls.closesAt, new Date(nowMs))));
+    .where(
+      and(
+        eq(clubPolls.isClosed, false),
+        gt(clubPolls.closesAt, new Date(fromMs)),
+        lte(clubPolls.closesAt, new Date(toMs)),
+      ),
+    );
 }
 
 export type MeetingSeat = {
@@ -97,20 +117,27 @@ export type MeetingSeat = {
   groupName: string;
   userId: string;
   timezone: string | null;
+  notify: string;
 };
 
-/** Every seat of each meeting that starts in a span of time, but not who said they are not going or turned the group's bell down. */
+/**
+ * Every seat of each meeting that starts in a span of time and has no notification with this key yet, but not the people who said
+ * they are not going. A meeting of a group that is a draft or was called off has none.
+ */
 export async function listMeetingSeats(
   db: Db,
   fromMs: number,
   toMs: number,
+  keyEnd: string,
 ): Promise<MeetingSeat[]> {
+  const key = sql`'meeting:' || ${clubMeetings.id} || ${keyEnd}`;
   return db
     .select({
       meeting: clubMeetings,
       groupName: clubs.name,
       userId: clubMembers.userId,
       timezone: profiles.timezone,
+      notify: clubMembers.notify,
     })
     .from(clubMeetings)
     .innerJoin(clubs, eq(clubs.id, clubMeetings.clubId))
@@ -129,10 +156,19 @@ export async function listMeetingSeats(
     .where(
       and(
         eq(clubMeetings.isCancelled, false),
-        eq(clubMembers.notify, "all"),
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.cancelledAt), // codespell:ignore
         gt(clubMeetings.meetingDate, new Date(fromMs)),
         lte(clubMeetings.meetingDate, new Date(toMs)),
         or(isNull(clubMeetingRsvps.status), ne(clubMeetingRsvps.status, "not_going")),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(notifications)
+            .where(
+              and(eq(notifications.userId, clubMembers.userId), eq(notifications.dedupeKey, key)),
+            ),
+        ),
       ),
     );
 }

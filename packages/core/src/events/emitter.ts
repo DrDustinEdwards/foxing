@@ -120,9 +120,11 @@ const handlers: EventHandlers = {
     const seat = freed
       ? `You are off the waiting list for ${clubName}.`
       : `Your seat in ${clubName} was approved.`;
-    const activity: ActivityWrite | undefined = isPrivate
-      ? undefined
-      : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
+    // A seat still to be paid for is not a seat yet, so nothing is posted of it.
+    const activity: ActivityWrite | undefined =
+      isPrivate || toPay
+        ? undefined
+        : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
     return {
       ...(activity ? { activity } : {}),
       notifications: [

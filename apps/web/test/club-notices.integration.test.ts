@@ -96,6 +96,25 @@ describe("what a group's polls and meetings do by the clock", () => {
     expect(await clubSweeps.writeMeetingReminders(db(), NOW + 6 * DAY)).toBe(3);
   });
 
+  it("says today when the day has come, and nothing for a group that is a draft or was called off", async () => {
+    // The meeting is at 9 PM on January 6 in Chicago, which is 3 AM on the 7th in UTC. The run comes five hours late, at 2 AM
+    // in Chicago on the 6th.
+    await meeting("m1", 9 * HOUR, 3 * DAY);
+    const late = NOW - 10 * HOUR;
+    expect(await clubSweeps.writeMeetingReminders(db(), late)).toBe(3);
+    const rows = await told("meeting_reminder");
+    expect(rows.find((r) => r.userId === "ann")?.title).toBe("Chapter 12 is today");
+    expect(rows.find((r) => r.userId === "lead")?.title).toBe("Chapter 12 is tomorrow");
+
+    await db().delete(schema.notifications);
+    await db()
+      .update(schema.clubs)
+      .set({ cancelledAt: new Date(NOW) }); // codespell:ignore
+    expect(await clubSweeps.writeMeetingReminders(db(), late)).toBe(0);
+    await db().update(schema.clubs).set({ cancelledAt: null, publishedAt: null }); // codespell:ignore
+    expect(await clubSweeps.writeMeetingReminders(db(), late)).toBe(0);
+  });
+
   it("says nothing for a meeting called off, one made inside the day, or one whose moment is long past", async () => {
     await meeting("off", DAY - HOUR, 3 * DAY);
     await db().update(schema.clubMeetings).set({ isCancelled: true });
@@ -116,6 +135,7 @@ describe("what a group's polls and meetings do by the clock", () => {
         { ...poll, id: "due", title: "Next book", closesAt: new Date(NOW - 60_000) },
         { ...poll, id: "later", title: "Later", closesAt: new Date(NOW + HOUR) },
         { ...poll, id: "open", title: "No closing time" },
+        { ...poll, id: "old", title: "Long past", closesAt: new Date(NOW - 3 * DAY) },
       ]);
     await db()
       .insert(schema.clubPollVotes)
@@ -242,6 +262,54 @@ describe("the waiting list", () => {
     });
   });
 
+  it("a seat is not given back to someone removed while the line was moving", async () => {
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "left" })
+      .where(eq(schema.clubMembers.userId, "bo"));
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "banned" })
+      .where(eq(schema.clubMembers.userId, "cy"));
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(1);
+    expect([await statusOf("cy"), await statusOf("di")]).toEqual(["banned", "active"]);
+  });
+
+  it("a newcomer goes behind the line, and someone who comes back goes to its end", async () => {
+    await db().update(schema.clubs).set({ maxMembers: 4 });
+    // Joining stamps the real time, so the two already waiting are put before it.
+    for (const [userId, ago] of [
+      ["cy", DAY],
+      ["di", HOUR],
+    ] as const)
+      await db()
+        .update(schema.clubMembers)
+        .set({ requestedAt: new Date(Date.now() - ago) })
+        .where(eq(schema.clubMembers.userId, userId));
+    await seedUser("ed", "free");
+    const join = (user: string) => callApi(testApi(), "/reads/g1/join", { method: "POST", user });
+    expect((await join("ed")).status).toBe(201);
+    expect(await statusOf("ed")).toBe("waitlisted");
+    // bo left long ago with no place in line; coming back, bo waits behind everyone.
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "left", requestedAt: null })
+      .where(eq(schema.clubMembers.userId, "bo"));
+    await join("bo");
+    expect(await seatsDomain.seatTheWaiting(db(), new Date())).toBe(2);
+    expect(await Promise.all(["cy", "di", "ed", "bo"].map(statusOf))).toEqual([
+      "active",
+      "active",
+      "waitlisted",
+      "waitlisted",
+    ]);
+  });
+
+  it("nobody is seated by the clock once the leader approves each reader", async () => {
+    await db().update(schema.clubs).set({ maxMembers: 9, memberApproval: true });
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(0);
+  });
+
   it("the leaders see the line in order, each person with what they answered", async () => {
     await db()
       .update(schema.clubs)
@@ -277,6 +345,29 @@ describe("the waiting list", () => {
   });
 });
 
+describe("Add to calendar", () => {
+  beforeEach(async () => {
+    const d = db();
+    for (const t of [schema.clubMeetings, schema.clubMembers, schema.clubs, schema.user])
+      await d.delete(t);
+    await group();
+    await seedUser("out", "free");
+    await meeting("m1", 2 * DAY, DAY);
+  });
+
+  it("gives a seat the meeting's file, and nobody else", async () => {
+    const res = await callApi(testApi(), "/meetings/m1.ics", { user: "ann" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="g1-meeting.ics"');
+    const text = await res.text();
+    expect(text).toContain("UID:meeting-m1@foxing.app");
+    expect(text).toContain("SUMMARY:Chapter 12 (Thursday readers)");
+    expect((await callApi(testApi(), "/meetings/m1.ics", { user: "out" })).status).toBe(404);
+    expect((await callApi(testApi(), "/meetings/nope.ics", { user: "ann" })).status).toBe(404);
+  });
+});
+
 describe("a meeting as a calendar file", () => {
   const meeting = {
     id: "m1",
@@ -304,7 +395,7 @@ describe("a meeting as a calendar file", () => {
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
       "PRODID:-//Foxing//Meetings//EN",
-      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
     ]);
     expect(lines).toEqual(
       expect.arrayContaining([
@@ -337,6 +428,16 @@ describe("a meeting as a calendar file", () => {
     );
   });
 
+  it("lets no typed text start a line of its own, and never ends before it starts", () => {
+    const text = file({
+      title: "Tea\rATTENDEE:mailto:x@example.com",
+      endDate: new Date(Date.UTC(2027, 0, 7)),
+    });
+    expect(text).not.toMatch(/\r\nATTENDEE/);
+    expect(text).not.toMatch(/\r(?!\n)/);
+    expect(text).toContain("DTEND:20270108T020000Z");
+  });
+
   it("folds a long line at 75 bytes and keeps every character", () => {
     const text = file({ description: "é".repeat(120) });
     const lines = text.split("\r\n");
@@ -347,7 +448,6 @@ describe("a meeting as a calendar file", () => {
   it("an edit raises the sequence, and calling it off cancels it in the calendar", () => {
     expect(file({}, 3)).toContain("\r\nSEQUENCE:3\r\n");
     const off = file({ isCancelled: true }, 3);
-    expect(off).toContain("\r\nMETHOD:CANCEL\r\n");
     expect(off).toContain("\r\nSEQUENCE:4\r\n");
     expect(off).toContain("\r\nSTATUS:CANCELLED\r\n");
   });

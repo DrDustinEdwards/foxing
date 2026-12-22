@@ -38,20 +38,14 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
   const { pending, error } = club ? startInClub : create;
   const [problem, setProblem] = useState<string | null>(null);
 
-  /** The club's next book. The server names the read after the book and keeps the club's time zone and who can find it. */
-  async function pick(typed: ReturnType<typeof formFields>, clubId: string) {
+  /** The club's next book. The server names the read after the book; who can find it is the club's to say. */
+  async function pick(typed: ReturnType<typeof formFields>, clubId: string, zone: string) {
     const wrong = typed.book
       ? fieldsProblem({ ...typed, title: typed.title || "-" })
       : "Choose the book.";
     setProblem(wrong);
     if (wrong || !typed.book) return;
-    const {
-      title,
-      visibility: _club,
-      timezone: _clubs,
-      bookId: _book,
-      ...rest
-    } = newReadFrom(typed, "");
+    const { title, visibility: _club, bookId: _book, ...rest } = newReadFrom(typed, zone);
     const made = await startInClub.run({
       clubId,
       bookId: typed.book.id,
@@ -69,7 +63,7 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
     // The read keeps its leader's zone: chapters open by that clock.
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const typed = formFields(new FormData(e.currentTarget));
-    if (club) return pick(typed, club.id);
+    if (club) return pick(typed, club.id, zone);
     setProblem(fieldsProblem(typed));
     if (fieldsProblem(typed)) return;
     const made = await create.run(newReadFrom(typed, zone));

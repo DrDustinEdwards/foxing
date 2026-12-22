@@ -59,7 +59,7 @@ export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
       ) : null}
       <FormError error={start.error} />
       <Link to={`/reads/new?club=${slug}`} className="fx-club-sections-btn-2">
-        Or set dates, a seat limit or a price
+        Or set dates or a price
       </Link>
     </div>
   );
