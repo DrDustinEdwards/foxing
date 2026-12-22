@@ -15,18 +15,21 @@ test.describe("app shell (signed in)", () => {
     await expect(header.getByRole("link", { name: /^sign in$/i })).toHaveCount(0);
   });
 
-  test("the menu leads with Today, Reads and Library; the feed and People sit in the account menu", async ({
+  test("the menu is the reader's own, then the people they read with; the account menu holds the reading record", async ({
     page,
   }) => {
     await page.goto("/today", { waitUntil: "networkidle" });
     const header = page.getByRole("banner");
-    for (const name of [/^today$/i, /^reads$/i, /^library$/i]) {
+    for (const name of [/^today$/i, /^library$/i, /^clubs$/i, /^friends$/i, /^reads$/i]) {
       await expect(header.getByRole("link", { name })).toBeVisible();
     }
-    await expect(header.getByRole("link", { name: /^people$/i })).toHaveCount(0);
     await header.getByRole("button", { name: /your account/i }).click();
-    for (const name of [/^feed$/i, /^people$/i, /^diary$/i]) {
+    for (const name of [/^me$/i, /^diary$/i, /^stats$/i, /^lists$/i]) {
       await expect(header.getByRole("link", { name })).toBeVisible();
+    }
+    // What moved to the main menu is not listed twice.
+    for (const name of [/^feed$/i, /^people$/i, /^find next book$/i]) {
+      await expect(header.getByRole("link", { name })).toHaveCount(0);
     }
   });
 
