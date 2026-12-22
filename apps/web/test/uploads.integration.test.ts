@@ -4,6 +4,7 @@ import {
   createDb,
   isUploadSlug,
   removeUpload,
+  removeUploads,
   schema,
   UPLOAD_MAX_BYTES,
   views,
@@ -62,6 +63,21 @@ describe("uploaded books", () => {
 
     await removeUpload(db(), env.MEDIA, "up-owner", bookId);
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).toBeNull();
+  });
+
+  it("removes every upload of a reader whose account is going, and nobody else's", async () => {
+    await user("up-leaving");
+    await user("up-staying");
+    const gone = await addUpload(db(), env.MEDIA, { userId: "up-leaving" }, await epub());
+    const kept = await addUpload(db(), env.MEDIA, { userId: "up-staying" }, await epub());
+
+    await removeUploads(db(), env.MEDIA, "up-leaving");
+
+    expect(await env.MEDIA.list({ prefix: `reader/${gone.slug}/` })).toMatchObject({ objects: [] });
+    expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();
+    const left = await db().select({ id: schema.books.id }).from(schema.books);
+    expect(left.map((b) => b.id)).not.toContain(gone.bookId);
+    expect(left.map((b) => b.id)).toContain(kept.bookId);
   });
 
   it("refuses a DRM book and a file that is not an EPUB", async () => {

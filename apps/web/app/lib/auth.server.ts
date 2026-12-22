@@ -3,7 +3,13 @@
 // Apple sign-in back through foxing://.
 import { expo } from "@better-auth/expo";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type ClubSuccessors, createDb, eraseAccountData, schema } from "@foxing/core";
+import {
+  type ClubSuccessors,
+  createDb,
+  eraseAccountData,
+  removeUploads,
+  schema,
+} from "@foxing/core";
 import {
   SessionNotFresh,
   emailConfirmURL,
@@ -96,6 +102,7 @@ async function buildAuth(env: Env) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user: { id: string }) => {
+          await removeUploads(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, leaving.getStore() ?? {});
         },
       },

@@ -120,6 +120,14 @@ export async function removeUpload(
   await deleteFiles(bucket, book.slug);
 }
 
+/** Every upload a reader has, rows and files: run before their account is erased, while the rows still name them. */
+export async function removeUploads(db: Db, bucket: R2Bucket, userId: string): Promise<void> {
+  const mine = and(eq(books.addedBy, userId), eq(books.sourceType, "upload"));
+  const rows = await db.select({ slug: books.slug }).from(books).where(mine);
+  await db.delete(books).where(mine);
+  for (const { slug } of rows) await deleteFiles(bucket, slug);
+}
+
 async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
   let cursor: string | undefined;
   do {

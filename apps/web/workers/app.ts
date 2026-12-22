@@ -42,7 +42,12 @@ import { INDEXNOW_KEY } from "../app/lib/indexnow";
 import { ROBOTS_DISALLOW, SITE_NAME } from "../app/lib/seo";
 import { FONT_PRELOADS } from "../app/lib/preloads";
 import { operatorTools } from "../app/lib/operator.server";
-import { runBackup, runCoversBackup, runMediaBackup } from "../app/lib/backup.server";
+import {
+  runBackup,
+  runCoversBackup,
+  runMediaBackup,
+  runReaderBackup,
+} from "../app/lib/backup.server";
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
@@ -122,6 +127,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   backup: runBackup,
   "media-backup": runMediaBackup,
   "covers-backup": runCoversBackup,
+  "reader-backup": runReaderBackup,
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
