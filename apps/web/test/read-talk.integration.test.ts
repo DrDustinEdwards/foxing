@@ -371,7 +371,7 @@ describe("a post", () => {
       0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xdb, 0x00,
       0x03, 0x01, 0xff, 0xda, 0x00, 0x02, 0x11, 0xff, 0xd9,
     ]);
-    const ascii = (text: string) => [...text].map((ch) => ch.charCodeAt(0));
+    const ascii = (text: string) => Array.from(new TextEncoder().encode(text));
     const send = (user: string, body: Uint8Array, length = String(body.length)) =>
       api.fetch(
         new Request("https://test.local/posts/photos", {
