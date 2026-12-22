@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { addUpload, createDb, removeUpload, schema, views } from "@foxing/core";
+import { addUpload, createDb, isUploadSlug, removeUpload, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
@@ -43,6 +43,7 @@ describe("uploaded books", () => {
     await user("up-other");
     const { bookId, slug } = await addUpload(db(), env.MEDIA, { userId: "up-owner" }, await epub());
 
+    expect(isUploadSlug(slug)).toBe(true);
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).not.toBeNull();
     const [book] = await db().select().from(schema.books).where(eq(schema.books.id, bookId));
     expect(book).toMatchObject({ title: "My Own Book", author: "A. Writer", sourceType: "upload" });

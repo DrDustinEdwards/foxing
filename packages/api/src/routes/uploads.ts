@@ -12,9 +12,15 @@ uploadRoutes.post("/uploads", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const bucket = c.env.MEDIA;
   if (!bucket) throw errors.serviceUnavailable("Uploads are not set up.");
-  const declared = Number(c.req.header("content-length") ?? 0);
-  if (declared > UPLOAD_MAX_BYTES) throw errors.tooLarge();
-  const bytes = await c.req.arrayBuffer();
+  // Read to the cap as it arrives: a missing or false Content-Length cannot get past it.
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of c.req.raw.body ?? []) {
+    size += chunk.byteLength;
+    if (size > UPLOAD_MAX_BYTES) throw errors.tooLarge();
+    chunks.push(chunk);
+  }
+  const bytes = await new Blob(chunks).arrayBuffer();
   const book = await addUpload(
     c.get("db"),
     bucket,

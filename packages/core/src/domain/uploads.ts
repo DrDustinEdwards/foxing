@@ -51,7 +51,7 @@ export async function addUpload(
   }
   refuseDrm(exploded.files);
 
-  const slug = `u-${nanoid(14)
+  const slug = `u_${nanoid(14)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "x")}`;
   const put = (key: string, body: Uint8Array | string) => bucket.put(`reader/${slug}/${key}`, body);
