@@ -12,7 +12,6 @@ import { companion } from "@foxing/core";
 const APP = "foxing";
 
 function failed(result: MessageFailure): Error {
-  if (result.kind === "refusal") return new companion.CompanionRefused();
   return new Error(`The model call did not finish (${result.kind}).`);
 }
 
@@ -45,7 +44,11 @@ export function anthropicCaller(env: Env): companion.CompanionCaller | null {
       onResult: outcome(env),
     })) {
       if (event.type === "text") yield event;
-      else if (!event.result.ok) throw failed(event.result);
+      // Only a reader's own request says the AI would not answer. The screen and the fact check read the kind from `failed`.
+      else if (!event.result.ok)
+        throw event.result.kind === "refusal"
+          ? new companion.CompanionRefused()
+          : failed(event.result);
       else {
         yield { type: "done", usage: event.result.usage };
       }
