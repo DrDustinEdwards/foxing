@@ -2,6 +2,12 @@
   --header-avatar: var(--accent-soft);
   --header-avatar-fg: var(--accent-text);
 }
+/* Seven centered links meet the tools on a narrow tablet: draw them closer there. */
+@media (min-width: 48rem) and (max-width: 60rem) {
+  .cap-site-header {
+    --header-links-gap: var(--space-3);
+  }
+}
 
 .fx-logo-mark {
   font-size: var(--title-4);
