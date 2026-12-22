@@ -31,14 +31,16 @@ export function useOpenReaderBook({
   useEffect(() => {
     if (!readerPage.data || opened.current) return;
     if (readerPage.isFetching && !waited) return;
-    if (userId && myBook.isPending) return;
+    // Waited for only while it can still come: with no connection and no saved shelf entry the book still opens.
+    if (userId && myBook.isLoading) return;
     opened.current = true;
     const saved = readerPage.data.initialLocator;
     // oxlint-disable-next-line react/set-state-in-effect -- one-time seed once the book and shelf entry have loaded
     setInitialCfi(saved ? encodeLocator(saved) : null);
     if (myBook.data?.progressPct) setProgress(myBook.data.progressPct / 100);
     const status = myBook.data?.status ?? null;
-    if (userId && (!status || status === "want" || status === "abandoned")) {
+    // An unknown shelf entry is not written over: the book may be finished.
+    if (userId && !myBook.isPending && (!status || status === "want" || status === "abandoned")) {
       writes.saveBook({
         status: "reading",
         ...(myBook.data?.startedAt ? {} : { startedAt: Date.now() }),
@@ -49,6 +51,7 @@ export function useOpenReaderBook({
     readerPage.isFetching,
     waited,
     userId,
+    myBook.isLoading,
     myBook.isPending,
     myBook.data,
     writes,
