@@ -144,6 +144,8 @@ async function fetchBookFile(key: string): Promise<string> {
   if (result.status === 403 || result.status === 404) {
     await remove(file);
     await remove(`${file}.etag`);
+    // A download of it still running must not bring it back at the next open.
+    cleared++;
   }
   // A server having a bad moment does not take away a book already here.
   if (have && (result.status >= 500 || result.status === 429)) return file;

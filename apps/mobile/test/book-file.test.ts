@@ -168,6 +168,21 @@ test("a book the reader may no longer open is deleted", async () => {
   expect(files.size).toBe(0);
 });
 
+test("a late download of a book since taken away is not kept", async () => {
+  vi.useFakeTimers();
+  files.set(file, "old book");
+  answer = "hang";
+  const open = ensureBookFile(key);
+  await vi.advanceTimersByTimeAsync(8000);
+  await open;
+  const finishLate = finish;
+  answer = { status: 404, headers: {} };
+  await expect(ensureBookFile(key)).rejects.toThrow("404");
+  finishLate({ status: 200, headers: {} });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(files.size).toBe(0);
+});
+
 test("an expired sign-in keeps the copy but does not open it", async () => {
   files.set(file, "old book");
   answer = { status: 401, headers: {} };
