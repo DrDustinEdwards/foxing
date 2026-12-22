@@ -9,7 +9,7 @@ test.describe("app shell", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/$/);
     await expect(
-      page.getByRole("heading", { level: 1, name: /read a book together/i }),
+      page.getByRole("heading", { level: 1, name: /find your next read/i }),
     ).toBeVisible();
   });
 
@@ -56,7 +56,7 @@ test.describe("app shell", () => {
     await expect(books.getByRole("link", { name: /all books/i })).toBeVisible();
     await expect(books.getByRole("link", { name: /before 1800/i })).toBeVisible();
     await collect(books);
-    await expect(header.getByText(/celebrity picks/i)).toHaveCount(0);
+    await expect(books.getByRole("link", { name: /celebrity picks/i })).toBeVisible();
 
     expect(hrefs.size).toBeGreaterThan(0);
     for (const href of hrefs) {
