@@ -61,6 +61,7 @@ export async function syncNow(): Promise<void> {
   if (pushed === 0) return;
   for (const key of [
     keys.library,
+    keys.today,
     keys.stats,
     keys.streak,
     keys.vocabulary,

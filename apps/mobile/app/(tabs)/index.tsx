@@ -1,215 +1,220 @@
-import { Screen } from "@/components/ui/screen";
-import { keys, useDiscover, useRecommendations } from "@foxing/client";
+import { fromLeader, keys, useLibrary, useMe, useToday } from "@foxing/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { MagnifyingGlass, Sparkle } from "phosphor-react-native";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import {
-  BrowseBy,
-  ChipRow,
-  ClubMiniCard,
-  SectionRow,
-  TodaysPickHero,
-} from "@/components/discover/discover-sections";
-import { SectionBlock } from "@/components/ui/section-label";
+import type * as W from "@foxing/types";
+import { useFocusEffect, useRouter } from "expo-router";
+import { BookOpen } from "phosphor-react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { CoverBox } from "@/components/book/cover-box";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { NotificationBell } from "@/components/ui/notification-bell";
+import { PullScroll } from "@/components/ui/pull-scroll";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-export default function Discover() {
+const CARD =
+  "flex-row mx-4 mb-3 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+
+function timeOfDay(hour: number): string {
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
+/** On the phone's own clock: "Wednesday at 6:00 AM". */
+const formatOpens = (at: Date) =>
+  `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+
+export default function Today() {
   const colors = useColors();
   const router = useRouter();
+  const today = useToday();
+  const library = useLibrary();
+  const profile = useMe().data?.profile;
   const queryClient = useQueryClient();
-  const discover = useDiscover();
-  const recs = useRecommendations();
-  const [refreshing, setRefreshing] = useState(false);
+  // The tab stays mounted, so a seat taken or a chapter finished elsewhere shows when the reader comes back to it.
+  useFocusEffect(
+    useCallback(
+      () => void queryClient.invalidateQueries({ queryKey: keys.today, refetchType: "active" }),
+      [queryClient],
+    ),
+  );
+  const [hour] = useState(() => new Date().getHours());
 
-  const openBook = (slug: string) => router.push(`/book/${slug}` as never);
-  const openFilter = (type: "subject" | "era" | "length", value: string, label: string) =>
-    router.push(
-      `/discover/filter?type=${type}&value=${encodeURIComponent(value)}&label=${encodeURIComponent(label)}` as never,
-    );
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: keys.discover }),
-      queryClient.invalidateQueries({ queryKey: keys.recommendations }),
-    ]);
-    setRefreshing(false);
-  };
-
-  const page = discover.data;
-  const recommended = recs.data?.recommendations ?? [];
+  const reads = today.data?.reads ?? [];
+  const waiting = today.data?.waiting ?? [];
+  // A book being read inside a read shows in that read's card, so only one read alone shows here.
+  const inReads = new Set(reads.map((r) => r.read.book.id));
+  const reading =
+    library.data?.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
+  const firstName = (profile?.displayName ?? profile?.username ?? "").split(/\s+/)[0];
 
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void onRefresh()}
-            tintColor={colors.brandUi}
-          />
-        }
-      >
-        <View className="px-4 pt-2 pb-3">
+      <PullScroll refresh={[keys.today, keys.library, keys.notifications]}>
+        <View className="flex-row items-center justify-between px-4 pt-2 pb-4">
           <Text
+            accessibilityRole="header"
             style={{
+              flex: 1,
               fontFamily: Fonts.displayBold,
               fontSize: 22,
               color: colors.textPrimary,
-              marginBottom: 12,
             }}
           >
-            Discover
+            Good {timeOfDay(hour)}
+            {firstName ? `, ${firstName}` : ""}.
           </Text>
-          <Pressable
-            onPress={() => router.push("/search" as never)}
-            accessibilityRole="button"
-            accessibilityLabel="Search for books or authors"
-            className="flex-row items-center"
-            style={{
-              backgroundColor: colors.bgSurface,
-              borderColor: colors.borderSubtle,
-              borderWidth: 1,
-              borderRadius: 12,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              gap: 8,
-            }}
-          >
-            <MagnifyingGlass color={colors.textTertiary} size={16} />
-            <Text style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textTertiary }}>
-              Search for books or authors
-            </Text>
-          </Pressable>
+          <NotificationBell />
         </View>
 
-        {discover.isPending ? (
-          <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
-        ) : null}
-        {discover.isError ? (
+        {today.isPending ? <ActivityIndicator color={colors.brandUi} /> : null}
+        {today.isError && !today.data ? (
           <Text
             style={{
               fontFamily: Fonts.ui,
               fontSize: 13,
               color: colors.textSecondary,
               marginHorizontal: 16,
+              marginBottom: 12,
             }}
           >
-            Couldn't load Discover. Pull down to try again.
+            Couldn't load today. Pull down to try again.
           </Text>
         ) : null}
 
-        {page?.todaysPick ? (
-          <TodaysPickHero
-            book={page.todaysPick.book}
-            onOpen={() => openBook(page.todaysPick!.book.slug)}
-          />
-        ) : null}
-
-        {page && page.genres.length > 0 ? (
-          <ChipRow
-            title="Browse by genre"
-            values={page.genres.map((g) => g.subject)}
-            onPress={(subject) => openFilter("subject", subject, subject)}
-          />
-        ) : null}
-
-        <View style={{ marginTop: 12 }}>
+        {waiting.map((w) => (
           <Pressable
-            onPress={() => router.push("/find-next-book" as never)}
-            accessibilityRole="button"
-            accessibilityLabel="What are you in the mood for?"
-            className="mx-4 p-3 rounded-2xl flex-row items-center justify-between"
-            style={{ backgroundColor: colors.brandSubtle }}
+            key={w.id}
+            onPress={() => void Linking.openURL(`https://foxing.app/reads/${w.slug ?? w.id}`)}
+            accessibilityRole="link"
+            className={CARD}
           >
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandSubtleText }}
-              >
-                What are you in the mood for?
-              </Text>
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 12,
-                  color: colors.brandSubtleText,
-                  marginTop: 2,
-                  opacity: 0.85,
-                }}
-              >
-                Find your next book →
-              </Text>
-            </View>
-            <Sparkle color={colors.brandSubtleText} size={18} />
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
+              {w.seat.status === "invited"
+                ? `You are invited to ${w.title}.`
+                : `Your seat in ${w.title} is held until you pay.`}
+            </Text>
           </Pressable>
-        </View>
+        ))}
 
-        <View className="flex-row mx-4 mt-3" style={{ gap: 10 }}>
-          {[
-            ["Book of the Month", "/botm"],
-            ["Book club picks", "/picks"],
-            ["Awards", "/awards"],
-            ["Journal", "/journal"],
-          ].map(([label, href]) => (
-            <Pressable
-              key={href}
-              onPress={() => router.push(href as never)}
-              accessibilityRole="button"
-              className="flex-1 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        {reads.map((t) => (
+          <ReadCard key={t.read.id} today={t} />
+        ))}
 
-        {recommended.length > 0 ? (
-          <SectionRow title="Recommended for you" books={recommended} onPressBook={openBook} />
-        ) : null}
-        {page && page.staffPicks.length > 0 ? (
-          <SectionRow title="Staff picks" books={page.staffPicks} onPressBook={openBook} />
-        ) : null}
-        {page && page.trending.length > 0 ? (
-          <SectionRow title="Popular this month" books={page.trending} onPressBook={openBook} />
-        ) : null}
-        {page && page.awardWinners.length > 0 ? (
-          <SectionRow title="Award winners" books={page.awardWinners} onPressBook={openBook} />
-        ) : null}
-        {page && page.newest.length > 0 ? (
-          <SectionRow title="New to Foxing" books={page.newest} onPressBook={openBook} />
-        ) : null}
-
-        {page ? (
-          <BrowseBy
-            eras={page.eras}
-            lengths={page.lengths}
-            onPick={(type, slug, label) => openFilter(type, slug, label)}
+        {reading ? (
+          <BookCard
+            cover={reading.coverUrl}
+            book={`${reading.title} by ${reading.author}`}
+            over={reading.author}
+            title={reading.title}
+            ratio={reading.progressPct / 100}
+            progress={`${Math.round(reading.progressPct)}% read`}
+            action="Continue reading"
+            onAction={() => router.push(`/reader/${reading.bookId}` as never)}
           />
         ) : null}
 
-        {page && page.clubs.length > 0 ? (
-          <SectionBlock title="Clubs to join">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
-            >
-              {page.clubs.map((c) => (
-                <ClubMiniCard
-                  key={c.id}
-                  club={c}
-                  onPress={() => router.push(`/clubs/${c.id}` as never)}
-                />
-              ))}
-            </ScrollView>
-          </SectionBlock>
+        {today.data && library.data && reads.length === 0 && !reading ? (
+          <EmptyState
+            icon={<BookOpen color={colors.brandSubtleText} size={32} weight="regular" />}
+            title="You are not in a read yet."
+          >
+            <View className="flex-row" style={{ gap: 8 }}>
+              <Button label="Find a read" onPress={() => router.push("/(tabs)/clubs")} />
+              <Button
+                label="Browse the library"
+                quiet
+                onPress={() => router.push("/browse" as never)}
+              />
+            </View>
+          </EmptyState>
         ) : null}
-      </ScrollView>
+      </PullScroll>
     </Screen>
+  );
+}
+
+/** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
+function ReadCard({ today: t }: { today: W.TodayRead }) {
+  const router = useRouter();
+  const { read, chapter } = t;
+  const done = chapter !== null && chapter.finishedAt !== null;
+  const lines = [
+    fromLeader(t),
+    t.continueWith
+      ? `${t.behind} earlier ${t.behind === 1 ? "chapter" : "chapters"} to read, from ${t.continueWith.title}.`
+      : null,
+    t.nextOpensAt !== null
+      ? `${chapter ? "The next chapter opens" : "The first chapter opens"} ${formatOpens(new Date(t.nextOpensAt))}.`
+      : null,
+    t.streak !== null && t.streak > 1 ? `${t.streak} chapters in a row` : null,
+  ].filter((l): l is string => l !== null);
+  return (
+    <BookCard
+      cover={read.book.coverUrl}
+      book={`${read.book.title} by ${read.book.author}`}
+      over={read.title}
+      title={chapter ? chapter.title : read.book.title}
+      lines={lines}
+      ratio={t.chaptersFinished / Math.max(1, t.chapterCount)}
+      progress={`${t.chaptersFinished} of ${t.chapterCount} chapters`}
+      action={chapter ? (done ? "Join the talk" : "Read today's chapter") : "See the read"}
+      quiet={done || !chapter}
+      onAction={() =>
+        router.push((chapter && !done ? `/reader/${read.book.id}` : `/clubs/${read.id}`) as never)
+      }
+      onOpen={() => router.push(`/clubs/${read.id}` as never)}
+    />
+  );
+}
+
+function BookCard(props: {
+  cover: string | null;
+  book: string;
+  over: string;
+  title: string;
+  lines?: string[];
+  ratio: number;
+  progress: string;
+  action: string;
+  quiet?: boolean;
+  onAction: () => void;
+  onOpen?: () => void;
+}) {
+  const colors = useColors();
+  const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
+  return (
+    <View className={CARD} style={{ gap: 12 }}>
+      <CoverBox uri={props.cover} width={72} height={108} imageLabel={props.book} />
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text
+          style={[small, { paddingVertical: 8 }]}
+          onPress={props.onOpen}
+          accessibilityRole={props.onOpen ? "link" : undefined}
+        >
+          {props.over}
+        </Text>
+        <Text
+          accessibilityRole="header"
+          style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}
+        >
+          {props.title}
+        </Text>
+        {props.lines?.map((line) => (
+          <Text key={line} style={small}>
+            {line}
+          </Text>
+        ))}
+        <ProgressBar ratio={props.ratio} />
+        <Text style={{ ...small, fontSize: 12 }}>{props.progress}</Text>
+        <View className="flex-row">
+          <Button label={props.action} quiet={props.quiet} onPress={props.onAction} />
+        </View>
+      </View>
+    </View>
   );
 }
