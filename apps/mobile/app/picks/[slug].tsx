@@ -36,7 +36,9 @@ export default function PickClub() {
             >
               <CoverBox uri={p.book!.coverUrl} width={56} height={82} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
+                <Text
+                  style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
+                >
                   {p.book!.title}
                 </Text>
                 <Text style={{ fontFamily: Fonts.body, fontSize: 12, color: colors.textSecondary }}>
