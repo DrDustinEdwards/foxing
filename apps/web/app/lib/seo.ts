@@ -14,7 +14,7 @@ import { SITE_ORIGIN } from "./origins";
 
 export const SITE_NAME = "Foxing";
 const DEFAULT_DESCRIPTION =
-  "Foxing is where books get read together: start a group around one book, read the classics free, and talk about them as you go.";
+  "Foxing is a home for readers: find your next book, read the classics free, track what you finish, and follow friends.";
 
 export function absoluteUrl(path: string): string {
   return prelumAbsoluteUrl(SITE_ORIGIN, path);
