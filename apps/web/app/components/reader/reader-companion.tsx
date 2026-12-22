@@ -1,4 +1,5 @@
-// Foxing Plus's reading companion in the web reader: a side panel that explains a selected passage or word and answers questions about the book.
+// Foxing Plus's reading companion in the web reader: a side panel that explains a selected passage or word, recalls the story so far and
+// who is who, and answers questions, all from what this reader has read and nothing later.
 import type { CompanionAction } from "@foxing/client";
 import { lazy, Suspense, useState } from "react";
 import { SidePanel } from "./reader-panels";
@@ -15,7 +16,7 @@ function actionForSelection(text: string): CompanionAction {
 /** The Ask panel's state: `open` shows it for a request, `panel` is the element to render (null while closed). */
 export function useCompanionPanel(
   bookId: string,
-  chapter: string,
+  readId: string | undefined,
   canvas: { bg: string; text: string },
 ) {
   const [request, setRequest] = useState<AskRequest | null>(null);
@@ -28,7 +29,7 @@ export function useCompanionPanel(
         <CompanionPanel
           key={`${request.action}:${request.text ?? ""}`}
           bookId={bookId}
-          chapter={chapter}
+          readId={readId}
           request={request}
         />
       </Suspense>

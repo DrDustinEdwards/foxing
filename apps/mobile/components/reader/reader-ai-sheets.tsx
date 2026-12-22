@@ -1,6 +1,3 @@
-import { TextInput } from "react-native";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import { decodeLocator } from "@/components/reader/readium-helpers";
 import { CompanionChat } from "@/components/reader/companion-chat";
 import { COMPANION_TOOL_TITLES, type CompanionTool } from "@/components/reader/menu-sheet";
@@ -14,6 +11,7 @@ export function ReaderAiSheets({
   bookId,
   bookTitle,
   chapterTitle,
+  readId,
   targetLanguage,
   writes,
   wordSheet,
@@ -25,16 +23,14 @@ export function ReaderAiSheets({
   onCloseChat,
   companionTool,
   onCloseTool,
-  findQuery,
-  setFindQuery,
-  findSubmitted,
-  setFindSubmitted,
   translateText,
   onCloseTranslate,
 }: {
   bookId: string;
   bookTitle: string;
   chapterTitle: string;
+  /** The club read that discussion questions are drafted for, when there is one. */
+  readId?: string;
   targetLanguage: string;
   writes: ReturnType<typeof useReaderWrites>;
   wordSheet: WordPillState | null;
@@ -46,14 +42,9 @@ export function ReaderAiSheets({
   onCloseChat: () => void;
   companionTool: CompanionTool | null;
   onCloseTool: () => void;
-  findQuery: string;
-  setFindQuery: (value: string) => void;
-  findSubmitted: string | null;
-  setFindSubmitted: (value: string | null) => void;
   translateText: string | null;
   onCloseTranslate: () => void;
 }) {
-  const colors = useColors();
   return (
     <>
       {wordSheet ? (
@@ -62,7 +53,6 @@ export function ReaderAiSheets({
           word={wordSheet.word}
           sentence={wordSheet.surroundingText}
           bookId={bookId}
-          currentChapter={chapterTitle}
           onSaveWord={writes.saveWord}
           onClose={() => onCloseWord()}
         />
@@ -73,7 +63,6 @@ export function ReaderAiSheets({
           visible
           passage={passageSheet.text}
           bookId={bookId}
-          currentChapter={chapterTitle}
           onSavePassage={() =>
             writes.addAnnotation({
               type: "commonplace",
@@ -100,43 +89,16 @@ export function ReaderAiSheets({
         visible={companionTool !== null}
         title={companionTool ? COMPANION_TOOL_TITLES[companionTool] : ""}
         request={
-          !companionTool
-            ? null
-            : companionTool === "semantic_search"
-              ? findSubmitted
-                ? { action: "semantic_search", bookId: bookId, message: findSubmitted }
-                : null
-              : {
-                  action: companionTool,
-                  bookId: bookId,
-                  chapter: chapterTitle || undefined,
-                }
+          companionTool
+            ? {
+                action: companionTool,
+                bookId: bookId,
+                readId: companionTool === "discussion_starter" ? readId : undefined,
+              }
+            : null
         }
         onClose={() => onCloseTool()}
-      >
-        {companionTool === "semantic_search" ? (
-          <TextInput
-            value={findQuery}
-            onChangeText={setFindQuery}
-            onSubmitEditing={() => setFindSubmitted(findQuery.trim() || null)}
-            placeholder="Describe a moment, an idea or a line"
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="search"
-            accessibilityLabel="What are you looking for in the book?"
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 15,
-              color: colors.textPrimary,
-              borderColor: colors.borderSubtle,
-              borderWidth: 1,
-              borderRadius: 12,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              marginBottom: 14,
-            }}
-          />
-        ) : null}
-      </CompanionSheet>
+      />
 
       <CompanionSheet
         visible={translateText !== null}
@@ -146,10 +108,7 @@ export function ReaderAiSheets({
             ? {
                 action: "bilingual_paragraph",
                 bookId: bookId,
-                selection: {
-                  text: translateText.slice(0, 4000),
-                  chapter: chapterTitle || null,
-                },
+                selection: { text: translateText.slice(0, 4000) },
                 targetLanguage: targetLanguage,
               }
             : null

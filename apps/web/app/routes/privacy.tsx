@@ -65,7 +65,8 @@ const policy = privacyPolicy({
       blocks: [
         "Plus has two AI features, both run by Anthropic, through Cloudflare AI Gateway, which logs no request or reply text.",
         [
-          "The reading companion sends Anthropic the book's title, author, description and subjects, the passage you selected, the chapter, your message, and the last ten messages of that conversation. Foxing keeps each conversation with your account.",
+          "The reading companion sends Anthropic the book's title and author, the passage you selected, your message, the last ten messages of that conversation, summaries of the chapters you have finished, the text of the chapter you are reading up to your place, and the notes the leader of your read shared for those chapters. Other readers' notes and posts are never sent. Foxing keeps each conversation with your account.",
+          "The chapter summaries are made by Anthropic from the book's text, once per chapter, and only for a book that allows AI: classics do, and an upload or a writer's release does only if its owner switches it on.",
           "Find your next book sends Anthropic your favorite genres and the titles and authors of the books you recently read or rated highly, with your ratings, and the authors you return to.",
         ],
       ],

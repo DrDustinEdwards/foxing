@@ -8,10 +8,15 @@ import {
   push,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { anthropicCaller, anthropicFactChecker } from "../app/lib/anthropic.server";
+import {
+  anthropicCaller,
+  anthropicFactChecker,
+  anthropicStructured,
+} from "../app/lib/anthropic.server";
 import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
-export type CacheJobMessage = { bookId: string; factCheck?: true };
+// chapterId: one chapter digest the companion route would not wait for (core companion/request.ts).
+export type CacheJobMessage = { bookId: string; factCheck?: true; chapterId?: string };
 
 // The notification sweep, kept off the write path so core stays binding-free: writes the daily message of each reader whose time has
 // come, sends what is due as a push, an email copy or both, and reads the receipts of earlier pushes.
@@ -139,7 +144,38 @@ export async function queue(
   const caller = anthropicCaller(env);
   const checker = anthropicFactChecker(env);
 
+  const structured = anthropicStructured(env);
+
+  // A rate limit is the queue outrunning the quota, not a fault: warn and retry later (a minute longer each attempt). A billed failed
+  // reply or prose-check failure recurs, so anything else is given up after three; the next daily run, or the next reader to need the
+  // chapter, asks again.
+  const failed = (message: Message<CacheJobMessage>, event: string, err: unknown) => {
+    const limited = err instanceof Error && err.message.includes("(rate_limited)");
+    logEvent(
+      event,
+      { book_id: message.body.bookId, chapter_id: message.body.chapterId, error: err },
+      { level: limited ? "warn" : "error" },
+    );
+    if (limited) message.retry({ delaySeconds: 60 * message.attempts });
+    else if (message.attempts >= 3) message.ack();
+    else message.retry();
+  };
+
   for (const message of batch.messages) {
+    const { bookId, chapterId } = message.body;
+    if (chapterId) {
+      if (!structured) {
+        message.retry();
+        continue;
+      }
+      try {
+        await companion.digestQueuedChapter(db, env.MEDIA, structured, bookId, chapterId);
+        message.ack();
+      } catch (err) {
+        failed(message, "chapter_digest_failed", err);
+      }
+      continue;
+    }
     if (message.body.factCheck) {
       await factCheckMessage(db, checker, message);
       continue;
@@ -149,7 +185,7 @@ export async function queue(
       continue;
     }
     try {
-      const book = await catalogRepo.getBookById(db, message.body.bookId);
+      const book = await catalogRepo.getBookById(db, bookId);
       if (!book) {
         message.ack(); // the book no longer exists; nothing to retry
         continue;
@@ -167,17 +203,7 @@ export async function queue(
       });
       message.ack();
     } catch (err) {
-      // A rate limit is the queue outrunning the quota, not a fault: warn and retry later (a minute longer each attempt).
-      const limited = err instanceof Error && err.message.includes("(rate_limited)");
-      logEvent(
-        "companion_cache_failed",
-        { book_id: message.body.bookId, error: err },
-        { level: limited ? "warn" : "error" },
-      );
-      // A billed failed reply or prose-check failure recurs, so give up after three; the next daily run picks it up.
-      if (limited) message.retry({ delaySeconds: 60 * message.attempts });
-      else if (message.attempts >= 3) message.ack();
-      else message.retry();
+      failed(message, "companion_cache_failed", err);
     }
   }
 }
