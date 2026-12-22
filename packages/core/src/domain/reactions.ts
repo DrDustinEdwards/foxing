@@ -7,7 +7,7 @@ import * as readerSocial from "../repositories/reader-social";
 import * as reactionsRepo from "../repositories/reactions";
 import type { ReactionTarget } from "../repositories/reactions";
 import { maySeeSharedNote } from "./note-lists";
-import { postViewer } from "./read-talk";
+import { postViewer } from "./read-posts";
 import type { ReactionInput } from "../validators/social";
 import { domainErrors } from "./errors";
 

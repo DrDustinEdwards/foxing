@@ -57,8 +57,8 @@
       "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
     },
     "routes/read": {
-      "budget_bytes": 227900,
-      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
+      "budget_bytes": 228200,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/search": {
       "budget_bytes": 234500,

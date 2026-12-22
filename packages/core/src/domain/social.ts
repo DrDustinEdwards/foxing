@@ -22,6 +22,7 @@ import { requireModerator } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { removeNote } from "./read-notes";
+import { removePost } from "./read-posts";
 import * as readTalk from "./read-talk";
 import { assertAllowed } from "./word-filter";
 
@@ -133,7 +134,7 @@ async function takeDown(
 ): Promise<ReadLiveMessage | null> {
   try {
     if (report.targetType === "club_post")
-      return (await readTalk.removePost(db, userId, report.targetId, REPORTED)).live;
+      return (await removePost(db, userId, report.targetId, REPORTED)).live;
     if (report.targetType === "club_thread")
       return (await readTalk.removeThread(db, userId, report.targetId, REPORTED)).live;
     const at = await removeNote(db, userId, report.targetId, REPORTED);

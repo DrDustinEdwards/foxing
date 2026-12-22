@@ -17,15 +17,14 @@ import { hasBlocked, notBlocked } from "../repositories/safety";
 import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { isBookClub, memberMay } from "./book-clubs";
 import { domainErrors } from "./errors";
-import { assertOwnPhoto } from "./post-photos";
 import { readGate, type ReadGate } from "./read-gate";
-import { markSeen, namedIn, unreadThreads } from "./talk-marks";
+import { markSeen, unreadThreads } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
 type Thread = clubsRepo.ClubThread;
 type Post = clubsRepo.ClubPost;
 /** What changed, for the read's open screens: ids only, and each screen asks again through the gate. */
-type Told = { readId: string; live: W.ReadLiveMessage };
+export type Told = { readId: string; live: W.ReadLiveMessage };
 
 const PAGE = 50;
 
@@ -36,7 +35,7 @@ export function threadAccess(gate: ReadGate, thread: Pick<Thread, "chapterId">) 
   return { read: answers.group, write: answers.group && answers.write };
 }
 
-async function openThread(db: Db, viewerId: string, threadId: string) {
+export async function openThread(db: Db, viewerId: string, threadId: string) {
   const thread = await clubsRepo.getThreadById(db, threadId);
   const gate = thread && !thread.isRemoved ? await readGate(db, viewerId, thread.clubId) : null;
   // A thread the gate does not show answers like one that is not there.
@@ -88,7 +87,7 @@ async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.
   }));
 }
 
-async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.ReadPostItem[]> {
+export async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.ReadPostItem[]> {
   const ids = rows.map((p) => p.id);
   const [people, likes] = await Promise.all([
     getProfileSummaries(
@@ -338,105 +337,6 @@ export async function createThread(
   };
 }
 
-export async function createPost(
-  db: Db,
-  actor: EventActor,
-  threadId: string,
-  input: W.CreatePostInput,
-): Promise<{ post: W.ReadPostItem } & Told> {
-  const { thread, write, gate } = await openThread(db, actor.userId, threadId);
-  if (!write) throw domainErrors.forbidden("You cannot write in this read.");
-  assertAllowed(input.content);
-  const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
-  if (input.parentPostId && (!parent || parent.isRemoved || parent.threadId !== thread.id))
-    throw domainErrors.notFound("That post is not there to answer.");
-  if (input.imageKey) {
-    // Without a seat this is a book's forum, where anyone signed in writes: it takes words only.
-    if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
-    await assertOwnPhoto(db, actor.userId, input.imageKey);
-  }
-  const post = await clubsRepo.createPost(db, thread.id, actor.userId, input);
-
-  // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
-  const notify: { userId: string; type: "thread_reply" | "post_reply" | "mention" }[] = [];
-  if (!thread.chapterId && thread.authorId !== actor.userId)
-    notify.push({ userId: thread.authorId, type: "thread_reply" });
-  if (
-    parent &&
-    parent.authorId !== actor.userId &&
-    !notify.some((n) => n.userId === parent.authorId)
-  )
-    notify.push({ userId: parent.authorId, type: "post_reply" });
-  const named = await namedIn(db, {
-    readId: thread.clubId,
-    chapterId: thread.chapterId,
-    authorId: actor.userId,
-    leads: gate.leads,
-    content: input.content,
-    mayRead: async (userId) => {
-      const theirs = await readGate(db, userId, thread.clubId);
-      return !!theirs && threadAccess(theirs, thread).read;
-    },
-  });
-  for (const userId of named)
-    if (!notify.some((n) => n.userId === userId)) notify.push({ userId, type: "mention" });
-  if (notify.length > 0)
-    await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
-  return {
-    post: (await postItems(db, actor.userId, [post]))[0],
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
-/** A post in a chapter's own thread, which that chapter's lock covers. A leader's drafted questions go here, never into general talk. */
-export async function createChapterPost(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  chapterId: string,
-  input: W.CreatePostInput,
-) {
-  const thread = await chapterThread(db, readId, chapterId);
-  if (!thread) throw domainErrors.notFound("Chapter not found.");
-  return { ...(await createPost(db, actor, thread.id, input)), threadId: thread.id };
-}
-
-/** A post with its thread and the viewer's gate; not found when the gate does not show them the thread. */
-async function openPost(db: Db, viewerId: string, postId: string) {
-  const post = await clubsRepo.getPostById(db, postId);
-  if (!post || post.isRemoved) throw domainErrors.notFound("Post not found.");
-  return { post, ...(await openThread(db, viewerId, post.threadId)) };
-}
-
-/** Its writer changes what a post says, while they may still write there. It is marked as edited, and nobody is told again. */
-export async function editPost(
-  db: Db,
-  userId: string,
-  postId: string,
-  input: W.EditPostInput,
-): Promise<{ post: W.ReadPostItem } & Told> {
-  const { post, thread, write } = await openPost(db, userId, postId);
-  if (post.authorId !== userId) throw domainErrors.notFound("Post not found.");
-  if (!write) throw domainErrors.forbidden("You cannot write in this read.");
-  assertAllowed(input.content);
-  const [row] = await db
-    .update(clubPosts)
-    .set({
-      content: input.content,
-      hasSpoiler: input.hasSpoiler ?? post.hasSpoiler,
-      isEdited: true,
-      updatedAt: new Date(),
-    })
-    .where(eq(clubPosts.id, post.id))
-    .returning();
-  return {
-    post: (await postItems(db, userId, [row]))[0],
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
 /** Its writer takes a general thread down, or a leader does and may say why. A chapter's thread is never removed. */
 export async function removeThread(
   db: Db,
@@ -459,47 +359,10 @@ export async function removeThread(
   return { readId: thread.clubId, live: { t: "thread", threadId: thread.id, chapterId: null } };
 }
 
-export async function removePost(
-  db: Db,
-  userId: string,
-  postId: string,
-  reason?: string,
-): Promise<Told> {
-  const { post, thread, gate } = await openPost(db, userId, postId);
-  if (post.authorId !== userId && !gate.leads) throw domainErrors.notFound("Post not found.");
-  await clubsRepo.removePost(db, post.id, userId, reason);
-  return {
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
 export async function pinThread(db: Db, userId: string, threadId: string, on: boolean) {
   const { thread, gate } = await openThread(db, userId, threadId);
   if (!gate.leads) throw domainErrors.notFound("Thread not found.");
   await db.update(clubThreads).set({ isPinned: on }).where(eq(clubThreads.id, thread.id));
   const live = { t: "thread", threadId: thread.id, chapterId: thread.chapterId } as const;
   return { readId: thread.clubId, live } satisfies Told;
-}
-
-export async function pinPost(db: Db, userId: string, postId: string, on: boolean): Promise<Told> {
-  const { post, thread, gate } = await openPost(db, userId, postId);
-  if (!gate.leads) throw domainErrors.notFound("Post not found.");
-  await db.update(clubPosts).set({ isPinned: on }).where(eq(clubPosts.id, post.id));
-  return {
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
-/** How the gate shows this viewer a post: whoever may read its thread may react to it, and a leader may mark it. Null when hidden. */
-export async function postViewer(
-  db: Db,
-  viewerId: string,
-  postId: string,
-): Promise<{ leads: boolean } | null> {
-  return openPost(db, viewerId, postId).then(
-    ({ gate }) => ({ leads: gate.leads }),
-    () => null,
-  );
 }

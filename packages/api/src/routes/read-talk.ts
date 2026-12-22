@@ -15,6 +15,7 @@ import {
   pinInput,
   postPhotos,
   readGate,
+  readPosts,
   readTalk,
   removeInput,
   revealChapter,
@@ -73,7 +74,7 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"),
 readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createPostInput);
-  const { post, threadId, readId, live } = await readTalk.createChapterPost(
+  const { post, threadId, readId, live } = await readPosts.createChapterPost(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -138,7 +139,7 @@ readTalkRoutes.get("/threads/:id", async (c) => {
 readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createPostInput);
-  const { post, readId, live } = await readTalk.createPost(
+  const { post, readId, live } = await readPosts.createPost(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -162,7 +163,7 @@ readTalkRoutes.get("/posts/:id/photo", async (c) => {
   const db = c.get("db");
   const id = c.req.param("id");
   const photo =
-    c.env.MEDIA && (await readTalk.postViewer(db, session.id, id))
+    c.env.MEDIA && (await readPosts.postViewer(db, session.id, id))
       ? await postPhotos.postPhoto(db, c.env.MEDIA, id)
       : null;
   if (!photo) throw errors.notFound("Post not found.");
@@ -178,7 +179,7 @@ readTalkRoutes.get("/posts/:id/photo", async (c) => {
 readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, editPostInput);
-  const { post, readId, live } = await readTalk.editPost(
+  const { post, readId, live } = await readPosts.editPost(
     c.get("db"),
     session.id,
     c.req.param("id"),
@@ -191,7 +192,7 @@ readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {
 // Its writer removes it; a leader takes another person's down, and may say why. Pins are the leaders'.
 for (const [path, remove, pin] of [
   ["/threads/:id", readTalk.removeThread, readTalk.pinThread],
-  ["/posts/:id", readTalk.removePost, readTalk.pinPost],
+  ["/posts/:id", readPosts.removePost, readPosts.pinPost],
 ] as const) {
   readTalkRoutes.delete(path, rateLimit("write"), async (c) => {
     const session = requireSession(c);
