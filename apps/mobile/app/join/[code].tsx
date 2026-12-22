@@ -9,9 +9,13 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
 import { useSeatLink } from "@/lib/store";
+import { isClubRow, joinLanding, memberCount } from "@/lib/club-words";
 import { PENDING_JOIN_KEY } from "@/lib/web-url";
 
-/** Where an invite link or a typed invite code lands. Signed in, it is the read's own page, opened with the code; before that, what the read is. */
+/**
+ * Where an invite link or a typed invite code lands. Signed in, it is the read's own page, or the book club's, opened with the code;
+ * before that, what the read or the club is.
+ */
 export default function JoinRead() {
   const colors = useColors();
   const router = useRouter();
@@ -20,19 +24,19 @@ export default function JoinRead() {
   const signedIn = !!authClient.useSession().data?.user;
   const seatLink = useSeatLink();
   const read = preview.data?.read;
+  const club = !!preview.data && isClubRow(preview.data);
 
-  if (read && signedIn)
-    return <Redirect href={`/reads/${read.id}?code=${encodeURIComponent(code)}` as never} />;
+  if (preview.data && signedIn) return <Redirect href={joinLanding(preview.data, code) as never} />;
 
   return (
-    <PickScreen title="Join a read" loading={preview.isPending}>
+    <PickScreen title={club ? "Join a book club" : "Join a read"} loading={preview.isPending}>
       {read ? (
         <>
           <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
             {read.title}
           </Text>
           <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
-            {readLine(read, seatLink)}
+            {club ? memberCount(read.seatsTaken) : readLine(read, seatLink)}
           </Text>
           {read.about ? (
             <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>

@@ -10,17 +10,19 @@ import { ClubPollCard } from "./club-poll-card";
 import { AddMeetingModal, AddPollModal } from "./meeting-poll-modals";
 import { SectionLabel } from "@/components/ui/section-label";
 
-/** A read's meetings and polls, as its seats see them; the people leading add and close them. */
+/** A read's meetings and polls, as its seats see them; the people leading add and close them. In a book club any member adds one (`adds`). */
 export function MeetingsPollsSection({
   readId,
   meetings: all,
   polls: allPolls,
   leads,
+  adds = leads,
 }: {
   readId: string;
   meetings: W.ReadMeeting[];
   polls: W.ReadPoll[];
   leads: boolean;
+  adds?: boolean;
 }) {
   const colors = useColors();
   const clubId = readId;
@@ -42,7 +44,7 @@ export function MeetingsPollsSection({
     <View style={{ marginTop: 16 }}>
       <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
         <SectionLabel>Meetings</SectionLabel>
-        {canModerate ? (
+        {adds ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add a meeting"
@@ -83,7 +85,7 @@ export function MeetingsPollsSection({
         style={{ marginTop: 16, marginBottom: 10 }}
       >
         <SectionLabel>Polls</SectionLabel>
-        {canModerate ? (
+        {adds ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add a poll"

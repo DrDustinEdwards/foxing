@@ -8,7 +8,7 @@ import {
 } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
@@ -20,6 +20,7 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { keys } from "@foxing/client";
+import { clubPath, isClubRow } from "@/lib/club-words";
 import { useSeatLink } from "@/lib/store";
 import { useConfirmAdultHere } from "@/lib/store-age";
 import { webUrlOrNull } from "@/lib/web-url";
@@ -49,8 +50,11 @@ export default function ReadScreen() {
     >
       {(page) => {
         const { read } = page;
+        // A notification or an old link may name a book club by a read's address.
+        if (isClubRow(page)) return <Redirect href={clubPath(read.id, code) as never} />;
         return (
           <>
+            {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
               <Text
                 accessibilityRole="link"
@@ -93,6 +97,20 @@ export default function ReadScreen() {
         );
       }}
     </ReadFrame>
+  );
+}
+
+function ClubLink({ club, words }: { club: W.BookClubRef; words: string }) {
+  const colors = useColors();
+  const router = useRouter();
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => router.push(clubPath(club.id) as never)}
+      style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.brandText, paddingVertical: 8 }}
+    >
+      {words}
+    </Text>
   );
 }
 
@@ -155,6 +173,10 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
       />
       {(join.error ?? byCode.error) ? (
         <Text style={[line, { color: colors.error }]}>{join.error ?? byCode.error}</Text>
+      ) : null}
+      {/* A club's read is joined by joining its club. */}
+      {read.club && (join.error ?? byCode.error) ? (
+        <ClubLink club={read.club} words={`Go to ${read.club.name}`} />
       ) : null}
     </View>
   );
