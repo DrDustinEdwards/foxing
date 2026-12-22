@@ -58,6 +58,10 @@ export interface ReadGate {
   leads: boolean;
   /** An active or past-due seat in a published read, the people leading it included. */
   seat: boolean;
+  /** The read's general talk, which belongs to no chapter: a seat reads its threads, polls and meetings. */
+  talk: boolean;
+  /** And writes there (a post, a vote, an RSVP) unless the read is canceled or a leader muted them. */
+  post: boolean;
   /** The read's chapters in order, opening times and intros included: show one only as `answers` allows. */
   chapters: ReadChapterRow[];
   isOpen(chapterId: string): boolean;
@@ -165,6 +169,8 @@ export async function readGate(
     bookId,
     leads,
     seat,
+    talk: seat,
+    post: seat && !closed,
     chapters,
     isOpen: (chapterId) => openIds.has(chapterId),
     answers(chapterId) {
