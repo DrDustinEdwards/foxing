@@ -9,7 +9,7 @@ import { useColors } from "@/constants/colors";
 import { DiscussionStarterSheet } from "@/components/clubs/discussion-starter-sheet";
 import { ClubJoinCta } from "@/components/clubs/club-join-cta";
 import { DiscussionsTab, MembersTab, AboutTab } from "@/components/clubs/club-detail-tabs";
-import { ReadingTab } from "@/components/clubs/club-reading-tab";
+import { NowReading, ReadingTab } from "@/components/clubs/club-reading-tab";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { NewThreadSheet } from "@/components/clubs/new-thread-sheet";
 import { BackHeader } from "@/components/ui/back-header";
@@ -28,6 +28,7 @@ export default function ClubDetailScreen() {
   const [tab, setTab] = useState<Tab>("discussions");
   const [starterOpen, setStarterOpen] = useState(false);
   const [newThreadOpen, setNewThreadOpen] = useState(false);
+  const [threadChapter, setThreadChapter] = useState("");
   const [threadQuery, setThreadQuery] = useState("");
 
   const sortedThreads = useMemo(() => {
@@ -109,6 +110,16 @@ export default function ClubDetailScreen() {
         />
       </BackHeader>
 
+      <NowReading
+        page={page}
+        onRead={(bookId) => router.push(`/reader/${bookId}` as never)}
+        onDiscuss={(chapterName, threadId) => {
+          if (threadId) return router.push(`/clubs/thread/${threadId}` as never);
+          setThreadChapter(chapterName);
+          setNewThreadOpen(true);
+        }}
+      />
+
       <View className="flex-row px-2 mb-2">
         <IconTabButton
           tab="discussions"
@@ -145,7 +156,10 @@ export default function ClubDetailScreen() {
             nextUnlock={nextUnlock}
             isLocked={isLocked}
             onAiStarter={() => setStarterOpen(true)}
-            onNewThread={() => setNewThreadOpen(true)}
+            onNewThread={() => {
+              setThreadChapter("");
+              setNewThreadOpen(true);
+            }}
             onOpen={(t) => {
               if (isLocked(t)) return;
               router.push(`/clubs/thread/${t.id}` as never);
@@ -179,7 +193,7 @@ export default function ClubDetailScreen() {
       <NewThreadSheet
         visible={newThreadOpen}
         clubId={club.id}
-        defaultChapter=""
+        defaultChapter={threadChapter}
         onClose={() => setNewThreadOpen(false)}
         onPosted={(threadId) => {
           setNewThreadOpen(false);
