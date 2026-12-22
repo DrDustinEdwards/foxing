@@ -174,3 +174,17 @@ export interface PickEntry {
 }
 
 export type PickClubPage = PickClubSummary & { picks: PickEntry[] };
+
+export interface AwardSummary {
+  slug: string;
+  name: string;
+  scope: string | null;
+  count: number;
+}
+
+export interface AwardDetail {
+  slug: string;
+  name: string;
+  scope: string | null;
+  entries: { year: number | null; distinction: string; book: BookCard }[];
+}

@@ -61,3 +61,47 @@ export function PickRow({
     </Pressable>
   );
 }
+
+/** A tappable card for one list in an index: a title, optional blurb, a small meta line. */
+export function PickCard({
+  title,
+  body,
+  meta,
+  onPress,
+}: {
+  title: string;
+  body?: string | null;
+  meta: string;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+    >
+      <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
+        {title}
+      </Text>
+      {body ? (
+        <Text
+          numberOfLines={2}
+          style={{
+            fontFamily: Fonts.body,
+            fontSize: 13,
+            color: colors.textSecondary,
+            marginTop: 4,
+          }}
+        >
+          {body}
+        </Text>
+      ) : null}
+      <Text
+        style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 6 }}
+      >
+        {meta}
+      </Text>
+    </Pressable>
+  );
+}
