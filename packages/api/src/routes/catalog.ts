@@ -80,6 +80,16 @@ catalogRoutes.get("/picks/:slug", async (c) => {
   return c.json(club, 200, EDGE_CACHE);
 });
 
+catalogRoutes.get("/awards", async (c) => {
+  return c.json(await catalogRepo.listAwards(c.get("db")), 200, EDGE_CACHE);
+});
+
+catalogRoutes.get("/awards/:slug", async (c) => {
+  const award = await catalogRepo.getAwardBySlug(c.get("db"), c.req.param("slug"));
+  if (!award) throw errors.notFound("Award not found.");
+  return c.json(award, 200, EDGE_CACHE);
+});
+
 // ?refresh=1 asks the AI tier for a fresh pick (Plus only, rate-limited like a write).
 catalogRoutes.get("/recommendations", rateLimit("write"), async (c) => {
   const session = requireSession(c);

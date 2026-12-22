@@ -152,6 +152,7 @@ export default function Discover() {
           {[
             ["Book of the Month", "/botm"],
             ["Book club picks", "/picks"],
+            ["Awards", "/awards"],
           ].map(([label, href]) => (
             <Pressable
               key={href}

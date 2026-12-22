@@ -93,3 +93,16 @@ export function usePickClub(slug: string) {
     queryFn: () => api.get<W.PickClubPage>(`/picks/${encodeURIComponent(slug)}`),
   });
 }
+
+export function useAwards() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.awards, queryFn: () => api.get<W.AwardSummary[]>("/awards") });
+}
+
+export function useAward(slug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.award(slug),
+    queryFn: () => api.get<W.AwardDetail>(`/awards/${encodeURIComponent(slug)}`),
+  });
+}
