@@ -56,8 +56,8 @@
       "reason": "the in-browser book reader hydrates React and carries report and block"
     },
     "routes/search": {
-      "budget_bytes": 231400,
-      "reason": "search hydrates React for its live filters"
+      "budget_bytes": 231500,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 218900,

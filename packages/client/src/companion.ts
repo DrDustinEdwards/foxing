@@ -14,12 +14,10 @@ export function useCompanion() {
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [threadId, setThreadId] = useState<string | null>(null);
-  // The stored answer's id, for a report (useReport, targetType "ai_answer").
-  const [messageId, setMessageId] = useState<string | null>(null);
+  // What the last finished reply said: its thread, the stored answer's id for a report (useReport, targetType "ai_answer"), and
+  // nearLimit once the reader has used most of the month's AI help.
+  const [done, setDone] = useState<Partial<CompanionDone>>({});
   const last = useRef<CompanionRequest | null>(null);
-  // Set once a reply says the reader has used most of the month's AI help (the server's nearLimit).
-  const [nearLimit, setNearLimit] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   const run = useCallback(
@@ -29,7 +27,7 @@ export function useCompanion() {
       abort.current = controller;
       last.current = req;
       setText("");
-      setMessageId(null);
+      setDone({});
       setError(null);
       setPending(true);
       let answer = "";
@@ -45,10 +43,7 @@ export function useCompanion() {
             } else if (event === "error") {
               failed = new ApiError(502, "companion", data);
             } else if (event === "done") {
-              const done = JSON.parse(data) as Partial<CompanionDone>;
-              if (done.threadId) setThreadId(done.threadId);
-              if (done.messageId) setMessageId(done.messageId);
-              if (done.nearLimit) setNearLimit(true);
+              setDone(JSON.parse(data) as Partial<CompanionDone>);
             }
           },
           controller.signal,
@@ -82,11 +77,9 @@ export function useCompanion() {
   const reset = useCallback(() => {
     abort.current?.abort();
     setText("");
-    setMessageId(null);
+    setDone({});
     setError(null);
     setPending(false);
-    setThreadId(null);
-    setNearLimit(false);
   }, []);
 
   const planRequired = error instanceof ApiError && error.code === "plus_required";
@@ -95,7 +88,7 @@ export function useCompanion() {
     run,
     consent,
     consentRequired,
-    messageId,
+    messageId: done.messageId ?? null,
     reset,
     text,
     pending,
@@ -103,7 +96,7 @@ export function useCompanion() {
     // "companion" is a reply that broke off, worth trying again; any other code is a refusal a retry will not change.
     errorCode: error instanceof ApiError ? error.code : null,
     planRequired,
-    threadId,
-    nearLimit,
+    threadId: done.threadId ?? null,
+    nearLimit: !!done.nearLimit,
   };
 }
