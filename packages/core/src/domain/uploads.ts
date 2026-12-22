@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import { books } from "../schema";
 import { domainErrors } from "./errors";
+import { fillChapters } from "./chapters";
 import { changeBookStatus } from "./library";
 import { explodeEpub, UNPACK_LIMIT_MESSAGE, type ExplodeResult } from "./epub-explode";
 
@@ -89,6 +90,11 @@ export async function addUpload(
     throw err;
   }
   try {
+    await fillChapters(
+      db,
+      bookId,
+      async (path) => exploded.files.get(path)?.toString("utf-8") ?? null,
+    );
     await changeBookStatus(db, actor, bookId, "reading");
   } catch (err) {
     await db.delete(books).where(eq(books.id, bookId));
