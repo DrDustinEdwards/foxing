@@ -1,8 +1,17 @@
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
 import type { ClubMeeting, ClubMeetingRsvp, ClubPoll, ClubPollVote } from "./clubs";
-import { clubMeetingRsvps, clubMeetings, clubPolls, clubPollVotes } from "../schema";
-import { desc, eq } from "drizzle-orm";
+import { SEATED } from "../domain/membership";
+import {
+  clubMeetingRsvps,
+  clubMeetings,
+  clubMembers,
+  clubPolls,
+  clubPollVotes,
+  clubs,
+  profiles,
+} from "../schema";
+import { and, desc, eq, gt, inArray, isNull, lte, ne, or } from "drizzle-orm";
 
 export type NewClubPoll = {
   title: string;
@@ -65,13 +74,66 @@ export async function listVotes(db: Db, pollId: string): Promise<ClubPollVote[]>
   return db.select().from(clubPollVotes).where(eq(clubPollVotes.pollId, pollId));
 }
 
+/** Null when the poll was closed already. */
 export async function closePoll(db: Db, id: string): Promise<ClubPoll | null> {
   const [row] = await db
     .update(clubPolls)
     .set({ isClosed: true, updatedAt: new Date() })
-    .where(eq(clubPolls.id, id))
+    .where(and(eq(clubPolls.id, id), eq(clubPolls.isClosed, false)))
     .returning();
   return row ?? null;
+}
+
+/** Open polls whose closing time has come. */
+export async function listPollsDue(db: Db, nowMs: number): Promise<ClubPoll[]> {
+  return db
+    .select()
+    .from(clubPolls)
+    .where(and(eq(clubPolls.isClosed, false), lte(clubPolls.closesAt, new Date(nowMs))));
+}
+
+export type MeetingSeat = {
+  meeting: ClubMeeting;
+  groupName: string;
+  userId: string;
+  timezone: string | null;
+};
+
+/** Every seat of each meeting that starts in a span of time, but not the people who said they are not going. */
+export async function listMeetingSeats(
+  db: Db,
+  fromMs: number,
+  toMs: number,
+): Promise<MeetingSeat[]> {
+  return db
+    .select({
+      meeting: clubMeetings,
+      groupName: clubs.name,
+      userId: clubMembers.userId,
+      timezone: profiles.timezone,
+    })
+    .from(clubMeetings)
+    .innerJoin(clubs, eq(clubs.id, clubMeetings.clubId))
+    .innerJoin(
+      clubMembers,
+      and(eq(clubMembers.clubId, clubMeetings.clubId), inArray(clubMembers.status, SEATED)),
+    )
+    .innerJoin(profiles, eq(profiles.id, clubMembers.userId))
+    .leftJoin(
+      clubMeetingRsvps,
+      and(
+        eq(clubMeetingRsvps.meetingId, clubMeetings.id),
+        eq(clubMeetingRsvps.userId, clubMembers.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(clubMeetings.isCancelled, false),
+        gt(clubMeetings.meetingDate, new Date(fromMs)),
+        lte(clubMeetings.meetingDate, new Date(toMs)),
+        or(isNull(clubMeetingRsvps.status), ne(clubMeetingRsvps.status, "not_going")),
+      ),
+    );
 }
 
 export async function createMeeting(

@@ -4,6 +4,7 @@ import {
   companion,
   companionRepo,
   createDb,
+  clubSweeps,
   dailyMessage,
   push,
 } from "@foxing/core";
@@ -26,6 +27,8 @@ export async function runPushSweep(env: Env): Promise<void> {
   const steps = [
     () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
     () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
+    () => clubSweeps.closeDuePolls(db, deps.nowUtcMs),
+    () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
     () =>
       push.sweepPushDeliveries(db, {
         ...deps,

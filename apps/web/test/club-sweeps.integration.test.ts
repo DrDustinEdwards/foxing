@@ -1,0 +1,133 @@
+import { env } from "cloudflare:test";
+import { clubSweeps, createDb, schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { seedUser } from "./test-api";
+
+const db = () => createDb(env.DB);
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+// 2027-01-06 18:00 UTC, noon in Chicago.
+const NOW = Date.UTC(2027, 0, 6, 18);
+
+async function group() {
+  for (const id of ["lead", "ann", "bo"]) await seedUser(id, "free");
+  const d = db();
+  await d
+    .update(schema.profiles)
+    .set({ timezone: "America/Chicago" })
+    .where(eq(schema.profiles.id, "ann"));
+  await d.insert(schema.clubs).values({
+    id: "g1",
+    name: "Thursday readers",
+    slug: "g1",
+    creatorId: "lead",
+    publishedAt: new Date(NOW - 30 * DAY),
+  });
+  for (const [userId, role] of [
+    ["lead", "owner"],
+    ["ann", "member"],
+    ["bo", "member"],
+  ] as const)
+    await d.insert(schema.clubMembers).values({ clubId: "g1", userId, role, status: "active" });
+}
+
+async function meeting(id: string, inMs: number, madeAgoMs: number) {
+  await db()
+    .insert(schema.clubMeetings)
+    .values({
+      id,
+      clubId: "g1",
+      createdBy: "lead",
+      title: "Chapter 12",
+      meetingDate: new Date(NOW + inMs),
+      createdAt: new Date(NOW - madeAgoMs),
+      updatedAt: new Date(NOW - madeAgoMs),
+    });
+}
+
+const told = async (type: "meeting_reminder" | "poll") =>
+  (await db().select().from(schema.notifications).where(eq(schema.notifications.type, type))).sort(
+    (a, b) => a.userId.localeCompare(b.userId),
+  );
+
+describe("what a group's polls and meetings do by the clock", () => {
+  beforeEach(async () => {
+    const d = db();
+    for (const t of [
+      schema.notifications,
+      schema.clubPollVotes,
+      schema.clubPolls,
+      schema.clubMeetingRsvps,
+      schema.clubMeetings,
+      schema.clubMembers,
+      schema.clubs,
+      schema.user,
+    ])
+      await d.delete(t);
+    await group();
+  });
+
+  it("reminds every seat a day before, once, on their own clock, but not who is not going", async () => {
+    await meeting("m1", DAY - HOUR, 3 * DAY);
+    await db()
+      .insert(schema.clubMeetingRsvps)
+      .values([
+        { meetingId: "m1", userId: "bo", status: "not_going" },
+        { meetingId: "m1", userId: "lead", status: "maybe" },
+      ]);
+
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW)).toBe(2);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW + 5 * 60_000)).toBe(0);
+    const rows = await told("meeting_reminder");
+    expect(rows.map((r) => r.userId)).toEqual(["ann", "lead"]);
+    expect(rows[0]).toMatchObject({
+      title: "Chapter 12 is tomorrow",
+      body: "Thursday, January 7 at 11:00 AM, Thursday readers",
+      data: { meetingId: "m1", clubId: "g1" },
+    });
+  });
+
+  it("reminds a week before and again a day before", async () => {
+    await meeting("m1", 7 * DAY - HOUR, 20 * DAY);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW)).toBe(3);
+    expect((await told("meeting_reminder"))[0]?.title).toBe("Chapter 12 is in a week");
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW + 3 * DAY)).toBe(0);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW + 6 * DAY)).toBe(3);
+  });
+
+  it("says nothing for a meeting called off, one made inside the day, or one whose moment is long past", async () => {
+    await meeting("off", DAY - HOUR, 3 * DAY);
+    await db().update(schema.clubMeetings).set({ isCancelled: true });
+    await meeting("tonight", 5 * HOUR, HOUR);
+    await meeting("missed", DAY - 7 * HOUR, 3 * DAY);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW)).toBe(0);
+  });
+
+  it("closes a poll at its closing time and tells everyone, the maker too, once", async () => {
+    const options = [
+      { id: "a", label: "Emma" },
+      { id: "b", label: "Persuasion" },
+    ];
+    const poll = { clubId: "g1", createdBy: "lead", options };
+    await db()
+      .insert(schema.clubPolls)
+      .values([
+        { ...poll, id: "due", title: "Next book", closesAt: new Date(NOW - 60_000) },
+        { ...poll, id: "later", title: "Later", closesAt: new Date(NOW + HOUR) },
+        { ...poll, id: "open", title: "No closing time" },
+      ]);
+    await db()
+      .insert(schema.clubPollVotes)
+      .values({ pollId: "due", userId: "ann", ranks: ["b"] });
+
+    expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(1);
+    expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(0);
+    const polls = await db().select().from(schema.clubPolls);
+    expect(polls.filter((p) => p.isClosed).map((p) => p.id)).toEqual(["due"]);
+    const rows = await told("poll");
+    expect(rows.map((r) => r.userId)).toEqual(["ann", "bo", "lead"]);
+    expect(rows[0]?.data).toMatchObject({ pollId: "due", clubId: "g1", result: { winnerId: "b" } });
+    expect(rows[0]).toMatchObject({ title: "Poll closed", body: "Next book: Persuasion won." });
+  });
+});
