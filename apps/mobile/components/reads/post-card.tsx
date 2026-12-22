@@ -59,7 +59,7 @@ export function PostCard({
       <View style={{ flex: 1 }}>
         <Byline
           name={name}
-          meta={relativeTime(post.createdAt)}
+          meta={`${post.isPinned ? "Pinned · " : ""}${relativeTime(post.createdAt)}`}
           onPressName={() => post.author && onOpenAuthor(post.author.username)}
           action={
             <ReportButton

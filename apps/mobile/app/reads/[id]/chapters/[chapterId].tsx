@@ -39,7 +39,9 @@ export default function ChapterScreen() {
   const viewerId = authClient.useSession().data?.user.id ?? null;
   useReadLive(chapterPage.data?.read.id ?? null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const leads = readPage?.view === "seat" && readPage.leading !== null;
   const posts = usePosts(chapterPage.data?.thread, {
+    leads,
     onSent: () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300),
   });
 
@@ -64,8 +66,8 @@ export default function ChapterScreen() {
           bookId: read.book.id,
           chapterId: chapter.chapterId,
           viewerId,
-          leads: readPage?.view === "seat" && readPage.leading !== null,
           canReply: chapter.gate.group && chapter.gate.write,
+          leads,
         };
         // Shared notes are in the lists below; here are the ones only this reader sees.
         const own = page.mine.filter((n) => n.visibility === "private" && n.type !== "bookmark");

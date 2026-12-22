@@ -14,6 +14,7 @@ export function ReadFrame<T>({
   title,
   refresh,
   scrollRef,
+  keyboard,
   footer,
   children,
 }: {
@@ -28,6 +29,8 @@ export function ReadFrame<T>({
   title: (data: T) => string;
   refresh: QueryKey[];
   scrollRef?: Ref<ScrollViewInstance>;
+  /** The page has fields to type in. */
+  keyboard?: boolean;
   /** Stays under the page: the box that writes a post. */
   footer?: ReactNode;
   children: (data: T) => ReactNode;
@@ -47,7 +50,7 @@ export function ReadFrame<T>({
   return (
     <Screen>
       <BackHeader title={title(data)} />
-      <PullScroll ref={scrollRef} refresh={refresh} inset={16}>
+      <PullScroll ref={scrollRef} refresh={refresh} inset={16} keyboard={keyboard}>
         {children(data)}
       </PullScroll>
       {footer}

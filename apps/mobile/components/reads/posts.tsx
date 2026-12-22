@@ -1,4 +1,4 @@
-import { useCreatePost, useLikePost, useRemovePost } from "@foxing/client";
+import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";
 import { ChatCircleDots, PaperPlaneRight } from "phosphor-react-native";
@@ -12,11 +12,16 @@ import { authClient } from "@/lib/api";
 
 /**
  * A thread's posts and the box that answers them, for the thread's own screen and a chapter's page: `list` goes in the screen's
- * scroll, `composer` under it. `onSent` runs once a post is in; `onBlocked` when the reader blocks the thread's own writer.
+ * scroll, `composer` under it. `onSent` runs once a post is in; `onBlocked` when the reader blocks the thread's own writer. The
+ * people leading (`leads`) pin a post and take one down.
  */
 export function usePosts(
   page: W.ReadThreadPage | null | undefined,
-  { onSent, onBlocked }: { onSent?: () => void; onBlocked?: () => void } = {},
+  {
+    onSent,
+    onBlocked,
+    leads = false,
+  }: { onSent?: () => void; onBlocked?: () => void; leads?: boolean } = {},
 ) {
   const colors = useColors();
   const router = useRouter();
@@ -26,6 +31,7 @@ export function usePosts(
   const createPost = useCreatePost();
   const removePost = useRemovePost();
   const likePost = useLikePost();
+  const pinPost = usePinPost();
   const posting = createPost.pending;
   const [body, setBody] = useState("");
   const [hasSpoilers, setHasSpoilers] = useState(false);
@@ -65,20 +71,31 @@ export function usePosts(
     }
   }, [body, createPost, hasSpoilers, onSent, posting, readId, replyTo, threadId]);
 
-  const openPostActions = useCallback(
-    (post: W.ReadPostItem) => {
-      if (!threadId || !readId || !viewerId || post.author?.id !== viewerId) return;
-      Alert.alert("Delete this post?", undefined, [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => removePost.fire({ readId, threadId, postId: post.id }),
-        },
-      ]);
-    },
-    [readId, removePost, threadId, viewerId],
-  );
+  const openPostActions = (post: W.ReadPostItem) => {
+    const own = post.author?.id === viewerId;
+    if (!threadId || !readId || !viewerId || (!own && !leads)) return;
+    const at = { readId, threadId, postId: post.id };
+    Alert.alert(leads ? "This post" : "Delete this post?", undefined, [
+      ...(leads
+        ? [
+            {
+              text: post.isPinned ? "Unpin" : "Pin",
+              onPress: () => pinPost.fire({ ...at, on: !post.isPinned }),
+            },
+          ]
+        : []),
+      {
+        text: own ? "Delete" : "Take down",
+        style: "destructive" as const,
+        onPress: () => removePost.fire(at),
+      },
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  };
+  const actionsFor = (post: W.ReadPostItem) =>
+    leads || (viewerId !== null && post.author?.id === viewerId)
+      ? () => openPostActions(post)
+      : undefined;
 
   const toggleReveal = useCallback((postId: string) => {
     setRevealed((prev) => {
@@ -91,7 +108,7 @@ export function usePosts(
 
   if (!page) return { list: null, composer: null };
   const canPost = page.canWrite;
-  const failed = createPost.error ?? likePost.error ?? removePost.error;
+  const failed = createPost.error ?? likePost.error ?? removePost.error ?? pinPost.error;
   const like = (post: W.ReadPostItem) =>
     canPost && readId && threadId && post.author?.id !== viewerId
       ? () => likePost.fire({ readId, threadId, postId: post.id, on: !post.likedByMe })
@@ -125,7 +142,7 @@ export function usePosts(
               onToggleReveal={() => toggleReveal(post.id)}
               onReply={() => setReplyTo(post)}
               onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
-              onLongPress={() => openPostActions(post)}
+              onLongPress={actionsFor(post)}
               onBlocked={blocked(post)}
               onLike={like(post)}
             />
@@ -140,7 +157,7 @@ export function usePosts(
                     canReply={false}
                     onToggleReveal={() => toggleReveal(r.id)}
                     onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
-                    onLongPress={() => openPostActions(r)}
+                    onLongPress={actionsFor(r)}
                     onBlocked={blocked(r)}
                     onLike={like(r)}
                   />

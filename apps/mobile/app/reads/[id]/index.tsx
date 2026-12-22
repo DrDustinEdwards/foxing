@@ -243,11 +243,18 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
 
   return (
     <View style={{ marginTop: 4 }}>
-      <View className="flex-row items-center" style={{ gap: 12 }}>
+      <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
           <Button
             label="Open the book"
             onPress={() => router.push(`/reader/${read.book!.id}` as never)}
+          />
+        ) : null}
+        {leads ? (
+          <Button
+            label="Lead this read"
+            quiet
+            onPress={() => router.push(`/reads/${read.id}/lead` as never)}
           />
         ) : null}
         {connected ? (

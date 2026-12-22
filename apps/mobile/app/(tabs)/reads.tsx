@@ -1,8 +1,7 @@
 import { inputStyle } from "@/components/ui/form-field";
 import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
-import { keys, readLine, useReads, useReadsIndex } from "@foxing/client";
-import { useQueryClient } from "@tanstack/react-query";
+import { readLine, useReads, useReadsIndex } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import {
@@ -23,7 +22,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
-import { CreateClubSheet } from "@/components/reads/create-club-sheet";
+import { StartReadSheet } from "@/components/reads/start-read-sheet";
 import { EmptyState } from "@/components/ui/empty-state";
 
 type Tab = "mine" | "discover";
@@ -36,7 +35,6 @@ const TABS: { key: Tab; label: string }[] = [
 export default function ReadsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const index = useReadsIndex();
   // Where a seat's price may not be shown, reads that have one are left out of the list.
   const seatLink = useSeatLink();
@@ -133,14 +131,13 @@ export default function ReadsScreen() {
         />
       )}
 
-      <CreateClubSheet
+      <StartReadSheet
         visible={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={(clubId) => {
+        onStarted={(readId) => {
           setCreateOpen(false);
           setTab("mine");
-          void queryClient.invalidateQueries({ queryKey: keys.reads });
-          router.push(`/reads/${clubId}` as never);
+          router.push(`/reads/${readId}/lead` as never);
         }}
       />
     </Screen>

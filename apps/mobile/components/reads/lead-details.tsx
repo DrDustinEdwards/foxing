@@ -1,0 +1,273 @@
+// A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
+import {
+  useCancelRead,
+  useDeleteRead,
+  useFinishRead,
+  usePauseRead,
+  useRotateInviteCode,
+  useStartNextRead,
+  useUpdateRead,
+} from "@foxing/client";
+import type { UpdateReadInput } from "@foxing/types";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Share, View } from "react-native";
+import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
+import { AboutField, ReadFields } from "@/components/reads/read-fields";
+import { Button } from "@/components/ui/button";
+import { type LeaderPage, changedFields, fieldsOfRead, fieldsProblem } from "@/lib/read-form";
+
+type Props = { page: LeaderPage; isLeader: boolean };
+
+function DetailsForm({ page, isLeader }: Props) {
+  const { read } = page;
+  const update = useUpdateRead();
+  const [fields, setFields] = useState(() => fieldsOfRead(read));
+  const [moveZone, setMoveZone] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const typed = (next: typeof fields) => {
+    setSaved(false);
+    setFields(next);
+  };
+
+  async function save() {
+    setSaved(false);
+    const wrong = isLeader ? fieldsProblem(fields) : null;
+    setProblem(wrong);
+    if (wrong) return;
+    const about = fields.about.trim() || null;
+    const changed: UpdateReadInput = isLeader
+      ? { ...changedFields(fields, read), ...(moveZone && { timezone: zone }) }
+      : about === read.about
+        ? {}
+        : { about };
+    // Nothing changed is already saved.
+    if (Object.keys(changed).length === 0 || (await update.run({ readId: read.id, ...changed }))) {
+      setMoveZone(false);
+      setSaved(true);
+    }
+  }
+
+  return (
+    <View style={{ gap: 16 }}>
+      {isLeader ? (
+        <ReadFields
+          fields={fields}
+          onChange={typed}
+          read={read}
+          bookFixed={!!read.publishedAt}
+          hasChapters={page.chapters.length > 0}
+        />
+      ) : (
+        <AboutField about={fields.about} onChange={(about) => typed({ ...fields, about })} />
+      )}
+      {isLeader && zone !== read.timezone ? (
+        <Check
+          label={`Move the read to my time zone, ${zone.replaceAll("_", " ")}`}
+          on={moveZone}
+          onChange={setMoveZone}
+        />
+      ) : null}
+      {isLeader && page.chapters.length > 0 ? (
+        <Line tone="dim" size={12}>
+          A new first day, time, pace or zone does not move chapters that already have a date: use
+          "Set the dates from the pace" under Schedule. Turning on self-paced in a published read
+          opens every chapter at once.
+        </Line>
+      ) : null}
+      <View className="flex-row items-center" style={{ gap: 12 }}>
+        <Button
+          label={update.pending ? "Saving..." : "Save"}
+          disabled={update.pending}
+          onPress={() => void save()}
+        />
+        {saved ? <Line tone="dim">Saved.</Line> : null}
+      </View>
+      <Problem error={problem ?? update.error} />
+    </View>
+  );
+}
+
+const isOver = (page: LeaderPage) => !!(page.read.finishedAt ?? page.read.cancelledAt); // codespell:ignore
+
+function JoinLink({ page, isLeader }: Props) {
+  const rotate = useRotateInviteCode();
+  const code = page.leading.joinCode;
+  // A draft's link opens nothing yet, and an ended read takes nobody.
+  if (!code || !page.read.publishedAt || isOver(page)) return null;
+  const link = `https://foxing.app/join/${code}`;
+  return (
+    <View style={{ gap: 8 }}>
+      <Heading>Join link</Heading>
+      <Line tone="strong" style={{ flexShrink: 1 }}>
+        {link}
+      </Line>
+      <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+        <Button label="Share" onPress={() => void Share.share({ message: link })} />
+        {isLeader ? (
+          <Button
+            label="Make a new link"
+            quiet
+            disabled={rotate.pending}
+            onPress={() => rotate.fire({ readId: page.read.id })}
+          />
+        ) : null}
+      </View>
+      {isLeader ? <Line tone="dim">A new link stops the old one working.</Line> : null}
+      <Problem error={rotate.error} />
+    </View>
+  );
+}
+
+function Pause({ readId }: { readId: string }) {
+  const pause = usePauseRead();
+  const [days, setDays] = useState("7");
+  const [paused, setPaused] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function onPause() {
+    setPaused(false);
+    const count = /^\d+$/.test(days.trim()) ? Number(days.trim()) : 0;
+    setProblem(count >= 1 && count <= 365 ? null : "Days is a number from 1 to 365.");
+    if (count < 1 || count > 365) return;
+    if (await pause.run({ readId, days: count })) setPaused(true);
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Heading>Pause</Heading>
+      <Line>Every chapter that has not opened moves later, and the readers are told.</Line>
+      <TextField
+        short
+        label="Days"
+        keyboardType="number-pad"
+        maxLength={3}
+        value={days}
+        onChangeText={setDays}
+      />
+      <Button
+        label={pause.pending ? "Moving..." : "Move the dates"}
+        quiet
+        disabled={pause.pending}
+        onPress={() => void onPause()}
+      />
+      {paused ? <Line tone="dim">Moved.</Line> : null}
+      <Problem error={problem ?? pause.error} />
+    </View>
+  );
+}
+
+/** "Start the next read with these people": a draft that invites every seat of this one. */
+function NextRead({ page }: { page: LeaderPage }) {
+  const router = useRouter();
+  const next = useStartNextRead();
+  const [title, setTitle] = useState("");
+
+  async function start() {
+    const made = await next.run({ readId: page.read.id, title: title.trim() });
+    if (made) router.push(`/reads/${made.read.id}/lead` as never);
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Heading>Start the next read with these people</Heading>
+      <Line>A new draft. Everyone with a seat here is invited to it when you publish.</Line>
+      <TextField label="Its title" maxLength={120} value={title} onChangeText={setTitle} />
+      <Button
+        label={next.pending ? "Starting..." : "Start the draft"}
+        quiet
+        disabled={next.pending || !title.trim()}
+        onPress={() => void start()}
+      />
+      <Problem error={next.error} />
+    </View>
+  );
+}
+
+type Ending = "finish" | "cancel" | "delete";
+
+const ENDINGS: Record<Ending, { title: string; body: string[]; action: string }> = {
+  finish: {
+    title: "Finish this read?",
+    body: [
+      "No more chapters open and nobody new can join, unless it is self-paced.",
+      "Its readers keep the book, their notes and the talk.",
+    ],
+    action: "Finish the read",
+  },
+  cancel: {
+    title: "Cancel this read?",
+    body: [
+      "Every seat ends now and the readers are told.",
+      "Paying readers are refunded for the chapters that had not opened.",
+      "This cannot be undone.",
+    ],
+    action: "Cancel the read",
+  },
+  delete: {
+    title: "Delete this draft?",
+    body: ["The draft and its schedule are deleted. This cannot be undone."],
+    action: "Delete the draft",
+  },
+};
+
+/** Finish and cancel end a published read; a draft is deleted. */
+function Endings({ page }: { page: LeaderPage }) {
+  const { read } = page;
+  const router = useRouter();
+  const finish = useFinishRead();
+  const cancel = useCancelRead();
+  const remove = useDeleteRead();
+  const writes = [finish, cancel, remove];
+
+  async function perform(ending: Ending) {
+    for (const w of writes) w.reset();
+    const readId = read.id;
+    if (ending === "finish") finish.fire({ readId });
+    if (ending === "cancel") cancel.fire({ readId });
+    if (ending === "delete" && (await remove.run({ readId }))) router.replace("/(tabs)/reads");
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Heading>End</Heading>
+      <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+        {(read.publishedAt ? (["finish", "cancel"] as const) : (["delete"] as const)).map(
+          (kind) => (
+            <Button
+              key={kind}
+              label={ENDINGS[kind].action}
+              quiet
+              disabled={writes.some((w) => w.pending)}
+              onPress={() =>
+                confirmAct({
+                  ...ENDINGS[kind],
+                  cancelLabel: "Keep it",
+                  destructive: kind !== "finish",
+                  perform: () => void perform(kind),
+                })
+              }
+            />
+          ),
+        )}
+      </View>
+      <Problem error={finish.error ?? cancel.error ?? remove.error} />
+    </View>
+  );
+}
+
+export function LeadDetails({ page, isLeader }: Props) {
+  const { read } = page;
+  const over = isOver(page);
+  return (
+    <View style={{ gap: 32 }}>
+      <DetailsForm page={page} isLeader={isLeader} />
+      <JoinLink page={page} isLeader={isLeader} />
+      {read.publishedAt && !over && !read.selfPaced ? <Pause readId={read.id} /> : null}
+      {isLeader && !over ? <Endings page={page} /> : null}
+      {isLeader && read.publishedAt ? <NextRead page={page} /> : null}
+    </View>
+  );
+}

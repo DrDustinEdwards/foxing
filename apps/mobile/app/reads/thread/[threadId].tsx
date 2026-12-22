@@ -1,6 +1,20 @@
-import { useReadLive, useThreadPage } from "@foxing/client";
+import {
+  usePinThread,
+  useReadLive,
+  useReadPage,
+  useRemoveThread,
+  useThreadPage,
+} from "@foxing/client";
+import type * as W from "@foxing/types";
 import { useRef } from "react";
-import { ActivityIndicator, ScrollView, type ScrollViewInstance, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  type ScrollViewInstance,
+  Text,
+  View,
+} from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
@@ -9,21 +23,13 @@ import { ErrorScreen } from "@/components/ui/error-state";
 import { usePosts } from "@/components/reads/posts";
 import { ReportButton } from "@/components/safety/report-button";
 import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/api";
 
 export default function ThreadScreen() {
   const colors = useColors();
-  const router = useRouter();
   const { threadId } = useLocalSearchParams<{ threadId: string }>();
   const threadPage = useThreadPage(threadId ?? "");
-  const page = threadPage.data;
-  useReadLive(page?.read.id ?? null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  // Blocking the thread's writer hides the thread, so leave it.
-  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
-  const posts = usePosts(page, {
-    onSent: () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300),
-    onBlocked: leave,
-  });
 
   if (threadPage.isPending) {
     return (
@@ -32,9 +38,32 @@ export default function ThreadScreen() {
       </Screen>
     );
   }
-  if (!page) return <ErrorScreen query={threadPage} notFound="Thread not found." />;
+  if (!threadPage.data) return <ErrorScreen query={threadPage} notFound="Thread not found." />;
+  return <Thread page={threadPage.data} />;
+}
 
-  const thread = page.thread;
+function Thread({ page }: { page: W.ReadThreadPage }) {
+  const colors = useColors();
+  const router = useRouter();
+  const { read, thread } = page;
+  const at = { readId: read.id, threadId: thread.id };
+  useReadLive(read.id);
+  const readPage = useReadPage(read.id).data;
+  const leads = readPage?.view === "seat" && readPage.leading !== null;
+  const viewerId = authClient.useSession().data?.user.id ?? null;
+  const own = viewerId !== null && thread.author?.id === viewerId;
+  const pin = usePinThread();
+  const remove = useRemoveThread();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // A thread that is gone for you (taken down, or started by someone you blocked) is left.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+  const posts = usePosts(page, {
+    leads,
+    onSent: () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300),
+    onBlocked: leave,
+  });
+  const takeDown = own ? "Delete thread" : "Take down thread";
+  const failed = remove.error ?? pin.error;
 
   return (
     <Screen>
@@ -54,7 +83,7 @@ export default function ThreadScreen() {
             style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 2 }}
             numberOfLines={1}
           >
-            {page.read.title}
+            {read.title}
           </Text>
         </View>
         <ReportButton
@@ -70,6 +99,43 @@ export default function ThreadScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, paddingTop: 8 }}
       >
+        <View className="flex-row flex-wrap" style={{ gap: 8, marginBottom: 12 }}>
+          {leads ? (
+            <Button
+              label={thread.isPinned ? "Unpin" : "Pin"}
+              quiet
+              disabled={pin.pending}
+              accessibilityLabel={thread.isPinned ? "Unpin this thread" : "Pin this thread"}
+              onPress={() => pin.fire({ ...at, on: !thread.isPinned })}
+            />
+          ) : null}
+          {/* A chapter's own thread is nobody's to take down. */}
+          {!thread.chapterId && (own || leads) ? (
+            <Button
+              label={takeDown}
+              quiet
+              disabled={remove.pending}
+              onPress={() =>
+                Alert.alert(`${takeDown}?`, "Its posts go with it.", [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: takeDown,
+                    style: "destructive",
+                    onPress: () => void remove.run(at).then((done) => done && leave()),
+                  },
+                ])
+              }
+            />
+          ) : null}
+        </View>
+        {failed ? (
+          <Text
+            accessibilityRole="alert"
+            style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, marginBottom: 12 }}
+          >
+            {failed}
+          </Text>
+        ) : null}
         {posts.list}
       </ScrollView>
 

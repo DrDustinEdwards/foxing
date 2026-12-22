@@ -19,6 +19,7 @@ export function Pill({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={onLongPress ? 350 : undefined}
