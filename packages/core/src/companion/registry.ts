@@ -36,6 +36,8 @@ export type CompanionReading = {
   leaderNotes: { chapter: string; text: string }[];
   /** Chapters before the open one that the reader has not finished, so no summary of them is given. */
   unread: number;
+  /** A leader's questions for a meeting that covers several chapters: the first of them, by title. */
+  meetingFrom?: string;
 };
 
 export const NO_READING: CompanionReading = { digests: [], open: null, leaderNotes: [], unread: 0 };
@@ -186,7 +188,13 @@ const PLUS_ACTIONS: CompanionAction[] = [
       `You draft discussion questions for the person leading a group read of ${bookLine(ctx)}. The ` +
       "questions are for the chapter given below as the one being read now, and the group has read " +
       "nothing after it. Open-ended, tied to something specific in the chapter, no yes/no questions. " +
-      `A short numbered list for the leader to edit; they decide what is asked.\n\n${readingBlock(ctx)}`,
+      "A short numbered list for the leader to edit; they decide what is asked." +
+      (ctx.reading.meetingFrom
+        ? ` The questions are for a meeting about the chapters from ${untrusted("chapter-title", ctx.reading.meetingFrom)} ` +
+          "to the one being read now: ask about those chapters only, across all of them, and use the " +
+          "earlier chapters as background."
+        : "") +
+      `\n\n${readingBlock(ctx)}`,
     buildContext: () => ({ userContent: "Draft questions for this chapter." }),
   },
   {

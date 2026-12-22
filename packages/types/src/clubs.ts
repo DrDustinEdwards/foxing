@@ -73,6 +73,9 @@ export interface ClubMeetingItem {
   discusses: {
     readId: string;
     readTitle: string;
+    bookId: string | null;
+    /** The viewer leads that read, so may have AI draft the meeting's questions. */
+    canDraft: boolean;
     fromChapterId: string;
     toChapterId: string;
     from: string;

@@ -429,6 +429,25 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(sent?.system).toContain("ENDING OF Two");
     expect(sent?.system).toContain("SUMMARY OF One");
     expect(sent?.system).not.toContain("Three");
+
+    // A meeting that discusses a run of chapters: each of them whole, named as the meeting's, and still nothing after.
+    const run = (fromChapterId: string, forChapterId: string) =>
+      call(apiWith(stubCaller()), "u_lead", {
+        action: "discussion_starter",
+        bookId,
+        readId: read.id,
+        forChapterId,
+        fromChapterId,
+      });
+    const both = await run(chapters[0], chapters[1]);
+    expect(both.status).toBe(200);
+    await both.text();
+    expect(sent?.system).toContain("ENDING OF One");
+    expect(sent?.system).toContain("ENDING OF Two");
+    expect(sent?.system).not.toContain("SUMMARY OF One");
+    expect(sent?.system).toContain("for a meeting about the chapters from");
+    expect(sent?.system).not.toContain("Three");
+    expect((await run(chapters[1], chapters[0])).status).toBe(422);
   });
 
   it("rejects a free-tier user with 403 plus_required", async () => {

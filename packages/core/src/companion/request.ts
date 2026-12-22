@@ -10,7 +10,7 @@ import type { Db } from "../db";
 import { type Book, getBookById } from "../repositories/catalog/books";
 import type { StructuredCaller } from "./client";
 import { type DigestDeps, digestChapter, digestsFor } from "./digests";
-import { fitReading } from "./reading";
+import { fitReading, OPEN_CAP_CHARS } from "./reading";
 import { type CompanionReading, NO_READING } from "./registry";
 
 /** The actions that need nothing but the selection: a definition and a translation. */
@@ -26,6 +26,8 @@ export type ReadingRequest = {
   readId?: string;
   /** discussion_starter only: the chapter the leader's questions are for. */
   forChapterId?: string;
+  /** discussion_starter only: the first chapter of a run that ends at forChapterId, for a meeting that discusses several. */
+  fromChapterId?: string;
   selection?: { text: string } | null;
 };
 
@@ -64,10 +66,15 @@ export async function readingFor(
     : chapters.find((c) => c.id === place?.chapter.id);
   if (leading && !current)
     throw domainErrors.validation("Choose the chapter the questions are for.");
+  const first = (leading && chapters.find((c) => c.id === req.fromChapterId)) || current;
+  if (current && first && first.position > current.position)
+    throw domainErrors.validation(
+      "Choose the chapters the questions are for, the first one first.",
+    );
 
   // A reader's summaries are the chapters they finished; a leader's are every chapter before the one being prepared.
   const finished = leading ? null : await finishedChapterIds(db, userId, book.id);
-  const before = chapters.filter(
+  let before = chapters.filter(
     (c) =>
       c.id !== current?.id &&
       mayOpen(c.id) &&
@@ -80,6 +87,19 @@ export async function readingFor(
       book.slug,
       chapters.find((x) => x.id === c.id)!,
     );
+  // A run of chapters: as many as fit go whole, the nearest first; the rest of the run stays among the summaries.
+  const whole: { id: string; title: string; text: string }[] = [];
+  if (leading && current && first && first.id !== current.id) {
+    let room = OPEN_CAP_CHARS - (await textOf(current)).length;
+    const run = before.filter((c) => c.position >= first.position).reverse();
+    for (const c of run) {
+      const text = await textOf(c);
+      room -= text.length + c.title.length;
+      if (room < 0) break;
+      whole.unshift({ id: c.id, title: c.title, text });
+    }
+    before = before.filter((c) => !whole.some((w) => w.id === c.id));
+  }
   const { digests, pending } = await digestsFor(db, { ...deps, readText: textOf }, book, before);
   // The rest are being made on the queue; the reader's quota is not touched and nothing half-informed is answered.
   if (pending) {
@@ -103,7 +123,11 @@ export async function readingFor(
     }
   }
 
-  const shown = [...before, ...(current && text !== null ? [current] : [])];
+  if (whole.length && current && text !== null)
+    text = [...whole, { title: current.title, text }]
+      .map((c) => `${c.title}\n\n${c.text}`)
+      .join("\n\n");
+  const shown = [...before, ...whole, ...(current && text !== null ? [current] : [])];
   const titles = new Map(shown.map((c) => [c.id, c.title]));
   const guidance = (gate?.chapters ?? []).filter(
     (c) => titles.has(c.chapterId) && c.intro?.trim() && gate!.answers(c.chapterId).guidance,
@@ -116,6 +140,7 @@ export async function readingFor(
     unread,
     digests,
     open: current && text !== null ? { title: current.title, text } : null,
+    ...(first && current && first.id !== current.id && { meetingFrom: first.title }),
     leaderNotes: guidance.map((g) => ({ chapter: titles.get(g.chapterId) ?? "", text: g.intro! })),
   });
 }

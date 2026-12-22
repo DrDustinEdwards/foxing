@@ -153,7 +153,14 @@ describe("the meeting page", () => {
       fromChapterId: one.id,
       toChapterId: two.id,
     });
-    expect(made.body.meeting.discusses).toMatchObject({ from: one.title, to: two.title });
+    expect(made.body.meeting.discusses).toMatchObject({
+      from: one.title,
+      to: two.title,
+      bookId: "book",
+      // Whoever leads that read may have its questions drafted; a member may not.
+      canDraft: true,
+    });
+    expect((await shown(made.body.meeting.id, "ann")).discusses?.canDraft).toBe(false);
     // Backwards, or a chapter of another book: refused.
     expect(
       (await meet({ discussesReadId: reads[0].id, fromChapterId: two.id, toChapterId: one.id }))
