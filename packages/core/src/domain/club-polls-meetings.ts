@@ -5,6 +5,7 @@ import * as clubsRepo from "../repositories/clubs";
 import type { LiveMessage } from "./clubs";
 import { requireActive, requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import { computePollResult, firstPreferenceTallies } from "./poll-result";
 
 export async function createPoll(
@@ -15,6 +16,7 @@ export async function createPoll(
 ): Promise<clubsRepo.ClubPoll> {
   await requireActive(db, clubId, actor.userId);
   const club = await requireClub(db, clubId);
+  assertAllowed(input.title, input.description, ...input.options.map((o) => o.label));
   const poll = await clubsRepo.createPoll(db, clubId, actor.userId, input);
   const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
   await emit(db, "club.poll.created", actor, {
@@ -112,6 +114,7 @@ export async function createMeeting(
 ): Promise<clubsRepo.ClubMeeting> {
   await requireActive(db, clubId, actor.userId);
   const club = await requireClub(db, clubId);
+  assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
   const meeting = await clubsRepo.createMeeting(db, clubId, actor.userId, input);
   const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
   await emit(db, "club.meeting.created", actor, {
@@ -159,6 +162,7 @@ export async function addSchedule(
   input: { chapterName: string; unlockDate: number },
 ): Promise<clubsRepo.ClubScheduleRow> {
   await requireModerator(db, clubId, actor.userId);
+  assertAllowed(input.chapterName);
   return clubsRepo.createSchedule(db, clubId, input);
 }
 

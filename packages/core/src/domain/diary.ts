@@ -7,6 +7,7 @@ import * as diaryRepo from "../repositories/diary";
 import { books } from "../schema";
 import type { CreateDiaryInput, UpdateDiaryInput } from "../validators/social";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 
 async function bookTitle(db: Db, bookId: string): Promise<string | null> {
   const [row] = await db
@@ -30,6 +31,7 @@ export async function createEntry(
   if (title === null) throw domainErrors.notFound("Book not found.");
 
   const visibility = input.visibility ?? "private";
+  if (visibility !== "private") assertAllowed(input.review);
   const entry = await diaryRepo.createEntry(db, actor.userId, {
     bookId: input.bookId,
     logDate: input.logDate,
@@ -79,6 +81,11 @@ export async function updateEntry(
   patch: UpdateDiaryInput,
 ): Promise<diaryRepo.DiaryEntry> {
   const entry = await requireOwnedEntry(db, actor, entryId);
+  // Text already stored is checked only on its way out of private.
+  const shared = (patch.visibility ?? entry.visibility) !== "private";
+  if (shared && (patch.review !== undefined || entry.visibility === "private")) {
+    assertAllowed(patch.review === undefined ? entry.review : patch.review);
+  }
   const updated = await diaryRepo.updateEntry(db, entryId, patch);
   if (!updated) throw domainErrors.notFound("Diary entry not found.");
   await diaryRepo.recomputeBookRating(db, entry.bookId);

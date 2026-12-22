@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
 import {
+  assertAllowed,
   onboardInput,
   onboardProfile,
   profilesRepo,
@@ -47,6 +48,7 @@ profileRoutes.patch("/me", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.get("profile")) throw errors.notFound("Onboard before editing your profile.");
   const patch = await parseJson(c, updateMeInput);
+  assertAllowed(patch.displayName, patch.bio, patch.customUrl, ...(patch.favoriteGenres ?? []));
   const profile = await profilesRepo.updateProfile(c.get("db"), session.id, patch);
   return c.json({ profile: profile && views.myProfile(profile) });
 });
@@ -65,6 +67,7 @@ profileRoutes.patch("/me/username", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.get("profile")) throw errors.notFound("Onboard before editing your profile.");
   const { username } = await parseJson(c, z.object({ username: usernameSchema }));
+  assertAllowed(username);
   const existing = await profilesRepo.getProfileByUsername(c.get("db"), username);
   if (existing && existing.id !== session.id) throw errors.conflict("That username is taken.");
   const profile = await profilesRepo

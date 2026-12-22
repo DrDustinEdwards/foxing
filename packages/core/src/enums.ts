@@ -116,6 +116,8 @@ export const reportTargetValues = tuple([
   "club_thread",
   "annotation",
   "profile",
+  "book_review",
+  "reader_list",
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 

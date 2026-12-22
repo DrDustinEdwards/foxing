@@ -6,6 +6,7 @@ import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { AddBookToList } from "~/components/social/add-book-to-list";
 import { RemoveBookButton } from "~/components/social/remove-book-button";
+import { SafetyActions } from "~/components/social/safety-actions";
 import { Avatar, Container, EmptyState } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "~/lib/auth.server";
@@ -80,6 +81,7 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
                 error={like.error}
               />
               {isOwner ? <ButtonLink to={`/lists/${list.id}/edit`}>Edit</ButtonLink> : null}
+              <SafetyActions person={owner} targetType="reader_list" targetId={list.id} />
             </div>
           </div>
           {list.description ? <p className="fx-list-detail-text">{list.description}</p> : null}
