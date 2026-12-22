@@ -1,5 +1,7 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
+  changedFields,
+  fieldsProblem,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -8,6 +10,7 @@ import {
   useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
+import type { UpdateReadInput } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
@@ -16,7 +19,7 @@ import { useNavigate } from "react-router";
 import type { LeaderPage } from "~/lib/reads.server";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
-import { changedFields, fieldsProblem, must } from "~/lib/read-form";
+import { formFields, must } from "~/lib/read-form";
 import { AboutField, Field, ReadFields } from "./read-fields";
 
 function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
@@ -30,14 +33,17 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
     e.preventDefault();
     setSaved(false);
     const form = new FormData(e.currentTarget);
-    const about = String(form.get("about") ?? "").trim() || null;
-    const fields = isLeader
-      ? { ...changedFields(form, read), ...(form.get("moveZone") === "on" && { timezone: zone }) }
+    const typed = formFields(form);
+    // A co-leader's form has the About text alone, so only that is checked and sent.
+    const wrong = isLeader ? fieldsProblem(typed) : null;
+    setProblem(wrong);
+    if (wrong) return;
+    const about = typed.about || null;
+    const fields: UpdateReadInput = isLeader
+      ? { ...changedFields(typed, read), ...(form.get("moveZone") === "on" && { timezone: zone }) }
       : about === read.about
         ? {}
         : { about };
-    setProblem(fieldsProblem(fields));
-    if (fieldsProblem(fields)) return;
     // Nothing changed is already saved.
     if (Object.keys(fields).length === 0 || (await update.run({ readId: read.id, ...fields }))) {
       setSaved(true);
