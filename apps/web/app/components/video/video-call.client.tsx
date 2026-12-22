@@ -237,6 +237,5 @@ function Voice({ person }: { person: RTKParticipant }) {
     if (!el) return;
     el.srcObject = audioEnabled && audioTrack ? new MediaStream([audioTrack]) : null;
   }, [audioEnabled, audioTrack]);
-  // oxlint-disable-next-line jsx-a11y/media-has-caption -- a live voice: there is nothing to caption ahead of time
   return <audio ref={ref} autoPlay />;
 }
