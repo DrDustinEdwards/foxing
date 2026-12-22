@@ -1,4 +1,5 @@
 import { readBilling } from "@foxing/api";
+import { useState } from "react";
 import {
   useJoinByCode,
   useJoinRead,
@@ -157,7 +158,9 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
   const { read, seat, chapters } = page;
   const slug = read.slug ?? read.id;
   const leads = page.leading !== null;
-  const canWrite = read.state !== "cancelled" && !seat.mutedUntil; // codespell:ignore
+  // A mute that has run out still comes with its past time.
+  const [now] = useState(() => Date.now());
+  const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
   const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
 
@@ -221,7 +224,10 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
                 type="button"
                 className="cap-btn"
                 disabled={leave.pending}
-                onClick={() => leave.fire({ readId: read.id })}
+                // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
+                onClick={async () => {
+                  if (await leave.run({ readId: read.id })) window.location.reload();
+                }}
               >
                 Leave this read
               </button>
