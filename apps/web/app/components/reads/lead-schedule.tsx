@@ -6,9 +6,11 @@ import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
+
+const LeadQuestions = lazy(() => import("./lead-questions"));
 
 /** A moment as a datetime-local field holds it, on the browser's clock. */
 function toField(at: number | null): string {
@@ -94,6 +96,9 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
   });
   const { book, rows, over, undated, saved, savedIntros, save, change } = draft;
   const busy = draft.busy || !hydrated;
+  const [asking, setAsking] = useState<string | null>(null);
+  // Questions are drafted from the chapter's text, which Foxing holds only for a classic.
+  const canDraft = read.bookKind === "classic";
 
   return (
     <div className="cap-stack" data-gap="5">
@@ -160,6 +165,18 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                   >
                     {savedIntros[id] ? "Edit intro" : "Write intro"}
                   </button>
+                  {canDraft && fact?.isReady !== false ? (
+                    <button
+                      type="button"
+                      className="cap-btn"
+                      data-variant="link"
+                      aria-expanded={asking === id}
+                      aria-label={`Draft questions for ${title}`}
+                      onClick={() => setAsking(asking === id ? null : id)}
+                    >
+                      Draft questions
+                    </button>
+                  ) : null}
                   {fact && !fact.isReady ? (
                     <span className="cap-text" data-size="small" data-tone="crit" data-face="ui">
                       Its text is not ready: it opens when it is.
@@ -180,6 +197,11 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                   saved={savedIntros[id] ?? ""}
                   onSaved={(intro) => draft.introSaved(id, intro)}
                 />
+              ) : null}
+              {asking === id ? (
+                <Suspense fallback={<p className="cap-text">Opening…</p>}>
+                  <LeadQuestions readId={read.id} bookId={bookId} chapterId={id} title={title} />
+                </Suspense>
               ) : null}
             </li>
           );

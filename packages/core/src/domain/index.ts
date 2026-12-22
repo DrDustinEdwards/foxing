@@ -1,3 +1,6 @@
+import * as releaseBooks from "./release-books";
+import * as releaseChapters from "./release-chapters";
+import * as releaseFiles from "./release-files";
 export * from "./account";
 export * from "./onboarding";
 export * from "./text";
@@ -77,6 +80,7 @@ export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
+export { importShelf } from "./shelf-import";
 export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
 export { refreshCatalogContents } from "./stored-contents";
@@ -84,3 +88,9 @@ export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
 export * as readTalk from "./read-talk";
+
+export const releasesDomain = { ...releaseBooks, ...releaseChapters, ...releaseFiles };
+export { isReleaseSlug, RELEASE_IMPORT_MAX_BYTES } from "./release-books";
+export { chapterTitleCss } from "./chapter-title-style";
+export type { PutReleaseChapter } from "./release-chapters";
+export { CHAPTER_MAX_BYTES, DOCX_MAX_BYTES } from "./release-text";
