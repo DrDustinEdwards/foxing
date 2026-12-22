@@ -5,7 +5,7 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
-import { billing } from "@foxing/core";
+import { billing, isUploadSlug } from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
 import { edgeCache } from "../app/lib/cache.server";
@@ -100,6 +100,22 @@ app.get("/reader-assets/*", async (c) => {
     return plainNotFound(); // a malformed escape
   }
   if (!rest || rest.includes("..")) return plainNotFound();
+
+  // An uploaded book's files are its uploader's alone: checked on every request, never stored for anyone else.
+  const upload = isUploadSlug(rest);
+  if (upload) {
+    const user = await sessionUserFromRequest(c.req.raw, c.env);
+    const owner = user
+      ? await c.env.DB.prepare("SELECT 1 FROM books WHERE slug = ? AND added_by = ?")
+          .bind(rest.split("/")[0], user.id)
+          .first()
+      : null;
+    if (!owner) return plainNotFound();
+    return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
+      cacheControl: "private, no-store",
+      noindex: true,
+    });
+  }
 
   const cache = edgeCache();
   // stored=2 abandons copies cached while stored pages lacked the XML declaration's closing "?" (immutable, so they would live a year).

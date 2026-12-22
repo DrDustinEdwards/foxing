@@ -1,22 +1,6 @@
 import JSZip from "jszip";
+import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
 import { describe, expect, it } from "vitest";
-
-// The script runs under node with .ts import paths, which this project's tsconfig refuses, so it is loaded by a
-// variable path (not type-checked here) and given the one shape these tests read.
-type Exploded = {
-  manifest: {
-    metadata: { title: string };
-    readingOrder: { href: string }[];
-    resources: { href: string }[];
-    toc: { title: string }[];
-  };
-};
-const explodeEpub = async (buf: Buffer): Promise<Exploded> => {
-  const path = new URL("../../../scripts/explode-epubs/lib.ts", import.meta.url).pathname;
-  return (
-    (await import(/* @vite-ignore */ path)) as { explodeEpub: (b: Buffer) => Promise<Exploded> }
-  ).explodeEpub(buf);
-};
 
 // A small EPUB 2 in memory: two titles, a part holding a chapter in the NCX, and a spine item that is not linear.
 async function epub(): Promise<Buffer> {

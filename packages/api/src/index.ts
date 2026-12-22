@@ -26,6 +26,7 @@ import { reactionRoutes } from "./routes/reactions";
 import { socialRoutes } from "./routes/social";
 import { stripeWebhookRoutes } from "./routes/webhooks-stripe";
 import { syncRoutes } from "./routes/sync";
+import { uploadRoutes } from "./routes/uploads";
 import type { ApiDeps, Env } from "./types";
 
 /** What an API answer gets when its route names no Cache-Control: the reader's own, never stored. */
@@ -66,6 +67,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", catalogRoutes);
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
+  app.route("/", uploadRoutes);
   app.route("/", annotationRoutes);
   app.route("/", accountRoutes);
   app.route("/", companionRoutes);
