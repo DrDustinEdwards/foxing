@@ -13,7 +13,11 @@ export function ageSignal(os: string, osVersion: number, bounds: Bounds): AgeSig
   // Before iOS 26 there is no store answer and the library fills in "18 or over" by itself; that is not the store speaking.
   if (os === "ios" ? osVersion < 26 : os !== "android") return null;
   if (bounds.lowerBound === null && bounds.upperBound === null) return null;
-  return { source: os === "ios" ? "apple" : "google", ...bounds };
+  if (os !== "ios") return { source: "google", ...bounds };
+  // Apple's upper bound is the gate the reader is under, where Google's is the oldest they can be. One gate of 18 is asked, so an
+  // upper bound from Apple always means under 18.
+  const upperBound = bounds.upperBound === null ? null : Math.min(bounds.upperBound, 17);
+  return { source: "apple", lowerBound: bounds.lowerBound, upperBound };
 }
 
 /** Asks the store. Null when it will not say: the reader declined, the app did not come from the store, or the store is not there. */
@@ -36,15 +40,15 @@ export function useConfirmAdultHere() {
   const [asking, setAsking] = useState(false);
   return {
     pending: asking || confirm.pending || send.pending,
-    error: confirm.error,
+    error: confirm.error ?? send.error,
     async fire() {
       setAsking(true);
       const bounds = await askStore();
       setAsking(false);
       const signal =
         bounds && ageSignal(Platform.OS, Number.parseInt(String(Platform.Version), 10), bounds);
-      // A signal that could not be sent does not block the reader: the server still has what the store said before, if anything.
-      if (signal) await send.run(signal);
+      // An under-18 answer that did not reach the server stops here; any other answer changes nothing the confirm needs.
+      if (signal && !(await send.run(signal)) && signal.upperBound !== null) return;
       confirm.fire();
     },
   };

@@ -27,3 +27,11 @@ test("sends nothing from an iPhone before iOS 26 or from the web, where the 18 i
   expect(ageSignal("ios", 18, { lowerBound: 18, upperBound: null })).toBeNull();
   expect(ageSignal("web", 0, { lowerBound: 18, upperBound: null })).toBeNull();
 });
+
+test("reads Apple's upper bound as the gate the reader is under, so under the 18 gate is sent as under 18", () => {
+  expect(ageSignal("ios", 26, { lowerBound: null, upperBound: 18 })).toEqual({
+    source: "apple",
+    lowerBound: null,
+    upperBound: 17,
+  });
+});
