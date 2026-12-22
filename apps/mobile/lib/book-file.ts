@@ -22,8 +22,14 @@ export function bookFileKey(userId: string, bookId: string): string {
   return `${userId}/${bookId}`;
 }
 
+// Downloads still running after their open stopped waiting, by side file; and how many times the phone was cleared,
+// so one that ends after a sign-out keeps nothing.
+const running = new Set<string>();
+let cleared = 0;
+
 /** Deletes every book file on this phone, at sign-out. */
 export async function clearBookFiles(): Promise<void> {
+  cleared++;
   await FileSystem.deleteAsync(ROOT, { idempotent: true });
   await FileSystem.deleteAsync(OLD_ROOT, { idempotent: true });
 }
@@ -65,10 +71,12 @@ async function fetchBookFile(key: string): Promise<string> {
     await remove(OLD_ROOT).catch(() => {});
   }
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-  // Side files an earlier open left unfinished.
-  for (const name of await FileSystem.readDirectoryAsync(dir))
-    if (name.endsWith(".part") && `${dir}${name}`.startsWith(`${file}.`))
-      await remove(`${dir}${name}`);
+  // Side files an earlier run of the app left unfinished; one still being written is left alone.
+  for (const name of await FileSystem.readDirectoryAsync(dir)) {
+    const path = `${dir}${name}`;
+    if (name.endsWith(".part") && path.startsWith(`${file}.`) && !running.has(path))
+      await remove(path);
+  }
   // A download that finished after an earlier open stopped waiting for it. It was not swapped in then, under an open book.
   if ((await FileSystem.getInfoAsync(next)).exists)
     await install(
@@ -106,12 +114,15 @@ async function fetchBookFile(key: string): Promise<string> {
   }
   if (!result) {
     // Still running: if it ends well, keep it for the next open.
+    running.add(part);
+    const at = cleared;
     void answer
       .then(async (late) => {
-        if (late.status !== 200) return remove(part);
+        if (late.status !== 200 || at !== cleared) return remove(part);
         await install(part, next, etagOf(late));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => running.delete(part));
     if (have) return file;
     throw new Error("The book took too long to download.");
   }

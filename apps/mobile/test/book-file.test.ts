@@ -102,6 +102,30 @@ test("a download that hangs opens the copy, and a late finish waits for the next
   expect(Array.from(files.keys()).toSorted()).toEqual([file, `${file}.etag`]);
 });
 
+test("a late download outlives a second open, and keeps nothing after sign-out", async () => {
+  vi.useFakeTimers();
+  files.set(file, "old book");
+  answer = "hang";
+  const first = ensureBookFile(key);
+  await vi.advanceTimersByTimeAsync(8000);
+  await first;
+  const finishFirst = finish;
+  answer = { status: 304, headers: {} };
+  await ensureBookFile(key);
+  finishFirst({ status: 200, headers: {} });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(files.get(`${file}.next`)).toBe("new book");
+
+  answer = "hang";
+  const again = ensureBookFile(key);
+  await vi.advanceTimersByTimeAsync(8000);
+  await again;
+  await clearBookFiles();
+  finish({ status: 200, headers: {} });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(files.size).toBe(0);
+});
+
 test("a first download that hangs fails instead of waiting for ever", async () => {
   vi.useFakeTimers();
   answer = "hang";
