@@ -140,8 +140,7 @@ readTalkRoutes.post("/posts/photos", rateLimit("write"), async (c) => {
   if (!c.env.MEDIA) throw errors.serviceUnavailable("Pictures are not set up.");
   if (Number(c.req.header("Content-Length")) > postPhotos.PHOTO_MAX_BYTES)
     throw errors.tooLarge("That picture is over 5 MB.");
-  const body = await c.req.raw.arrayBuffer();
-  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, body), 201);
+  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, c.req.raw.body), 201);
 });
 
 readTalkRoutes.get("/posts/:id/photo", async (c) => {

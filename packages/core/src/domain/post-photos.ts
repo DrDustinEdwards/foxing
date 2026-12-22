@@ -19,19 +19,25 @@ const starts = (b: Uint8Array, at: number, ...bytes: number[]) =>
 export function photoKind(b: Uint8Array): string | null {
   if (starts(b, 0, 0xff, 0xd8, 0xff)) return "image/jpeg";
   if (starts(b, 0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
-  if (starts(b, 0, 0x47, 0x49, 0x46, 0x38)) return "image/gif";
   if (starts(b, 0, 0x52, 0x49, 0x46, 0x46) && starts(b, 8, 0x57, 0x45, 0x42, 0x50))
     return "image/webp";
   return null;
 }
 
-/**
- * A JPEG without the parts a camera adds about where and with what it was taken (APP1 Exif and XMP, APP13). The apps redraw a
- * picture before sending it, which drops them already; this is for a client that did not.
- */
-export function withoutCameraData(b: Uint8Array): Uint8Array {
-  if (photoKind(b) !== "image/jpeg") return b;
-  const keep: Uint8Array[] = [b.subarray(0, 2)];
+const joined = (parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let to = 0;
+  for (const part of parts) {
+    out.set(part, to);
+    to += part.length;
+  }
+  return out;
+};
+const word = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at, at + 4));
+
+/** JPEG: drop APP1 (Exif, XMP) and APP13. */
+function jpegWithout(b: Uint8Array) {
+  const keep = [b.subarray(0, 2)];
   let at = 2;
   while (at + 4 <= b.length && b[at] === 0xff) {
     const marker = b[at + 1];
@@ -41,26 +47,66 @@ export function withoutCameraData(b: Uint8Array): Uint8Array {
     if (marker !== 0xe1 && marker !== 0xed) keep.push(b.subarray(at, at + size));
     at += size;
   }
-  keep.push(b.subarray(at));
-  const out = new Uint8Array(keep.reduce((n, part) => n + part.length, 0));
-  let to = 0;
-  for (const part of keep) {
-    out.set(part, to);
-    to += part.length;
+  return joined([...keep, b.subarray(at)]);
+}
+
+const PNG_DROPPED = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+/** PNG: drop the Exif, text and time chunks. Each chunk is length, name, data, check. */
+function pngWithout(b: Uint8Array) {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const keep = [b.subarray(0, 8)];
+  let at = 8;
+  while (at + 12 <= b.length) {
+    const size = 12 + view.getUint32(at);
+    if (!PNG_DROPPED.has(word(b, at + 4))) keep.push(b.subarray(at, at + size));
+    at += size;
   }
+  return joined(keep);
+}
+
+/** WebP: drop the EXIF and XMP chunks, clear their two flags in the header chunk, and write the new length. */
+function webpWithout(b: Uint8Array) {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const keep = [b.subarray(0, 12)];
+  let at = 12;
+  while (at + 8 <= b.length) {
+    const size = 8 + view.getUint32(at + 4, true);
+    const name = word(b, at);
+    if (name !== "EXIF" && name !== "XMP ") keep.push(b.subarray(at, at + size + (size & 1)));
+    at += size + (size & 1);
+  }
+  const out = joined(keep);
+  new DataView(out.buffer).setUint32(4, out.length - 8, true);
+  if (word(out, 12) === "VP8X") out[20] &= ~0x0c;
   return out;
+}
+
+/**
+ * A picture without what a camera or an editor adds about where, when and with what it was taken. The apps redraw a picture before
+ * sending it, which drops all of it already; this is for a client that did not.
+ */
+export function withoutCameraData(b: Uint8Array): Uint8Array {
+  const kind = photoKind(b);
+  if (kind === "image/jpeg") return jpegWithout(b);
+  if (kind === "image/png") return pngWithout(b);
+  if (kind === "image/webp") return webpWithout(b);
+  return b;
 }
 
 export async function addPostPhoto(
   bucket: R2Bucket,
   userId: string,
-  body: ArrayBuffer,
+  body: ReadableStream<Uint8Array> | null,
 ): Promise<{ imageKey: string }> {
-  if (body.byteLength > PHOTO_MAX_BYTES)
-    throw domainErrors.validation("That picture is over 5 MB.");
-  const bytes = withoutCameraData(new Uint8Array(body));
+  // Read no further than the limit, whatever length the sender claimed.
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of body ?? [])
+    if ((size += parts[parts.push(part) - 1].length) > PHOTO_MAX_BYTES)
+      throw domainErrors.validation("That picture is over 5 MB.");
+  const bytes = withoutCameraData(joined(parts));
   const contentType = photoKind(bytes);
-  if (!contentType) throw domainErrors.validation("Send a JPEG, PNG, WebP or GIF picture.");
+  if (!contentType) throw domainErrors.validation("Send a JPEG, PNG or WebP picture.");
   const imageKey = `${PREFIX}${userId}/${nanoid()}`;
   await bucket.put(imageKey, bytes, { httpMetadata: { contentType } });
   return { imageKey };

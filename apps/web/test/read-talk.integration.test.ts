@@ -371,16 +371,69 @@ describe("a post", () => {
       0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xdb, 0x00,
       0x03, 0x01, 0xff, 0xda, 0x00, 0x02, 0x11, 0xff, 0xd9,
     ]);
-    const send = (user: string, body: Uint8Array) =>
+    const ascii = (text: string) => [...text].map((ch) => ch.charCodeAt(0));
+    const send = (user: string, body: Uint8Array, length = String(body.length)) =>
       api.fetch(
         new Request("https://test.local/posts/photos", {
           method: "POST",
-          headers: { "x-test-user": user, "content-length": String(body.length) },
+          headers: { "x-test-user": user, "content-length": length },
           body: new Blob([body as BlobPart]),
         }),
         { ...env, RATE_LIMITER: undefined } as never,
       );
     expect((await send("reader", new TextEncoder().encode("<html>"))).status).toBe(422);
+    // Over the limit is refused however the length was claimed.
+    const big = new Uint8Array(postPhotos.PHOTO_MAX_BYTES + 1);
+    big.set(jpeg);
+    expect((await send("reader", big, "10")).status).toBe(422);
+    // A PNG loses its Exif and text chunks; a WebP its EXIF chunk, its flag and the old length.
+    const chunk = (name: string, data: number[]) => [
+      0,
+      0,
+      0,
+      data.length,
+      ...ascii(name),
+      ...data,
+      0,
+      0,
+      0,
+      0,
+    ];
+    const png = new Uint8Array([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      ...chunk("IHDR", [1]),
+      ...chunk("eXIf", [7, 7]),
+      ...chunk("tEXt", [7]),
+      ...chunk("IEND", []),
+    ]);
+    expect(String.fromCharCode(...postPhotos.withoutCameraData(png))).not.toMatch(/eXIf|tEXt/);
+    expect(postPhotos.withoutCameraData(png)).toHaveLength(8 + 13 + 12);
+    const riff = (name: string, data: number[]) => [...ascii(name), data.length, 0, 0, 0, ...data];
+    const parts = [
+      ...riff("VP8X", [0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ...riff("VP8 ", [1, 2]),
+      ...riff("EXIF", [7, 7, 7, 0]),
+    ];
+    const webp = new Uint8Array([
+      ...ascii("RIFF"),
+      parts.length + 4,
+      0,
+      0,
+      0,
+      ...ascii("WEBP"),
+      ...parts,
+    ]);
+    const clean = postPhotos.withoutCameraData(webp);
+    expect(clean).toHaveLength(webp.length - 12);
+    expect([clean[4], clean[20]]).toEqual([clean.length - 8, 0]);
+    expect(postPhotos.photoKind(clean)).toBe("image/webp");
     const sent = await send("reader", jpeg);
     expect(sent.status).toBe(201);
     const { imageKey } = await json<{ imageKey: string }>(sent);
