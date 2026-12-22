@@ -18,10 +18,14 @@ vi.mock("react", () => ({
 }));
 
 let agreed = false;
+let posts = 0;
 let agree: () => void = () => {};
 const streams: unknown[] = [];
 const api = {
-  post: () => new Promise<void>((resolve) => (agree = resolve)).then(() => void (agreed = true)),
+  post: () => {
+    posts++;
+    return new Promise<void>((resolve) => (agree = resolve)).then(() => void (agreed = true));
+  },
   stream: async (_path: string, req: unknown, on: (event: string, data: string) => void) => {
     if (!agreed) throw new ApiError(403, "ai_consent", "Agree first.");
     streams.push(req);
@@ -43,6 +47,7 @@ beforeEach(() => {
   state.clear();
   streams.length = 0;
   agreed = false;
+  posts = 0;
 });
 
 test("agreeing runs the request it interrupted and hands back its answer", async () => {
@@ -64,4 +69,14 @@ test("a sheet closed while agreeing asks nothing", async () => {
   expect(await answer).toBeNull();
   expect(streams).toEqual([]);
   expect(render().pending).toBe(false);
+});
+
+test("a second tap on agree asks nothing more", async () => {
+  await render().run(ask);
+  const first = render().consent();
+  expect(await render().consent()).toBeNull();
+  agree();
+  expect(await first).toBe("An answer.");
+  expect(posts).toBe(1);
+  expect(streams).toEqual([ask]);
 });

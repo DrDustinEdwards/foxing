@@ -19,6 +19,7 @@ export function useCompanion() {
   const [done, setDone] = useState<Partial<CompanionDone>>({});
   const last = useRef<CompanionRequest | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const agreeing = useRef(false);
 
   const run = useCallback(
     async (req: CompanionRequest): Promise<string | null> => {
@@ -65,7 +66,9 @@ export function useCompanion() {
 
   /** The reader's one-time yes to sending their text to Anthropic; the request it interrupted then runs, and its answer comes back as `run`'s does. */
   const consent = useCallback(async (): Promise<string | null> => {
-    // Pending from the first tap, so a second tap cannot start a second run.
+    // A second tap before the first is answered asks nothing.
+    if (agreeing.current) return null;
+    agreeing.current = true;
     setPending(true);
     try {
       await api.post("/companion/consent");
@@ -73,6 +76,8 @@ export function useCompanion() {
       setError(err);
       setPending(false);
       return null;
+    } finally {
+      agreeing.current = false;
     }
     // A sheet closed meanwhile (reset) has nothing left to ask.
     if (last.current) return run(last.current);
