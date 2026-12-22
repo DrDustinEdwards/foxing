@@ -253,16 +253,15 @@ function Reopen({ readId }: { readId: string }) {
 }
 
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
-  const { pauses, ends, continues } = leadFacts(page);
+  const { pauses, ends, continues, joinCode } = leadFacts(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
-      {/* A draft's link opens nothing yet, and an ended read takes nobody. */}
-      {page.leading.joinCode && page.read.publishedAt && !leadFacts(page).over ? (
+      {joinCode ? (
         <JoinLink
           readId={page.read.id}
           name={page.read.title}
-          code={page.leading.joinCode}
+          code={joinCode}
           isLeader={isLeader}
         />
       ) : null}

@@ -1,0 +1,93 @@
+import { expect, test, vi } from "vitest";
+
+const store = vi.hoisted(() => ({
+  status: "SHARED" as string | null,
+  range: { lowerBound: 13 as number | null, upperBound: 15 as number | null },
+  sent: true,
+  run: vi.fn(),
+  fire: vi.fn(),
+}));
+vi.mock("@foxing/client", () => ({
+  useConfirmAdult: () => ({ fire: store.fire, pending: false, error: null }),
+  useSendAgeSignal: () => ({ run: store.run, pending: false, error: null }),
+}));
+vi.mock("expo-age-range", () => ({
+  requestAgeSignalsAccessAsync: async () => store.status,
+  requestAgeRangeAsync: async () => store.range,
+}));
+vi.mock("react", () => ({ useState: (v: unknown) => [v, () => {}] }));
+vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
+
+const {
+  ageSignal,
+  stopsConfirm,
+  useConfirmAdultHere: confirmHere,
+} = await import("../lib/store-age");
+
+async function tap(over: Partial<typeof store>) {
+  Object.assign(
+    store,
+    { status: "SHARED", range: { lowerBound: 13, upperBound: 15 }, sent: true },
+    over,
+  );
+  store.run.mockReset().mockImplementation(async () => (store.sent ? { ok: true } : undefined));
+  store.fire.mockReset();
+  await confirmHere().fire();
+}
+
+test("the tap sends the store's answer, then confirms", async () => {
+  await tap({});
+  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 13, upperBound: 15 });
+  expect(store.fire).toHaveBeenCalledTimes(1);
+});
+
+test("the tap does not confirm when an under-18 answer could not be sent", async () => {
+  await tap({ sent: false });
+  expect(store.fire).not.toHaveBeenCalled();
+});
+
+test("the tap confirms on the reader's word when the store will not say", async () => {
+  await tap({ status: "NOT_SHARED" });
+  expect(store.run).not.toHaveBeenCalled();
+  expect(store.fire).toHaveBeenCalledTimes(1);
+});
+
+test("sends what Google Play or the App Store said, named by store", () => {
+  expect(ageSignal("android", 36, { lowerBound: 13, upperBound: 15 })).toEqual({
+    source: "google",
+    lowerBound: 13,
+    upperBound: 15,
+  });
+  expect(ageSignal("ios", 26, { lowerBound: 18, upperBound: null })).toEqual({
+    source: "apple",
+    lowerBound: 18,
+    upperBound: null,
+  });
+});
+
+test("sends nothing when the store gave no age", () => {
+  expect(ageSignal("android", 36, { lowerBound: null, upperBound: null })).toBeNull();
+});
+
+test("sends nothing from an iPhone before iOS 26 or from the web, where the 18 is the library's own filler", () => {
+  expect(ageSignal("ios", 18, { lowerBound: 18, upperBound: null })).toBeNull();
+  expect(ageSignal("web", 0, { lowerBound: 18, upperBound: null })).toBeNull();
+});
+
+test("reads Apple's upper bound as the gate the reader is under, so under the 18 gate is sent as under 18", () => {
+  expect(ageSignal("ios", 26, { lowerBound: null, upperBound: 18 })).toEqual({
+    source: "apple",
+    lowerBound: null,
+    upperBound: 17,
+  });
+});
+
+test("an under-18 answer that was not sent stops the confirm; a sent one, or an adult's, does not", () => {
+  const under = { source: "google" as const, lowerBound: 13, upperBound: 15 };
+  const adult = { source: "google" as const, lowerBound: 18, upperBound: null };
+  expect(stopsConfirm(under, false)).toBe(true);
+  expect(stopsConfirm(under, true)).toBe(false);
+  expect(stopsConfirm(adult, false)).toBe(false);
+  // Google's upper bound is the oldest age in the range, so an adult's range can carry one.
+  expect(stopsConfirm({ ...adult, upperBound: 24 }, false)).toBe(false);
+});

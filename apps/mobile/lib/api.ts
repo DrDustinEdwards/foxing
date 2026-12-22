@@ -80,6 +80,8 @@ export async function syncNow(): Promise<void> {
     keys.streak,
     keys.vocabulary,
     keys.diary,
+    // A book marked finished opens its forum's chapters.
+    keys.readPages,
     ["annotations"],
   ]) {
     void queryClient.invalidateQueries({ queryKey: key });
