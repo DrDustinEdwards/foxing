@@ -123,7 +123,7 @@ describe("a release's files", () => {
 describe("a read's state, worked out from its dates", () => {
   const day = 86_400_000;
   const base = { publishedAt: new Date(0), finishedAt: null, cancelledAt: null, selfPaced: false };
-  const span = { first: new Date(10 * day), last: new Date(20 * day), count: 3 };
+  const span = { first: new Date(10 * day), last: new Date(20 * day), count: 3, dated: 3 };
 
   it("draft, open, running, finished, canceled", () => {
     expect(readState({ ...base, publishedAt: null }, span, 0)).toBe("draft");
@@ -137,6 +137,10 @@ describe("a read's state, worked out from its dates", () => {
     expect(readState(base, span, 34 * day - 1)).toBe("running");
     expect(readState(base, span, 34 * day)).toBe("finished");
     expect(readState({ ...base, selfPaced: true }, undefined, 99 * day)).toBe("running");
+  });
+
+  it("a read with a chapter that has no date never finishes by itself", () => {
+    expect(readState(base, { ...span, count: 4 }, 99 * day)).toBe("running");
   });
 });
 

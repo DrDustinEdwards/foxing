@@ -84,7 +84,8 @@ readRoutes.post("/reads", rateLimit("write"), async (c) => {
 readRoutes.patch("/reads/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, updateReadInput);
-  const read = await readsDomain.updateRead(c.get("db"), actor, c.req.param("id"), input);
+  const id = c.req.param("id");
+  const read = await readsDomain.updateRead(c.get("db"), actor, id, input, readBilling);
   return c.json(await readOf(c, read));
 });
 
@@ -108,12 +109,14 @@ readRoutes.post("/reads/:id/finish", rateLimit("write"), async (c) => {
 
 readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { read, refunds } = await readsDomain.cancelRead(
+  const id = c.req.param("id");
+  const { read, refunds, ended } = await readsDomain.cancelRead(
     c.get("db"),
     actor,
-    c.req.param("id"),
+    id,
     readBilling,
   );
+  await Promise.all(ended.map((userId) => c.get("hub").disconnect(id, userId)));
   return c.json({ ...(await readOf(c, read)), refunds });
 });
 

@@ -11,6 +11,7 @@ import {
   isNotNull,
   max,
   min,
+  ne,
   notInArray,
   sql,
 } from "drizzle-orm";
@@ -46,9 +47,9 @@ export function listReadChapters(db: Db, readId: string) {
     .orderBy(asc(readChapters.position));
 }
 
-export type ChapterSpan = { first: Date | null; last: Date | null; count: number };
+export type ChapterSpan = { first: Date | null; last: Date | null; count: number; dated: number };
 
-/** Per read: how many chapters it has, and when its first and last dated ones open. */
+/** Per read: how many chapters it has, how many have a date, and when its first and last dated ones open. */
 export async function chapterSpans(db: Db, readIds: string[]): Promise<Map<string, ChapterSpan>> {
   const spans = new Map<string, ChapterSpan>();
   for (const chunk of chunked([...new Set(readIds)])) {
@@ -58,6 +59,7 @@ export async function chapterSpans(db: Db, readIds: string[]): Promise<Map<strin
         first: min(readChapters.opensAt),
         last: max(readChapters.opensAt),
         count: count(),
+        dated: count(readChapters.opensAt),
       })
       .from(readChapters)
       .where(inArray(readChapters.clubId, chunk))
@@ -116,6 +118,27 @@ export async function moveUnopened(db: Db, readId: string, now: Date, days: numb
       updatedAt: now,
     })
     .where(and(eq(readChapters.clubId, readId), gt(readChapters.opensAt, now)));
+}
+
+/** Ends every seat in one of `statuses`, the leader's apart, and says whose they were. */
+export async function endSeats(
+  db: Db,
+  readId: string,
+  statuses: readonly string[],
+  leaderId: string,
+): Promise<string[]> {
+  const rows = await db
+    .update(clubMembers)
+    .set({ status: "ended", role: "member", payBy: null, shareEmail: false, shareEmailAt: null })
+    .where(
+      and(
+        eq(clubMembers.clubId, readId),
+        inArray(clubMembers.status, [...statuses]),
+        ne(clubMembers.userId, leaderId),
+      ),
+    )
+    .returning({ userId: clubMembers.userId });
+  return rows.map((r) => r.userId);
 }
 
 /** A person's seats that are not over, newest first, each with its read. */

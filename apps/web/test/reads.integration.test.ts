@@ -1,6 +1,6 @@
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   api,
@@ -24,6 +24,19 @@ const patch = (path: string, user: string, body: unknown) =>
   api<Read>(path, { method: "PATCH", user, body });
 const leave = (readId: string, user: string) =>
   api(`/reads/${readId}/seats/me`, { method: "DELETE", user });
+
+const notes = (userId: string) =>
+  db()
+    .select()
+    .from(schema.notifications)
+    .where(eq(schema.notifications.userId, userId))
+    .orderBy(desc(schema.notifications.createdAt), desc(schema.notifications.id));
+
+const confirmAdult = (userId: string) =>
+  db()
+    .update(schema.profiles)
+    .set({ adultConfirmedAt: new Date() })
+    .where(eq(schema.profiles.id, userId));
 
 beforeEach(async () => {
   await wipe();
@@ -75,10 +88,7 @@ describe("a read's life", () => {
     const leading = (await page(id, "lead")).body as W.ReadSeatPage;
     expect(leading.leading?.publishNeeds).toEqual(["payouts", "adult"]);
     expect((await post(`/reads/${id}/publish`, "lead")).body.code).toBe("adult_required");
-    await db()
-      .update(schema.profiles)
-      .set({ adultConfirmedAt: new Date() })
-      .where(eq(schema.profiles.id, "lead"));
+    await confirmAdult("lead");
     expect((await post(`/reads/${id}/publish`, "lead")).body.code).toBe("payouts_required");
   });
 
@@ -93,7 +103,9 @@ describe("a read's life", () => {
     const before = (await put({ chapterIds: ["book-1", "book-2", "book-3"] })).body.chapters;
     expect(before[0].isOpen).toBe(true);
     expect(before[0].opensAt).toBeLessThan(Date.now()); // the open chapter kept its own date
-    expect(new Date(before[1].opensAt ?? 0).toISOString()).toBe("2030-01-08T06:00:00.000Z");
+    // The unopened chapters are spaced from the start date: the open one took none of its days.
+    expect(new Date(before[1].opensAt ?? 0).toISOString()).toBe("2030-01-07T06:00:00.000Z");
+    expect(new Date(before[2].opensAt ?? 0).toISOString()).toBe("2030-01-08T06:00:00.000Z");
 
     expect((await put({ chapterIds: ["book-2", "book-3"] })).status).toBe(409); // the open one stays
     expect((await put({ chapterIds: ["book-1", "book-3", "book-2"] })).status).toBe(422);
@@ -133,6 +145,77 @@ describe("a read's life", () => {
     expect(after[2].opensAt).toBeNull();
   });
 
+  it("by pace, a read that has started is spaced on from now, so nothing opens at once", async () => {
+    const id = await seedRead("lead", "book", [-1, 30, 31], { startsOn: "2020-01-06" });
+    const put = await api<{ chapters: W.ReadChapterItem[] }>(`/reads/${id}/schedule`, {
+      method: "PUT",
+      user: "lead",
+      body: { chapterIds: ["book-1", "book-2", "book-3"] },
+    });
+    const [first, second, third] = put.body.chapters;
+    expect(first.isOpen).toBe(true);
+    expect(second.isOpen).toBe(false);
+    expect(second.opensAt).toBeGreaterThan(Date.now());
+    expect(second.opensAt).toBeLessThanOrEqual(Date.now() + DAY);
+    expect(third.opensAt).toBe((second.opensAt ?? 0) + DAY);
+  });
+
+  it("a new start day, time, pace or zone moves the unopened chapters and no open one", async () => {
+    const id = await seedRead("lead", "book", [-1, 1, 2], { startsOn: "2030-01-07" });
+    const dates = async () =>
+      ((await page(id, "lead")).body as W.ReadSeatPage).chapters.map((c) =>
+        new Date(c.opensAt ?? 0).toISOString(),
+      );
+    const [opened] = await dates();
+    await patch(`/reads/${id}`, "lead", { openTime: "09:30" });
+    expect(await dates()).toEqual([opened, "2030-01-07T09:30:00.000Z", "2030-01-08T09:30:00.000Z"]);
+    await patch(`/reads/${id}`, "lead", { startsOn: "2030-02-01" });
+    expect(await dates()).toEqual([opened, "2030-02-01T09:30:00.000Z", "2030-02-02T09:30:00.000Z"]);
+    await patch(`/reads/${id}`, "lead", { pace: { chaptersPerOpening: 2, weekdays: [1] } });
+    expect(await dates()).toEqual([opened, "2030-02-04T09:30:00.000Z", "2030-02-04T09:30:00.000Z"]);
+    await patch(`/reads/${id}`, "lead", { timezone: "America/Chicago" });
+    expect(await dates()).toEqual([opened, "2030-02-04T15:30:00.000Z", "2030-02-04T15:30:00.000Z"]);
+    await patch(`/reads/${id}`, "lead", { title: "Renamed" }); // nothing the dates come from
+    expect((await notes("lead")).length).toBe(0);
+  });
+
+  it("a pause, a new schedule, a new date and a moved start each tell every seat but the one who did it", async () => {
+    const id = await seedRead("lead", "book", [-1, 1, 3], { startsOn: "2030-01-07" });
+    await post(`/reads/${id}/join`, "ann");
+    await setSeat(id, "bob", { status: "requested" });
+    const changed = async (user: string) =>
+      (await notes(user)).filter((n) => n.type === "read_changed").length;
+    await post(`/reads/${id}/pause`, "lead", { days: 2 });
+    expect(await changed("ann")).toBe(1);
+    const body = { chapterIds: ["book-1", "book-2", "book-3"] };
+    await api(`/reads/${id}/schedule`, { method: "PUT", user: "lead", body });
+    expect(await changed("ann")).toBe(2);
+    const chapter = `/reads/${id}/chapters/book-3`;
+    await api(chapter, { method: "PATCH", user: "lead", body: { intro: "No date here." } });
+    expect(await changed("ann")).toBe(2);
+    const opensAt = Date.parse("2030-03-01T06:00:00Z");
+    await api(chapter, { method: "PATCH", user: "lead", body: { opensAt } });
+    expect(await changed("ann")).toBe(3);
+    await patch(`/reads/${id}`, "lead", { startsOn: "2030-01-14" });
+    expect(await changed("ann")).toBe(4);
+    expect((await notes("ann"))[0]).toMatchObject({ data: { readId: id } });
+    expect(await changed("lead")).toBe(0);
+    expect(await changed("bob")).toBe(0); // no seat yet
+  });
+
+  it("a published free read takes a price only from a leader who could publish one", async () => {
+    const price = { cents: 650, currency: "usd", kind: "once" };
+    const id = await seedRead("lead", "book", [1]);
+    expect((await patch(`/reads/${id}`, "lead", { price })).body.code).toBe("adult_required");
+    await confirmAdult("lead");
+    const refused = await patch(`/reads/${id}`, "lead", { price, title: "Now paid" });
+    expect(refused.body.code).toBe("payouts_required");
+    const { read } = (await page(id, "lead")).body as W.ReadSeatPage;
+    expect(read).toMatchObject({ price: null, title: "Read of book" }); // nothing of the change was kept
+    const draft = await seedRead("lead", "book", [1], {}, false);
+    expect((await patch(`/reads/${draft}`, "lead", { price })).status).toBe(200); // publishing checks a draft
+  });
+
   it("finishing closes the door unless the read is self-paced; its seats stay", async () => {
     const id = await seedRead("lead", "book", [-1]);
     await post(`/reads/${id}/join`, "ann");
@@ -158,6 +241,44 @@ describe("a read's life", () => {
     expect((await post(`/reads/${id}/join`, "bob")).status).toBe(409);
     expect((await api<W.ReadsPage>("/reads")).body.reads).toHaveLength(0);
     expect((await post(`/reads/${id}/cancel`, "lead")).status).toBe(409);
+  });
+
+  it("canceling tells every seat once, and ends at once everyone still waiting for one", async () => {
+    const id = await seedRead("lead", "book", [-1, 1]);
+    await post(`/reads/${id}/join`, "ann");
+    await setSeat(id, "bob", { status: "requested" });
+    await setSeat(id, "cy", { status: "invited" });
+    await post(`/reads/${id}/cancel`, "lead");
+    expect(await status(id, "ann")).toBe("active"); // free: keeps what had opened
+    expect(await status(id, "bob")).toBe("ended");
+    expect(await status(id, "cy")).toBe("ended");
+    expect(await status(id, "lead")).toBe("active");
+    const told = (await notes("ann")).filter((n) => n.type === "read_cancelled"); // codespell:ignore
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ title: "Read of book was canceled", body: null });
+    expect(await notes("lead")).toHaveLength(0);
+    expect(await notes("bob")).toHaveLength(0);
+  });
+
+  it("canceling a read with a price ends every seat but the leader's at once", async () => {
+    const id = await seedRead("lead", "book", [-1, 1]);
+    await setRead(id, { priceCents: 650, currency: "usd", priceKind: "once" });
+    await setSeat(id, "ann", { status: "active", role: "moderator", shareEmail: true });
+    await setSeat(id, "bob", { status: "past_due" });
+    await setSeat(id, "cy", { status: "pending_payment", payBy: new Date(Date.now() + DAY) });
+    await setSeat(id, "co", { status: "banned" });
+    await post(`/reads/${id}/cancel`, "lead");
+    expect(await seatOf(id, "ann")).toMatchObject({
+      status: "ended",
+      role: "member",
+      shareEmail: false,
+    });
+    expect(await status(id, "bob")).toBe("ended");
+    expect(await seatOf(id, "cy")).toMatchObject({ status: "ended", payBy: null });
+    expect(await status(id, "co")).toBe("banned"); // a removed reader is not let back in by "ended"
+    expect(await status(id, "lead")).toBe("active");
+    expect((await page(id, "ann")).body.view).toBe("public");
+    expect((await notes("ann")).map((n) => n.type)).toEqual(["read_cancelled"]); // codespell:ignore
   });
 
   it("lists reads by search, book and price, a page at a time", async () => {
@@ -451,10 +572,7 @@ describe("seat moves", () => {
       "adult_required",
     );
     expect(await seatOf(id, "ann")).toBeNull();
-    await db()
-      .update(schema.profiles)
-      .set({ adultConfirmedAt: new Date() })
-      .where(eq(schema.profiles.id, "ann"));
+    await confirmAdult("ann");
     await post(`/reads/${id}/join`, "ann", { shareEmail: true });
     await post(`/reads/${id}/join`, "bob");
     const emails = () => api<W.ReadEmails>(`/reads/${id}/emails`, { user: "lead" });

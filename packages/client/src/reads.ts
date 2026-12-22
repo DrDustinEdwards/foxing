@@ -1,7 +1,7 @@
 // Reads and seats (CONTRACT.md in @foxing/types). A write refetches the reads it changed; the read's page is the one place a seat's
 // view of it lives, so every seat and schedule write invalidates it.
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type QueryKey, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -71,14 +71,16 @@ export function useReadPage<S extends W.ReadPage | undefined = undefined>(
 
 type OfRead = { readId: string };
 type OfSeat = { readId: string; userId: string };
-const all = () => [keys.reads];
-const pages = () => [keys.readPages];
+const all = (): QueryKey[] => [keys.reads];
+const pages = (): QueryKey[] => [keys.readPages];
+/** A read is a row of the old clubs screens' lists too, so making, publishing or deleting one rereads those. */
+const readsAndClubs = (): QueryKey[] => [keys.reads, keys.clubs, keys.accountClubs];
 
 export function useCreateRead() {
   const api = useApi();
   return useWrite<W.CreateReadInput, { read: W.ReadInfo }>({
     write: (input) => api.post("/reads", { ...input }),
-    invalidates: all,
+    invalidates: readsAndClubs,
   });
 }
 
@@ -95,23 +97,24 @@ export function useDeleteRead() {
   const api = useApi();
   return useWrite<OfRead, { ok: true }>({
     write: ({ readId }) => api.delete(`/reads/${readId}`),
-    invalidates: all,
+    invalidates: readsAndClubs,
   });
 }
 
-function useReadMove<R>(move: string) {
+function useReadMove<R>(move: string, invalidates = all) {
   const api = useApi();
   return useWrite<OfRead, R>({
     write: ({ readId }) => api.post(`/reads/${readId}/${move}`),
-    invalidates: all,
+    invalidates,
   });
 }
 
-export const usePublishRead = () => useReadMove<{ read: W.ReadInfo }>("publish");
+export const usePublishRead = () => useReadMove<{ read: W.ReadInfo }>("publish", readsAndClubs);
 export const useFinishRead = () => useReadMove<{ read: W.ReadInfo }>("finish");
 export const useCancelRead = () => useReadMove<{ read: W.ReadInfo; refunds: number }>("cancel");
 export const useRotateInviteCode = () => useReadMove<{ joinCode: string }>("invite-code");
 
+/** The answer's chapters are the caller's own view of them: the page is read again, never patched from the answer. */
 export function usePauseRead() {
   const api = useApi();
   return useWrite<OfRead & W.PauseReadInput, { chapters: W.ReadChapterItem[] }>({

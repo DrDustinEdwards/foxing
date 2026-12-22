@@ -5,7 +5,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { chunked, rowsPerInsert, type Db } from "../db";
-import { type EventActor } from "../events";
+import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
@@ -24,15 +24,16 @@ import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
-import { canModerate, isActiveMember } from "./membership";
+import { canModerate, isActiveMember, SEATED } from "./membership";
 import { isReleaseSlug } from "./read-gate";
+import { respace } from "./read-schedule";
 
 type Read = clubsRepo.Club;
 type Dates = Pick<Read, "publishedAt" | "finishedAt" | "cancelledAt" | "selfPaced">;
 
 /** A person leads at most this many unfinished reads. */
 export const LEADING_LIMIT = 20;
-/** A scheduled read finishes by itself this long after its last chapter opens. */
+/** A scheduled read finishes by itself this long after its last chapter opens, once every chapter has a date. */
 const FINISHES_AFTER_MS = 14 * 86_400_000;
 
 export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: number): ReadState {
@@ -40,7 +41,9 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
   if (!read.publishedAt) return "draft";
   if (read.finishedAt) return "finished";
   if (read.selfPaced) return "running";
-  if (span?.last && span.last.getTime() + FINISHES_AFTER_MS <= nowMs) return "finished";
+  // A chapter with no date has yet to open, so the read is not over however old its dated ones are.
+  const allDated = !!span && span.dated === span.count;
+  if (allDated && span.last && span.last.getTime() + FINISHES_AFTER_MS <= nowMs) return "finished";
   return span?.first && span.first.getTime() <= nowMs ? "running" : "open";
 }
 
@@ -113,12 +116,17 @@ export async function createRead(
   return (await clubsRepo.updateClub(db, read.id, columns(input))) ?? read;
 }
 
+/** The settings a read's dates are worked out from: a change to one moves the unopened chapters. */
+const SCHEDULE_FIELDS = ["startsOn", "openTime", "pace", "timezone"] as const;
+
 /** The leader changes anything; a co-leader the about text only. The book is fixed once the read is published. */
 export async function updateRead(
   db: Db,
   actor: EventActor,
   readId: string,
   patch: UpdateReadInput,
+  billing: SeatBilling,
+  now = new Date(),
 ): Promise<Read> {
   const read = await requireClub(db, readId);
   if (read.creatorId !== actor.userId) {
@@ -132,7 +140,17 @@ export async function updateRead(
     await usableBook(db, actor.userId, patch.bookId);
     await readsRepo.writeSchedule(db, readId, []); // the old book's chapters are not this book's
   }
-  return (await clubsRepo.updateClub(db, readId, columns(patch))) ?? read;
+  const set = columns(patch);
+  // A published read takes a price only from a leader who could have published it with one.
+  if (read.publishedAt && set.priceCents) {
+    requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
+  }
+  const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
+  const moved = SCHEDULE_FIELDS.some(
+    (key) => key in set && JSON.stringify(set[key]) !== JSON.stringify(read[key]),
+  );
+  if (moved) await respace(db, actor, updated, now);
+  return updated;
 }
 
 /** A draft can be deleted; a published read can only be finished or canceled. */
@@ -159,6 +177,15 @@ export async function publishNeeds(db: Db, read: Read, billing: SeatBilling) {
   return needs;
 }
 
+function requirePublishable(needs: PublishNeed[]): void {
+  if (needs.includes("book")) throw domainErrors.validation("Choose the read's book first.");
+  if (needs.includes("chapters")) throw domainErrors.validation("Add a chapter to the read first.");
+  if (needs.includes("adult")) throw domainErrors.adultRequired();
+  if (needs.includes("payouts")) {
+    throw domainErrors.payoutsRequired("Set up payouts before you publish a read with a price.");
+  }
+}
+
 export async function publishRead(
   db: Db,
   actor: EventActor,
@@ -168,13 +195,7 @@ export async function publishRead(
 ): Promise<Read> {
   const read = await requireLeader(db, readId, actor.userId);
   if (read.publishedAt) return read;
-  const needs = await publishNeeds(db, read, billing);
-  if (needs.includes("book")) throw domainErrors.validation("Choose the read's book first.");
-  if (needs.includes("chapters")) throw domainErrors.validation("Add a chapter to the read first.");
-  if (needs.includes("adult")) throw domainErrors.adultRequired();
-  if (needs.includes("payouts")) {
-    throw domainErrors.payoutsRequired("Set up payouts before you publish a read with a price.");
-  }
+  requirePublishable(await publishNeeds(db, read, billing));
   return (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
 }
 
@@ -200,18 +221,38 @@ export async function finishRead(
   return finished ?? read;
 }
 
-/** Canceled: nothing more opens, paid seats get their unopened share back, and free seats keep what had opened. */
+/** The seats still waiting for one: these end with the read whatever it costs. */
+const WAITING = ["invited", "requested", "waitlisted", "pending_payment"] as const;
+
+/**
+ * Canceled: nothing more opens. Every seat that ends, ends here and at once: each paid seat (its unopened share goes back) and
+ * everyone still waiting for one. A free seat keeps what had opened, read only. The leader's own seat stays.
+ */
 export async function cancelRead(
   db: Db,
   actor: EventActor,
   readId: string,
   billing: SeatBilling,
   now = new Date(),
-): Promise<{ read: Read; refunds: number }> {
+): Promise<{ read: Read; refunds: number; ended: string[] }> {
   const read = await running(db, actor, readId);
   const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: now });
   await readsRepo.moveUnopened(db, readId, now, null);
-  return { read: canceled ?? read, refunds: await billing.closeReadBilling(readId, "canceled") };
+  const told = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
+  const paid = !!read.priceCents && read.priceKind !== "group";
+  const ended = await readsRepo.endSeats(
+    db,
+    readId,
+    paid ? [...SEATED, ...WAITING] : WAITING,
+    read.creatorId,
+  );
+  const refunds = await billing.closeReadBilling(readId, "canceled");
+  const recipientIds = told.filter((id) => id !== actor.userId);
+  if (recipientIds.length > 0) {
+    const payload = { recipientIds, readId, readTitle: read.name, refunded: refunds > 0 };
+    await emit(db, "read.canceled", actor, payload);
+  }
+  return { read: canceled ?? read, refunds, ended };
 }
 
 export async function rotateInviteCode(db: Db, actor: EventActor, readId: string): Promise<string> {
