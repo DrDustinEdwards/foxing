@@ -1,5 +1,5 @@
 import type * as W from "@foxing/types";
-import { schema } from "@foxing/core";
+import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, db, post, seatOf, seedChapters, wipe } from "./reads-seed";
@@ -45,6 +45,12 @@ describe("a book club", () => {
     expect(
       (await api<{ reads: W.MyReadCard[] }>("/reads/mine", { user: "lead" })).body.reads,
     ).toEqual([]);
+    // The web sends its old read address on to the club's page, and tells nobody of a link-only club they are not in.
+    expect(await views.pageKind(db(), id, "bob")).toMatchObject({ kind: "club" });
+    const hidden = await post<Club>("/clubs", "lead", { name: "Quiet", visibility: "private" });
+    expect(await views.pageKind(db(), hidden.body.club.id, "bob")).toBeNull();
+    expect(await views.pageKind(db(), hidden.body.club.id, "lead")).toMatchObject({ kind: "club" });
+    await db().delete(schema.clubs).where(eq(schema.clubs.id, hidden.body.club.id));
     // A club is not a read: the read's page does not answer for it.
     expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);
     const mine = await api<{ clubs: W.MyBookClubCard[] }>("/clubs/mine", { user: "lead" });
