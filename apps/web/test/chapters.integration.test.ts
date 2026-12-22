@@ -391,6 +391,40 @@ describe("a catalog book", () => {
   });
 });
 
+describe("a stored catalog book's contents", () => {
+  it("get their anchors from the book's own files, once, and can be put back", async () => {
+    type Answer = {
+      changed: string[];
+      same: number;
+      failed: { slug: string }[];
+      next: string | null;
+    };
+    const refresh = async (body: unknown, user = "admin") =>
+      callApi(api, "/admin/catalog/contents/refresh", { method: "POST", user, body });
+    const toc = async (s: string) =>
+      (
+        (await (await env.MEDIA.get(`reader/${s}/manifest.json`))!.json()) as {
+          toc?: { href: string }[];
+        }
+      ).toc;
+
+    const first = (await (await refresh({ limit: 20 })).json()) as Answer;
+    expect(first.changed).toEqual(["cat-one", "cat-two"]);
+    expect(first.failed.map((f) => f.slug)).toEqual(["cat-zzz-missing"]);
+    expect(first.next).toBeNull();
+    expect((await toc("cat-one"))!.some((l) => l.href.includes("#"))).toBe(true);
+    expect(await (await env.MEDIA.get("reader-undo/cat-one/manifest.json"))!.text()).toBe("{}");
+
+    const again = (await (await refresh({ limit: 20 })).json()) as Answer;
+    expect([again.changed, again.same]).toEqual([[], 2]);
+
+    const undone = (await (await refresh({ limit: 20, undo: true })).json()) as Answer;
+    expect(undone.changed).toEqual(["cat-one", "cat-two"]);
+    expect(await toc("cat-one")).toBeUndefined();
+    expect((await refresh({}, "ch-owner")).status).toBe(403);
+  });
+});
+
 describe("a listing", () => {
   const titles = (l: BookChapters) => l.chapters.map((c) => c.title);
   let listing: BookChapters & { book: { id: string } };
