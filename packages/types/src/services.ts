@@ -56,7 +56,7 @@ export type ReadNotificationType =
   | "seat_approved"
   | "payment_problem"
   | "read_changed"
-  | "read_cancelled";
+  | "read_cancelled"; // codespell:ignore
 
 /** A notification's `data`: where a tap goes. */
 export interface NotificationTarget {
@@ -101,7 +101,7 @@ export type OrderStatus =
   | "pending"
   | "paid"
   | "past_due"
-  | "cancelled"
+  | "cancelled" // codespell:ignore
   | "refunded"
   | "disputed"
   | "expired";
@@ -297,7 +297,7 @@ export interface DictionaryEntry {
   word: string;
   language: string;
   senses: { partOfSpeech: string; definition: string; example: string | null }[];
-  credit: { source: string; licence: string; url: string };
+  credit: { source: string; license: string; url: string };
 }
 
 // Safety

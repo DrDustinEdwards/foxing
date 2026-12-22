@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react-native";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -29,6 +30,8 @@ import { FoxingDataProvider, useMe } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { rescheduleAll } from "@/lib/local-notifications";
+import { usePushSignUp } from "@/lib/push";
+import { PENDING_JOIN_KEY } from "@/lib/web-url";
 import "../global.css";
 
 Sentry.init({
@@ -51,6 +54,7 @@ function RootLayout() {
   const [splashTimeoutReached, setSplashTimeoutReached] = useState(false);
   const segments = useSegments();
   const router = useRouter();
+  usePushSignUp(signedIn && onboarded === true);
 
   const [fontsLoaded, fontsError] = useFonts({
     Fraunces_300Light,
@@ -101,16 +105,26 @@ function RootLayout() {
 
     const inAuthGroup = segments[0] === "(auth)";
     const inOnboarding = (segments[0] as string) === "onboarding";
+    // An invite opens signed out: its preview is public, and Join saves the code and sends the person to sign in.
+    const inJoin = (segments[0] as string) === "join";
 
     if (!signedIn) {
-      if (!inAuthGroup) router.replace("/(auth)/login");
+      if (!inAuthGroup && !inJoin) router.replace("/(auth)/login");
       return;
     }
     if (!onboarded) {
+      const invite = (segments as string[])[1];
+      if (inJoin && invite) void AsyncStorage.setItem(PENDING_JOIN_KEY, invite).catch(() => {});
       if (!inOnboarding) router.replace("/onboarding" as never);
       return;
     }
-    if (inAuthGroup || inOnboarding) router.replace("/(tabs)");
+    if (inJoin) void AsyncStorage.removeItem(PENDING_JOIN_KEY).catch(() => {});
+    if (!inAuthGroup && !inOnboarding) return;
+    // The tabs go under the invite, so Back from it has somewhere to land.
+    router.replace("/(tabs)");
+    void AsyncStorage.getItem(PENDING_JOIN_KEY)
+      .catch(() => null)
+      .then((code) => code && router.push(`/join/${encodeURIComponent(code)}` as never));
   }, [signedIn, onboarded, segments, authLoading, router]);
 
   const meFailed = signedIn && me.isError && !me.data;

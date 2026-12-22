@@ -19,7 +19,7 @@ export function BackHeader({
   return (
     <View className="flex-row items-center px-3 py-2">
       <Pressable
-        onPress={onBack ?? (() => router.back())}
+        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/(tabs)")))}
         hitSlop={10}
         className="p-2"
         accessibilityRole="button"
