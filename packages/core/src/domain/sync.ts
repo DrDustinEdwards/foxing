@@ -98,7 +98,12 @@ async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpRe
     error: "invalid_payload",
   };
   const now = new Date(op.clientTs);
-  const p = (op.payload ?? {}) as Record<string, unknown>;
+  // An older app sends null for a field it leaves out. Only a note's body may be null, and only in a change, where it clears it.
+  const p = Object.fromEntries(
+    Object.entries((op.payload ?? {}) as Record<string, unknown>).filter(
+      ([key, value]) => value !== null || (key === "body" && decision.action === "update"),
+    ),
+  );
   let keptPrivate: SaveNoteResult["keptPrivate"] = null;
   try {
     if (decision.action === "noop")

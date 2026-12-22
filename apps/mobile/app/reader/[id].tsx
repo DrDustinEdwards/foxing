@@ -165,6 +165,7 @@ export default function Reader() {
     readerRef,
     ready: readerState === "ready",
     layers,
+    readId,
     popularEnabled: prefs.popularHighlightsEnabled,
   });
 
@@ -465,6 +466,7 @@ export default function Reader() {
           onSave={(name) => {
             writes.addAnnotation({
               type: "bookmark",
+              visibility: "private",
               locator: decodeLocator(bookmarkPrompt.cfi) as unknown as Record<string, unknown>,
               body: name || bookmarkPrompt.suggestedName,
             });

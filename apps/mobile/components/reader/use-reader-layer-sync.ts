@@ -11,11 +11,13 @@ export function useReaderLayerSync({
   readerRef,
   ready,
   layers,
+  readId,
   popularEnabled,
 }: {
   readerRef: RefObject<ReaderRef | null>;
   ready: boolean;
   layers: W.BookNotes | undefined;
+  readId: string | null;
   popularEnabled: boolean;
 }) {
   const colors = useColors();
@@ -58,11 +60,11 @@ export function useReaderLayerSync({
 
   useEffect(() => {
     if (!ready) return;
-    const markers: PassageCommentMarker[] = passageNotes(layers).map((c) => ({
+    const markers: PassageCommentMarker[] = passageNotes(layers, readId).map((c) => ({
       cfi: encodeLocator(c.locator!),
       passageText:
         c.quote ?? (c.locator?.text as { highlight?: string } | undefined)?.highlight ?? "",
     }));
     readerRef.current?.setPassageComments(markers, colors.brandUi);
-  }, [ready, layers, colors.brandUi, readerRef]);
+  }, [ready, layers, readId, colors.brandUi, readerRef]);
 }

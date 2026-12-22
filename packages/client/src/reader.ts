@@ -1,6 +1,6 @@
 // Writes carry a client-made id, so a new highlight is on the page before the server answers and a failure takes it back off.
 import type * as W from "@foxing/types";
-import { useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useQuery } from "@tanstack/react-query";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
@@ -55,6 +55,14 @@ export function useReaderPage(idOrSlug: string) {
 function patchLayers(bookId: string, update: (l: W.BookNotes) => W.BookNotes) {
   // Every read's answer for this book holds the reader's own notes, so a write patches them all.
   return patchAll<W.BookNotes>(keys.annotations(bookId), update);
+}
+
+/** The reader's own lists (Highlights, Saved passages), page by page: a change or a delete shows there before the refetch. */
+function patchMyLists(update: (notes: W.MyNotesPage["notes"]) => W.MyNotesPage["notes"]) {
+  return patchAll<InfiniteData<W.MyNotesPage>>(keys.allMyAnnotations, (lists) => ({
+    ...lists,
+    pages: lists.pages.map((page) => ({ ...page, notes: update(page.notes) })),
+  }));
 }
 
 const noteKeys = ({ bookId }: { bookId: string | null }) => [
@@ -114,15 +122,13 @@ export function useUpdateAnnotation() {
   const api = useApi();
   return useWrite<{ bookId: string | null; id: string } & W.UpdateNoteInput, W.SaveNoteResult>({
     write: ({ id, bookId: _bookId, ...fields }) => api.patch(`/annotations/${id}`, fields),
-    optimistic: ({ bookId, id, readId: _readId, ...fields }) =>
-      bookId
-        ? [
-            patchLayers(bookId, (l) => ({
-              ...l,
-              mine: l.mine.map((m) => (m.id === id ? { ...m, ...fields } : m)),
-            })),
-          ]
-        : [],
+    optimistic: ({ bookId, id, readId: _readId, ...fields }) => {
+      const changed = <N extends W.ReadNote>(m: N): N => (m.id === id ? { ...m, ...fields } : m);
+      return [
+        patchMyLists((notes) => notes.map(changed)),
+        ...(bookId ? [patchLayers(bookId, (l) => ({ ...l, mine: l.mine.map(changed) }))] : []),
+      ];
+    },
     invalidates: noteKeys,
   });
 }
@@ -133,8 +139,9 @@ export function useDeleteAnnotation() {
   const without = (id: string) => (list: W.ReadNote[]) => list.filter((n) => n.id !== id);
   return useWrite<{ bookId: string | null; id: string; reason?: string }>({
     write: ({ id, reason }) => api.delete(`/annotations/${id}`, reason ? { reason } : undefined),
-    optimistic: ({ bookId, id }) =>
-      bookId
+    optimistic: ({ bookId, id }) => [
+      patchMyLists((notes) => notes.filter((n) => n.id !== id)),
+      ...(bookId
         ? [
             patchLayers(bookId, (l) => ({
               ...l,
@@ -143,7 +150,8 @@ export function useDeleteAnnotation() {
               group: without(id)(l.group),
             })),
           ]
-        : [],
+        : []),
+    ],
     invalidates: noteKeys,
   });
 }

@@ -257,7 +257,8 @@ describe("sync API (web -> api -> core -> D1)", () => {
     const { results } = await push("alice", [
       note("n-old", { visibility: "friends" }),
       note("n-read", { visibility: "read", readId: "no-such-read" }),
-      note("n-mine", {}),
+      // An older app sends null for what it leaves out; the note is kept all the same.
+      note("n-mine", { color: null, chapterId: null, locator: null }),
     ]);
     expect(results.map((r) => [r.status, r.keptPrivate])).toEqual([
       ["applied", "unknown_visibility"],
