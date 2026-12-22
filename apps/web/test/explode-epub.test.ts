@@ -1,6 +1,6 @@
 import JSZip from "jszip";
-import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
 import { describe, expect, it } from "vitest";
+import { explodeBuffer as explode } from "./explode-buffer";
 
 // A small EPUB 2 in memory: two titles, a part holding a chapter in the NCX, and a spine item that is not linear.
 async function epub(): Promise<Buffer> {
@@ -38,19 +38,19 @@ async function epub(): Promise<Buffer> {
 
 describe("explodeEpub", () => {
   it("takes the first of repeated titles instead of falling back to Untitled", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.metadata.title).toBe("First Title");
   });
 
   it("keeps a non-linear spine item reachable as a resource, outside the reading order", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.readingOrder.map((l) => l.href)).toEqual(["OEBPS/c1.xhtml", "OEBPS/c2.xhtml"]);
     expect(manifest.resources.map((l) => l.href)).toContain("OEBPS/notes.xhtml");
     expect(manifest.resources.map((l) => l.href)).not.toContain("OEBPS/c1.xhtml");
   });
 
   it("includes chapters nested inside an NCX part in the contents", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.toc.map((t) => t.title)).toEqual(["Part One", "Chapter Two"]);
   });
 });

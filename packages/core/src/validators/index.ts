@@ -30,3 +30,4 @@ export * from "./push";
 export * from "./web-url";
 
 export * from "./chapters";
+export * from "./notes";

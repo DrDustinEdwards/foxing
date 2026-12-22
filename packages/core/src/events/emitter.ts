@@ -355,7 +355,7 @@ const handlers: EventHandlers = {
         userId,
         type: "read_cancelled" as const, // codespell:ignore
         title: `${readTitle} was canceled`,
-        body: refunded ? "Your payment is being refunded in full." : null,
+        body: refunded ? "Any refund you are due is on its way." : null,
         data: { readId },
         dedupeKey: `canceled:${readId}`,
       })),

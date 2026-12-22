@@ -1,6 +1,5 @@
 import { env } from "cloudflare:test";
 import {
-  addUpload,
   chapterText,
   createDb,
   finishedChapterIds,
@@ -10,10 +9,10 @@ import {
 } from "@foxing/core";
 import type { BookChapters, ReaderChapter } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
-import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { explodeBuffer } from "./explode-buffer";
+import { callApi, seedUser, testApi, uploadBook } from "./test-api";
 
 const db = () => createDb(env.DB);
 const api = testApi({ checkAdminAccess: async () => true });
@@ -95,14 +94,9 @@ const save = async (user: string, href: string, progression: number) => {
 beforeAll(async () => {
   for (const id of ["ch-owner", "ch-other", "ch-jumper", "ch-lister", "ch-copier"])
     await seedUser(id);
-  ({ bookId, slug } = await addUpload(db(), env.MEDIA, { userId: "ch-owner" }, await epub()));
+  ({ bookId, slug } = await uploadBook("ch-owner", await epub()));
   ids = Object.fromEntries((await listChapters(db(), bookId)).map((c) => [c.title, c.id]));
-  ({ bookId: jumpBookId } = await addUpload(
-    db(),
-    env.MEDIA,
-    { userId: "ch-jumper" },
-    await epub(),
-  ));
+  ({ bookId: jumpBookId } = await uploadBook("ch-jumper", await epub()));
   jumpIds = Object.fromEntries((await listChapters(db(), jumpBookId)).map((c) => [c.title, c.id]));
 });
 
@@ -125,6 +119,7 @@ describe("a book's chapters", () => {
     const mine = await callApi(api, `/books/${bookId}/chapters`, { user: "ch-owner" });
     const list = (await mine.json()) as BookChapters;
     expect(list.canEdit).toBe(true);
+    expect(list.drawTitles).toBe(false);
     expect(list.chapters).toHaveLength(5);
     expect(list.chapters[2]).toMatchObject({
       title: "Chapter 2",
@@ -318,7 +313,7 @@ describe("the book as one file", () => {
     const stored = await (await env.MEDIA.get(`reader/${slug}/OEBPS/c3.xhtml`))!.text();
     expect(await zip.file("OEBPS/c3.xhtml")!.async("string")).toBe(stored);
     // The same file opens as the book it was: its own chapters come out of it again.
-    const again = await explodeEpub(Buffer.from(await zip.generateAsync({ type: "arraybuffer" })));
+    const again = await explodeBuffer(await zip.generateAsync({ type: "arraybuffer" }));
     expect(again.manifest.toc.map((t) => t.href)).toContain("OEBPS/c1.xhtml#two");
 
     const etag = res.headers.get("etag")!;
@@ -337,7 +332,7 @@ describe("the book as one file", () => {
 describe("a catalog book", () => {
   it("gets its chapters from the stored files: by the admin fill, or the first time anyone asks", async () => {
     await seedUser("admin");
-    const { files } = await explodeEpub(Buffer.from(await epub()));
+    const { files } = await explodeBuffer(await epub());
     for (const s of ["cat-one", "cat-two"]) {
       for (const [path, bytes] of files) await env.MEDIA.put(`reader/${s}/${path}`, bytes);
       await env.MEDIA.put(`reader/${s}/manifest.json`, "{}");
@@ -521,7 +516,7 @@ describe("a listing", () => {
 
 describe("merging chapters of a book with text", () => {
   it("makes the merged chapter start where the earlier one did and cover both", async () => {
-    const { bookId: id } = await addUpload(db(), env.MEDIA, { userId: "ch-lister" }, await epub());
+    const { bookId: id } = await uploadBook("ch-lister", await epub());
     const [, one, two, three] = await listChapters(db(), id);
     const res = await callApi(api, `/books/${id}/chapters/${one.id}/merge`, {
       method: "POST",

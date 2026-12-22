@@ -20,7 +20,7 @@ import {
   type ReaderTheme,
   READING_CANVAS,
 } from "~/lib/reader/settings";
-import type { LayerState, ReaderAnnotation } from "./reader-types";
+import type { LayerState, ReaderNote } from "./reader-types";
 
 function ChromeButton({
   children,
@@ -252,12 +252,12 @@ export function ContentsList({
   onOpenMark,
 }: {
   toc: TocEntry[];
-  bookmarks: ReaderAnnotation[];
-  marks: ReaderAnnotation[];
+  bookmarks: ReaderNote[];
+  marks: ReaderNote[];
   onGoToHref: (href: string) => void;
   onGoToLocator: (locator: Locator | null) => void;
   onDelete: (id: string) => void;
-  onOpenMark: (a: ReaderAnnotation) => void;
+  onOpenMark: (a: ReaderNote) => void;
 }) {
   return (
     <div className="cap-stack" data-gap="7">
@@ -287,7 +287,7 @@ export function ContentsList({
                   className="fx-reader-panels-btn-6"
                   onClick={() => onGoToLocator(b.locator)}
                 >
-                  {b.chapter ?? "Bookmark"}
+                  {typeof b.locator?.title === "string" ? b.locator.title : "Bookmark"}
                 </button>
                 <button
                   type="button"
@@ -322,9 +322,7 @@ export function ContentsList({
                     aria-hidden
                   />
                   <span className="cap-stack fx-reader-panels-label-6" data-gap="1">
-                    {a.selectedText ? (
-                      <span className="fx-reader-panels-label-7">{a.selectedText}</span>
-                    ) : null}
+                    {a.quote ? <span className="fx-reader-panels-label-7">{a.quote}</span> : null}
                     {a.body ? (
                       <span className="items-start fx-reader-panels-label-8">
                         <span className="fx-reader-panels-label-9">Note</span>
@@ -405,7 +403,7 @@ export function ReaderTopBar({
   onAsk,
   layers,
   onToggleLayer,
-  clubsCount,
+  readCount,
   everyoneCount,
 }: {
   book: { slug: string; title: string };
@@ -417,7 +415,8 @@ export function ReaderTopBar({
   onAsk: () => void;
   layers: LayerState;
   onToggleLayer: (key: keyof LayerState) => void;
-  clubsCount: number;
+  /** Null when the reader holds no seat in a read of this book: no such layer to show. */
+  readCount: number | null;
   everyoneCount: number;
 }) {
   return (
@@ -475,12 +474,14 @@ export function ReaderTopBar({
       >
         <span className="fx-reader-panels-label-12">Layers</span>
         <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
-        <LayerChip
-          label="My clubs"
-          on={layers.clubs}
-          count={clubsCount}
-          onClick={() => onToggleLayer("clubs")}
-        />
+        {readCount === null ? null : (
+          <LayerChip
+            label="My read"
+            on={layers.read}
+            count={readCount}
+            onClick={() => onToggleLayer("read")}
+          />
+        )}
         <LayerChip
           label="Everyone"
           on={layers.everyone}

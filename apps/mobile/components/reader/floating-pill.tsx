@@ -50,7 +50,8 @@ interface FloatingPillProps {
   onAnalyze?: () => void;
   onAsk?: () => void;
   onTranslate?: () => void;
-  showClub?: boolean;
+  /** The read the reader holds a seat in for this book, to comment in and share a highlight with. */
+  readId: string | null;
   onClub?: () => void;
   onHighlight: (color: HighlightColor, privacy: PrivacyTier) => void;
   locked?: boolean;
@@ -79,7 +80,7 @@ export function FloatingPill({
   onAnalyze,
   onAsk,
   onTranslate,
-  showClub,
+  readId,
   onClub,
   onHighlight,
   locked,
@@ -117,7 +118,6 @@ export function FloatingPill({
             Icon: MagnifyingGlass,
             onPress: () => onLookup?.(),
             primary: true,
-            gated: true,
           },
           {
             key: "highlight",
@@ -150,7 +150,7 @@ export function FloatingPill({
             Icon: Palette,
             onPress: () => setShowColors(true),
           },
-          ...(showClub
+          ...(readId
             ? [{ key: "comment", label: "Comment", Icon: UsersThree, onPress: () => onClub?.() }]
             : []),
           {
@@ -285,7 +285,7 @@ export function FloatingPill({
             Who can see this?
           </Text>
         </View>
-        <PrivacySelector value={privacyDraft} onChange={setPrivacyDraft} dense />
+        <PrivacySelector value={privacyDraft} onChange={setPrivacyDraft} readId={readId} dense />
         <View className="flex-row items-center justify-end" style={{ marginTop: 10, gap: 10 }}>
           <Pressable
             onPress={() => setPendingColor(null)}
@@ -366,7 +366,7 @@ export function FloatingPill({
       <AllOptionsSheet
         visible={allOptionsOpen}
         mode={mode}
-        showClub={!!showClub}
+        showClub={!!readId}
         locked={locked}
         onUpgrade={onUpgrade}
         onClose={() => setAllOptionsOpen(false)}

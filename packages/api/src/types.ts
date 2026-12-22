@@ -3,17 +3,18 @@ import type {
   BillingClient,
   BillingPriceConfig,
   ClubSuccessors,
+  SeatBilling,
   CompanionCaller,
   Db,
-  LiveMessage,
   SignedInProfile,
   StructuredCaller,
 } from "@foxing/core";
+import type { ReadLiveMessage } from "@foxing/types";
 
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
 // ClubRoom socket. The DO is fan-out only and never writes D1.
 export type ClubLiveHub = {
-  broadcast: (clubId: string, message: LiveMessage | LiveMessage[]) => Promise<void>;
+  broadcast: (clubId: string, message: ReadLiveMessage) => Promise<void>;
   connect: (clubId: string, userId: string, request: Request) => Promise<Response>;
   disconnect: (clubId: string, userId: string) => Promise<void>;
 };
@@ -21,7 +22,7 @@ export type ClubLiveHub = {
 export type Bindings = {
   DB: D1Database;
   APP_KV: KVNamespace;
-  // The foxing-epubs bucket: a reader's uploaded EPUB is unpacked into it under reader/ (routes/uploads.ts).
+  // The foxing-epubs bucket: a reader's uploaded EPUB is stored and unpacked in it under reader/ (routes/uploads.ts).
   MEDIA?: R2Bucket;
   // The companion queue; the route hands it the chapter digests one request should not wait for (routes/companion.ts).
   COMPANION_CACHE_QUEUE?: Queue<{ bookId: string; chapterId: string }>;
@@ -86,6 +87,6 @@ export type ApiDeps = {
   deleteUser: (
     req: Request,
     env: Bindings,
-    input: { userId: string; successors: ClubSuccessors },
+    input: { userId: string; successors: ClubSuccessors; billing: SeatBilling },
   ) => Promise<"deleted" | "not_fresh">;
 };

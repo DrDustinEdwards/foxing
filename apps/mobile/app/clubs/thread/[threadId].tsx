@@ -1,4 +1,4 @@
-import { useClubLive, useCreatePost, useRemovePost, useThreadPage } from "@foxing/client";
+import { useCreatePost, useReadLive, useRemovePost, useThreadPage } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -15,7 +15,7 @@ import {
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { Screen } from "@/components/ui/screen";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Sparkle, ChatCircleDots, PaperPlaneRight } from "phosphor-react-native";
+import { ChatCircleDots, PaperPlaneRight } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorScreen } from "@/components/ui/error-state";
@@ -32,20 +32,21 @@ export default function ThreadScreen() {
   const viewerId = session.data?.user.id ?? null;
   const threadPage = useThreadPage(threadId ?? "");
   const page = threadPage.data;
-  useClubLive(page?.isMember ? page.club.id : null);
+  const readId = page?.read.id ?? null;
+  useReadLive(readId);
   const createPost = useCreatePost();
   const removePost = useRemovePost();
   const posting = createPost.pending;
   const [body, setBody] = useState("");
   const [hasSpoilers, setHasSpoilers] = useState(false);
-  const [replyTo, setReplyTo] = useState<W.ClubPostItem | null>(null);
+  const [replyTo, setReplyTo] = useState<W.ReadPostItem | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const grouped = useMemo(() => {
     const posts = page?.posts ?? [];
     const topLevel = posts.filter((p) => !p.parentPostId);
-    const childrenByParent = new Map<string, W.ClubPostItem[]>();
+    const childrenByParent = new Map<string, W.ReadPostItem[]>();
     for (const p of posts) {
       if (p.parentPostId) {
         const list = childrenByParent.get(p.parentPostId) ?? [];
@@ -57,8 +58,9 @@ export default function ThreadScreen() {
   }, [page?.posts]);
 
   const send = useCallback(async () => {
-    if (!threadId || !body.trim() || posting) return;
+    if (!threadId || !readId || !body.trim() || posting) return;
     const ok = await createPost.run({
+      readId,
       threadId,
       parentPostId: replyTo?.id,
       content: body.trim(),
@@ -70,21 +72,21 @@ export default function ThreadScreen() {
       setReplyTo(null);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     }
-  }, [body, createPost, hasSpoilers, posting, replyTo, threadId]);
+  }, [body, createPost, hasSpoilers, posting, readId, replyTo, threadId]);
 
   const openPostActions = useCallback(
-    (post: W.ClubPostItem) => {
-      if (!threadId || !viewerId || post.author?.id !== viewerId) return;
+    (post: W.ReadPostItem) => {
+      if (!threadId || !readId || !viewerId || post.author?.id !== viewerId) return;
       Alert.alert("Delete this post?", undefined, [
         { text: "Cancel", style: "cancel" },
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => removePost.fire({ threadId, postId: post.id }),
+          onPress: () => removePost.fire({ readId, threadId, postId: post.id }),
         },
       ]);
     },
-    [removePost, threadId, viewerId],
+    [readId, removePost, threadId, viewerId],
   );
 
   const toggleReveal = useCallback((postId: string) => {
@@ -106,44 +108,32 @@ export default function ThreadScreen() {
   if (!page) return <ErrorScreen query={threadPage} notFound="Thread not found." />;
 
   const thread = page.thread;
-  const canPost = page.isMember;
+  const canPost = page.canWrite;
   // Blocking the thread's writer hides the thread, so leave it.
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
-  const onBlocked = (post: W.ClubPostItem) =>
+  const onBlocked = (post: W.ReadPostItem) =>
     post.author?.id === thread.author?.id ? leave : undefined;
 
   return (
     <Screen>
       <BackHeader>
         <View style={{ flex: 1, marginLeft: 4 }}>
-          <View className="flex-row items-center gap-1">
-            {thread.isAiStarter ? (
-              <Sparkle color={colors.brandUi} size={12} weight="regular" />
-            ) : null}
-            <Text
-              numberOfLines={2}
-              style={{
-                fontFamily: Fonts.displayBold,
-                fontSize: 16,
-                color: colors.textPrimary,
-              }}
-            >
-              {thread.title}
-            </Text>
-          </View>
-          {thread.chapter ? (
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 11,
-                color: colors.textTertiary,
-                marginTop: 2,
-              }}
-              numberOfLines={1}
-            >
-              {thread.chapter}
-            </Text>
-          ) : null}
+          <Text
+            numberOfLines={2}
+            style={{
+              fontFamily: Fonts.displayBold,
+              fontSize: 16,
+              color: colors.textPrimary,
+            }}
+          >
+            {thread.title}
+          </Text>
+          <Text
+            style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 2 }}
+            numberOfLines={1}
+          >
+            {page.read.title}
+          </Text>
         </View>
         <ReportButton
           person={thread.author}

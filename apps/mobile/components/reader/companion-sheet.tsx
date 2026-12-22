@@ -2,6 +2,7 @@ import { type CompanionRequest, useCompanion } from "@foxing/client";
 import { X as XIcon } from "phosphor-react-native";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { CompanionStatus } from "@/components/reader/companion-status";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -29,13 +30,14 @@ export function CompanionSheet({
     onAnswerRef.current = onAnswer;
   });
 
+  const deliver = (answer: string | null) => answer && onAnswerRef.current?.(answer);
+
   useEffect(() => {
     if (!visible) {
       companion.reset();
       return;
     }
-    if (request)
-      void companion.run(request).then((answer) => answer && onAnswerRef.current?.(answer));
+    if (request) void companion.run(request).then(deliver);
     // oxlint-disable-next-line react/exhaustive-deps -- key stands in for request; companion's run and reset are stable, and onAnswer is read through a ref when the answer lands
   }, [visible, key]);
 
@@ -63,27 +65,7 @@ export function CompanionSheet({
       }
     >
       {children}
-      {companion.planRequired ? (
-        <View>
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 15,
-              color: colors.textPrimary,
-              lineHeight: 22,
-            }}
-          >
-            This is a Foxing Plus feature.
-          </Text>
-        </View>
-      ) : companion.error ? (
-        <Text
-          accessibilityRole="alert"
-          style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}
-        >
-          {companion.error}
-        </Text>
-      ) : companion.text ? (
+      {companion.text ? (
         <Text
           selectable
           style={{
@@ -98,6 +80,11 @@ export function CompanionSheet({
       ) : companion.pending ? (
         <ActivityIndicator color={colors.brandUi} style={{ marginTop: 16 }} />
       ) : null}
+      <CompanionStatus
+        companion={companion}
+        onAnswer={deliver}
+        onRetry={request ? () => void companion.run(request).then(deliver) : undefined}
+      />
     </SheetScaffold>
   );
 }

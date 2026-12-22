@@ -212,6 +212,7 @@ export function useBlock() {
       keys.profiles,
       keys.feed,
       keys.clubs,
+      keys.reads,
       keys.lists,
       keys.allAnnotations,
     ],

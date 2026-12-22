@@ -11,8 +11,8 @@ import {
   useStreak,
   useUploadBook,
 } from "@foxing/client";
-import type { GoalWithProgress, Shelf, ShelfStatus, Streak } from "@foxing/types";
-import { useState } from "react";
+import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
+import { type ReactNode, useState } from "react";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
@@ -113,7 +113,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                       className="cap-card cap-stack fx-library-card-2"
                       data-gap="5"
                     >
-                      <Link to={bookHref(e.slug)} className="relative block">
+                      <BookLink entry={e} className="relative block">
                         <CoverImage
                           src={e.coverUrl}
                           alt={`Cover of ${e.title}`}
@@ -141,29 +141,31 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                             />
                           </span>
                         ) : null}
-                      </Link>
+                      </BookLink>
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <Link to={bookHref(e.slug)} className="fx-library-link-2">
+                        <BookLink entry={e} className="fx-library-link-2">
                           {e.title}
-                        </Link>
+                        </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                          {e.author}
+                          {waiting(e) ? (e.fileProblem ?? "Adding…") : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
                         {isUploadSlug(e.slug) ? <RemoveUpload bookId={e.bookId} /> : null}
-                        <BookStatusControl
-                          book={{
-                            id: e.bookId,
-                            slug: e.slug,
-                            title: e.title,
-                            author: e.author,
-                            coverUrl: e.coverUrl,
-                          }}
-                          currentStatus={e.status}
-                          signedIn
-                          loginHref={SIGN_IN_PATH}
-                        />
+                        {waiting(e) ? null : (
+                          <BookStatusControl
+                            book={{
+                              id: e.bookId,
+                              slug: e.slug,
+                              title: e.title,
+                              author: e.author,
+                              coverUrl: e.coverUrl,
+                            }}
+                            currentStatus={e.status}
+                            signedIn
+                            loginHref={SIGN_IN_PATH}
+                          />
+                        )}
                       </div>
                     </div>
                   ))}
@@ -187,13 +189,33 @@ export default function Library({ loaderData }: Route.ComponentProps) {
 // An uploaded book opens straight in the reader: it has no public page. Its slug starts u_, which no catalog slug does.
 const isUploadSlug = (slug: string) => slug.startsWith("u_");
 const bookHref = (slug: string) => (isUploadSlug(slug) ? `/read/${slug}` : `/books/${slug}`);
+/** An upload still being unpacked, or one that could not be. */
+const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
+
+/** A book's cover or title; a link once there is something to open. */
+function BookLink({
+  entry,
+  className,
+  children,
+}: {
+  entry: LibraryEntry;
+  className: string;
+  children: ReactNode;
+}) {
+  if (waiting(entry)) return <div className={className}>{children}</div>;
+  return (
+    <Link to={bookHref(entry.slug)} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 function UploadBook() {
   const upload = useUploadBook();
   return (
     <div className="cap-stack" data-gap="2">
       <label className="cap-btn" data-variant="secondary">
-        {upload.pending ? "Adding…" : "Add your own book"}
+        {upload.pending ? "Uploading…" : "Add your own book"}
         <input
           type="file"
           accept=".epub,application/epub+zip"
@@ -207,7 +229,7 @@ function UploadBook() {
         />
       </label>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB. It stays private to you.
+        A DRM-free EPUB, up to 40 MB. It stays private to you.
       </p>
       <FormError error={upload.error} />
     </div>

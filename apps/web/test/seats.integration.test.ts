@@ -1,5 +1,5 @@
 // A seat in a read: buying it, the leader's share, and every way its money comes back.
-import { ordersDomain, ordersRepo, schema } from "@foxing/core";
+import { ordersDomain, ordersRepo, schema, seatBilling } from "@foxing/core";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
@@ -423,7 +423,7 @@ describe("a monthly seat", () => {
     expect((await post(f, `/orders/${orderId}/cancel`, "leader")).status).toBe(404);
 
     // Leaving stops the charges at once and refunds nothing.
-    await ordersDomain.stopSeatBilling(f.m, "r1", "reader");
+    await seatBilling(f.m, () => false).stopSeatBilling("r1", "reader");
     expect(f.asked.ended.at(-1)).toEqual({ id: "sub_seat", when: "now" });
     expect(await ordersDomain.closeReadBilling(f.m, "r1", "finished")).toBe(0);
     expect(f.asked.ended.at(-1)).toEqual({ id: "sub_seat", when: "now" });

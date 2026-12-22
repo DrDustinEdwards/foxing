@@ -9,13 +9,13 @@ import {
   readGate,
   schema,
 } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedBook, seedUser } from "./test-api";
+import { NOW, ago, markChapter, seedPeople, seedRelease as release } from "./read-fixture";
+import { seedBook } from "./test-api";
 
 const db = () => createDb(env.DB);
 const HOUR = 3_600_000;
-const NOW = new Date();
-const ago = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
 
 describe("the gate's table", () => {
   const seat = { classic: false, leads: false, seat: true, finished: false, revealed: false };
@@ -66,83 +66,16 @@ describe("the gate's table", () => {
 });
 
 describe("the gate on stored reads (local D1)", () => {
-  beforeEach(async () => {
-    const d = db();
-    await d.delete(schema.clubs);
-    await d.delete(schema.books);
-    await d.delete(schema.profiles);
-    await d.delete(schema.user);
-    for (const id of ["writer", "co", "reader", "late", "gone", "stranger"]) await seedUser(id);
-  });
-
-  /** A release of three one-file chapters with a picture, in a published read: chapter 1 opened, chapter 2 opens later, 3 has no date. */
-  async function seedRelease(read: Partial<typeof schema.clubs.$inferInsert> = {}) {
-    await seedBook("rel", { slug: "r_rel", sourceType: "release", addedBy: "writer" });
-    const chapters = await db()
-      .insert(schema.bookChapters)
-      .values(
-        [0, 1, 2].map((i) => ({
-          bookId: "rel",
-          position: i,
-          title: `Chapter ${i + 1}`,
-          href: `c${i}.xhtml`,
-          spans: [{ href: `c${i}.xhtml`, from: 0, to: 1, weight: 1 }],
-        })),
-      )
-      .returning({ id: schema.bookChapters.id });
-    const ids = chapters.map((c) => c.id);
-    await db()
-      .insert(schema.clubs)
-      .values({
-        id: "read",
-        name: "A read",
-        creatorId: "writer",
-        currentBookId: "rel",
-        publishedAt: ago(48),
-        ...read,
-      });
-    await db()
-      .insert(schema.readChapters)
-      .values([
-        {
-          clubId: "read",
-          chapterId: ids[0],
-          position: 0,
-          opensAt: ago(24),
-          intro: "Watch the door.",
-        },
-        { clubId: "read", chapterId: ids[1], position: 1, opensAt: ago(-24), intro: "Later." },
-        { clubId: "read", chapterId: ids[2], position: 2, opensAt: null },
-      ]);
-    await db()
-      .insert(schema.clubMembers)
-      .values([
-        { clubId: "read", userId: "writer", role: "owner" },
-        { clubId: "read", userId: "co", role: "moderator" },
-        { clubId: "read", userId: "reader" },
-        { clubId: "read", userId: "late", status: "past_due" },
-        { clubId: "read", userId: "gone", status: "ended" },
-      ]);
-    return ids;
-  }
-
-  async function mark(userId: string, chapterId: string, what: "finishedAt" | "revealedAt") {
-    const [trip] = await db()
-      .insert(schema.readThroughs)
-      .values({ userId, bookId: "rel", startedAt: ago(30) })
-      .returning({ id: schema.readThroughs.id });
-    await db()
-      .insert(schema.readerChapters)
-      .values({
-        readThroughId: trip.id,
-        chapterId,
-        userId,
-        bookId: "rel",
-        reachedAt: ago(20),
-        [what]: ago(10),
-        source: "done",
-      });
-  }
+  beforeEach(() => seedPeople(["writer", "co", "reader", "late", "gone", "stranger"]));
+  const seedRelease = (read: Partial<typeof schema.clubs.$inferInsert> = {}) =>
+    release(
+      [
+        { userId: "reader" },
+        { userId: "late", status: "past_due" },
+        { userId: "gone", status: "ended" },
+      ],
+      read,
+    );
 
   it("opens a chapter's text and guidance when it opens, and its talk when the reader finishes or reveals it", async () => {
     const [one, two, three] = await seedRelease();
@@ -156,10 +89,10 @@ describe("the gate on stored reads (local D1)", () => {
     });
     expect(before.answers(three).text).toBe(false);
 
-    await mark("reader", one, "finishedAt");
-    await mark("late", one, "revealedAt");
+    await markChapter("reader", one, "finishedAt");
+    await markChapter("late", one, "revealedAt");
     // A reveal of a chapter that has not opened opens nothing.
-    await mark("late", two, "revealedAt");
+    await markChapter("late", two, "revealedAt");
     expect((await readGate(db(), "reader", "read", NOW))!.answers(one).group).toBe(true);
     const late = (await readGate(db(), "late", "read", NOW))!;
     expect(late.answers(one).group).toBe(true);
@@ -232,6 +165,37 @@ describe("the gate on stored reads (local D1)", () => {
     addedBy: "writer",
     withdrawnBy: null,
   };
+
+  it("opens a chapter outside the schedule with the scheduled chapter it comes before, or the last one", async () => {
+    const [one, two, three] = await seedRelease();
+    // A foreword before chapter 1 and an afterword after chapter 3, neither scheduled; chapter 2 leaves the schedule too.
+    const [foreword, afterword] = (
+      await db()
+        .insert(schema.bookChapters)
+        .values([
+          { bookId: "rel", position: -1, title: "Foreword", href: "f.xhtml", isBody: false },
+          { bookId: "rel", position: 3, title: "Afterword", href: "a.xhtml", isBody: false },
+        ])
+        .returning({ id: schema.bookChapters.id })
+    ).map((c) => c.id);
+    await db().delete(schema.readChapters).where(eq(schema.readChapters.chapterId, two));
+
+    const gate = (await readGate(db(), "reader", "read", NOW))!;
+    // The foreword follows chapter 1, which is open; chapter 2 and the afterword follow chapter 3, which has no date.
+    expect(gate.answers(foreword)).toEqual({
+      text: true,
+      guidance: true,
+      group: false,
+      write: true,
+    });
+    expect([two, three, afterword].map((id) => gate.isOpen(id))).toEqual([false, false, false]);
+    expect(gate.answers(afterword).text).toBe(false);
+    expect(await bookAccess(db(), "reader", BOOK, NOW)).toEqual(new Set([foreword, one]));
+
+    // Finishing the chapter it follows opens the foreword's shared notes as well.
+    await markChapter("reader", one, "finishedAt");
+    expect((await readGate(db(), "reader", "read", NOW))!.answers(foreword).group).toBe(true);
+  });
 
   it("opens a release as far as a seat's chapters have opened, and to nobody else", async () => {
     const [one] = await seedRelease();

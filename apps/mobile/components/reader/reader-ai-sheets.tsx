@@ -10,7 +10,6 @@ import type { useReaderWrites } from "@/lib/reader-data";
 export function ReaderAiSheets({
   bookId,
   bookTitle,
-  chapterTitle,
   readId,
   targetLanguage,
   writes,
@@ -28,8 +27,7 @@ export function ReaderAiSheets({
 }: {
   bookId: string;
   bookTitle: string;
-  chapterTitle: string;
-  /** The club read that discussion questions are drafted for, when there is one. */
+  /** The read the reader is in, when there is one. */
   readId?: string;
   targetLanguage: string;
   writes: ReturnType<typeof useReaderWrites>;
@@ -53,6 +51,7 @@ export function ReaderAiSheets({
           word={wordSheet.word}
           sentence={wordSheet.surroundingText}
           bookId={bookId}
+          readId={readId}
           onSaveWord={writes.saveWord}
           onClose={() => onCloseWord()}
         />
@@ -63,14 +62,16 @@ export function ReaderAiSheets({
           visible
           passage={passageSheet.text}
           bookId={bookId}
+          readId={readId}
           onSavePassage={() =>
             writes.addAnnotation({
               type: "commonplace",
+              visibility: "private",
               locator: passageSheet.cfi
                 ? (decodeLocator(passageSheet.cfi) as unknown as Record<string, unknown>)
                 : null,
-              selectedText: passageSheet.text.slice(0, 4000),
-              chapter: chapterTitle || null,
+              // Without a place in the book the server takes 300 characters at most.
+              quote: passageSheet.text.slice(0, passageSheet.cfi ? 4000 : 300),
             })
           }
           onClose={() => onClosePassage()}
@@ -81,6 +82,7 @@ export function ReaderAiSheets({
         visible={chatOpen}
         bookTitle={bookTitle}
         bookId={bookId}
+        readId={readId}
         seedQuestion={chatSeed}
         onClose={onCloseChat}
       />
@@ -93,7 +95,7 @@ export function ReaderAiSheets({
             ? {
                 action: companionTool,
                 bookId: bookId,
-                readId: companionTool === "discussion_starter" ? readId : undefined,
+                readId,
               }
             : null
         }
@@ -108,6 +110,7 @@ export function ReaderAiSheets({
             ? {
                 action: "bilingual_paragraph",
                 bookId: bookId,
+                readId,
                 selection: { text: translateText.slice(0, 4000) },
                 targetLanguage: targetLanguage,
               }

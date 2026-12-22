@@ -44,6 +44,7 @@ const readFields = {
   openTime: hhmm,
   pace,
   selfPaced: z.boolean(),
+  adultsOnly: z.boolean(),
   price,
 };
 

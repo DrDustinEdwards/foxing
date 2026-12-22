@@ -6,27 +6,22 @@ import * as clubsRepo from "../repositories/clubs";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 
-/**
- * The payment moves a read or seat change sets off. They are PAY's (ordersDomain); the routes pass them in, so a seat never changes
- * money by itself.
- */
+/** The payment moves a read or seat change sets off (seat-billing.ts); the routes pass them in, so a seat never changes money by itself. */
 export type SeatBilling = {
   /** The leader removed a paying reader: the unopened share goes back. */
   refundSeat: (readId: string, userId: string) => Promise<number>;
   /** A reader left: a monthly seat stops charging. */
   stopSeatBilling: (readId: string, userId: string) => Promise<void>;
-  /** The read ended. Returns how many orders were refunded. */
+  /** The read ended. Returns how many orders were refunded. Safe to ask again. */
   closeReadBilling: (readId: string, why: "canceled" | "finished") => Promise<number>;
+  /** What canceling the read now would give back to its readers in all. */
+  refundOnCancel: (readId: string) => Promise<number>;
+  /** The read has a new leader: coming monthly payments are theirs, and their own seat is no longer one they pay for. */
+  leaderChanged: (readId: string, toUserId: string) => Promise<void>;
+  /** A leader deletes their account: what Stripe still holds for them is logged for a person to send. */
+  leaderLeaves: (userId: string) => Promise<void>;
   /** Whether this person may take payments: a leader account with payouts enabled, or one of Foxing's administrators. */
   payoutsEnabled: (userId: string) => Promise<boolean>;
-};
-
-/** No payments: nothing was ever paid, and nobody can take money, so no priced read can be published. */
-export const noBilling: SeatBilling = {
-  refundSeat: async () => 0,
-  stopSeatBilling: async () => {},
-  closeReadBilling: async () => 0,
-  payoutsEnabled: async () => false,
 };
 
 export async function requireActive(
