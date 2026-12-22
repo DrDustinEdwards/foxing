@@ -5,7 +5,7 @@ import type { ReadNote } from "@foxing/types";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
-import { personName } from "~/lib/read-words";
+import { personName } from "@foxing/client";
 
 export type NotePlace = {
   readId: string;

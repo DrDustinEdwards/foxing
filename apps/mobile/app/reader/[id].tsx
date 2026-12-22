@@ -198,7 +198,7 @@ export default function Reader() {
         }
         break;
       case "my-clubs":
-        if (read) router.push(`/clubs/${read.id}` as never);
+        if (read) router.push(`/reads/${read.id}` as never);
         break;
       case "listen":
         void (async () => {

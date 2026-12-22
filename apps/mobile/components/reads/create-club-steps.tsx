@@ -136,7 +136,7 @@ export function BookStep({
 }
 
 /** Search the catalog by title and pick one book. */
-export function BookSearch({ onPick }: { onPick: (book: W.BookCard) => void }) {
+function BookSearch({ onPick }: { onPick: (book: W.BookCard) => void }) {
   const colors = useColors();
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");

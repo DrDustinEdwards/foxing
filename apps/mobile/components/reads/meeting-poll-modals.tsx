@@ -1,4 +1,4 @@
-import { useAddSchedule, useCreateMeeting, useCreatePoll } from "@foxing/client";
+import { useCreateMeeting, useCreatePoll } from "@foxing/client";
 import { useColors } from "@/constants/colors";
 import { useState, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -199,64 +199,7 @@ export function AddMeetingModal({
   );
 }
 
-const DAY_MS = 86_400_000;
-
 /** The leader adds one chapter to the schedule. The date starts a week after the last one, so a weekly read is a tap each. */
-export function AddScheduleModal({
-  visible,
-  onClose,
-  clubId,
-  lastUnlock,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  clubId: string;
-  /** The latest date already on the schedule, if any. */
-  lastUnlock: number | null;
-}) {
-  const [chapterName, setChapterName] = useState("");
-  const [typedDay, setTypedDay] = useState<string | null>(null);
-  const [today] = useState(() => Date.now());
-  const day =
-    typedDay ?? new Date(lastUnlock ? lastUnlock + 7 * DAY_MS : today).toISOString().slice(0, 10);
-  const add = useAddSchedule();
-
-  async function save() {
-    const unlockDate = new Date(`${day.trim()}T00:00`).getTime();
-    if (!Number.isFinite(unlockDate)) {
-      Alert.alert("Invalid date", "Use a format like 2026-06-15");
-      return;
-    }
-    const ok = await add.run({ clubId, chapterName: chapterName.trim().slice(0, 240), unlockDate });
-    if (!ok) {
-      Alert.alert("Could not add", "Check the details and try again.");
-      return;
-    }
-    setChapterName("");
-    setTypedDay(null);
-    onClose();
-  }
-
-  return (
-    <FormModal
-      visible={visible}
-      onClose={onClose}
-      title="Add to the schedule"
-      canSave={Boolean(chapterName.trim() && day.trim())}
-      saving={add.pending}
-      onSave={() => void save()}
-    >
-      <FieldInput
-        label="What to read"
-        value={chapterName}
-        onChange={setChapterName}
-        placeholder="Chapters 1 to 3"
-      />
-      <FieldInput label="Opens on" value={day} onChange={setTypedDay} placeholder="2026-06-15" />
-    </FormModal>
-  );
-}
-
 export function AddPollModal({
   visible,
   onClose,

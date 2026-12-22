@@ -20,9 +20,15 @@ const STATE: Record<ReadCard["state"], string> = {
   cancelled: "Called off", // codespell:ignore
 };
 
-export function readLine(read: ReadCard): string {
+/** `price` is false where a seat's price may not be shown: a phone whose store country does not allow it. */
+export function readLine(read: ReadCard, price = true): string {
   const readers = `${read.seatsTaken} ${read.seatsTaken === 1 ? "reader" : "readers"}`;
   const state =
     read.state === "open" && read.startsOn ? `Starts ${read.startsOn}` : STATE[read.state];
-  return [`Led by ${personName(read.leader)}`, state, readers, priceWords(read.price)].join(" · ");
+  return [
+    `Led by ${personName(read.leader)}`,
+    state,
+    readers,
+    ...(price ? [priceWords(read.price)] : []),
+  ].join(" · ");
 }

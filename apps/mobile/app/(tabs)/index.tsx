@@ -124,7 +124,7 @@ export default function Today() {
             title="You are not in a read yet."
           >
             <View className="flex-row" style={{ gap: 8 }}>
-              <Button label="Find a read" onPress={() => router.push("/(tabs)/clubs")} />
+              <Button label="Find a read" onPress={() => router.push("/(tabs)/reads")} />
               <Button
                 label="Browse the library"
                 quiet
@@ -165,9 +165,9 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
       action={chapter ? (done ? "Join the talk" : "Read today's chapter") : "See the read"}
       quiet={done || !chapter}
       onAction={() =>
-        router.push((chapter && !done ? `/reader/${read.book.id}` : `/clubs/${read.id}`) as never)
+        router.push((chapter && !done ? `/reader/${read.book.id}` : `/reads/${read.id}`) as never)
       }
-      onOpen={() => router.push(`/clubs/${read.id}` as never)}
+      onOpen={() => router.push(`/reads/${read.id}` as never)}
     />
   );
 }

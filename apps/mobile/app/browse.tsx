@@ -174,7 +174,7 @@ export default function Discover() {
                 <ClubMiniCard
                   key={c.id}
                   club={c}
-                  onPress={() => router.push(`/clubs/${c.id}` as never)}
+                  onPress={() => router.push(`/reads/${c.id}` as never)}
                 />
               ))}
             </ScrollView>

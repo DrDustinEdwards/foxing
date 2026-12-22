@@ -29,10 +29,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="clubs"
+        name="reads"
         options={{
-          title: "Clubs",
-          tabBarAccessibilityLabel: "Clubs tab",
+          title: "Reads",
+          tabBarAccessibilityLabel: "Reads tab",
           tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
         }}
       />
