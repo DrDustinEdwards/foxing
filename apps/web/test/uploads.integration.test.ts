@@ -2,14 +2,17 @@ import { env } from "cloudflare:test";
 import {
   addUpload,
   createDb,
+  eraseAccountData,
   isPrivateSlug,
   removeUpload,
   schema,
+  uploadFilesOf,
   UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
+import { noMoney, seedUser, testApi } from "./test-api";
 import { describe, expect, it } from "vitest";
 
 const db = () => createDb(env.DB);
@@ -62,6 +65,39 @@ describe("uploaded books", () => {
 
     await removeUpload(db(), env.MEDIA, "up-owner", bookId);
     expect(await env.MEDIA.head(`reader/${slug}/manifest.json`)).toBeNull();
+  });
+
+  it("removes every upload of a reader whose account is deleted, by an admin or by the reader, and nobody else's", async () => {
+    await user("up-leaving");
+    await user("up-staying");
+    const gone = await addUpload(db(), env.MEDIA, { userId: "up-leaving" }, await epub());
+    const kept = await addUpload(db(), env.MEDIA, { userId: "up-staying" }, await epub());
+
+    await seedUser("admin");
+    const res = await testApi({ checkAdminAccess: async () => true }).fetch(
+      new Request("https://test.local/admin/users/up-leaving", {
+        method: "DELETE",
+        headers: { "x-test-user": "admin" },
+      }),
+      env as never,
+    );
+    expect(res.status).toBe(200);
+
+    expect(await env.MEDIA.list({ prefix: `reader/${gone.slug}/` })).toMatchObject({ objects: [] });
+    expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();
+    // The reader's own deletion: the erase drops the rows, and the files go once it has gone through.
+    await user("up-self");
+    const own = await addUpload(db(), env.MEDIA, { userId: "up-self" }, await epub());
+    const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
+    await eraseAccountData(db(), "up-self", {}, noMoney());
+    expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
+    await removeFiles();
+    expect(await env.MEDIA.list({ prefix: `reader/${own.slug}/` })).toMatchObject({ objects: [] });
+
+    const left = await db().select({ id: schema.books.id }).from(schema.books);
+    expect(left.map((b) => b.id)).not.toContain(gone.bookId);
+    expect(left.map((b) => b.id)).not.toContain(own.bookId);
+    expect(left.map((b) => b.id)).toContain(kept.bookId);
   });
 
   it("refuses a DRM book and a file that is not an EPUB", async () => {

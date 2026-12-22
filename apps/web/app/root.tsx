@@ -28,7 +28,7 @@ import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
 import stylesheet from "./app.css?url";
 import { cloudflareContext } from "./context";
-import { getNavMenu, getNavUser } from "./lib/nav.server";
+import { getNavUser } from "./lib/nav.server";
 import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
 import { SITE_ORIGIN, WEB_ANALYTICS_BEACON, WEB_ANALYTICS_TOKEN } from "./lib/origins";
@@ -38,8 +38,7 @@ import { markup } from "capsomer/behavior/trusted-html";
 // navUser is null for anonymous requests, keeping the server-rendered HTML signed-out (and edge-cacheable).
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const [navUser, navMenu] = await Promise.all([getNavUser(env, request), getNavMenu(env)]);
-  return { navUser, navMenu };
+  return { navUser: await getNavUser(env, request) };
 }
 
 export function meta({ error }: Route.MetaArgs) {

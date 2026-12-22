@@ -32,6 +32,10 @@ const COLLECTION_LINKS = [
   { to: "/highlights", label: "Highlights" },
   { to: "/commonplace", label: "Commonplace" },
 ];
+const READER_LINKS = [
+  { to: "/feed", label: "Feed" },
+  { to: "/people", label: "People" },
+];
 
 function MenuLink({
   to,
@@ -57,16 +61,24 @@ function MenuLink({
   );
 }
 
-function CollectionsRow() {
+function LinksRow({
+  label,
+  icon,
+  links,
+}: {
+  label: string;
+  icon: string;
+  links: { to: string; label: string }[];
+}) {
   return (
     <div className="fx-acct-row">
       <span className="fx-acct-icon">
-        <Icon d={iconFolder} />
+        <Icon d={icon} />
       </span>
       <div className="cap-shrink">
-        <span className="fx-acct-label">Collections</span>
+        <span className="fx-acct-label">{label}</span>
         <span className="fx-acct-sub fx-acct-inline">
-          {COLLECTION_LINKS.map((l, i) => (
+          {links.map((l, i) => (
             <span key={l.to}>
               {i > 0 ? <span aria-hidden="true">·</span> : null}
               <Link to={l.to}>{l.label}</Link>
@@ -142,7 +154,7 @@ export function headerAccount(
         links: [
           ...READING_LINKS.map((l) => ({ label: l.label, href: l.to })),
           { label: "Vocabulary", href: "/vocabulary" },
-          ...COLLECTION_LINKS.map((l) => ({ label: l.label, href: l.to })),
+          ...[...COLLECTION_LINKS, ...READER_LINKS].map((l) => ({ label: l.label, href: l.to })),
           { label: "Find next book", href: "/find-next-book" },
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Profile", href: `/u/${user.username}` },
@@ -222,7 +234,8 @@ function AccountPanel({
       </div>
 
       <div className="fx-acct-group">
-        <CollectionsRow />
+        <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
+        <LinksRow label="Readers" icon={OWN.profile} links={READER_LINKS} />
       </div>
 
       <div className="fx-acct-group">

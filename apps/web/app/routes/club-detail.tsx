@@ -1,5 +1,6 @@
 import { useClubLive, useClubPage } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
+import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -37,6 +38,11 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
             <h1 className="cap-title" data-size="1">
               {club.name}
             </h1>
+            {isModerator ? (
+              <p className="cap-text" data-size="small" data-face="ui">
+                <Link to={`/reads/${club.slug ?? club.id}/lead`}>Lead this read</Link>
+              </p>
+            ) : null}
             {club.description ? <p className="fx-club-detail-text">{club.description}</p> : null}
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
               {club.memberCount} {club.memberCount === 1 ? "member" : "members"}

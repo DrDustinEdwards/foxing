@@ -7,6 +7,7 @@ import {
   type ClubSuccessors,
   createDb,
   eraseAccountData,
+  uploadFilesOf,
   schema,
   type SeatBilling,
 } from "@foxing/core";
@@ -105,7 +106,9 @@ async function buildAuth(env: Env) {
           // Only DELETE /api/v1/account deletes: it brings the hand-overs and the payment moves a deletion sets off.
           const left = leaving.getStore();
           if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
+          const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, left.successors, left.billing);
+          await removeFiles();
         },
       },
     },
