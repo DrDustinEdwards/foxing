@@ -1,17 +1,27 @@
-// The one file that talks to Stripe, with fetch and SubtleCrypto (the SDK was 238 KB of the Worker for four calls).
+// The one file that talks to Stripe, with fetch and SubtleCrypto (the SDK was 238 KB of the Worker for a handful of calls).
 // Routes depend on the BillingClient interface; tests inject a stub.
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
-import { TRIAL_DAYS } from "./config";
+import type { BillingPlan, BillingPriceConfig } from "./config";
+import { type ConnectClient, connectCalls } from "./connect";
+import { StripeError, id, stripeCaller } from "./stripe-call";
 import { pickCurrentSubscription } from "./webhook";
 
+/** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
+export type CheckoutLine =
+  | { priceId: string }
+  | { name: string; amountCents: number; currency: string; monthly: boolean };
+
 export type BillingCheckoutArgs = {
-  priceId: string;
+  /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
+  orderId: string;
+  line: CheckoutLine;
+  quantity: number;
+  /** Free days before the first charge; Plus only, for a reader who has never subscribed. */
+  trialDays: number | null;
   customerEmail: string;
   clientReferenceId: string;
   existingCustomerId: string | null;
-  /** The free trial applies only to a reader who has never subscribed. */
-  trial: boolean;
   successUrl: string;
   cancelUrl: string;
   /** Stripe returns the same session for a repeated request with this key, so a retried call opens no second one. */
@@ -20,28 +30,74 @@ export type BillingCheckoutArgs = {
   expiresAt: number;
 };
 
+export type BillingInvoiceArgs = {
+  orderId: string;
+  payerName: string;
+  payerEmail: string;
+  description: string;
+  amountCents: number;
+  currency: string;
+  daysUntilDue: number;
+  idempotencyKey: string;
+};
+
 export type BillingPortalArgs = { customerId: string; returnUrl: string };
 
-export type BillingEventLite = { id: string; type: string; object: Record<string, unknown> };
+/** `account` is set on an event about a leader's connected account. */
+export type BillingEventLite = {
+  id: string;
+  type: string;
+  object: Record<string, unknown>;
+  account: string | null;
+};
 
 export type BillingSubscriptionLite = {
+  id: string;
   status: string;
   currentPeriodEnd: number | null;
   customerId: string;
+  cancelAtPeriodEnd: boolean;
+  orderId: string | null;
+  /** Which Plus price it bills, or null for a subscription that is not Plus (a monthly seat). */
+  plusPlan: BillingPlan | null;
 };
 
-export interface BillingClient {
-  createCheckoutSession(args: BillingCheckoutArgs): Promise<{ url: string }>;
+export type BillingPayment = {
+  chargeId: string;
+  amountCents: number;
+  /** What Stripe kept; null until Stripe has written the charge to the balance. */
+  cardFeeCents: number | null;
+  refundedCents: number;
+};
+
+export interface BillingClient extends ConnectClient {
+  createCheckoutSession(args: BillingCheckoutArgs): Promise<{ id: string; url: string }>;
+  /** Closes a session nobody should pay any more. One already paid or expired is left as it is. */
+  expireCheckoutSession(sessionId: string): Promise<void>;
   createPortalSession(args: BillingPortalArgs): Promise<{ url: string }>;
+  /** A Stripe-hosted invoice, emailed to a payer who is not a Foxing user. */
+  createInvoice(args: BillingInvoiceArgs): Promise<{ id: string; url: string }>;
   verifyWebhook(payload: string, signature: string): Promise<BillingEventLite>;
   getSubscription(subscriptionId: string): Promise<BillingSubscriptionLite>;
+  /** The customer's current Plus subscription: one whose price is a Plus price. A seat's subscription never counts. */
   getCurrentSubscription(customerId: string): Promise<BillingSubscriptionLite | null>;
+  endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
+  /** The payment intent that paid an invoice, null while it is unpaid. */
+  getInvoicePayment(invoiceId: string): Promise<string | null>;
+  getPayment(paymentIntentId: string): Promise<BillingPayment>;
+  createRefund(args: {
+    paymentIntentId: string;
+    amountCents: number;
+    idempotencyKey: string;
+  }): Promise<void>;
 }
 
-/** The Stripe API version every request uses, pinned so it never changes silently; the webhook endpoint in the Stripe Dashboard must use it too, since an endpoint's version decides event shape. Foxhound pins the same. */
-export const STRIPE_API_VERSION = "2026-11-18.endive";
-
-export type StripeBillingConfig = { secretKey: string; webhookSecret: string };
+export type StripeBillingConfig = {
+  secretKey: string;
+  /** The account's own endpoint first, then the connected accounts' endpoint when there is one. */
+  webhookSecrets: string[];
+  prices: BillingPriceConfig;
+};
 
 /** Thrown by the not-configured stub so the API answers 503 rather than a raw 500. */
 export class BillingNotConfiguredError extends Error {
@@ -56,75 +112,77 @@ export function notConfiguredBilling(): BillingClient {
   const fail = (): never => {
     throw new BillingNotConfiguredError();
   };
-  return {
-    createCheckoutSession: fail,
-    createPortalSession: fail,
-    verifyWebhook: fail,
-    getSubscription: fail,
-    getCurrentSubscription: fail,
-  };
+  return new Proxy({} as BillingClient, { get: () => fail });
 }
 
 type StripeSubscription = {
+  id: string;
   status: string;
   customer: string | { id: string };
+  cancel_at_period_end?: boolean;
+  metadata?: Record<string, string>;
   current_period_end?: number;
-  items?: { data?: { current_period_end?: number }[] };
+  items?: { data?: { current_period_end?: number; price?: { id: string } }[] };
 };
 
-function lite(sub: StripeSubscription): BillingSubscriptionLite {
-  const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+function lite(sub: StripeSubscription, prices: BillingPriceConfig): BillingSubscriptionLite {
+  const items = sub.items?.data ?? [];
+  const end = sub.current_period_end ?? items[0]?.current_period_end;
   return {
+    id: sub.id,
     status: sub.status,
     currentPeriodEnd: typeof end === "number" ? end : null,
     customerId: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+    orderId: sub.metadata?.order_id ?? null,
+    plusPlan: items.some((i) => i.price?.id === prices.annual)
+      ? "annual"
+      : items.some((i) => i.price?.id === prices.monthly)
+        ? "monthly"
+        : null,
   };
 }
 
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 
-function formFields(value: unknown, key: string, out: URLSearchParams) {
-  if (value === undefined) return;
-  if (value !== null && typeof value === "object") {
-    for (const [k, v] of Object.entries(value)) formFields(v, `${key}[${k}]`, out);
-  } else out.append(key, String(value));
-}
-
 export function createStripeBilling(config: StripeBillingConfig): BillingClient {
-  async function call<T>(
-    method: "GET" | "POST",
-    path: string,
-    params: Record<string, unknown>,
-    idempotencyKey?: string,
-  ): Promise<T> {
-    const fields = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) formFields(v, k, fields);
-    const init = {
-      method,
-      headers: {
-        authorization: `Bearer ${config.secretKey}`,
-        "stripe-version": STRIPE_API_VERSION,
-        ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
-      },
-      signal: AbortSignal.timeout(20_000),
-    };
-    const res =
-      method === "GET"
-        ? await fetch(`https://api.stripe.com/v1/${path}?${fields}`, init)
-        : await fetch(`https://api.stripe.com/v1/${path}`, { ...init, body: fields });
-    if (!res.ok) throw new Error(`Stripe ${method} ${path} answered ${res.status}.`);
-    return (await res.json()) as T;
-  }
+  const call = stripeCaller(config.secretKey);
 
   return {
     async createCheckoutSession(a) {
-      const session = await call<{ url?: string }>(
+      const monthly = "priceId" in a.line || a.line.monthly;
+      const metadata = { order_id: a.orderId };
+      const session = await call<{ id: string; url?: string }>(
         "POST",
         "checkout/sessions",
         {
-          mode: "subscription",
-          line_items: [{ price: a.priceId, quantity: 1 }],
-          ...(a.trial ? { subscription_data: { trial_period_days: TRIAL_DAYS } } : {}),
+          mode: monthly ? "subscription" : "payment",
+          line_items: [
+            "priceId" in a.line
+              ? { price: a.line.priceId, quantity: a.quantity }
+              : {
+                  price_data: {
+                    currency: a.line.currency,
+                    unit_amount: a.line.amountCents,
+                    product_data: { name: a.line.name },
+                    ...(a.line.monthly ? { recurring: { interval: "month" } } : {}),
+                  },
+                  quantity: a.quantity,
+                },
+          ],
+          metadata,
+          ...(monthly
+            ? {
+                subscription_data: {
+                  metadata,
+                  ...(a.trialDays ? { trial_period_days: a.trialDays } : {}),
+                },
+              }
+            : // One customer per reader, so a seat bought once and Plus share the reader's billing page.
+              {
+                payment_intent_data: { metadata },
+                customer_creation: a.existingCustomerId ? undefined : "always",
+              }),
           client_reference_id: a.clientReferenceId,
           ...(a.existingCustomerId
             ? { customer: a.existingCustomerId }
@@ -133,10 +191,18 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           cancel_url: a.cancelUrl,
           expires_at: a.expiresAt,
         },
-        a.idempotencyKey,
+        { idempotencyKey: a.idempotencyKey },
       );
       if (!session.url) throw new Error("Stripe did not return a checkout URL.");
-      return { url: session.url };
+      return { id: session.id, url: session.url };
+    },
+
+    async expireCheckoutSession(sessionId) {
+      try {
+        await call("POST", `checkout/sessions/${id(sessionId)}/expire`);
+      } catch (err) {
+        if (!(err instanceof StripeError && err.refused)) throw err;
+      }
     },
 
     async createPortalSession(a) {
@@ -147,30 +213,86 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       return { url: session.url };
     },
 
+    // https://docs.stripe.com/invoicing/integration: customer, draft invoice, its one line, then finalize, which gives the hosted page.
+    async createInvoice(a) {
+      const metadata = { order_id: a.orderId };
+      const customer = await call<{ id: string }>(
+        "POST",
+        "customers",
+        { name: a.payerName, email: a.payerEmail, metadata },
+        { idempotencyKey: `${a.idempotencyKey}:customer` },
+      );
+      const invoice = await call<{ id: string }>(
+        "POST",
+        "invoices",
+        {
+          customer: customer.id,
+          collection_method: "send_invoice",
+          days_until_due: a.daysUntilDue,
+          description: a.description,
+          metadata,
+        },
+        { idempotencyKey: `${a.idempotencyKey}:invoice` },
+      );
+      await call(
+        "POST",
+        "invoiceitems",
+        {
+          customer: customer.id,
+          invoice: invoice.id,
+          amount: a.amountCents,
+          currency: a.currency,
+          description: a.description,
+        },
+        { idempotencyKey: `${a.idempotencyKey}:item` },
+      );
+      const open = await call<{ hosted_invoice_url?: string }>(
+        "POST",
+        `invoices/${id(invoice.id)}/finalize`,
+        {},
+        { idempotencyKey: `${a.idempotencyKey}:finalize` },
+      );
+      if (!open.hosted_invoice_url) throw new Error("Stripe did not return an invoice page.");
+      await call(
+        "POST",
+        `invoices/${id(invoice.id)}/send`,
+        {},
+        {
+          idempotencyKey: `${a.idempotencyKey}:send`,
+        },
+      );
+      return { id: invoice.id, url: open.hosted_invoice_url };
+    },
+
     // Stripe-Signature: t=<seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">, one v1 per secret in rotation.
     async verifyWebhook(payload, signature) {
       const parts = signature.split(",").map((p) => p.split("=") as [string, string]);
       const t = parts.find(([k]) => k === "t")?.[1] ?? "";
-      const expected = await hmacSha256Hex(config.webhookSecret, `${t}.${payload}`);
       let ok = false;
-      for (const [k, v] of parts) if (k === "v1" && (await safeEqual(v, expected))) ok = true;
+      for (const secret of config.webhookSecrets) {
+        const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
+        for (const [k, v] of parts) if (k === "v1" && (await safeEqual(v, expected))) ok = true;
+      }
       if (!ok || Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS)
         throw new Error("Stripe webhook signature is not valid.");
       const event = JSON.parse(payload) as {
         id: string;
         type: string;
+        account?: string;
         data: { object: Record<string, unknown> };
       };
-      return { id: event.id, type: event.type, object: event.data.object };
+      return {
+        id: event.id,
+        type: event.type,
+        object: event.data.object,
+        account: event.account ?? null,
+      };
     },
 
     async getSubscription(subscriptionId) {
       return lite(
-        await call<StripeSubscription>(
-          "GET",
-          `subscriptions/${encodeURIComponent(subscriptionId)}`,
-          {},
-        ),
+        await call<StripeSubscription>("GET", `subscriptions/${id(subscriptionId)}`),
+        config.prices,
       );
     },
 
@@ -180,10 +302,63 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       const { data } = await call<{ data: StripeSubscription[] }>("GET", "subscriptions", {
         customer: customerId,
         status: "all",
-        limit: 10,
+        limit: 100,
       });
-      const current = pickCurrentSubscription(data);
-      return current ? lite(current) : null;
+      return pickCurrentSubscription(
+        data.map((sub) => lite(sub, config.prices)).filter((sub) => sub.plusPlan),
+      );
     },
+
+    async endSubscription(subscriptionId, when) {
+      try {
+        if (when === "now") await call("DELETE", `subscriptions/${id(subscriptionId)}`);
+        else
+          await call("POST", `subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: true });
+      } catch (err) {
+        // Already ended at Stripe: there is nothing left to stop.
+        if (!(err instanceof StripeError && (err.status === 404 || err.refused))) throw err;
+      }
+    },
+
+    // An invoice no longer names its payment; its invoice payments do
+    // (https://docs.stripe.com/changelog/basil/2025-03-31/add-support-for-multiple-partial-payments-on-invoices).
+    async getInvoicePayment(invoiceId) {
+      const { data } = await call<{
+        data: { status: string; payment: { payment_intent?: string } }[];
+      }>("GET", "invoice_payments", { invoice: invoiceId, limit: 10 });
+      return data.find((p) => p.status === "paid")?.payment.payment_intent ?? null;
+    },
+
+    async getPayment(paymentIntentId) {
+      const intent = await call<{
+        latest_charge: {
+          id: string;
+          amount: number;
+          amount_refunded: number;
+          balance_transaction: { fee: number } | null;
+        } | null;
+      }>("GET", `payment_intents/${id(paymentIntentId)}`, {
+        expand: ["latest_charge.balance_transaction"],
+      });
+      const charge = intent.latest_charge;
+      if (!charge) throw new Error(`Stripe payment ${paymentIntentId} has no charge.`);
+      return {
+        chargeId: charge.id,
+        amountCents: charge.amount,
+        cardFeeCents: charge.balance_transaction?.fee ?? null,
+        refundedCents: charge.amount_refunded,
+      };
+    },
+
+    async createRefund(a) {
+      await call(
+        "POST",
+        "refunds",
+        { payment_intent: a.paymentIntentId, amount: a.amountCents },
+        { idempotencyKey: a.idempotencyKey },
+      );
+    },
+
+    ...connectCalls(call),
   };
 }

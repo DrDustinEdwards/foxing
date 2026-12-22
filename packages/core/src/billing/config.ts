@@ -9,9 +9,40 @@ export const PLUS_PRICING = { monthlyCents: 799, annualCents: 7999 } as const;
 
 export type BillingPriceConfig = { monthly: string; annual: string };
 
+/** A leader keeps this share of a seat after the card fee; Foxing keeps the rest. */
+export const LEADER_SHARE_PERCENT = 85;
+
+/** Stripe charges Foxing for every month a leader is paid out (https://stripe.com/connect/pricing), so a leader is paid once a month, and only once this much is waiting. */
+export const MIN_PAYOUT_CENTS = 2500;
+
+/** How long a seat is held while its buyer is at Stripe; the checkout session expires at the same time. */
+export const SEAT_HOLD_MS = 30 * 60_000;
+
+/** How long an approved reader has to pay for a seat. */
+export const APPROVED_PAY_MS = 72 * 60 * 60_000;
+
+/** A self-paced read is refunded on request for this long, to a reader who has finished no more than one chapter. */
+export const SELF_PACED_REFUND_MS = 7 * 24 * 60 * 60_000;
+
+/** How long a school has to pay an invoice for a class's seats. */
+export const INVOICE_DAYS = 30;
+
+/** Splits one payment once Stripe has said what the card cost. With no transfer (a house read, or a leader paying for their own class) Foxing keeps it all. */
+export function splitPayment(
+  amountCents: number,
+  cardFeeCents: number,
+  transfer: boolean,
+): { leaderCents: number; feeCents: number } {
+  const afterCard = Math.max(0, amountCents - cardFeeCents);
+  const leaderCents = transfer ? Math.floor((afterCard * LEADER_SHARE_PERCENT) / 100) : 0;
+  return { leaderCents, feeCents: afterCard - leaderCents };
+}
+
 export type StripeEnv = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  /** The signing secret of the second webhook endpoint, the one for leaders' connected accounts. Unset until Connect is on. */
+  STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_ANNUAL?: string;
 };
@@ -19,7 +50,7 @@ export type StripeEnv = {
 /** The Stripe settings when all four are set, else null: Plus cannot be bought yet, so billing routes answer 503 and pages offer no upgrade. */
 export function stripeSettings(env: StripeEnv): {
   secretKey: string;
-  webhookSecret: string;
+  webhookSecrets: string[];
   prices: BillingPriceConfig;
 } | null {
   const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_ANNUAL } =
@@ -28,7 +59,9 @@ export function stripeSettings(env: StripeEnv): {
     return null;
   return {
     secretKey: STRIPE_SECRET_KEY,
-    webhookSecret: STRIPE_WEBHOOK_SECRET,
+    webhookSecrets: [STRIPE_WEBHOOK_SECRET, env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(
+      (secret): secret is string => !!secret,
+    ),
     prices: { monthly: STRIPE_PRICE_MONTHLY, annual: STRIPE_PRICE_ANNUAL },
   };
 }

@@ -1,11 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { createStripeBilling } from "../src/billing/client";
+import { splitPayment, stripeSettings } from "../src/billing/config";
 import {
   interpretStripeEvent,
   pickCurrentSubscription,
   tierForStatus,
 } from "../src/billing/webhook";
+import { refundableCents } from "../src/domain/orders";
+import { CANCELED } from "../src/repositories/orders";
+
+const DAY = 24 * 60 * 60_000;
+const event = (type: string, object: Record<string, unknown>, account: string | null = null) =>
+  interpretStripeEvent({ id: "evt_1", type, object, account });
 
 describe("tierForStatus", () => {
   it("is plus while active, in trial or past due (Stripe is retrying), free once lapsed", () => {
@@ -19,71 +26,101 @@ describe("tierForStatus", () => {
 });
 
 describe("interpretStripeEvent", () => {
-  it("links the customer and subscription to the user a completed checkout names", () => {
-    expect(
-      interpretStripeEvent({
-        id: "evt_1",
-        type: "checkout.session.completed",
-        object: { client_reference_id: "user_1", customer: "cus_1", subscription: "sub_1" },
-      }),
-    ).toEqual({ op: "link", userId: "user_1", customerId: "cus_1", subscriptionId: "sub_1" });
-  });
-
-  it("ignores a checkout missing the user reference and unrelated events", () => {
-    const checkout = interpretStripeEvent({
-      id: "evt_2",
-      type: "checkout.session.completed",
-      object: { customer: "cus_1" },
-    });
-    expect(checkout.op).toBe("ignore");
-    expect(interpretStripeEvent({ id: "evt_7", type: "customer.created", object: {} }).op).toBe(
-      "ignore",
-    );
-  });
-
-  it("syncs plus from an active subscription and free from a lapsed one", () => {
-    const active = interpretStripeEvent({
-      id: "evt_3",
-      type: "customer.subscription.updated",
-      object: { customer: "cus_1", status: "active", current_period_end: 1780000000 },
-    });
-    expect(active).toMatchObject({
-      op: "sync",
+  it("reads a checkout's order from its metadata, paid or still on its way", () => {
+    const session = {
+      id: "cs_1",
+      metadata: { order_id: "o_1" },
+      client_reference_id: "user_1",
+      customer: "cus_1",
+      payment_intent: "pi_1",
+      payment_status: "paid",
+    };
+    expect(event("checkout.session.completed", session)).toEqual({
+      op: "checkout",
+      paid: true,
+      orderId: "o_1",
+      sessionId: "cs_1",
+      userId: "user_1",
       customerId: "cus_1",
-      tier: "plus",
-      status: "active",
-      periodEnd: 1780000000,
+      subscriptionId: null,
+      paymentIntentId: "pi_1",
     });
-
-    const pastDue = interpretStripeEvent({
-      id: "evt_4",
-      type: "customer.subscription.updated",
-      object: { customer: "cus_1", status: "past_due" },
+    // A bank payment is not paid at "completed"; its own event says so later.
+    expect(
+      event("checkout.session.completed", { ...session, payment_status: "unpaid" }),
+    ).toMatchObject({ paid: false });
+    expect(event("checkout.session.async_payment_succeeded", session)).toMatchObject({
+      paid: true,
     });
-    expect(pastDue).toMatchObject({
-      op: "sync",
-      tier: "plus",
-      status: "past_due",
-      periodEnd: null,
-    });
+    for (const type of ["checkout.session.expired", "checkout.session.async_payment_failed"])
+      expect(event(type, session)).toMatchObject({ op: "checkout", paid: null, orderId: "o_1" });
   });
 
-  it("treats subscription.deleted as canceled -> free regardless of the object status", () => {
-    const intent = interpretStripeEvent({
-      id: "evt_5",
-      type: "customer.subscription.deleted",
-      object: { customer: "cus_1", status: "active" },
-    });
-    expect(intent).toMatchObject({ op: "sync", tier: "free", status: "canceled" });
+  it("names the subscription an event is about and nothing else: Stripe is asked for its state", () => {
+    for (const type of ["created", "updated", "deleted"])
+      expect(
+        event(`customer.subscription.${type}`, {
+          id: "sub_1",
+          customer: "cus_1",
+          status: "active",
+          metadata: { order_id: "o_1" },
+        }),
+      ).toEqual({
+        op: "subscription",
+        subscriptionId: "sub_1",
+        customerId: "cus_1",
+        orderId: "o_1",
+      });
+    expect(event("customer.subscription.updated", { customer: "cus_1" }).op).toBe("ignore");
   });
 
-  it("records past_due on invoice.payment_failed without dropping tier", () => {
-    const intent = interpretStripeEvent({
-      id: "evt_6",
-      type: "invoice.payment_failed",
-      object: { customer: "cus_1" },
+  it("finds an invoice's subscription and order where Stripe now keeps them", () => {
+    const invoice = {
+      id: "in_1",
+      customer: "cus_1",
+      amount_paid: 1000,
+      parent: {
+        type: "subscription_details",
+        subscription_details: { subscription: "sub_1", metadata: { order_id: "o_1" } },
+      },
+    };
+    expect(event("invoice.paid", invoice)).toEqual({
+      op: "invoice",
+      paid: true,
+      invoiceId: "in_1",
+      orderId: "o_1",
+      subscriptionId: "sub_1",
+      customerId: "cus_1",
+      amountCents: 1000,
     });
-    expect(intent).toEqual({ op: "status", customerId: "cus_1", status: "past_due" });
+    expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
+    // A school's invoice carries its order itself and has no subscription.
+    expect(
+      event("invoice.paid", { id: "in_2", amount_paid: 24000, metadata: { order_id: "o_2" } }),
+    ).toMatchObject({ orderId: "o_2", subscriptionId: null, amountCents: 24000 });
+  });
+
+  it("reads refunds, disputes and a leader's account, and ignores the rest", () => {
+    expect(event("charge.refunded", { payment_intent: "pi_1", amount_refunded: 400 })).toEqual({
+      op: "refund",
+      paymentIntentId: "pi_1",
+      refundedCents: 400,
+    });
+    expect(event("charge.dispute.created", { payment_intent: "pi_1" })).toMatchObject({
+      lost: null,
+    });
+    expect(
+      event("charge.dispute.closed", { payment_intent: "pi_1", status: "lost" }),
+    ).toMatchObject({ op: "dispute", lost: true });
+    expect(event("charge.dispute.closed", { payment_intent: "pi_1", status: "won" })).toMatchObject(
+      { lost: false },
+    );
+    expect(event("account.updated", { id: "acct_1" }, "acct_1")).toEqual({
+      op: "account",
+      accountId: "acct_1",
+    });
+    expect(event("account.updated", { id: "acct_1" }).op).toBe("ignore");
+    expect(event("customer.created", {}).op).toBe("ignore");
   });
 });
 
@@ -100,26 +137,379 @@ describe("pickCurrentSubscription", () => {
   });
 });
 
-describe("verifyWebhook", () => {
-  const secret = "whsec_test";
-  const body = JSON.stringify({
-    id: "evt_1",
-    type: "invoice.payment_failed",
-    data: { object: { customer: "cus_1" } },
+describe("splitPayment", () => {
+  it("gives the leader 85% of what is left after the card fee, rounded down, and Foxing the rest", () => {
+    expect(splitPayment(1000, 59, true)).toEqual({ leaderCents: 799, feeCents: 142 });
+    expect(splitPayment(100, 33, true)).toEqual({ leaderCents: 56, feeCents: 11 });
+    expect(splitPayment(1000, 59, false)).toEqual({ leaderCents: 0, feeCents: 941 });
+    expect(splitPayment(30, 31, true)).toEqual({ leaderCents: 0, feeCents: 0 });
   });
-  const client = createStripeBilling({ secretKey: "sk_test", webhookSecret: secret });
-  const header = async (t: number, payload = body) =>
-    `t=${t},v1=${await hmacSha256Hex(secret, `${t}.${payload}`)}`;
-  const now = () => Math.floor(Date.now() / 1000);
+});
 
-  it("accepts a fresh signed event and rejects a tampered or stale one", async () => {
-    expect(await client.verifyWebhook(body, await header(now()))).toEqual({
-      id: "evt_1",
-      type: "invoice.payment_failed",
-      object: { customer: "cus_1" },
+describe("refundableCents", () => {
+  const now = Date.UTC(2027, 0, 20);
+  const base = {
+    by: "buyer" as const,
+    order: { kind: "seat", priceKind: "once", status: "paid" },
+    payment: { amountCents: 1000, refundedCents: 0, paidAt: new Date(now - 3 * DAY) },
+    selfPaced: false,
+    clock: { chapters: 10, opened: 1, lastOpenedAt: now - DAY },
+    finished: 0,
+    now,
+  };
+  const at = (opened: number) => ({ ...base.clock, opened });
+
+  it("is everything until the second chapter opens, then nothing for the buyer", () => {
+    expect(refundableCents(base)).toBe(1000);
+    expect(refundableCents({ ...base, clock: at(0) })).toBe(1000);
+    expect(refundableCents({ ...base, clock: at(2) })).toBe(0);
+  });
+
+  it("is the unopened share, rounded up, when the leader removes a reader or cancels", () => {
+    for (const by of ["removed", "canceled"] as const) {
+      expect(refundableCents({ ...base, by, clock: at(3) })).toBe(700);
+      expect(
+        refundableCents({ ...base, by, clock: { chapters: 3, opened: 2, lastOpenedAt: 0 } }),
+      ).toBe(334);
+      expect(refundableCents({ ...base, by, clock: at(10) })).toBe(0);
+      // A read with no chapters yet has opened nothing.
+      expect(
+        refundableCents({ ...base, by, clock: { chapters: 0, opened: 0, lastOpenedAt: null } }),
+      ).toBe(1000);
+    }
+    // What was already given back comes off.
+    const payment = { ...base.payment, refundedCents: 500 };
+    expect(refundableCents({ ...base, by: "removed", clock: at(3), payment })).toBe(200);
+  });
+
+  it("is whatever is left when the leader gives it", () => {
+    const payment = { ...base.payment, refundedCents: 250 };
+    expect(refundableCents({ ...base, by: "leader", clock: at(9), payment })).toBe(750);
+  });
+
+  it("is seven days and one finished chapter for a self-paced read", () => {
+    const selfPaced = { ...base, selfPaced: true, clock: at(10) };
+    expect(refundableCents({ ...selfPaced, finished: 1 })).toBe(1000);
+    expect(refundableCents({ ...selfPaced, finished: 2 })).toBe(0);
+    const old = { ...base.payment, paidAt: new Date(now - 8 * DAY) };
+    expect(refundableCents({ ...selfPaced, payment: old })).toBe(0);
+  });
+
+  it("is the month just paid for a monthly seat, if no chapter has opened in it", () => {
+    const monthly = { ...base, order: { ...base.order, priceKind: "monthly" }, clock: at(6) };
+    expect(refundableCents(monthly)).toBe(0);
+    expect(refundableCents({ ...monthly, clock: { ...at(6), lastOpenedAt: now - 5 * DAY } })).toBe(
+      1000,
+    );
+  });
+
+  it("is nothing for Plus, an unpaid order or one already ended", () => {
+    expect(refundableCents({ ...base, order: { ...base.order, kind: "plus" } })).toBe(0);
+    expect(refundableCents({ ...base, payment: null })).toBe(0);
+    for (const status of ["pending", "refunded", CANCELED, "expired", "disputed"])
+      expect(refundableCents({ ...base, by: "leader", order: { ...base.order, status } })).toBe(0);
+  });
+});
+
+describe("stripeSettings", () => {
+  const env = {
+    STRIPE_SECRET_KEY: "rk_test",
+    STRIPE_WEBHOOK_SECRET: "whsec_main",
+    STRIPE_PRICE_MONTHLY: "price_m",
+    STRIPE_PRICE_ANNUAL: "price_a",
+  };
+  it("needs the four Plus settings, and adds the leaders' endpoint secret once it is set", () => {
+    expect(stripeSettings({ ...env, STRIPE_PRICE_ANNUAL: "" })).toBeNull();
+    expect(stripeSettings(env)?.webhookSecrets).toEqual(["whsec_main"]);
+    expect(
+      stripeSettings({ ...env, STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" })?.webhookSecrets,
+    ).toEqual(["whsec_main", "whsec_connect"]);
+  });
+});
+
+describe("the Stripe client", () => {
+  const config = {
+    secretKey: "rk_test",
+    webhookSecrets: ["whsec_main", "whsec_connect"],
+    prices: { monthly: "price_m", annual: "price_a" },
+  };
+  const client = createStripeBilling(config);
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Answers every request with `answers` in turn and records what was sent. */
+  function stripe(...answers: { status?: number; body: unknown }[]) {
+    const sent: { method: string; url: string; headers: Record<string, string>; body: string }[] =
+      [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const body =
+        init.body instanceof URLSearchParams ? init.body.toString() : String(init.body ?? "");
+      sent.push({
+        method: init.method ?? "GET",
+        url,
+        headers: init.headers as Record<string, string>,
+        body: decodeURIComponent(body),
+      });
+      const answer = answers[Math.min(sent.length, answers.length) - 1];
+      return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 });
     });
-    await expect(client.verifyWebhook(body + " ", await header(now()))).rejects.toThrow();
-    await expect(client.verifyWebhook(body, await header(now() - 600))).rejects.toThrow();
+    return sent;
+  }
+
+  it("verifies an event signed with either endpoint's secret and names its account", async () => {
+    const body = JSON.stringify({
+      id: "evt_1",
+      type: "account.updated",
+      account: "acct_1",
+      data: { object: { id: "acct_1" } },
+    });
+    const header = async (secret: string, t: number, payload = body) =>
+      `t=${t},v1=${await hmacSha256Hex(secret, `${t}.${payload}`)}`;
+    const now = Math.floor(Date.now() / 1000);
+    for (const secret of config.webhookSecrets)
+      expect(await client.verifyWebhook(body, await header(secret, now))).toEqual({
+        id: "evt_1",
+        type: "account.updated",
+        object: { id: "acct_1" },
+        account: "acct_1",
+      });
+    await expect(client.verifyWebhook(body, await header("whsec_other", now))).rejects.toThrow();
+    await expect(
+      client.verifyWebhook(body + " ", await header("whsec_main", now)),
+    ).rejects.toThrow();
+    await expect(
+      client.verifyWebhook(body, await header("whsec_main", now - 600)),
+    ).rejects.toThrow();
     await expect(client.verifyWebhook(body, "")).rejects.toThrow();
+  });
+
+  const session = {
+    orderId: "o_1",
+    quantity: 1,
+    trialDays: null,
+    customerEmail: "reader@example.com",
+    clientReferenceId: "user_1",
+    existingCustomerId: null,
+    successUrl: "https://foxing.app/ok",
+    cancelUrl: "https://foxing.app/back",
+    idempotencyKey: "checkout:o_1",
+    expiresAt: 1_900_000_000,
+  };
+
+  it("opens a one-time seat checkout that carries the order on the session and its payment", async () => {
+    const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
+    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: false };
+    expect(await client.createCheckoutSession({ ...session, line })).toEqual({
+      id: "cs_1",
+      url: "https://checkout.stripe.com/c/1",
+    });
+    expect(sent[0]).toMatchObject({
+      method: "POST",
+      url: "https://api.stripe.com/v1/checkout/sessions",
+      headers: {
+        authorization: "Bearer rk_test",
+        "stripe-version": "2026-11-18.endive",
+        "idempotency-key": "checkout:o_1",
+      },
+    });
+    const fields = new URLSearchParams(sent[0].body);
+    expect(Object.fromEntries(fields)).toMatchObject({
+      mode: "payment",
+      "line_items[0][price_data][unit_amount]": "1000",
+      "line_items[0][price_data][currency]": "usd",
+      "line_items[0][price_data][product_data][name]": "Seat in Emma",
+      "line_items[0][quantity]": "1",
+      "metadata[order_id]": "o_1",
+      "payment_intent_data[metadata][order_id]": "o_1",
+      customer_creation: "always",
+      customer_email: "reader@example.com",
+      client_reference_id: "user_1",
+      expires_at: "1900000000",
+    });
+    expect(fields.has("line_items[0][price_data][recurring][interval]")).toBe(false);
+  });
+
+  it("opens a subscription checkout for a monthly seat and for Plus, with the trial only when given", async () => {
+    const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
+    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: true };
+    await client.createCheckoutSession({ ...session, line, existingCustomerId: "cus_1" });
+    await client.createCheckoutSession({ ...session, line: { priceId: "price_m" }, trialDays: 7 });
+    const [seat, plus] = sent.map((s) => Object.fromEntries(new URLSearchParams(s.body)));
+    expect(seat).toMatchObject({
+      mode: "subscription",
+      "line_items[0][price_data][recurring][interval]": "month",
+      "subscription_data[metadata][order_id]": "o_1",
+      customer: "cus_1",
+    });
+    expect(seat).not.toHaveProperty("customer_email");
+    expect(seat).not.toHaveProperty("subscription_data[trial_period_days]");
+    expect(plus).toMatchObject({
+      mode: "subscription",
+      "line_items[0][price]": "price_m",
+      "subscription_data[trial_period_days]": "7",
+    });
+  });
+
+  it("reads a payment's card fee from its charge, null until Stripe has written it", async () => {
+    const charge = { id: "ch_1", amount: 1000, amount_refunded: 0 };
+    const sent = stripe(
+      { body: { latest_charge: { ...charge, balance_transaction: { fee: 59 } } } },
+      { body: { latest_charge: { ...charge, balance_transaction: null } } },
+    );
+    expect(await client.getPayment("pi_1")).toEqual({
+      chargeId: "ch_1",
+      amountCents: 1000,
+      cardFeeCents: 59,
+      refundedCents: 0,
+    });
+    expect(sent[0].url).toBe(
+      "https://api.stripe.com/v1/payment_intents/pi_1?expand%5B0%5D=latest_charge.balance_transaction",
+    );
+    expect((await client.getPayment("pi_1")).cardFeeCents).toBeNull();
+  });
+
+  it("ties a leader's transfer to its charge, and says when Stripe will not take one back", async () => {
+    const sent = stripe(
+      { body: { id: "tr_1" } },
+      { body: { id: "trr_1" } },
+      { status: 400, body: { error: { code: "balance_insufficient" } } },
+      { status: 500, body: {} },
+    );
+    await client.createTransfer({
+      accountId: "acct_1",
+      amountCents: 799,
+      currency: "usd",
+      chargeId: "ch_1",
+      orderId: "o_1",
+      idempotencyKey: "transfer:p_1:799",
+    });
+    expect(Object.fromEntries(new URLSearchParams(sent[0].body))).toEqual({
+      amount: "799",
+      currency: "usd",
+      destination: "acct_1",
+      source_transaction: "ch_1",
+      "metadata[order_id]": "o_1",
+    });
+    const back = { transferId: "tr_1", amountCents: 200, idempotencyKey: "reversal:p_1:200" };
+    expect(await client.reverseTransfer(back)).toBe(true);
+    expect(sent[1]).toMatchObject({
+      url: "https://api.stripe.com/v1/transfers/tr_1/reversals",
+      body: "amount=200",
+    });
+    expect(await client.reverseTransfer(back)).toBe(false);
+    // Stripe being down is not a refusal: the next run asks again.
+    await expect(client.reverseTransfer(back)).rejects.toThrow();
+  });
+
+  it("makes a leader's account that only receives transfers and is paid out when Foxing says", async () => {
+    const sent = stripe({ body: { id: "acct_1" } }, { body: {} });
+    expect(
+      await client.createLeaderAccount({
+        email: "leader@example.com",
+        name: "Leader",
+        idempotencyKey: "leader:user_1",
+      }),
+    ).toEqual({ accountId: "acct_1" });
+    expect(sent[0]).toMatchObject({
+      url: "https://api.stripe.com/v2/core/accounts",
+      headers: { "content-type": "application/json", "idempotency-key": "leader:user_1" },
+    });
+    const made = JSON.parse(sent[0].body);
+    expect(made).toMatchObject({ contact_email: "leader@example.com", dashboard: "express" });
+    expect(made.identity.country).toBe("us");
+    // Foxing pays Stripe's fees and covers losses; the leader only receives.
+    expect(Object.values(made.defaults.responsibilities)).toEqual(["application", "application"]);
+    expect(
+      made.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested,
+    ).toBe(true);
+    expect(sent[1].headers).toMatchObject({ "stripe-account": "acct_1" });
+    expect(sent[1].body).toContain("[schedule][interval]=manual");
+  });
+
+  it("reads a leader's account as ready only when transfers and payouts are both active", async () => {
+    const account = (transfers: string, payouts: string) => ({
+      body: {
+        identity: { country: "us" },
+        defaults: { currency: "usd" },
+        configuration: {
+          recipient: {
+            capabilities: {
+              stripe_balance: {
+                stripe_transfers: { status: transfers },
+                payouts: { status: payouts },
+              },
+            },
+          },
+        },
+      },
+    });
+    stripe(account("active", "active"), account("active", "restricted"), { body: {} });
+    expect(await client.getLeaderAccount("acct_1")).toEqual({
+      transfersActive: true,
+      payoutsEnabled: true,
+      restricted: false,
+      country: "US",
+      currency: "usd",
+    });
+    expect(await client.getLeaderAccount("acct_1")).toMatchObject({
+      payoutsEnabled: false,
+      restricted: true,
+    });
+    expect(await client.getLeaderAccount("acct_1")).toMatchObject({
+      transfersActive: false,
+      payoutsEnabled: false,
+      country: null,
+    });
+  });
+
+  it("pays a leader out from their own balance", async () => {
+    const sent = stripe({ body: { available: [{ amount: 6000, currency: "usd" }] } }, { body: {} });
+    expect(await client.getLeaderBalance("acct_1", "usd")).toBe(6000);
+    await client.createLeaderPayout({
+      accountId: "acct_1",
+      amountCents: 6000,
+      currency: "usd",
+      idempotencyKey: "payout:acct_1:2027-02",
+    });
+    expect(sent[1]).toMatchObject({
+      url: "https://api.stripe.com/v1/payouts",
+      body: "amount=6000&currency=usd",
+      headers: { "stripe-account": "acct_1", "idempotency-key": "payout:acct_1:2027-02" },
+    });
+  });
+
+  it("names the Plus plan of a subscription, and leaves a seat's without one", async () => {
+    const sub = (price: string) => ({
+      body: {
+        id: "sub_1",
+        status: "active",
+        customer: "cus_1",
+        metadata: { order_id: "o_1" },
+        items: { data: [{ current_period_end: 1_900_000_000, price: { id: price } }] },
+      },
+    });
+    stripe(sub("price_a"), sub("price_other"));
+    expect(await client.getSubscription("sub_1")).toEqual({
+      id: "sub_1",
+      status: "active",
+      currentPeriodEnd: 1_900_000_000,
+      customerId: "cus_1",
+      cancelAtPeriodEnd: false,
+      orderId: "o_1",
+      plusPlan: "annual",
+    });
+    expect((await client.getSubscription("sub_1")).plusPlan).toBeNull();
+  });
+
+  it("treats a subscription Stripe has already ended as stopped", async () => {
+    const sent = stripe(
+      { status: 404, body: { error: { code: "resource_missing" } } },
+      { body: {} },
+    );
+    await client.endSubscription("sub_1", "now");
+    await client.endSubscription("sub_1", "period_end");
+    expect(sent.map((s) => [s.method, s.body])).toEqual([
+      ["DELETE", ""],
+      ["POST", "cancel_at_period_end=true"],
+    ]);
   });
 });

@@ -60,7 +60,7 @@ export const orders = sqliteTable(
   ],
 );
 
-// Each renewal of a monthly order.
+// Each payment of an order: the one payment of a seat bought once, or each month of a monthly one. The leader's transfer belongs to the payment.
 export const orderPayments = sqliteTable(
   "order_payments",
   {
@@ -72,7 +72,10 @@ export const orderPayments = sqliteTable(
     feeCents: integer("fee_cents").notNull().default(0),
     cardFeeCents: integer("card_fee_cents").notNull().default(0),
     refundedCents: integer("refunded_cents").notNull().default(0),
+    stripeTransferId: text("stripe_transfer_id"), // null: not sent yet, or the order's transfer is none
+    reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back for refunds
     paidAt: ts("paid_at").notNull(),
+    settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
   },
   (t) => [
     index("order_payments_order_idx").on(t.orderId),
@@ -91,6 +94,7 @@ export const leaderAccounts = sqliteTable("leader_accounts", {
   payoutsEnabled: bool("payouts_enabled").notNull().default(false),
   country: text("country"),
   currency: text("currency"),
+  owedCents: integer("owed_cents").notNull().default(0), // refunds Stripe could not take back; comes out of later transfers
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

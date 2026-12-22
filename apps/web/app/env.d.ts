@@ -19,6 +19,10 @@ interface Env extends SiteSecrets {
   // all four are set as Worker secrets.
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  // The second Stripe endpoint's secret, for events about leaders' accounts; unset until leaders are paid.
+  STRIPE_CONNECT_WEBHOOK_SECRET?: string;
+  // The Authorization header RevenueCat sends with Plus bought on a phone; unset until the phone app sells Plus.
+  REVENUECAT_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_ANNUAL?: string;
   // Operator bearer for /api/v1/admin/* (the admin MCP Worker). Unset: every bearer

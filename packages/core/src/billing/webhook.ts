@@ -1,4 +1,4 @@
-// Pure interpretation of a verified Stripe event into an intent the route executes; the route is the SINGLE writer of profiles.subscription_tier. No SDK, no DB.
+// Pure interpretation of a verified Stripe event into an intent the orders domain carries out. No SDK, no DB.
 import type { BillingEventLite } from "./client";
 
 /** Plus lasts through past_due: Stripe is still retrying the card then, and a failed charge alone is not a reason to take it away. It ends at unpaid or canceled, once the retries are spent. */
@@ -14,56 +14,106 @@ export function pickCurrentSubscription<T extends { status: string }>(newestFirs
 }
 
 export type BillingIntent =
-  | { op: "link"; userId: string; customerId: string; subscriptionId: string | null }
   | {
-      op: "sync";
-      customerId: string;
-      tier: "free" | "plus";
-      status: string;
-      periodEnd: number | null;
+      op: "checkout";
+      /** Null for a checkout that never took money: it expired, or its bank payment failed. */
+      paid: boolean | null;
+      orderId: string | null;
+      sessionId: string;
+      userId: string | null;
+      customerId: string | null;
+      subscriptionId: string | null;
+      paymentIntentId: string | null;
     }
-  // invoice.payment_failed: record the dunning status without dropping tier (Stripe
-  // retries; an eventual .deleted/.updated is what actually cancels).
-  | { op: "status"; customerId: string; status: string }
+  // Stripe does not promise event order, so a subscription event only says which subscription to read again.
+  | { op: "subscription"; subscriptionId: string; customerId: string; orderId: string | null }
+  | {
+      op: "invoice";
+      paid: boolean;
+      invoiceId: string;
+      orderId: string | null;
+      subscriptionId: string | null;
+      customerId: string | null;
+      amountCents: number;
+    }
+  | { op: "refund"; paymentIntentId: string; refundedCents: number }
+  | { op: "dispute"; paymentIntentId: string; lost: boolean | null }
+  | { op: "account"; accountId: string }
   | { op: "ignore" };
 
 function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
-function num(v: unknown): number | null {
-  return typeof v === "number" ? v : null;
+function obj(v: unknown): Record<string, unknown> {
+  return v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
 }
 
 export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
   const o = event.object;
+  const orderId = str(obj(o.metadata).order_id);
   switch (event.type) {
-    case "checkout.session.completed": {
-      const userId = str(o.client_reference_id);
-      const customerId = str(o.customer);
-      if (!userId || !customerId) return { op: "ignore" };
-      return { op: "link", userId, customerId, subscriptionId: str(o.subscription) };
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed":
+    case "checkout.session.expired": {
+      const sessionId = str(o.id);
+      if (!sessionId) return { op: "ignore" };
+      const over =
+        event.type === "checkout.session.expired" ||
+        event.type === "checkout.session.async_payment_failed";
+      return {
+        op: "checkout",
+        // "unpaid" on completed is a bank payment still on its way; the async event settles it.
+        paid: over ? null : o.payment_status !== "unpaid",
+        orderId,
+        sessionId,
+        userId: str(o.client_reference_id),
+        customerId: str(o.customer),
+        subscriptionId: str(o.subscription),
+        paymentIntentId: str(o.payment_intent),
+      };
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
+      const subscriptionId = str(o.id);
       const customerId = str(o.customer);
-      if (!customerId) return { op: "ignore" };
-      const status =
-        event.type === "customer.subscription.deleted" ? "canceled" : (str(o.status) ?? "canceled");
+      if (!subscriptionId || !customerId) return { op: "ignore" };
+      return { op: "subscription", subscriptionId, customerId, orderId };
+    }
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      const invoiceId = str(o.id);
+      if (!invoiceId) return { op: "ignore" };
+      // https://docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects
+      const parent = obj(o.parent);
+      const details =
+        parent.type === "subscription_details" ? obj(parent.subscription_details) : {};
       return {
-        op: "sync",
-        customerId,
-        tier: tierForStatus(status),
-        status,
-        periodEnd: num(o.current_period_end),
+        op: "invoice",
+        paid: event.type === "invoice.paid",
+        invoiceId,
+        orderId: orderId ?? str(obj(details.metadata).order_id),
+        subscriptionId: str(details.subscription),
+        customerId: str(o.customer),
+        amountCents: typeof o.amount_paid === "number" ? o.amount_paid : 0,
       };
     }
-    case "invoice.payment_failed": {
-      const customerId = str(o.customer);
-      if (!customerId) return { op: "ignore" };
-      return { op: "status", customerId, status: "past_due" };
+    case "charge.refunded": {
+      const paymentIntentId = str(o.payment_intent);
+      if (!paymentIntentId || typeof o.amount_refunded !== "number") return { op: "ignore" };
+      return { op: "refund", paymentIntentId, refundedCents: o.amount_refunded };
     }
+    case "charge.dispute.created":
+    case "charge.dispute.closed": {
+      const paymentIntentId = str(o.payment_intent);
+      if (!paymentIntentId) return { op: "ignore" };
+      const closed = event.type === "charge.dispute.closed";
+      return { op: "dispute", paymentIntentId, lost: closed ? o.status === "lost" : null };
+    }
+    case "account.updated":
+      return event.account ? { op: "account", accountId: event.account } : { op: "ignore" };
     default:
       return { op: "ignore" };
   }
