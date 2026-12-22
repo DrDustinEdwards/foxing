@@ -27,7 +27,6 @@ export const annotations = sqliteTable(
     normalizedText: text("normalized_text"), // computed on write; popular-highlights key
     body: text("body"), // note/comment content
     color: text("color"), // 7 semantic colors, highlight only
-    chapter: text("chapter"),
     chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }),
     // A shared note a leader took down.
     removedAt: ts("removed_at"),

@@ -7,13 +7,14 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import {
   BrowseBy,
   ChipRow,
-  ClubMiniCard,
+  ReadMiniCard,
   SectionRow,
   TodaysPickHero,
 } from "@/components/discover/discover-sections";
 import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { useJoinable } from "@/lib/store";
 
 export default function Discover() {
   const colors = useColors();
@@ -28,6 +29,7 @@ export default function Discover() {
     );
 
   const page = discover.data;
+  const reads = useJoinable(page?.reads ?? []);
   const recommended = recs.data?.recommendations ?? [];
 
   return (
@@ -173,18 +175,18 @@ export default function Discover() {
           />
         ) : null}
 
-        {page && page.clubs.length > 0 ? (
-          <SectionBlock title="Clubs to join">
+        {reads.length > 0 ? (
+          <SectionBlock title="Reads to join">
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
             >
-              {page.clubs.map((c) => (
-                <ClubMiniCard
-                  key={c.id}
-                  club={c}
-                  onPress={() => router.push(`/reads/${c.id}` as never)}
+              {reads.map((r) => (
+                <ReadMiniCard
+                  key={r.id}
+                  read={r}
+                  onPress={() => router.push(`/reads/${r.id}` as never)}
                 />
               ))}
             </ScrollView>
