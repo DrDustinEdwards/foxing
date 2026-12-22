@@ -308,7 +308,11 @@ export async function createThread(
     hasSpoilers: input.hasSpoilers,
     heldAt: hold?.at,
   });
-  if (input.body) await clubsRepo.createPost(db, thread.id, actor.userId, { content: input.body });
+  if (input.body)
+    await clubsRepo.createPost(db, thread.id, actor.userId, {
+      content: input.body,
+      hasSpoiler: input.hasSpoilers,
+    });
   await queueHeld(db, actor.userId, hold, {
     type: "club_thread",
     id: thread.id,

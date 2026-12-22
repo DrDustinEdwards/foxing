@@ -1,20 +1,13 @@
 // A book's forum: its open talk page (core domain/book-forum.ts). Its threads and posts are written and read through the read routes
 // with the forum's id (read-talk.ts), so these two only find the forum and a chapter's thread.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
-import { bookForum, catalogRepo } from "@foxing/core";
-import type { Context } from "hono";
+import { bookForum } from "@foxing/core";
 import { Hono } from "hono";
-import { errors } from "../error";
 import { requireSession } from "../http";
 import type { Env } from "../types";
+import { bookOf } from "./chapters";
 
 export const bookForumRoutes = new Hono<Env>();
-
-async function bookOf(c: Context<Env>) {
-  const book = await catalogRepo.getBookByIdOrSlug(c.get("db"), c.req.param("id") ?? "");
-  if (!book) throw errors.notFound("Book not found.");
-  return book;
-}
 
 bookForumRoutes.get("/books/:id/forum", async (c) => {
   const session = requireSession(c);

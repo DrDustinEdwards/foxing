@@ -37,7 +37,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   });
   if (!page) {
     // A book club's page is at its own address.
-    const at = await views.pageKind(db, params.slug);
+    const at = await views.pageKind(db, params.slug, user.id);
     if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
     throw new Response("Not found", { status: 404 });
   }
