@@ -162,6 +162,19 @@ export async function listForReader(db: Db, userId: string, bookId: string): Pro
     .orderBy(asc(annotations.createdAt));
 }
 
+export async function getOwnAnnotation(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<Annotation | null> {
+  const [row] = await db
+    .select()
+    .from(annotations)
+    .where(and(eq(annotations.id, id), eq(annotations.userId, userId)))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function updateAnnotation(
   db: Db,
   userId: string,
