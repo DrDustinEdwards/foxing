@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "build": "npx eas-cli@18.12.3 build",
     "update": "npx eas-cli@18.12.3 update",
-    "postinstall": "node scripts/patch-readium.mjs"
+    "postinstall": "node scripts/patch-readium.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.31",
@@ -73,7 +74,8 @@
   "devDependencies": {
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "expo": {
     "install": {
