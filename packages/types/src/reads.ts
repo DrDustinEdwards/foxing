@@ -45,6 +45,8 @@ export interface BookChapter {
 export interface BookChapters {
   bookId: string;
   chapters: BookChapter[];
+  /** A release: its chapter files hold no heading, so the reader draws each chapter's `title` above its text. */
+  drawTitles: boolean;
   /** The viewer typed this listing's list, or owns this release or upload. */
   canEdit: boolean;
 }

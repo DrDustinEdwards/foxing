@@ -556,22 +556,27 @@ describe("the compiled EPUB", () => {
       .set({ opensAt: new Date(Date.now() - 1000) });
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     expect((await call(`/releases/${book.id}/epub`, { user: "stranger" })).status).toBe(404);
-    // A chapter the writer adds later is not in their read, so the whole book is no longer theirs.
+    // A chapter the writer adds later opens with the last one of the read (the gate's rule); one the read schedules for later closes
+    // the whole book until it opens.
     const later = await chapter(book.id, {
       title: "Three",
       format: "markdown",
       content: "More.",
       status: "ready",
     });
-    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
+    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     await db()
       .insert(schema.readChapters)
       .values({
         clubId: "read1",
         chapterId: later.chapter!.id,
         position: 3,
-        opensAt: new Date(Date.now() - 1000),
+        opensAt: new Date(Date.now() + 86_400_000),
       });
+    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: new Date(Date.now() - 1000) });
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     await db()
       .update(schema.clubMembers)

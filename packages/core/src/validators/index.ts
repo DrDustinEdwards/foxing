@@ -31,3 +31,4 @@ export * from "./releases";
 export * from "./web-url";
 
 export * from "./chapters";
+export * from "./notes";

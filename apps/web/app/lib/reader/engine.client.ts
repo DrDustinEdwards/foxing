@@ -6,6 +6,7 @@ import {
   type IInjectableRule,
 } from "@readium/navigator";
 import type { HighlightColor } from "@foxing/core";
+import { chapterTitleCss } from "@foxing/core/chapter-title-style";
 import {
   allowDocumentParsing,
   installTrustedTypes,
@@ -65,6 +66,8 @@ interface EngineListeners {
 export interface CreateEngineOptions {
   container: HTMLElement;
   manifestUrl: string;
+  /** A release: each chapter's title, from the contents, is drawn above its text. */
+  drawTitles?: boolean;
   initialLocator: Locator | null;
   settings: ReaderSettings;
   listeners: EngineListeners;
@@ -242,6 +245,32 @@ export async function createEngine(opts: CreateEngineOptions): Promise<ReaderEng
   }
 }
 
+/**
+ * A chapter's title above its text, as a style sheet for that one file (the rule is chapterTitleCss, shared with the phone's book
+ * file).
+ */
+function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectableRule[] {
+  return toc.flatMap((entry, i) => {
+    const css = chapterTitleCss(entry.title ?? "");
+    const file = entry.href.split("#")[0]!;
+    if (!css || toc.findIndex((e) => e.href.split("#")[0] === file) !== i) return [];
+    return [
+      {
+        resources: [file],
+        append: [
+          {
+            id: `foxing-chapter-title-${i}`,
+            as: "link",
+            rel: "stylesheet",
+            target: "head",
+            blob: new Blob([css], { type: "text/css" }),
+          },
+        ],
+      },
+    ];
+  });
+}
+
 async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   const { container, manifestUrl, initialLocator, settings, listeners } = opts;
 
@@ -303,13 +332,26 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     peripheral: () => {},
   };
 
-  const nav = new EpubNavigator(container, pub, navListeners, positions, initial, {
+  // Readium empties the element it was given when it is destroyed. Two engines can share the container for a moment (React mounts
+  // the reader twice in development, and a book change overlaps the old teardown), so each gets an element of its own inside it.
+  const host = container.appendChild(document.createElement("div"));
+  host.style.cssText = "width:100%;height:100%";
+  const nav = new EpubNavigator(host, pub, navListeners, positions, initial, {
     preferences: initialEpubPreferences(settings),
     defaults: {},
-    injectables: { rules: [readerFramePolicy(pageNonce())], allowedDomains: [] },
+    injectables: {
+      rules: [
+        readerFramePolicy(pageNonce()),
+        ...(opts.drawTitles ? chapterTitleRules(manifest.toc?.items ?? []) : []),
+      ],
+      allowedDomains: [],
+    },
   } as never);
   await nonceReadiumInjectables(nav);
-  await nav.load();
+  await nav.load().catch((error: unknown) => {
+    host.remove();
+    throw error;
+  });
 
   nav.registerDecorationObserver(ANNOTATION_GROUP, {
     onDecorationActivated: (event: { decoration: { id: string }; rect?: DecorationRect }) => {
@@ -419,6 +461,7 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     },
     destroy: async () => {
       await nav.destroy();
+      host.remove();
     },
   };
 }

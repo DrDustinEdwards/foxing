@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { privacyToVisibility, type PrivacyTier } from "@/components/privacy-selector";
+import type { PrivacyTier } from "@/components/privacy-selector";
 import type { HighlightColor, PillAnchor, PillMode } from "@/components/reader/floating-pill";
 import { decodeLocator } from "@/components/reader/readium-helpers";
 import type {
@@ -17,14 +17,14 @@ export function useReaderPill({
   userId,
   writes,
   readerRef,
-  chapterTitle,
+  readId,
   setToast,
 }: {
   book: { id: string } | null;
   userId: string | null;
   writes: ReturnType<typeof useReaderWrites>;
   readerRef: RefObject<ReaderRef | null>;
-  chapterTitle: string;
+  readId: string | null;
   setToast: (message: string) => void;
 }) {
   const [pillMode, setPillMode] = useState<PillMode | null>(null);
@@ -84,10 +84,11 @@ export function useReaderPill({
     writes.addAnnotation({
       type: "highlight",
       locator: decodeLocator(cfi) as unknown as Record<string, unknown>,
-      selectedText: text,
+      quote: text,
       color,
-      chapter: chapterTitle || null,
-      visibility: privacyToVisibility(privacy),
+      // "My read" is only offered when there is a read, so the two always go together.
+      visibility: privacy,
+      ...(privacy === "read" && readId ? { readId } : {}),
     });
     readerRef.current?.addHighlight(cfi, color);
     haptic.light();
