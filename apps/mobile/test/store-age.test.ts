@@ -4,7 +4,7 @@ vi.mock("@foxing/client", () => ({}));
 vi.mock("expo-age-range", () => ({}));
 vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
 
-const { ageSignal } = await import("../lib/store-age");
+const { ageSignal, stopsConfirm } = await import("../lib/store-age");
 
 test("sends what Google Play or the App Store said, named by store", () => {
   expect(ageSignal("android", 36, { lowerBound: 13, upperBound: 15 })).toEqual({
@@ -34,4 +34,12 @@ test("reads Apple's upper bound as the gate the reader is under, so under the 18
     lowerBound: null,
     upperBound: 17,
   });
+});
+
+test("an under-18 answer that was not sent stops the confirm; a sent one, or an adult's, does not", () => {
+  const under = { source: "google" as const, lowerBound: 13, upperBound: 15 };
+  const adult = { source: "google" as const, lowerBound: 18, upperBound: null };
+  expect(stopsConfirm(under, false)).toBe(true);
+  expect(stopsConfirm(under, true)).toBe(false);
+  expect(stopsConfirm(adult, false)).toBe(false);
 });

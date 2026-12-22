@@ -20,6 +20,11 @@ export function ageSignal(os: string, osVersion: number, bounds: Bounds): AgeSig
   return { source: "apple", lowerBound: bounds.lowerBound, upperBound };
 }
 
+/** An under-18 answer that did not reach the server stops the confirm; any other answer changes nothing the confirm needs. */
+export function stopsConfirm(signal: AgeSignalInput, sent: boolean): boolean {
+  return !sent && signal.upperBound !== null;
+}
+
 /** Asks the store. Null when it will not say: the reader declined, the app did not come from the store, or the store is not there. */
 async function askStore(): Promise<Bounds | null> {
   try {
@@ -47,8 +52,7 @@ export function useConfirmAdultHere() {
       setAsking(false);
       const signal =
         bounds && ageSignal(Platform.OS, Number.parseInt(String(Platform.Version), 10), bounds);
-      // An under-18 answer that did not reach the server stops here; any other answer changes nothing the confirm needs.
-      if (signal && !(await send.run(signal)) && signal.upperBound !== null) return;
+      if (signal && stopsConfirm(signal, !!(await send.run(signal)))) return;
       confirm.fire();
     },
   };
