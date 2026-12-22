@@ -10,6 +10,7 @@ import { ReadFrame } from "@/components/reads/read-frame";
 import { ThreadRow } from "@/components/reads/thread-row";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
+import { ShowMore } from "@/components/reads/lead-ui";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { inputStyle } from "@/components/ui/form-field";
 import { Screen } from "@/components/ui/screen";
@@ -33,7 +34,8 @@ function ChapterDoor({ bookId, chapterId }: { bookId: string; chapterId: string 
   const router = useRouter();
   const chapter = useForumChapter(bookId, chapterId);
 
-  if (chapter.data) return <Redirect href={`/reads/thread/${chapter.data.thread.id}` as never} />;
+  if (chapter.data && !isChapterClosed(chapter.error))
+    return <Redirect href={`/reads/thread/${chapter.data.thread.id}` as never} />;
   if (isChapterClosed(chapter.error)) {
     return (
       <Screen>
@@ -92,8 +94,10 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState("");
   const asked = q.trim();
-  const found = useReadThreads(page.forum.id, asked, asked.length > 0);
-  const shown = asked ? (found.data?.pages.flatMap((p) => p.threads) ?? []) : page.threads;
+  // The page carries the first threads; a search, or a list longer than that, is read a page at a time.
+  const paged = asked.length > 0 || page.nextCursor !== null;
+  const found = useReadThreads(page.forum.id, asked, paged);
+  const shown = found.data?.pages.flatMap((p) => p.threads) ?? (asked ? [] : page.threads);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   const openThread = (threadId: string) => {
     setSheet(false);
@@ -135,6 +139,7 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
       {shown.map((t) => (
         <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
       ))}
+      {paged ? <ShowMore list={found} /> : null}
 
       {page.chapters.length > 0 ? (
         <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapter by chapter</SectionLabel>

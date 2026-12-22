@@ -39,6 +39,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
         >
           {t.author ? `${t.author.displayName ?? t.author.username} · ` : ""}
           {relativeTime(t.createdAt)} · {t.postCount} {t.postCount === 1 ? "post" : "posts"}
+          {t.hasSpoilers ? " · Spoilers" : ""}
         </Text>
       </View>
       <ReportButton person={t.author} targetType="club_thread" targetId={t.id} />

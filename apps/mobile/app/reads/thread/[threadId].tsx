@@ -19,7 +19,7 @@ import { Screen } from "@/components/ui/screen";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { ErrorScreen } from "@/components/ui/error-state";
+import { ErrorScreen, isNotFound } from "@/components/ui/error-state";
 import { usePosts } from "@/components/reads/posts";
 import { ReportButton } from "@/components/safety/report-button";
 import { BackHeader } from "@/components/ui/back-header";
@@ -39,7 +39,9 @@ export default function ThreadScreen() {
       </Screen>
     );
   }
-  if (!threadPage.data) return <ErrorScreen query={threadPage} notFound="Thread not found." />;
+  // A thread that has since closed or been taken down is not found, whatever copy is still held.
+  if (!threadPage.data || isNotFound(threadPage.error))
+    return <ErrorScreen query={threadPage} notFound="Thread not found." />;
   // A book's forum has no leaders and no read page to ask.
   return threadPage.data.read.bookSlug ? (
     <Thread page={threadPage.data} leads={false} />
