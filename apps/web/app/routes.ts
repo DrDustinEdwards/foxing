@@ -44,6 +44,8 @@ export default [
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("accessibility", "routes/accessibility.tsx"),
+  route("support", "routes/support.tsx"),
+  route("delete-account", "routes/delete-account.tsx"),
   route("about", "routes/about.tsx"),
   route("features", "routes/features.tsx"),
 

@@ -56,6 +56,8 @@ const PUBLIC_EXACT = new Set([
   "/privacy",
   "/terms",
   "/accessibility",
+  "/support",
+  "/delete-account",
   "/about",
   "/features",
   "/guide",
@@ -180,12 +182,14 @@ const COPIED = new Set([
   "/awards",
   "/book-of-the-month",
   "/books",
+  "/delete-account",
   "/features",
   "/guide",
   "/journal",
   "/journal/archive",
   "/picks",
   "/privacy",
+  "/support",
   "/terms",
 ]);
 const COPIED_UNDER = ["/awards/", "/picks/", "/journal/", "/books/", "/authors/"];
