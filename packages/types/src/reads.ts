@@ -207,6 +207,14 @@ export interface ReadChapterItem extends PublicReadChapter, ReaderChapter {
   gate: GateAnswers;
 }
 
+/** A chapter on the read's own page, with what the group has done in it. */
+export interface ReadPageChapter extends ReadChapterItem {
+  /** Seats that have finished it: "6 of 9 have finished". */
+  finishedCount: number;
+  /** Posts and shared notes in its talk that the viewer cannot see yet ("7 comments waiting"); 0 once its talk is open to them. */
+  waiting: number;
+}
+
 /** GET /join/:code, and all that GET /reads/:idOrSlug says of a read to a person without a seat. */
 export interface JoinPreview {
   read: ReadCard;
@@ -227,7 +235,7 @@ export interface ReadPublicPage extends JoinPreview {
 export interface ReadSeatPage {
   view: "seat";
   read: ReadInfo;
-  chapters: ReadChapterItem[];
+  chapters: ReadPageChapter[];
   seat: MySeat;
   /** Chapters in a row finished within 48 hours of opening; null when self-paced. */
   streak: number | null;
@@ -351,11 +359,47 @@ export interface JoinResult {
   seat: MySeat;
 }
 
+/** A reader's place in a read, as another reader may see it. */
+export interface SharedProgress {
+  /** Chapters of the read finished, of how many. */
+  finished: number;
+  of: number;
+  /** They put the book down. */
+  stopped: boolean;
+  /** This is not their first time through it. */
+  again: boolean;
+}
+
+/** GET /reads/:id/ratings. */
+export interface ReadRatings {
+  /** The viewer's own latest rating of the book, in halves (1 to 10), and whether they shared it with this read. */
+  mine: number | null;
+  shared: boolean;
+  /** The viewer has finished the book. */
+  finished: boolean;
+  /** How many readers shared a rating. */
+  count: number;
+  /** Null until the viewer has finished the book or asks to see. */
+  open: {
+    averageHalf: number | null;
+    ratings: { person: ProfileSummary | null; ratingHalf: number }[];
+  } | null;
+}
+
+export interface ShareRatingInput {
+  /** In halves, 1 to 10. */
+  ratingHalf: number;
+  /** Let the read see it. */
+  share: boolean;
+}
+
 export interface ReadPerson {
   userId: string;
   profile: ProfileSummary | null;
   role: SeatRole;
   joinedAt: number | null;
+  /** Their place in the read: only of a person who shares their progress, and of the viewer. */
+  progress?: SharedProgress;
   /** The leader and co-leaders only. */
   leading?: {
     status: SeatStatus;

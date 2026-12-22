@@ -4,6 +4,7 @@ export * from "./reads";
 export * from "./book-clubs";
 export * from "./chapter-page";
 export * from "./seats";
+export { readRatings } from "./read-progress";
 export * from "./social";
 export * from "./catalog";
 export * from "./me";

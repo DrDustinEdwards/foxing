@@ -8,13 +8,14 @@ import {
   useSeatCheckout,
 } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
-import type { ReadChapterItem, ReadPublicPage, ReadSeatPage } from "@foxing/types";
+import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
+import { Ratings } from "~/components/reads/ratings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -166,7 +167,15 @@ function PublicRead(props: JoinProps) {
   );
 }
 
-function ChapterRow({ slug, chapter }: { slug: string; chapter: ReadChapterItem }) {
+function ChapterRow({
+  slug,
+  chapter,
+  seats,
+}: {
+  slug: string;
+  chapter: ReadPageChapter;
+  seats: number;
+}) {
   const state = chapter.finishedAt ? (
     "Finished"
   ) : chapter.isOpen ? (
@@ -185,7 +194,13 @@ function ChapterRow({ slug, chapter }: { slug: string; chapter: ReadChapterItem 
           {chapter.title}
         </span>
       )}
-      <span className="fx-club-schedule-caps">{state}</span>
+      <span className="fx-club-schedule-caps">
+        {state}
+        {chapter.isOpen ? ` · ${chapter.finishedCount} of ${seats} finished` : ""}
+        {chapter.waiting > 0
+          ? ` · ${chapter.waiting} ${chapter.waiting === 1 ? "comment" : "comments"} waiting`
+          : ""}
+      </span>
     </li>
   );
 }
@@ -243,7 +258,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
             ) : (
               <ol className="cap-stack" data-gap="2" data-testid="read-chapters">
                 {chapters.map((c) => (
-                  <ChapterRow key={c.chapterId} slug={slug} chapter={c} />
+                  <ChapterRow key={c.chapterId} slug={slug} chapter={c} seats={read.seatsTaken} />
                 ))}
               </ol>
             )}
@@ -260,6 +275,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
           <Members readId={read.id} title="Readers" />
+          <Ratings readId={read.id} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={read.id}

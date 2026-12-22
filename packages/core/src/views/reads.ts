@@ -17,6 +17,7 @@ import { isBookClub, isClubMember } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readGate } from "../domain/read-gate";
 import { readThreads } from "../domain/read-talk";
+import { talkCounts } from "./read-progress";
 import { isJoinable, publishNeeds, readState } from "../domain/reads";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -218,9 +219,11 @@ export async function readChapterItems(
   read: Read,
   seat: Seat,
   nowMs = Date.now(),
-): Promise<W.ReadChapterItem[]> {
-  const [chapters, records, gate] = await Promise.all([
+): Promise<W.ReadPageChapter[]> {
+  const [chapters, finished, talk, records, gate] = await Promise.all([
     readsRepo.listReadChapters(db, read.id),
+    readsRepo.finishedCounts(db, read.id),
+    talkCounts(db, read.id),
     read.currentBookId
       ? readsRepo.chapterRecords(db, seat.userId, read.currentBookId)
       : new Map<string, readsRepo.ChapterRecord>(),
@@ -238,6 +241,8 @@ export async function readChapterItems(
       revealedAt: ms(record?.revealedAt),
       isOpen: gate.isOpen(c.chapterId),
       gate: gate.answers(c.chapterId),
+      finishedCount: finished.get(c.chapterId) ?? 0,
+      waiting: gate.answers(c.chapterId).group ? 0 : (talk.get(c.chapterId) ?? 0),
     };
   });
 }

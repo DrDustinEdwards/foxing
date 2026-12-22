@@ -18,6 +18,8 @@ import {
   seatsDomain,
   setScheduleInput,
   setSeatRoleInput,
+  shareRating,
+  shareRatingInput,
   socialDomain,
   updateReadChapterInput,
   updateReadInput,
@@ -278,6 +280,23 @@ readRoutes.get("/reads/:id/people", async (c) => {
     .object({ status: z.string().max(20).optional(), cursor: z.string().optional() })
     .parse(c.req.query());
   return c.json(await views.readPeople(c.get("db"), seat, query));
+});
+
+// The ratings readers chose to share with the read. `show` opens them to a reader who has not finished the book.
+readRoutes.get("/reads/:id/ratings", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const seat = await requireActive(db, c.req.param("id"), session.id);
+  const read = await clubsRepo.getClubById(db, seat.clubId);
+  if (!read) throw errors.notFound("Read not found.");
+  return c.json(await views.readRatings(db, read, session.id, c.req.query("show") === "1"));
+});
+
+readRoutes.put("/reads/:id/rating", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, shareRatingInput);
+  await shareRating(c.get("db"), actor, c.req.param("id"), input);
+  return c.body(null, 204);
 });
 
 /** A seat action on :userId, answered with the person as the leaders see them. */

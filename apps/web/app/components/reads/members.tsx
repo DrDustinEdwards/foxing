@@ -5,7 +5,7 @@ import type { ReadPeoplePage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { FormError, ShowMore } from "../ui";
 
-/** Who is in a read or a book club, as everyone in it sees them: names, and who leads. `first` is the page the server sent. */
+/** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
 export function Members({
   readId,
   title,
@@ -36,6 +36,14 @@ export function Members({
                 personName(null)
               )}
               {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
+              {p.progress && p.progress.of > 0 ? (
+                <span data-tone="dim">
+                  {" "}
+                  · {p.progress.finished} of {p.progress.of}
+                  {p.progress.stopped ? ", stopped reading" : ""}
+                  {p.progress.again ? ", reading again" : ""}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

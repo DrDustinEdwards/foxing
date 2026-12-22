@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "b64a249",
+    "measured_at": "ad33045",
     "knip": {
       "files": 2
     },
@@ -21,13 +21,13 @@
     "legacy": {},
     "size": {},
     "tests": {
-      "files": 113,
-      "cases": 785
+      "files": 114,
+      "cases": 788
     },
     "comments": {
-      "lines": 4580,
-      "code": 102237,
-      "percentage": 4.29
+      "lines": 4620,
+      "code": 102712,
+      "percentage": 4.3
     }
   }
 }

@@ -36,6 +36,11 @@ export const createPostInput = z.object({
 });
 export type CreatePostInput = z.infer<typeof createPostInput>;
 
+export const shareRatingInput = z.object({
+  ratingHalf: z.number().int().min(1).max(10),
+  share: z.boolean(),
+});
+
 export const editPostInput = createPostInput.omit({ parentPostId: true, imageKey: true });
 
 export const removePostInput = z.object({
