@@ -1,4 +1,5 @@
 import { applyHeaderSet } from "@dustinedwards/site-runtime/headers";
+import { video } from "@foxing/core";
 import { Hono } from "hono";
 import { errorHandler } from "./error";
 import { adminAccessMw } from "./middleware/admin-access";
@@ -31,6 +32,7 @@ import { reactionRoutes } from "./routes/reactions";
 import { socialRoutes } from "./routes/social";
 import { syncRoutes } from "./routes/sync";
 import { uploadRoutes } from "./routes/uploads";
+import { videoRoomRoutes } from "./routes/video-rooms";
 import { webhookRoutes } from "./routes/webhooks";
 import type { ApiDeps, Env } from "./types";
 
@@ -62,6 +64,10 @@ export function createApi(deps: ApiDeps) {
   app.use("*", companionDepsMw(deps));
   app.use("*", billingDepsMw(deps));
   app.use("*", hubDepsMw(deps.resolveHub));
+  app.use("*", async (c, next) => {
+    c.set("rooms", (deps.resolveRooms ?? video.roomClient)(c.env));
+    await next();
+  });
   // The account routes' ties to Better Auth (the Worker's deleteUser and isFresh).
   app.use("*", async (c, next) => {
     c.set("deleteUser", deps.deleteUser);
@@ -83,6 +89,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", leaderRoutes);
   app.route("/", webhookRoutes);
   app.route("/", readTalkRoutes);
+  app.route("/", videoRoomRoutes);
   app.route("/", clubRoutes);
   app.route("/", readRoutes);
   app.route("/", socialRoutes);

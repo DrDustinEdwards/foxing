@@ -19,6 +19,7 @@
     "@base-ui/react": "1.9.0",
     "@better-auth/expo": "1.7.31",
     "@better-auth/passkey": "1.7.31",
+    "@cloudflare/realtimekit-react": "2.2.0",
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.1.0",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v1.0.2",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.1.0",

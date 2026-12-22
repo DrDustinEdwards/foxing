@@ -145,7 +145,7 @@ const TARGETS = {
 };
 
 /** A reportable thing: who wrote it, the read it was written in and what it says. Null when it does not exist or is private. */
-export async function reported(db: Db, type: Exclude<ReportTarget, "ai_answer">, id: string) {
+export async function reported(db: Db, type: keyof typeof TARGETS, id: string) {
   const target = TARGETS[type];
   const [row] = await db
     .select({

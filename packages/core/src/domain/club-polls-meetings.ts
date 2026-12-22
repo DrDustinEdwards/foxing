@@ -7,6 +7,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
 import { readGate } from "./read-gate";
+import { assertMayHost } from "./video-rooms";
 import { assertAllowed } from "./word-filter";
 import { computePollResult, firstPreferenceTallies } from "./poll-result";
 
@@ -110,6 +111,7 @@ export async function createMeeting(
 ): Promise<clubsRepo.ClubMeeting> {
   await seatIn(db, actor.userId, readId, "leads");
   const read = await requireClub(db, readId);
+  if (input.videoRoom) await assertMayHost(db, actor.userId, readId);
   assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
   const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
   await emit(db, "club.meeting.created", actor, {

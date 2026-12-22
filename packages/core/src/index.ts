@@ -10,6 +10,8 @@ export * as views from "./views";
 export * from "./config";
 export * as companion from "./companion";
 export type * from "./companion";
+export * as video from "./video";
+export type * from "./video";
 export * as billing from "./billing";
 export type * from "./billing";
 export * as push from "./push";

@@ -1,0 +1,27 @@
+/* The video room's grid of people (routes/read-room.tsx). Loaded by that page alone. */
+.fx-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-4);
+  list-style: none;
+  padding: 0;
+}
+.fx-room-tile {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.fx-room-video {
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--surface-2, #1c1a18);
+  border-radius: var(--radius-2, 0.5rem);
+}
+.fx-room-video[data-mirrored] {
+  transform: scaleX(-1);
+}
+.fx-room-name {
+  font-family: var(--ui);
+  font-size: var(--fs-small, 0.875rem);
+}

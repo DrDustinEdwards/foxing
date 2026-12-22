@@ -4,7 +4,9 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
 import { describe, expect, it } from "vitest";
+import { ROOM_PAGE_HEADERS } from "../app/lib/video-room.server";
 import worker from "../workers/app";
+import { withSecurityHeaders } from "../workers/security-headers";
 
 const ORIGIN = "https://foxing.test";
 
@@ -44,6 +46,34 @@ function scripts(html: string) {
 }
 
 describe("security headers the live check cannot reach", () => {
+  it("a video room's page alone may use the camera, the microphone and the video service", () => {
+    const page = (path: string, headers: Record<string, string> = {}) =>
+      withSecurityHeaders(
+        new Response("<!doctype html>", { headers: { "Content-Type": "text/html", ...headers } }),
+        new Request(`${ORIGIN}${path}`),
+      ).headers;
+    const directive = (headers: Headers, name: string) =>
+      (headers.get("Content-Security-Policy") ?? "").split("; ").find((d) => d.startsWith(name));
+
+    const room = page("/reads/night-readers/meetings/m1/room", ROOM_PAGE_HEADERS);
+    expect(directive(room, "connect-src ")).toBe(
+      "connect-src 'self' https://api.realtime.cloudflare.com wss://api.realtime.cloudflare.com",
+    );
+    expect(directive(room, "worker-src ")).toBe("worker-src 'self' blob:");
+    expect(room.get("Permissions-Policy")).toMatch(/camera=\(self\)/);
+    expect(room.get("Permissions-Policy")).toMatch(/microphone=\(self\)/);
+    expect(room.get("Permissions-Policy")).toMatch(/display-capture=\(\)/);
+    // The shared check knows Foxing as a site that denies both everywhere (site-runtime's registry, ./sites `foxing`). This page
+    // is the one place that differs, and in nothing else; the registry should come to name it.
+    expect(failed(room)).toEqual([expect.stringMatching(/: allows camera, microphone; got /)]);
+
+    const other = page("/reads/night-readers");
+    expect(directive(other, "connect-src ")).toBe("connect-src 'self'");
+    expect(directive(other, "worker-src ")).toBeUndefined();
+    expect(other.get("Permissions-Policy")).toMatch(/camera=\(\)/);
+    expect(other.get("Permissions-Policy")).toMatch(/microphone=\(\)/);
+  });
+
   it("the reader passes the check: blob: frames and base-uri 'self', scripts still nonce-only", async () => {
     const { response, body } = await fetchPath("/read/some-book");
     expect(response.status).toBe(200);

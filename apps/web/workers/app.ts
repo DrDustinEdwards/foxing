@@ -32,6 +32,8 @@ import {
   socialRepo,
   sweepUploads,
   syncRepo,
+  video,
+  videoRooms,
 } from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
@@ -136,6 +138,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "push-sweep": runPushSweep,
   "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
+  "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,

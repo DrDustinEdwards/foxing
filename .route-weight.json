@@ -38,8 +38,8 @@
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/demos/stats": {
-      "budget_bytes": 257500,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 257600,
+      "reason": "public chart demo hydrates the reading charts; the video room's page adds 13 bytes to the route list every page loads"
     },
     "routes/demos/year": {
       "budget_bytes": 256000,
