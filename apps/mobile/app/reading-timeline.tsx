@@ -2,9 +2,10 @@ import { useDiary, useLibrary } from "@foxing/client";
 import { useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
 import { useRouter } from "expo-router";
-import { Star, StarHalf, BookOpen } from "phosphor-react-native";
+import { BookOpen } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { RatingStars } from "@/components/book/rating-stars";
 import { BackHeader } from "@/components/ui/back-header";
 import { Screen } from "@/components/ui/screen";
 
@@ -137,27 +138,7 @@ export default function ReadingTimelineScreen() {
                         : ""}
                     </Text>
                   </View>
-                  {e.ratingHalf ? (
-                    <View
-                      className="flex-row"
-                      style={{ gap: 1 }}
-                      accessible
-                      accessibilityLabel={`Rated ${e.ratingHalf / 2} of 5`}
-                    >
-                      {[1, 2, 3, 4, 5].map((n) =>
-                        n * 2 - 1 === e.ratingHalf ? (
-                          <StarHalf key={n} color={colors.brandSecondary} size={10} weight="fill" />
-                        ) : (
-                          <Star
-                            key={n}
-                            color={colors.brandSecondary}
-                            size={10}
-                            weight={n * 2 <= (e.ratingHalf ?? 0) ? "fill" : "regular"}
-                          />
-                        ),
-                      )}
-                    </View>
-                  ) : null}
+                  {e.ratingHalf ? <RatingStars ratingHalf={e.ratingHalf} /> : null}
                 </Pressable>
               ))}
             </View>

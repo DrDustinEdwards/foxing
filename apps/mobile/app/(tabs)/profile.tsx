@@ -211,6 +211,7 @@ export default function ProfileScreen() {
             >
               {[
                 { label: "Saved Passages", href: "/saved-passages" },
+                { label: "Diary", href: "/diary" },
                 { label: "Timeline", href: "/reading-timeline" },
                 { label: "Year in Reading", href: "/year-in-reading" },
                 { label: "Vocabulary", href: "/vocabulary" },

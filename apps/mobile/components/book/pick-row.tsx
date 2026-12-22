@@ -1,27 +1,33 @@
+import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-/** A book in a pick list: cover, title, author, an optional dated line and note. */
+/** A book in a pick list: cover, title, author, an optional dated line, note and trailing element. */
 export function PickRow({
   book,
   date,
   note,
   large,
+  trailing,
   onPress,
+  onLongPress,
 }: {
   book: { title: string; author: string; coverUrl: string | null };
   date?: string;
   note?: string | null;
   large?: boolean;
+  trailing?: ReactNode;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
+      onLongPress={onLongPress}
       className="flex-row"
       style={{ gap: 12 }}
     >
@@ -44,6 +50,7 @@ export function PickRow({
         <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textSecondary }}>
           {book.author}
         </Text>
+        {trailing}
         {note ? (
           <Text
             numberOfLines={large ? undefined : 3}
