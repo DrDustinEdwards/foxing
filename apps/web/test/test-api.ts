@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { type ApiDeps, createApi } from "@foxing/api";
-import { billing, createDb, deleteAccount, schema } from "@foxing/core";
+import { addUpload, billing, createDb, deleteAccount, schema, unpackUpload } from "@foxing/core";
 
 // The API as the integration suites build it: the caller is whoever the x-test-user header
 // names, and the companion and billing are stubs that fail if a suite reaches them. A suite
@@ -105,3 +105,12 @@ export const cookiesFrom = (res: Response) =>
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .join("; ");
+
+/** A reader's own book, uploaded and unpacked as the background job would. */
+export async function uploadBook(userId: string, bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) {
+  const db = createDb(env.DB);
+  const file = { size: bytes.byteLength, body: new Blob([bytes]).stream() };
+  const book = await addUpload(db, env.MEDIA, userId, file);
+  await unpackUpload(db, env.MEDIA, book.bookId);
+  return book;
+}

@@ -14,6 +14,7 @@ import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
 import { explodeEpub } from "../../packages/core/src/domain/epub-explode.ts";
+import { openZip } from "../../packages/core/src/domain/zip.ts";
 import { isNotFound, KEY_PREFIX, numArg, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
 
 const BOOK_CONCURRENCY = 6;
@@ -103,7 +104,19 @@ async function processBook(book: Book): Promise<Result> {
   }
 
   try {
-    const { manifest, positionList, files, stats } = await explodeEpub(buf);
+    const source = {
+      size: buf.length,
+      read: async (offset: number, length: number) => buf.subarray(offset, offset + length),
+    };
+    const files = new Map<string, Buffer>();
+    const { manifest, positionList, stats } = await explodeEpub(
+      await openZip(source),
+      async (path, _size, chunks) => {
+        const held: Uint8Array[] = [];
+        for await (const chunk of chunks) held.push(chunk);
+        files.set(path, Buffer.concat(held));
+      },
+    );
     const manifestBuf = Buffer.from(JSON.stringify(manifest));
     const positionBuf = Buffer.from(JSON.stringify(positionList));
 
