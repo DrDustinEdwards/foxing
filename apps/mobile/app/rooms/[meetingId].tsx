@@ -1,0 +1,77 @@
+import {
+  mayEnter,
+  ROOM_KIND_LABEL,
+  ROOM_QUIET,
+  ROOM_RULES,
+  roomLine,
+  useLiveRoomStatus,
+  useRoomDoor,
+  useRoomStatus,
+} from "@foxing/client/video-rooms";
+import { useLocalSearchParams } from "expo-router";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { Heading, Line, Problem } from "@/components/reads/lead-ui";
+import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { ErrorScreen } from "@/components/ui/error-state";
+import { Screen } from "@/components/ui/screen";
+import { VideoCall } from "@/components/video/video-call";
+import { useColors } from "@/constants/colors";
+
+/** A meeting's video room: the rules and the way in, then the call. The server decides who comes in. */
+export default function RoomScreen() {
+  const colors = useColors();
+  const { meetingId } = useLocalSearchParams<{ meetingId: string }>();
+  const query = useRoomStatus(meetingId);
+  const status = useLiveRoomStatus(meetingId);
+  const door = useRoomDoor(meetingId);
+
+  if (query.isPending)
+    return (
+      <Screen className="items-center justify-center">
+        <ActivityIndicator color={colors.brandUi} />
+      </Screen>
+    );
+  if (!status) return <ErrorScreen query={query} notFound="Room not found." />;
+
+  return (
+    <Screen>
+      <BackHeader title={status.title} />
+      <ScrollView contentContainerClassName="px-4 pb-8" contentContainerStyle={{ gap: 12 }}>
+        <Line tone="dim">
+          {ROOM_KIND_LABEL[status.kind]}
+          {status.kind === "meeting" ? "" : `. ${ROOM_QUIET}`}
+        </Line>
+        {door.call ? (
+          <>
+            <VideoCall
+              call={door.call}
+              meetingId={meetingId}
+              onOver={door.onOver}
+              onEnd={door.host?.end}
+              onRemove={door.host?.remove}
+            />
+            <Problem error={door.error} />
+          </>
+        ) : (
+          <>
+            <Heading>{door.over ?? roomLine(status)}</Heading>
+            <View style={{ gap: 6 }}>
+              {ROOM_RULES.map((rule) => (
+                <Line key={rule}>{rule}</Line>
+              ))}
+            </View>
+            {mayEnter(status) && !door.over ? (
+              <Button
+                label={status.state === "open" ? "Join the call" : "Open the room"}
+                disabled={door.entering}
+                onPress={door.enter}
+              />
+            ) : null}
+            <Problem error={door.error} />
+          </>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}

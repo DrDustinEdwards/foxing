@@ -5,6 +5,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { formatMeetingTime } from "@/lib/relative-time";
 import { webUrlOrNull } from "@/lib/web-url";
+import { RoomEntry } from "@/components/video/room-entry";
 
 function isGoogleMeet(url: string | null): boolean {
   try {
@@ -70,7 +71,9 @@ export function ClubMeetingCard({
               </Text>
             </View>
           </View>
-          {isGoogleMeet(m.locationUrl) && webUrlOrNull(m.locationUrl) ? (
+          {m.videoRoom ? (
+            <RoomEntry meetingId={m.id} />
+          ) : isGoogleMeet(m.locationUrl) && webUrlOrNull(m.locationUrl) ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => {
