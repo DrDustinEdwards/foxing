@@ -4,6 +4,7 @@
 import { and, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { annotations, clubMembers, clubs, closeFriends, profiles } from "../schema";
+import { notBlocked } from "./safety";
 
 // Only highlights and notes carry a reader decoration; bookmarks and commonplace are
 // never part of another reader's layer.
@@ -106,7 +107,7 @@ export async function shareableClubsForBook(
   return [...seen.entries()].map(([id, name]) => ({ id, name }));
 }
 
-/** A: other users who are active members of any club in V; their visibility='club' annotations are entitled. */
+/** A: other users the viewer has not blocked who are active members of any club in V; their visibility='club' annotations are entitled. */
 export async function coReadingAuthorIds(
   db: Db,
   clubIds: string[],
@@ -118,13 +119,19 @@ export async function coReadingAuthorIds(
     const rows = await db
       .select({ userId: clubMembers.userId })
       .from(clubMembers)
-      .where(and(inArray(clubMembers.clubId, chunk), eq(clubMembers.status, "active")));
+      .where(
+        and(
+          inArray(clubMembers.clubId, chunk),
+          eq(clubMembers.status, "active"),
+          notBlocked(db, viewerId, clubMembers.userId),
+        ),
+      );
     for (const r of rows) if (r.userId !== viewerId) out.add(r.userId);
   }
   return [...out];
 }
 
-/** F: authors who added the viewer to their close friends; their visibility='friends' annotations are entitled. */
+/** F: authors who added the viewer to their close friends (a block ends that, repositories/safety.ts); their visibility='friends' annotations are entitled. */
 export async function closeFriendAuthorIds(db: Db, viewerId: string): Promise<string[]> {
   const rows = await db
     .select({ userId: closeFriends.userId })
@@ -178,6 +185,7 @@ export async function publicOthers(
     eq(annotations.bookId, bookId),
     eq(annotations.visibility, "public"),
     inArray(annotations.type, OTHER_TYPES as unknown as string[]),
+    notBlocked(db, viewerId, annotations.userId),
   ];
   if (viewerId) conds.push(ne(annotations.userId, viewerId));
   const rows = await db
@@ -193,6 +201,7 @@ export async function commentsInClubs(
   db: Db,
   bookId: string,
   clubIds: string[],
+  viewerId: string | null,
 ): Promise<SocialAnnotationRow[]> {
   if (clubIds.length === 0) return [];
   const out: SocialAnnotationRow[] = [];
@@ -206,6 +215,7 @@ export async function commentsInClubs(
           eq(annotations.type, "comment"),
           eq(annotations.bookId, bookId),
           inArray(annotations.clubId, chunk),
+          notBlocked(db, viewerId, annotations.userId),
         ),
       );
     for (const r of rows) out.push(toRow(r));

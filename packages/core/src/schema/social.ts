@@ -1,4 +1,4 @@
-// Social (5 tables). activity_events is written ONLY by the core event emitter on
+// Social (7 tables). activity_events is written ONLY by the core event emitter on
 // API write paths, which fixes web/mobile feed parity by construction.
 import {
   integer,
@@ -36,6 +36,36 @@ export const closeFriends = sqliteTable(
     primaryKey({ columns: [t.userId, t.friendId] }),
     index("close_friends_friend_idx").on(t.friendId),
   ],
+);
+
+export const blocks = sqliteTable(
+  "blocks",
+  {
+    blockerId: cascadeFk("blocker_id", () => user.id),
+    blockedId: cascadeFk("blocked_id", () => user.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index("blocks_blocked_idx").on(t.blockedId),
+  ],
+);
+
+export const reports = sqliteTable(
+  "reports",
+  {
+    id: idPk(),
+    reporterId: cascadeFk("reporter_id", () => user.id),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    reportedUserId: text("reported_user_id").references(() => user.id, { onDelete: "set null" }),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    status: text("status").notNull().default("open"),
+    createdAt: createdAt(),
+    handledAt: ts("handled_at"),
+  },
+  (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
 );
 
 export const readingLists = sqliteTable(

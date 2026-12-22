@@ -7,8 +7,12 @@ import type {
   ReaderOther,
 } from "./reader-types";
 import type { DecorationRect } from "~/lib/reader/engine.client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tintFor } from "~/lib/reader/locator";
+
+const SafetyActions = lazy(() =>
+  import("~/components/social/safety-actions").then((m) => ({ default: m.SafetyActions })),
+);
 
 const COLOR_MEANING: Record<HighlightColor, string> = {
   amber: "Key ideas",
@@ -20,12 +24,11 @@ const COLOR_MEANING: Record<HighlightColor, string> = {
   purple: "Disagree",
 };
 
-/** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then); a change in `remeasure` measures again. */
+/** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then) and whenever its size changes. */
 function useAnchoredPopover(
   anchor: DecorationRect | null,
   onClose: () => void,
   canvas: { bg: string; text: string },
-  remeasure: string = "",
 ) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -45,14 +48,21 @@ function useAnchoredPopover(
     }
     const pad = 8;
     const el = ref.current;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const centerX = anchor.left + anchor.width / 2;
-    const left = Math.max(pad, Math.min(centerX - w / 2, window.innerWidth - w - pad));
-    const below = anchor.top + anchor.height + pad;
-    const top = below + h + pad <= window.innerHeight ? below : Math.max(pad, anchor.top - h - pad);
-    setPos({ top, left });
-  }, [anchor, remeasure]);
+    const place = () => {
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const centerX = anchor.left + anchor.width / 2;
+      const left = Math.max(pad, Math.min(centerX - w / 2, window.innerWidth - w - pad));
+      const below = anchor.top + anchor.height + pad;
+      const top =
+        below + h + pad <= window.innerHeight ? below : Math.max(pad, anchor.top - h - pad);
+      setPos({ top, left });
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, [anchor]);
 
   const colors = { background: canvas.bg, color: canvas.text };
   return {
@@ -98,12 +108,7 @@ export function AttributionPopover({
   const [replyText, setReplyText] = useState("");
   const [clubId, setClubId] = useState(shareableClubs[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
-  const pop = useAnchoredPopover(
-    anchor,
-    onClose,
-    canvas,
-    `${replies.length}|${revealed}|${replyText}`,
-  );
+  const pop = useAnchoredPopover(anchor, onClose, canvas);
 
   const gated = other.gate.spoiler || other.gate.ahead;
   const gateLabel = other.gate.spoiler ? "Contains spoilers" : "Ahead of where you are";
@@ -175,12 +180,24 @@ export function AttributionPopover({
         </span>
       </div>
 
+      <Suspense>
+        <SafetyActions
+          person={other.author}
+          targetType="annotation"
+          targetId={other.id}
+          onBlocked={onClose}
+        />
+      </Suspense>
+
       {replies.length > 0 ? (
         <ul className="fx-reader-popovers-stack">
           {replies.map((r) => (
             <li key={r.id} className="fx-reader-popovers-item">
               <span className="fx-reader-popovers-label-7">{authorName(r.author)}:</span>
               <span>{r.body}</span>
+              <Suspense>
+                <SafetyActions person={r.author} targetType="annotation" targetId={r.id} />
+              </Suspense>
             </li>
           ))}
         </ul>

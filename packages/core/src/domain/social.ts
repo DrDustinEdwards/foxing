@@ -12,8 +12,10 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as notificationsRepo from "../repositories/notifications";
+import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
 import { books, user as authUser } from "../schema";
+import type { CreateReportInput } from "../validators/social";
 import { domainErrors } from "./errors";
 
 export type FeedItemKind = "activity" | "follower";
@@ -54,9 +56,32 @@ async function requireUser(db: Db, userId: string): Promise<void> {
   if (!target) throw domainErrors.notFound("User not found.");
 }
 
+/** A block, either way, stops following and close friends, so neither list ever holds a blocked person. */
+async function requireUnblocked(db: Db, actorId: string, userId: string): Promise<void> {
+  await requireUser(db, userId);
+  const [byActor, byUser] = await Promise.all([
+    safetyRepo.hasBlocked(db, actorId, userId),
+    safetyRepo.hasBlocked(db, userId, actorId),
+  ]);
+  if (byActor || byUser) throw domainErrors.notFound("User not found.");
+}
+
+export async function blockUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {
+  if (targetUserId === actor.userId) throw domainErrors.validation("You cannot block yourself.");
+  await requireUser(db, targetUserId);
+  await safetyRepo.block(db, actor.userId, targetUserId);
+}
+
+export async function report(db: Db, actor: EventActor, input: CreateReportInput): Promise<void> {
+  const reportedUserId = await safetyRepo.reportedAuthor(db, input.targetType, input.targetId);
+  if (!reportedUserId) throw domainErrors.notFound("There is nothing here to report.");
+  if (reportedUserId === actor.userId) throw domainErrors.validation("You cannot report yourself.");
+  await safetyRepo.createReport(db, { ...input, reporterId: actor.userId, reportedUserId });
+}
+
 export async function followUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {
   if (targetUserId === actor.userId) throw domainErrors.validation("You cannot follow yourself.");
-  await requireUser(db, targetUserId);
+  await requireUnblocked(db, actor.userId, targetUserId);
 
   const already = await socialRepo.isFollowing(db, actor.userId, targetUserId);
   await socialRepo.follow(db, actor.userId, targetUserId);
@@ -78,7 +103,7 @@ export async function addCloseFriend(
   if (targetUserId === actor.userId) {
     throw domainErrors.validation("You cannot add yourself as a close friend.");
   }
-  await requireUser(db, targetUserId);
+  await requireUnblocked(db, actor.userId, targetUserId);
   await socialRepo.addCloseFriend(db, actor.userId, targetUserId);
 }
 

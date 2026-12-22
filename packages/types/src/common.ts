@@ -10,6 +10,9 @@ export type ReactionTarget =
   | "reading_list"
   | "journal_post";
 
+export type ReportTarget = "club_post" | "club_thread" | "annotation" | "profile";
+export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "other";
+
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
 
 export interface ProfileSummary {
