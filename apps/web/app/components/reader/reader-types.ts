@@ -13,10 +13,10 @@ export interface ReaderPopular {
   locator: Locator | null;
 }
 
-/** The server's layers as the reader uses them: the reader's own marks, their read's, and the answers under either. */
+/** The server's layers as the reader uses them: the reader's own marks, their read's and close friends', and the answers under either. */
 export function splitLayers(layers: BookNotes) {
   const mine = layers.mine as ReaderNote[];
-  const shared = [...layers.leader, ...layers.group] as ReaderNote[];
+  const shared = [...layers.leader, ...layers.group, ...layers.friends] as ReaderNote[];
   return {
     annotations: mine.filter((n) => !n.parentId),
     others: shared.filter((n) => !n.parentId),
@@ -25,10 +25,21 @@ export function splitLayers(layers: BookNotes) {
   };
 }
 
-/** What is drawn over the page: the reader's own notes, their read's (the leaders' and the group's), and what many readers marked. */
-export type LayerState = { mine: boolean; read: boolean; everyone: boolean };
+/**
+ * What is drawn over the page: the reader's own notes, their read's (the leaders' and the group's), their close friends', and what
+ * many readers marked.
+ */
+export type LayerState = { mine: boolean; read: boolean; friends: boolean; everyone: boolean };
 
-const DEFAULT_LAYERS: LayerState = { mine: true, read: true, everyone: false };
+const DEFAULT_LAYERS: LayerState = { mine: true, read: true, friends: true, everyone: false };
+
+const fromFriend = (note: ReaderNote) => note.visibility === "friends";
+
+/** How many marks each layer's chip counts. `read` is null when the reader holds no seat in a read of this book: no such layer. */
+export function layerCounts(others: ReaderNote[], popular: ReaderPopular[], inRead: boolean) {
+  const friends = others.filter(fromFriend).length;
+  return { read: inRead ? others.length - friends : null, friends, everyone: popular.length };
+}
 
 export const LAYERS_KEY = "foxing.reader.layers";
 
@@ -123,7 +134,7 @@ export function pageKeyAction(e: KeyLike, target: Element | null): "next" | "pre
   return null;
 }
 
-/** The decorations to draw: the reader's own marks filled, their read's underlined. */
+/** The decorations to draw: the reader's own marks filled, their read's and their close friends' underlined. */
 export function highlightSpecs(mine: ReaderNote[], others: ReaderNote[], layerState: LayerState) {
   const specs = (notes: ReaderNote[], ownership: "mine" | "other") =>
     notes
@@ -137,7 +148,10 @@ export function highlightSpecs(mine: ReaderNote[], others: ReaderNote[], layerSt
       }));
   return [
     ...(layerState.mine ? specs(mine, "mine" as const) : []),
-    ...(layerState.read ? specs(others, "other" as const) : []),
+    ...specs(
+      others.filter((a) => (fromFriend(a) ? layerState.friends : layerState.read)),
+      "other" as const,
+    ),
   ];
 }
 

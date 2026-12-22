@@ -1,6 +1,7 @@
 export * from "./library";
 export * from "./clubs";
 export * from "./reads";
+export * from "./book-clubs";
 export * from "./chapter-page";
 export * from "./seats";
 export * from "./social";

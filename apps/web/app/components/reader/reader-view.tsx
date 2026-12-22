@@ -18,6 +18,7 @@ import { READING_CANVAS, type ReaderSettings } from "~/lib/reader/settings";
 import {
   LAYERS_KEY,
   type LayerState,
+  layerCounts,
   PROGRESS_DEBOUNCE,
   type ReaderNote,
   SETTINGS_KEY,
@@ -348,8 +349,7 @@ export function ReaderView(props: ReaderViewProps) {
         onAsk={() => requireSignIn() && companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
-        readCount={read ? others.length : null}
-        everyoneCount={popular.length}
+        counts={layerCounts(others, popular, !!read)}
       />
 
       {/* Reading area */}
