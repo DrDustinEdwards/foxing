@@ -8,7 +8,7 @@ export function RecentHighlightsSection({
   highlights,
   onViewAll,
 }: {
-  highlights: W.MyAnnotation[];
+  highlights: W.MyNotesPage["notes"];
   onViewAll: () => void;
 }) {
   const colors = useColors();
@@ -28,9 +28,9 @@ export function RecentHighlightsSection({
             }}
             numberOfLines={3}
           >
-            “{h.selectedText}”
+            “{h.quote}”
           </Text>
-          {h.bookTitle ? (
+          {h.book ? (
             <Text
               style={{
                 fontFamily: Fonts.ui,
@@ -40,8 +40,8 @@ export function RecentHighlightsSection({
               }}
               numberOfLines={1}
             >
-              {h.bookTitle}
-              {h.bookAuthor ? ` · ${h.bookAuthor}` : ""}
+              {h.book.title}
+              {h.book.author ? ` · ${h.book.author}` : ""}
             </Text>
           ) : null}
         </View>

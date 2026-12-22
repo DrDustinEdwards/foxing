@@ -1,5 +1,5 @@
 import { Screen } from "@/components/ui/screen";
-import { useBookAnnotations, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
+import { useBookNotes, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
@@ -41,7 +41,7 @@ export default function BookDetail() {
   const book = page?.book ?? null;
   const myBook = useMyBook(book?.id ?? "", undefined, !!book);
   const userBook = myBook.data ?? null;
-  const annotations = useBookAnnotations(book?.id ?? "");
+  const annotations = useBookNotes(book?.id ?? "", null);
   const setBookStatus = useSetBookStatus();
 
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);

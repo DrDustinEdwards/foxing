@@ -127,3 +127,11 @@ export function chapterByTitle<T extends { title: string }>(
   const matches = key ? chapters.filter((c) => titleKey(c.title) === key) : [];
   return matches.length === 1 ? matches[0] : null;
 }
+
+/** How far through the whole book a Readium locator is, in percent to one decimal; null when it does not say. */
+export function annotationPct(locator: unknown): number | null {
+  const tp = (locator as { locations?: { totalProgression?: unknown } } | null)?.locations
+    ?.totalProgression;
+  if (typeof tp !== "number") return null;
+  return Math.round(Math.min(1, Math.max(0, tp)) * 1000) / 10;
+}

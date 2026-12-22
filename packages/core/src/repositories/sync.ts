@@ -1,11 +1,10 @@
 // Sync executors: one adapter per single-owner resource. The pure conflict decision is domain/sync.ts (resolveSyncOp); this file only executes
 // it against D1, scoped to the session user (payload.user_id never trusted).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { and, asc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
-import { normalizeText } from "../domain/text";
 import { isAllowed } from "../domain/word-filter";
 import { recomputeBookRating } from "./diary";
 import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
@@ -66,7 +65,8 @@ async function keptPrivate(
     : {};
 }
 
-const annotationAdapter: SyncAdapter = {
+// A queued note is saved and changed by domain/read-notes.ts, the same way as an online one; this adapter only finds, removes and lists.
+const annotationAdapter: Omit<SyncAdapter, "insert" | "update"> = {
   async probe(db, userId, op) {
     const [row] = await db
       .select({ updatedAt: annotations.updatedAt })
@@ -74,57 +74,6 @@ const annotationAdapter: SyncAdapter = {
       .where(and(eq(annotations.id, op.id), eq(annotations.userId, userId)))
       .limit(1);
     return row ? { updatedAt: row.updatedAt?.getTime() ?? 0 } : null;
-  },
-  async insert(db, userId, op) {
-    const p = (op.payload ?? {}) as Record<string, unknown>;
-    const selectedText = (p.selectedText as string | null) ?? null;
-    await db.insert(annotations).values({
-      id: op.id,
-      userId,
-      bookId: (p.bookId as string | null) ?? null,
-      type: (p.type as string) ?? "highlight",
-      locator: (p.locator as Record<string, unknown> | null) ?? null,
-      selectedText,
-      normalizedText: selectedText ? normalizeText(selectedText) : null,
-      body: (p.body as string | null) ?? null,
-      color: (p.color as string | null) ?? null,
-      chapter: (p.chapter as string | null) ?? null,
-      sourceTitle: (p.sourceTitle as string | null) ?? null,
-      visibility: (p.visibility as string) ?? "private",
-      containsSpoilers: (p.containsSpoilers as boolean) ?? false,
-      isPinned: (p.isPinned as boolean) ?? false,
-      updatedAt: new Date(op.clientTs),
-      ...(await keptPrivate(db, annotations, annotations.body, userId, op)),
-    });
-  },
-  async update(db, userId, op) {
-    const p = (op.payload ?? {}) as Record<string, unknown>;
-    const set = changedFields(op, [
-      "bookId",
-      "type",
-      "locator",
-      "selectedText",
-      "body",
-      "color",
-      "chapter",
-      "visibility",
-      "containsSpoilers",
-      "isPinned",
-    ]);
-    if ("selectedText" in p) {
-      set.normalizedText = p.selectedText ? normalizeText(p.selectedText as string) : null;
-    }
-    // Never a club comment: its club reads it whatever its visibility, and it is written online only.
-    await db
-      .update(annotations)
-      .set({ ...set, ...(await keptPrivate(db, annotations, annotations.body, userId, op)) })
-      .where(
-        and(
-          eq(annotations.id, op.id),
-          eq(annotations.userId, userId),
-          ne(annotations.type, "comment"),
-        ),
-      );
   },
   async remove(db, userId, op) {
     await db

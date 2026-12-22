@@ -8,7 +8,7 @@ import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
 import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
-import { maySeeBook } from "./read-gate";
+import { maySeeBook, readGate } from "./read-gate";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -51,14 +51,14 @@ async function currentTrip(db: Db, userId: string, bookId: string, now: Date): P
   return made.id;
 }
 
-type Mark = { chapterId: string; reachedAt?: Date; finishedAt?: Date };
+type Mark = { chapterId: string; reachedAt?: Date; finishedAt?: Date; revealedAt?: Date };
 
 /** Writes marks on a trip; a time already there stays unless the new one is earlier. Returns the rows as they then stand. */
 async function mark(
   db: Db,
   key: { tripId: string; userId: string; bookId: string },
   marks: Mark[],
-  source: "position" | "done",
+  source: "position" | "done" | "reveal",
 ): Promise<ReaderChapter[]> {
   if (marks.length === 0) return [];
   const earliest = (column: string) =>
@@ -76,12 +76,17 @@ async function mark(
           bookId: key.bookId,
           reachedAt: m.reachedAt ?? null,
           finishedAt: m.finishedAt ?? null,
+          revealedAt: m.revealedAt ?? null,
           source,
         })),
       )
       .onConflictDoUpdate({
         target: [readerChapters.readThroughId, readerChapters.chapterId],
-        set: { reachedAt: earliest("reached_at"), finishedAt: earliest("finished_at") },
+        set: {
+          reachedAt: earliest("reached_at"),
+          finishedAt: earliest("finished_at"),
+          revealedAt: earliest("revealed_at"),
+        },
       });
   const rows = await db
     .select()
@@ -96,6 +101,34 @@ async function mark(
       ),
     );
   return rows.map(toReaderChapter);
+}
+
+/** The chapter a Readium position is in, and how far through it; null when the position is in no chapter. */
+export async function chapterAtLocator(
+  db: Db,
+  book: Pick<typeof books.$inferSelect, "id" | "slug" | "epubUrl">,
+  locator: unknown,
+  bucket?: R2Bucket,
+) {
+  const place = locatorPlace(locator);
+  if (!place) return null;
+  // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
+  const inFile = () =>
+    db
+      .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
+      .from(bookChapters)
+      .where(
+        and(
+          eq(bookChapters.bookId, book.id),
+          sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
+        ),
+      )
+      .orderBy(bookChapters.position);
+  let here = await inFile();
+  // The first position saved in a book whose chapters nobody has asked for yet fills them.
+  if (here.length === 0 && (await ensureChapters(db, bucket, book, "if-none")).length > 0)
+    here = await inFile();
+  return chapterAt(here, asPosition(place));
 }
 
 /**
@@ -113,27 +146,10 @@ export async function recordPlace(
   now: Date,
   bucket?: R2Bucket,
 ): Promise<ReaderChapter[]> {
-  const place = locatorPlace(locator);
-  if (!place || !(await maySeeBook(db, userId, book))) return [];
-  const bookId = book.id;
-  // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
-  const inFile = () =>
-    db
-      .select({ id: bookChapters.id, position: bookChapters.position, spans: bookChapters.spans })
-      .from(bookChapters)
-      .where(
-        and(
-          eq(bookChapters.bookId, bookId),
-          sql`EXISTS (SELECT 1 FROM json_each(${bookChapters.spans}) WHERE json_extract(value, '$.href') = ${place.href})`,
-        ),
-      )
-      .orderBy(bookChapters.position);
-  let here = await inFile();
-  // The first position saved in a book whose chapters nobody has asked for yet fills them.
-  if (here.length === 0 && (await ensureChapters(db, bucket, book, "if-none")).length > 0)
-    here = await inFile();
-  const at = chapterAt(here, asPosition(place));
+  if (!(await maySeeBook(db, userId, book))) return [];
+  const at = await chapterAtLocator(db, book, locator, bucket);
   if (!at) return [];
+  const bookId = book.id;
 
   const tripId = await currentTrip(db, userId, bookId, now);
   // Opening a chapter finishes the one before it if this trip had reached it, and any front matter or part heading passed on the
@@ -197,6 +213,30 @@ export async function finishChapter(
       finishedAt: now,
     })),
     "done",
+  );
+}
+
+/**
+ * "Show me anyway": an open chapter's talk opens to this seat without the chapter counting as finished. A chapter that has not
+ * opened is refused, and without a seat the read is not there.
+ */
+export async function revealChapter(
+  db: Db,
+  userId: string,
+  readId: string,
+  chapterId: string,
+  now: Date,
+): Promise<void> {
+  const gate = await readGate(db, userId, readId);
+  if (!gate?.seat || !gate.bookId || !gate.chapters.some((c) => c.chapterId === chapterId))
+    throw domainErrors.notFound("Chapter not found.");
+  if (!gate.isOpen(chapterId)) throw domainErrors.chapterClosed();
+  const tripId = await currentTrip(db, userId, gate.bookId, now);
+  await mark(
+    db,
+    { tripId, userId, bookId: gate.bookId },
+    [{ chapterId, revealedAt: now }],
+    "reveal",
   );
 }
 

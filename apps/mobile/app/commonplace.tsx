@@ -1,4 +1,5 @@
-import { keys, useMyAnnotations } from "@foxing/client";
+import { keys } from "@foxing/client";
+import type { InfiniteData } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -16,80 +17,87 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { Plus, ShareNetwork, Trash, Eye, EyeSlash } from "phosphor-react-native";
 import { queryClient, queueWrite } from "@/lib/api";
+import { queuedNote, useAllMyNotes } from "@/lib/reader-data";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { relativeTime } from "@/lib/relative-time";
+import { clientId } from "@/lib/sync-queue";
 import { BackHeader } from "@/components/ui/back-header";
-import { VisibilityToggle } from "@/components/ui/visibility-toggle";
 
 type Filter = "all" | "public" | "private";
 
-const TYPES: W.AnnotationType[] = ["commonplace", "note"];
+type Entry = W.MyNotesPage["notes"][number];
+
+const AUDIENCE: Record<W.NoteVisibility, string> = {
+  private: "Private",
+  read: "My read",
+  public: "Public",
+};
+
+const TYPES: W.NoteType[] = ["commonplace", "note"];
 
 export default function CommonplaceScreen() {
   const colors = useColors();
-  const query = useMyAnnotations(TYPES);
-  const entries = useMemo(() => query.data ?? [], [query.data]);
+  const query = useAllMyNotes(TYPES);
+  const entries = query.notes;
   const loading = query.isPending;
   const [filter, setFilter] = useState<Filter>("all");
   const [addOpen, setAddOpen] = useState(false);
   const [passage, setPassage] = useState("");
   const [bookTitle, setBookTitle] = useState("");
   const [note, setNote] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
   const saving = useRef(false);
 
   const visible = useMemo(() => {
     if (filter === "all") return entries;
     if (filter === "public") return entries.filter((e) => e.visibility === "public");
-    return entries.filter((e) => e.visibility !== "public");
+    return entries.filter((e) => e.visibility === "private");
   }, [entries, filter]);
 
-  const patchEntries = (fn: (list: W.MyAnnotation[]) => W.MyAnnotation[]) =>
-    queryClient.setQueryData<W.MyAnnotation[]>(keys.myAnnotations(TYPES.join(",")), (list) =>
-      fn(list ?? []),
+  // Writes go through the sync queue, so an entry made with no connection is kept and shows at once.
+  const patchEntries = (fn: (list: Entry[], first: boolean) => Entry[]) =>
+    queryClient.setQueryData<InfiniteData<W.MyNotesPage>>(
+      keys.myAnnotations(TYPES.join(",")),
+      (all) =>
+        all
+          ? { ...all, pages: all.pages.map((p, i) => ({ ...p, notes: fn(p.notes, i === 0) })) }
+          : // Nothing loaded yet (opened with no connection): the entry still shows.
+            { pages: [{ notes: fn([], true), nextCursor: null }], pageParams: [null] },
     );
 
   async function saveEntry() {
-    const text = passage.trim().slice(0, 5000);
+    const text = passage.trim();
     if (!text || saving.current) return;
     saving.current = true;
-    const entry: W.MyAnnotation = {
-      id: "",
-      type: "commonplace",
-      selectedText: text,
-      body: note.trim() || null,
-      color: null,
-      chapter: null,
-      sourceTitle: bookTitle.trim() || null,
-      visibility: isPublic ? "public" : "private",
-      createdAt: Date.now(),
+    const sourceTitle = bookTitle.trim() || undefined;
+    const entry = {
+      type: "commonplace" as const,
       bookId: null,
-      bookTitle: null,
-      bookSlug: null,
-      bookAuthor: null,
+      quote: text,
+      body: note.trim() || undefined,
+      sourceTitle,
+      // A passage from outside Foxing is the reader's own and is never shared.
+      visibility: "private" as const,
     };
-    const {
-      id: _id,
-      createdAt: _at,
-      bookTitle: _t,
-      bookSlug: _s,
-      bookAuthor: _a,
-      ...payload
-    } = entry;
+    const id = clientId();
     try {
-      entry.id = await queueWrite({ resource: "annotation", verb: "create", payload });
+      await queueWrite({ id, resource: "annotation", verb: "create", payload: entry });
     } catch {
       Alert.alert("Could not save", "The passage was not saved. Try again.");
       return;
     } finally {
       saving.current = false;
     }
-    patchEntries((list) => [entry, ...list]);
+    const added = {
+      ...queuedNote(id, entry),
+      book: null,
+      chapterTitle: null,
+      sourceTitle: sourceTitle ?? null,
+    };
+    patchEntries((list, first) => (first ? [added, ...list] : list));
     setPassage("");
     setBookTitle("");
     setNote("");
-    setIsPublic(false);
     setAddOpen(false);
   }
 
@@ -244,7 +252,7 @@ export default function CommonplaceScreen() {
                       marginLeft: 6,
                     }}
                   >
-                    {e.visibility === "public" ? "Public" : "Private"} · {relativeTime(e.createdAt)}
+                    {AUDIENCE[e.visibility]} · {relativeTime(e.createdAt)}
                   </Text>
                 </View>
                 <Pressable
@@ -349,19 +357,14 @@ export default function CommonplaceScreen() {
             textAlignVertical: "top",
           }}
         />
-        <VisibilityToggle
-          isPublic={isPublic}
-          onToggle={() => setIsPublic((v) => !v)}
-          publicLabel="Public on profile"
-        />
       </SheetScaffold>
     </Screen>
   );
 }
 
-const passageOf = (e: W.MyAnnotation) => e.selectedText ?? e.body ?? "";
-const noteOf = (e: W.MyAnnotation) => (e.selectedText ? e.body : null);
-const sourceOf = (e: W.MyAnnotation) =>
-  e.bookTitle
-    ? `${e.bookTitle}${e.bookAuthor ? ` · ${e.bookAuthor}` : ""}`
+const passageOf = (e: Entry) => e.quote ?? e.body ?? "";
+const noteOf = (e: Entry) => (e.quote ? e.body : null);
+const sourceOf = (e: Entry) =>
+  e.book
+    ? `${e.book.title}${e.book.author ? ` · ${e.book.author}` : ""}`
     : (e.sourceTitle ?? "Unknown book");
