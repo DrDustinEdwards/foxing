@@ -1,4 +1,4 @@
-// Book clubs (book-clubs.ts in @foxing/types). Its own entry, not part of the barrel, so the pages that never show a club do not load
+// Book clubs (book-clubs.ts in @foxing/types) and a book's forum. Its own entry, not part of the barrel, so the pages that never show a club do not load
 // it. A club's seats, talk, polls and people are the read hooks with the club's id: useJoinRead, useLeaveRead, useReadPeople,
 // useCreateThread and the rest.
 import type * as W from "@foxing/types";
@@ -32,6 +32,36 @@ export function useBookClubsIndex<S extends W.BookClubsIndex | undefined = undef
     },
     seed,
   );
+}
+
+/**
+ * A book's open talk page: its general threads and each chapter's talk, open once the reader has got that far. Its threads and posts
+ * are the read hooks with `forum.id` (useCreateThread, useReadThreads, useThreadPage, useCreatePost); a chapter's thread is
+ * GET /books/:id/forum/chapters/:chapterId.
+ */
+export function useBookForum<S extends W.BookForumPage | undefined = undefined>(
+  bookIdOrSlug: string,
+  seed?: S,
+) {
+  const api = useApi();
+  return useSeededQuery(
+    {
+      queryKey: keys.bookForum(bookIdOrSlug),
+      queryFn: () => api.get<W.BookForumPage>(`/books/${enc(bookIdOrSlug)}/forum`),
+    },
+    seed,
+  );
+}
+
+/** A chapter's thread on the book's forum, made on first need. Refused with `chapter_closed` until the reader has got that far. */
+export function useForumChapter(bookIdOrSlug: string, chapterId: string, enabled = true) {
+  const api = useApi();
+  return useSeededQuery({
+    queryKey: [...keys.bookForum(bookIdOrSlug), chapterId],
+    enabled,
+    queryFn: () =>
+      api.get<W.ReadThreadPage>(`/books/${enc(bookIdOrSlug)}/forum/chapters/${enc(chapterId)}`),
+  });
 }
 
 /** `code` opens a link-only club to a person who is not in it yet. */
