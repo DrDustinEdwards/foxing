@@ -5,7 +5,7 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
-import { billing, isUploadSlug } from "@foxing/core";
+import { billing, isReleaseSlug, isUploadSlug } from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
 import { edgeCache } from "../app/lib/cache.server";
@@ -101,9 +101,9 @@ app.get("/reader-assets/*", async (c) => {
   }
   if (!rest || rest.includes("..")) return plainNotFound();
 
-  // An uploaded book's files are its uploader's alone: checked on every request, never stored for anyone else.
-  const upload = isUploadSlug(rest);
-  if (upload) {
+  // An uploaded book's files are its uploader's alone, and a release's are its writer's here (its readers get them through the
+  // gate): checked on every request, never stored for anyone else.
+  if (isUploadSlug(rest) || isReleaseSlug(rest)) {
     const user = await sessionUserFromRequest(c.req.raw, c.env);
     const owner = user
       ? await c.env.DB.prepare("SELECT 1 FROM books WHERE slug = ? AND added_by = ?")
