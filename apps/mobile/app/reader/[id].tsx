@@ -36,7 +36,7 @@ import { FloatingPill } from "@/components/reader/floating-pill";
 import { bookFileKey } from "@/lib/book-file";
 import { authClient } from "@/lib/api";
 import { useReaderWrites } from "@/lib/reader-data";
-import { useBookNotes, useClubLive, useMe, useMyBook, useReaderPage } from "@foxing/client";
+import { useBookNotes, useMe, useMyBook, useReadLive, useReaderPage } from "@foxing/client";
 import { decodeLocator, encodeLocator } from "@/components/reader/readium-helpers";
 import { BookmarkNamingModal, ReaderToast } from "@/components/reader/reader-overlays";
 import {
@@ -127,7 +127,7 @@ export default function Reader() {
     passageText: string;
   } | null>(null);
 
-  const live = useClubLive(readId);
+  const live = useReadLive(readId);
   const presence = live.presence.filter((u) => u !== userId);
 
   const { positionHistoryRef, swipeResponder, recordPosition } = usePositionHistory(

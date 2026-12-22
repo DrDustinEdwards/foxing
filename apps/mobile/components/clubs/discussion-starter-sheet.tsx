@@ -65,7 +65,7 @@ export function DiscussionStarterSheet({
   const post = useCallback(async () => {
     if (!title.trim() || !opening.trim() || posting) return;
     const res = await createThread.run({
-      clubId,
+      readId: clubId,
       title: title.trim(),
       body: opening.trim(),
       hasSpoilers,

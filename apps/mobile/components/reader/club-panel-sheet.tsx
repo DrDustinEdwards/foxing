@@ -1,5 +1,5 @@
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { useBookNotes, useClubLive, useClubPage } from "@foxing/client";
+import { useBookNotes, useClubPage, useReadLive } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import {
@@ -45,7 +45,7 @@ export function ClubPanelSheet({
   const [tab, setTab] = useState<Tab>("discussion");
   const layers = useBookNotes(bookId, club.id);
   const page = useClubPage(club.id);
-  const live = useClubLive(visible ? club.id : null);
+  const live = useReadLive(visible ? club.id : null);
   const comments = passageNotes(layers.data, club.id).sort((a, b) => b.createdAt - a.createdAt);
   const members = (page.data?.members ?? []).filter((m) => m.status === "active");
   const loading = tab === "discussion" ? layers.isPending : page.isPending;

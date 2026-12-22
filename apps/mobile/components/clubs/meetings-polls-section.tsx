@@ -59,7 +59,7 @@ export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
             key={m.id}
             m={m}
             canRsvp={page.isMember}
-            onRsvp={(meetingId, status) => rsvp.fire({ clubId, meetingId, status })}
+            onRsvp={(meetingId, status) => rsvp.fire({ readId: clubId, meetingId, status })}
           />
         ))
       )}
@@ -103,12 +103,12 @@ export function MeetingsPollsSection({ page }: { page: W.ClubPage }) {
                   Alert.alert("Join to vote", "Only members of this club can vote in its polls.");
                   return;
                 }
-                votePoll.fire({ clubId, pollId, ranks: [optionId] });
+                votePoll.fire({ readId: clubId, pollId, ranks: [optionId] });
               }}
             />
             {canModerate ? (
               <Pressable
-                onPress={() => closePoll.fire({ clubId, pollId: p.id })}
+                onPress={() => closePoll.fire({ readId: clubId, pollId: p.id })}
                 accessibilityRole="button"
                 className="self-end mb-2"
                 hitSlop={6}

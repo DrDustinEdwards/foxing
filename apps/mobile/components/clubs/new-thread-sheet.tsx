@@ -10,20 +10,17 @@ import { FieldLabel, inputStyle } from "@/components/ui/form-field";
 export function NewThreadSheet({
   visible,
   clubId,
-  defaultChapter,
   onClose,
   onPosted,
 }: {
   visible: boolean;
   clubId: string;
-  defaultChapter: string;
   onClose: () => void;
   onPosted: (threadId: string) => void;
 }) {
   const colors = useColors();
   const [title, setTitle] = useState("");
   const [opening, setOpening] = useState("");
-  const [chapter, setChapter] = useState(defaultChapter);
   const [hasSpoilers, setHasSpoilers] = useState(false);
   const createThread = useCreateThread();
   const resetCreateThread = createThread.reset;
@@ -34,23 +31,21 @@ export function NewThreadSheet({
       // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
       setTitle("");
       setOpening("");
-      setChapter(defaultChapter);
       setHasSpoilers(false);
       resetCreateThread();
     }
-  }, [visible, defaultChapter, resetCreateThread]);
+  }, [visible, resetCreateThread]);
 
   const post = useCallback(async () => {
     if (!title.trim() || busy) return;
     const res = await createThread.run({
-      clubId,
+      readId: clubId,
       title: title.trim(),
-      chapter: chapter.trim() || undefined,
       body: opening.trim() || undefined,
       hasSpoilers,
     });
     if (res) onPosted(res.thread.id);
-  }, [busy, chapter, clubId, createThread, hasSpoilers, onPosted, opening, title]);
+  }, [busy, clubId, createThread, hasSpoilers, onPosted, opening, title]);
 
   return (
     <SheetScaffold
@@ -89,15 +84,6 @@ export function NewThreadSheet({
         value={title}
         onChangeText={setTitle}
         placeholder="What do you want to discuss?"
-        placeholderTextColor={colors.textTertiary}
-        maxLength={120}
-        style={inputStyle(colors)}
-      />
-      <FieldLabel>Chapter (optional)</FieldLabel>
-      <TextInput
-        value={chapter}
-        onChangeText={setChapter}
-        placeholder="Chapter or section"
         placeholderTextColor={colors.textTertiary}
         maxLength={120}
         style={inputStyle(colors)}
