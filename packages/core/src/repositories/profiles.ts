@@ -125,8 +125,8 @@ export function linkStripeCustomerStmt(db: Db, userId: string, stripeCustomerId:
 }
 
 /** "I am 18 or older", said once and kept. Never while the reader's app store says they are under 18. */
-export async function confirmAdult(db: Db, userId: string, now: Date): Promise<void> {
-  await db
+export async function confirmAdult(db: Db, userId: string, now: Date): Promise<boolean> {
+  const rows = await db
     .update(profiles)
     .set({ adultConfirmedAt: now, updatedAt: now })
     .where(
@@ -135,7 +135,9 @@ export async function confirmAdult(db: Db, userId: string, now: Date): Promise<v
         isNull(profiles.adultConfirmedAt),
         isNull(profiles.storeUnder18At),
       ),
-    );
+    )
+    .returning({ id: profiles.id });
+  return rows.length > 0;
 }
 
 /**

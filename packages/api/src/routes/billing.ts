@@ -49,7 +49,7 @@ billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {
 
 billingRoutes.post("/me/age-signal", rateLimit("write"), async (c) => {
   const signal = await parseJson(c, ageSignalInput);
-  await ordersDomain.sendAgeSignal(c.get("db"), requireSession(c).id, signal);
+  await ordersDomain.sendAgeSignal(money(c), requireSession(c).id, signal);
   return c.json({ ok: true });
 });
 

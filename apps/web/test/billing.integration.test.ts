@@ -284,7 +284,12 @@ describe("the app store's age range", () => {
     expect((await signal(16, null)).status).toBe(200);
     expect((await profileOf("reader")).adultConfirmedAt).not.toBeNull();
 
+    // A seat's checkout already open is closed with it.
+    await seedRead("r1");
+    const open = await startSeat(f, "r1", "reader");
     await signal(13, 15);
+    expect(f.asked.expired).toEqual([`cs_${open}`]);
+    expect((await orderOf(open)).status).toBe("expired");
     expect(await profileOf("reader")).toMatchObject({ adultConfirmedAt: null });
     expect((await profileOf("reader")).storeUnder18At).not.toBeNull();
     const refused = await post(f, "/me/adult", "reader");
