@@ -303,13 +303,20 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     peripheral: () => {},
   };
 
-  const nav = new EpubNavigator(container, pub, navListeners, positions, initial, {
+  // Readium empties the element it was given when it is destroyed. Two engines can share the container for a moment (React mounts
+  // the reader twice in development, and a book change overlaps the old teardown), so each gets an element of its own inside it.
+  const host = container.appendChild(document.createElement("div"));
+  host.style.cssText = "width:100%;height:100%";
+  const nav = new EpubNavigator(host, pub, navListeners, positions, initial, {
     preferences: initialEpubPreferences(settings),
     defaults: {},
     injectables: { rules: [readerFramePolicy(pageNonce())], allowedDomains: [] },
   } as never);
   await nonceReadiumInjectables(nav);
-  await nav.load();
+  await nav.load().catch((error: unknown) => {
+    host.remove();
+    throw error;
+  });
 
   nav.registerDecorationObserver(ANNOTATION_GROUP, {
     onDecorationActivated: (event: { decoration: { id: string }; rect?: DecorationRect }) => {
@@ -419,6 +426,7 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     },
     destroy: async () => {
       await nav.destroy();
+      host.remove();
     },
   };
 }
