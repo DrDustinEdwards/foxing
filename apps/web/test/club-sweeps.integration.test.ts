@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { clubSweeps, createDb, schema } from "@foxing/core";
+import { clubSweeps, createDb, meetingCalendar, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser } from "./test-api";
@@ -129,5 +129,75 @@ describe("what a group's polls and meetings do by the clock", () => {
     expect(rows.map((r) => r.userId)).toEqual(["ann", "bo", "lead"]);
     expect(rows[0]?.data).toMatchObject({ pollId: "due", clubId: "g1", result: { winnerId: "b" } });
     expect(rows[0]).toMatchObject({ title: "Poll closed", body: "Next book: Persuasion won." });
+  });
+});
+
+describe("a meeting as a calendar file", () => {
+  const meeting = {
+    id: "m1",
+    clubId: "g1",
+    createdBy: "lead",
+    title: "Chapter 12; wine, cheese",
+    description: "Bring a question.\nRead to the end of chapter 12.",
+    bookId: null,
+    meetingDate: new Date(Date.UTC(2027, 0, 8, 1)),
+    endDate: null,
+    meetingType: "in_person",
+    locationName: "The Blue Door",
+    locationAddress: "12 Elm Street, Waco",
+    locationUrl: null,
+    isRecurring: false,
+    recurrenceRule: null,
+    rsvpLimit: null,
+    isCancelled: false,
+    cancelledAt: null,
+    createdAt: new Date(NOW),
+    updatedAt: new Date(NOW),
+  };
+  const file = (over: Partial<typeof meeting> = {}, revision = 0) =>
+    meetingCalendar.calendarText({
+      meeting: { ...meeting, ...over },
+      groupName: "Thursday readers",
+      url: "https://foxing.app/reads/g1",
+      revision,
+      nowMs: NOW,
+    });
+
+  it("is one event in UTC with escaped text, an hour long when no end is given", () => {
+    const lines = file().split("\r\n");
+    expect(lines.slice(0, 4)).toEqual([
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Foxing//Meetings//EN",
+      "METHOD:PUBLISH",
+    ]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "UID:meeting-m1@foxing.app",
+        "DTSTAMP:20270106T180000Z",
+        "SEQUENCE:0",
+        "DTSTART:20270108T010000Z",
+        "DTEND:20270108T020000Z",
+        "SUMMARY:Chapter 12\\; wine\\, cheese (Thursday readers)",
+        "LOCATION:The Blue Door\\, 12 Elm Street\\, Waco",
+        "STATUS:CONFIRMED",
+      ]),
+    );
+    expect(file().endsWith("END:VEVENT\r\nEND:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("folds a long line at 75 bytes and keeps every character", () => {
+    const text = file({ description: "é".repeat(120) });
+    const lines = text.split("\r\n");
+    expect(lines.every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    expect(text.replace(/\r\n /g, "")).toContain("é".repeat(120));
+  });
+
+  it("an edit raises the sequence, and calling it off cancels it in the calendar", () => {
+    expect(file({}, 3)).toContain("\r\nSEQUENCE:3\r\n");
+    const off = file({ isCancelled: true }, 3);
+    expect(off).toContain("\r\nMETHOD:CANCEL\r\n");
+    expect(off).toContain("\r\nSEQUENCE:4\r\n");
+    expect(off).toContain("\r\nSTATUS:CANCELLED\r\n");
   });
 });
