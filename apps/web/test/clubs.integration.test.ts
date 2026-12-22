@@ -1,10 +1,10 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { createDb, schema } from "@foxing/core";
+import { clubsRepo, createDb, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ClubRoom, clubRoomHub } from "../workers/club-room";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
 function captureHub(): {
@@ -35,13 +35,22 @@ function apiWith(hub?: ClubLiveHub) {
 const call = (path: string, req?: Parameters<typeof callApi>[2], hub?: ClubLiveHub) =>
   callApi(apiWith(hub), path, req);
 
-async function createClub(user: string, overrides: Record<string, unknown> = {}) {
-  const res = await call("/clubs", {
-    method: "POST",
-    user,
-    body: { name: "Test Club", ...overrides },
+/** A published read led by `user`, made as the reads code makes one. */
+async function createClub(
+  user: string,
+  overrides: { visibility?: string; memberApproval?: boolean } = {},
+) {
+  const db = createDb(env.DB);
+  // A read has a book; a published row without one is a book club (book-clubs.integration.test.ts).
+  if (!(await db.select().from(schema.books).where(eq(schema.books.id, "tb"))).length)
+    await seedBook("tb");
+  const club = await clubsRepo.createClub(db, user, {
+    name: "Test Club",
+    publishedAt: new Date(),
+    currentBookId: "tb",
+    ...overrides,
   });
-  return { res, body: (await res.json()) as { club: { id: string; joinCode: string } } };
+  return { body: { club: { id: club.id, joinCode: club.joinCode ?? "" } } };
 }
 
 /** A read's talk opens once it is published. */
@@ -62,8 +71,6 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       schema.clubThreads,
       schema.clubMeetingRsvps,
       schema.clubMeetings,
-      schema.clubSchedule,
-      schema.clubBooks,
       schema.clubMembers,
       schema.clubs,
       schema.notifications,
@@ -73,53 +80,6 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     ]) {
       await db.delete(t);
     }
-  });
-
-  it("a free user can create a club and becomes its active owner", async () => {
-    await seedUser("owner1", "free");
-    const { res, body } = await createClub("owner1");
-    expect(res.status).toBe(201);
-    const db = createDb(env.DB);
-    const [member] = await db
-      .select()
-      .from(schema.clubMembers)
-      .where(
-        and(eq(schema.clubMembers.clubId, body.club.id), eq(schema.clubMembers.userId, "owner1")),
-      );
-    expect(member.role).toBe("owner");
-    expect(member.status).toBe("active");
-  });
-
-  it("the club's current book is clubs.current_book_id; club_books keeps the history", async () => {
-    await seedUser("reader1", "free");
-    const db = createDb(env.DB);
-    const base = {
-      author: "A",
-      authorSlug: "a",
-      source: "gutenberg",
-      sourceType: "catalog",
-      language: "en",
-    };
-    await db.insert(schema.books).values([
-      { ...base, id: "b1", title: "One", slug: "one" },
-      { ...base, id: "b2", title: "Two", slug: "two" },
-    ]);
-    const { body } = await createClub("reader1", { currentBookId: "b1" });
-    const id = body.club.id;
-    const patch = (currentBookId: string | null) =>
-      call(`/clubs/${id}`, { method: "PATCH", user: "reader1", body: { currentBookId } });
-    const state = async () => ({
-      current: (await db.select().from(schema.clubs).where(eq(schema.clubs.id, id)))[0]
-        .currentBookId,
-      open: (await db.select().from(schema.clubBooks).where(eq(schema.clubBooks.clubId, id)))
-        .filter((r) => !r.finishedAt)
-        .map((r) => r.bookId),
-    });
-    expect(await state()).toEqual({ current: "b1", open: ["b1"] });
-    await patch("b2");
-    expect(await state()).toEqual({ current: "b2", open: ["b2"] });
-    await patch(null);
-    expect(await state()).toEqual({ current: null, open: [] });
   });
 
   it("an open club activates a joiner directly; an approval-gated one holds them as requested, notifies the owner, and approve activates and notifies", async () => {
@@ -204,9 +164,9 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       body: { title: "Members only" },
     });
     const threadId = ((await thread.json()) as { thread: { id: string } }).thread.id;
-    for (const path of [`/clubs/${id}`, `/threads/${threadId}`, `/reads/${id}/threads`])
+    for (const path of [`/reads/${id}`, `/threads/${threadId}`, `/reads/${id}/threads`])
       expect((await call(path, { user: "outsider" })).status, path).toBe(404);
-    expect((await call(`/clubs/${id}`)).status).toBe(404);
+    expect((await call(`/reads/${id}`)).status).toBe(404);
     expect((await call(`/threads/${threadId}`)).status).toBe(401);
     expect((await call(`/reads/${id}/join`, { method: "POST", user: "outsider" })).status).toBe(
       404,
@@ -214,7 +174,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
 
     const byCode = await call(`/join/${body.club.joinCode}`, { method: "POST", user: "outsider" });
     expect(byCode.status).toBe(201);
-    expect((await call(`/clubs/${id}`, { user: "outsider" })).status).toBe(200);
+    expect((await call(`/reads/${id}`, { user: "outsider" })).status).toBe(200);
 
     // A private join is not a public activity row the feed would hand to followers.
     const db = createDb(env.DB);

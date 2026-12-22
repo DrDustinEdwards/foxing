@@ -18,10 +18,11 @@ import { headerAccount } from "./nav/account-panel";
 import { BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container } from "./ui";
 
-// The signed-in menu leads with the reader's day and reads. Picks, awards, the feed and People stay at their addresses
+// The signed-in menu leads with the reader's day, clubs and reads. Picks, awards, the feed and People stay at their addresses
 // (footer and account menu), off the main menu.
 const SIGNED_IN = [
   { id: "today", href: "/today", label: "Today" },
+  { id: "clubs", href: "/clubs", label: "Clubs" },
   { id: "reads", href: "/reads", label: "Reads" },
   { id: "library", href: "/library", label: "Library" },
 ];

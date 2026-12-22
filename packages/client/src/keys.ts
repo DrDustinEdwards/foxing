@@ -1,5 +1,5 @@
 // Every cache key in one place, so a write can name exactly what it changed.
-// Keys are prefixes: invalidating ["clubs"] refetches every club view.
+// Keys are prefixes: invalidating ["reads"] refetches every read view.
 
 export const keys = {
   me: ["me"] as const,
@@ -32,10 +32,15 @@ export const keys = {
     ["reads", "people", readId, status ?? ""] as const,
   readEmails: (readId: string) => ["reads", "emails", readId] as const,
   readReports: (readId: string) => ["reads", "reports", readId] as const,
-  clubs: ["clubs"] as const,
-  clubsIndex: ["clubs", "index"] as const,
-  clubPages: ["clubs", "page"] as const,
-  clubPage: (idOrSlug: string) => ["clubs", "page", idOrSlug] as const,
+  /**
+   * Book clubs sit under reads: a seat taken, left or approved with a club's id rereads the club too. A club's page is among the read
+   * pages, so its threads, polls and meetings are reread and patched by the same writes.
+   */
+  bookClubsIndex: ["reads", "clubs", "index"] as const,
+  bookClubPage: (idOrSlug: string, code?: string) =>
+    ["reads", "page", "club", idOrSlug, code ?? ""] as const,
+  /** A book's forum is among the read pages too: a thread started there rereads it. */
+  bookForum: (bookIdOrSlug: string) => ["reads", "page", "forum", bookIdOrSlug] as const,
   feed: ["feed"] as const,
   profiles: ["profiles"] as const,
   profile: (username: string) => ["profiles", username] as const,

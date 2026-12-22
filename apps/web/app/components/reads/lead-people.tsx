@@ -1,7 +1,7 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders and sees
-// the emails readers chose to share.
+// the emails readers chose to share. A book club's page shows its members the same way, without the chapters and the emails.
 import { useExportReadEmails, useReadEmails } from "@foxing/client";
-import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
 import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
@@ -63,13 +63,17 @@ export function LeadPeople({
   page,
   isLeader,
   viewerId,
+  club = false,
 }: {
-  page: LeaderPage;
+  page: { read: { id: string }; leading: { waiting: number }; chapters?: unknown[] };
   isLeader: boolean;
   viewerId: string;
+  /** The page is a book club's: its people are members, with no chapters to count and no emails. */
+  club?: boolean;
 }) {
   const readId = page.read.id;
-  const total = page.chapters.length;
+  const total = page.chapters?.length ?? 0;
+  const group = club ? "club" : "read";
   const now = useNow(60_000);
   const asking = useConfirmAction<{ person: ReadPerson; act: "remove" | "handOver" }>();
   const { status, setStatus, list, people, pending, error, ban, handOver, actions } =
@@ -78,11 +82,12 @@ export function LeadPeople({
       isLeader,
       viewerId,
       now,
+      club,
       ask: (act, person, e) => asking.ask({ person, act }, e.currentTarget),
     });
 
   const asked = asking.subject;
-  const askedName = asked ? nameOf(asked.person) : "this reader";
+  const askedName = asked ? nameOf(asked.person) : club ? "this member" : "this reader";
 
   return (
     <div className="cap-stack" data-gap="7">
@@ -120,13 +125,21 @@ export function LeadPeople({
                     <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                       {status === "active" || status === "past_due" ? (
                         <>
-                          {p.leading.chaptersFinished} of {total} chapters finished
-                          {p.leading.lastFinishedAt ? (
+                          {club ? null : (
                             <>
-                              , the last <Time at={p.leading.lastFinishedAt} format="exact" />
+                              {p.leading.chaptersFinished} of {total} chapters finished
+                              {p.leading.lastFinishedAt ? (
+                                <>
+                                  , the last <Time at={p.leading.lastFinishedAt} format="exact" />
+                                </>
+                              ) : null}
                             </>
-                          ) : null}
-                          {p.leading.mutedUntil && p.leading.mutedUntil > now ? " · muted" : ""}
+                          )}
+                          {p.leading.mutedUntil && p.leading.mutedUntil > now
+                            ? club
+                              ? "Muted"
+                              : " · muted"
+                            : ""}
                         </>
                       ) : status === "banned" ? (
                         (p.leading.banReason ?? "")
@@ -160,16 +173,22 @@ export function LeadPeople({
         <FormError error={error} />
       </section>
 
-      {isLeader ? <Emails readId={readId} /> : null}
+      {isLeader && !club ? <Emails readId={readId} /> : null}
 
       <ConfirmDialog
         open={asked?.act === "remove"}
         title={`Remove ${askedName}?`}
-        body={[
-          "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban.",
-          "A paying reader is refunded for the chapters that had not opened.",
-        ]}
-        reason={{ label: "Why", note: "Kept with the read. The reader is not shown it." }}
+        body={
+          club
+            ? [
+                "They lose the club's talk and their seat in what it is reading at once, and cannot join again unless you lift the ban.",
+              ]
+            : [
+                "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban.",
+                "A paying reader is refunded for the chapters that had not opened.",
+              ]
+        }
+        reason={{ label: "Why", note: `Kept with the ${group}. They are not shown it.` }}
         action="Remove"
         cancelLabel="Keep them"
         perform={async (reason) =>
@@ -179,7 +198,7 @@ export function LeadPeople({
       />
       <ConfirmDialog
         open={asked?.act === "handOver"}
-        title={`Hand the read over to ${askedName}?`}
+        title={`Hand the ${group} over to ${askedName}?`}
         body={[
           `${askedName} becomes its leader and you become a co-leader.`,
           "Only they can hand it back.",
