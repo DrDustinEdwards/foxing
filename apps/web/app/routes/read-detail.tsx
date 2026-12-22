@@ -325,7 +325,16 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
           </h1>
           {read.book ? (
             <p className="cap-text">
-              <Link to={`/books/${read.book.slug}`}>{read.book.title}</Link>
+              {/* A writer's release has no catalog page: its name opens the book. */}
+              <Link
+                to={
+                  read.book.slug.includes("_")
+                    ? `/read/${read.book.slug}?read=${read.id}`
+                    : `/books/${read.book.slug}`
+                }
+              >
+                {read.book.title}
+              </Link>
               <span data-tone="dim"> by {read.book.author}</span>
             </p>
           ) : null}

@@ -74,6 +74,10 @@ export const keys = {
   award: (slug: string) => ["awards", slug] as const,
   picks: ["picks"] as const,
   pickClub: (slug: string) => ["picks", slug] as const,
+  releases: ["releases"] as const,
+  release: (id: string) => ["releases", "page", id] as const,
+  releaseChapter: (id: string, chapterId: string) =>
+    ["releases", "chapter", id, chapterId] as const,
 };
 
 export interface CatalogQuery {

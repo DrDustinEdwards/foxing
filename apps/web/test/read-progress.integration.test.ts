@@ -1,14 +1,14 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import type { ReadPeoplePage, ReadRatings, ReadSeatPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markChapter, seedPeople, seedRelease } from "./read-fixture";
+import { db } from "./reads-seed";
 import { callApi, testApi } from "./test-api";
 
-const db = () => createDb(env.DB);
-const api = testApi();
-const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
+const served = testApi();
+const call = (path: string, init: Parameters<typeof callApi>[2] = {}) =>
+  callApi(served, path, init);
 const json = async <T>(res: Response) => (await res.json()) as T;
 const page = async (user: string) => json<ReadSeatPage>(await call("/reads/read", { user }));
 const ratings = async (user: string, show = "") =>

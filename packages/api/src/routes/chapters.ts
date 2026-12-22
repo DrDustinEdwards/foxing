@@ -11,6 +11,7 @@ import {
   createListingInput,
   fillCatalogChapters,
   refreshCatalogContents,
+  releasesDomain,
   finishChapter,
   finishChapterInput,
   mergeChapter,
@@ -81,13 +82,19 @@ chapterRoutes.put("/books/:id/chapters/:chapterId/finished", rateLimit("write"),
 });
 
 // The book as one EPUB, for the phone. Packed from the stored files as it is sent; the ETag is the stored book's version. A viewer
-// holding only some chapters of a release has no whole book to take here.
+// holding only some chapters of a release gets a book of those chapters.
 chapterRoutes.get("/books/:id/file", async (c) => {
   const session = requireSession(c);
   const book = await bookOf(c);
-  if (!c.env.MEDIA || (await bookAccess(c.get("db"), session.id, book)) !== "all")
-    throw errors.notFound("Book not found.");
-  const file = await bookFile(c.env.MEDIA, book.slug);
+  const db = c.get("db");
+  // A release is packed for each viewer from the chapters open to them; any other book goes whole or not at all.
+  const file = !c.env.MEDIA
+    ? null
+    : bookKind(book) === "release"
+      ? await releasesDomain.releaseBookFile(db, c.env.MEDIA, session.id, book)
+      : (await bookAccess(db, session.id, book)) === "all"
+        ? await bookFile(c.env.MEDIA, book.slug)
+        : null;
   if (!file) throw errors.notFound("Book not found.");
   const etag = `"${file.version}"`;
   const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
