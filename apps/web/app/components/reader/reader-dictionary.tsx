@@ -97,10 +97,10 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
 /** `open` shows the dictionary for a word and the companion for anything else; `panel` is whichever is open. */
 export function useReaderHelp(
   bookId: string,
-  chapter: string,
+  readId: string | undefined,
   canvas: { bg: string; text: string },
 ) {
-  const companion = useCompanionPanel(bookId, chapter, canvas);
+  const companion = useCompanionPanel(bookId, readId, canvas);
   const [word, setWord] = useState<string | null>(null);
   const open = (text?: string) =>
     text && isDefinable(text) ? setWord(text) : companion.open(text);

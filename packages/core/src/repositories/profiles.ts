@@ -182,3 +182,15 @@ export async function setVisibilityPrefs(
     .set({ visibility: prefs, updatedAt: new Date() })
     .where(eq(profiles.id, userId));
 }
+
+/** The reader's one-time yes to the companion sending their text to Anthropic. The first yes is kept. */
+export async function recordAiConsent(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await db
+    .update(profiles)
+    .set({ aiConsentAt: now })
+    .where(and(eq(profiles.id, userId), isNull(profiles.aiConsentAt)));
+}

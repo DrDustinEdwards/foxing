@@ -4,3 +4,6 @@ export * from "./quota";
 export * from "./client";
 export * from "./cache-generator";
 export * from "./fact-check";
+export * from "./reading";
+export * from "./digests";
+export * from "./request";

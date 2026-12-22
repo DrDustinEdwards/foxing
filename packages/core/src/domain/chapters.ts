@@ -17,6 +17,7 @@ import { chapterSpans, joinSpans } from "./chapter-position";
 import { extractChapters } from "./epub-chapters";
 import type { ReadBookFile } from "./epub-package";
 import { DomainError, domainErrors } from "./errors";
+import { bookAccess, mayOpenChapter } from "./read-gate";
 
 export type BookChapterRow = typeof bookChapters.$inferSelect;
 type BookRow = typeof books.$inferSelect;
@@ -194,18 +195,6 @@ export function bookKind(book: Pick<BookRow, "sourceType">): BookKind {
   return book.sourceType === "upload" ? "upload" : "release";
 }
 
-/**
- * A classic's or listing's chapter list is public; an upload's or a release's is its owner's until the gate opens it to seats.
- * Reading records follow the same rule: nobody keeps a place in a book they cannot see.
- */
-export function maySee(
-  book: Pick<BookRow, "sourceType" | "addedBy">,
-  viewerId: string | null,
-): boolean {
-  const kind = bookKind(book);
-  return kind === "classic" || kind === "listing" || (!!viewerId && book.addedBy === viewerId);
-}
-
 /** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list. */
 function mayEdit(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
   return bookKind(book) !== "classic" && !!viewerId && book.addedBy === viewerId;
@@ -217,8 +206,10 @@ export async function bookChapterList(
   viewerId: string | null,
   book: BookRow,
 ): Promise<BookChapters> {
-  if (!maySee(book, viewerId)) throw domainErrors.notFound("Book not found.");
-  const rows = await ensureChapters(db, bucket, book);
+  // A listing's list is anyone's. Otherwise the list is as long as the book this viewer holds: a seat sees the chapters that have opened.
+  const access = bookKind(book) === "listing" ? "all" : await bookAccess(db, viewerId, book);
+  if (!access) throw domainErrors.notFound("Book not found.");
+  const rows = (await ensureChapters(db, bucket, book)).filter((c) => mayOpenChapter(access, c.id));
   return { bookId: book.id, chapters: rows.map(toBookChapter), canEdit: mayEdit(book, viewerId) };
 }
 

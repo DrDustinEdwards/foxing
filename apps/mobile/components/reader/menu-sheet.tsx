@@ -2,10 +2,7 @@ import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, Share } from "react-native";
 import {
-  BookOpen,
-  Lightbulb,
   Question,
-  Student,
   Users,
   Books,
   Highlighter,
@@ -13,7 +10,6 @@ import {
   Share as ShareIcon,
   Moon,
   SpeakerHigh,
-  MagnifyingGlass,
   ChatCircle,
   Lock,
   type Icon,
@@ -23,13 +19,7 @@ import { Fonts } from "@/constants/fonts";
 import { SectionLabel } from "@/components/ui/section-label";
 import { LockBadge } from "./floating-pill-parts";
 
-export type CompanionTool =
-  | "character_map"
-  | "book_insight"
-  | "semantic_search"
-  | "chapter_feature"
-  | "deep_dive"
-  | "discussion_starter";
+export type CompanionTool = "character_map" | "discussion_starter";
 
 export type MenuAction =
   | "ask-chat"
@@ -43,10 +33,6 @@ export type MenuAction =
 
 export const COMPANION_TOOL_TITLES: Record<CompanionTool, string> = {
   character_map: "Characters so far",
-  book_insight: "An insight",
-  semantic_search: "Find in the book",
-  chapter_feature: "This chapter",
-  deep_dive: "Go deeper",
   discussion_starter: "Discussion questions",
 };
 
@@ -85,16 +71,8 @@ const SECONDARY: MenuItem[] = [
   { key: "share", Icon: ShareIcon, label: "Share" },
 ];
 
-const BOOK_TOOLS: MenuItem[] = [
-  { key: "character_map", Icon: Users, label: "Characters" },
-  { key: "book_insight", Icon: Lightbulb, label: "Insight" },
-  { key: "semantic_search", Icon: MagnifyingGlass, label: "Find" },
-];
-const CHAPTER_TOOLS: MenuItem[] = [
-  { key: "chapter_feature", Icon: BookOpen, label: "This chapter" },
-  { key: "deep_dive", Icon: Student, label: "Go deeper" },
-  { key: "discussion_starter", Icon: Question, label: "Discuss" },
-];
+const BOOK_TOOLS: MenuItem[] = [{ key: "character_map", Icon: Users, label: "Characters" }];
+const CHAPTER_TOOLS: MenuItem[] = [{ key: "discussion_starter", Icon: Question, label: "Discuss" }];
 
 export function MenuSheet({
   visible,
