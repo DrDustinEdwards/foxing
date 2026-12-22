@@ -2,12 +2,14 @@ import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:
 import {
   addUpload,
   createDb,
+  eraseAccountData,
   isPrivateSlug,
   listChapters,
   removeUpload,
   schema,
   sweepUploads,
   unpackUpload,
+  uploadFilesOf,
   UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
@@ -289,5 +291,41 @@ describe("uploaded books", () => {
           addedBy: "up-limit",
         });
     await expect(add("up-limit", await epub())).rejects.toThrow(/50 uploaded books/);
+  });
+
+  it("removes every upload of a reader whose account is deleted, by an admin or by the reader, and nobody else's", async () => {
+    await seedUser("up-leaving");
+    await seedUser("up-staying");
+    const gone = await add("up-leaving", await epub());
+    const kept = await add("up-staying", await epub());
+    await unpackUpload(db(), env.MEDIA, gone.bookId);
+    await unpackUpload(db(), env.MEDIA, kept.bookId);
+
+    await seedUser("admin");
+    const res = await testApi({ checkAdminAccess: async () => true }).fetch(
+      new Request("https://test.local/admin/users/up-leaving", {
+        method: "DELETE",
+        headers: { "x-test-user": "admin" },
+      }),
+      env as never,
+    );
+    expect(res.status).toBe(200);
+
+    expect(await keys(gone.slug)).toEqual([]);
+    expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();
+    // The reader's own deletion: the erase drops the rows, and the files go once it has gone through.
+    await seedUser("up-self");
+    const own = await add("up-self", await epub());
+    await unpackUpload(db(), env.MEDIA, own.bookId);
+    const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
+    await eraseAccountData(db(), "up-self");
+    expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
+    await removeFiles();
+    expect(await keys(own.slug)).toEqual([]);
+
+    const left = await db().select({ id: schema.books.id }).from(schema.books);
+    expect(left.map((b) => b.id)).not.toContain(gone.bookId);
+    expect(left.map((b) => b.id)).not.toContain(own.bookId);
+    expect(left.map((b) => b.id)).toContain(kept.bookId);
   });
 });

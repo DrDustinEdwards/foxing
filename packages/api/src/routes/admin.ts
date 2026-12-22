@@ -7,6 +7,7 @@ import {
   CATALOG_CHECK_NAMES,
   catalogRepo,
   deleteAccount,
+  uploadFilesOf,
   safetyRepo,
   webUrl,
   ordersDomain,
@@ -216,7 +217,10 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   if (target.isAdmin) throw errors.forbidden("An admin account cannot be deleted from here.");
   // Nothing may go on charging a card whose owner is gone.
   await ordersDomain.endBuyerBilling(money(c), id);
+  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
+  const removeFiles = await uploadFilesOf(c.get("db"), c.env.MEDIA, id);
   await deleteAccount(c.get("db"), id);
+  await removeFiles();
   await audit(c, "user.delete", { id });
   return c.json({ ok: true });
 });

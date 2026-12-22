@@ -30,35 +30,6 @@
   gap: var(--space-2-5);
   padding: 0 var(--space-4);
 }
-.fx-panel-picks {
-  inline-size: 24rem;
-  max-inline-size: 100%;
-}
-.fx-panel-pick {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  border: var(--line-w) solid var(--line);
-  border-radius: var(--radius-l);
-  background: var(--sunken);
-  padding: var(--space-4);
-  color: var(--text);
-}
-.fx-panel-pick:hover,
-.fx-panel-pick:focus-visible {
-  border-color: var(--line-strong);
-  color: var(--text);
-}
-.fx-panel-two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.fx-panel-foot {
-  grid-auto-flow: column;
-  justify-content: space-between;
-}
-.fx-panel-foot li:first-child a {
-  color: var(--accent-text);
-}
 
 .cap-site-header-panel:has(> .fx-acct) {
   padding: 0;
@@ -178,21 +149,6 @@
 }
 .fx-acct-foot:disabled {
   opacity: var(--opacity-half);
-}
-
-.fx-your-bar {
-  display: none;
-  border-block-end: var(--line-w) solid var(--line);
-  background: var(--sunken);
-}
-@media (min-width: 48rem) {
-  .fx-your-bar {
-    display: block;
-  }
-}
-.fx-your-bar .cap-tabs-list {
-  overflow-x: auto;
-  border-block-end: 0;
 }
 
 .fx-main {
