@@ -1,56 +1,11 @@
 import type { HighlightColor } from "@foxing/core";
+import type { ReadNote } from "@foxing/types";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
 import { DEFAULT_SETTINGS, READING_CANVAS, type ReaderSettings } from "~/lib/reader/settings";
 
-export interface ReaderAnnotation {
-  id: string;
-  type: "highlight" | "note" | "bookmark";
-  locator: Locator | null;
-  selectedText: string | null;
-  body: string | null;
-  color: string | null;
-  chapter: string | null;
-}
-
-export interface AnnotationAuthor {
-  id: string;
-  username: string | null;
-  displayName: string | null;
-  avatarUrl: string | null;
-}
-
-export interface ReaderOther {
-  id: string;
-  type: "highlight" | "note";
-  locator: Locator | null;
-  selectedText: string | null;
-  body: string | null;
-  color: string | null;
-  chapter: string | null;
-  layer: "club" | "friend" | "public";
-  isPinned: boolean;
-  containsSpoilers: boolean;
-  gate: { spoiler: boolean; ahead: boolean };
-  author: AnnotationAuthor;
-  likeCount: number;
-  likedByMe: boolean;
-  replyCount: number;
-}
-
-export interface ReaderComment {
-  id: string;
-  clubId: string | null;
-  parentId: string | null;
-  locator: Locator | null;
-  body: string | null;
-  chapter: string | null;
-  isPinned: boolean;
-  containsSpoilers: boolean;
-  gate: { spoiler: boolean; ahead: boolean };
-  author: AnnotationAuthor;
-  createdAt: string | number | Date;
-}
+/** A note as the reader draws it: its position is a Readium locator. */
+export type ReaderNote = Omit<ReadNote, "locator"> & { locator: Locator | null };
 
 export interface ReaderPopular {
   normalizedText: string;
@@ -58,20 +13,16 @@ export interface ReaderPopular {
   locator: Locator | null;
 }
 
-export type LayerState = { mine: boolean; clubs: boolean; everyone: boolean };
+/** What is drawn over the page: the reader's own notes, their read's (the leaders' and the group's), and what many readers marked. */
+export type LayerState = { mine: boolean; read: boolean; everyone: boolean };
 
-const DEFAULT_LAYERS: LayerState = { mine: true, clubs: false, everyone: false };
+const DEFAULT_LAYERS: LayerState = { mine: true, read: true, everyone: false };
 
 export const LAYERS_KEY = "foxing.reader.layers";
 
 export const SETTINGS_KEY = "foxing.reader.settings";
 
 export const PROGRESS_DEBOUNCE = 1500;
-
-function layerShown(layer: ReaderOther["layer"], state: LayerState): boolean {
-  if (layer === "public") return state.everyone;
-  return state.clubs; // club | friend
-}
 
 /** Keeps only the keys `defaults` has, and only values of the same type: the stored JSON is whatever this browser held. */
 function pickKnown<T extends object>(defaults: T, raw: string | null): T {
@@ -160,33 +111,22 @@ export function pageKeyAction(e: KeyLike, target: Element | null): "next" | "pre
   return null;
 }
 
-/** The mine/others decorations to draw: "My clubs" = club + friend, "Everyone" = public. */
-export function highlightSpecs(
-  mine: ReaderAnnotation[],
-  othersList: ReaderOther[],
-  layerState: LayerState,
-) {
-  const mineSpecs = layerState.mine
-    ? mine
-        .filter((a) => (a.type === "highlight" || a.type === "note") && a.locator)
-        .map((a) => ({
-          id: a.id,
-          locator: a.locator as Locator,
-          color: (a.color as HighlightColor) ?? "amber",
-          hasNote: !!a.body?.trim(),
-          ownership: "mine" as const,
-        }))
-    : [];
-  const otherSpecs = othersList
-    .filter((o) => o.locator && layerShown(o.layer, layerState))
-    .map((o) => ({
-      id: o.id,
-      locator: o.locator as Locator,
-      color: (o.color as HighlightColor) ?? "amber",
-      hasNote: !!o.body?.trim(),
-      ownership: "other" as const,
-    }));
-  return [...mineSpecs, ...otherSpecs];
+/** The decorations to draw: the reader's own marks filled, their read's underlined. */
+export function highlightSpecs(mine: ReaderNote[], others: ReaderNote[], layerState: LayerState) {
+  const specs = (notes: ReaderNote[], ownership: "mine" | "other") =>
+    notes
+      .filter((a) => (a.type === "highlight" || a.type === "note") && a.locator && !a.parentId)
+      .map((a) => ({
+        id: a.id,
+        locator: a.locator as Locator,
+        color: (a.color as HighlightColor) ?? "amber",
+        hasNote: !!a.body?.trim(),
+        ownership,
+      }));
+  return [
+    ...(layerState.mine ? specs(mine, "mine" as const) : []),
+    ...(layerState.read ? specs(others, "other" as const) : []),
+  ];
 }
 
 /** The rect is in device pixels relative to the content frame's viewport: convert to CSS pixels and offset by the frame's position. */

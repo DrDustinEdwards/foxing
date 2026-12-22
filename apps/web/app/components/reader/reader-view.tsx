@@ -1,7 +1,7 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
 // catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
-import { useBookAnnotations } from "@foxing/client";
-import type { ReaderAnnotations } from "@foxing/types";
+import { useBookNotes } from "@foxing/client";
+import type { BookNotes } from "@foxing/types";
 import { readStored } from "capsomer/behavior/hooks";
 import { useRemembered } from "capsomer/react/hooks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -19,9 +19,7 @@ import {
   LAYERS_KEY,
   type LayerState,
   PROGRESS_DEBOUNCE,
-  type ReaderAnnotation,
-  type ReaderComment,
-  type ReaderOther,
+  type ReaderNote,
   type ReaderPopular,
   SETTINGS_KEY,
   parseLayers,
@@ -49,14 +47,15 @@ interface ReaderViewProps {
   manifestUrl: string;
   signedIn: boolean;
   loginHref: string;
-  layers: ReaderAnnotations;
-  shareableClubs: { id: string; name: string }[];
+  layers: BookNotes;
+  /** The read whose seat the reader holds for this book: its notes are a layer, and theirs can be shared with it. */
+  read: { id: string; name: string } | null;
   initialLocator: Locator | null;
 }
 
 export function ReaderView(props: ReaderViewProps) {
-  const { book, manifestUrl, signedIn, loginHref, initialLocator, shareableClubs } = props;
-  const canShareToClub = shareableClubs.length > 0;
+  const { book, manifestUrl, signedIn, loginHref, initialLocator, read } = props;
+  const canShare = !!read;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<ReaderEngine | null>(null);
@@ -73,15 +72,21 @@ export function ReaderView(props: ReaderViewProps) {
   const [storedSettings, rememberSettings] = useRemembered(SETTINGS_KEY);
   const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
   // The layers live in the shared cache: every write patches it first and rolls back on failure.
-  const resolved = useBookAnnotations(book.id, props.layers).data;
-  const annotations = resolved.mine as ReaderAnnotation[];
-  const others = resolved.others as ReaderOther[];
-  const comments = resolved.comments as ReaderComment[];
-  const popular = resolved.popular as ReaderPopular[];
+  const resolved = useBookNotes(book.id, read?.id ?? null, props.layers).data;
+  const { annotations, others, replies, popular } = useMemo(() => {
+    const mine = resolved.mine as ReaderNote[];
+    const shared = [...resolved.leader, ...resolved.group] as ReaderNote[];
+    return {
+      annotations: mine.filter((n) => !n.parentId),
+      others: shared.filter((n) => !n.parentId),
+      replies: [...shared, ...mine].filter((n) => n.parentId),
+      popular: resolved.popular as ReaderPopular[],
+    };
+  }, [resolved]);
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
-  const [attribution, setAttribution] = useState<ReaderOther | null>(null);
+  const [attribution, setAttribution] = useState<ReaderNote | null>(null);
   const [attributionAnchor, setAttributionAnchor] = useState<DecorationRect | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
   const [pct, setPct] = useState(annotationPct(initialLocator) ?? 0);
@@ -91,7 +96,7 @@ export function ReaderView(props: ReaderViewProps) {
   const [noteDraft, setNoteDraft] = useState<{ color: HighlightColor; text: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = annotations.find((a) => a.id === editingId) ?? null; // from the cache, so a color change shows
-  const setEditing = (a: ReaderAnnotation | null) => setEditingId(a?.id ?? null);
+  const setEditing = (a: ReaderNote | null) => setEditingId(a?.id ?? null);
   // Viewport-space rect of the tapped highlight; null from the Contents list (the popover then floats bottom-center).
   const [editAnchor, setEditAnchor] = useState<DecorationRect | null>(null);
   const [signInPrompt, setSignInPrompt] = useState(false);
@@ -112,7 +117,7 @@ export function ReaderView(props: ReaderViewProps) {
     removeAnnotation,
     toggleLike,
     postReply,
-  } = useReaderWrites({ bookId: book.id, currentLocatorRef, requireSignIn, setAttribution });
+  } = useReaderWrites({ bookId: book.id, readId: read?.id ?? null, requireSignIn, setAttribution });
 
   const settingsRef = useRef(settings);
   const annotationsRef = useRef(annotations);
@@ -266,7 +271,7 @@ export function ReaderView(props: ReaderViewProps) {
   }, []);
 
   const highlightSelection = useCallback(
-    async (color: HighlightColor, body?: string, shareToClub?: boolean) => {
+    async (color: HighlightColor, body?: string, share?: boolean) => {
       if (!requireSignIn()) return;
       const sel = selection;
       if (!sel) return;
@@ -280,13 +285,13 @@ export function ReaderView(props: ReaderViewProps) {
         locator,
         color,
         body,
-        selectedText: sel.text,
-        visibility: shareToClub && canShareToClub ? "club" : undefined,
+        quote: sel.text,
+        share,
       });
       if (!saved) return; // keep the selection and the typed note to try again
       dismissSelection();
     },
-    [selection, requireSignIn, persistAnnotation, dismissSelection, canShareToClub],
+    [selection, requireSignIn, persistAnnotation, dismissSelection],
   );
 
   const addBookmark = useCallback(async () => {
@@ -321,13 +326,13 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const canvas = READING_CANVAS[settings.theme];
-  const companion = useReaderHelp(book.id, shareableClubs[0]?.id, canvas);
+  const companion = useReaderHelp(book.id, read?.id, canvas);
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
   const marks = annotations.filter(
     (a) => (a.type === "highlight" || a.type === "note") && a.locator,
   );
 
-  const openMark = useCallback((a: ReaderAnnotation) => {
+  const openMark = useCallback((a: ReaderNote) => {
     openedMarkAt.current = Date.now();
     if (a.locator) engineRef.current?.goToLocator(a.locator);
     setPanel(null);
@@ -347,8 +352,8 @@ export function ReaderView(props: ReaderViewProps) {
         onAsk={() => requireSignIn() && companion.open()}
         layers={layers}
         onToggleLayer={toggleLayer}
-        clubsCount={others.filter((o) => o.layer !== "public").length}
-        everyoneCount={others.filter((o) => o.layer === "public").length + popular.length}
+        readCount={read ? others.length : null}
+        everyoneCount={popular.length}
       />
 
       {/* Reading area */}
@@ -397,7 +402,7 @@ export function ReaderView(props: ReaderViewProps) {
       {selection && !noteDraft ? (
         <SelectionToolbar
           canvas={canvas}
-          canShareToClub={canShareToClub}
+          canShare={canShare}
           onColor={(c, share) => void highlightSelection(c, undefined, share)}
           onNote={() => setNoteDraft({ color: "amber", text: "" })}
           explainLabel={isDefinable(selection.text) ? "Define" : "Explain"}
@@ -415,7 +420,7 @@ export function ReaderView(props: ReaderViewProps) {
         <NoteComposer
           draft={noteDraft}
           canvas={canvas}
-          canShareToClub={canShareToClub}
+          canShare={canShare}
           onChange={setNoteDraft}
           onSave={(share) =>
             void highlightSelection(noteDraft.color, noteDraft.text.trim() || undefined, share)
@@ -448,12 +453,12 @@ export function ReaderView(props: ReaderViewProps) {
           other={attribution}
           anchor={attributionAnchor}
           canvas={canvas}
-          replies={comments.filter((c) => c.parentId === attribution.id)}
+          replies={replies.filter((c) => c.parentId === attribution.id)}
           revealed={revealed.has(attribution.id)}
-          shareableClubs={shareableClubs}
+          canReply={canShare}
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => toggleLike(attribution)}
-          onReply={(clubId, body) => postReply(attribution, clubId, body)}
+          onReply={(body) => postReply(attribution, body)}
           onClose={() => {
             setAttribution(null);
             setAttributionAnchor(null);

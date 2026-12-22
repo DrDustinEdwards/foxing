@@ -1,5 +1,5 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
-import { loadReaderAnnotations, views } from "@foxing/core";
+import { bookNotes, catalogRepo, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
@@ -18,8 +18,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const page = await views.readerPage(db, userId, params.slug);
   if (!page || page.book.slug !== params.slug) throw new Response("Not found", { status: 404 });
 
-  // One in-process resolution, the same core function the mobile API calls; anonymous readers get public + popular only.
-  const resolved = await loadReaderAnnotations(db, userId, page.book.id);
+  // The read whose notes are a layer here: the one the link names, when the reader holds a seat in it, else the first they hold.
+  const asked = new URL(request.url).searchParams.get("read");
+  const read = page.shareableClubs.find((r) => r.id === asked) ?? page.shareableClubs[0] ?? null;
+  const row = await catalogRepo.getBookById(db, page.book.id);
+  if (!row) throw new Response("Not found", { status: 404 });
+  // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
+  const layers = await bookNotes(db, userId, row, { read: read?.id });
   const { epubUrl: _epubUrl, ...book } = page.book;
 
   return {
@@ -28,8 +33,8 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     manifestUrl: `${origin}/reader-assets/${book.slug}/manifest.json`,
     signedIn: !!userId,
     loginHref: signInHref(`/read/${book.slug}`),
-    layers: resolved,
-    shareableClubs: page.shareableClubs,
+    layers,
+    read,
     initialLocator: page.initialLocator as Locator | null,
   };
 }

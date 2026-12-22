@@ -11,7 +11,13 @@ const db = () => createDb(env.DB);
 async function push(user: string, ops: unknown[]) {
   const res = await call("/sync", { method: "POST", user, body: { ops } });
   return (await res.json()) as {
-    results: { id: string; status: string; action: string; reason?: string }[];
+    results: {
+      id: string;
+      status: string;
+      action: string;
+      reason?: string;
+      keptPrivate?: string | null;
+    }[];
   };
 }
 
@@ -273,7 +279,10 @@ describe("sync API (web -> api -> core -> D1)", () => {
         payload: { visibility: "club" },
       },
     ]);
-    expect(change.results[0]).toMatchObject({ status: "applied", keptPrivate: "unknown_visibility" });
+    expect(change.results[0]).toMatchObject({
+      status: "applied",
+      keptPrivate: "unknown_visibility",
+    });
   });
 
   it("ops are scoped to the session user (payload cannot forge another user's row)", async () => {
@@ -286,7 +295,13 @@ describe("sync API (web -> api -> core -> D1)", () => {
         resource: "annotation",
         verb: "create",
         clientTs: 100,
-        payload: { bookId: "b1", type: "highlight", color: "yellow", quote: "mine", user_id: "bob" },
+        payload: {
+          bookId: "b1",
+          type: "highlight",
+          color: "yellow",
+          quote: "mine",
+          user_id: "bob",
+        },
       },
     ]);
     const [row] = await db()

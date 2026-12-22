@@ -252,13 +252,20 @@ export async function updateNote(
   const visibility = input.visibility ?? visibilityOf(before);
   const body = input.body === undefined ? before.body : input.body;
   const book = before.bookId ? await catalogRepo.getBookById(db, before.bookId) : null;
-  const { audience, keptPrivate } = await settleAudience(
-    db,
-    userId,
-    { book, chapterId: before.chapterId, body },
-    { visibility, readId: input.readId ?? before.clubId },
-    opts.queued ?? false,
-  );
+  // A change of color or of the spoiler mark leaves who sees the note, and what it says, as they were: nothing to ask the gate.
+  const same = input.body === undefined && input.visibility === undefined && !input.readId;
+  const { audience, keptPrivate } = same
+    ? {
+        audience: { visibility, readId: before.clubId } as Audience,
+        keptPrivate: null,
+      }
+    : await settleAudience(
+        db,
+        userId,
+        { book, chapterId: before.chapterId, body },
+        { visibility, readId: input.readId ?? before.clubId },
+        opts.queued ?? false,
+      );
   const [row] = await db
     .update(annotations)
     .set({

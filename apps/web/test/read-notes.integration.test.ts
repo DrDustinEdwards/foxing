@@ -14,7 +14,7 @@ import {
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedBook, seedUser } from "./test-api";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
 const db = () => createDb(env.DB);
 const HOUR = 3_600_000;
@@ -269,5 +269,133 @@ describe("the reader's layers and my notes", () => {
     const mine = await myNotes(db(), "reader", {});
     expect(mine.notes.map((x) => x.body)).toEqual(["On a classic", "Mine"]);
     expect(mine.notes[1]).toMatchObject({ chapterTitle: "Chapter 1", book: { id: "rel" } });
+  });
+});
+
+describe("the note calls (web -> api -> core -> D1)", () => {
+  const api = testApi();
+  const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
+  const json = async <T>(res: Response) => (await res.json()) as T;
+  type Layers = Awaited<ReturnType<typeof bookNotes>>;
+  const layers = async (user: string | undefined, book = "rel", read = "") =>
+    json<Layers>(await call(`/books/${book}/notes${read ? `?read=${read}` : ""}`, { user }));
+
+  it("save, change, pin, like and remove a shared note, each by the gate", async () => {
+    const note = { id: "api-1", type: "note", bookId: "rel", body: "From the app" };
+    const made = await call("/annotations", {
+      method: "POST",
+      user: "reader",
+      body: { ...note, visibility: "read", readId: "read", locator: at(0, 0.4) },
+    });
+    expect(made.status).toBe(201);
+    expect(await json(made)).toMatchObject({
+      note: { id: "api-1", readId: "read", chapterId: ids[0] },
+      keptPrivate: null,
+    });
+    // A chapter that is not open cannot be written to, and nobody outside the read may share with it.
+    const closed = {
+      ...note,
+      id: "api-2",
+      visibility: "read",
+      readId: "read",
+      locator: at(1, 0.1),
+    };
+    expect(
+      (await call("/annotations", { method: "POST", user: "reader", body: closed })).status,
+    ).toBe(403);
+    const outside = {
+      ...note,
+      id: "api-3",
+      visibility: "read",
+      readId: "read",
+      locator: at(0, 0.1),
+    };
+    expect(
+      (await call("/annotations", { method: "POST", user: "stranger", body: outside })).status,
+    ).not.toBe(201);
+    expect((await call("/annotations", { method: "POST", body: note })).status).toBe(401);
+
+    // Slow has not finished the chapter: the note is not theirs to see, so not theirs to like.
+    const like = { targetType: "annotation", targetId: "api-1", kind: "like" };
+    expect((await call("/reactions", { method: "PUT", user: "slow", body: like })).status).toBe(
+      404,
+    );
+    await finish("slow", ids[0]);
+    expect(
+      (await call("/reactions", { method: "PUT", user: "slow", body: like })).status,
+    ).toBeLessThan(300);
+    expect((await layers("slow", "rel", "read")).group).toMatchObject([
+      { id: "api-1", likeCount: 1, likedByMe: true },
+    ]);
+
+    // An answer needs the chapter's talk open to its writer.
+    const answer = {
+      id: "api-4",
+      type: "comment",
+      bookId: "rel",
+      body: "I agree",
+      parentId: "api-1",
+    };
+    expect(
+      (await call("/annotations", { method: "POST", user: "slow", body: answer })).status,
+    ).toBe(201);
+
+    const pin = (user: string) =>
+      call("/annotations/api-1/pin", { method: "PUT", user, body: { on: true } });
+    expect((await pin("slow")).status).toBe(404);
+    expect((await pin("co")).status).toBe(200);
+
+    const edit = await call("/annotations/api-1", {
+      method: "PATCH",
+      user: "reader",
+      body: { body: "Changed" },
+    });
+    expect(await json(edit)).toMatchObject({ note: { body: "Changed", isPinned: true } });
+    expect(
+      (await call("/annotations/api-1", { method: "PATCH", user: "slow", body: { body: "x" } }))
+        .status,
+    ).toBe(404);
+
+    expect((await call("/annotations/api-1", { method: "DELETE", user: "slow" })).status).toBe(404);
+    const down = await call("/annotations/api-1", {
+      method: "DELETE",
+      user: "writer",
+      body: { reason: "Off topic" },
+    });
+    expect(down.status).toBe(200);
+    expect((await layers("slow", "rel", "read")).group.map((x) => x.id)).toEqual([]);
+  });
+
+  it("never show another person's private note, hide a blocked person's, and give the signed out a classic's popular passages only", async () => {
+    await save("slow", { locator: at(0, 0.5), body: "Private to slow" });
+    await shared("slow", 0, 0.6, { body: "Shared by slow" });
+    await shared("co", 0, 0.2, { body: "Guidance" });
+    await finish("reader", ids[0]);
+    const seen = async () => {
+      const l = await layers("reader", "rel", "read");
+      return [...l.leader, ...l.group].map((x) => x.body);
+    };
+    expect(await seen()).toEqual(["Guidance", "Shared by slow"]);
+    await call("/blocks/slow", { method: "POST", user: "reader" });
+    expect(await seen()).toEqual(["Guidance"]);
+
+    for (const user of ["writer", "co", "reader"])
+      await save(user, {
+        bookId: "classic",
+        type: "highlight",
+        color: "yellow",
+        visibility: "public",
+        locator: { ...at(0, 0.1, "It was the best of times"), href: "x.xhtml" },
+        body: undefined,
+      });
+    const anonymous = await layers(undefined, "classic");
+    expect(anonymous.mine).toEqual([]);
+    expect(anonymous.popular).toMatchObject([{ count: 3 }]);
+    // A release is not the public's to read: its notes are not there to ask for.
+    expect((await call("/books/rel/notes")).status).toBe(404);
+    const mine = await json<{ notes: unknown[]; nextCursor: string | null }>(
+      await call("/annotations?types=highlight", { user: "co" }),
+    );
+    expect(mine.notes).toHaveLength(1);
   });
 });
