@@ -116,7 +116,9 @@ export async function finishPoll(
       clubId: poll.clubId,
       pollId: poll.id,
       pollTitle: poll.title,
+      // Level at the top is a tie, whichever option is listed first.
       winner: (poll.options ?? []).find((o) => o.id === result.winnerId)?.label ?? null,
+      isTie: result.isTie,
       result,
     },
   );

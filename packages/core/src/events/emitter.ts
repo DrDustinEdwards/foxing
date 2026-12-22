@@ -196,12 +196,13 @@ const handlers: EventHandlers = {
   },
 
   "club.poll.closed": (_actor, payload) => {
-    const { recipientIds, clubId, pollId, pollTitle, winner, result } = payload as {
+    const { recipientIds, clubId, pollId, pollTitle, winner, isTie, result } = payload as {
       recipientIds: string[];
       clubId: string;
       pollId: string;
       pollTitle: string;
       winner: string | null;
+      isTie?: boolean;
       result: unknown;
     };
     return {
@@ -209,7 +210,11 @@ const handlers: EventHandlers = {
         userId,
         type: "poll" as const,
         title: "Poll closed",
-        body: winner ? `${pollTitle}: ${winner} won.` : `${pollTitle}: nobody voted.`,
+        body: isTie
+          ? `${pollTitle}: it is a tie.`
+          : winner
+            ? `${pollTitle}: ${winner} won.`
+            : `${pollTitle}: nobody voted.`,
         data: { pollId, clubId, result },
       })),
     };
