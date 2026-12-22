@@ -23,7 +23,7 @@ const BookCombobox = lazy(() =>
 type LedClub = BookClubMemberPage & { leading: NonNullable<BookClubMemberPage["leading"]> };
 
 /** "Pick our next book": the book becomes a read in the club, free and at each member's own speed, with a seat for every member. */
-export function PickBook({ clubId }: { clubId: string }) {
+export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
   const start = useStartClubRead();
   const [book, setBook] = useState<SuggestedBook | null>(null);
   const navigate = useNavigate();
@@ -58,6 +58,9 @@ export function PickBook({ clubId }: { clubId: string }) {
         </button>
       ) : null}
       <FormError error={start.error} />
+      <Link to={`/reads/new?club=${slug}`} className="cap-text" data-size="small" data-face="ui">
+        Or set dates, a seat limit or a price
+      </Link>
     </div>
   );
 }
