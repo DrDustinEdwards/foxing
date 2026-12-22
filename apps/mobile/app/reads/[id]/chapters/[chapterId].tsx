@@ -9,9 +9,10 @@ import {
 } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { readerPath } from "@/lib/chapter-start";
 import { type ScrollViewInstance, Text, View } from "react-native";
+import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
 import { usePosts } from "@/components/reads/posts";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export default function ChapterScreen() {
   const viewerId = authClient.useSession().data?.user.id ?? null;
   useReadLive(chapterPage.data?.read.id ?? null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const [drafting, setDrafting] = useState(false);
   const leads = readPage?.view === "seat" && readPage.leading !== null;
   const posts = usePosts(chapterPage.data?.thread, {
     leads,
@@ -132,6 +134,25 @@ export default function ChapterScreen() {
                   </>
                 ) : null}
                 <GroupTalk page={page} place={place} posts={posts.list} />
+                {leads && page.thread && chapter.gate.write ? (
+                  <View className="flex-row" style={{ marginTop: 8 }}>
+                    <Button
+                      label="Draft questions with AI"
+                      quiet
+                      onPress={() => setDrafting(true)}
+                    />
+                  </View>
+                ) : null}
+                {page.thread ? (
+                  <DiscussionStarterSheet
+                    visible={drafting}
+                    readId={read.id}
+                    bookId={read.book.id}
+                    chapterId={chapter.chapterId}
+                    threadId={page.thread.thread.id}
+                    onClose={() => setDrafting(false)}
+                  />
+                ) : null}
                 {own.length > 0 ? (
                   <>
                     <SectionLabel style={heading}>Your own notes</SectionLabel>

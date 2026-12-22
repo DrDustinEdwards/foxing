@@ -195,6 +195,11 @@ export function ReadFields({
         on={fields.memberApproval}
         onChange={(memberApproval) => edit({ memberApproval })}
       />
+      <Check
+        label="For adults: readers confirm they are 18 or over"
+        on={fields.adultsOnly}
+        onChange={(adultsOnly) => edit({ adultsOnly })}
+      />
       <TextField
         short
         label="Seat limit"
