@@ -60,6 +60,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(today.reads.map((r) => r.read.book.id));
+  const seated = new Set([...inReads, ...today.waiting.map((w) => w.book?.id)]);
   const shelved = new Set(data.library.map((e) => e.bookId));
   const reading =
     data.library.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
@@ -85,7 +86,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       ) ?? null,
     // Kept for hours, so checked against now: a book since shelved, or one they have a seat for, is not news to them.
     suggestions: suggested
-      .filter((book) => !inReads.has(book.bookId) && !shelved.has(book.bookId))
+      .filter((book) => !seated.has(book.bookId) && !shelved.has(book.bookId))
       .slice(0, SUGGESTIONS),
     friends: feed.filter((r) => r.kind === "activity").slice(0, 3),
     today,
