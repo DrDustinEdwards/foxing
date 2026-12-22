@@ -122,6 +122,16 @@ describe("shop", () => {
     expect(draft.at(-1)?.url).toMatch(/\/confirm$/);
   });
 
+  it("leaves a test-mode checkout as a draft, so nothing is charged or shipped", async () => {
+    const test = { ...session, livemode: false };
+    const fresh = fakeVendors({ "POST /orders": { result: { status: "draft" } } });
+    await shop.fulfill("pf", test);
+    expect(fresh.at(-1)?.url).toBe("https://api.printful.com/orders?confirm=false");
+    const again = fakeVendors({ "GET /orders/@": { result: { status: "draft" } } });
+    await shop.fulfill("pf", test);
+    expect(again.map((s) => s.method)).toEqual(["GET"]);
+  });
+
   it("keeps an order Printful marked failed an error until it is fixed", async () => {
     fakeVendors({ "GET /orders/@": { result: { status: "failed" } } });
     await expect(shop.fulfill("pf", session)).rejects.toThrow(/failed/);
