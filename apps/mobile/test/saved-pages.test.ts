@@ -103,3 +103,14 @@ test("a saved file that cannot be read is deleted", async () => {
   await vi.advanceTimersByTimeAsync(0);
   expect(files.has(file)).toBe(false);
 });
+
+test("another reader signing in on the phone does not get the pages the last one left loaded", async () => {
+  useSavedPages("reader-1");
+  await vi.advanceTimersByTimeAsync(0);
+  queryClient.setQueryData(["library"], ["b1"]);
+  if (cleanup) cleanup();
+
+  useSavedPages("reader-2");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(queryClient.getQueryData(["library"])).toBeUndefined();
+});
