@@ -20,7 +20,9 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { keys } from "@foxing/client";
-import { clubPath, isClubRow } from "@/lib/club-words";
+import { isNotFound } from "@/components/ui/error-state";
+import { clubPath } from "@/lib/club-words";
+import { useBookClubPage } from "@foxing/client/book-clubs";
 import { useSeatLink } from "@/lib/store";
 import { useConfirmAdultHere } from "@/lib/store-age";
 import { webUrlOrNull } from "@/lib/web-url";
@@ -38,20 +40,23 @@ export default function ReadScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
   const seatLink = useSeatLink();
+  const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
 
+  // A notification or an old link may name a book club by a read's address, which answers not found for a club.
+  if (readPage.isError && isNotFound(readPage.error) && isClub.data)
+    return <Redirect href={clubPath(isClub.data.club.id, code) as never} />;
+
   return (
     <ReadFrame
-      query={readPage}
+      query={isClub.isPending && readPage.isError ? { ...readPage, isPending: true } : readPage}
       notFound="We couldn't find that read."
       title={(page) => page.read.title}
       refresh={[keys.readPages]}
     >
       {(page) => {
         const { read } = page;
-        // A notification or an old link may name a book club by a read's address.
-        if (isClubRow(page)) return <Redirect href={clubPath(read.id, code) as never} />;
         return (
           <>
             {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
