@@ -423,6 +423,13 @@ describe("a meeting's shared cost", () => {
     });
     expect(await meetingMoney(f, "dee")).toMatchObject({ paidCents: 5000, dueCents: 0 });
     expect((await post(f, "/meetings/m1/checkout", "dee")).status).toBe(409);
+
+    // A share given back is owed again, and the next person pays it.
+    expect((await post(f, "/meetings/m1/rsvp", "cy", { status: "not_going" })).status).toBe(200);
+    expect(await meetingMoney(f, "dee")).toMatchObject({ paidCents: 4000, dueCents: 1000 });
+    expect(await orderOf(await pay(f, "/meetings/m1/checkout", "dee"))).toMatchObject({
+      amountCents: 1000,
+    });
   });
 
   it("counts as covered when less than a card can be charged is left", async () => {
@@ -446,8 +453,15 @@ describe("a seat given to someone else", () => {
     const code = gifts[0].code;
     expect(gifts[0].order).toMatchObject({ id: orderId, kind: "gift", refundableCents: 2400 });
     expect(code).toBeTruthy();
+    // Its link's page says where the seat is, and nothing for a link that is not a gift.
+    const preview = (who: string) => clubMoneyDomain.giftPreview(db(), code ?? "", who);
+    expect(await preview("bob")).toMatchObject({ claimed: false, path: expect.any(String) });
+    expect(await clubMoneyDomain.giftPreview(db(), "nothing", "bob")).toBeNull();
 
     expect(await json(await post(f, `/gifts/${code}/claim`, "bob"))).toEqual({ readId: "c1" });
+    // Opened again by Bob it sends him on to his seat; for anyone else it is no longer there.
+    expect(await preview("bob")).toMatchObject({ claimed: true });
+    expect(await preview("cy")).toBeNull();
     expect((await seatOf("c1", "bob"))?.status).toBe("active");
     expect(await orderOf(orderId)).toMatchObject({ forUserId: "bob" });
     expect((await post(f, `/gifts/${code}/claim`, "cy")).status).toBe(409);
@@ -549,7 +563,10 @@ describe("a donation", () => {
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
     expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);
     // Refunded in full, and Ann's seat in the club is untouched.
-    expect(await orderOf(orderId)).toMatchObject({ status: "refunded" });
+    expect(f.asked.refunds).toMatchObject([
+      { paymentIntentId: `pi_${orderId}`, amountCents: 1500 },
+    ]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1500 });
     expect((await seatOf("c1", "ann"))?.status).toBe("active");
   });
 });
