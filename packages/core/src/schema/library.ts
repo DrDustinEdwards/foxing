@@ -129,6 +129,7 @@ export const diaryEntries = sqliteTable(
     visibility: text("visibility").notNull().default("private"), // private | friends | public
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }), // a rating shared with a book club
     slug: text("slug"),
+    heldAt: ts("held_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

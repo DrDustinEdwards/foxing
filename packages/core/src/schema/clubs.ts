@@ -1,5 +1,6 @@
 // Invites are join_code links (no invite table); poll options + ballots are JSON (IRV computed in core); no denormalized counts.
 // A club's current read may be a catalog OR community book.
+import { sql } from "drizzle-orm";
 import {
   integer,
   sqliteTable,
@@ -63,6 +64,7 @@ export const clubs = sqliteTable(
     }), // a read: the poll that chose its book
     wantListId: text("want_list_id").references(() => readingLists.id, { onDelete: "set null" }), // the books the club wants to read
     deletedAt: ts("deleted_at"), // closed by its leader; restorable for 30 days
+    isForum: bool("is_forum").notNull().default(false), // a book's open talk page: one row for each book, made on first need
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -70,6 +72,9 @@ export const clubs = sqliteTable(
     index("clubs_creator_idx").on(t.creatorId),
     index("clubs_join_code_idx").on(t.joinCode),
     index("clubs_club_idx").on(t.clubId),
+    uniqueIndex("clubs_forum_book_uq")
+      .on(t.currentBookId)
+      .where(sql`is_forum = 1`),
   ],
 );
 
@@ -118,6 +123,7 @@ export const clubThreads = sqliteTable(
     meetingId: text("meeting_id").references((): AnySQLiteColumn => clubMeetings.id, {
       onDelete: "set null",
     }), // a meeting's own thread
+    heldAt: ts("held_at"),
     isPinned: bool("is_pinned").notNull().default(false),
     isAiStarter: bool("is_ai_starter").notNull().default(false), // AI-generated ONLY
     hasSpoilers: bool("has_spoilers").notNull().default(false),
@@ -176,6 +182,7 @@ export const clubPosts = sqliteTable(
     removedReason: text("removed_reason"),
     imageKey: text("image_key"), // one picture, in MEDIA
     audioKey: text("audio_key"), // a voice note, in MEDIA
+    heldAt: ts("held_at"), // the screen was unsure: its writer sees it, marked as waiting, until a person looks
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
