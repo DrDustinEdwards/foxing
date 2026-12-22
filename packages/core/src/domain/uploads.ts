@@ -89,6 +89,12 @@ export async function addUpload(
     await deleteFiles(bucket, slug); // no half-stored book
     throw err;
   }
+  // A contents list that cannot be read does not refuse the book: it has no chapters until they are next asked for.
+  await fillChapters(
+    db,
+    bookId,
+    async (path) => exploded.files.get(path)?.toString("utf-8") ?? null,
+  ).catch(() => 0);
   try {
     await fillChapters(
       db,

@@ -66,7 +66,6 @@ export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
 
 export { cleanBookMarkup } from "./epub-clean";
-export * as dictionaryDomain from "./dictionary";
 
 export * from "./chapter-position";
 export { extractChapters, bookFileText } from "./epub-chapters";
@@ -77,6 +76,8 @@ export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
 export { bookFile, epubStream } from "./book-file";
+export * as dictionaryDomain from "./dictionary";
+
 export const releasesDomain = { ...releaseBooks, ...releaseChapters, ...releaseFiles };
 export { isReleaseSlug, RELEASE_IMPORT_MAX_BYTES } from "./release-books";
 export type { PutReleaseChapter } from "./release-chapters";

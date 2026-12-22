@@ -66,7 +66,7 @@ export function unpackedBytes(zip: JSZip): number {
   );
 }
 
-/** `maxBytes` caps what the archive unpacks to. */
+/** `maxBytes` caps what the archive unpacks to, read from its directory before any file is inflated: a small crafted file can hold gigabytes. */
 export async function explodeEpub(buf: Buffer, maxBytes = Infinity): Promise<ExplodeResult> {
   const zip = await JSZip.loadAsync(buf);
   if (unpackedBytes(zip) > maxBytes) throw new Error(UNPACK_LIMIT_MESSAGE);

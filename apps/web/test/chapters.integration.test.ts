@@ -9,7 +9,7 @@ import {
   schema,
 } from "@foxing/core";
 import type { BookChapters, ReaderChapter } from "@foxing/types";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -248,17 +248,17 @@ describe("Done with this chapter", () => {
     ).toBe(404);
   });
 
-  it("arrives from an offline phone through sync, the earliest time winning", async () => {
-    const push = (finishedAt: number) =>
+  it("arrives from an offline phone through sync, the earliest time winning, and is never deleted", async () => {
+    const push = (finishedAt: number, verb = "create", user = "ch-owner") =>
       callApi(api, "/sync", {
         method: "POST",
-        user: "ch-other-sync",
+        user,
         body: {
           ops: [
             {
               id: "op1",
               resource: "reader_chapter",
-              verb: "create",
+              verb,
               clientTs: Date.now(),
               payload: {
                 bookId,
@@ -270,16 +270,39 @@ describe("Done with this chapter", () => {
           ],
         },
       });
-    await seedUser("ch-other-sync");
     const res = (await (await push(2000)).json()) as { results: { status: string }[] };
     expect(res.results[0].status).toBe("applied");
     await push(1000);
     await push(3000);
+    const gone = (await (await push(3000, "delete")).json()) as { results: { status: string }[] };
+    expect(gone.results[0].status).toBe("skipped");
     const [row] = await db()
       .select()
       .from(schema.readerChapters)
-      .where(eq(schema.readerChapters.userId, "ch-other-sync"));
+      .where(
+        and(
+          eq(schema.readerChapters.userId, "ch-owner"),
+          eq(schema.readerChapters.chapterId, ids["Chapter 1"]),
+        ),
+      );
     expect([row.reachedAt?.getTime(), row.finishedAt?.getTime()]).toEqual([995, 1000]);
+    // Somebody else's upload takes no record: not from sync, and not from a saved position.
+    const other = (await (await push(1000, "create", "ch-other")).json()) as {
+      results: { status: string }[];
+    };
+    expect(other.results[0].status).not.toBe("applied");
+    const saved = await callApi(api, `/books/${bookId}/progress`, {
+      method: "PUT",
+      user: "ch-other",
+      body: { locator: at("OEBPS/c1.xhtml", 0.5), progressPct: 10 },
+    });
+    expect(saved.status).toBe(404);
+    expect(
+      await db()
+        .select()
+        .from(schema.readerChapters)
+        .where(eq(schema.readerChapters.userId, "ch-other")),
+    ).toEqual([]);
   });
 });
 
