@@ -45,6 +45,8 @@ describe("a book club", () => {
     expect(
       (await api<{ reads: W.MyReadCard[] }>("/reads/mine", { user: "lead" })).body.reads,
     ).toEqual([]);
+    // A club is not a read: the read's page does not answer for it.
+    expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);
     const mine = await api<{ clubs: W.MyBookClubCard[] }>("/clubs/mine", { user: "lead" });
     expect(mine.body.clubs[0]).toMatchObject({ id, seat: { role: "owner", status: "active" } });
   });

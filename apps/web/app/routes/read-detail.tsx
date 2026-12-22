@@ -11,8 +11,10 @@ import {
 import { createDb, views } from "@foxing/core";
 import type { ReadChapterItem, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
+import { Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -34,7 +36,12 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
-  if (!page) throw new Response("Not found", { status: 404 });
+  if (!page) {
+    // A book club's page is at its own address.
+    const at = await views.pageKind(db, params.slug);
+    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
+    throw new Response("Not found", { status: 404 });
+  }
   return { page, code, adult: !!profile.adultConfirmedAt };
 }
 
@@ -247,6 +254,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
+          <Members readId={read.id} title="Readers" />
           {seat.role === "owner" ? null : (
             <div className="cap-stack" data-gap="3" data-align="start">
               <button
@@ -286,6 +294,12 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
             <p className="cap-text">
               <Link to={`/books/${read.book.slug}`}>{read.book.title}</Link>
               <span data-tone="dim"> by {read.book.author}</span>
+            </p>
+          ) : null}
+          {read.club ? (
+            <p className="cap-text" data-size="small" data-face="ui">
+              A read of the book club{" "}
+              <Link to={`/clubs/${read.club.slug ?? read.club.id}`}>{read.club.name}</Link>
             </p>
           ) : null}
           {read.about ? <p className="fx-club-detail-text">{read.about}</p> : null}

@@ -330,7 +330,8 @@ export async function readPage(
 ): Promise<W.ReadPage | null> {
   const read =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
-  if (!read) return null;
+  // A book club is not a read: its page is views.bookClubPage.
+  if (!read || isBookClub(read)) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, read.id, viewerId) : null;
   const leads = !!seat && isActiveMember(seat.status) && canModerate(seat.role as W.SeatRole);
 
