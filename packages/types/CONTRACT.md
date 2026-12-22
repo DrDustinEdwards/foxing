@@ -76,7 +76,7 @@ Who may call:
 | GET    | `/books/:id/file`                         | `If-None-Match`                                      | `application/epub+zip`, with an ETag | who may open the book's file; a release holds only the chapters open to this viewer         | none: `bookFilePath(bookId)`, downloaded by the phone | 7, 9             |
 | PUT    | `/books/:id/progress`                     | `{ locator: Locator; progressPct: number }` (exists) | `SaveProgressResult`                 | reader who may open the book's file                                                         | `useSaveProgress`                                     | 4, 9             |
 
-`GET /books/:id/file` serves classics from the same cleaned files the website reads (plan section 4a), so it does not redirect.
+`GET /books/:id/file` takes the same sign-in as the rest of `/api/v1` (the phone sends the Better Auth cookie as a header, so the file downloader works) and answers 304 to `If-None-Match`. A release's file grows as chapters open, so the phone treats `BookChapter` `href`, `fragment`, `startProgression` and `fileVersion` as the truth and keeps `progressPct` for display only. It serves classics from the same cleaned files the website reads (plan section 4a), so it does not redirect.
 
 ## Chapter page, notes and talk
 
