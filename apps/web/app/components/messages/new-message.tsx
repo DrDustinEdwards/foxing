@@ -1,3 +1,4 @@
+import { ApiError } from "@foxing/client";
 import {
   BAR_WORDS,
   NOBODY_TO_MESSAGE,
@@ -63,9 +64,11 @@ export function NewMessage({ to }: { to: string | null }) {
           )}
         </div>
       )}
-      {to && asked.isError ? (
+      {asked.isError ? (
         <p className="cap-text" data-face="ui" role="status">
-          That reader cannot be messaged.
+          {asked.error instanceof ApiError && asked.error.status === 404
+            ? "That reader cannot be messaged."
+            : "That did not load. Check your connection and try again."}
         </p>
       ) : bar ? (
         <p className="cap-text" data-face="ui" role="status">

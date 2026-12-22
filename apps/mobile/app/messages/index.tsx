@@ -1,4 +1,4 @@
-import { STATE_WORDS, useMessages } from "@foxing/client/messages";
+import { STATE_WORDS, useAllConversations, useMessages } from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
 import type { ConversationItem } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,6 +7,7 @@ import { MessagesSwitch } from "@/components/messages/messages-switch";
 import { NewMessage } from "@/components/messages/new-message";
 import { Heading, Line } from "@/components/reads/lead-ui";
 import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
@@ -44,6 +45,7 @@ export default function MessagesScreen() {
   const { to } = useLocalSearchParams<{ to?: string }>();
   const query = useMessages();
   const page = query.data;
+  const { conversations, more } = useAllConversations(page);
 
   if (query.isPending)
     return (
@@ -52,8 +54,8 @@ export default function MessagesScreen() {
       </Screen>
     );
   if (!page) return <ErrorScreen query={query} notFound="Messages not found." />;
-  const requests = page.conversations.filter((c) => c.state === "request_in");
-  const rest = page.conversations.filter((c) => c.state !== "request_in");
+  const requests = conversations.filter((c) => c.state === "request_in");
+  const rest = conversations.filter((c) => c.state !== "request_in");
 
   return (
     <Screen>
@@ -76,6 +78,14 @@ export default function MessagesScreen() {
             {rest.map((c) => (
               <Row key={c.id} c={c} />
             ))}
+            {more.hasNextPage ? (
+              <Button
+                quiet
+                label={more.isFetchNextPageError ? "The rest did not load. Try again" : "Show more"}
+                disabled={more.isFetchingNextPage}
+                onPress={() => void more.fetchNextPage()}
+              />
+            ) : null}
           </View>
         </View>
       </PullScroll>

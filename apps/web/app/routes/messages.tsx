@@ -1,4 +1,4 @@
-import { STATE_WORDS, useMessages } from "@foxing/client/messages";
+import { STATE_WORDS, useAllConversations, useMessages } from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
 import { messagesDomain } from "@foxing/core";
 import type { ConversationItem } from "@foxing/types";
@@ -7,7 +7,7 @@ import { Time } from "capsomer/react/time";
 import { MessagesSwitch } from "~/components/messages/turn-on";
 import { NewMessage } from "~/components/messages/new-message";
 import { PageShell } from "~/components/page-shell";
-import { Container } from "~/components/ui";
+import { Container, ShowMore } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -47,8 +47,9 @@ function Row({ c }: { c: ConversationItem }) {
 
 export default function Messages({ loaderData }: Route.ComponentProps) {
   const page = useMessages(loaderData.page).data;
-  const requests = page.conversations.filter((c) => c.state === "request_in");
-  const rest = page.conversations.filter((c) => c.state !== "request_in");
+  const { conversations, more } = useAllConversations(page);
+  const requests = conversations.filter((c) => c.state === "request_in");
+  const rest = conversations.filter((c) => c.state !== "request_in");
 
   return (
     <PageShell>
@@ -85,6 +86,7 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
               ))}
             </ul>
           )}
+          <ShowMore list={more} />
         </section>
       </Container>
     </PageShell>

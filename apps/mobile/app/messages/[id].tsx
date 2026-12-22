@@ -1,9 +1,8 @@
 import {
   BAR_WORDS,
-  messagesInOrder,
   useAnswerRequest,
   useConversation,
-  useEarlierMessages,
+  useConversationMessages,
   useRemoveMessage,
   useSendMessage,
 } from "@foxing/client/messages";
@@ -61,13 +60,12 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
 function Conversation({ page }: { page: ConversationPage }) {
   const router = useRouter();
   const { conversation, bar } = page;
-  const earlier = useEarlierMessages(conversation.id, page.nextCursor);
+  const { messages, more } = useConversationMessages(page);
   const send = useSendMessage();
   const answer = useAnswerRequest();
   const [body, setBody] = useState("");
   const them = conversation.with;
   const asked = conversation.state === "request_in";
-  const more = earlier.data ? earlier.hasNextPage : page.nextCursor !== null;
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/messages"));
   const scrollRef = useRef<ScrollViewInstance>(null);
   // A conversation opens at its newest message; after that the page stays where the reader put it, but for their own send.
@@ -95,15 +93,19 @@ function Conversation({ page }: { page: ConversationPage }) {
           toEnd(false);
         }}
       >
-        {more ? (
+        {more.hasNextPage ? (
           <Button
             quiet
-            label="Earlier messages"
-            disabled={earlier.isFetching}
-            onPress={() => void (earlier.data ? earlier.fetchNextPage() : earlier.refetch())}
+            label={
+              more.isFetchNextPageError
+                ? "The earlier messages did not load. Try again"
+                : "Earlier messages"
+            }
+            disabled={more.isFetchingNextPage}
+            onPress={() => void more.fetchNextPage()}
           />
         ) : null}
-        {messagesInOrder(page, earlier.data?.pages).map((m) => (
+        {messages.map((m) => (
           <Message key={m.id} m={m} page={page} />
         ))}
 

@@ -3,7 +3,7 @@
 import type * as W from "@foxing/types";
 import { focusManager, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -62,17 +62,82 @@ export function useConversation<S extends W.ConversationPage | undefined = undef
   );
 }
 
-/** Earlier messages, a page at a time; the newest page comes with the conversation. */
-export function useEarlierMessages(id: string, firstCursor: string | null) {
-  const api = useApi();
-  return useInfiniteQuery({
-    queryKey: [...one(id), "earlier", firstCursor],
+/**
+ * The pages after the first of a list whose first page keeps being asked for again. They start from the cursor the first page had
+ * when the screen opened, so a new first page does not throw the loaded ones away. Shaped for a "show more" button.
+ */
+function useEarlier<P extends { nextCursor: W.NextCursor }>(
+  key: readonly unknown[],
+  cursor: W.NextCursor,
+  get: (cursor: string | null) => Promise<P>,
+) {
+  const [from] = useState(cursor);
+  const query = useInfiniteQuery({
+    queryKey: [...key, "earlier"],
     enabled: false,
-    queryFn: ({ pageParam }) =>
-      api.get<W.ConversationPage>(`/messages/${id}${qs({ cursor: pageParam })}`),
-    initialPageParam: firstCursor,
+    queryFn: ({ pageParam }) => get(pageParam),
+    initialPageParam: from,
     getNextPageParam: (last) => last.nextCursor,
   });
+  return {
+    pages: query.data?.pages ?? [],
+    // Before the first ask, there is more if the first page ever said so.
+    hasNextPage: query.data ? query.hasNextPage : from !== null || cursor !== null,
+    isFetchingNextPage: query.isFetching,
+    isFetchNextPageError: query.isError,
+    fetchNextPage: () => (query.data ? query.fetchNextPage() : query.refetch()),
+  };
+}
+
+const once = <T extends { id: string }>(rows: T[]) =>
+  rows.filter((row, i) => rows.findIndex((x) => x.id === row.id) === i);
+
+/** The reader's conversations past the first page: `conversations` is the whole list so far, and `more` loads the next page. */
+export function useAllConversations(page: W.MessagesPage | undefined) {
+  const api = useApi();
+  const more = useEarlier([...all, "list"], page?.nextCursor ?? null, (cursor) =>
+    api.get<W.MessagesPage>(`/messages${qs({ cursor })}`),
+  );
+  return {
+    conversations: once([
+      ...(page?.conversations ?? []),
+      ...more.pages.flatMap((p) => p.conversations),
+    ]),
+    more,
+  };
+}
+
+/**
+ * The messages to keep when the newest page comes again: the page itself, and the kept ones older than it, which new messages
+ * pushed off. A kept message as new as the page that the page no longer has was deleted, and goes.
+ */
+export function keptMessages(kept: W.MessageItem[], newest: W.MessageItem[]) {
+  const from = Math.min(...newest.map((m) => m.createdAt));
+  return [...kept.filter((m) => m.createdAt < from), ...newest];
+}
+
+/**
+ * A conversation's messages as they are read, oldest first: its newest page, the earlier pages asked for, and what slid off the
+ * newest page as new messages came. `more` loads the page before.
+ */
+export function useConversationMessages(page: W.ConversationPage) {
+  const api = useApi();
+  const id = page.conversation.id;
+  const more = useEarlier(one(id), page.nextCursor, (cursor) =>
+    api.get<W.ConversationPage>(`/messages/${id}${qs({ cursor })}`),
+  );
+  // The newest page is asked for again and again; what it had before is kept as it changes.
+  const [last, setLast] = useState(page);
+  const [kept, setKept] = useState(page.messages);
+  if (last !== page) {
+    setLast(page);
+    // A page with nothing before it is the whole conversation.
+    setKept(page.nextCursor ? keptMessages(kept, page.messages) : page.messages);
+  }
+  const messages = once([...kept, ...more.pages.flatMap((p) => p.messages)]).sort(
+    (a, b) => a.createdAt - b.createdAt,
+  );
+  return { messages, more };
 }
 
 /** The readers this one can write to now. */
@@ -170,9 +235,3 @@ export const MESSAGES_OFF_WORDS = [
 /** With nobody to write to. */
 export const NOBODY_TO_MESSAGE =
   "Nobody yet. You can message a reader who shares a club or a read with you and has turned messages on.";
-
-/** A conversation's messages as they are read, oldest first: its newest page and the earlier ones asked for, each message once. */
-export function messagesInOrder(page: W.ConversationPage, earlier: W.ConversationPage[] = []) {
-  const all = [...page.messages, ...earlier.flatMap((p) => p.messages)];
-  return all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i).reverse();
-}

@@ -1,9 +1,8 @@
 import {
   BAR_WORDS,
-  messagesInOrder,
   useAnswerRequest,
   useConversation,
-  useEarlierMessages,
+  useConversationMessages,
   useRemoveMessage,
   useSendMessage,
 } from "@foxing/client/messages";
@@ -12,6 +11,7 @@ import { messagesDomain } from "@foxing/core";
 import type { ConversationPage, MessageItem } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { SafetyActions } from "~/components/social/safety-actions";
@@ -63,13 +63,17 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
 export default function Conversation({ loaderData, params }: Route.ComponentProps) {
   const page = useConversation(params.id, loaderData.page).data;
   const { conversation, bar } = page;
-  const earlier = useEarlierMessages(params.id, page.nextCursor);
+  const { messages: shown, more } = useConversationMessages(page);
   const send = useSendMessage();
   const answer = useAnswerRequest();
   const navigate = useNavigate();
   const asked = conversation.state === "request_in";
-  const shown = messagesInOrder(page, earlier.data?.pages);
-  const more = earlier.data ? earlier.hasNextPage : page.nextCursor !== null;
+  // A conversation opens at its newest message, and follows a new one down.
+  const end = useRef<HTMLDivElement>(null);
+  const newest = shown[shown.length - 1]?.id;
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [newest]);
 
   async function decline() {
     if (await answer.run({ conversationId: conversation.id, accept: false }))
@@ -101,16 +105,23 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
           />
         </div>
 
-        {more ? (
-          <div>
-            <button
-              type="button"
-              className="fx-club-sections-btn"
-              disabled={earlier.isFetching}
-              onClick={() => void (earlier.data ? earlier.fetchNextPage() : earlier.refetch())}
-            >
-              Earlier messages
-            </button>
+        {more.hasNextPage ? (
+          <div className="cap-stack" data-gap="2">
+            <div>
+              <button
+                type="button"
+                className="fx-club-sections-btn"
+                disabled={more.isFetchingNextPage}
+                onClick={() => void more.fetchNextPage()}
+              >
+                Earlier messages
+              </button>
+            </div>
+            <FormError
+              error={
+                more.isFetchNextPageError ? "The earlier messages did not load. Try again." : null
+              }
+            />
           </div>
         ) : null}
 
@@ -182,6 +193,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
             </div>
           </form>
         )}
+        <div ref={end} />
       </Container>
     </PageShell>
   );
