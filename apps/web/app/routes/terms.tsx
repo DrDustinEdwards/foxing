@@ -67,8 +67,9 @@ const SECTIONS: LegalSection[] = [
           <li>anything unlawful, or work you have no right to share.</li>
         </ul>
         <p>
-          You can report any post, note or person, and block anyone. Foxing removes what breaks
-          these rules and can suspend or close the account behind it.
+          Posts are checked by a filter before they appear. You can report any post, note or person,
+          and block anyone. Foxing removes what breaks these rules and can suspend or close the
+          account behind it.
         </p>
       </>
     ),

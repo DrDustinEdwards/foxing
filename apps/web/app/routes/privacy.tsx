@@ -117,6 +117,7 @@ const policy = privacyPolicy({
   retention: [
     "Sign-in sessions: 30 days. Sign-in history: a year. Activity and notifications: a year.",
     "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, goals and conversations.",
+    "Books you upload are deleted with your account. Backup copies of them are kept for up to four months after that.",
   ],
   choices: [
     "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright. [Delete your account](/delete-account) has the steps, and what to do if you cannot sign in.",
