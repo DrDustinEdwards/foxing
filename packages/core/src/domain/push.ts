@@ -47,6 +47,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   read_starting: "reads",
   seat_confirmed: "reads",
   seat_approved: "reads",
+  seat_invited: "reads",
   payment_problem: "reads",
   read_changed: "reads",
   chapter_not_ready: "club_admin",

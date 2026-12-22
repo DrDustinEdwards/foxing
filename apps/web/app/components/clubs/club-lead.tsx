@@ -139,7 +139,7 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
       </div>
 
       {leading.joinCode ? (
-        <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />
+        <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
       ) : null}
 
       {isLeader ? (

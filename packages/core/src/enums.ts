@@ -170,6 +170,7 @@ export const notificationTypeValues = tuple([
   "read_starting",
   "seat_confirmed",
   "seat_approved",
+  "seat_invited",
   "payment_problem",
   "read_changed",
   "chapter_not_ready",

@@ -19,6 +19,7 @@ export * as seatsDomain from "./seats";
 export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
 export * as clubShelf from "./club-shelf";
+export * as invites from "./invites";
 export * as postPhotos from "./post-photos";
 export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";

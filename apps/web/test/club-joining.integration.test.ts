@@ -78,6 +78,29 @@ describe("joining a book club", () => {
     expect(read.body.read.adultsOnly).toBe(true);
   });
 
+  it("is joined by invitation: by username, past approval, and never across a block", async () => {
+    await patch(id, "lead", { rules: null, joinQuestions: [], memberApproval: true });
+    const invite = (user: string, usernames: string[]) =>
+      post<{ invited: string[]; skipped: string[] }>(`/reads/${id}/invites`, user, { usernames });
+    expect((await invite("ann", ["bob"])).status).toBe(403);
+    await api("/blocks/lead", { method: "POST", user: "bob" });
+    const sent = await invite("lead", ["@Ann", "bob", "nobody", "lead"]);
+    expect(sent.body).toEqual({ invited: ["ann"], skipped: ["bob", "nobody", "lead"] });
+    expect(await seatOf(id, "ann")).toMatchObject({ status: "invited", invitedBy: "lead" });
+    expect(await seatOf(id, "bob")).toBeNull();
+    const told = await db()
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.userId, "ann"));
+    expect(told.map((n) => [n.type, n.title])).toEqual([
+      ["seat_invited", "You are invited to Thursday readers"],
+    ]);
+    // Asked twice, a person is invited once; an invitation skips the leader's approval.
+    expect((await invite("lead", ["ann"])).body.skipped).toEqual(["ann"]);
+    expect((await post(`/reads/${id}/join`, "ann")).status).toBe(201);
+    expect(await seatOf(id, "ann")).toMatchObject({ status: "active" });
+  });
+
   it("lets its leader keep discussions, polls and meetings to the leaders", async () => {
     await patch(id, "lead", { rules: null, joinQuestions: [], memberCan: ["poll"] });
     await post(`/reads/${id}/join`, "ann");

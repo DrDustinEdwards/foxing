@@ -234,7 +234,12 @@ export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: bo
       <DetailsForm page={page} isLeader={isLeader} />
       {/* A draft's link opens nothing yet, and an ended read takes nobody. */}
       {page.leading.joinCode && page.read.publishedAt && !leadFacts(page).over ? (
-        <JoinLink readId={page.read.id} code={page.leading.joinCode} isLeader={isLeader} />
+        <JoinLink
+          readId={page.read.id}
+          name={page.read.title}
+          code={page.leading.joinCode}
+          isLeader={isLeader}
+        />
       ) : null}
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}

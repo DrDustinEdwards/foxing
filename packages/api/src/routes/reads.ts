@@ -17,6 +17,8 @@ import {
   requireModerator,
   seatsDomain,
   setScheduleInput,
+  inviteInput,
+  invites,
   setSeatRoleInput,
   shareRating,
   shareRatingInput,
@@ -204,6 +206,13 @@ const joined = async (c: Context<Env>, read: clubsRepo.Club, seat: clubsRepo.Clu
     },
     201,
   );
+
+// The people leading invite by username. The answer names who was invited and who was passed over, never why.
+readRoutes.post("/reads/:id/invites", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { usernames } = await parseJson(c, inviteInput);
+  return c.json(await invites.inviteByUsername(c.get("db"), actor, c.req.param("id"), usernames));
+});
 
 // What joining asks: the rules to agree to and the leader's questions; with a seat, the welcome.
 readRoutes.get("/reads/:id/joining", async (c) => {

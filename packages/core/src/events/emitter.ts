@@ -293,6 +293,25 @@ const handlers: EventHandlers = {
     };
   },
 
+  "read.seat.invited": (_actor, payload) => {
+    const { userId, readId, readTitle } = payload as {
+      userId: string;
+      readId: string;
+      readTitle: string;
+    };
+    return {
+      notifications: [
+        {
+          userId,
+          type: "seat_invited",
+          title: `You are invited to ${readTitle}`,
+          data: { readId },
+          dedupeKey: `invited:${readId}`,
+        },
+      ],
+    };
+  },
+
   "read.seat.approved": (_actor, payload) => {
     const { userId, readId, readTitle } = payload as {
       userId: string;

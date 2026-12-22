@@ -171,6 +171,15 @@ export function useJoinRead() {
   });
 }
 
+/** The people leading invite by username; the answer names who was invited and who was passed over. */
+export function useInvite() {
+  const api = useApi();
+  return useWrite<OfRead & { usernames: string[] }, { invited: string[]; skipped: string[] }>({
+    write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
+    invalidates: all,
+  });
+}
+
 /** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
 export function useJoinAsks(idOrSlug: string, code?: string) {
   const api = useApi();

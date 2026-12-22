@@ -143,4 +143,8 @@ export const joinReadInput = z
   .partial();
 export type JoinReadInput = z.infer<typeof joinReadInput>;
 
+export const inviteInput = z.object({
+  usernames: z.array(z.string().trim().min(1).max(60)).min(1).max(50),
+});
+
 export const setSeatRoleInput = z.object({ role: z.enum(["moderator", "member"]) });

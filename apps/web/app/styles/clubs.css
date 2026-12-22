@@ -268,3 +268,8 @@
   block-size: auto;
   border-radius: var(--radius-m);
 }
+
+.fx-join-qr {
+  width: 12rem;
+  height: 12rem;
+}
