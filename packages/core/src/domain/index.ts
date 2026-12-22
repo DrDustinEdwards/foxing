@@ -81,3 +81,5 @@ export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
 export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
+export * from "./read-notes";
+export * from "./note-lists";
