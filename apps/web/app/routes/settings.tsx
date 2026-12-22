@@ -74,10 +74,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     people,
-    notifications: {
-      categories: notificationPrefs.categories ?? {},
-      quietHours: notificationPrefs.quietHours ?? null,
-    },
+    notifications: notificationPrefs,
     signIn: {
       userId: user.id,
       email: user.email,

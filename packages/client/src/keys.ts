@@ -15,6 +15,7 @@ export const keys = {
   vocabulary: ["vocabulary"] as const,
   dictionary: (language: string, word: string) => ["dictionary", language, word] as const,
   notifications: ["notifications"] as const,
+  today: ["today"] as const,
   clubs: ["clubs"] as const,
   clubsIndex: ["clubs", "index"] as const,
   clubPages: ["clubs", "page"] as const,
