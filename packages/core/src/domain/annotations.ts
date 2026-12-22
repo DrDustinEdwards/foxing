@@ -5,9 +5,10 @@ import * as annotationsRepo from "../repositories/annotations";
 import type { Annotation, NewAnnotation } from "../repositories/annotations";
 import * as clubsRepo from "../repositories/clubs";
 import type { Profile } from "../repositories/profiles";
-import type { CreatePassageCommentInput } from "../validators/annotation";
+import type { CreatePassageCommentInput, UpdateAnnotationInput } from "../validators/annotation";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
+import { assertAllowed } from "./word-filter";
 
 export type AnnotationVisibility = "private" | "friends" | "public";
 // 'club' is the share-to-club exposure (club_id still NULL): a valid explicit choice, never a resolved default.
@@ -27,6 +28,7 @@ export async function createAnnotation(
   },
 ): Promise<Annotation> {
   const visibility = input.visibility ?? resolveDefaultAnnotationVisibility(profile);
+  if (visibility !== "private") assertAllowed(input.body);
   return annotationsRepo.createAnnotation(db, { ...input, userId: profile.id, visibility });
 }
 
@@ -45,6 +47,7 @@ export async function createPassageComment(
   input: CreatePassageCommentInput,
 ): Promise<Annotation> {
   await assertActiveMember(db, input.clubId, userId);
+  assertAllowed(input.body);
   return annotationsRepo.createAnnotation(db, {
     id: input.id ?? null,
     userId,
@@ -57,4 +60,20 @@ export async function createPassageComment(
     visibility: "club",
     containsSpoilers: input.containsSpoilers ?? false,
   });
+}
+
+/** Edits the reader's own note; what others can read afterwards goes through the word filter. */
+export async function updateAnnotation(
+  db: Db,
+  userId: string,
+  input: UpdateAnnotationInput,
+): Promise<Annotation | null> {
+  const before = await annotationsRepo.getOwnAnnotation(db, userId, input.id);
+  if (!before) return null;
+  // A club comment is read by its club whatever its visibility says. Text already stored is checked only on its way out of private.
+  const shared = !!before.clubId || (input.visibility ?? before.visibility) !== "private";
+  if (shared && (input.body !== undefined || before.visibility === "private")) {
+    assertAllowed(input.body === undefined ? before.body : input.body);
+  }
+  return annotationsRepo.updateAnnotation(db, userId, input);
 }

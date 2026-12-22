@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+  assertAllowed,
   changeBookStatus,
   createGoalInput,
   createShelfInput,
@@ -61,6 +62,7 @@ libraryRoutes.get("/shelves/:id", async (c) => {
 libraryRoutes.post("/shelves", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, createShelfInput);
+  if (input.isPublic) assertAllowed(input.name, input.description);
   const shelf = await libraryRepo.createShelf(c.get("db"), session.id, input);
   return c.json({ shelf }, 201);
 });

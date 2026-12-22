@@ -9,6 +9,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { books } from "../schema";
 import { requireActive, requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import * as membership from "./membership";
 
 export type LiveMessage =
@@ -22,6 +23,7 @@ export async function createClub(
   creatorId: string,
   input: Parameters<typeof clubsRepo.createClub>[2],
 ): Promise<clubsRepo.Club> {
+  assertAllowed(input.name, input.description, input.readingPace, ...(input.genreTags ?? []));
   // The club screens have no draft: a club made there is published as it is made.
   return clubsRepo.createClub(db, creatorId, { ...input, publishedAt: new Date() });
 }
@@ -44,6 +46,7 @@ export async function updateClub(
   },
 ): Promise<clubsRepo.Club> {
   await requireModerator(db, clubId, actor.userId);
+  assertAllowed(patch.name, patch.description, patch.readingPace, ...(patch.genreTags ?? []));
   const { currentBookId, ...rest } = patch;
   if (currentBookId !== undefined && currentBookId !== null) {
     const [exists] = await db
@@ -94,6 +97,7 @@ export async function createThread(
   // An announcement notifies and pushes every member, so only moderators may post one.
   if (input.type === "announcement") await requireModerator(db, clubId, actor.userId);
   const club = await requireClub(db, clubId);
+  assertAllowed(input.title, input.chapter, input.body);
 
   const thread = await clubsRepo.createThread(db, clubId, actor.userId, input);
   if (input.body) {
@@ -127,6 +131,7 @@ export async function createPost(
   if (membership.isMuted(m.mutedUntil, Date.now())) {
     throw domainErrors.forbidden("You are muted in this club.");
   }
+  assertAllowed(input.content);
 
   let parentAuthorId: string | null = null;
   if (input.parentPostId) {
