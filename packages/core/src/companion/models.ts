@@ -29,9 +29,12 @@ export function emptyUsage(): Usage {
   return { ...none, long: { ...none } };
 }
 
-/** Per-role output cap, so a single call cannot itself blow past the monthly ceiling. */
+/**
+ * Per-role output cap, so a single call cannot itself blow past the monthly ceiling. Standard and deep carry about 1,024 tokens of room
+ * for the thinking Sonnet 5.6 does before it answers (its migration guide's figure for chat at low effort); thinking is billed as output.
+ */
 export const MAX_OUTPUT_TOKENS: Record<CompanionRole, number> = {
   fast: 400,
-  standard: 1200,
-  deep: 3000,
+  standard: 2200,
+  deep: 4000,
 };

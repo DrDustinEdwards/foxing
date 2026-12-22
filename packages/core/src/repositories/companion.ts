@@ -1,8 +1,17 @@
 import { reserveSettle } from "@dustinedwards/site-runtime/ai-caps";
+import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { COMPANION_QUOTA } from "../config/companion";
 import type { Db } from "../db";
-import { bookAiCache, books, companionMessages, companionThreads, companionUsage } from "../schema";
+import {
+  bookAiCache,
+  bookChapters,
+  books,
+  chapterDigests,
+  companionMessages,
+  companionThreads,
+  companionUsage,
+} from "../schema";
 
 export type CompanionThread = typeof companionThreads.$inferSelect;
 export type CompanionMessageRow = typeof companionMessages.$inferSelect;
@@ -224,4 +233,60 @@ export function companionQuota<T>(db: Db, userId: string, now: Date = new Date()
       await settleUsage(db, userId, day, reserved, actual);
     },
   });
+}
+
+export type ChapterDigestRow = typeof chapterDigests.$inferSelect;
+
+export async function listDigests(db: Db, chapterIds: string[]): Promise<ChapterDigestRow[]> {
+  if (chapterIds.length === 0) return [];
+  return db.select().from(chapterDigests).where(inList(chapterDigests.chapterId, chapterIds));
+}
+
+export async function upsertDigest(
+  db: Db,
+  digest: Omit<ChapterDigestRow, "createdAt">,
+): Promise<void> {
+  await db
+    .insert(chapterDigests)
+    .values(digest)
+    .onConflictDoUpdate({
+      target: chapterDigests.chapterId,
+      set: { ...digest, createdAt: new Date() },
+    });
+}
+
+/** Switching AI off for a book removes what the model made from its text. */
+export async function deleteDigestsForBook(db: Db, bookId: string): Promise<void> {
+  await db
+    .delete(chapterDigests)
+    .where(
+      inArray(
+        chapterDigests.chapterId,
+        db
+          .select({ id: bookChapters.id })
+          .from(bookChapters)
+          .where(eq(bookChapters.bookId, bookId)),
+      ),
+    );
+}
+
+/** An answer the companion wrote for this reader; null for anyone else's, or a message the reader wrote. */
+export async function answerText(
+  db: Db,
+  userId: string,
+  messageId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ content: companionMessages.content })
+    .from(companionMessages)
+    .innerJoin(companionThreads, eq(companionThreads.id, companionMessages.threadId))
+    .where(
+      and(
+        eq(companionMessages.id, messageId),
+        eq(companionMessages.role, "assistant"),
+        eq(companionThreads.userId, userId),
+      ),
+    )
+    .limit(1);
+  return row?.content ?? null;
 }
