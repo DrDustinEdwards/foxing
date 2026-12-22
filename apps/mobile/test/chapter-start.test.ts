@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type * as W from "@foxing/types";
-import { chapterStart } from "../lib/chapter-start";
+import { chapterStart, readerPath } from "../lib/chapter-start";
 
 const chapter = (id: string, href: string | null, startProgression = 0): W.BookChapter => ({
   id,
@@ -41,8 +41,36 @@ describe("chapterStart", () => {
     expect(chapterStart(chapters, "a", first)).toBe(first);
   });
 
+  it("matches a file name whatever way it is encoded, and hands the reader an encoded one", () => {
+    const spaced = [chapter("a", "text/Chapter 1.xhtml")];
+    const saved = at("text/Chapter%201.xhtml", 0.3);
+    expect(chapterStart(spaced, "a", saved)).toBe(saved);
+    expect(chapterStart(spaced, "a", null)?.href).toBe("text/Chapter%201.xhtml");
+  });
+
   it("answers null for a chapter that is not in the book or has no text", () => {
     expect(chapterStart(chapters, "z", null)).toBeNull();
     expect(chapterStart([chapter("a", null)], "a", null)).toBeNull();
+  });
+});
+
+describe("readerPath", () => {
+  const record = (
+    chapterId: string,
+    reachedAt: number | null,
+    finishedAt: number | null = null,
+  ) => ({
+    chapterId,
+    reachedAt,
+    finishedAt,
+    revealedAt: null,
+  });
+
+  it("opens at the saved place only for the chapter the reader is in now", () => {
+    expect(readerPath("b1", record("c2", 5), [record("c3", null)])).toBe("/reader/b1");
+    // Not reached yet, finished, or left behind for a later chapter: its first line.
+    expect(readerPath("b1", record("c2", null))).toBe("/reader/b1?chapter=c2");
+    expect(readerPath("b1", record("c2", 5, 9))).toBe("/reader/b1?chapter=c2");
+    expect(readerPath("b1", record("c2", 5), [record("c3", 8)])).toBe("/reader/b1?chapter=c2");
   });
 });

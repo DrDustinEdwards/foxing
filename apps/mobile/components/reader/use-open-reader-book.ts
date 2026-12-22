@@ -38,8 +38,8 @@ export function useOpenReaderBook({
     if (readerPage.isFetching && !waited) return;
     // Waited for only while it can still come: with no connection and no saved shelf entry the book still opens.
     if (userId && myBook.isLoading) return;
-    // The chapter list is waited for only while it can still come; offline, the book opens at the saved place.
-    if (chapterId && chapters.isLoading) return;
+    // The chapter list is waited for only while it can still come, and no longer than the page: without it the book opens at the saved place.
+    if (chapterId && chapters.isLoading && !waited) return;
     opened.current = true;
     const saved =
       (chapterId &&

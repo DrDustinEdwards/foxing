@@ -56,7 +56,8 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
           {draft.label}
         </button>
       </div>
-      <FormError error={draft.problem} />
+      <FormError error={draft.tooMany} />
+      <FormError error={draft.error} />
     </div>
   );
 }

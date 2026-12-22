@@ -245,7 +245,8 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
     setList,
     label: create.pending ? "Adding..." : `Add the book with ${chapters.length} chapters`,
     disabled: create.pending || !title.trim() || !author.trim() || chapters.length === 0 || tooMany,
-    problem: tooMany ? "A read takes 400 chapters at most." : create.error,
+    tooMany: tooMany ? "A read takes 400 chapters at most." : null,
+    error: create.error,
     async make() {
       const made = await create.run({ title: title.trim(), author: author.trim(), chapters });
       if (made) onMade(made.book);

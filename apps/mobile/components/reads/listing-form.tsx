@@ -43,7 +43,8 @@ export function ListingForm({ onMade }: { onMade: (book: PickedBook) => void }) 
         disabled={draft.disabled}
         onPress={() => void draft.make()}
       />
-      <Problem error={draft.problem} />
+      <Problem error={draft.tooMany} />
+      <Problem error={draft.error} />
     </View>
   );
 }

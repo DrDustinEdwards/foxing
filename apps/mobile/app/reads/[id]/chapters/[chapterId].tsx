@@ -10,6 +10,7 @@ import {
 import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef } from "react";
+import { readerPath } from "@/lib/chapter-start";
 import { type ScrollViewInstance, Text, View } from "react-native";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
 import { usePosts } from "@/components/reads/posts";
@@ -59,6 +60,8 @@ export default function ChapterScreen() {
     >
       {(page) => {
         const { read, chapter } = page;
+        const all = readPage?.view === "seat" ? readPage.chapters : [];
+        const later = all.slice(all.findIndex((c) => c.chapterId === chapter.chapterId) + 1);
         const to = (other: string) =>
           router.replace(`/reads/${read.id}/chapters/${other}` as never);
         const place: NotePlace = {
@@ -118,11 +121,7 @@ export default function ChapterScreen() {
                   <View style={{ marginTop: 16 }}>
                     <Button
                       label="Read the chapter"
-                      onPress={() =>
-                        router.push(
-                          `/reader/${read.book.id}?chapter=${encodeURIComponent(chapter.chapterId)}` as never,
-                        )
-                      }
+                      onPress={() => router.push(readerPath(read.book.id, chapter, later) as never)}
                     />
                   </View>
                 )}

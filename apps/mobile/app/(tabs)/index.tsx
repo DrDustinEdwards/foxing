@@ -14,6 +14,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { readerPath } from "@/lib/chapter-start";
 
 const CARD =
   "flex-row mx-4 mb-3 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
@@ -165,7 +166,9 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
       action={chapter ? (done ? "Join the talk" : "Read today's chapter") : "See the read"}
       quiet={done || !chapter}
       onAction={() =>
-        router.push((chapter && !done ? `/reader/${read.book.id}` : `/reads/${read.id}`) as never)
+        router.push(
+          (chapter && !done ? readerPath(read.book.id, chapter) : `/reads/${read.id}`) as never,
+        )
       }
       onOpen={() => router.push(`/reads/${read.id}` as never)}
     />

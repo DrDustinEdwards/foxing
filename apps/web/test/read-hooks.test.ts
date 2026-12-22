@@ -107,7 +107,7 @@ describe("what a leader may do to a person", () => {
 
   it("nobody acts on the leader, on themselves, or as a co-leader on another co-leader", () => {
     expect(labels(false, person("u1", "owner"))).toEqual([]);
-    expect(labels(true, person("me", "owner"))).toEqual([]);
+    expect(labels(true, person("me", "member"))).toEqual([]);
     expect(labels(false, person("u2", "moderator"))).toEqual([]);
   });
 
@@ -186,6 +186,7 @@ describe("the schedule a leader edits", () => {
 
   it("is over once the read is finished or cancelled", () => {
     expect(draft({ finishedAt: 5 }, chapters).over).toBe(true);
+    expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
     expect(draft({}, chapters).over).toBe(false);
   });
 });
