@@ -27,6 +27,10 @@ test.describe("app shell (signed in)", () => {
     for (const name of [/^me$/i, /^diary$/i, /^stats$/i, /^lists$/i]) {
       await expect(header.getByRole("link", { name })).toBeVisible();
     }
+    // What moved to the main menu is not listed twice.
+    for (const name of [/^feed$/i, /^people$/i, /^find next book$/i]) {
+      await expect(header.getByRole("link", { name })).toHaveCount(0);
+    }
   });
 
   // The rule that private pages carry no analytics (site-runtime PRIVATE_PAGE_HEADERS), checked on the live site:
