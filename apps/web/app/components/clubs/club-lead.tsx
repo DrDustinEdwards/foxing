@@ -58,7 +58,7 @@ export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
         </button>
       ) : null}
       <FormError error={start.error} />
-      <Link to={`/reads/new?club=${slug}`} className="cap-text" data-size="small" data-face="ui">
+      <Link to={`/reads/new?club=${slug}`} className="fx-club-sections-btn-2">
         Or set dates, a seat limit or a price
       </Link>
     </div>
