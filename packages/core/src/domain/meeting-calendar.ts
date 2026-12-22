@@ -1,6 +1,8 @@
 // A meeting as a calendar file (iCalendar, RFC 5545): what "Add to calendar" downloads and what the meeting's emails carry. The
 // same meeting always has the same UID, and each edit raises SEQUENCE, so a calendar that already holds it updates its copy.
+import { eq } from "drizzle-orm";
 import type { Db } from "../db";
+import { bookChapters } from "../schema";
 import * as clubsRepo from "../repositories/clubs";
 import type { ClubMeeting } from "../repositories/clubs";
 
@@ -36,13 +38,28 @@ function fold(line: string): string {
   return out.join("\r\n");
 }
 
+type Meeting = Pick<
+  ClubMeeting,
+  | "id"
+  | "title"
+  | "description"
+  | "meetingDate"
+  | "endDate"
+  | "locationName"
+  | "locationAddress"
+  | "locationUrl"
+  | "isCancelled"
+>;
+
 export type MeetingCalendar = {
-  meeting: ClubMeeting;
+  meeting: Meeting;
   groupName: string;
   /** The meeting's group on Foxing, a full address. */
   url: string;
   /** How many times the meeting has been edited. */
   revision: number;
+  /** What to have read by then: "Read to the end of Chapter 12", with that chapter's address. */
+  reading?: { chapterTitle: string; url: string } | null;
   nowMs: number;
 };
 
@@ -51,10 +68,16 @@ export function calendarText({
   groupName,
   url,
   revision,
+  reading,
   nowMs,
 }: MeetingCalendar): string {
   const place = [meeting.locationName, meeting.locationAddress].filter(Boolean).join(", ");
-  const about = [meeting.description, meeting.locationUrl && `Join: ${meeting.locationUrl}`, url]
+  const about = [
+    reading && `Read to the end of ${reading.chapterTitle}: ${reading.url}`,
+    meeting.description,
+    meeting.locationUrl && `Join: ${meeting.locationUrl}`,
+    url,
+  ]
     .filter(Boolean)
     .join("\n\n");
   const lines = [
@@ -92,14 +115,25 @@ export async function meetingCalendarFile(
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   const group = meeting && (await clubsRepo.getClubById(db, meeting.clubId));
   if (!meeting || !group) return null;
+  const at = (path: string) => new URL(path, origin).href;
+  const [read, chapter] = await Promise.all([
+    meeting.readId ? clubsRepo.getClubById(db, meeting.readId) : null,
+    meeting.toChapterId
+      ? db.select().from(bookChapters).where(eq(bookChapters.id, meeting.toChapterId)).get()
+      : null,
+  ]);
   return {
     readId: group.id,
     filename: `${group.slug}-meeting.ics`,
     body: calendarText({
       meeting,
       groupName: group.name,
-      url: new URL(`/reads/${group.slug}`, origin).href,
-      revision: 0,
+      url: at(`/reads/${group.slug}`),
+      revision: meeting.revision,
+      reading:
+        read && chapter
+          ? { chapterTitle: chapter.title, url: at(`/reads/${read.slug}/chapters/${chapter.id}`) }
+          : null,
       nowMs,
     }),
   };

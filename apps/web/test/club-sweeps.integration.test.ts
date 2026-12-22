@@ -135,24 +135,14 @@ describe("what a group's polls and meetings do by the clock", () => {
 describe("a meeting as a calendar file", () => {
   const meeting = {
     id: "m1",
-    clubId: "g1",
-    createdBy: "lead",
     title: "Chapter 12; wine, cheese",
     description: "Bring a question.\nRead to the end of chapter 12.",
-    bookId: null,
     meetingDate: new Date(Date.UTC(2027, 0, 8, 1)),
     endDate: null,
-    meetingType: "in_person",
     locationName: "The Blue Door",
     locationAddress: "12 Elm Street, Waco",
     locationUrl: null,
-    isRecurring: false,
-    recurrenceRule: null,
-    rsvpLimit: null,
     isCancelled: false,
-    cancelledAt: null,
-    createdAt: new Date(NOW),
-    updatedAt: new Date(NOW),
   };
   const file = (over: Partial<typeof meeting> = {}, revision = 0) =>
     meetingCalendar.calendarText({
@@ -184,6 +174,22 @@ describe("a meeting as a calendar file", () => {
       ]),
     );
     expect(file().endsWith("END:VEVENT\r\nEND:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("carries the reading, with the chapter's address", () => {
+    const text = meetingCalendar
+      .calendarText({
+        meeting,
+        groupName: "Thursday readers",
+        url: "https://foxing.app/reads/g1",
+        revision: 0,
+        reading: { chapterTitle: "Chapter 12", url: "https://foxing.app/reads/emma/chapters/c12" },
+        nowMs: NOW,
+      })
+      .replace(/\r\n /g, "");
+    expect(text).toContain(
+      "DESCRIPTION:Read to the end of Chapter 12: https://foxing.app/reads/emma/chapters/c12\\n\\nBring a question.",
+    );
   });
 
   it("folds a long line at 75 bytes and keeps every character", () => {
