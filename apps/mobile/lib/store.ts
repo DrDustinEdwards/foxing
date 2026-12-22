@@ -1,4 +1,5 @@
 import { useMe } from "@foxing/client";
+import type { ReadCard } from "@foxing/types";
 import { Platform } from "react-native";
 
 /**
@@ -13,4 +14,10 @@ export function useSeatLink(): boolean {
   const country = storeCountry();
   const os = Platform.OS === "ios" ? "ios" : "android";
   return !!country && !!regions?.[os].includes(country);
+}
+
+/** The reads a list may show here: all of them where a seat may be bought, else only the free ones. */
+export function useJoinable(reads: ReadCard[]): ReadCard[] {
+  const seatLink = useSeatLink();
+  return seatLink ? reads : reads.filter((r) => !r.price || r.price.kind === "group");
 }

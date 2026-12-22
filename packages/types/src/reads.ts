@@ -1,5 +1,6 @@
 // The rebuild's wire shapes: chapters, reads and seats. Notes and talk are in talk.ts; money, releases and the rest in services.ts. CONTRACT.md
 // beside src/ says which endpoint and hook uses each. What a viewer may not see is left out, never sent with a flag. Money is integer cents.
+import type { BookClubRef } from "./book-clubs";
 import type { BuyLink } from "./catalog";
 import type { ClubRole } from "./clubs";
 import type { BookRef, NextCursor, ProfileSummary } from "./common";
@@ -117,6 +118,8 @@ export interface ReadRef {
   id: string;
   slug: string | null;
   title: string;
+  /** Only on a book's forum: the book its pages live under. */
+  bookSlug?: string;
 }
 
 /** A read in a list. */
@@ -137,6 +140,8 @@ export interface ReadCard extends ReadRef {
   price: ReadPrice | null;
   seatsTaken: number;
   canJoin: boolean;
+  /** The book club the read belongs to: its members get a seat, and nobody else joins. Null for a read on its own. */
+  club: BookClubRef | null;
 }
 
 export type MyReadCard = ReadCard & { seat: Pick<MySeat, "role" | "status"> };

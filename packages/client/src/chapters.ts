@@ -34,7 +34,7 @@ export function useMergeChapter() {
   return useWrite<{ bookId: string; chapterId: string } & W.MergeChapterInput, W.BookChapters>({
     write: ({ bookId, chapterId, ...input }) =>
       api.post(`${book(bookId)}/chapters/${encodeURIComponent(chapterId)}/merge`, input),
-    invalidates: ({ bookId }) => [keys.chapters(bookId), keys.readerPages, keys.clubs],
+    invalidates: ({ bookId }) => [keys.chapters(bookId), keys.readerPages, keys.reads],
   });
 }
 
@@ -48,7 +48,7 @@ export function useFinishChapter() {
     write: ({ bookId, chapterId, ...input }) =>
       api.put(`${book(bookId)}/chapters/${encodeURIComponent(chapterId)}/finished`, input),
     // Finishing a chapter opens its talk in every read of the book.
-    invalidates: () => [keys.readerPages, keys.clubs, keys.reads],
+    invalidates: () => [keys.readerPages, keys.reads],
   });
 }
 

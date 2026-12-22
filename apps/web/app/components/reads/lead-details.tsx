@@ -4,7 +4,6 @@ import {
   useDeleteRead,
   useFinishRead,
   usePauseRead,
-  useRotateInviteCode,
   useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
@@ -19,12 +18,13 @@ import {
 import type { UpdateReadInput } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
-import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
+import { useBrowserZone } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { formFields, must } from "~/lib/read-form";
+import { JoinLink } from "./join-link";
 import { AboutField, Field, ReadFields } from "./read-fields";
 
 function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
@@ -88,63 +88,6 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
         error={problem ?? update.error}
       />
     </form>
-  );
-}
-
-function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
-  const rotate = useRotateInviteCode();
-  const hydrated = useHydrated();
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const code = page.leading.joinCode;
-  // A draft's link opens nothing yet, and an ended read takes nobody.
-  if (!code || !page.read.publishedAt || leadFacts(page).over) return null;
-  const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
-  return (
-    <section className="cap-stack" data-gap="3">
-      <h2 className="cap-title" data-size="4">
-        Join link
-      </h2>
-      <p className="cap-text" data-size="small" data-face="ui">
-        {link}
-      </p>
-      <div className="cap-cluster" data-gap="3" data-align="center">
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={!hydrated}
-          onClick={() =>
-            void navigator.clipboard.writeText(link).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
-        {isLeader ? (
-          <button
-            type="button"
-            className="cap-btn"
-            data-variant="quiet"
-            disabled={rotate.pending}
-            onClick={() => {
-              setCopied(null);
-              rotate.fire({ readId: page.read.id });
-            }}
-          >
-            Make a new link
-          </button>
-        ) : null}
-      </div>
-      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-        {copied === false
-          ? "Your browser did not allow the copy: select the link and copy it."
-          : isLeader
-            ? "A new link stops the old one working."
-            : ""}
-      </p>
-      <FormError error={rotate.error} />
-    </section>
   );
 }
 
@@ -289,7 +232,10 @@ export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: bo
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
-      <JoinLink page={page} isLeader={isLeader} />
+      {/* A draft's link opens nothing yet, and an ended read takes nobody. */}
+      {page.leading.joinCode && page.read.publishedAt && !leadFacts(page).over ? (
+        <JoinLink readId={page.read.id} code={page.leading.joinCode} isLeader={isLeader} />
+      ) : null}
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
       {continues ? <NextRead page={page} /> : null}

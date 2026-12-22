@@ -27,10 +27,10 @@ export const annotations = sqliteTable(
     normalizedText: text("normalized_text"), // computed on write; popular-highlights key
     body: text("body"), // note/comment content
     color: text("color"), // 7 semantic colors, highlight only
-    chapter: text("chapter"),
     chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }),
     // A shared note a leader took down.
     removedAt: ts("removed_at"),
+    heldAt: ts("held_at"), // the screen was unsure: its writer sees it, marked as waiting, until a person looks
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedReason: text("removed_reason"),
     sourceTitle: text("source_title"), // external commonplace
