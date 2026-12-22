@@ -16,7 +16,6 @@ import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
 import { catalogRoutes } from "./routes/catalog";
 import { chapterRoutes } from "./routes/chapters";
-import { clubRoutes } from "./routes/clubs";
 import { readTalkRoutes } from "./routes/read-talk";
 import { readRoutes } from "./routes/reads";
 import { companionRoutes } from "./routes/companion";
@@ -85,7 +84,6 @@ export function createApi(deps: ApiDeps) {
   app.route("/", leaderRoutes);
   app.route("/", webhookRoutes);
   app.route("/", readTalkRoutes);
-  app.route("/", clubRoutes);
   app.route("/", readRoutes);
   app.route("/", socialRoutes);
   app.route("/", diaryRoutes);

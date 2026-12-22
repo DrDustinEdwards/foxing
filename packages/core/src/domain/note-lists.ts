@@ -266,7 +266,7 @@ export async function myNotes(
               coverUrl: book.coverUrl,
             }
           : null,
-        chapterTitle: chapterTitle ?? row.chapter,
+        chapterTitle,
         sourceTitle: row.sourceTitle,
       };
     }),

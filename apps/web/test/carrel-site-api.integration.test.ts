@@ -189,7 +189,7 @@ describe("PLANT: the key off its prefix", () => {
     "/api/carrel/meta",
     "/journal",
     "/admin/journal",
-    "/api/v1/clubs",
+    "/api/v1/reads",
     "/api/v1/me",
     "/api/auth/get-session",
   ];

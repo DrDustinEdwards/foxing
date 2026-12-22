@@ -7,8 +7,8 @@ export const RIGHTS_BASIS_LABELS: Record<RightsBasis, string> = {
   public_domain: "It is in the public domain in the United States",
 };
 
-// DRAFT: legal wording awaiting Dustin's yes; do not ship to main without it.
-export const RIGHTS_CONFIRMATION_DRAFT =
+// Legal wording: Dustin approved it on 2026-12-22. A change to it needs their yes.
+export const RIGHTS_CONFIRMATION =
   "By saving, you confirm that you have the right to share this text with readers on Foxing. " +
   "Foxing may show it to the readers of the reads you lead, and include it in the ebook made from your chapters if you choose to sell one. " +
   "You keep all your rights. You can withdraw the book at any time and publish it anywhere else. " +

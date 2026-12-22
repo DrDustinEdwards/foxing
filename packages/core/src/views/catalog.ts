@@ -11,7 +11,7 @@ import * as diaryRepo from "../repositories/diary";
 import * as libraryRepo from "../repositories/library";
 import * as profilesRepo from "../repositories/profiles";
 import * as readerSocial from "../repositories/reader-social";
-import { clubsReading, publicClubs } from "./clubs";
+import { readCards } from "./reads";
 import { ms } from "./wire";
 
 export async function suggest(db: Db, q: string): Promise<W.SearchSuggest> {
@@ -37,14 +37,14 @@ export async function suggest(db: Db, q: string): Promise<W.SearchSuggest> {
 }
 
 export async function discover(db: Db, now = Date.now()): Promise<W.DiscoverPage> {
-  const [todaysPick, staffPicks, awardWinners, trending, newest, clubs, genres] = await Promise.all(
+  const [todaysPick, staffPicks, awardWinners, trending, newest, reads, genres] = await Promise.all(
     [
       catalogRepo.getTodaysPick(db),
       catalogRepo.listStaffPicks(db, 10),
       catalogRepo.listStarterBooks(db, 10),
       catalogRepo.listTrending(db, now - 30 * 86_400_000, 10),
       catalogRepo.listNewest(db, 10),
-      publicClubs(db, 6),
+      clubsRepo.listPublicClubs(db, 6).then((reads) => readCards(db, reads)),
       catalogRepo.getGenreFacets(db, 18),
     ],
   );
@@ -55,7 +55,7 @@ export async function discover(db: Db, now = Date.now()): Promise<W.DiscoverPage
     awardWinners,
     trending,
     newest,
-    clubs,
+    reads,
     genres,
     eras: catalogRepo.ERA_BUCKETS.map(bucket),
     lengths: catalogRepo.LENGTH_BUCKETS.map(bucket),
@@ -152,7 +152,7 @@ export async function bookPage(
   // A release has no public page: it is found through the reads of it.
   if (!book || book.sourceType === "release") return null;
 
-  const [awards, related, byAuthor, nextInSeries, cached, reviewed, clubs, popular, readerCount] =
+  const [awards, related, byAuthor, nextInSeries, cached, reviewed, reads, popular, readerCount] =
     await Promise.all([
       catalogRepo.getBookAwards(db, book.id),
       catalogRepo.getRelatedBooks(db, book, 6),
@@ -167,7 +167,7 @@ export async function bookPage(
           rows.map((r) => r.userId),
         ),
       })),
-      clubsReading(db, book.id),
+      clubsRepo.listPublicClubsReading(db, book.id).then((reads) => readCards(db, reads)),
       readerSocial.popularHighlights(db, book.id),
       libraryRepo.countReaders(db, book.id),
     ]);
@@ -220,7 +220,7 @@ export async function bookPage(
       containsSpoilers: r.containsSpoilers,
       logDate: ms(r.logDate),
     })),
-    clubs,
+    reads,
     popular,
     readerCount,
   };

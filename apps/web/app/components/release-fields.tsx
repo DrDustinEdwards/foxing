@@ -1,10 +1,6 @@
 import type { RightsBasis } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
-import {
-  BOOK_LANGUAGES,
-  RIGHTS_BASIS_LABELS,
-  RIGHTS_CONFIRMATION_DRAFT,
-} from "~/lib/release-rights";
+import { BOOK_LANGUAGES, RIGHTS_BASIS_LABELS, RIGHTS_CONFIRMATION } from "~/lib/release-rights";
 
 /** A submitted form's fields as trimmed text; the page does not reload. */
 export function submitted(e: React.FormEvent<HTMLFormElement>) {
@@ -144,7 +140,7 @@ export function RightsFields({ basis, statement }: { basis?: RightsBasis; statem
         />
       </Field>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {RIGHTS_CONFIRMATION_DRAFT}
+        {RIGHTS_CONFIRMATION}
       </p>
     </>
   );
