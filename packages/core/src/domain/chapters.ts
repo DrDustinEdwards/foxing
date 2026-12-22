@@ -85,16 +85,24 @@ export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): 
         ],
   );
   // The table has 14 columns; Drizzle names every one in a multi-row insert.
-  for (const rows of chunked(fresh, rowsPerInsert(14)))
-    await db.insert(bookChapters).values(rows).onConflictDoNothing();
-  for (const [i, c] of found.entries()) {
-    const id = stored.get(placeKey(c));
-    if (id)
-      await db
-        .update(bookChapters)
-        .set({ startProgression: c.startProgression, spans: spans[i] })
-        .where(eq(bookChapters.id, id));
-  }
+  // One trip to the database for the whole book: a long one is dozens of statements.
+  const writes = [
+    ...chunked(fresh, rowsPerInsert(14)).map((rows) =>
+      db.insert(bookChapters).values(rows).onConflictDoNothing(),
+    ),
+    ...found.flatMap((c, i) => {
+      const id = stored.get(placeKey(c));
+      return id
+        ? [
+            db
+              .update(bookChapters)
+              .set({ startProgression: c.startProgression, spans: spans[i] })
+              .where(eq(bookChapters.id, id)),
+          ]
+        : [];
+    }),
+  ];
+  if (writes.length > 0) await db.batch(writes as [(typeof writes)[number], ...typeof writes]);
   return found.length;
 }
 
