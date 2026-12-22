@@ -9,6 +9,7 @@ import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
 import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
+import { importsOf } from "./shelf-import";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
 import { chapterSpans } from "../repositories/reads";
@@ -315,6 +316,7 @@ async function erasureStatements(
     ...handover,
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
+    db.delete(books).where(importsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];

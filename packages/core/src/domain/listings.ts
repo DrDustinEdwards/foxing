@@ -37,7 +37,7 @@ async function addListing(
   const [{ n }] = await db
     .select({ n: sql<number>`count(*)` })
     .from(books)
-    .where(and(isListing, eq(books.addedBy, userId)));
+    .where(and(isListing, eq(books.source, "listing"), eq(books.addedBy, userId)));
   if (n >= LISTING_LIMIT) throw domainErrors.conflict(`You can keep ${LISTING_LIMIT} listings.`);
   const [made] = await db
     .insert(books)

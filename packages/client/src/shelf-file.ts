@@ -1,0 +1,109 @@
+// A reader's Goodreads or StoryGraph export, read into rows and sent to POST /library/import a few books at a time. Nothing here needs
+// React, so the web's import page loads it only once a file is chosen, and the phone can call the same functions.
+import { parseCsv } from "@dustinedwards/site-runtime/csv";
+import type { ImportShelfResult, ImportShelfRow, ShelfStatus } from "@foxing/types";
+import { type ApiClient, writeErrorMessage } from "./http";
+
+/** As many books as one request carries; the server refuses more. */
+const BATCH = 25;
+
+const STATUS: Record<string, ShelfStatus> = {
+  read: "finished",
+  finished: "finished",
+  completed: "finished",
+  "currently-reading": "reading",
+  "currently reading": "reading",
+  reading: "reading",
+  "did-not-finish": "abandoned",
+  "did not finish": "abandoned",
+  dnf: "abandoned",
+  abandoned: "abandoned",
+  paused: "paused",
+};
+
+/** The first author, given name first. Goodreads may write "Austen, Jane"; StoryGraph lists every author between commas. */
+function firstAuthor(raw: string, commaSeparates: boolean): string {
+  const first = raw.split(commaSeparates ? /\s*[,&;]\s*/ : /\s*[&;]\s*/)[0]?.trim() ?? "";
+  const [last, rest] = first.split(",").map((s) => s.trim());
+  return last && rest ? `${rest} ${last}` : first;
+}
+
+function dayOf(date: string): number | undefined {
+  const t = date ? Date.parse(date.replace(/\//g, "-")) : Number.NaN;
+  return Number.isFinite(t) && t > 0 ? t : undefined;
+}
+
+/** The books in the file, or null when it is not a Goodreads or StoryGraph export. Which of the two is told from its column names. */
+export function readShelfFile(text: string): ImportShelfRow[] | null {
+  const [header, ...lines] = parseCsv(text);
+  const names = (header ?? []).map((h) => h.trim().toLowerCase());
+  const col = (...options: string[]) =>
+    options.map((o) => names.indexOf(o)).find((i) => i >= 0) ?? -1;
+  const title = col("title");
+  const shelf = col("exclusive shelf", "read status");
+  if (title < 0 || shelf < 0) return null;
+  const author = col("author", "authors");
+  const storyGraph = names[author] === "authors";
+  const isbn = col("isbn13", "isbn/uid");
+  const date = col("date read", "last date read");
+  const stars = col("my rating", "star rating");
+  const review = col("my review", "review");
+  const cell = (cols: string[], i: number) => (i >= 0 ? (cols[i] ?? "").trim() : "");
+
+  return lines
+    .filter((cols) => cell(cols, title))
+    .map((cols) => {
+      const status = STATUS[cell(cols, shelf).toLowerCase()] ?? "want";
+      // Goodreads writes an ISBN as ="9780141439518" so a spreadsheet keeps it whole.
+      const isbn13 = cell(cols, isbn).replace(/\D/g, "");
+      const half = Math.round(Number(cell(cols, stars)) * 2);
+      const words = cell(cols, review);
+      return {
+        title: cell(cols, title).slice(0, 300),
+        author: firstAuthor(cell(cols, author), storyGraph).slice(0, 200),
+        ...(/^97[89]\d{10}$/.test(isbn13) ? { isbn13 } : {}),
+        status,
+        ...(status === "finished" ? { finishedAt: dayOf(cell(cols, date)) } : {}),
+        ...(half >= 1 && half <= 10 ? { ratingHalf: half } : {}),
+        ...(words ? { review: words.slice(0, 20000) } : {}),
+      };
+    });
+}
+
+const NO_SHELF_RESULT: ImportShelfResult = { matched: 0, kept: 0, already: 0, skipped: 0 };
+
+/** One plain sentence per outcome that happened. */
+export function shelfImportWords(r: ImportShelfResult): string[] {
+  const books = (n: number) => (n === 1 ? "1 book" : `${n} books`);
+  return [
+    r.matched ? `${books(r.matched)} added that you can read on Foxing.` : "",
+    r.kept ? `${books(r.kept)} added that Foxing does not carry, kept on your shelves.` : "",
+    r.already ? `${books(r.already)} already on your shelves, left as they were.` : "",
+    r.skipped ? `${books(r.skipped)} not taken.` : "",
+  ].filter(Boolean);
+}
+
+/**
+ * Sends a file's books a few at a time and keeps count. A file can be sent again: a book already on the shelf is left as it is, so a
+ * run that stopped part way (`error` says why) is finished by choosing the file once more.
+ */
+export async function sendShelf(
+  api: Pick<ApiClient, "post">,
+  rows: ImportShelfRow[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ result: ImportShelfResult; error: string | null }> {
+  const result = { ...NO_SHELF_RESULT };
+  onProgress?.(0, rows.length);
+  try {
+    for (let at = 0; at < rows.length; at += BATCH) {
+      const part = await api.post<ImportShelfResult>("/library/import", {
+        rows: rows.slice(at, at + BATCH),
+      });
+      for (const k of Object.keys(result) as (keyof ImportShelfResult)[]) result[k] += part[k];
+      onProgress?.(Math.min(at + BATCH, rows.length), rows.length);
+    }
+  } catch (err) {
+    return { result, error: writeErrorMessage(err) };
+  }
+  return { result, error: null };
+}

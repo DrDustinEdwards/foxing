@@ -11,6 +11,7 @@
     "routes/find-next-book",
     "routes/goals",
     "routes/highlights",
+    "routes/import",
     "routes/join-code",
     "routes/library",
     "routes/list-edit",
@@ -54,8 +55,8 @@
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
-      "budget_bytes": 226800,
-      "reason": "the in-browser book reader hydrates React and carries report and block"
+      "budget_bytes": 227000,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the route list every page loads gained the import page"
     },
     "routes/search": {
       "budget_bytes": 233200,

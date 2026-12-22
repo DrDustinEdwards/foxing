@@ -65,6 +65,7 @@ export default [
     route("me", "routes/me.tsx"),
     route("settings", "routes/settings.tsx"),
     route("library", "routes/library.tsx"),
+    route("import", "routes/import.tsx"),
     route("shelves/:id", "routes/shelf-detail.tsx"),
     route("reads", "routes/reads.tsx"),
     route("reads/new", "routes/read-new.tsx"),
