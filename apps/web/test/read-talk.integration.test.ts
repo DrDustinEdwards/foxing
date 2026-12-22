@@ -86,6 +86,35 @@ describe("a chapter's thread", () => {
     expect((await call(`/threads/${later!.id}`, { user: "reader" })).status).toBe(404);
     expect((await call(`/threads/${later!.id}`, { user: "co" })).status).toBe(200);
   });
+
+  it("takes a leader's questions for a chapter into that chapter's thread, where the lock keeps them", async () => {
+    // Chapter 2 has not opened: the leader prepares it, and nobody else can read or add to it.
+    const asked = await post("writer", `/reads/read/chapters/${ids[1]}/posts`, {
+      content: "1. Why does she leave?",
+    });
+    expect(asked.status).toBe(201);
+    const { threadId } = await json<{ threadId: string }>(asked);
+    expect((await readTalk.chapterThread(db(), "read", ids[1]))!.id).toBe(threadId);
+    expect((await call(`/threads/${threadId}`, { user: "reader" })).status).toBe(404);
+    expect(
+      (await post("reader", `/reads/read/chapters/${ids[1]}/posts`, { content: "Me" })).status,
+    ).toBe(404);
+    const general = await json<ReadThreadsPage>(
+      await call("/reads/read/threads", { user: "slow" }),
+    );
+    expect(general.threads).toEqual([]);
+
+    // An open chapter: whoever finished it may post there this way too; who has not, may not.
+    expect(
+      (await post("reader", `/reads/read/chapters/${ids[0]}/posts`, { content: "Yes" })).status,
+    ).toBe(201);
+    expect(
+      (await post("slow", `/reads/read/chapters/${ids[0]}/posts`, { content: "No" })).status,
+    ).toBe(404);
+    expect(
+      (await post("writer", "/reads/read/chapters/no-such-chapter/posts", { content: "x" })).status,
+    ).toBe(404);
+  });
 });
 
 describe("general threads", () => {
