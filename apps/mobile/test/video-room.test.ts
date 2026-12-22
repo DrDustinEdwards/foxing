@@ -1,4 +1,4 @@
-import { isRoomOver, ROOM_OVER } from "@foxing/client/video-call";
+import { isRoomOver, mayReturn, ROOM_OVER } from "@foxing/client/video-call";
 import { mayEnter, roomLine } from "@foxing/client/video-rooms";
 import type { RoomStatus } from "@foxing/types";
 import { expect, it } from "vitest";
@@ -41,6 +41,8 @@ it("says where the room is", () => {
 });
 
 it("ends the call only on the video service's words for over", () => {
-  expect(["kicked", "rejected", "ended", "left"].every(isRoomOver)).toBe(true);
-  expect(["init", "joined", "waitlisted", "disconnected", "failed"].some(isRoomOver)).toBe(false);
+  expect(["kicked", "rejected", "ended", "left", "failed"].every(isRoomOver)).toBe(true);
+  expect(["init", "joined", "waitlisted", "disconnected"].some(isRoomOver)).toBe(false);
+  expect((["left", "failed"] as const).every(mayReturn)).toBe(true);
+  expect((["kicked", "rejected", "ended"] as const).some(mayReturn)).toBe(false);
 });

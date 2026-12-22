@@ -51,24 +51,26 @@ export default function RoomScreen() {
               onEnd={door.host?.end}
               onRemove={door.host?.remove}
             />
-            <Problem error={door.error} />
+            <Problem error={door.host?.error} />
           </>
         ) : (
           <>
-            <Heading>{door.over ?? roomLine(status)}</Heading>
+            <View accessibilityLiveRegion="polite">
+              <Heading>{door.over ?? roomLine(status)}</Heading>
+            </View>
             <View style={{ gap: 6 }}>
               {ROOM_RULES.map((rule) => (
                 <Line key={rule}>{rule}</Line>
               ))}
             </View>
-            {mayEnter(status) && !door.over ? (
+            {mayEnter(status) && door.open ? (
               <Button
                 label={status.state === "open" ? "Join the call" : "Open the room"}
                 disabled={door.entering}
                 onPress={door.enter}
               />
             ) : null}
-            <Problem error={door.error} />
+            <Problem error={door.enterError} />
           </>
         )}
       </ScrollView>

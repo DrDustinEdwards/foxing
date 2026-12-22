@@ -12,8 +12,8 @@ import { leaveCall, type RoomOver, useCallState, useStartCall } from "@foxing/cl
 import { roomReportTarget } from "@foxing/client/video-rooms";
 import type { RoomJoin } from "@foxing/types";
 import { useKeepAwake } from "expo-keep-awake";
-import { useMemo } from "react";
-import { View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { NativeModules, Platform, View } from "react-native";
 import { confirmAct, Heading, Line } from "@/components/reads/lead-ui";
 import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
@@ -42,8 +42,17 @@ export function VideoCall(props: Props) {
     props.call.token,
     props.onOver,
   );
+  // Read in the SDK (ReactHooks): it stops Android's notification when it hears the call end, but stops listening as this screen
+  // goes away, before the call is left. So the notification is taken down here.
+  useEffect(
+    () => () => {
+      if (Platform.OS === "android") NativeModules.RTKHelper?.stopMeetingService?.();
+    },
+    [],
+  );
+
   return (
-    <RealtimeKitProvider value={meeting} fallback={<Line>Connecting.</Line>}>
+    <RealtimeKitProvider value={meeting} fallback={<Waiting>Connecting.</Waiting>}>
       <Call {...props} />
     </RealtimeKitProvider>
   );
@@ -59,14 +68,14 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
     onOver,
   );
   const ownTrack = useRealtimeKitSelector((m) => m.self.videoTrack);
-  if (wait) return <Line>{wait}</Line>;
+  if (wait) return <Waiting>{wait}</Waiting>;
 
   return (
     <View style={{ gap: 14 }}>
       <Line tone="dim">{clock}</Line>
 
       {call.host && waiting.length > 0 ? (
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: 8 }} accessibilityLiveRegion="polite">
           <Heading>Waiting to come in</Heading>
           {waiting.map((p) => (
             <View key={p.id} className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
@@ -180,6 +189,15 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
   );
 }
 
+/** Where this person is while they are not in the call, said aloud as it changes. */
+function Waiting({ children }: { children: string }) {
+  return (
+    <View accessibilityLiveRegion="polite">
+      <Line>{children}</Line>
+    </View>
+  );
+}
+
 /** One person: their camera when it is on, their name, and what can be done about them. */
 function Tile({
   name,
@@ -191,14 +209,21 @@ function Tile({
   /** The SDK's track is the phone's own WebRTC track; its type is written for a browser. */
   track: unknown;
   mirrored?: boolean;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
-  // Cloudflare's way to show a track on a phone: a stream holding it, drawn by RTCView.
-  const url = useMemo(() => {
-    if (!track) return null;
+  // Cloudflare's way to show a track on a phone: a stream holding it, drawn by RTCView. The stream is let go with the tile; the
+  // track is the SDK's and stays.
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!track) return;
     const stream = new MediaStream(undefined);
     stream.addTrack(track as MediaStreamTrack);
-    return stream.toURL();
+    // oxlint-disable-next-line react/set-state-in-effect -- the stream is made and let go with the track, outside React
+    setUrl(stream.toURL());
+    return () => {
+      setUrl(null);
+      stream.release(false);
+    };
   }, [track]);
   return (
     <View style={{ width: "48%", gap: 4 }}>
