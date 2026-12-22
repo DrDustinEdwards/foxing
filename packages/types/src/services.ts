@@ -81,12 +81,14 @@ export interface ReadNotificationPrefs {
 /** What `MyProfile` gains. */
 export interface ReadProfileFields {
   adultConfirmedAt: number | null;
-  /** Where Plus was bought, so settings opens the right place to manage it. */
+  /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
-  /** Store countries where the phone may sell Plus in the app (setting `plus_in_app_regions`); the phone compares the store's country to it before showing any way to buy. */
+  /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
   plusInAppRegions: string[];
-  /** RevenueCat product ids for the monthly and yearly Plus, so they are not fixed in the app. */
-  plusProducts: { monthly: string; yearly: string };
+  /** Store countries where the phone may show a seat's price and a link to the read's page on the website, where seats are sold. Anywhere else it shows neither. */
+  seatLinkRegions: { ios: string[]; android: string[] };
+  /** Each store's product ids for the monthly and yearly Plus, as RevenueCat reports them, so they are not fixed in the app. */
+  plusProducts: Record<"ios" | "android", { monthly: string; yearly: string }>;
   notificationPrefs: ReadNotificationPrefs;
 }
 
