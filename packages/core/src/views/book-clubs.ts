@@ -1,5 +1,6 @@
 // Book clubs in their /api/v1 wire shape. Without a place in it a club shows its name, about, leader, member count and what it is
 // reading, and nothing else: no talk, polls or people. A link-only club is "not found" without its code.
+import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import { clubReads, clubsOf, isBookClub, listedClubs } from "../domain/book-clubs";
@@ -40,6 +41,10 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       memberCount,
       canJoin: r.maxMembers == null || memberCount < r.maxMembers,
       goalBooks: r.goalBooks,
+      adultsOnly: r.adultsOnly,
+      memberCan: r.memberCan
+        ? CLUB_MEMBER_CAN.filter((can) => r.memberCan?.includes(can))
+        : [...CLUB_MEMBER_CAN],
       reading: reads[i],
     };
   });
@@ -129,6 +134,9 @@ export async function bookClubPage(
     polls,
     meetings,
     leading: statuses && {
+      rules: club.rules,
+      welcome: club.welcome,
+      joinQuestions: club.joinQuestions ?? [],
       joinCode: club.joinCode,
       waiting: (statuses.get("requested") ?? 0) + (statuses.get("waitlisted") ?? 0),
       drafts: await readCards(db, reads.drafts),

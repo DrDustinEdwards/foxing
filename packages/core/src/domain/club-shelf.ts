@@ -23,7 +23,6 @@ import type { addWantedInput } from "../validators/reads";
 import { isPublicPref } from "../views/visibility";
 import { bookRefs } from "../views/wire";
 import { clubReads, requireBookClub } from "./book-clubs";
-import { requireLeader } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { finishedAtMs, usableBook } from "./reads";
@@ -92,13 +91,6 @@ export async function removeWanted(db: Db, actor: EventActor, clubId: string, bo
   if (!leads && row.addedBy !== actor.userId)
     throw domainErrors.forbidden("Only whoever added a book, or a leader, can take it off.");
   await db.delete(readingListBooks).where(eq(readingListBooks.id, row.id));
-}
-
-/** The club's leader sets how many books it means to finish this year; null takes the goal away. */
-export async function setGoal(db: Db, actor: EventActor, clubId: string, goalBooks: number | null) {
-  await requireBookClub(db, clubId);
-  await requireLeader(db, clubId, actor.userId);
-  return (await clubsRepo.updateClub(db, clubId, { goalBooks }))!;
 }
 
 async function record(db: Db, club: Row, finished: Row[], nowMs: number) {

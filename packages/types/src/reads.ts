@@ -351,6 +351,18 @@ export interface JoinReadInput {
   ownCopy?: boolean;
   /** Unticked unless the reader ticks it; refused without the 18 or older confirmation. */
   shareEmail?: boolean;
+  /** To the leader's joining questions, in their order. */
+  answers?: string[];
+  /** Ticked on the join page when the read or club has rules. */
+  agreeRules?: boolean;
+}
+
+/** GET /reads/:id/joining: what joining asks of a person, and, to a person with a seat, the leader's welcome. */
+export interface JoinAsks {
+  rules: string | null;
+  questions: string[];
+  /** Null to anyone without a seat. */
+  welcome: string | null;
 }
 
 /** A `pending_payment` seat goes on to POST /reads/:id/checkout. */

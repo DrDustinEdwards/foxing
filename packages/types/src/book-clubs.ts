@@ -12,6 +12,10 @@ export interface BookClubRef {
   name: string;
 }
 
+/** Start a discussion, start a poll, schedule a meeting. */
+export const CLUB_MEMBER_CAN = ["post", "poll", "schedule"] as const;
+export type ClubMemberCan = (typeof CLUB_MEMBER_CAN)[number];
+
 /** A club in a list. */
 export interface BookClubCard extends BookClubRef {
   about: string | null;
@@ -23,6 +27,10 @@ export interface BookClubCard extends BookClubRef {
   memberCount: number;
   canJoin: boolean;
   goalBooks: number | null;
+  /** For adults: joining asks for the 18 or older confirmation, and so does each of the club's reads. */
+  adultsOnly: boolean;
+  /** What every member may do; the rest is the leaders' alone. */
+  memberCan: ClubMemberCan[];
   /** What the club is reading now, newest first; empty between books. */
   reading: ReadCard[];
 }
@@ -58,6 +66,9 @@ export interface BookClubMemberPage {
   meetings: ReadMeeting[];
   /** Null to members who do not run the club. */
   leading: {
+    rules: string | null;
+    welcome: string | null;
+    joinQuestions: string[];
     joinCode: string | null;
     waiting: number;
     /** Reads the club's leaders have started and not yet published. */
@@ -127,12 +138,22 @@ export interface CreateBookClubInput {
   memberApproval?: boolean;
   /** Books the club means to finish this year. */
   goalBooks?: number;
+  adultsOnly?: boolean;
+  memberCan?: ClubMemberCan[];
+  /** Shown before joining, and agreed to by joining. */
+  rules?: string;
+  /** Shown once to a new member. */
+  welcome?: string;
+  /** Asked of a person who joins; the answers go to the leaders. Up to five. */
+  joinQuestions?: string[];
 }
 
 /** Null clears a field. */
 export type UpdateBookClubInput = Partial<
-  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks">
+  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks" | "rules" | "welcome">
 > & {
+  rules?: string | null;
+  welcome?: string | null;
   about?: string | null;
   coverUrl?: string | null;
   goalBooks?: number | null;

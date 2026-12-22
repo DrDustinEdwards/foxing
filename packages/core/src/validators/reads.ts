@@ -1,5 +1,6 @@
 // What the reads and seats routes accept (the shapes are in @foxing/types, src/reads.ts).
 import { z } from "zod";
+import { CLUB_MEMBER_CAN } from "@foxing/types";
 import { clubVisibility } from "../enums";
 import { webUrl } from "./web-url";
 
@@ -67,6 +68,9 @@ export const updateReadInput = z
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 export type UpdateReadInput = z.infer<typeof updateReadInput>;
 
+/** How many questions a leader may ask of a person who joins. */
+export const JOIN_QUESTION_LIMIT = 5;
+
 /** A book club's own fields; the rest of a read's are its reads'. */
 const clubFields = {
   name: readFields.title,
@@ -75,6 +79,11 @@ const clubFields = {
   visibility: readFields.visibility,
   memberApproval: readFields.memberApproval,
   goalBooks: z.number().int().min(1).max(366),
+  adultsOnly: readFields.adultsOnly,
+  memberCan: z.array(z.enum(CLUB_MEMBER_CAN)).max(CLUB_MEMBER_CAN.length),
+  rules: z.string().trim().min(1).max(5000),
+  welcome: z.string().trim().min(1).max(5000),
+  joinQuestions: z.array(z.string().trim().min(1).max(200)).max(JOIN_QUESTION_LIMIT),
 };
 export const addWantedInput = z.object({
   bookId: z.string().min(1),
@@ -87,6 +96,8 @@ export const updateBookClubInput = z
     about: clubFields.about.nullable(),
     coverUrl: clubFields.coverUrl.nullable(),
     goalBooks: clubFields.goalBooks.nullable(),
+    rules: clubFields.rules.nullable(),
+    welcome: clubFields.welcome.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
@@ -122,7 +133,14 @@ export const nextReadInput = z.object({
   bookId: z.string().min(1).optional(),
 });
 
-export const joinReadInput = z.object({ ownCopy: z.boolean(), shareEmail: z.boolean() }).partial();
+export const joinReadInput = z
+  .object({
+    ownCopy: z.boolean(),
+    shareEmail: z.boolean(),
+    answers: z.array(z.string().trim().max(1000)).max(JOIN_QUESTION_LIMIT),
+    agreeRules: z.boolean(),
+  })
+  .partial();
 export type JoinReadInput = z.infer<typeof joinReadInput>;
 
 export const setSeatRoleInput = z.object({ role: z.enum(["moderator", "member"]) });

@@ -15,6 +15,7 @@ import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
+import { useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
 import { Ratings } from "~/components/reads/ratings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
@@ -70,13 +71,16 @@ function Join({ page, code, adult }: JoinProps) {
   const byCode = useJoinByCode();
   const checkout = useSeatCheckout(read.id);
   const pending = join.pending || byCode.pending || checkout.pending;
+  const asks = useJoinAsksForm(read.id, code);
 
   async function pay() {
     const order = await checkout.run({ code });
     if (order) window.location.assign(order.url);
   }
   async function take() {
-    const joined = code ? await byCode.run({ code }) : await join.run({ readId: read.id });
+    const joined = code
+      ? await byCode.run({ code, ...asks.input })
+      : await join.run({ readId: read.id, ...asks.input });
     if (joined?.seat.status === "pending_payment") await pay();
   }
 
@@ -106,11 +110,12 @@ function Join({ page, code, adult }: JoinProps) {
     );
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
+      {unpaid ? null : asks.fields}
       <button
         type="button"
         className="cap-btn"
         data-variant="primary"
-        disabled={pending}
+        disabled={pending || (!unpaid && !asks.ready)}
         onClick={() => void (unpaid ? pay() : take())}
       >
         {unpaid
@@ -216,6 +221,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
 
   return (
     <>
+      <Welcome id={read.id} />
       <p className="cap-text" data-size="small" data-face="ui">
         {read.book ? (
           <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>

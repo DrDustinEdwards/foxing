@@ -25,8 +25,16 @@ export default function ClubNew() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { about, goalBooks, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    const made = await run({ ...fields, ...(about && { about }), ...(goalBooks && { goalBooks }) });
+    // Making a club leaves an empty box out; only a change clears one.
+    const fields = clubFieldsFrom(new FormData(e.currentTarget));
+    const made = await run(
+      Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)) as typeof fields & {
+        about?: string;
+        goalBooks?: number;
+        rules?: string;
+        welcome?: string;
+      },
+    );
     if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);
   }
 

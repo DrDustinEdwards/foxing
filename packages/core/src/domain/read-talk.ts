@@ -15,6 +15,7 @@ import { getProfileSummaries } from "../repositories/profiles";
 import { reactionSummary } from "../repositories/reactions";
 import { hasBlocked, notBlocked } from "../repositories/safety";
 import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
+import { isBookClub, memberMay } from "./book-clubs";
 import { domainErrors } from "./errors";
 import { assertOwnPhoto } from "./post-photos";
 import { readGate, type ReadGate } from "./read-gate";
@@ -307,6 +308,10 @@ export async function createThread(
   if (!gate.post) throw domainErrors.forbidden("You cannot write in this read.");
   if (input.type === "announcement" && !gate.leads)
     throw domainErrors.forbidden("Only the people leading a read can announce.");
+  // A club's leader may keep starting discussions to its leaders; anyone with a seat still answers in them.
+  const row = gate.leads ? null : await clubsRepo.getClubById(db, readId);
+  if (row && isBookClub(row) && !memberMay(row, "post"))
+    throw domainErrors.forbidden("Only this club's leaders start discussions.");
   assertAllowed(input.title, input.body);
   const thread = await clubsRepo.createThread(db, readId, actor.userId, {
     type: input.type,

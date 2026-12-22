@@ -205,6 +205,14 @@ const joined = async (c: Context<Env>, read: clubsRepo.Club, seat: clubsRepo.Clu
     201,
   );
 
+// What joining asks: the rules to agree to and the leader's questions; with a seat, the welcome.
+readRoutes.get("/reads/:id/joining", async (c) => {
+  const session = requireSession(c);
+  return c.json(
+    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, c.req.query("code")),
+  );
+});
+
 readRoutes.post("/reads/:id/join", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseOptionalJson(c, joinReadInput);

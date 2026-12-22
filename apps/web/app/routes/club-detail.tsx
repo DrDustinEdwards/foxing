@@ -1,4 +1,4 @@
-import { useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
+import { useConfirmAdult, useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
@@ -9,6 +9,7 @@ import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { PageShell } from "~/components/page-shell";
+import { useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
@@ -21,7 +22,7 @@ import type { Route } from "./+types/club-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   const url = new URL(request.url);
   // A link-only club opens to a person who is not in it only with its code.
   const code = url.searchParams.get("code") ?? undefined;
@@ -33,7 +34,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
     throw new Response("Not found", { status: 404 });
   }
-  return { page, code, viewerId: user.id };
+  return { page, code, viewerId: user.id, adult: !!profile.adultConfirmedAt };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -46,10 +47,21 @@ const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"],
   banned: "You cannot join this club.",
 };
 
-function PublicClub({ page, code }: { page: BookClubPublicPage; code?: string }) {
+function PublicClub({
+  page,
+  code,
+  adult,
+}: {
+  page: BookClubPublicPage;
+  code?: string;
+  adult: boolean;
+}) {
   const { club, seat } = page;
   const join = useJoinRead();
   const byCode = useJoinByCode();
+  const asks = useJoinAsksForm(club.id, code);
+  const [confirmed, setConfirmed] = useState(adult);
+  const confirmAdult = useConfirmAdult();
   const [now] = club.reading;
   const waiting = seat ? WAITING[seat.status] : undefined;
 
@@ -62,14 +74,32 @@ function PublicClub({ page, code }: { page: BookClubPublicPage; code?: string })
         <p className="cap-text" role="status">
           {waiting}
         </p>
+      ) : club.adultsOnly && !confirmed ? (
+        <div className="cap-stack" data-gap="3" data-align="start">
+          <p className="cap-text">This club is for adults.</p>
+          <button
+            type="button"
+            className="cap-btn"
+            disabled={confirmAdult.pending}
+            onClick={() => void confirmAdult.run().then((done) => done && setConfirmed(true))}
+          >
+            I am 18 or over
+          </button>
+          <FormError error={confirmAdult.error} />
+        </div>
       ) : club.canJoin || seat?.status === "invited" ? (
         <div className="cap-stack" data-gap="3" data-align="start">
+          {asks.fields}
           <button
             type="button"
             className="cap-btn"
             data-variant="primary"
-            disabled={join.pending || byCode.pending}
-            onClick={() => void (code ? byCode.run({ code }) : join.run({ readId: club.id }))}
+            disabled={join.pending || byCode.pending || !asks.ready}
+            onClick={() =>
+              void (code
+                ? byCode.run({ code, ...asks.input })
+                : join.run({ readId: club.id, ...asks.input }))
+            }
           >
             {seat?.status === "invited"
               ? "Accept the invitation"
@@ -101,6 +131,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
 
   return (
     <>
+      <Welcome id={club.id} />
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">
           <section className="cap-stack" data-gap="4">
@@ -190,7 +221,7 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "member" ? (
           <MemberClub page={page} viewerId={loaderData.viewerId} />
         ) : (
-          <PublicClub page={page} code={loaderData.code} />
+          <PublicClub page={page} code={loaderData.code} adult={loaderData.adult} />
         )}
       </Container>
     </PageShell>

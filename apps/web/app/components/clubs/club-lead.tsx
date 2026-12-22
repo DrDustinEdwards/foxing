@@ -70,13 +70,13 @@ function Details({ page }: { page: LedClub }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
-    const { about, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    if (await update.run({ clubId: club.id, ...fields, about: about || null })) setSaved(true);
+    if (await update.run({ clubId: club.id, ...clubFieldsFrom(new FormData(e.currentTarget)) }))
+      setSaved(true);
   }
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
-      <ClubFields club={club} />
+      <ClubFields club={club} leading={page.leading} />
       <SubmitRow
         disabled={update.pending}
         pending={update.pending}

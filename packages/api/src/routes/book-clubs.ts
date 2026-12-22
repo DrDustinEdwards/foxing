@@ -43,13 +43,15 @@ bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
 bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createBookClubInput);
-  const club = await bookClubsDomain.createBookClub(c.get("db"), actor, input);
-  return c.json({ club: await views.bookClubCard(c.get("db"), club) }, 201);
+  const db = c.get("db");
+  const club = await bookClubsDomain.createBookClub(db, actor, input);
+  return c.json({ club: await views.bookClubCard(db, club) }, 201);
 });
 
 bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { name, goalBooks, ...rest } = await parseJson(c, updateBookClubInput);
+  const { name, goalBooks, memberCan, rules, welcome, joinQuestions, adultsOnly, ...rest } =
+    await parseJson(c, updateBookClubInput);
   const db = c.get("db");
   const id = c.req.param("id");
   await bookClubsDomain.requireBookClub(db, id);
@@ -57,7 +59,14 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
   const patch = { ...rest, ...(name !== undefined && { title: name }) };
   if (Object.keys(patch).length > 0)
     await readsDomain.updateRead(db, actor, id, patch, readBilling(c));
-  if (goalBooks !== undefined) await clubShelf.setGoal(db, actor, id, goalBooks);
+  await bookClubsDomain.updateOwn(db, actor, id, {
+    adultsOnly,
+    goalBooks,
+    memberCan,
+    rules,
+    welcome,
+    joinQuestions,
+  });
   const club = await bookClubsDomain.requireBookClub(db, id);
   return c.json({ club: await views.bookClubCard(db, club) });
 });

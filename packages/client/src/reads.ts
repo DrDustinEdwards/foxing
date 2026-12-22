@@ -171,6 +171,17 @@ export function useJoinRead() {
   });
 }
 
+/** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
+export function useJoinAsks(idOrSlug: string, code?: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "joining", idOrSlug, code ?? ""],
+    queryFn: () =>
+      api.get<W.JoinAsks>(`/reads/${enc(idOrSlug)}/joining${code ? `?code=${enc(code)}` : ""}`),
+    retry: false,
+  });
+}
+
 /** The read a join code opens, read before joining. `club` and `memberCount` are the club screens' and go with them. */
 export function useInvitePreview(code: string) {
   const api = useApi();

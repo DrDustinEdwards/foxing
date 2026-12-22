@@ -1,0 +1,91 @@
+// What a read or a club asks of a person before they join: its rules, agreed to with a tick, and an answer to each of the leader's
+// questions. And what it says to them once they are in: the leader's welcome, shown until they close it.
+import { useJoinAsks } from "@foxing/client";
+import type { JoinReadInput } from "@foxing/types";
+import { useHydrated } from "capsomer/react/hooks";
+import { useState } from "react";
+
+/**
+ * The asks as form fields, and what was entered. `ready` is false until every question has an answer and the rules are agreed to,
+ * and while the asks are still loading: the join button waits on it.
+ */
+export function useJoinAsksForm(idOrSlug: string, code?: string) {
+  const asks = useJoinAsks(idOrSlug, code).data;
+  const [agree, setAgree] = useState(false);
+  const [answers, setAnswers] = useState<string[]>([]);
+  const questions = asks?.questions ?? [];
+  const ready =
+    !!asks && (!asks.rules || agree) && questions.every((_, i) => (answers[i] ?? "").trim());
+  const input: JoinReadInput = {
+    ...(questions.length > 0 && { answers: questions.map((_, i) => answers[i] ?? "") }),
+    ...(asks?.rules && { agreeRules: agree }),
+  };
+  const fields =
+    asks && (asks.rules || questions.length > 0) ? (
+      <div className="cap-stack" data-gap="4">
+        {asks.rules ? (
+          <div className="cap-stack" data-gap="3">
+            <h3 className="group-label">Rules</h3>
+            <p className="fx-club-detail-text">{asks.rules}</p>
+            <label className="cap-cluster" data-gap="3">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              <span className="cap-text" data-size="small" data-face="ui">
+                I agree to these rules
+              </span>
+            </label>
+          </div>
+        ) : null}
+        {questions.map((question, i) => (
+          <label key={question} className="cap-stack" data-gap="2">
+            <span className="group-label">{question}</span>
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={answers[i] ?? ""}
+              onChange={(e) =>
+                setAnswers((old) =>
+                  questions.map((_, j) => (j === i ? e.target.value : (old[j] ?? ""))),
+                )
+              }
+              className="cap-input py-2 fx-club-new-input"
+            />
+          </label>
+        ))}
+        {questions.length > 0 ? (
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            Only the leaders see your answers.
+          </p>
+        ) : null}
+      </div>
+    ) : null;
+  return { fields, input, ready };
+}
+
+const seenKey = (id: string) => `foxing:welcome:${id}`;
+
+/** The leader's welcome, at the top of the page for a new member until they close it. Kept closed on this device. */
+export function Welcome({ id }: { id: string }) {
+  const welcome = useJoinAsks(id).data?.welcome;
+  const hydrated = useHydrated();
+  const [closed, setClosed] = useState(false);
+  if (!welcome || !hydrated || closed || localStorage.getItem(seenKey(id))) return null;
+  return (
+    <aside className="cap-card cap-stack" data-gap="3" aria-label="Welcome">
+      <h2 className="cap-title" data-size="4">
+        Welcome
+      </h2>
+      <p className="fx-club-detail-text">{welcome}</p>
+      <button
+        type="button"
+        className="cap-btn"
+        data-size="sm"
+        onClick={() => {
+          localStorage.setItem(seenKey(id), "1");
+          setClosed(true);
+        }}
+      >
+        Got it
+      </button>
+    </aside>
+  );
+}

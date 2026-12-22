@@ -2,13 +2,20 @@
 // reads is a read whose `club_id` points at it, and the club's members get a seat there. The club's own seats, talk and polls are a
 // read's (seats.ts, read-talk.ts) on the club's row; this file holds only what joins a club to its reads.
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { CLUB_MEMBER_CAN } from "@foxing/types";
+import type * as W from "@foxing/types";
 import type { z } from "zod";
 import { chunked, rowsPerInsert, type Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
+import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { books, clubMembers, clubs } from "../schema";
-import type { createBookClubInput, startClubReadInput } from "../validators/reads";
+import type {
+  createBookClubInput,
+  startClubReadInput,
+  updateBookClubInput,
+} from "../validators/reads";
 import { READ_CHAPTER_LIMIT } from "../validators/reads";
 import { ensureChapters } from "./chapters";
 import { requireLeader, requireModerator, type SeatBilling } from "./club-guards";
@@ -23,6 +30,47 @@ type Row = clubsRepo.Club;
 export const isBookClub = (row: Pick<Row, "publishedAt" | "currentBookId" | "clubId">) =>
   !!row.publishedAt && !row.currentBookId && !row.clubId;
 
+type Own = Pick<
+  z.infer<typeof updateBookClubInput>,
+  "goalBooks" | "memberCan" | "rules" | "welcome" | "joinQuestions" | "adultsOnly"
+>;
+/** The columns only a club has. A read's own fields go through `updateRead`. */
+function ownColumns(input: Own): Partial<typeof clubs.$inferInsert> {
+  const set = {
+    adultsOnly: input.adultsOnly,
+    goalBooks: input.goalBooks,
+    memberCan: input.memberCan,
+    rules: input.rules,
+    welcome: input.welcome,
+    joinQuestions: input.joinQuestions,
+  };
+  return Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined));
+}
+
+/** The words pass the filter, and the mark for adults is set only by a leader who has said they are 18 or over. */
+async function assertOwn(db: Db, userId: string, input: Own) {
+  assertAllowed(input.rules, input.welcome, ...(input.joinQuestions ?? []));
+  if (input.adultsOnly && !(await getProfileById(db, userId))?.adultConfirmedAt)
+    throw domainErrors.adultRequired();
+}
+
+/** The club's leader changes what is the club's alone: its goal, its rules, welcome and joining questions, and what members may do. */
+export async function updateOwn(db: Db, actor: EventActor, clubId: string, input: Own) {
+  await requireBookClub(db, clubId);
+  const set = ownColumns(input);
+  if (Object.keys(set).length === 0) return;
+  await requireLeader(db, clubId, actor.userId);
+  await assertOwn(db, actor.userId, input);
+  await clubsRepo.updateClub(db, clubId, set);
+}
+
+/** Whether every member of this club may do it, or only its leaders. A club that has not chosen lets its members do all three. */
+export const memberMay = (row: Pick<Row, "memberCan">, what: W.ClubMemberCan) =>
+  (row.memberCan ?? CLUB_MEMBER_CAN).includes(what);
+/** The row is a book club whose members may do it. */
+export const clubLets = (row: Row, what: W.ClubMemberCan) =>
+  isBookClub(row) && memberMay(row, what);
+
 export async function requireBookClub(db: Db, clubId: string): Promise<Row> {
   const club = await clubsRepo.getClubById(db, clubId);
   if (!club || !isBookClub(club)) throw domainErrors.notFound("Book club not found.");
@@ -35,6 +83,7 @@ export async function createBookClub(
   input: z.infer<typeof createBookClubInput>,
 ): Promise<Row> {
   assertAllowed(input.name, input.about);
+  await assertOwn(db, actor.userId, input);
   const club = await clubsRepo.createClub(db, actor.userId, {
     name: input.name,
     description: input.about,
@@ -43,9 +92,7 @@ export async function createBookClub(
     memberApproval: input.memberApproval,
     publishedAt: new Date(),
   });
-  return input.goalBooks
-    ? (await clubsRepo.updateClub(db, club.id, { goalBooks: input.goalBooks }))!
-    : club;
+  return (await clubsRepo.updateClub(db, club.id, ownColumns(input))) ?? club;
 }
 
 /** The club's reads, newest first: what it is reading, what it read before, and what its leaders have not published yet. */
@@ -120,7 +167,12 @@ export async function startClubRead(
     selfPaced: input.selfPaced ?? true,
     visibility: club.visibility as "public" | "private",
   });
-  let read = (await clubsRepo.updateClub(db, made.id, { clubId })) ?? made;
+  // A club for adults reads as one: each of its reads carries the mark.
+  let read =
+    (await clubsRepo.updateClub(db, made.id, {
+      clubId,
+      ...(club.adultsOnly && { adultsOnly: true }),
+    })) ?? made;
   await seatMembers(db, read, await clubsRepo.listActiveMemberIds(db, clubId, actor.userId), now);
   if (!read.selfPaced) return read;
   const chapters = (await ensureChapters(db, opts.bucket, book))
