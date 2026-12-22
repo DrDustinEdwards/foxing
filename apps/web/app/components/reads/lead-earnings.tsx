@@ -13,10 +13,16 @@ import { FormError, ShowMore } from "../ui";
 type Sale = ReadEarnings["orders"][number];
 const nameOf = (o: Sale) => o.buyer?.displayName ?? o.buyer?.username ?? "A reader";
 /** What was bought, where it is not a seat. */
-const bought = (o: Sale) =>
+const bought = (o: Sale, writer?: boolean) =>
   o.price.kind === "share"
     ? "Shared cost · "
-    : { seat: "", plus: "", gift: "Gift · ", ticket: "Ticket · ", give: "Donation · " }[o.kind];
+    : {
+        seat: "",
+        plus: "",
+        gift: "Gift · ",
+        ticket: "Ticket · ",
+        give: writer ? "Support · " : "Donation · ",
+      }[o.kind];
 /** What a refund ends, besides returning the money. */
 const ends = (o: Sale) =>
   o.kind === "ticket"
@@ -29,7 +35,16 @@ const ends = (o: Sale) =>
           ? `Their newest payment is returned and the ${o.price.kind} payment stops.`
           : "Their seat ends.";
 
-export function LeadEarnings({ readId, helper }: { readId: string; helper?: boolean }) {
+/** `helper` sees the sums and gives nothing back. `writer` is a writer's own page, which has members where a read has seats. */
+export function LeadEarnings({
+  readId,
+  helper,
+  writer,
+}: {
+  readId: string;
+  helper?: boolean;
+  writer?: boolean;
+}) {
   const list = useReadEarnings(readId);
   const refund = useRefundOrder();
   const refunding = useConfirmAction<Sale>();
@@ -61,7 +76,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <dl className="cap-stack" data-gap="2">
         <div className="cap-spread" data-gap="4">
-          <dt className="cap-text">Seats paid for</dt>
+          <dt className="cap-text">{writer ? "Paying members" : "Seats paid for"}</dt>
           <dd className="cap-text">{total.paidSeats}</dd>
         </div>
         {sum("Readers paid", total.grossCents, false)}
@@ -96,7 +111,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{nameOf(o)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {bought(o)}
+                  {bought(o, writer)}
                   {money(o.price.cents * o.seatCount, o.price.currency)}
                   {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {ORDER_WORDS[o.status]}
                   {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}

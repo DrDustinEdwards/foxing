@@ -198,7 +198,12 @@ export default function WritePage({ loaderData }: Route.ComponentProps) {
         <Settings page={page} />
         {page ? (
           <>
-            <LeadEarnings readId={page.id} />
+            <section className="cap-stack" data-gap="4">
+              <h2 className="cap-title" data-size="4">
+                Earnings
+              </h2>
+              <LeadEarnings readId={page.id} writer />
+            </section>
             <Emails readId={page.id} />
             <Recommendations recommends={recommends} />
           </>
