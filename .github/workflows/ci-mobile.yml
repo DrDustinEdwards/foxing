@@ -40,6 +40,8 @@ jobs:
       # The root type-check (CLAUDE.md) covers apps/mobile first; ci-cf.yml's type-check steps cover the rest.
       - name: Type check
         run: npm exec -w mobile -- tsc --noEmit
+      - name: Test
+        run: npm test -w mobile
 
   # Type checks pass on an app whose native build is broken (2026-12-22: two stale version pins had
   # stopped every Android build). This compiles the real Android app, one architecture, unsigned.

@@ -32,6 +32,7 @@ export interface ExtractedChapters {
 }
 
 const BODY_WORDS = 50;
+const READS_AT_ONCE = 6;
 
 // Titles that are never a body chapter, as normalizeText writes them.
 const MATTER = new Set(
@@ -243,7 +244,7 @@ function toChapters(book: Book, entries: ContentsEntry[]): ExtractedChapter[] {
   }));
 }
 
-/** Works out a book's chapters. `read` is asked for one file at a time. Throws when the book has no readable package file. */
+/** Works out a book's chapters. `read` is asked for a few files at a time. Throws when the book has no readable package file. */
 export async function extractChapters(read: ReadBookFile): Promise<ExtractedChapters> {
   const { spine, navHref, ncxHref } = await readPackage(read);
   const contents = [
@@ -253,11 +254,17 @@ export async function extractChapters(read: ReadBookFile): Promise<ExtractedChap
   const wanted = new Set(contents.flatMap((c) => c.entries.flatMap((e) => e.fragment ?? [])));
 
   const book: Book = { spine, files: [], wordsBefore: [0] };
-  for (const { href, linear } of spine) {
-    const source = await read(href);
-    const measured = source === null ? null : measure(source, wanted);
-    book.files.push(measured);
-    book.wordsBefore.push((book.wordsBefore.at(-1) ?? 0) + (linear ? (measured?.words ?? 0) : 0));
+  // Six files at a time: a Worker keeps six connections open, and a long book is several hundred files.
+  for (let i = 0; i < spine.length; i += READS_AT_ONCE) {
+    const group = spine.slice(i, i + READS_AT_ONCE);
+    const sources = await Promise.all(group.map((s) => read(s.href)));
+    for (const [j, source] of sources.entries()) {
+      const measured = source === null ? null : measure(source, wanted);
+      book.files.push(measured);
+      book.wordsBefore.push(
+        (book.wordsBefore.at(-1) ?? 0) + (group[j].linear ? (measured?.words ?? 0) : 0),
+      );
+    }
   }
   const readingOrder = spine.filter((s) => s.linear).map((s) => s.href);
   const lengths = spine.flatMap((s, i) => (s.linear ? [book.files[i]?.length ?? 0] : []));
