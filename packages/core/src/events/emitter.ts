@@ -1,11 +1,17 @@
 // emit(db, event, actor, payload) writes activity_events and/or notifications in one D1 batch. Events are emitted ONLY on core
 // write paths, never by clients, so web and mobile feeds stay in parity.
 import type { BatchItem } from "drizzle-orm/batch";
+import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
 import { activityEvents, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
 
-export type EventActor = { userId: string; timezone?: string | null };
+/** `screen` is the request's model caller for the screen on shared writing (domain/screen.ts); without one the word filter alone decides. */
+export type EventActor = {
+  userId: string;
+  timezone?: string | null;
+  screen?: StructuredCaller | null;
+};
 
 type ActivityWrite = {
   type: ActivityType;

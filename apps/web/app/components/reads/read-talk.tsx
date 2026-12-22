@@ -16,7 +16,7 @@ import { Poll } from "capsomer/react/poll";
 import pollCss from "capsomer/poll.css?url";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
-import { FormError } from "~/components/ui";
+import { FormError, Waiting } from "~/components/ui";
 import { pollChart } from "~/lib/reading-charts";
 
 export function ThreadsSection({
@@ -133,6 +133,7 @@ export function ThreadsSection({
                   <p className="cap-text" data-tone="ink" data-face="ui">
                     {t.title}
                   </p>
+                  <Waiting held={t.held} />
                 </div>
               </Link>
             </li>

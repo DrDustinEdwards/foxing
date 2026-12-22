@@ -4,7 +4,7 @@ import { useDeleteAnnotation, useLikeAnnotation, usePinNote, useSaveNote } from 
 import type { ReadNote } from "@foxing/types";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
-import { FormError } from "~/components/ui";
+import { FormError, Waiting } from "~/components/ui";
 import { personName } from "@foxing/client/read-words";
 
 export type NotePlace = {
@@ -51,6 +51,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
     <li className="cap-card cap-stack" data-gap="3" data-reply={note.parentId ? "" : undefined}>
       {note.quote ? <blockquote className="fx-chapter-quote">{note.quote}</blockquote> : null}
       {note.body ? <p className="fx-club-thread-text">{note.body}</p> : null}
+      <Waiting held={note.held} />
       <p className="fx-club-thread-caps">
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}

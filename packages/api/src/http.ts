@@ -12,7 +12,14 @@ export function requireSession(c: Context<Env>): SessionUser {
 
 export function actorOf(c: Context<Env>) {
   const session = requireSession(c);
-  return { session, actor: { userId: session.id, timezone: c.get("profile")?.timezone } };
+  return {
+    session,
+    actor: {
+      userId: session.id,
+      timezone: c.get("profile")?.timezone,
+      screen: c.get("structuredCompanion"),
+    },
+  };
 }
 
 /** The ceiling for an /api/v1 JSON body: far past a journal post or a 20,000-character review. */

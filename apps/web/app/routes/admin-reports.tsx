@@ -69,17 +69,17 @@ function ReportRow({
   return (
     <AdminRow
       title={`${reason}: ${report.reported ? `@${report.reported}` : "deleted reader"}`}
-      meta={`${TARGETS[report.targetType] ?? report.targetType} · reported by @${report.reporter ?? "unknown"} · ${formatDate(report.createdAt, { style: "medium", time: true })}`}
+      meta={`${TARGETS[report.targetType] ?? report.targetType} · ${report.held ? "held by Foxing's check, nobody has seen it" : `reported by @${report.reporter ?? "unknown"}`} · ${formatDate(report.createdAt, { style: "medium", time: true })}`}
       actions={
         <>
           {report.reportedUserId ? (
             <ButtonLink to={`/admin/users/${report.reportedUserId}`}>View reader</ButtonLink>
           ) : null}
           <AdminButton pending={pending} onClick={() => close("dismissed")}>
-            Dismiss
+            {report.held ? "Let it through" : "Dismiss"}
           </AdminButton>
           <AdminButton variant="primary" pending={pending} onClick={() => close("actioned")}>
-            Mark handled
+            {report.held ? "Take it down" : "Mark handled"}
           </AdminButton>
         </>
       }

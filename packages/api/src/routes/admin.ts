@@ -341,10 +341,10 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
 });
 
 adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
-  requireAdmin(c);
+  const admin = requireAdmin(c);
   const id = c.req.param("id");
   const { status } = await parseJson(c, z.object({ status: z.enum(["actioned", "dismissed"]) }));
-  found(await safetyRepo.closeReport(c.get("db"), id, status));
+  found(await safetyRepo.closeReport(c.get("db"), id, status, admin.id));
   await audit(c, `report.${status}`, { id });
   return c.json({ ok: true });
 });

@@ -5,15 +5,18 @@ import type * as W from "@foxing/types";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { inList, type Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
+import type { StructuredCaller } from "../companion/client";
 import type { Annotation } from "../repositories/annotations";
 import { getProfileSummaries, type Profile } from "../repositories/profiles";
 import { likeSummary } from "../repositories/reactions";
+import { forgetHeld } from "../repositories/safety";
 import { annotations, bookChapters } from "../schema";
 import type { SaveNoteInput, UpdateNoteInput } from "../validators/notes";
 import { bookKind } from "./chapters";
 import { domainErrors } from "./errors";
 import { bookAccess, readGate } from "./read-gate";
 import { chapterAtLocator } from "./reader-chapters";
+import { queueHeld, screen } from "./screen";
 import { normalizeText } from "./text";
 import { assertAllowed, isAllowed } from "./word-filter";
 
@@ -51,7 +54,13 @@ export async function toReadNotes(
     db
       .select({ parentId: annotations.parentId, n: sql<number>`count(*)` })
       .from(annotations)
-      .where(and(inList(annotations.parentId, ids), isNull(annotations.removedAt)))
+      .where(
+        and(
+          inList(annotations.parentId, ids),
+          isNull(annotations.removedAt),
+          isNull(annotations.heldAt),
+        ),
+      )
       .groupBy(annotations.parentId),
   ]);
   const replyCount = new Map(replies.map((r) => [r.parentId, r.n]));
@@ -75,6 +84,7 @@ export async function toReadNotes(
     replyCount: replyCount.get(r.id) ?? 0,
     createdAt: r.createdAt.getTime(),
     updatedAt: r.updatedAt.getTime(),
+    ...(r.heldAt ? { held: true } : {}),
   }));
 }
 
@@ -154,7 +164,7 @@ export async function saveNote(
   db: Db,
   profile: Profile,
   input: SaveNoteInput,
-  opts: { queued?: boolean; bucket?: R2Bucket; now?: Date } = {},
+  opts: { queued?: boolean; bucket?: R2Bucket; now?: Date; screen?: StructuredCaller | null } = {},
 ): Promise<W.SaveNoteResult & { shared: { readId: string; chapterId: string } | null }> {
   const userId = profile.id;
   const done = async (row: Annotation, keptPrivate: KeptPrivate) => ({
@@ -214,6 +224,8 @@ export async function saveNote(
       throw domainErrors.forbidden("Finish the chapter to join its talk.");
   }
 
+  // The quoted passage is the book's; the screen reads what the reader wrote.
+  const hold = audience.visibility === "private" ? null : await screen(opts.screen, input.body);
   const quote = input.quote ?? input.locator?.text?.highlight ?? null;
   const now = opts.now ?? new Date();
   await db
@@ -234,6 +246,7 @@ export async function saveNote(
       visibility: audience.visibility,
       containsSpoilers: input.containsSpoilers ?? false,
       parentId: parent?.id ?? null,
+      heldAt: hold?.at ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -243,6 +256,12 @@ export async function saveNote(
     .from(annotations)
     .where(and(eq(annotations.id, input.id), eq(annotations.userId, userId)));
   if (!row) throw domainErrors.conflict("That id is already in use.");
+  await queueHeld(db, userId, row.heldAt ? hold : null, {
+    type: "annotation",
+    id: row.id,
+    readId: row.clubId,
+    text: row.body ?? "",
+  });
   return done(row, known ? keptPrivate : "unknown_visibility");
 }
 
@@ -252,7 +271,7 @@ export async function updateNote(
   userId: string,
   id: string,
   input: UpdateNoteInput,
-  opts: { queued?: boolean; now?: Date } = {},
+  opts: { queued?: boolean; now?: Date; screen?: StructuredCaller | null } = {},
 ): Promise<(W.SaveNoteResult & { shared: { readId: string; chapterId: string } | null }) | null> {
   const [before] = await db
     .select()
@@ -276,10 +295,20 @@ export async function updateNote(
         { visibility, readId: input.readId ?? before.clubId },
         opts.queued ?? false,
       );
+  // The screen reads a note on its way out of private and when a shared note's words change. One it already holds stays held.
+  const shared = audience.visibility !== "private";
+  const hold =
+    shared &&
+    !same &&
+    !before.heldAt &&
+    (input.body !== undefined || visibilityOf(before) === "private")
+      ? await screen(opts.screen, body)
+      : null;
   const [row] = await db
     .update(annotations)
     .set({
       body,
+      heldAt: shared ? (hold?.at ?? before.heldAt) : null,
       ...(input.color === undefined ? {} : { color: input.color }),
       ...(input.containsSpoilers === undefined ? {} : { containsSpoilers: input.containsSpoilers }),
       visibility: audience.visibility,
@@ -290,6 +319,12 @@ export async function updateNote(
     })
     .where(eq(annotations.id, id))
     .returning();
+  await queueHeld(db, userId, hold, {
+    type: "annotation",
+    id,
+    readId: row.clubId,
+    text: body ?? "",
+  });
   return {
     note: (await toReadNotes(db, userId, [row]))[0],
     keptPrivate,
@@ -318,7 +353,12 @@ export async function removeNote(
   const [own] = await db
     .delete(annotations)
     .where(and(eq(annotations.id, id), eq(annotations.userId, userId)))
-    .returning({ readId: annotations.clubId, chapterId: annotations.chapterId });
+    .returning({
+      readId: annotations.clubId,
+      chapterId: annotations.chapterId,
+      heldAt: annotations.heldAt,
+    });
+  if (own) await forgetHeld(db, "annotation", { id, heldAt: own.heldAt });
   if (own)
     return own.readId && own.chapterId ? { readId: own.readId, chapterId: own.chapterId } : null;
   const found = await sharedNote(db, userId, id);

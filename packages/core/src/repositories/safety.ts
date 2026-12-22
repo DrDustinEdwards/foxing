@@ -41,6 +41,15 @@ export function notBlocked(db: Db, viewerId: string | null, author: SQLiteColumn
   );
 }
 
+/** A WHERE condition that drops what the screen holds for a person to look at, except from its own writer. */
+export function notHeld(
+  heldAt: SQLiteColumn,
+  author: SQLiteColumn,
+  viewerId: string | null,
+): SQL | undefined {
+  return viewerId ? or(isNull(heldAt), eq(author, viewerId)) : isNull(heldAt);
+}
+
 export async function hasBlocked(
   db: Db,
   blockerId: string | null,
@@ -112,7 +121,7 @@ const TARGETS = {
     table: clubPosts,
     id: clubPosts.id,
     author: clubPosts.authorId,
-    shared: eq(clubPosts.isRemoved, false),
+    shared: and(eq(clubPosts.isRemoved, false), isNull(clubPosts.heldAt)),
     read: sql<string | null>`(SELECT club_id FROM club_threads WHERE id = ${clubPosts.threadId})`,
     text: clubPosts.content,
   },
@@ -120,7 +129,7 @@ const TARGETS = {
     table: clubThreads,
     id: clubThreads.id,
     author: clubThreads.authorId,
-    shared: eq(clubThreads.isRemoved, false),
+    shared: and(eq(clubThreads.isRemoved, false), isNull(clubThreads.heldAt)),
     read: clubThreads.clubId,
     text: clubThreads.title,
   },
@@ -128,7 +137,11 @@ const TARGETS = {
     table: annotations,
     id: annotations.id,
     author: annotations.userId,
-    shared: and(ne(annotations.visibility, "private"), isNull(annotations.removedAt)),
+    shared: and(
+      ne(annotations.visibility, "private"),
+      isNull(annotations.removedAt),
+      isNull(annotations.heldAt),
+    ),
     read: annotations.clubId,
     text: sql<string | null>`coalesce(${annotations.body}, ${annotations.selectedText})`,
   },
@@ -143,7 +156,11 @@ const TARGETS = {
     table: diaryEntries,
     id: diaryEntries.id,
     author: diaryEntries.userId,
-    shared: and(ne(diaryEntries.visibility, "private"), isNotNull(diaryEntries.review)),
+    shared: and(
+      ne(diaryEntries.visibility, "private"),
+      isNotNull(diaryEntries.review),
+      isNull(diaryEntries.heldAt),
+    ),
     read: nothing,
     text: diaryEntries.review,
   },
@@ -166,6 +183,63 @@ const TARGETS = {
     text: sql<string>`${clubs.name} || coalesce(char(10) || ${clubs.description}, '')`,
   },
 };
+
+const HELD_BACK = "Held before anyone saw it, and not let through.";
+
+/** The screen's own report names the writer as its reporter (domain/screen.ts). */
+const heldByScreen = sql<number>`${reports.reporterId} = ${reports.reportedUserId}`;
+
+const HELD = {
+  club_post: [clubPosts, clubPosts.id],
+  club_thread: [clubThreads, clubThreads.id],
+  annotation: [annotations, annotations.id],
+  book_review: [diaryEntries, diaryEntries.id],
+} as const;
+
+export type Screened = keyof typeof HELD;
+
+/** A held piece its writer deleted, or a leader took down, leaves nothing for a person to look at. */
+export async function forgetHeld(
+  db: Db,
+  type: Screened,
+  piece: { id: string; heldAt: Date | null },
+) {
+  if (piece.heldAt) await closeReportsOn(db, { targetType: type, targetId: piece.id }, "dismissed");
+}
+
+/** Lets a held piece through to everyone who could have seen it. Nothing happens for a kind the screen does not hold. */
+export async function release(db: Db, target: { targetType: string; targetId: string }) {
+  if (!(target.targetType in HELD)) return;
+  const [table, id] = HELD[target.targetType as Screened];
+  await db.update(table).set({ heldAt: null }).where(eq(id, target.targetId));
+}
+
+/** A person answers a held piece with no: it comes down for good. A held review goes back to its writer's private diary. */
+export async function takeDownHeld(
+  db: Db,
+  target: { targetType: string; targetId: string },
+  by: string,
+) {
+  const gone = { removedBy: by, removedAt: new Date(), removedReason: HELD_BACK };
+  const id = target.targetId;
+  if (target.targetType === "club_post")
+    await db
+      .update(clubPosts)
+      .set({ isRemoved: true, ...gone })
+      .where(eq(clubPosts.id, id));
+  else if (target.targetType === "club_thread")
+    await db
+      .update(clubThreads)
+      .set({ isRemoved: true, ...gone })
+      .where(eq(clubThreads.id, id));
+  else if (target.targetType === "annotation")
+    await db.update(annotations).set(gone).where(eq(annotations.id, id));
+  else if (target.targetType === "book_review")
+    await db
+      .update(diaryEntries)
+      .set({ visibility: "private", heldAt: null })
+      .where(eq(diaryEntries.id, id));
+}
 
 /** A reportable thing: who wrote it, the read it was written in and what it says. Null when it does not exist or is private. */
 export async function reported(db: Db, type: Exclude<ReportTarget, "ai_answer">, id: string) {
@@ -210,6 +284,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       note: reports.note,
       createdAt: reports.createdAt,
       reporter: reporter.username,
+      held: heldByScreen,
       reportedUserId: reports.reportedUserId,
       reported: reported.username,
       content: sql<
@@ -255,6 +330,7 @@ export async function listReadReports(db: Db, readId: string, after?: { at: numb
       reportedText: reports.reportedText,
       reportedUserId: reports.reportedUserId,
       createdAt: reports.createdAt,
+      held: heldByScreen,
     })
     .from(reports)
     .where(
@@ -301,16 +377,29 @@ export async function closeReportsOn(
     );
 }
 
-/** False when no open report has that id. */
+/**
+ * The admin answers a report. False when no open report has that id. Answering the screen's own report decides the held piece as
+ * well: dismissed lets it through, actioned takes it down, and either answers every report of it.
+ */
 export async function closeReport(
   db: Db,
   id: string,
   status: "actioned" | "dismissed",
+  by: string,
 ): Promise<boolean> {
-  const rows = await db
+  const [row] = await db
     .update(reports)
     .set({ status, handledAt: new Date() })
     .where(and(eq(reports.id, id), eq(reports.status, "open")))
-    .returning({ id: reports.id });
-  return rows.length > 0;
+    .returning({
+      targetType: reports.targetType,
+      targetId: reports.targetId,
+      held: heldByScreen,
+    });
+  if (row?.held) {
+    if (status === "dismissed") await release(db, row);
+    else await takeDownHeld(db, row, by);
+    await closeReportsOn(db, row, status);
+  }
+  return !!row;
 }

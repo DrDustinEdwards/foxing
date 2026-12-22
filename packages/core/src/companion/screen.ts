@@ -1,6 +1,7 @@
 // The screen: the cheapest model reads a piece of shared writing after the word filter has passed it. It answers one thing, clear or
 // hold. A held piece waits for a person in the reports queue and its writer still sees it; the model removes nothing and bans nobody.
-// When the call fails, or no caller is set, the answer is clear: the word filter alone has decided. The cost is Foxing's.
+// When the call fails, or no caller is set, the answer is clear: the word filter alone has decided. A piece the model will not
+// read at all is held. The cost is Foxing's.
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { ReportReason } from "@foxing/types";
@@ -11,6 +12,8 @@ import { resolveModel } from "./models";
 /** Posts are capped at 20,000 characters where they are written; the screen reads all of one. */
 const SCREEN_TEXT_CAP = 20_000;
 const SCREEN_MAX_TOKENS = 200;
+/** The writer is waiting on this call; past it the word filter alone decides. */
+const SCREEN_TIMEOUT_MS = 4000;
 
 const SCREEN_SCHEMA = {
   type: "object",
@@ -54,6 +57,8 @@ export async function screenWriting(
         messages: [{ role: "user", content: untrusted("writing", text) }],
         maxTokens: SCREEN_MAX_TOKENS,
         feature: "screen",
+        thinking: false,
+        timeoutMs: SCREEN_TIMEOUT_MS,
       },
       SCREEN_SCHEMA,
     );
@@ -62,6 +67,8 @@ export async function screenWriting(
     const reason = reportReasonValues.find((r) => r === answer.reason) ?? "other";
     return { hold: true, reason };
   } catch (err) {
+    if (err instanceof Error && err.message.includes("(refusal)"))
+      return { hold: true, reason: "other" };
     logEvent("screen_failed", { error: err }, { level: "error" });
     return CLEAR;
   }

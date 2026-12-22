@@ -1,0 +1,214 @@
+import { env } from "cloudflare:test";
+import { companion, createDb, schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
+
+// The model stands in as: hold whatever says SELL, fail on BREAK, clear the rest.
+let asked = 0;
+const screening: companion.StructuredCaller = async (args) => {
+  asked += 1;
+  const text = String(args.messages[0]?.content);
+  if (text.includes("BREAK")) throw new Error("The model call did not finish (unavailable).");
+  return {
+    value: text.includes("SELL")
+      ? { verdict: "hold", reason: "spam" }
+      : { verdict: "clear", reason: "other" },
+    usage: companion.emptyUsage(),
+  };
+};
+const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
+  callApi(
+    testApi({ checkAdminAccess: async () => true, resolveStructuredCaller: () => screening }),
+    path,
+    req,
+  );
+const db = () => createDb(env.DB);
+const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
+const post = (user: string, content: string) =>
+  json<{ post: { id: string; held?: boolean } }>(
+    call("/threads/t1/posts", { method: "POST", user, body: { content } }),
+  );
+const postsSeenBy = async (user: string) =>
+  (await json<{ posts: { id: string; held?: boolean }[] }>(call("/threads/t1", { user }))).posts;
+type Queue = { reports: { id: string; held?: boolean; reason: string; targetId: string }[] };
+const leadersQueue = () => json<Queue>(call("/reads/c1/reports", { user: "ana" }));
+const answer = (id: string, action: "remove" | "dismiss") =>
+  call(`/reads/c1/reports/${id}`, { method: "POST", user: "ana", body: { action } });
+
+describe("the screen on shared writing", () => {
+  beforeEach(async () => {
+    asked = 0;
+    const d = db();
+    for (const t of [
+      schema.reports,
+      schema.notifications,
+      schema.activityEvents,
+      schema.annotations,
+      schema.diaryEntries,
+      schema.clubPosts,
+      schema.clubThreads,
+      schema.clubMembers,
+      schema.clubs,
+      schema.books,
+      schema.profiles,
+      schema.user,
+    ])
+      await d.delete(t);
+    await seedBook("b1");
+    for (const id of ["ana", "bob", "cy", "admin"]) await seedUser(id);
+    // Ana leads the read; Cy started the one thread everyone writes in.
+    const read = { id: "c1", name: "C", creatorId: "ana", currentBookId: "b1" };
+    await d.insert(schema.clubs).values({ ...read, publishedAt: new Date() });
+    await d.insert(schema.clubMembers).values(
+      ["ana", "bob", "cy"].map((userId) => ({
+        clubId: read.id,
+        userId,
+        role: userId === read.creatorId ? "owner" : "member",
+      })),
+    );
+    await d
+      .insert(schema.clubThreads)
+      .values({ id: "t1", clubId: read.id, authorId: "cy", title: "Cy's" });
+  });
+
+  it("shows a clear post at once and tells nobody", async () => {
+    const { post: made } = await post("bob", "I did not see that ending coming.");
+    expect(made.held).toBeUndefined();
+    expect(await postsSeenBy("cy")).toHaveLength(1);
+    expect(await db().select().from(schema.reports)).toHaveLength(0);
+  });
+
+  it("holds a doubtful post for its writer alone, and a leader lets it through", async () => {
+    const { post: made } = await post("bob", "SELL your books to me");
+    expect(made.held).toBe(true);
+    expect(await postsSeenBy("bob")).toMatchObject([{ id: made.id, held: true }]);
+    expect(await postsSeenBy("cy")).toEqual([]);
+    // Cy started the thread and is not told of a post they cannot see.
+    expect(await db().select().from(schema.notifications)).toHaveLength(0);
+
+    const { reports } = await leadersQueue();
+    expect(reports).toMatchObject([{ targetId: made.id, held: true, reason: "spam" }]);
+    // Nobody else can report what they cannot see.
+    const reported = await call("/reports", {
+      method: "POST",
+      user: "cy",
+      body: { targetType: "club_post", targetId: made.id, reason: "spam" },
+    });
+    expect(reported.status).toBe(404);
+
+    expect((await answer(reports[0].id, "dismiss")).status).toBe(200);
+    const seen = await postsSeenBy("cy");
+    expect(seen).toMatchObject([{ id: made.id }]);
+    expect(seen[0].held).toBeUndefined();
+    expect((await leadersQueue()).reports).toEqual([]);
+  });
+
+  it("takes a held post down when a leader says no", async () => {
+    const { post: made } = await post("bob", "SELL SELL SELL");
+    const { reports } = await leadersQueue();
+    expect((await answer(reports[0].id, "remove")).status).toBe(200);
+    expect(await postsSeenBy("bob")).toEqual([]);
+    const [row] = await db()
+      .select()
+      .from(schema.clubPosts)
+      .where(eq(schema.clubPosts.id, made.id));
+    expect(row.isRemoved).toBe(true);
+  });
+
+  it("closes the question when the writer deletes what was held", async () => {
+    const { post: made } = await post("bob", "SELL it all");
+    expect((await leadersQueue()).reports).toHaveLength(1);
+    const gone = await call(`/posts/${made.id}`, { method: "DELETE", user: "bob" });
+    expect(gone.status).toBe(200);
+    expect((await leadersQueue()).reports).toEqual([]);
+  });
+
+  it("lets the word filter alone decide when the call fails", async () => {
+    const { post: made } = await post("bob", "BREAK the model, SELL nothing");
+    expect(made.held).toBeUndefined();
+    expect(await postsSeenBy("cy")).toHaveLength(1);
+    // And what the word filter refuses never reaches the model.
+    const before = asked;
+    const refused = await call("/threads/t1/posts", {
+      method: "POST",
+      user: "bob",
+      body: { content: "you are a nigger" },
+    });
+    expect(refused.status).toBe(422);
+    expect(asked).toBe(before);
+  });
+
+  it("holds a thread with its first post, out of the list and out of reach", async () => {
+    const { thread } = await json<{ thread: { id: string; held?: boolean } }>(
+      call("/reads/c1/threads", {
+        method: "POST",
+        user: "bob",
+        body: { title: "SELL", body: "cheap" },
+      }),
+    );
+    expect(thread.held).toBe(true);
+    const list = (user: string) =>
+      json<{ threads: { id: string }[] }>(call("/reads/c1/threads", { user }));
+    expect((await list("bob")).threads.map((t) => t.id)).toContain(thread.id);
+    expect((await list("cy")).threads.map((t) => t.id)).not.toContain(thread.id);
+    expect((await call(`/threads/${thread.id}`, { user: "cy" })).status).toBe(404);
+    expect((await call(`/threads/${thread.id}`, { user: "bob" })).status).toBe(200);
+  });
+
+  it("holds a shared review and a shared note, and never reads a private one", async () => {
+    const { entry } = await json<{ entry: { id: string } }>(
+      call("/diary", {
+        method: "POST",
+        user: "bob",
+        body: { bookId: "b1", review: "SELL", visibility: "public" },
+      }),
+    );
+    const d = db();
+    const review = async () =>
+      (await d.select().from(schema.diaryEntries).where(eq(schema.diaryEntries.id, entry.id)))[0];
+    expect((await review()).heldAt).not.toBeNull();
+    // Held, it reaches no feed.
+    expect(await d.select().from(schema.activityEvents)).toHaveLength(0);
+
+    // The admin's queue has it as the screen's own, and a no sends it back to the writer's private diary.
+    const { items } = await json<{ items: { id: string; held: number; targetType: string }[] }>(
+      call("/admin/reports", { user: "admin" }),
+    );
+    expect(items).toMatchObject([{ targetType: "book_review", held: 1 }]);
+    await call(`/admin/reports/${items[0].id}`, {
+      method: "POST",
+      user: "admin",
+      body: { status: "actioned" },
+    });
+    expect(await review()).toMatchObject({ visibility: "private", heldAt: null });
+
+    const note = (id: string, visibility: string) =>
+      call("/annotations", {
+        method: "POST",
+        user: "bob",
+        body: { id, type: "note", bookId: "b1", body: "SELL", visibility },
+      });
+    const before = asked;
+    expect((await note("n-private-000000000001", "private")).status).toBe(201);
+    expect(asked).toBe(before);
+    const shared = await json<{ note: { held?: boolean } }>(
+      note("n-friends-000000000001", "friends"),
+    );
+    expect(shared.note.held).toBe(true);
+    const [report] = await d
+      .select()
+      .from(schema.reports)
+      .where(eq(schema.reports.targetType, "annotation"));
+    await call(`/admin/reports/${report.id}`, {
+      method: "POST",
+      user: "admin",
+      body: { status: "dismissed" },
+    });
+    const [kept] = await d
+      .select()
+      .from(schema.annotations)
+      .where(eq(schema.annotations.id, "n-friends-000000000001"));
+    expect(kept).toMatchObject({ heldAt: null, visibility: "friends" });
+  });
+});
