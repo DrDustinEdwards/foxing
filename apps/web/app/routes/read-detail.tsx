@@ -225,9 +225,11 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
                 className="cap-btn"
                 disabled={leave.pending}
                 // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
-                onClick={async () => {
-                  if (await leave.run({ readId: read.id })) window.location.reload();
-                }}
+                onClick={() =>
+                  void leave
+                    .run({ readId: read.id })
+                    .then((left) => left && window.location.reload())
+                }
               >
                 Leave this read
               </button>
