@@ -169,12 +169,16 @@ export interface ReadEarnings {
   grossCents: number;
   cardFeeCents: number;
   foxingFeeCents: number;
+  /** What readers were given back, in full. The leader's part of it is in `takenBackCents`. */
   refundedCents: number;
-  /** The leader's share. */
+  /** Payments whose share has not reached the leader yet. */
+  unsettledCents: number;
+  /** The leader's share of refunds, taken back from them. */
+  takenBackCents: number;
+  /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;
-  orders: (Pick<Order, "id" | "price" | "status" | "refundedCents" | "createdAt"> & {
-    buyer: ProfileSummary | null;
-  })[];
+  /** `refundableCents` is what the leader could give back now. */
+  orders: (Order & { buyer: ProfileSummary | null })[];
   nextCursor: NextCursor;
 }
 
