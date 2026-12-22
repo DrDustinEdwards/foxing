@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 const files = new Map<string, string>();
-let answer: { status: number; headers: Record<string, string> } | Error;
+type Answer = { status: number; headers: Record<string, string> };
+// "hang" is a download that has not ended; `finish` ends it later.
+let answer: Answer | Error | "hang";
+let finish: (late: Answer) => void = () => {};
 let online = true;
 let sent: Record<string, string> = {};
 
@@ -9,6 +12,10 @@ vi.mock("expo-file-system/legacy", () => ({
   documentDirectory: "doc/",
   getInfoAsync: async (path: string) => ({ exists: files.has(path) }),
   makeDirectoryAsync: async () => {},
+  readDirectoryAsync: async (dir: string) =>
+    Array.from(files.keys())
+      .filter((name) => name.startsWith(dir))
+      .map((name) => name.slice(dir.length)),
   readAsStringAsync: async (path: string) => {
     const text = files.get(path);
     if (text === undefined) throw new Error("no file");
@@ -26,8 +33,13 @@ vi.mock("expo-file-system/legacy", () => ({
   downloadAsync: async (_url: string, to: string, options: { headers: Record<string, string> }) => {
     sent = options.headers;
     if (answer instanceof Error) throw answer;
-    files.set(to, answer.status === 200 ? "new book" : "");
-    return answer;
+    const end = (got: Answer) => {
+      files.set(to, got.status === 200 ? "new book" : "");
+      return got;
+    };
+    if (answer === "hang")
+      return new Promise<Answer>((done) => (finish = (late) => done(end(late))));
+    return end(answer);
   },
 }));
 vi.mock("@/lib/api", () => ({
@@ -45,6 +57,7 @@ const file = "doc/books/reader-1/book-1.epub";
 beforeEach(() => {
   files.clear();
   online = true;
+  vi.useRealTimers();
 });
 
 test("a first open downloads with the sign-in and keeps the version", async () => {
@@ -61,7 +74,40 @@ test("an unchanged book keeps the copy already here", async () => {
   expect(await ensureBookFile(key)).toBe(file);
   expect(sent["If-None-Match"]).toBe('"v1"');
   expect(files.get(file)).toBe("old book");
-  expect(files.has(`${file}.part`)).toBe(false);
+  expect(Array.from(files.keys()).some((name) => name.endsWith(".part"))).toBe(false);
+});
+
+test("a server error does not take away a copy already here", async () => {
+  files.set(file, "old book");
+  answer = { status: 503, headers: {} };
+  expect(await ensureBookFile(key)).toBe(file);
+  files.clear();
+  await expect(ensureBookFile(key)).rejects.toThrow("503");
+});
+
+test("a download that hangs opens the copy, and a late finish waits for the next open", async () => {
+  vi.useFakeTimers();
+  files.set(file, "old book").set(`${file}.etag`, '"v1"');
+  answer = "hang";
+  const open = ensureBookFile(key);
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(await open).toBe(file);
+  finish({ status: 200, headers: { ETag: 'W/"v2"' } });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(files.get(file)).toBe("old book");
+  answer = { status: 304, headers: {} };
+  expect(await ensureBookFile(key)).toBe(file);
+  expect(files.get(file)).toBe("new book");
+  expect(sent["If-None-Match"]).toBe('"v2"');
+  expect(Array.from(files.keys()).toSorted()).toEqual([file, `${file}.etag`]);
+});
+
+test("a first download that hangs fails instead of waiting for ever", async () => {
+  vi.useFakeTimers();
+  answer = "hang";
+  const open = ensureBookFile(key).catch((e: Error) => e.message);
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(await open).toContain("too long");
 });
 
 test("offline, or with the connection failing, the copy already here opens", async () => {

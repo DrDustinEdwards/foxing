@@ -3,7 +3,7 @@
 import JSZip from "jszip";
 import * as FileSystem from "expo-file-system/legacy";
 
-import { ensureBookFile } from "@/lib/book-file";
+import { bookFileOnPhone } from "@/lib/book-file";
 
 interface SpineItem {
   href: string;
@@ -113,12 +113,18 @@ function parseOpf(rootDir: string, opfXml: string): SpineItem[] {
   return spine;
 }
 
+/** Drops the unpacked copy of one book, or of all: the file may have changed, or its reader signed out. */
+export function forgetBook(bookKey?: string): void {
+  if (bookKey) openCache.delete(bookKey);
+  else openCache.clear();
+}
+
 async function openEpub(bookKey: string): Promise<OpenedEpub> {
   const cached = openCache.get(bookKey);
   if (cached) return cached;
   const promise = (async (): Promise<OpenedEpub> => {
-    const path = await ensureBookFile(bookKey);
-    const buf = await readFileAsArrayBuffer(path);
+    // The reader has already fetched the file; this reads that same copy and asks the server nothing.
+    const buf = await readFileAsArrayBuffer(bookFileOnPhone(bookKey));
     const zip = await JSZip.loadAsync(buf);
     const opfPath = await findOpfPath(zip);
     const rootDir = dirname(opfPath);

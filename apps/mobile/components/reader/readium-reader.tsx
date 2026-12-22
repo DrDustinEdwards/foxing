@@ -31,7 +31,7 @@ import type {
   PassageCommentMarker,
   ReaderRect,
 } from "@/components/reader/reader-types";
-import { getChapterContent } from "@/lib/epub-content";
+import { forgetBook, getChapterContent } from "@/lib/epub-content";
 import {
   chapterWordsPerPage,
   closestPosition,
@@ -269,6 +269,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
     let canceled = false;
     void (async () => {
       try {
+        forgetBook(bookKey);
         const uri = await ensureBookFile(bookKey);
         if (!canceled) setLocalUri(uri);
       } catch (e) {

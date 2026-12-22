@@ -12,6 +12,11 @@ const ROOT = `${FileSystem.documentDirectory}books/`;
 // Where files sat before they were kept per reader.
 const OLD_ROOT = `${FileSystem.documentDirectory}epubs/`;
 
+/** Where that copy sits once `ensureBookFile` has answered. */
+export function bookFileOnPhone(key: string): string {
+  return `${ROOT}${key}.epub`;
+}
+
 /** Names one reader's copy of one book. */
 export function bookFileKey(userId: string, bookId: string): string {
   return `${userId}/${bookId}`;
@@ -34,47 +39,94 @@ export function ensureBookFile(key: string): Promise<string> {
   return pending;
 }
 
+const wait = (ms: number) => new Promise<null>((done) => setTimeout(() => done(null), ms));
+
+async function remove(path: string): Promise<void> {
+  await FileSystem.deleteAsync(path, { idempotent: true });
+}
+
+/** Puts a finished download in place of the copy, with the version the server gave it. */
+async function install(from: string, to: string, etag: string | undefined): Promise<void> {
+  await remove(to);
+  await FileSystem.moveAsync({ from, to });
+  // The server compares the strong form.
+  if (etag) await FileSystem.writeAsStringAsync(`${to}.etag`, etag.replace(/^W\//, ""));
+  else await remove(`${to}.etag`);
+}
+
+let oldRootGone = false;
+
 async function fetchBookFile(key: string): Promise<string> {
-  const file = `${ROOT}${key}.epub`;
-  const tagFile = `${file}.etag`;
-  const part = `${file}.part`;
+  const file = bookFileOnPhone(key);
+  const dir = file.slice(0, file.lastIndexOf("/") + 1);
+  const next = `${file}.next`;
+  if (!oldRootGone) {
+    oldRootGone = true;
+    await remove(OLD_ROOT).catch(() => {});
+  }
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  // Side files an earlier open left unfinished.
+  for (const name of await FileSystem.readDirectoryAsync(dir))
+    if (name.endsWith(".part") && `${dir}${name}`.startsWith(`${file}.`))
+      await remove(`${dir}${name}`);
+  // A download that finished after an earlier open stopped waiting for it. It was not swapped in then, under an open book.
+  if ((await FileSystem.getInfoAsync(next)).exists)
+    await install(
+      next,
+      file,
+      await FileSystem.readAsStringAsync(`${next}.etag`).catch(() => undefined),
+    );
+  await remove(`${next}.etag`);
+
   const have = (await FileSystem.getInfoAsync(file)).exists;
   // Offline, the copy already here opens as it is.
   if (have && !onlineManager.isOnline()) return file;
 
-  await FileSystem.makeDirectoryAsync(file.slice(0, file.lastIndexOf("/")), {
-    intermediates: true,
-  });
-  const etag = have ? await FileSystem.readAsStringAsync(tagFile).catch(() => null) : null;
-  let result: FileSystem.FileSystemDownloadResult;
+  const etag = have ? await FileSystem.readAsStringAsync(`${file}.etag`).catch(() => null) : null;
+  // Into a side file: a "not changed" answer has no body, and must not replace the copy.
+  const part = `${file}.${Date.now()}.part`;
+  const answer = FileSystem.downloadAsync(
+    `${API_URL}/api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`,
+    part,
+    {
+      headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) },
+    },
+  );
+  // Header names arrive in whatever case the phone's network layer gives them.
+  const etagOf = (result: FileSystem.FileSystemDownloadResult) =>
+    Object.entries(result.headers).find(([name]) => name.toLowerCase() === "etag")?.[1];
+  let result: FileSystem.FileSystemDownloadResult | null;
   try {
-    // Into a side file: a "not changed" answer has no body, and must not replace the copy.
-    result = await FileSystem.downloadAsync(
-      `${API_URL}/api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`,
-      part,
-      { headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) } },
-    );
+    // A download can hang without failing (a body cut off on Android never settles), so the wait has an end:
+    // short when a copy is here to open, long for a first download.
+    result = await Promise.race([answer, wait(have ? 8000 : 120_000)]);
   } catch (e) {
     if (have) return file;
     throw e;
   }
+  if (!result) {
+    // Still running: if it ends well, keep it for the next open.
+    void answer
+      .then(async (late) => {
+        if (late.status !== 200) return remove(part);
+        await install(part, next, etagOf(late));
+      })
+      .catch(() => {});
+    if (have) return file;
+    throw new Error("The book took too long to download.");
+  }
   if (result.status === 200) {
-    await FileSystem.deleteAsync(file, { idempotent: true });
-    await FileSystem.moveAsync({ from: part, to: file });
-    // Header names arrive in whatever case the phone's network layer gives them; the server compares the strong form.
-    const sent = Object.entries(result.headers).find(
-      ([name]) => name.toLowerCase() === "etag",
-    )?.[1];
-    if (sent) await FileSystem.writeAsStringAsync(tagFile, sent.replace(/^W\//, ""));
-    else await FileSystem.deleteAsync(tagFile, { idempotent: true });
+    await install(part, file, etagOf(result));
     return file;
   }
-  await FileSystem.deleteAsync(part, { idempotent: true });
+  await remove(part);
   if (result.status === 304 && have) return file;
   // The server says this reader may not open it any more.
   if (result.status === 403 || result.status === 404) {
-    await FileSystem.deleteAsync(file, { idempotent: true });
-    await FileSystem.deleteAsync(tagFile, { idempotent: true });
+    await remove(file);
+    await remove(`${file}.etag`);
   }
+  // A server having a bad moment does not take away a book already here.
+  if (have && (result.status >= 500 || result.status === 429)) return file;
   throw new Error(`download failed: HTTP ${result.status}`);
 }
