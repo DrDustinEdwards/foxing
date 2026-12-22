@@ -286,6 +286,7 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
       .where(
         and(
           eq(clubs.currentBookId, book.id),
+          isNotNull(clubs.publishedAt),
           isNull(clubs.cancelledAt),
           inArray(clubMembers.status, ["active", "past_due"]),
           ne(clubMembers.role, "owner"),

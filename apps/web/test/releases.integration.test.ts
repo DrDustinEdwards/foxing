@@ -544,6 +544,17 @@ describe("removing a release", () => {
     expect(await env.MEDIA.head(`reader/${book.slug}/ch-${made!.id}.xhtml`)).not.toBeNull();
 
     await db().update(schema.clubMembers).set({ status: "left" });
+    // A seat in a read that was never published holds nothing.
+    await db().insert(schema.clubs).values({
+      id: "draft",
+      name: "Unpublished",
+      slug: "unpublished",
+      creatorId: "writer",
+      currentBookId: book.id,
+    });
+    await db()
+      .insert(schema.clubMembers)
+      .values({ clubId: "draft", userId: "helper", role: "member", status: "active" });
     expect(await releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA)).toBe(1);
     expect((await env.MEDIA.list({ prefix: `reader/${book.slug}/` })).objects).toEqual([]);
     expect(await db().select().from(schema.annotations)).toHaveLength(1);
