@@ -10,7 +10,7 @@ import { Time } from "capsomer/react/time";
 import { must } from "~/lib/read-form";
 import { FormError, ShowMore } from "../ui";
 
-export function LeadReports({ readId }: { readId: string }) {
+export function LeadReports({ readId, club = false }: { readId: string; club?: boolean }) {
   const list = useReadReports(readId);
   const close = useCloseReadReport();
   const removing = useConfirmAction<ReadReport>();
@@ -21,8 +21,9 @@ export function LeadReports({ readId }: { readId: string }) {
     <div className="cap-stack" data-gap="5">
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <p className="cap-text" data-size="small" data-tone="muted">
-        Readers' reports on what was written in this read. You are not told who reported. To remove
-        the person as well, use People.
+        {club ? "Members'" : "Readers'"} reports on what was written in this{" "}
+        {club ? "club" : "read"}. You are not told who reported. To remove the person as well, use{" "}
+        {club ? "Members" : "People"}.
       </p>
       {reports.length === 0 ? (
         <p className="cap-text" data-tone="dim">

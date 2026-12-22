@@ -13,6 +13,7 @@ import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { chunked, type Db } from "../db";
 import type { SeatBilling } from "../domain/club-guards";
 import { bookKind } from "../domain/chapters";
+import { isBookClub, isClubMember } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readGate } from "../domain/read-gate";
 import { readThreads } from "../domain/read-talk";
@@ -51,10 +52,27 @@ async function booksOf(db: Db, reads: Read[]): Promise<Map<string, Book>> {
   return found;
 }
 
+/** The book clubs a set of reads belong to. */
+export async function readClubs(
+  db: Db,
+  reads: Pick<Read, "clubId">[],
+): Promise<Map<string, W.BookClubRef>> {
+  const ids = [...new Set(reads.flatMap((r) => (r.clubId ? [r.clubId] : [])))];
+  const found = new Map<string, W.BookClubRef>();
+  for (const chunk of chunked(ids)) {
+    const rows = await db
+      .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
+      .from(clubs)
+      .where(inArray(clubs.id, chunk));
+    for (const c of rows) found.set(c.id, c);
+  }
+  return found;
+}
+
 /** Reads as cards: all a list, or a person without a seat, sees of one. */
 export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Promise<W.ReadCard[]> {
   const ids = reads.map((r) => r.id);
-  const [seats, spans, bookRows, leaders] = await Promise.all([
+  const [seats, spans, bookRows, leaders, ownClubs] = await Promise.all([
     clubsRepo.countActiveMembersFor(db, ids),
     readsRepo.chapterSpans(db, ids),
     booksOf(db, reads),
@@ -62,6 +80,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
       db,
       reads.map((r) => r.creatorId),
     ),
+    readClubs(db, reads),
   ]);
   return reads.map((r) => {
     const book = r.currentBookId ? bookRows.get(r.currentBookId) : undefined;
@@ -101,6 +120,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
         : null,
       seatsTaken,
       canJoin: isJoinable(r, state) && (r.maxMembers == null || seatsTaken < r.maxMembers),
+      club: (r.clubId && ownClubs.get(r.clubId)) || null,
     };
   });
 }
@@ -128,7 +148,7 @@ export async function readInfo(db: Db, read: Read, affiliate?: AffiliateConfig) 
   return info;
 }
 
-/** GET /reads: listed reads only, newest first. */
+/** GET /reads: listed reads only, newest first. A book club and what it reads are found under book clubs, never here. */
 export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsPage> {
   const after = decodeCursor(query.cursor);
   const rows = await db
@@ -139,6 +159,8 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
         eq(clubs.visibility, "public"),
         isNotNull(clubs.publishedAt),
         isNull(clubs.cancelledAt),
+        isNotNull(clubs.currentBookId),
+        isNull(clubs.clubId),
         query.q ? likeContains(clubs.name, query.q) : undefined,
         query.bookId ? eq(clubs.currentBookId, query.bookId) : undefined,
         query.freeOnly ? or(isNull(clubs.priceCents), eq(clubs.priceKind, "group")) : undefined,
@@ -157,19 +179,24 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
   };
 }
 
-/** GET /reads/mine: every read the person has a seat in or is waiting on. An invitation shows once its read is published. */
-export async function myReads(db: Db, userId: string): Promise<W.MyReadCard[]> {
-  const rows = (await readsRepo.listSeatsForUser(db, userId)).filter(
-    (r) => r.read.publishedAt || r.read.creatorId === userId,
-  );
-  const cards = await readCards(
-    db,
-    rows.map((r) => r.read),
-  );
-  return cards.map((card, i) => ({
+const rowOf = <R>(r: { read: R }) => r.read;
+
+/** Each card with the person's own seat in it; `rows` and `cards` are in the same order. */
+export const withSeats = <C>(rows: { seat: { role: string; status: string } }[], cards: C[]) =>
+  cards.map((card, i) => ({
     ...card,
     seat: { role: rows[i].seat.role as W.SeatRole, status: rows[i].seat.status as W.SeatStatus },
   }));
+
+/**
+ * GET /reads/mine: every read the person has a seat in or is waiting on, a book club's reads among them and never the club itself.
+ * An invitation shows once its read is published.
+ */
+export async function myReads(db: Db, userId: string): Promise<W.MyReadCard[]> {
+  const rows = (await readsRepo.listSeatsForUser(db, userId)).filter(
+    (r) => (r.read.publishedAt || r.read.creatorId === userId) && !isBookClub(r.read),
+  );
+  return withSeats(rows, await readCards(db, rows.map(rowOf)));
 }
 
 /** Chapters in a row finished within 48 hours of opening, counted back from the newest open one, which may still be running. */
@@ -305,13 +332,17 @@ export async function readPage(
 ): Promise<W.ReadPage | null> {
   const read =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
-  if (!read) return null;
+  // A book club is not a read: its page is views.bookClubPage.
+  if (!read || isBookClub(read)) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, read.id, viewerId) : null;
   const leads = !!seat && isActiveMember(seat.status) && canModerate(seat.role as W.SeatRole);
 
   if (!seat || !viewerId || !isActiveMember(seat.status) || !(read.publishedAt || leads)) {
     // Someone the leader invited, or who has asked or paid before, already knows the read: its code is not asked of them again.
-    const known = !!seat && seat.status !== "banned" && seat.status !== "left";
+    // So does a member of the book club the read belongs to.
+    const known =
+      (!!seat && seat.status !== "banned" && seat.status !== "left") ||
+      (!!viewerId && (await isClubMember(db, read, viewerId)));
     const hidden = read.visibility === "private" && !known && opts.code !== read.joinCode;
     if (!read.publishedAt || hidden) return null;
     return {

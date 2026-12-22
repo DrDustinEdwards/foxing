@@ -136,6 +136,10 @@ export function VisibilitySection({ initial }: { initial: VisibilityValues }) {
               { value: "public", label: "Public" },
             ]}
           />
+          <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            Close friends see these notes inside the book, once they have reached the chapter.
+            Public applies to classics; notes on other books stay private.
+          </span>
         </label>
         <SubmitRow
           disabled={pending}

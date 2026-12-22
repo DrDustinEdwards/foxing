@@ -158,8 +158,12 @@ export function useLeadPeople<At = void>({
   viewerId,
   now,
   ask,
+  club = false,
 }: {
-  page: LeaderPage;
+  /** A read's page, or as much of a book club's: its id and how many are waiting. */
+  page: { read: { id: string }; leading: { waiting: number } };
+  /** The people are a book club's members: the words say club and member. */
+  club?: boolean;
   isLeader: boolean;
   viewerId: string | null;
   now: number;
@@ -203,12 +207,18 @@ export function useLeadPeople<At = void>({
       ...(isLeader && state === "active"
         ? [
             p.role === "moderator"
-              ? { label: "Make a reader", run: fresh(() => role.fire({ ...seat, role: "member" })) }
+              ? {
+                  label: club ? "Make a member" : "Make a reader",
+                  run: fresh(() => role.fire({ ...seat, role: "member" })),
+                }
               : {
                   label: "Make co-leader",
                   run: fresh(() => role.fire({ ...seat, role: "moderator" })),
                 },
-            { label: "Hand over the read", run: fresh((at) => ask("handOver", p, at)) },
+            {
+              label: club ? "Hand over the club" : "Hand over the read",
+              run: fresh((at) => ask("handOver", p, at)),
+            },
           ]
         : []),
       muted

@@ -58,13 +58,14 @@ export function useChapterNotes(readId: string, chapterId: string, firstCursor: 
   });
 }
 
-/** A read's general threads. A chapter's own thread is on its chapter page. */
-export function useReadThreads(readId: string) {
+/** A read's general threads, or with `q` those that mention it. A chapter's own thread is on its chapter page. */
+export function useReadThreads(readId: string, q?: string, enabled = true) {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: talk.threads(readId),
+    queryKey: [...talk.threads(readId), q ?? ""],
+    enabled,
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadThreadsPage>(`/reads/${readId}/threads${qs({ cursor: pageParam })}`),
+      api.get<W.ReadThreadsPage>(`/reads/${readId}/threads${qs({ cursor: pageParam, q })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -165,13 +166,20 @@ export function useRevealChapter() {
 
 // Polls and meetings are on the read's own page, so a vote or an answer shows there before the server's copy arrives.
 
-type SeatPage = Extract<W.ReadPage, { view: "seat" }>;
+/** A page with polls and meetings on it: a read's for a reader with a seat, or a book club's for a member. */
+type TalkPage = Extract<W.ReadPage, { view: "seat" }> | W.BookClubMemberPage;
+type AnyPage = W.ReadPage | W.BookClubPage;
 type OfRead = { readId: string };
 const readPage = () => [keys.readPages];
 
-function patchRead(readId: string, update: (page: SeatPage) => Partial<SeatPage>) {
-  return patchAll<W.ReadPage>(keys.readPages, (page) =>
-    page.view === "seat" && page.read.id === readId ? { ...page, ...update(page) } : page,
+const isTalkOf = (page: AnyPage | undefined, readId: string): page is TalkPage =>
+  !!page &&
+  ((page.view === "seat" && page.read.id === readId) ||
+    (page.view === "member" && page.club.id === readId));
+
+function patchRead(readId: string, update: (page: TalkPage) => Pick<TalkPage, never>) {
+  return patchAll<AnyPage>(keys.readPages, (page) =>
+    isTalkOf(page, readId) ? { ...page, ...update(page) } : page,
   );
 }
 const patchPoll = (readId: string, pollId: string, update: (poll: W.ReadPoll) => W.ReadPoll) =>
@@ -286,8 +294,8 @@ export function useReadLive(readId: string | null) {
         again(keys.allAnnotations);
         break;
       case "tally":
-        qc.setQueriesData<W.ReadPage>({ queryKey: keys.readPages }, (page) =>
-          page?.view === "seat" && page.read.id === readId
+        qc.setQueriesData<AnyPage>({ queryKey: keys.readPages }, (page) =>
+          isTalkOf(page, readId)
             ? {
                 ...page,
                 polls: page.polls.map((p) =>
