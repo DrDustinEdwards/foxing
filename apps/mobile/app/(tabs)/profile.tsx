@@ -177,12 +177,16 @@ export default function ProfileScreen() {
               contentContainerStyle={{ gap: 8, marginBottom: 16 }}
             >
               {[
-                { label: "Feed", href: "/feed" },
-                { label: "Saved Passages", href: "/saved-passages" },
                 { label: "Diary", href: "/diary" },
-                { label: "Timeline", href: "/reading-timeline" },
+                { label: "Goals", href: "/goals" },
                 { label: "Year in Reading", href: "/year-in-reading" },
+                { label: "Lists", href: "/lists" },
+                { label: "Highlights", href: "/highlights" },
+                { label: "Commonplace", href: "/commonplace" },
                 { label: "Vocabulary", href: "/vocabulary" },
+                { label: "Saved Passages", href: "/saved-passages" },
+                { label: "Timeline", href: "/reading-timeline" },
+                { label: "Feed", href: "/feed" },
               ].map((l) => (
                 <Pressable
                   key={l.href}

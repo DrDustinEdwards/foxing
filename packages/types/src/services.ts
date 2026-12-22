@@ -312,6 +312,7 @@ export interface BookReaderPage {
 
 export type CompanionAction =
   | "passage_analysis"
+  | "plain_english"
   | "chat"
   | "story_so_far"
   | "character_map"
