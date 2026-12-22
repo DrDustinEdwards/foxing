@@ -23,11 +23,16 @@ import { Fonts } from "@/constants/fonts";
 import { relativeTime } from "@/lib/relative-time";
 import { clientId } from "@/lib/sync-queue";
 import { BackHeader } from "@/components/ui/back-header";
-import { VisibilityToggle } from "@/components/ui/visibility-toggle";
 
 type Filter = "all" | "public" | "private";
 
 type Entry = W.MyNotesPage["notes"][number];
+
+const AUDIENCE: Record<W.NoteVisibility, string> = {
+  private: "Private",
+  read: "My read",
+  public: "Public",
+};
 
 const TYPES: W.NoteType[] = ["commonplace", "note"];
 
@@ -41,13 +46,12 @@ export default function CommonplaceScreen() {
   const [passage, setPassage] = useState("");
   const [bookTitle, setBookTitle] = useState("");
   const [note, setNote] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
   const saving = useRef(false);
 
   const visible = useMemo(() => {
     if (filter === "all") return entries;
     if (filter === "public") return entries.filter((e) => e.visibility === "public");
-    return entries.filter((e) => e.visibility !== "public");
+    return entries.filter((e) => e.visibility === "private");
   }, [entries, filter]);
 
   // Writes go through the sync queue, so an entry made with no connection is kept and shows at once.
@@ -57,7 +61,8 @@ export default function CommonplaceScreen() {
       (all) =>
         all
           ? { ...all, pages: all.pages.map((p, i) => ({ ...p, notes: fn(p.notes, i === 0) })) }
-          : all,
+          : // Nothing loaded yet (opened with no connection): the entry still shows.
+            { pages: [{ notes: fn([], true), nextCursor: null }], pageParams: [null] },
     );
 
   async function saveEntry() {
@@ -71,7 +76,8 @@ export default function CommonplaceScreen() {
       quote: text,
       body: note.trim() || undefined,
       sourceTitle,
-      visibility: isPublic ? ("public" as const) : ("private" as const),
+      // A passage from outside Foxing is the reader's own and is never shared.
+      visibility: "private" as const,
     };
     const id = clientId();
     try {
@@ -92,7 +98,6 @@ export default function CommonplaceScreen() {
     setPassage("");
     setBookTitle("");
     setNote("");
-    setIsPublic(false);
     setAddOpen(false);
   }
 
@@ -247,7 +252,7 @@ export default function CommonplaceScreen() {
                       marginLeft: 6,
                     }}
                   >
-                    {e.visibility === "public" ? "Public" : "Private"} · {relativeTime(e.createdAt)}
+                    {AUDIENCE[e.visibility]} · {relativeTime(e.createdAt)}
                   </Text>
                 </View>
                 <Pressable
@@ -351,11 +356,6 @@ export default function CommonplaceScreen() {
             minHeight: 60,
             textAlignVertical: "top",
           }}
-        />
-        <VisibilityToggle
-          isPublic={isPublic}
-          onToggle={() => setIsPublic((v) => !v)}
-          publicLabel="Public on profile"
         />
       </SheetScaffold>
     </Screen>

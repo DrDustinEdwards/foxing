@@ -14,13 +14,13 @@ export type NewMine = Pick<
   locator: W.Locator | null;
 };
 
-/** The notes people in the read can talk about at a passage: the leaders', the group's and the reader's own shared ones. A bare shared highlight has nothing to answer. */
-export function passageNotes(layers: W.BookNotes | undefined): W.ReadNote[] {
-  if (!layers) return [];
+/** The notes people in the read can talk about at a passage: the leaders', the group's and the reader's own shared with this read (their notes for the book come from every read). A bare shared highlight has nothing to answer. */
+export function passageNotes(layers: W.BookNotes | undefined, readId: string | null): W.ReadNote[] {
+  if (!layers || !readId) return [];
   const shared = [
     ...layers.leader,
     ...layers.group,
-    ...layers.mine.filter((m) => m.visibility === "read"),
+    ...layers.mine.filter((m) => m.readId === readId),
   ];
   const byId = new Map(
     shared.filter((n) => !n.parentId && n.locator && n.body).map((n) => [n.id, n]),
@@ -143,9 +143,11 @@ export function useBookmarks(
 export function useAllMyNotes(types: W.NoteType[]) {
   const query = useMyAnnotations(types);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  // A page that failed is not asked for again by itself: the screen's retry does that.
+  const failed = query.isFetchNextPageError;
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (hasNextPage && !isFetchingNextPage && !failed) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, failed, fetchNextPage]);
   const notes = useMemo(() => query.data?.pages.flatMap((p) => p.notes) ?? [], [query.data]);
   return { ...query, notes };
 }

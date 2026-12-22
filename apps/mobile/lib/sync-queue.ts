@@ -19,6 +19,8 @@ interface SyncOpResult {
   error?: string;
   /** The server could not apply it for a reason that may pass: keep it queued. */
   retry?: boolean;
+  /** A note meant to be shared that the server saved as private instead, and why. */
+  keptPrivate?: string | null;
 }
 
 interface SyncPushResponse {
@@ -89,10 +91,11 @@ export async function enqueue(input: {
 // Flush in <=500 batches; applied and skipped ops are terminal and dropped, unanswered ops stay queued. The `flushing` latch makes it re-entrant safe.
 export async function flush(
   transport: SyncTransport,
-): Promise<{ pushed: number; remaining: number }> {
-  if (flushing) return { pushed: 0, remaining: (await readQueue()).length };
+): Promise<{ pushed: number; remaining: number; keptPrivate: string[] }> {
+  if (flushing) return { pushed: 0, remaining: (await readQueue()).length, keptPrivate: [] };
   flushing = true;
   let pushed = 0;
+  const keptPrivate: string[] = [];
   try {
     for (;;) {
       const queue = await readQueue();
@@ -119,6 +122,7 @@ export async function flush(
       // because it will not become valid on retry.
       const answered = new Set(results.filter((r) => !r.retry).map((r) => r.id));
       pushed += results.filter((r) => r.status === "applied").length;
+      for (const r of results) if (r.keptPrivate) keptPrivate.push(r.keptPrivate);
       const rest = await exclusive(async () => {
         const fresh = (await readQueue()).filter((op) => !answered.has(op.id));
         await writeQueue(fresh);
@@ -127,7 +131,7 @@ export async function flush(
       // No forward progress: stop rather than hot-loop on a failing head op.
       if (answered.size === 0 || rest.length === 0) break;
     }
-    return { pushed, remaining: (await readQueue()).length };
+    return { pushed, remaining: (await readQueue()).length, keptPrivate };
   } finally {
     flushing = false;
   }

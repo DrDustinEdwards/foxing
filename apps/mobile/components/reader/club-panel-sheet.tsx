@@ -46,7 +46,7 @@ export function ClubPanelSheet({
   const layers = useBookNotes(bookId, club.id);
   const page = useClubPage(club.id);
   const live = useClubLive(visible ? club.id : null);
-  const comments = passageNotes(layers.data).sort((a, b) => b.createdAt - a.createdAt);
+  const comments = passageNotes(layers.data, club.id).sort((a, b) => b.createdAt - a.createdAt);
   const members = (page.data?.members ?? []).filter((m) => m.status === "active");
   const loading = tab === "discussion" ? layers.isPending : page.isPending;
 

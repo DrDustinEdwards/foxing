@@ -64,6 +64,7 @@ export function ReaderAiSheets({
           onSavePassage={() =>
             writes.addAnnotation({
               type: "commonplace",
+              visibility: "private",
               locator: passageSheet.cfi
                 ? (decodeLocator(passageSheet.cfi) as unknown as Record<string, unknown>)
                 : null,

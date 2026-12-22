@@ -342,7 +342,6 @@ export default function SettingsScreen() {
             value={visibility.defaultAnnotation ?? "private"}
             options={[
               { value: "private", label: "Only me" },
-              { value: "friends", label: "Close friends" },
               { value: "public", label: "Everyone" },
             ]}
             onChange={(v) => saveVisibility({ defaultAnnotation: v })}

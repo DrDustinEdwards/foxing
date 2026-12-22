@@ -50,7 +50,7 @@ export function PassageCommentSheet({
   }, [visible]);
 
   const passage = decodeLocator(cfi ?? undefined);
-  const comments = passageNotes(layers.data).filter(
+  const comments = passageNotes(layers.data, readId).filter(
     (c) =>
       passage &&
       locatorKey(c.locator as unknown as Parameters<typeof locatorKey>[0]) === locatorKey(passage),
