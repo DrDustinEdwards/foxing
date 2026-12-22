@@ -8,7 +8,7 @@ import {
   createPassageCommentInput,
   libraryRepo,
   loadReaderAnnotations,
-  maySee,
+  maySeeBook,
   recordPlace,
   saveProgressInput,
   type AnnotationType,
@@ -101,7 +101,7 @@ annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) =>
   const body = await parseJson(c, saveProgressInput.omit({ bookId: true }));
   const db = c.get("db");
   const book = await catalogRepo.getBookById(db, c.req.param("bookId"));
-  if (!book || !maySee(book, session.id)) throw errors.notFound("Book not found.");
+  if (!book || !(await maySeeBook(db, session.id, book))) throw errors.notFound("Book not found.");
   const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
   const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);
   return c.json({ progressPct: userBook.progressPct, chapters });

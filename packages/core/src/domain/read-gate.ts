@@ -201,6 +201,19 @@ export async function bookAccess(
   return open;
 }
 
+/**
+ * Whether a viewer may see a book's chapter list and keep a reading record in it: anyone for a listing, which has no text here, and
+ * otherwise whoever may open any of the book. Nobody keeps a place in a book they cannot see.
+ */
+export async function maySeeBook(
+  db: Db,
+  viewerId: string | null,
+  book: BookFacts,
+  now: Date = new Date(),
+): Promise<boolean> {
+  return bookKind(book) === "listing" || !!(await bookAccess(db, viewerId, book, now));
+}
+
 export const mayOpenChapter = (access: BookAccess | null, chapterId: string): boolean =>
   access === "all" || !!access?.has(chapterId);
 
