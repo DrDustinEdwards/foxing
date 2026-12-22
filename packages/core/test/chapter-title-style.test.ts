@@ -15,6 +15,21 @@ describe("a chapter's title, drawn by a style", () => {
     expect(css).not.toMatch(/[<>]|"}<|script>/);
     expect(css).toContain(`content:"\\22 \\7d \\3c \\2f style\\3e \\3c script\\3e x"`);
     expect(chapterTitleCss("Chapitre 3 été")).toContain(`content:"Chapitre 3 été"`);
+    // Whatever the title, the string between the quotes holds only letters, digits, spaces and code points.
+    for (const hostile of [
+      `a"b`,
+      "a\\b",
+      "a\nb",
+      "a{b}c",
+      "a</style>b",
+      "a;b:c",
+      "a'b",
+      "a\u2028b",
+    ]) {
+      const inside = /content:"([^"]*)";/.exec(chapterTitleCss(hostile))![1]!;
+      expect(inside).toMatch(/^(?:[\p{L}\p{N} ]|\\[0-9a-f]+ )*$/u);
+      expect(chapterTitleCss(hostile).split(`"`)).toHaveLength(3);
+    }
   });
 
   it("draws nothing for an empty title or a file with no head", () => {

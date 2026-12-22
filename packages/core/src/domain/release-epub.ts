@@ -54,8 +54,8 @@ function chapterProperties(document: string): string[] {
 /**
  * The files of the compiled EPUB 3, in the order they are packed: container.xml, each chapter (read one at a time; its manifest
  * properties are worked out as it passes), each resource, then package.opf, nav.xhtml and toc.ncx, which need to know what came before.
- * A chapter or resource whose file is missing is left out of the book everywhere. Chapters sit at OEBPS/ch-<id>.xhtml and resources at
- * OEBPS/res/..., so the chapters' own links hold; `coverPath` names the resource that is the cover picture. epubStream packs them.
+ * A chapter or resource whose file is missing is left out of the book everywhere. Chapters sit at ch-<id>.xhtml and resources at
+ * res/..., so the chapters' own links hold; `coverPath` names the resource that is the cover picture. epubStream packs them.
  */
 export async function* releaseEpubFiles(
   meta: ReleaseBookMeta,
@@ -71,7 +71,7 @@ export async function* releaseEpubFiles(
     "META-INF/container.xml",
     `<?xml version="1.0" encoding="utf-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles>
+<rootfiles><rootfile full-path="package.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>
 `,
   );
@@ -91,7 +91,7 @@ export async function* releaseEpubFiles(
       }/>`,
     );
     packed.push(c);
-    yield file(`OEBPS/${chapterFile(c.id)}`, document);
+    yield file(`${chapterFile(c.id)}`, document);
   }
   for (const [i, r] of resources.entries()) {
     const body = await r.open();
@@ -101,13 +101,13 @@ export async function* releaseEpubFiles(
         r.path === coverPath ? ' properties="cover-image"' : ""
       }/>`,
     );
-    yield { path: `OEBPS/${r.path}`, body };
+    yield { path: `${r.path}`, body };
   }
 
   const language = meta.language || "en";
   const modified = `${meta.modified.toISOString().slice(0, 19)}Z`;
   yield file(
-    "OEBPS/package.opf",
+    "package.opf",
     `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="${escapeHtml(language)}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -130,7 +130,7 @@ ${packed.map((_, i) => `<itemref idref="c${i}"/>`).join("\n")}
 `,
   );
   yield file(
-    "OEBPS/nav.xhtml",
+    "nav.xhtml",
     `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${escapeHtml(language)}" xml:lang="${escapeHtml(language)}">
@@ -146,7 +146,7 @@ ${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${escapeHtml(c.
 `,
   );
   yield file(
-    "OEBPS/toc.ncx",
+    "toc.ncx",
     `<?xml version="1.0" encoding="utf-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="${escapeHtml(language)}">
 <head><meta name="dtb:uid" content="${escapeHtml(meta.identifier)}"/></head>

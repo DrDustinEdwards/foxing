@@ -269,16 +269,16 @@ describe("splitEpub", () => {
         .sort(),
     ).toEqual([
       "META-INF/container.xml",
-      "OEBPS/ch-id0.xhtml",
-      "OEBPS/ch-id1.xhtml",
-      "OEBPS/nav.xhtml",
-      "OEBPS/package.opf",
-      "OEBPS/res/OPS/css/book.css",
-      "OEBPS/res/OPS/img/p.png",
-      "OEBPS/toc.ncx",
+      "ch-id0.xhtml",
+      "ch-id1.xhtml",
       "mimetype",
+      "nav.xhtml",
+      "package.opf",
+      "res/OPS/css/book.css",
+      "res/OPS/img/p.png",
+      "toc.ncx",
     ]);
-    expect(await zip.file("OEBPS/ch-id0.xhtml")!.async("string")).toContain(
+    expect(await zip.file("ch-id0.xhtml")!.async("string")).toContain(
       '<a href="ch-id1.xhtml#c2">next</a>',
     );
   });

@@ -456,11 +456,11 @@ describe("the compiled EPUB", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/epub+zip");
     const zip = await JSZip.loadAsync(await res.arrayBuffer());
-    const opf = await zip.file("OEBPS/package.opf")!.async("string");
+    const opf = await zip.file("package.opf")!.async("string");
     expect(opf).toContain("Foxing Press");
     expect(opf).toContain(RIGHTS.statement);
     expect(Object.keys(zip.files).filter((f) => /ch-.*\.xhtml$/.test(f))).toHaveLength(2);
-    expect(zip.file(`OEBPS/ch-${one.id}.xhtml`)).not.toBeNull();
+    expect(zip.file(`ch-${one.id}.xhtml`)).not.toBeNull();
 
     const etag = res.headers.get("etag")!;
     const again = await api.fetch(
@@ -523,9 +523,15 @@ describe("the compiled EPUB", () => {
     expect(theirs.status).toBe(200);
     const zip = await JSZip.loadAsync(await theirs.arrayBuffer());
     expect(Object.keys(zip.files).filter((f) => /ch-.*\.xhtml$/.test(f))).toEqual([
-      `OEBPS/ch-${one.id}.xhtml`,
+      `ch-${one.id}.xhtml`,
     ]);
-    const page = await zip.file(`OEBPS/ch-${one.id}.xhtml`)!.async("string");
+    // The chapter list names the file by the same path as the packed book, so the phone can open at a chapter.
+    const [row] = await db()
+      .select()
+      .from(schema.bookChapters)
+      .where(eq(schema.bookChapters.id, one.id));
+    expect(zip.file(row.href!)).not.toBeNull();
+    const page = await zip.file(`ch-${one.id}.xhtml`)!.async("string");
     expect(page).toContain(`<style>body::before{content:"One";`);
     expect(page).toContain("<body>\n<p>First.</p>\n</body>");
     const etag = theirs.headers.get("etag")!;

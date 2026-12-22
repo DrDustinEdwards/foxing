@@ -66,9 +66,9 @@ describe("releaseEpubFiles", () => {
 
     const zip = await JSZip.loadAsync(bytes);
     expect(await zip.file("META-INF/container.xml")!.async("string")).toContain(
-      'full-path="OEBPS/package.opf"',
+      'full-path="package.opf"',
     );
-    const opf = await zip.file("OEBPS/package.opf")!.async("string");
+    const opf = await zip.file("package.opf")!.async("string");
     expect(opf).toContain("<dc:title>Ça ira &amp; Other Stories</dc:title>");
     expect(opf).toContain("<dc:creator>Zoë Müller</dc:creator>");
     expect(opf).toContain("<dc:publisher>Foxing Press</dc:publisher>");
@@ -107,11 +107,11 @@ describe("releaseEpubFiles", () => {
       [
         "mimetype",
         "META-INF/container.xml",
-        "OEBPS/package.opf",
-        ...items.map((i) => `OEBPS/${decodeURIComponent(i[1]!)}`),
+        "package.opf",
+        ...items.map((i) => `${decodeURIComponent(i[1]!)}`),
       ].sort(),
     );
-    const nav = await zip.file("OEBPS/nav.xhtml")!.async("string");
+    const nav = await zip.file("nav.xhtml")!.async("string");
     expect(
       [...nav.matchAll(/<li><a href="([^"]+)">([^<]+)<\/a><\/li>/g)].map((m) => [m[1], m[2]]),
     ).toEqual([
@@ -119,10 +119,8 @@ describe("releaseEpubFiles", () => {
       ["ch-aB-2.xhtml", "Глава первая: «Начало»"],
       ["ch-c3.xhtml", "第三章"],
     ]);
-    expect(await zip.file("OEBPS/toc.ncx")!.async("string")).toContain(
-      `content="${meta.identifier}"`,
-    );
-    expect(await zip.file("OEBPS/ch-c3.xhtml")!.async("string")).toBe(chapters[2].document);
+    expect(await zip.file("toc.ncx")!.async("string")).toContain(`content="${meta.identifier}"`);
+    expect(await zip.file("ch-c3.xhtml")!.async("string")).toBe(chapters[2].document);
   });
 
   it("compiles a book with no pictures, description or rights", async () => {
@@ -131,7 +129,7 @@ describe("releaseEpubFiles", () => {
       chapters.slice(0, 1),
       [],
     );
-    const opf = await (await JSZip.loadAsync(bytes)).file("OEBPS/package.opf")!.async("string");
+    const opf = await (await JSZip.loadAsync(bytes)).file("package.opf")!.async("string");
     expect(opf).not.toMatch(/dc:description|dc:rights|cover-image/);
     expect(opf).toContain("<dc:language>fr</dc:language>");
   });
@@ -145,21 +143,21 @@ describe("releaseEpubFiles", () => {
     );
     const zip = await JSZip.loadAsync(bytes);
     const names = Object.keys(zip.files);
-    expect(names).not.toContain("OEBPS/ch-aB-2.xhtml");
-    expect(names).not.toContain("OEBPS/res/OPS/img/été.png");
-    for (const path of ["OEBPS/package.opf", "OEBPS/nav.xhtml", "OEBPS/toc.ncx"]) {
+    expect(names).not.toContain("ch-aB-2.xhtml");
+    expect(names).not.toContain("res/OPS/img/été.png");
+    for (const path of ["package.opf", "nav.xhtml", "toc.ncx"]) {
       const text = await zip.file(path)!.async("string");
       expect(text, path).not.toContain("ch-aB-2.xhtml");
       expect(text, path).not.toContain("Глава первая");
       expect(text, path).toContain("ch-c3.xhtml");
     }
-    const opf = await zip.file("OEBPS/package.opf")!.async("string");
+    const opf = await zip.file("package.opf")!.async("string");
     expect(opf).not.toContain("cover-image");
     expect([...opf.matchAll(/<itemref idref="([^"]+)"\/>/g)].map((m) => m[1])).toEqual([
       "c0",
       "c1",
     ]);
-    expect(await zip.file("OEBPS/toc.ncx")!.async("string")).toContain('playOrder="2"');
+    expect(await zip.file("toc.ncx")!.async("string")).toContain('playOrder="2"');
   });
 });
 
