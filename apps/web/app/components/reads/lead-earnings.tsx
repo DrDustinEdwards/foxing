@@ -9,6 +9,18 @@ import { money, must } from "~/lib/read-form";
 import { FormError } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];
+// A class's order is refunded only by canceling its read.
+const canRefund = (o: Sale) =>
+  (o.status === "paid" || o.status === "past_due") && o.price?.kind !== "group";
+const STATUS: Record<Sale["status"], string> = {
+  pending: "not paid yet",
+  paid: "paid",
+  past_due: "payment failed",
+  cancelled: "canceled", // codespell:ignore
+  refunded: "refunded",
+  disputed: "disputed",
+  expired: "expired",
+};
 const nameOf = (o: Sale) => o.buyer?.displayName ?? o.buyer?.username ?? "A reader";
 
 export function LeadEarnings({ readId }: { readId: string }) {
@@ -22,16 +34,13 @@ export function LeadEarnings({ readId }: { readId: string }) {
       </p>
     );
   }
-  if (list.isError) return <FormError error="The earnings did not load. Reload the page." />;
+  if (list.isLoadingError) return <FormError error="The earnings did not load. Reload the page." />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
-  const sum = (label: string, cents: number, taken = false) => (
+  const sum = (label: string, cents: number) => (
     <div className="cap-spread" data-gap="4">
       <dt className="cap-text">{label}</dt>
-      <dd className="cap-text">
-        {taken && cents ? "−" : ""}
-        {money(cents, total.currency)}
-      </dd>
+      <dd className="cap-text">{money(cents, total.currency)}</dd>
     </div>
   );
   const asked = refunding.subject;
@@ -45,9 +54,9 @@ export function LeadEarnings({ readId }: { readId: string }) {
           <dd className="cap-text">{total.paidSeats}</dd>
         </div>
         {sum("Readers paid", total.grossCents)}
-        {sum("Refunded", total.refundedCents, true)}
-        {sum("Card fees", total.cardFeeCents, true)}
-        {sum("Foxing's 15%", total.foxingFeeCents, true)}
+        {sum("Refunded", total.refundedCents)}
+        {sum("Card fees", total.cardFeeCents)}
+        {sum("Foxing's fee", total.foxingFeeCents)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours
@@ -57,7 +66,8 @@ export function LeadEarnings({ readId }: { readId: string }) {
           </dd>
         </div>
       </dl>
-      <p className="cap-text" data-size="small" data-face="ui">
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        Yours counts a payment once it has settled, a few minutes after it is made.{" "}
         <Link to="/payouts">When and how you are paid</Link>
       </p>
 
@@ -68,13 +78,13 @@ export function LeadEarnings({ readId }: { readId: string }) {
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{nameOf(o)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {o.price ? money(o.price.cents, o.price.currency) : ""} · {o.status}
+                  {o.price ? money(o.price.cents, o.price.currency) : ""} · {STATUS[o.status]}
                   {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
                   {" · "}
                   <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
-              {o.status === "paid" ? (
+              {canRefund(o) ? (
                 <button
                   type="button"
                   className="cap-btn"
@@ -109,7 +119,12 @@ export function LeadEarnings({ readId }: { readId: string }) {
       <ConfirmDialog
         open={asked !== null}
         title={`Refund ${asked ? nameOf(asked) : "this reader"}?`}
-        body={["The money goes back to their card, and your share of it goes back too."]}
+        body={[
+          "The money goes back to their card, and your share of it is taken back from what you are owed.",
+          asked?.price?.kind === "monthly"
+            ? "Their newest payment is returned and the monthly payment stops."
+            : "Their seat in the read ends.",
+        ]}
         action="Refund"
         cancelLabel="Keep it"
         perform={async () => must(asked && (await refund.run(asked.id)))}

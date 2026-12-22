@@ -29,9 +29,17 @@ export function meta() {
 
 const STATUS = {
   none: "Not set up yet.",
-  incomplete: "Stripe still needs some details from you.",
-  enabled: "Set up. You can publish reads with a price.",
+  incomplete: "Stripe is not ready to pay you yet. Continue to see if it needs anything.",
+  enabled: "Set up. Stripe can pay you.",
   restricted: "Stripe has paused payouts until you give it what it asks for.",
+};
+
+const PAID: Record<string, string> = {
+  pending: "on its way",
+  in_transit: "on its way",
+  paid: "paid",
+  failed: "failed",
+  canceled: "canceled",
 };
 
 function Paid() {
@@ -39,7 +47,7 @@ function Paid() {
   const pages = list.data?.pages ?? [];
   const payouts = pages.flatMap((p) => p.payouts);
   if (list.isPending) return null;
-  if (list.isError) return <FormError error="Your payouts did not load. Reload the page." />;
+  if (list.isLoadingError) return <FormError error="Your payouts did not load. Reload the page." />;
   const { currency, balanceCents } = pages[0];
   return (
     <section className="cap-stack" data-gap="3">
@@ -47,8 +55,8 @@ function Paid() {
         Paid out
       </h2>
       <p className="cap-text">
-        {money(balanceCents, currency)} is waiting. Payouts go on the 1st of each month once $25 or
-        more is owed.
+        {money(balanceCents, currency)} is available to pay out. Foxing pays you at most once a
+        month, as soon as $25 or more is available.
       </p>
       {payouts.length === 0 ? (
         <p className="cap-text" data-tone="dim">
@@ -60,7 +68,7 @@ function Paid() {
             <li key={p.id} className="cap-spread fx-lead-chapter" data-gap="4">
               <span className="cap-text">{money(p.amountCents, currency)}</span>
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {p.status} · <Time at={p.arrivesAt} format="exact" />
+                {PAID[p.status] ?? p.status} · <Time at={p.arrivesAt} format="date" />
               </span>
             </li>
           ))}
@@ -133,7 +141,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
           <p className="cap-text" role="status">
             {account.isPending
               ? "Loading..."
-              : account.isError || !status
+              : !status
                 ? "Your payout account did not load. Reload the page."
                 : STATUS[status]}
           </p>

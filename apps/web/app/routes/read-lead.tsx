@@ -112,7 +112,8 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
   const page = live as LeaderPage;
   const { read, leading } = page;
   const isLeader = page.seat.role === "owner";
-  const earns = isLeader && !!read.price && !!read.publishedAt;
+  // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
+  const earns = isLeader && !!read.publishedAt;
   const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
   // The read's own page still lives under /clubs; that address will redirect when it moves.
   const path = `/clubs/${read.slug ?? read.id}`;
