@@ -1,9 +1,10 @@
-import { useUpdateClub } from "@foxing/client";
+import { useRemoveSchedule, useUpdateClub } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { BookOpen } from "phosphor-react-native";
+import { BookOpen, Plus } from "phosphor-react-native";
 import { useMemo, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Alert, Image, Pressable, Text, View } from "react-native";
 import { BookSearch } from "@/components/clubs/create-club-steps";
+import { AddScheduleModal } from "@/components/clubs/meeting-poll-modals";
 import { MeetingsPollsSection } from "@/components/clubs/meetings-polls-section";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -30,6 +31,8 @@ export function ReadingTab({
   );
   const update = useUpdateClub();
   const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const removeEntry = useRemoveSchedule();
   return (
     <View>
       {club.currentBook ? (
@@ -148,17 +151,29 @@ export function ReadingTab({
       </View>
 
       <View className="p-4 mt-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-        <Text
-          style={{
-            fontFamily: Fonts.uiMedium,
-            fontSize: 12,
-            color: colors.textTertiary,
-            textTransform: "uppercase",
-            letterSpacing: 0.6,
-          }}
-        >
-          Reading schedule
-        </Text>
+        <View className="flex-row items-center justify-between">
+          <Text
+            style={{
+              fontFamily: Fonts.uiMedium,
+              fontSize: 12,
+              color: colors.textTertiary,
+              textTransform: "uppercase",
+              letterSpacing: 0.6,
+            }}
+          >
+            Reading schedule
+          </Text>
+          {page.isModerator ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add to the schedule"
+              onPress={() => setAdding(true)}
+              hitSlop={10}
+            >
+              <Plus color={colors.brandUi} size={18} weight="bold" />
+            </Pressable>
+          ) : null}
+        </View>
         {scheduleSorted.length === 0 ? (
           <Text
             style={{
@@ -183,8 +198,20 @@ export function ReadingTab({
                     ? colors.textTertiary
                     : colors.info;
               return (
-                <View
+                <Pressable
                   key={s.id}
+                  disabled={!page.isModerator}
+                  accessibilityHint={page.isModerator ? "Hold to remove" : undefined}
+                  onLongPress={() =>
+                    Alert.alert("Remove from the schedule?", s.chapterName, [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Remove",
+                        style: "destructive",
+                        onPress: () => removeEntry.fire({ clubId: club.id, scheduleId: s.id }),
+                      },
+                    ])
+                  }
                   className="flex-row items-center justify-between"
                   style={{ paddingVertical: 8 }}
                 >
@@ -218,14 +245,79 @@ export function ReadingTab({
                   >
                     {status}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
         )}
       </View>
 
+      <AddScheduleModal
+        visible={adding}
+        onClose={() => setAdding(false)}
+        clubId={club.id}
+        lastUnlock={scheduleSorted.at(-1)?.unlockDate ?? null}
+      />
+
       <MeetingsPollsSection page={page} />
+    </View>
+  );
+}
+
+/** What the club is on now: the latest chapter the schedule has opened, with the way into the book and its discussion. */
+export function NowReading({
+  page,
+  onRead,
+  onDiscuss,
+}: {
+  page: W.ClubPage;
+  onRead: (bookId: string) => void;
+  /** The chapter's thread when one exists, else null: the screen starts one. */
+  onDiscuss: (chapterName: string, threadId: string | null) => void;
+}) {
+  const colors = useColors();
+  const [now] = useState(() => Date.now());
+  const current = page.schedule
+    .filter((s) => s.unlockDate <= now)
+    .sort((a, b) => b.unlockDate - a.unlockDate)[0];
+  const book = page.club.currentBook;
+  if (!current || !page.isMember) return null;
+  const thread = page.threads.find((t) => t.chapter === current.chapterName);
+
+  return (
+    <View
+      className="mx-4 mb-3 p-3 rounded-2xl flex-row items-center"
+      style={{ backgroundColor: colors.brandSubtle, gap: 8 }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.brandSubtleText }}>
+          Now reading
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandSubtleText }}
+        >
+          {current.chapterName}
+        </Text>
+      </View>
+      {[
+        book ? { label: "Read", onPress: () => onRead(book.id) } : null,
+        { label: "Discuss", onPress: () => onDiscuss(current.chapterName, thread?.id ?? null) },
+      ].map((action) =>
+        action ? (
+          <Pressable
+            key={action.label}
+            accessibilityRole="button"
+            onPress={action.onPress}
+            className="px-3 py-2 rounded-full"
+            style={{ backgroundColor: colors.brandUi }}
+          >
+            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textOnBrand }}>
+              {action.label}
+            </Text>
+          </Pressable>
+        ) : null,
+      )}
     </View>
   );
 }
