@@ -9,7 +9,6 @@ import { PageShell } from "~/components/page-shell";
 import { Button, Container, EmptyState } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import type { LibraryEntry as Entry, TodayRead } from "@foxing/types";
-import { dateFormat } from "enarratio";
 import { useEffect } from "react";
 import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
@@ -126,7 +125,9 @@ export default function Today({ loaderData }: Route.ComponentProps) {
 
 const readPath = (read: { id: string; slug: string | null }) => `/reads/${read.slug ?? read.id}`;
 
-const formatOpens = dateFormat({ time: true });
+/** In the reader's own zone, which the browser knows: "Wednesday at 6:00 AM". */
+const formatOpens = (at: Date) =>
+  `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 
 /** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
 function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {

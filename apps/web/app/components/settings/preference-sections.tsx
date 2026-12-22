@@ -207,20 +207,18 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
       <form onSubmit={(e) => void save(e)} className="cap-stack">
         <div className="cap-stack" data-gap="4">
           {NOTIFICATION_CATEGORIES.map((cat) => (
-            <div key={cat} className="cap-stack" data-gap="2">
-              <ToggleRow
-                checked={categories[cat] ?? false}
-                onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}
-                label={NOTIFICATION_LABELS[cat].label}
-              />
-              {categories[cat] ? (
-                <ToggleRow
-                  checked={emailCategories[cat] ?? true}
-                  onChange={(on) => setEmailCategories((c) => ({ ...c, [cat]: on }))}
-                  label={`${NOTIFICATION_LABELS[cat].label} by email`}
-                />
-              ) : null}
-            </div>
+            <ToggleRow
+              key={cat}
+              label={NOTIFICATION_LABELS[cat].label}
+              caption="Alert"
+              checked={categories[cat] ?? false}
+              onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}
+              second={{
+                caption: "Email",
+                checked: (categories[cat] ?? false) && (emailCategories[cat] ?? true),
+                onChange: (on) => setEmailCategories((c) => ({ ...c, [cat]: on })),
+              }}
+            />
           ))}
         </div>
         <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
