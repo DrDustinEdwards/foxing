@@ -321,7 +321,7 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const canvas = READING_CANVAS[settings.theme];
-  const companion = useReaderHelp(book.id, chapter, canvas);
+  const companion = useReaderHelp(book.id, shareableClubs[0]?.id, canvas);
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
   const marks = annotations.filter(
     (a) => (a.type === "highlight" || a.type === "note") && a.locator,

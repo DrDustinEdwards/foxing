@@ -81,8 +81,6 @@ export default function Reader() {
   const [clubPanelOpen, setClubPanelOpen] = useState(false);
   const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [companionTool, setCompanionTool] = useState<CompanionTool | null>(null);
-  const [findQuery, setFindQuery] = useState("");
-  const [findSubmitted, setFindSubmitted] = useState<string | null>(null);
   const previousChapterRef = useRef<string | null>(null);
   const [ttsOpen, setTtsOpen] = useState(false);
   const [ttsText, setTtsText] = useState("");
@@ -176,13 +174,7 @@ export default function Reader() {
         setChatOpen(true);
         break;
       case "character_map":
-      case "book_insight":
-      case "semantic_search":
-      case "chapter_feature":
-      case "deep_dive":
       case "discussion_starter":
-        setFindQuery("");
-        setFindSubmitted(null);
         setCompanionTool(action);
         break;
       case "highlights":
@@ -382,6 +374,7 @@ export default function Reader() {
         bookId={book.id}
         bookTitle={book.title}
         chapterTitle={currentChapter.title}
+        readId={matchingClubs[0]?.id}
         targetLanguage={prefs.targetLanguage}
         writes={writes}
         wordSheet={wordSheet}
@@ -396,10 +389,6 @@ export default function Reader() {
         }}
         companionTool={companionTool}
         onCloseTool={() => setCompanionTool(null)}
-        findQuery={findQuery}
-        setFindQuery={setFindQuery}
-        findSubmitted={findSubmitted}
-        setFindSubmitted={setFindSubmitted}
         translateText={translateText}
         onCloseTranslate={() => setTranslateText(null)}
       />

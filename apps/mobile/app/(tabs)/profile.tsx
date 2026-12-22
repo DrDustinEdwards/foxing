@@ -3,7 +3,7 @@ import { useMe, useMyAnnotations, useProfilePage, useStats } from "@foxing/clien
 import { useState } from "react";
 import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
 import { useRouter } from "expo-router";
-import { SignOut, BookOpen, GearSix, Sparkle } from "phosphor-react-native";
+import { SignOut, BookOpen, GearSix } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -14,7 +14,6 @@ import { RecentHighlightsSection } from "@/components/profile/recent-highlights-
 import { Section } from "@/components/profile/profile-section";
 import { Divider, StatTile } from "@/components/profile/stat-tile";
 import { StatBlock, StatLine } from "@/components/profile/stat-block";
-import { CompanionSheet } from "@/components/reader/companion-sheet";
 
 export default function ProfileScreen() {
   const colors = useColors();
@@ -26,9 +25,7 @@ export default function ProfileScreen() {
   const stats = useStats().data;
   const highlights = (useMyAnnotations(["highlight"]).data ?? []).slice(0, 3);
   const [editing, setEditing] = useState(false);
-  const [personalityOpen, setPersonalityOpen] = useState(false);
   const reading = publicPage?.currentlyReading[0] ?? null;
-  const anchorBookId = reading?.bookId ?? publicPage?.finishedBooks[0]?.bookId ?? null;
 
   const signOut = async () => {
     try {
@@ -90,36 +87,6 @@ export default function ProfileScreen() {
                 onPress={() => router.push("/follows?tab=followers" as never)}
               />
             </View>
-
-            {anchorBookId ? (
-              <Pressable
-                onPress={() => setPersonalityOpen(true)}
-                accessibilityRole="button"
-                className="flex-row items-center"
-                style={{
-                  marginBottom: 24,
-                  padding: 14,
-                  borderRadius: 16,
-                  backgroundColor: colors.brandSubtle,
-                  borderWidth: 1,
-                  borderColor: colors.borderSubtle,
-                  gap: 10,
-                }}
-              >
-                <Sparkle color={colors.brandSubtleText} size={18} />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.uiMedium,
-                      fontSize: 14,
-                      color: colors.brandSubtleText,
-                    }}
-                  >
-                    Your reading personality
-                  </Text>
-                </View>
-              </Pressable>
-            ) : null}
 
             {reading ? (
               <Section title="Currently Reading">
@@ -286,13 +253,6 @@ export default function ProfileScreen() {
       {profile ? (
         <EditProfileSheet visible={editing} profile={profile} onClose={() => setEditing(false)} />
       ) : null}
-
-      <CompanionSheet
-        visible={personalityOpen}
-        title="Your reading personality"
-        request={anchorBookId ? { action: "reading_personality", bookId: anchorBookId } : null}
-        onClose={() => setPersonalityOpen(false)}
-      />
     </Screen>
   );
 }

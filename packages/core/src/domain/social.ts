@@ -11,6 +11,7 @@ import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
+import * as companionRepo from "../repositories/companion";
 import * as notificationsRepo from "../repositories/notifications";
 import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
@@ -74,6 +75,13 @@ export async function blockUser(db: Db, actor: EventActor, targetUserId: string)
 }
 
 export async function report(db: Db, actor: EventActor, input: CreateReportInput): Promise<void> {
+  if (input.targetType === "ai_answer") {
+    // Nobody wrote it, so the report keeps the answer itself for the admin queue.
+    const reportedText = await companionRepo.answerText(db, actor.userId, input.targetId);
+    if (!reportedText) throw domainErrors.notFound("There is nothing here to report.");
+    await safetyRepo.createReport(db, { ...input, reporterId: actor.userId, reportedText });
+    return;
+  }
   const reportedUserId = await safetyRepo.reportedAuthor(db, input.targetType, input.targetId);
   if (!reportedUserId) throw domainErrors.notFound("There is nothing here to report.");
   if (reportedUserId === actor.userId) throw domainErrors.validation("You cannot report yourself.");
