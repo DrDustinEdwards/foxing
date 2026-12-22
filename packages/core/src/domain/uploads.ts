@@ -18,7 +18,7 @@ const FONT_ALGORITHMS = new Set([
 ]);
 
 export function isUploadSlug(slug: string): boolean {
-  return slug.startsWith("u-");
+  return slug.startsWith("u_");
 }
 
 function refuseDrm(files: ExplodeResult["files"]): void {
@@ -60,25 +60,30 @@ export async function addUpload(
     ["manifest.json", JSON.stringify(exploded.manifest)],
     ["position-list.json", JSON.stringify(exploded.positionList)],
   ];
-  for (let i = 0; i < entries.length; i += 8)
-    await Promise.all(entries.slice(i, i + 8).map(([k, v]) => put(k, v)));
-
   const { title, author, language } = exploded.manifest.metadata;
-  const [row] = await db
-    .insert(books)
-    .values({
-      title: title.slice(0, 300),
-      author: (author ?? "Unknown author").slice(0, 200),
-      slug,
-      source: "upload",
-      sourceType: "upload",
-      language: language.slice(0, 12),
-      epubUrl: `reader/${slug}/manifest.json`,
-      addedBy: actor.userId,
-    })
-    .returning({ id: books.id });
-  await changeBookStatus(db, actor, row.id, "reading");
-  return { bookId: row.id, slug, title };
+  let bookId: string;
+  try {
+    for (let i = 0; i < entries.length; i += 8)
+      await Promise.all(entries.slice(i, i + 8).map(([k, v]) => put(k, v)));
+    [{ id: bookId }] = await db
+      .insert(books)
+      .values({
+        title: title.slice(0, 300),
+        author: (author ?? "Unknown author").slice(0, 200),
+        slug,
+        source: "upload",
+        sourceType: "upload",
+        language: language.slice(0, 12),
+        epubUrl: `reader/${slug}/manifest.json`,
+        addedBy: actor.userId,
+      })
+      .returning({ id: books.id });
+  } catch (err) {
+    await deleteFiles(bucket, slug); // no half-stored book
+    throw err;
+  }
+  await changeBookStatus(db, actor, bookId, "reading");
+  return { bookId, slug, title };
 }
 
 export async function removeUpload(
@@ -92,11 +97,15 @@ export async function removeUpload(
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.addedBy, userId), eq(books.sourceType, "upload")));
   if (!book) throw domainErrors.notFound("Book not found.");
+  await deleteFiles(bucket, book.slug);
+  await db.delete(books).where(eq(books.id, book.id));
+}
+
+async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
   let cursor: string | undefined;
   do {
-    const page = await bucket.list({ prefix: `reader/${book.slug}/`, cursor });
+    const page = await bucket.list({ prefix: `reader/${slug}/`, cursor });
     if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  await db.delete(books).where(eq(books.id, book.id));
 }

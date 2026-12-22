@@ -184,8 +184,8 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// An uploaded book opens straight in the reader: it has no public page.
-const isUploadSlug = (slug: string) => slug.startsWith("u-");
+// An uploaded book opens straight in the reader: it has no public page. Its slug starts u_, which no catalog slug does.
+const isUploadSlug = (slug: string) => slug.startsWith("u_");
 const bookHref = (slug: string) => (isUploadSlug(slug) ? `/read/${slug}` : `/books/${slug}`);
 
 function UploadBook() {
