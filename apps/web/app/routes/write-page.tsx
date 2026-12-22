@@ -164,6 +164,7 @@ function Recommendations({ recommends }: Pick<MyWriterPage, "recommends">) {
               id="username"
               name="username"
               required
+              readOnly={pending}
               autoCapitalize="none"
               className="cap-input py-2 fx-lead-short"
             />
