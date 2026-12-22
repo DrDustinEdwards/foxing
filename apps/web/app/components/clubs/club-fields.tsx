@@ -75,7 +75,7 @@ export function ClubFields({ club }: { club?: BookClubCard }) {
           className="cap-input py-2 fx-club-new-input"
         />
         <p id="price-help" className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Left at Free, the amount is ignored. Dues need payouts set up first; you keep 85% after
+          Left at Free, the amount is ignored. Dues need payouts set up first; you keep 90% after
           the card fee.
         </p>
       </Field>

@@ -231,26 +231,35 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
 }
 
 /**
- * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
- * a read they handed over can still be refunded, and Stripe takes a refunded share back only from money still in the leader's Stripe
- * balance, which the five-minute job finds through the transfer once their row is gone. What Stripe holds for them, and payments
- * whose share had not been sent yet, are logged for a person to send when the refunds have run out.
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded. Shares not sent yet are sent now,
+ * while the payments still name their leader. Nothing is paid out here: readers of a read they handed over can still be refunded,
+ * and Stripe takes a refunded share back only from money still in the leader's Stripe balance, which the five-minute job finds
+ * through the transfer once their row is gone. Their Stripe account is kept for the payout job, which pays out all it holds when
+ * the refunds have run out. A share that could not be sent (Stripe had not yet said what the card cost) is logged for a person.
  */
-export async function leaderLeaves(m: Money, userId: string) {
+export async function leaderLeaves(m: Money, userId: string, now = new Date()) {
   const account = await paymentsRepo.getLeaderAccount(m.db, userId);
   if (!account) return;
-  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
-  // An account Stripe has closed must not keep its owner from deleting theirs.
-  const balance = await m.client
-    .getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
-    .catch((err) => ({ error: String(err) }));
-  const empty = !("error" in balance) && balance.availableCents + balance.pendingCents === 0;
-  if (empty && unsentCents === 0) return;
-  logEvent(
-    "billing_leader_left",
-    { accountId: account.stripeAccountId, unsentCents, ...balance },
-    { level: "error" },
+  const unsent = await paymentsRepo.listUnsettledPayments(m.db, SETTLE_BATCH, userId);
+  await eachClaimed(
+    m,
+    "settle",
+    unsent,
+    () => now,
+    (r) => settle(m, r.payment, r.order, now),
   );
+  await paymentsRepo.addLeftLeader(m.db, {
+    stripeAccountId: account.stripeAccountId,
+    currency: account.currency,
+    leftAt: now,
+  });
+  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
+  if (unsentCents > 0)
+    logEvent(
+      "billing_leader_left",
+      { accountId: account.stripeAccountId, unsentCents },
+      { level: "error" },
+    );
 }
 
 /**

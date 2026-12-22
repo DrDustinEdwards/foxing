@@ -55,14 +55,14 @@ const month = (id: string) => ({
   parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
 });
 
-/** The leader owes the 799 share of one refunded seat, which Stripe would not take back. */
+/** The leader owes the 846 share of one refunded seat, which Stripe would not take back, and the 59 its card cost. */
 async function indebt(f: Fake) {
   const first = await buySeat(f, "r1", "one");
   f.set.refuseReversal = true;
   await post(f, `/orders/${first}/refund`, "leader");
   await sweep(f);
   f.set.refuseReversal = false;
-  expect((await paymentsOf(first))[0].debtCents).toBe(799);
+  expect((await paymentsOf(first))[0].debtCents).toBe(905);
 }
 
 /** Stripe says this much of the order's payment has been refunded. */
@@ -77,7 +77,7 @@ describe("a leader's share", () => {
     await sweepTogether(f);
     expect(f.asked.transfers).toHaveLength(1);
     // The order's fees are its payments' fees, however often they are written.
-    expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 142 });
+    expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 95 });
   });
 
   it("has a debt kept from it once, when two payments are settled together", async () => {
@@ -90,9 +90,9 @@ describe("a leader's share", () => {
     const sent = [(await paymentsOf(two))[0], (await paymentsOf(three))[0]].map(
       (p) => p.transferCents,
     );
-    // One share went to the debt and the other went out whole: 799 kept, not 1598.
-    expect(sent.sort()).toEqual([0, 799]);
-    expect(f.asked.transfers.map((t) => t.amountCents)).toEqual([799, 799]);
+    // One share went to the debt and the other paid the last 59 of it: 905 kept, once.
+    expect(sent.sort()).toEqual([0, 787]);
+    expect(f.asked.transfers.map((t) => t.amountCents)).toEqual([846, 787]);
   });
 
   it("kept for a debt is owed again when its own payment is refunded", async () => {
@@ -108,11 +108,12 @@ describe("a leader's share", () => {
     await sweep(f);
     // Nothing was sent, so there is nothing to ask Stripe for: the share is owed.
     expect(f.asked.reversals).toHaveLength(0);
-    expect((await paymentsOf(second))[0]).toMatchObject({ reversedCents: 0, debtCents: 799 });
+    expect((await paymentsOf(second))[0]).toMatchObject({ reversedCents: 0, debtCents: 905 });
+    // 964 is owed now: the 59 left of the first debt and all of the second.
     const third = await buySeat(f, "r1", "three");
     expect((await paymentsOf(third))[0].transferCents).toBe(0);
     const fourth = await buySeat(f, "r1", "four");
-    expect((await paymentsOf(fourth))[0].transferCents).toBe(799);
+    expect((await paymentsOf(fourth))[0].transferCents).toBe(728);
   });
 
   it("is not taken back twice when Stripe took it and Foxing never wrote it down", async () => {
@@ -120,16 +121,16 @@ describe("a leader's share", () => {
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await refundedTo(f, orderId, 400);
-    // Stripe took the 320 back, and the job stopped before saying so.
-    f.set.reversed.set("tr_1", 320);
+    // Stripe took the 362 back, and the job stopped before saying so.
+    f.set.reversed.set("tr_1", 362);
     await sweep(f);
     expect(f.asked.reversals).toHaveLength(0);
-    expect((await paymentsOf(orderId))[0].reversedCents).toBe(320);
+    expect((await paymentsOf(orderId))[0].reversedCents).toBe(362);
     // The rest of the refund takes only the rest of the share.
     await refundedTo(f, orderId, 1000);
     await sweepTogether(f);
-    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 479 }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 484 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 846, debtCents: 59 });
   });
 
   it("stays with whoever led the read when it was paid", async () => {
@@ -144,10 +145,10 @@ describe("a leader's share", () => {
     f.set.refuseReversal = true;
     await post(f, `/orders/${before}/refund`, "new");
     await sweep(f);
-    expect((await paymentsOf(before))[0]).toMatchObject({ leaderId: "leader", debtCents: 799 });
+    expect((await paymentsOf(before))[0]).toMatchObject({ leaderId: "leader", debtCents: 905 });
     // The debt is the old leader's: the new leader's first share goes out whole.
     await buySeat(f, "r1", "two");
-    expect(f.asked.transfers.at(-1)).toMatchObject({ accountId: "acct_new", amountCents: 799 });
+    expect(f.asked.transfers.at(-1)).toMatchObject({ accountId: "acct_new", amountCents: 846 });
   });
 
   it("waits for a leader Stripe has stopped, and holds nobody else up", async () => {
@@ -397,13 +398,17 @@ describe("a payment a bank is disputing", () => {
     expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(0);
     const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
-    expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(share);
-    // The bank takes back half: half the share is taken back from the leader, and the seat stays.
+    // The share, and the card fee the leader would bear.
+    const whole = share + payment.cardFeeCents;
+    expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(whole);
+    // The bank takes back half: the leader owes half of that and Stripe's $15 for the dispute, and the seat stays.
     await f.send("charge.dispute.closed", { ...dispute, amount: 1500, status: "lost" });
     expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 1500 });
     expect((await seatOf("r1", "reader")).status).toBe("active");
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ amountCents: Math.ceil(share / 2) }]);
+    const owed = Math.ceil(whole / 2) + 1500;
+    expect(f.asked.reversals).toMatchObject([{ amountCents: share }]);
+    expect((await paymentsOf(orderId))[0].debtCents).toBe(owed - share);
     expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(0);
   });
 
@@ -546,8 +551,8 @@ describe("two runs of the job five minutes apart, the first still working", () =
       orderEvents.sweepPayments(f.m, () => times.shift() ?? late),
       orderEvents.sweepPayments(f.m, () => late),
     ]);
-    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 799 }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 846 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 846, debtCents: 59 });
   });
 });
 
@@ -561,20 +566,20 @@ describe("a refunded share the leader's balance covers only in part", () => {
     f.set.pendingCents = 200;
     await post(f, `/orders/${orderId}/refund`, "leader");
     await sweep(f);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 299 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 405 });
     await sweep(f);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 299 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 405 });
     // What is still in the leader's balance is never paid out to them.
-    f.set.balanceCents = 3400;
+    f.set.balanceCents = 6400;
     f.set.pendingCents = 0;
     expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-10T09:00:00Z"))).toEqual({
       paid: 1,
     });
-    expect(f.asked.payouts).toMatchObject([{ amountCents: 2900 }]);
+    expect(f.asked.payouts).toMatchObject([{ amountCents: 5900 }]);
     f.set.balanceCents = 500;
     await sweep(f);
     expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 500 }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 500, debtCents: 299 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 500, debtCents: 405 });
   });
 });
 

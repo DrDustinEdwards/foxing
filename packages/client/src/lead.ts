@@ -306,6 +306,16 @@ export const ORDER_WORDS: Record<OrderStatus, string> = {
   expired: "expired",
 };
 
+/** What a leader is told about their money, on the web and the phone; the numbers are core's billing config, and a test holds them to it. */
+export const LEADER_MONEY_WORDS = {
+  keeps:
+    "When readers pay for a seat in a read you lead, you keep 90% of what is left after the card fee.",
+  paidOut:
+    "Foxing pays you at most once a month, as soon as $50 or more is available, and once a year whatever is waiting.",
+  givenBack:
+    "A refund takes back your share and the card fee on it, and it is held back from payouts until Stripe has taken it. A payment a bank takes back costs you $15 more.",
+};
+
 /** Whether Stripe can pay the leader. */
 export const PAYOUTS_WORDS = {
   none: "Not set up yet.",
