@@ -413,7 +413,7 @@ describe("the Stripe client", () => {
       { status: 400, body: { error: { code: "balance_insufficient" } } },
       { status: 400, body: { error: { code: "transfers_not_allowed" } } },
       { status: 500, body: {} },
-      { body: { id: "tr_1", amount_reversed: 200 } },
+      { body: { id: "tr_1", amount_reversed: 200, destination: "acct_1", currency: "usd" } },
       { body: { id: "in_1", status: "void" } },
       { status: 400, body: { error: { code: "invoice_not_editable" } } },
     );
@@ -452,7 +452,11 @@ describe("the Stripe client", () => {
     // Only a balance too small is "will not give it back". Any other no, and Stripe being down, fail: the next run asks again.
     await expect(client.reverseTransfer(back)).rejects.toThrow();
     await expect(client.reverseTransfer(back)).rejects.toThrow();
-    expect(await client.getTransferReversed("tr_1")).toBe(200);
+    expect(await client.getTransfer("tr_1")).toEqual({
+      reversedCents: 200,
+      accountId: "acct_1",
+      currency: "usd",
+    });
     expect(sent[6]).toMatchObject({
       method: "GET",
       url: "https://api.stripe.com/v1/transfers/tr_1",

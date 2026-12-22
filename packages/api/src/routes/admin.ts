@@ -20,6 +20,7 @@ import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit, requireAdmin } from "./admin-shared";
 import { money } from "./billing";
+import { readBilling } from "./reads";
 
 export const adminRoutes = new Hono<Env>();
 
@@ -216,7 +217,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   if (target.isAdmin) throw errors.forbidden("An admin account cannot be deleted from here.");
   // Nothing may go on charging a card whose owner is gone.
   await ordersDomain.endBuyerBilling(money(c), id);
-  await deleteAccount(c.get("db"), id);
+  await deleteAccount(c.get("db"), id, {}, readBilling(c));
   await audit(c, "user.delete", { id });
   return c.json({ ok: true });
 });

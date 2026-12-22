@@ -357,6 +357,8 @@ export async function handOverRead(
   }
   const stmts = handOverStatements(db, read, actor.userId, toUserId, false);
   await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  // The new leader's own seat is no longer one they pay for.
+  await billing.stopSeatBilling(readId, toUserId);
   return requireClub(db, readId);
 }
 

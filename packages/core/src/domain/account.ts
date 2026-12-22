@@ -209,7 +209,7 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
 /**
  * GET /account/reads: what deleting the account does to each read the person leads, so one person leaving never deletes everyone
  * else's talk. A read goes to someone who may take it over (domain/reads.ts canTakeOver), or is canceled with refunds and goes with
- * the account. `refundCents` is PAY's to fill.
+ * the account. `refundCents` is what canceling it would give back to its readers.
  */
 export async function accountReads(
   db: Db,
@@ -255,7 +255,7 @@ export async function accountReads(
             : "cancel",
       candidates,
       suggested: candidates[0]?.userId ?? null,
-      refundCents: 0,
+      refundCents: candidates.length > 0 ? 0 : await billing.refundOnCancel(read.id),
     });
   }
   return out;
@@ -299,6 +299,7 @@ async function erasureStatements(
 ): Promise<BatchItem<"sqlite">[]> {
   const { stmts: handover, canceled } = await handoverPlan(db, userId, successors, billing);
   for (const readId of canceled) await billing.closeReadBilling(readId, "canceled");
+  await billing.leaderLeaves(userId);
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   return [

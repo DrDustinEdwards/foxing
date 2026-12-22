@@ -146,8 +146,12 @@ export function fakeStripe() {
       set.reversed.set(a.transferId, (set.reversed.get(a.transferId) ?? 0) + a.amountCents);
       return true;
     },
-    async getTransferReversed(transferId) {
-      return set.reversed.get(transferId) ?? 0;
+    async getTransfer(transferId) {
+      return {
+        reversedCents: set.reversed.get(transferId) ?? 0,
+        accountId: "acct_leader",
+        currency: "usd",
+      };
     },
     async createLeaderAccount(a) {
       asked.accounts.push(a);

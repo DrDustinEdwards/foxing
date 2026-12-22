@@ -59,6 +59,7 @@ export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
 export { isActiveMember } from "./membership";
 export * as ordersDomain from "./orders";
+export { seatBilling } from "./seat-billing";
 export * as leaderDomain from "./leader";
 export * as orderEvents from "./order-events";
 export { type RevenueCatEvent, handleRevenueCatEvent } from "./store-events";

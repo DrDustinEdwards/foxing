@@ -3,7 +3,13 @@
 // Apple sign-in back through foxing://.
 import { expo } from "@better-auth/expo";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type ClubSuccessors, createDb, eraseAccountData, schema } from "@foxing/core";
+import {
+  type ClubSuccessors,
+  createDb,
+  eraseAccountData,
+  schema,
+  type SeatBilling,
+} from "@foxing/core";
 import {
   SessionNotFresh,
   emailConfirmURL,
@@ -24,7 +30,7 @@ import {
 } from "./email.server";
 import { PREVIEW_ORIGIN, SITE_ORIGIN } from "./origins";
 
-const leaving = new AsyncLocalStorage<ClubSuccessors>();
+const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 
 const APP_ORIGIN = "foxing://";
 
@@ -96,7 +102,8 @@ async function buildAuth(env: Env) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user: { id: string }) => {
-          await eraseAccountData(db, user.id, leaving.getStore() ?? {});
+          const left = leaving.getStore();
+          await eraseAccountData(db, user.id, left?.successors, left?.billing);
         },
       },
     },
@@ -128,15 +135,15 @@ export async function sessionUserFromRequest(
   return { id: session.user.id, email: session.user.email };
 }
 
-/** DELETE /api/v1/account's deletion, with `successors` handed to beforeDelete; "not_fresh" (nothing deleted) when the last sign-in is over 10 minutes old. */
+/** DELETE /api/v1/account's deletion, with the hand-overs and the payment moves handed to beforeDelete; "not_fresh" (nothing deleted) when the last sign-in is over 10 minutes old. */
 export async function deleteUserAccount(
   req: Request,
   env: Env,
-  successors: ClubSuccessors,
+  left: { successors: ClubSuccessors; billing: SeatBilling },
 ): Promise<"deleted" | "not_fresh"> {
   const auth = await getAuth(env);
   try {
-    await leaving.run(successors, () => auth.api.deleteUser({ headers: req.headers, body: {} }));
+    await leaving.run(left, () => auth.api.deleteUser({ headers: req.headers, body: {} }));
     return "deleted";
   } catch (err) {
     const code = (err as { body?: { code?: string } }).body?.code;

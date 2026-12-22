@@ -17,6 +17,10 @@ export type SeatBilling = {
   stopSeatBilling: (readId: string, userId: string) => Promise<void>;
   /** The read ended. Returns how many orders were refunded. */
   closeReadBilling: (readId: string, why: "canceled" | "finished") => Promise<number>;
+  /** What canceling the read now would give back to its readers in all. */
+  refundOnCancel: (readId: string) => Promise<number>;
+  /** A leader deletes their account: refunded shares are taken back and the rest of their earnings paid out. */
+  leaderLeaves: (userId: string) => Promise<void>;
   /** Whether this person may take payments: a leader account with payouts enabled, or one of Foxing's administrators. */
   payoutsEnabled: (userId: string) => Promise<boolean>;
 };
@@ -26,6 +30,8 @@ export const noBilling: SeatBilling = {
   refundSeat: async () => 0,
   stopSeatBilling: async () => {},
   closeReadBilling: async () => 0,
+  refundOnCancel: async () => 0,
+  leaderLeaves: async () => {},
   payoutsEnabled: async () => false,
 };
 

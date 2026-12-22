@@ -2,7 +2,6 @@
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { eq } from "drizzle-orm";
 import {
   type BillingClient,
   type BillingPlan,
@@ -20,7 +19,6 @@ import {
 import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
-import { user } from "../schema";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { applyRefund } from "./settle";
@@ -262,14 +260,9 @@ export async function startSeatCheckout(
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
   if (!profile?.adultConfirmedAt) throw adultRequired();
 
-  const [leader] = await m.db
-    .select({ email: user.email })
-    .from(user)
-    .where(eq(user.id, club.creatorId))
-    .limit(1);
-  const house = leader ? ctx.isAdmin(leader.email) : false;
-  if (!house && (await paymentsRepo.getLeaderAccount(m.db, club.creatorId))?.status !== "enabled")
-    throw payoutsRequired();
+  const pays = await paymentsRepo.paysTo(m.db, club.creatorId, ctx.isAdmin);
+  if (!pays) throw payoutsRequired();
+  const house = pays === "house";
 
   const group = club.priceKind === "group";
   const seatCount = group ? input.seatCount : 1;

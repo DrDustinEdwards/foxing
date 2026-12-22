@@ -324,7 +324,7 @@ export async function readPage(
     return {
       view: "public",
       ...(await joinPreview(db, read, opts.affiliate)),
-      seat: seat ? mySeat(seat) : null,
+      seat: seat ? await mySeat(db, seat) : null,
     };
   }
 
@@ -340,7 +340,7 @@ export async function readPage(
     view: "seat",
     read: info,
     chapters,
-    seat: mySeat(seat),
+    seat: await mySeat(db, seat),
     streak: read.selfPaced ? null : streakOf(chapters, nowMs),
     threads,
     polls,

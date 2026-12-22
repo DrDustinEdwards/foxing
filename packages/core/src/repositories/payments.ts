@@ -2,7 +2,7 @@
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
 import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { clubMembers, leaderAccounts, orderPayments, orders, profiles } from "../schema";
+import { clubMembers, leaderAccounts, orderPayments, orders, profiles, user } from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -38,6 +38,24 @@ export function setLeaderAccountStmt(
     .update(leaderAccounts)
     .set({ ...values, updatedAt: new Date() })
     .where(eq(leaderAccounts.stripeAccountId, stripeAccountId));
+}
+
+/**
+ * Where a seat's money goes when this person leads: `house` for one of Foxing's administrators, whose reads keep their money with
+ * Foxing; `leader` for a leader whose Stripe account can be paid; null for anyone else, who cannot sell a seat yet.
+ */
+export async function paysTo(
+  db: Db,
+  userId: string,
+  isAdmin: (email: string) => boolean,
+): Promise<"house" | "leader" | null> {
+  const [leader] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (leader && isAdmin(leader.email)) return "house";
+  return (await getLeaderAccount(db, userId))?.status === "enabled" ? "leader" : null;
 }
 
 export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRow[]> {

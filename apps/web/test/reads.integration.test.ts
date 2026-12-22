@@ -461,8 +461,8 @@ describe("seat moves", () => {
     const joined = await post<W.JoinResult>(`/reads/${id}/join`, "ann");
     expect(joined.body.seat.status).toBe("pending_payment");
     const hold = (joined.body.seat.payBy ?? 0) - Date.now();
-    expect(hold).toBeGreaterThan(29 * 60_000);
-    expect(hold).toBeLessThanOrEqual(30 * 60_000);
+    expect(hold).toBeGreaterThan(34 * 60_000);
+    expect(hold).toBeLessThanOrEqual(35 * 60_000);
     expect((await page(id, "ann")).body.view).toBe("public"); // no talk before paying
     expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe(
       "pending_payment",
