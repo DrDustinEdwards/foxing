@@ -18,7 +18,7 @@ import {
   views,
 } from "@foxing/core";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { actorOf, parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Context } from "hono";
 import type { Env } from "../types";

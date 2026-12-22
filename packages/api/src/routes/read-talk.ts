@@ -12,6 +12,7 @@ import {
   readGate,
   readTalk,
   removeInput,
+  views,
 } from "@foxing/core";
 import { errors } from "../error";
 import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
@@ -35,6 +36,18 @@ readTalkRoutes.get("/reads/:id/live", async (c) => {
   const gate = await readGate(c.get("db"), session.id, c.req.param("id"));
   if (!gate?.seat && !gate?.leads) throw errors.forbidden("Join this read to connect to it.");
   return c.get("hub").connect(gate.readId, session.id, c.req.raw);
+});
+
+readTalkRoutes.get("/reads/:id/chapters/:chapterId", async (c) => {
+  const session = requireSession(c);
+  const page = await views.chapterPage(
+    c.get("db"),
+    session.id,
+    c.req.param("id"),
+    c.req.param("chapterId"),
+  );
+  if (!page) throw errors.notFound("Chapter not found.");
+  return c.json(page);
 });
 
 // Further pages of a chapter's group notes; the first comes with the chapter page.
