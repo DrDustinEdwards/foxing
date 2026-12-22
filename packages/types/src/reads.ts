@@ -53,7 +53,7 @@ export interface SetBookChaptersInput {
 }
 
 export interface MergeChapterInput {
-  /** The neighbour that takes this chapter's notes, posts and reader records. */
+  /** The neighbor that takes this chapter's notes, posts and reader records. */
   intoChapterId: string;
 }
 
@@ -94,7 +94,7 @@ export interface CreateListingInput {
 // Reads
 
 /** Worked out from the read's dates, never stored. */
-export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled";
+export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled"; // codespell:ignore
 
 export interface ReadPrice {
   cents: number;
@@ -167,7 +167,7 @@ export interface ReadInfo extends ReadCard {
   createdAt: number;
   publishedAt: number | null;
   finishedAt: number | null;
-  cancelledAt: number | null;
+  cancelledAt: number | null; // codespell:ignore
 }
 
 /** The gate's four answers for one viewer and one chapter. */

@@ -27,7 +27,7 @@ export const orders = sqliteTable(
     cardFeeCents: integer("card_fee_cents").notNull().default(0), // the payment provider's
     currency: text("currency").notNull(),
     refundedCents: integer("refunded_cents").notNull().default(0),
-    status: text("status").notNull().default("pending"), // pending | paid | past_due | cancelled | refunded | disputed | expired
+    status: text("status").notNull().default("pending"), // pending | paid | past_due | cancelled | refunded | disputed | expired // codespell:ignore
     transfer: text("transfer").notNull().default("leader"), // leader | none: a house read, or the leader is the payer
     periodEnd: ts("period_end"),
     endsAtPeriodEnd: bool("ends_at_period_end").notNull().default(false),

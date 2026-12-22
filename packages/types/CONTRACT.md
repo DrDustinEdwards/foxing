@@ -289,7 +289,7 @@ Each names the clash or gap, then the recommendation the contract follows.
 7. **Co-leader powers left out of finding 18.** Title, cover, visibility, approval, time zone, join code, reports. Recommended: co-leaders see and share the join code and handle reports; the rest is the leader's.
 8. **Seat moves missing from the table.** Declining a request, and paying again after `left`, `ended` or `invited`. Recommended: declining sets `left`; paying again works as it does from none.
 9. **When "the next read" invites people.** It starts as a draft, so an invitation would open an unpublished read. Recommended: seats are made at once and people are told, and can see it, when it is published.
-10. **A cancelled read.** Nothing says what its seats keep. Recommended: refunded seats end; free seats keep what had opened, read only.
+10. **A canceled read.** Nothing says what its seats keep. Recommended: refunded seats end; free seats keep what had opened, read only.
 11. **Finding someone else's listing.** Another leader may use a listing, but listings never appear in search. Recommended: `GET /listings?q=`, used only by "Start a read".
 12. **The spoiler tick.** The gate replaces the percent check, and nothing is said about the writer's own "contains spoilers" mark on notes, posts and threads. Recommended: keep it, as a cover the reader taps, since talk in one chapter can still give away a later one.
 13. **`clubs.is_verified`.** In neither the kept nor the dropped list. Recommended: keep it for reads Foxing vouches for.
