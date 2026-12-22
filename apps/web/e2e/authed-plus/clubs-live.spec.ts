@@ -34,9 +34,9 @@ test.describe("clubs live layer (signed in, plus)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
-    const id = found.ok() ? ((await found.json()) as { club?: { id?: string } }).club?.id : null;
-    if (id) await page.request.delete(`/api/v1/clubs/${id}`, { headers });
+    const found = await page.request.get(`/api/v1/reads/${clubSlug}`, { headers });
+    const id = found.ok() ? ((await found.json()) as { read?: { id?: string } }).read?.id : null;
+    if (id) await page.request.delete(`/api/v1/reads/${id}`, { headers });
     clubSlug = "";
   });
 
