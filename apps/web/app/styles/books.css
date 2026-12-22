@@ -8,13 +8,6 @@
   align-items: center;
   justify-content: space-between;
 }
-/* A row ruled off from what is above it: the catalog's filters, and the two counts under Today's streak. */
-.fx-books-row,
-.fx-home-grid-2 {
-  gap: var(--space-4);
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block-start: var(--space-5);
-}
 
 /* The filters' disclosure: a native details whose summary reads as a control, the active filters beside it.
    Closed, a phone shows one row instead of the four groups above the first book. Capsomer's disclosure.css is

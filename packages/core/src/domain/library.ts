@@ -33,21 +33,19 @@ export async function announceStatus(
     const title = await bookTitle(db, bookId);
     await emit(db, "library.status.finished", actor, { bookId, title });
 
-    // goal_met: a books-type goal whose finished count now equals its target, its period in the reader's days.
+    // goal_met: a books goal whose period is running and whose finished count now equals its target.
     const [goals, profile] = await Promise.all([
       goalsRepo.listGoals(db, actor.userId),
       profilesRepo.getProfileById(db, actor.userId),
     ]);
+    const tz = profile?.timezone ?? null;
+    const now = Date.now();
     for (const g of goals) {
       if (g.type !== "books") continue;
-      const progress = await goalsRepo.countFinishedInPeriod(
-        db,
-        actor.userId,
-        g,
-        profile?.timezone ?? null,
-      );
-      if (progress === g.target) {
-        await emit(db, "goal.met", actor, { goalId: g.id, goalType: g.type, target: g.target });
+      const { start, end } = goalsRepo.periodRange(g.periodType, g.year, g.month, g.week, tz);
+      if (now < start.getTime() || now >= end.getTime()) continue;
+      if ((await goalsRepo.countFinishedInPeriod(db, actor.userId, g, tz)) === g.target) {
+        await emit(db, "goal.met", actor, { goalId: g.id, target: g.target });
       }
     }
   }

@@ -57,14 +57,16 @@ const handlers: EventHandlers = {
   },
 
   "goal.met": (actor, payload) => {
-    const { goalType, target } = payload as { goalType: string; target: number };
+    const { goalId, target } = payload as { goalId: string; target: number };
     return {
       notifications: [
         {
           userId: actor.userId,
           type: "goal_met",
           title: "Goal reached",
-          body: `You reached your goal of ${target} ${goalType}.`,
+          body: `You reached your goal of ${target} ${target === 1 ? "book" : "books"}.`,
+          // Once for a goal at this target: a book shelved again as finished does not say it twice, a raised target can.
+          dedupeKey: `goal:${goalId}:${target}`,
         },
       ],
     };

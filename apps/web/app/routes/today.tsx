@@ -1,6 +1,6 @@
 import { useToday, useUpdateMe } from "@foxing/client";
 import { fromLeader } from "@foxing/client/read-words";
-import { createDb, getRecommendations, views } from "@foxing/core";
+import { createDb, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
@@ -15,6 +15,7 @@ import type { GoalWithProgress, LibraryEntry as Entry, Streak, TodayRead } from 
 import { useEffect } from "react";
 import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
+import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -47,19 +48,30 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user, profile } = await requireProfile(env, request);
   const db = createDb(env.DB);
+  // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
   const [data, today, suggested, feed] = await Promise.all([
     loadLibraryData(env, user.id),
     views.today(db, user.id, Date.now()),
-    // Ranked from the reader's own shelves and ratings: no AI is asked, so the first screen spends none of their allowance.
-    getRecommendations(db, user.id, { caller: null, kv: null }),
-    views.feed(db, user.id, null),
+    suggestedBooks(env, user.id),
+    views
+      .feed(db, user.id, null)
+      .then((page) => page.rows)
+      .catch(() => []),
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(today.reads.map((r) => r.read.book.id));
+  const shelved = new Set(data.library.map((e) => e.bookId));
   const reading =
     data.library.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
   const firstName = (profile.displayName ?? profile.username).split(/\s+/)[0];
   const tzHour = hourInZone(profile.timezone);
+  // The year on the reader's own calendar, as their goal counts it.
+  const year = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tzHour === null ? "UTC" : (profile.timezone ?? "UTC"),
+      year: "numeric",
+    }).format(new Date()),
+  );
   return {
     firstName,
     greeting: timeOfDay(tzHour ?? new Date().getUTCHours()),
@@ -69,13 +81,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     // This year's books goal, the one a reader sets first.
     goal:
       data.goals.find(
-        (g) =>
-          g.goal.type === "books" &&
-          g.goal.periodType === "year" &&
-          g.goal.year === new Date().getUTCFullYear(),
+        (g) => g.goal.type === "books" && g.goal.periodType === "year" && g.goal.year === year,
       ) ?? null,
-    suggestions: suggested.recommendations.slice(0, SUGGESTIONS),
-    friends: feed.rows.filter((r) => r.kind === "activity").slice(0, 3),
+    // Kept for hours, so checked against now: a book since shelved, or one they have a seat for, is not news to them.
+    suggestions: suggested
+      .filter((book) => !inReads.has(book.bookId) && !shelved.has(book.bookId))
+      .slice(0, SUGGESTIONS),
+    friends: feed.filter((r) => r.kind === "activity").slice(0, 3),
     today,
   };
 }
@@ -112,7 +124,8 @@ export default function Today({ loaderData }: Route.ComponentProps) {
         </h1>
 
         <div className="fx-home-grid">
-          <ContinueReadingCard reading={reading} />
+          {/* Reading only inside a read: that read's card below is where they continue. */}
+          {reading || reads.length === 0 ? <ContinueReadingCard reading={reading} /> : null}
           <StreakCard streak={streak} goal={goal} />
         </div>
 
@@ -210,9 +223,9 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
               {read.title}
             </Link>
           </p>
-          <h2 className="fx-home-title-2" id={`read-${read.id}`}>
+          <h3 className="fx-home-title-2" id={`read-${read.id}`}>
             {chapter ? chapter.title : read.book.title}
-          </h2>
+          </h3>
           {leader ? <p className="fx-home-text-2">{leader}</p> : null}
           {continueWith ? (
             <p className="fx-home-text-2">
@@ -260,9 +273,9 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
         data-gap="6"
         data-align="center"
       >
-        <p className="cap-title" data-size="4">
+        <h2 className="cap-title" data-size="4">
           Pick a book to read
-        </p>
+        </h2>
         <div>
           <Button to="/books">Browse the books</Button>
         </div>
@@ -340,7 +353,7 @@ function StreakCard({ streak: s, goal }: { streak: Streak; goal: GoalWithProgres
           label={`${goal.goal.year} goal`}
           value={Math.min(goal.progress, goal.goal.target)}
           max={goal.goal.target}
-          display={`${goal.progress} of ${goal.goal.target} books`}
+          display={`${goal.progress} of ${goal.goal.target} ${goal.goal.target === 1 ? "book" : "books"}`}
           valueText={`${goal.progress} of ${goal.goal.target} books read toward the ${goal.goal.year} goal`}
         />
       ) : (
