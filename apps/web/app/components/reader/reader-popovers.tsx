@@ -239,6 +239,7 @@ export function AttributionPopover({
 export function SelectionToolbar({
   onColor,
   onNote,
+  explainLabel,
   onExplain,
   onDismiss,
   canvas,
@@ -246,6 +247,8 @@ export function SelectionToolbar({
 }: {
   onColor: (c: HighlightColor, shareToClub: boolean) => void;
   onNote: () => void;
+  /** "Define" for a word (the free dictionary), "Explain" for a passage (the companion). */
+  explainLabel: string;
   onExplain: () => void;
   onDismiss: () => void;
   canvas: { bg: string; text: string };
@@ -276,7 +279,7 @@ export function SelectionToolbar({
         Note
       </button>
       <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
-        Explain
+        {explainLabel}
       </button>
       {canShareToClub ? (
         <button
