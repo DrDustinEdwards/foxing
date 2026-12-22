@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useClubsIndex, useRegisterPush } from "@foxing/client";
+import { useReadsIndex, useRegisterPush } from "@foxing/client";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import { useRouter } from "expo-router";
@@ -7,16 +7,19 @@ import { expoPushToken, onNotificationTap } from "@/lib/local-notifications";
 import { notificationRoute } from "@/lib/notification-route";
 
 /** The token this device last registered, kept so sign-out can take it off the account. */
+/** A seat that is taken, not one asked for, offered or waiting on payment. */
+const SEATED = new Set<string>(["active", "past_due"]);
+
 export const PUSH_TOKEN_KEY = "push_token";
 
 /**
- * Registers this device for push. The permission is asked at the reader's first seat in a club, not at
+ * Registers this device for push. The permission is asked at the reader's first seat in a read, not at
  * launch; once it is granted, every launch registers the token again without asking.
  */
 export function usePushSignUp(signedIn: boolean) {
   const { run } = useRegisterPush();
-  const mine = useClubsIndex(undefined, signedIn).data?.mine;
-  const seated = mine ? mine.length > 0 : null;
+  const mine = useReadsIndex(undefined, signedIn).data?.mine;
+  const seated = mine ? mine.some((r) => SEATED.has(r.seat.status)) : null;
 
   useEffect(() => {
     const platform = Platform.OS;

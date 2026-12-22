@@ -18,7 +18,7 @@ import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
 import { requireProfile } from "~/lib/profile.server";
 import { pageBilling } from "~/lib/reads.server";
-import { personName, priceWords, readLine } from "~/lib/read-words";
+import { personName, priceWords, readLine } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-detail";
 

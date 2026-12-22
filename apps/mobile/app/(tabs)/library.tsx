@@ -387,7 +387,7 @@ export default function Library() {
         onClose={() => setFabOpen(false)}
         onBrowse={() => {
           setFabOpen(false);
-          router.push("/(tabs)" as never);
+          router.push("/browse" as never);
         }}
         onMatch={(slug) => {
           setFabOpen(false);

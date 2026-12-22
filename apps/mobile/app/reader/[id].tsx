@@ -47,7 +47,7 @@ import {
 
 export default function Reader() {
   const colors = useColors();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, chapter } = useLocalSearchParams<{ id: string; chapter?: string }>();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 768;
@@ -78,7 +78,14 @@ export default function Reader() {
 
   const [currentChapter, setCurrentChapter] = useState({ title: "" });
   const [progress, setProgress] = useState(0);
-  const initialCfi = useOpenReaderBook({ readerPage, myBook, userId, writes, setProgress });
+  const initialCfi = useOpenReaderBook({
+    readerPage,
+    myBook,
+    userId,
+    writes,
+    setProgress,
+    chapterId: chapter,
+  });
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuInitialView, setMenuInitialView] = useState<MenuInitialView>("secondary");
@@ -198,7 +205,7 @@ export default function Reader() {
         }
         break;
       case "my-clubs":
-        if (read) router.push(`/clubs/${read.id}` as never);
+        if (read) router.push(`/reads/${read.id}` as never);
         break;
       case "listen":
         void (async () => {
@@ -218,7 +225,8 @@ export default function Reader() {
     }
   }
 
-  if (readerPage.isPending || !prefsLoaded) return <ReaderPending />;
+  if (readerPage.isPending || !prefsLoaded || (book && initialCfi === undefined))
+    return <ReaderPending />;
 
   if (!book || !userId) return <ReaderMissingBook onBack={() => router.back()} />;
 

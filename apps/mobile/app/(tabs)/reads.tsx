@@ -1,7 +1,8 @@
 import { inputStyle } from "@/components/ui/form-field";
 import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
-import { useClubsIndex } from "@foxing/client";
+import { useReads, useReadsIndex } from "@foxing/client";
+import { readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import {
@@ -9,37 +10,47 @@ import {
   Text,
   Pressable,
   FlatList,
-  Image,
   ActivityIndicator,
   RefreshControl,
   TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { UsersThree, Plus, BookOpen } from "phosphor-react-native";
+import { UsersThree, Plus } from "phosphor-react-native";
+import { CoverBox } from "@/components/book/cover-box";
+import { Button } from "@/components/ui/button";
+import { useSeatLink } from "@/lib/store";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
-import { CreateClubSheet } from "@/components/clubs/create-club-sheet";
+import { StartReadSheet } from "@/components/reads/start-read-sheet";
 import { EmptyState } from "@/components/ui/empty-state";
 
 type Tab = "mine" | "discover";
 
-const CLUB_TABS: { key: Tab; label: string }[] = [
-  { key: "mine", label: "My Clubs" },
-  { key: "discover", label: "Discover" },
+const TABS: { key: Tab; label: string }[] = [
+  { key: "mine", label: "My reads" },
+  { key: "discover", label: "Find a read" },
 ];
 
-export default function ClubsScreen() {
+export default function ReadsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const index = useClubsIndex();
+  const index = useReadsIndex();
+  // Where a seat's price may not be shown, reads that have one are left out of the list.
+  const seatLink = useSeatLink();
+  const found = useReads({ freeOnly: !seatLink });
   const [tab, setTab] = useState<Tab>("mine");
   const [createOpen, setCreateOpen] = useState(false);
   const [invite, setInvite] = useState("");
-  const loading = index.isPending;
-
-  const rows = (tab === "mine" ? index.data?.mine : index.data?.discover) ?? [];
+  const shown = tab === "mine" ? index : found;
+  const loading = shown.isPending;
+  const mine = index.data?.mine ?? [];
+  const mineIds = new Set(mine.map((r) => r.id));
+  const rows: W.ReadCard[] =
+    tab === "mine"
+      ? mine
+      : (found.data?.pages.flatMap((p) => p.reads).filter((r) => !mineIds.has(r.id)) ?? []);
 
   return (
     <Screen>
@@ -51,12 +62,12 @@ export default function ClubsScreen() {
             color: colors.textPrimary,
           }}
         >
-          Clubs
+          Reads
         </Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => setCreateOpen(true)}
-          accessibilityLabel="New club"
+          accessibilityLabel="Start a read"
           className="flex-row items-center gap-1 px-3 py-2 rounded-full"
           style={{ backgroundColor: colors.brandUi }}
         >
@@ -67,12 +78,7 @@ export default function ClubsScreen() {
         </Pressable>
       </View>
 
-      <UnderlineTabs
-        className="flex-row px-4 mb-3"
-        tabs={CLUB_TABS}
-        active={tab}
-        onChange={setTab}
-      />
+      <UnderlineTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={setTab} />
 
       <TextInput
         value={invite}
@@ -96,43 +102,58 @@ export default function ClubsScreen() {
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
-      ) : index.isError && !index.data ? (
-        <ErrorState onRetry={() => void index.refetch()} />
+      ) : shown.isError && !shown.data ? (
+        <ErrorState onRetry={() => void shown.refetch()} />
       ) : (
         <FlatList
           data={rows}
           keyExtractor={(c) => c.id}
           renderItem={({ item }) => (
-            <ClubCard club={item} onPress={() => router.push(`/clubs/${item.id}` as never)} />
+            <ReadCard
+              read={item}
+              price={seatLink}
+              onPress={() => router.push(`/reads/${item.id}` as never)}
+            />
           )}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64 }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64, gap: 8 }}
           refreshControl={
             <RefreshControl
-              refreshing={index.isRefetching}
-              onRefresh={() => void index.refetch()}
+              refreshing={shown.isRefetching && !found.isFetchingNextPage}
+              onRefresh={() => void shown.refetch()}
               tintColor={colors.brandUi}
               colors={[colors.brandUi]}
             />
           }
-          ListEmptyComponent={<ClubsEmpty tab={tab} onCreate={() => setCreateOpen(true)} />}
+          ListEmptyComponent={<ReadsEmpty tab={tab} onCreate={() => setCreateOpen(true)} />}
+          onEndReached={() => {
+            if (tab === "discover" && found.hasNextPage && !found.isFetchingNextPage)
+              void found.fetchNextPage();
+          }}
         />
       )}
 
-      <CreateClubSheet
+      <StartReadSheet
         visible={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={(clubId) => {
+        onStarted={(readId) => {
           setCreateOpen(false);
           setTab("mine");
-          router.push(`/clubs/${clubId}` as never);
+          router.push(`/reads/${readId}/lead` as never);
         }}
       />
     </Screen>
   );
 }
 
-function ClubCard({ club, onPress }: { club: W.ClubCard; onPress: () => void }) {
+function ReadCard({
+  read,
+  price,
+  onPress,
+}: {
+  read: W.ReadCard;
+  price: boolean;
+  onPress: () => void;
+}) {
   const colors = useColors();
   return (
     <Pressable
@@ -140,95 +161,40 @@ function ClubCard({ club, onPress }: { club: W.ClubCard; onPress: () => void }) 
       onPress={onPress}
       className="flex-row p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
     >
-      <View
-        style={{
-          width: 56,
-          height: 80,
-          borderRadius: 6,
-          overflow: "hidden",
-          backgroundColor: colors.bgSunken,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {(club.currentBook?.coverUrl ?? club.coverUrl) ? (
-          <Image
-            source={{ uri: (club.currentBook?.coverUrl ?? club.coverUrl) as string }}
-            style={{ width: "100%", height: "100%" }}
-          />
-        ) : (
-          <UsersThree color={colors.textTertiary} size={22} />
-        )}
-      </View>
+      <CoverBox uri={read.book?.coverUrl ?? read.coverUrl} width={56} height={80} />
       <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
         <Text
           style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}
           numberOfLines={2}
         >
-          {club.name}
+          {read.title}
         </Text>
-        {club.currentBook ? (
-          <View className="flex-row items-center" style={{ marginTop: 4 }}>
-            <BookOpen color={colors.textTertiary} size={12} />
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 12,
-                color: colors.textTertiary,
-                marginLeft: 4,
-              }}
-              numberOfLines={1}
-            >
-              {club.currentBook.title}
-            </Text>
-          </View>
-        ) : (
+        {read.book ? (
           <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 12,
-              color: colors.textTertiary,
-              marginTop: 4,
-            }}
+            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 4 }}
+            numberOfLines={1}
           >
-            No book yet
+            {read.book.title}
           </Text>
-        )}
+        ) : null}
         <Text
-          style={{
-            fontFamily: Fonts.mono,
-            fontSize: 11,
-            color: colors.textTertiary,
-            marginTop: 6,
-          }}
+          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 6 }}
         >
-          {club.memberCount} member{club.memberCount === 1 ? "" : "s"}
+          {readLine(read, price)}
         </Text>
       </View>
     </Pressable>
   );
 }
 
-function ClubsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
+function ReadsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
   const colors = useColors();
   return (
     <EmptyState
       icon={<UsersThree color={colors.brandSubtleText} size={32} weight="regular" />}
-      title={tab === "mine" ? "No clubs yet" : "Nothing to discover"}
+      title={tab === "mine" ? "You are not in a read yet" : "No reads to join right now"}
     >
-      {tab === "mine" ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onCreate}
-          className="flex-row items-center gap-1 px-4 py-2 rounded-full"
-          style={{ backgroundColor: colors.brandUi }}
-        >
-          <Plus color={colors.textOnBrand} size={14} weight="bold" />
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 13 }}>
-            Start a club
-          </Text>
-        </Pressable>
-      ) : null}
+      {tab === "mine" ? <Button label="Start a read" onPress={onCreate} /> : null}
     </EmptyState>
   );
 }
