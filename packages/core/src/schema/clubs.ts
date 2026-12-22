@@ -44,6 +44,7 @@ export const clubs = sqliteTable(
     openTime: text("open_time").notNull().default("06:00"), // HH:MM in timezone
     pace: json<Pace>("pace"),
     selfPaced: bool("self_paced").notNull().default(false),
+    adultsOnly: bool("adults_only").notNull().default(false), // the leader marked it for adults: joining asks for the 18-or-older confirm
     priceCents: integer("price_cents"), // null: free
     currency: text("currency"),
     priceKind: text("price_kind"), // once | monthly | group

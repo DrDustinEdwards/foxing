@@ -49,6 +49,7 @@ function waitingCard(
     book,
     bookKind: book ? readBookKind(book.slug, w.bookSourceType) : null,
     selfPaced: read.selfPaced,
+    adultsOnly: read.adultsOnly,
     startsOn: read.startsOn,
     price:
       read.priceCents !== null && read.currency && read.priceKind && read.priceKind !== "group"

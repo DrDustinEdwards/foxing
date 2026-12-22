@@ -59,6 +59,10 @@ export async function joinRead(
   if (!read.publishedAt || (read.visibility === "private" && !opts.viaCode && !invited)) {
     throw domainErrors.notFound("Read not found.");
   }
+  // A read its leader marked for adults takes the same confirm as paying does, invited or not.
+  if (read.adultsOnly && !(await getProfileById(db, actor.userId))?.adultConfirmedAt) {
+    throw domainErrors.adultRequired();
+  }
   const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
   if (!isJoinable(read, readState(read, span, now.getTime()))) {
     throw domainErrors.conflict("This read is not taking new readers.");

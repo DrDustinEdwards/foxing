@@ -84,6 +84,7 @@ function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
     openTime: input.openTime,
     pace: input.pace,
     selfPaced: input.selfPaced,
+    adultsOnly: input.adultsOnly,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -140,8 +141,8 @@ export async function updateRead(
     await readsRepo.writeSchedule(db, readId, []); // the old book's chapters are not this book's
   }
   const set = columns(patch);
-  // A published read takes a price only from a leader who could have published it with one.
-  if (read.publishedAt && set.priceCents) {
+  // A published read takes a price, or the mark for adults, only from a leader who could have published it with one.
+  if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
     requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
   }
   const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
@@ -163,14 +164,17 @@ export async function deleteRead(db: Db, actor: EventActor, readId: string): Pro
 
 export type PublishNeed = "book" | "chapters" | "payouts" | "adult";
 
-/** What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. */
+/**
+ * What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. A read for
+ * adults is led by one too.
+ */
 export async function publishNeeds(db: Db, read: Read, billing: SeatBilling) {
   const needs: PublishNeed[] = [];
   if (!read.currentBookId) needs.push("book");
   const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
   if (chapters === 0) needs.push("chapters");
-  if (read.priceCents) {
-    if (!(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
+  if (read.priceCents && !(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
+  if (read.priceCents || read.adultsOnly) {
     if (!(await getProfileById(db, read.creatorId))?.adultConfirmedAt) needs.push("adult");
   }
   return needs;
@@ -395,6 +399,7 @@ export async function startNextRead(
       visibility: from.visibility as "public" | "private",
       memberApproval: from.memberApproval,
       selfPaced: from.selfPaced,
+      adultsOnly: from.adultsOnly,
       ...(from.pace && { pace: from.pace }),
       ...(from.maxMembers && { seatLimit: from.maxMembers }),
     },
