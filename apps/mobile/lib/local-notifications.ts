@@ -19,7 +19,7 @@ type NotificationsModule = {
     remove: () => void;
   };
   getLastNotificationResponseAsync?: () => Promise<TapResponse | null>;
-  clearLastNotificationResponseAsync?: () => Promise<void>;
+  clearLastNotificationResponse?: () => void;
   getExpoPushTokenAsync?: (options: { projectId?: string }) => Promise<{ data: string }>;
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   cancelScheduledNotificationAsync: (id: string) => Promise<void>;
@@ -104,7 +104,7 @@ export function onNotificationTap(open: (data: Record<string, unknown>) => void)
     const request = response?.notification.request;
     if (!request || request.identifier === tapSeen) return;
     tapSeen = request.identifier;
-    void module.clearLastNotificationResponseAsync?.().catch(() => {});
+    module.clearLastNotificationResponse?.();
     open(request.content.data ?? {});
   };
   void module
