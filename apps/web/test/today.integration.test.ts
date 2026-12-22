@@ -158,6 +158,25 @@ describe("Today and the daily message (api -> core -> D1)", () => {
     expect(JSON.stringify(page)).not.toContain("A word before");
   });
 
+  it("tells a reader once when the book they finish meets their goal", async () => {
+    const year = new Date().getFullYear();
+    const goal = { type: "books", target: 1, periodType: "year", year };
+    expect((await call("/goals", { method: "POST", user: "ann", body: goal })).status).toBe(201);
+    const shelve = (status: string) =>
+      call("/library/b1", { method: "PUT", user: "ann", body: { status } });
+    await shelve("reading");
+    const told = () =>
+      db().select().from(schema.notifications).where(eq(schema.notifications.type, "goal_met"));
+    expect(await told()).toEqual([]);
+    await shelve("finished");
+    expect(await told()).toMatchObject([
+      { userId: "ann", title: "Goal reached", body: "You reached your goal of 1 books." },
+    ]);
+    // Shelving it as finished again is not a second finish.
+    await shelve("finished");
+    expect(await told()).toHaveLength(1);
+  });
+
   it("leaves out a read the viewer has no seat in, and lists one that waits on them", async () => {
     await seat("ann", "r1", "invited");
     const page = (await (await call("/today", { user: "ann" })).json()) as TodayPage;
