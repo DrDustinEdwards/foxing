@@ -1,9 +1,9 @@
-// Extracts chapter text from the EPUB in JS, since Readium exposes none: jszip opens the archive once per URL (cached) and chapter HTML is tag-stripped.
+// Extracts chapter text from the EPUB in JS, since Readium exposes none: jszip opens the archive once per book (cached) and chapter HTML is tag-stripped.
 
 import JSZip from "jszip";
 import * as FileSystem from "expo-file-system/legacy";
 
-import { ensureEpubLocalUri } from "@/lib/epub-cache";
+import { bookFileOnPhone } from "@/lib/book-file";
 
 interface SpineItem {
   href: string;
@@ -113,12 +113,18 @@ function parseOpf(rootDir: string, opfXml: string): SpineItem[] {
   return spine;
 }
 
-async function openEpub(remoteUrl: string): Promise<OpenedEpub> {
-  const cached = openCache.get(remoteUrl);
+/** Drops the unpacked copy of one book, or of all: the file may have changed, or its reader signed out. */
+export function forgetBook(bookKey?: string): void {
+  if (bookKey) openCache.delete(bookKey);
+  else openCache.clear();
+}
+
+async function openEpub(bookKey: string): Promise<OpenedEpub> {
+  const cached = openCache.get(bookKey);
   if (cached) return cached;
   const promise = (async (): Promise<OpenedEpub> => {
-    const path = await ensureEpubLocalUri(remoteUrl);
-    const buf = await readFileAsArrayBuffer(path);
+    // The reader has already fetched the file; this reads that same copy and asks the server nothing.
+    const buf = await readFileAsArrayBuffer(bookFileOnPhone(bookKey));
     const zip = await JSZip.loadAsync(buf);
     const opfPath = await findOpfPath(zip);
     const rootDir = dirname(opfPath);
@@ -128,8 +134,8 @@ async function openEpub(remoteUrl: string): Promise<OpenedEpub> {
     const spine = parseOpf(rootDir, opfXml);
     return { zip, spine, rootDir };
   })();
-  openCache.set(remoteUrl, promise);
-  promise.catch(() => openCache.delete(remoteUrl));
+  openCache.set(bookKey, promise);
+  promise.catch(() => openCache.delete(bookKey));
   return promise;
 }
 
@@ -194,10 +200,10 @@ export interface ChapterContent {
 }
 
 export async function getChapterContent(
-  remoteUrl: string,
+  bookKey: string,
   chapterHrefOrLocator: string,
 ): Promise<ChapterContent> {
-  const opened = await openEpub(remoteUrl);
+  const opened = await openEpub(bookKey);
   const path = resolveChapterPath(opened, chapterHrefOrLocator);
   if (!path) return { text: "" };
   const file = opened.zip.file(path);
