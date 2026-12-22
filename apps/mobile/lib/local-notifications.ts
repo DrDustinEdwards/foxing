@@ -19,6 +19,7 @@ type NotificationsModule = {
     remove: () => void;
   };
   getLastNotificationResponseAsync?: () => Promise<TapResponse | null>;
+  clearLastNotificationResponseAsync?: () => Promise<void>;
   getExpoPushTokenAsync?: (options: { projectId?: string }) => Promise<{ data: string }>;
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   cancelScheduledNotificationAsync: (id: string) => Promise<void>;
@@ -88,23 +89,29 @@ export async function expoPushToken(ask: boolean): Promise<string | null> {
   }
 }
 
+// The last tap handled, kept for the app's life so listening again (a second sign-in) does not open it twice.
+let tapSeen: string | null = null;
+
 /**
- * Calls `open` with the data of each notification the reader taps, the one that launched the app included
- * (once: its id is remembered). Returns the function that stops listening.
+ * Calls `open` with the data of each notification the reader taps, the one that launched the app included.
+ * A handled tap is cleared from the system's "last response", so the next launch does not open it again.
+ * Returns the function that stops listening.
  */
 export function onNotificationTap(open: (data: Record<string, unknown>) => void): () => void {
-  if (!Notifications?.addNotificationResponseReceivedListener) return () => {};
-  let seen: string | null = null;
+  const module = Notifications;
+  if (!module?.addNotificationResponseReceivedListener) return () => {};
   const handle = (response: TapResponse | null) => {
     const request = response?.notification.request;
-    if (!request || request.identifier === seen) return;
-    seen = request.identifier;
+    if (!request || request.identifier === tapSeen) return;
+    tapSeen = request.identifier;
+    void module.clearLastNotificationResponseAsync?.().catch(() => {});
     open(request.content.data ?? {});
   };
-  void Notifications.getLastNotificationResponseAsync?.()
+  void module
+    .getLastNotificationResponseAsync?.()
     .then(handle)
     .catch(() => {});
-  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+  const subscription = module.addNotificationResponseReceivedListener(handle);
   return () => subscription.remove();
 }
 
