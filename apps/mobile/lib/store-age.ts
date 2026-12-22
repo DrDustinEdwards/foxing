@@ -22,7 +22,7 @@ export function ageSignal(os: string, osVersion: number, bounds: Bounds): AgeSig
 
 /** An under-18 answer that did not reach the server stops the confirm; any other answer changes nothing the confirm needs. */
 export function stopsConfirm(signal: AgeSignalInput, sent: boolean): boolean {
-  return !sent && signal.upperBound !== null;
+  return !sent && signal.upperBound !== null && signal.upperBound < 18;
 }
 
 /** Asks the store. Null when it will not say: the reader declined, the app did not come from the store, or the store is not there. */

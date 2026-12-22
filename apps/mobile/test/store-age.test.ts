@@ -88,4 +88,6 @@ test("an under-18 answer that was not sent stops the confirm; a sent one, or an 
   expect(stopsConfirm(under, false)).toBe(true);
   expect(stopsConfirm(under, true)).toBe(false);
   expect(stopsConfirm(adult, false)).toBe(false);
+  // Google's upper bound is the oldest age in the range, so an adult's range can carry one.
+  expect(stopsConfirm({ ...adult, upperBound: 24 }, false)).toBe(false);
 });
