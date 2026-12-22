@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  useConfirmAdult,
   useJoinByCode,
   useJoinRead,
   useLeaveRead,
@@ -24,7 +25,7 @@ import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   // A link-only read opens to a person without a seat only with its code.
   const code = new URL(request.url).searchParams.get("code") ?? undefined;
   const db = createDb(env.DB);
@@ -34,7 +35,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     affiliate: affiliateConfig(env),
   });
   if (!page) throw new Response("Not found", { status: 404 });
-  return { page, code };
+  return { page, code, adult: !!profile.adultConfirmedAt };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -47,9 +48,16 @@ const WAITING: Partial<Record<NonNullable<ReadPublicPage["seat"]>["status"], str
   banned: "You cannot join this read.",
 };
 
-/** Joining: straight in when the read is free, by way of the leader when it asks first, and on to payment when a seat has a price. */
-function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
+type JoinProps = { page: ReadPublicPage; code?: string; adult: boolean };
+
+/**
+ * Joining: straight in when the read is free, by way of the leader when it asks first, and on to payment when a seat
+ * has a price. A read for adults, like a paid seat, first asks the reader to say they are 18 or over.
+ */
+function Join({ page, code, adult }: JoinProps) {
   const { read, seat } = page;
+  const [confirmed, setConfirmed] = useState(adult);
+  const confirmAdult = useConfirmAdult();
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const checkout = useSeatCheckout(read.id);
@@ -69,6 +77,25 @@ function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
   if (!read.canJoin && seat?.status !== "invited" && seat?.status !== "pending_payment")
     return <p className="cap-text">This read is not taking new readers.</p>;
   const unpaid = seat?.status === "pending_payment";
+  if ((read.adultsOnly || (read.price && read.price.kind !== "group")) && !confirmed)
+    return (
+      <div className="cap-stack" data-gap="3" data-align="start">
+        <p className="cap-text">
+          {read.adultsOnly
+            ? "This read is for adults."
+            : "Paying for a seat needs you to be 18 or over."}
+        </p>
+        <button
+          type="button"
+          className="cap-btn"
+          disabled={confirmAdult.pending}
+          onClick={() => void confirmAdult.run().then((done) => done && setConfirmed(true))}
+        >
+          I am 18 or over
+        </button>
+        <FormError error={confirmAdult.error} />
+      </div>
+    );
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
       <button
@@ -93,10 +120,11 @@ function Join({ page, code }: { page: ReadPublicPage; code?: string }) {
   );
 }
 
-function PublicRead({ page, code }: { page: ReadPublicPage; code?: string }) {
+function PublicRead(props: JoinProps) {
+  const { page } = props;
   return (
     <>
-      <Join page={page} code={code} />
+      <Join {...props} />
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
           Get the book:{" "}
@@ -273,7 +301,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "seat" ? (
           <SeatRead page={page} />
         ) : (
-          <PublicRead page={page} code={loaderData.code} />
+          <PublicRead page={page} code={loaderData.code} adult={loaderData.adult} />
         )}
       </Container>
     </PageShell>
