@@ -40,3 +40,6 @@ export interface BookRef {
   author: string;
   coverUrl: string | null;
 }
+
+/** `<ms>.<id>` of the last row, for `?cursor=`, or null on the last page. A page is 50 rows. */
+export type NextCursor = string | null;
