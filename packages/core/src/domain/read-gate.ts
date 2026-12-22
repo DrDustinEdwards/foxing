@@ -121,8 +121,8 @@ export function followedChapters(
   scheduled: ReadonlySet<string>,
 ): (chapterId: string) => string {
   const follows = new Map<string, string>();
-  let next = order.findLast((id) => scheduled.has(id));
-  for (const id of order.toReversed()) {
+  let next = order.filter((id) => scheduled.has(id)).at(-1);
+  for (const id of [...order].reverse()) {
     if (scheduled.has(id)) next = id;
     else if (next) follows.set(id, next);
   }
