@@ -1,6 +1,7 @@
 // What readers reported in the read, for its leader and co-leaders to answer. Who reported is never sent here. A report about a
 // leader or co-leader, or about the read itself, goes to Foxing instead and is not in this list.
-import { REPORT_REASONS, useCloseReadReport, useReadReports } from "@foxing/client";
+import { useCloseReadReport, useReadReports } from "@foxing/client";
+import { TAKE_DOWN_WORDS, reportedWhat } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
 import type { ReadReport } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
@@ -8,15 +9,6 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Time } from "capsomer/react/time";
 import { must } from "~/lib/read-form";
 import { FormError, ShowMore } from "../ui";
-
-const WHAT: Partial<Record<ReadReport["targetType"], string>> = {
-  club_post: "A post",
-  club_thread: "A thread",
-  annotation: "A note",
-};
-
-const reasonOf = (r: ReadReport) =>
-  REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason;
 
 export function LeadReports({ readId, club = false }: { readId: string; club?: boolean }) {
   const list = useReadReports(readId);
@@ -46,8 +38,7 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
           {reports.map((r) => (
             <li key={r.id} className="cap-stack fx-lead-chapter" data-gap="2">
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {WHAT[r.targetType] ?? "Writing"} by {personName(r.reported)} · {reasonOf(r)} ·{" "}
-                <Time at={r.createdAt} format="exact" />
+                {reportedWhat(r)} · <Time at={r.createdAt} format="exact" />
               </span>
               <blockquote className="cap-text fx-chapter-quote">
                 {r.reportedText ?? "Its text was not kept."}
@@ -87,13 +78,7 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
       <FormError error={close.error} />
       <ConfirmDialog
         open={asked !== null}
-        title="Take it down?"
-        body={[
-          "The read's readers stop seeing it at once. Every report of it is closed.",
-          "Its writer keeps their seat.",
-        ]}
-        action="Take it down"
-        cancelLabel="Keep it"
+        {...TAKE_DOWN_WORDS}
         perform={async () =>
           must(asked && (await close.run({ readId, reportId: asked.id, action: "remove" })))
         }

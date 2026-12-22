@@ -29,6 +29,7 @@ import { libraryRoutes } from "./routes/library";
 import { profileRoutes } from "./routes/profiles";
 import { pushRoutes } from "./routes/push";
 import { reactionRoutes } from "./routes/reactions";
+import { shopRoutes } from "./routes/shop";
 import { socialRoutes } from "./routes/social";
 import { syncRoutes } from "./routes/sync";
 import { uploadRoutes } from "./routes/uploads";
@@ -87,6 +88,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", readTalkRoutes);
   app.route("/", readRoutes);
   app.route("/", bookClubRoutes);
+  app.route("/", shopRoutes);
   app.route("/", socialRoutes);
   app.route("/", diaryRoutes);
   app.route("/", reactionRoutes);

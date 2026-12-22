@@ -42,6 +42,12 @@ export default [
 
   route("read/:slug", "routes/read.tsx"),
 
+  // Merch. Each page answers 404 until the shop is open (core shop/).
+  route("shop", "routes/shop.tsx"),
+  route("shop/thanks", "routes/shop-thanks.tsx"),
+  route("shop/item/:id", "routes/shop-item.tsx"),
+  route("shop/:theme", "routes/shop.tsx", { id: "routes/shop-theme" }),
+
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("accessibility", "routes/accessibility.tsx"),

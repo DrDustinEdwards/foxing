@@ -145,6 +145,19 @@ const PLUS_ACTIONS: CompanionAction[] = [
     }),
   },
   {
+    name: "plain_english",
+    tier: "plus",
+    role: "standard",
+    systemPrompt: (ctx) =>
+      `You reword a passage from ${bookLine(ctx)} in plain modern English, for a reader who finds the ` +
+      "original hard going. Keep every point the passage makes, in the same order, and keep who is " +
+      "speaking. Add nothing: no comment, no summary, no word about what happens elsewhere in the book. " +
+      "Give only the rewording.",
+    buildContext: (ctx) => ({
+      userContent: `Put this passage in plain English.\n${untrusted("selection", requireSelection(ctx))}`,
+    }),
+  },
+  {
     name: "chat",
     tier: "plus",
     role: "standard",

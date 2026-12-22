@@ -67,6 +67,10 @@
       "budget_bytes": 221500,
       "reason": "hydrates React for the sign-in form; the route list every page loads gained the book club pages"
     },
+    "routes/shop-item": {
+      "budget_bytes": 230000,
+      "reason": "the Buy button is React's: the product page hydrates"
+    },
     "routes/signup": {
       "budget_bytes": 221500,
       "reason": "hydrates React for the sign-in form; the route list every page loads gained the book club pages"

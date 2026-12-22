@@ -269,6 +269,10 @@ async function adminList(request: Request, env: Env): Promise<Response> {
   return withSecurityHeaders(res, request);
 }
 
+const SHOP_HOST = "shop.foxing.app";
+const shopPath = (pathname: string) =>
+  pathname === "/" ? "/shop" : under(pathname, "/shop") ? pathname : `/shop${pathname}`;
+
 const site = defineSite<Env>({
   name: "Foxing",
   serverBuild,
@@ -300,10 +304,15 @@ const site = defineSite<Env>({
   },
   wrap: (handler) => {
     const copies = withMarkdownCopies(handler);
-    return (request, env, ctx) =>
-      new URL(request.url).pathname === ADMIN_LIST_PATH
+    return async (request, env, ctx) => {
+      const { hostname, pathname, search } = new URL(request.url);
+      // The shop's own address: the shop lives on foxing.app, where the account, cart and payments are.
+      if (hostname === SHOP_HOST)
+        return Response.redirect(`${SITE_ORIGIN}${shopPath(pathname)}${search}`, 301);
+      return pathname === ADMIN_LIST_PATH
         ? adminList(request, env)
         : withAdminIdleSignOut(request, env, () => copies(request, env, ctx));
+    };
   },
   cron: (env) => cronLists(env),
 });
