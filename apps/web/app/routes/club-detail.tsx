@@ -5,6 +5,7 @@ import { Container, EmptyState } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/club-detail";
+import { ClubBookSection, MembersSection } from "../components/clubs/club-people";
 import { MembershipControls, ThreadsSection } from "../components/clubs/club-sections";
 import { MeetingsSection, PollsSection, ScheduleSection } from "../components/clubs/club-schedule";
 import { noindexPageMeta } from "~/lib/seo";
@@ -24,7 +25,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function ClubDetail({ loaderData, params }: Route.ComponentProps) {
   const { viewerId } = loaderData;
-  const { club, membership, isMember, isModerator, threads, polls, meetings, schedule } =
+  const { club, membership, isMember, isModerator, threads, members, polls, meetings, schedule } =
     useClubPage(params.slug, loaderData.page).data;
   const { presence, connected } = useClubLive(isMember ? club.id : null);
 
@@ -68,6 +69,8 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
               />
             </div>
             <aside className="cap-stack" data-gap="7">
+              <ClubBookSection clubId={club.id} book={club.currentBook} canModerate={isModerator} />
+              <MembersSection clubId={club.id} members={members} canModerate={isModerator} />
               <MeetingsSection clubId={club.id} meetings={meetings} />
               <ScheduleSection clubId={club.id} schedule={schedule} canModerate={isModerator} />
             </aside>
