@@ -20,6 +20,9 @@ export function clubInviteUrl(club: {
     : `foxing.app/clubs/${club.slug ?? club.id}`;
 }
 
+/** Where an invite code waits while the person signs in (AsyncStorage); the root layout returns them to it once. */
+export const PENDING_JOIN_KEY = "pending_join_code";
+
 /** The invite code in what a reader typed or pasted: a bare code or an invite link. */
 export function inviteCodeFrom(text: string): string {
   const parts = text.trim().split(/[/?#]/).filter(Boolean);

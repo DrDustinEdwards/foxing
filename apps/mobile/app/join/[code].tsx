@@ -1,9 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useInvitePreview, useJoinByCode } from "@foxing/client";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { authClient } from "@/lib/api";
+import { PENDING_JOIN_KEY } from "@/lib/web-url";
 
 /** Where an invite link or a typed invite code lands: the club it opens and one button to join. */
 export default function JoinClub() {
@@ -12,9 +15,15 @@ export default function JoinClub() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const preview = useInvitePreview(code ?? "");
   const join = useJoinByCode();
+  const signedIn = !!authClient.useSession().data?.user;
   const club = preview.data?.club;
 
   const onJoin = async () => {
+    if (!signedIn) {
+      await AsyncStorage.setItem(PENDING_JOIN_KEY, code);
+      router.replace("/(auth)/login");
+      return;
+    }
     const joined = await join.run({ code });
     if (joined) router.replace(`/clubs/${joined.club.id}` as never);
   };
