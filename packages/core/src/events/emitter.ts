@@ -58,20 +58,6 @@ const handlers: EventHandlers = {
 
   // (no DB reads), so the domain layer loads active members and hands them here.
 
-  // A private club's join is never a public activity row: the feed would hand its id
-  // and name to every follower.
-  "club.member.joined": (_actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
-      clubId: string;
-      clubName: string;
-      isPrivate?: boolean;
-    };
-    if (isPrivate) return {};
-    return {
-      activity: { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" },
-    };
-  },
-
   "club.join.requested": (_actor, payload) => {
     const { clubId, clubName, ownerId } = payload as {
       clubId: string;
@@ -91,23 +77,16 @@ const handlers: EventHandlers = {
     };
   },
 
+  // Joining a read writes no public activity row: only the reader approved is told.
   "club.member.approved": (actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
-      clubId: string;
-      clubName: string;
-      isPrivate?: boolean;
-    };
-    const activity: ActivityWrite | undefined = isPrivate
-      ? undefined
-      : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
+    const { clubId, clubName } = payload as { clubId: string; clubName: string };
     return {
-      ...(activity ? { activity } : {}),
       notifications: [
         {
           userId: actor.userId,
           type: "club_approval",
           title: "Request approved",
-          body: `You are now a member of ${clubName}.`,
+          body: `Your seat in ${clubName} was approved.`,
           data: { clubId },
         },
       ],

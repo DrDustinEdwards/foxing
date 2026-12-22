@@ -19,7 +19,12 @@ export * as libraryDomain from "./library";
 export { changeBookStatus } from "./library";
 
 export * from "./errors";
-export { addUpload, removeUpload, isUploadSlug, UPLOAD_MAX_BYTES } from "./uploads";
+export { addUpload, removeUpload, UPLOAD_MAX_BYTES } from "./uploads";
+export * from "./read-gate";
+export * as readsDomain from "./reads";
+export * as seatsDomain from "./seats";
+export type { SeatBilling } from "./club-guards";
+export { noBilling, requireActive, requireLeader } from "./club-guards";
 export * as clubsDomain from "./clubs";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 export type { LiveMessage } from "./clubs";
@@ -52,6 +57,7 @@ export * as dailyMessage from "./daily-message";
 export { planDelivery } from "./push";
 export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
+export { isActiveMember } from "./membership";
 export * as pollResult from "./poll-result";
 export {
   computeIrv,

@@ -2,6 +2,7 @@
 import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { isTemplateDescription } from "../domain/catalog-health";
+import { canOpenBookFile } from "../domain/read-gate";
 import type { Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import * as clubsRepo from "../repositories/clubs";
@@ -231,8 +232,7 @@ export async function readerPage(
   idOrSlug: string,
 ): Promise<W.ReaderPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  const own = book?.sourceType === "upload" && !!userId && book.addedBy === userId;
-  if (!book || !(own || catalogRepo.isReadable(book)) || !book.epubUrl) return null;
+  if (!book?.epubUrl || !(await canOpenBookFile(db, { userId, bookId: book.id })).ok) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([
         libraryRepo.getUserBook(db, userId, book.id),

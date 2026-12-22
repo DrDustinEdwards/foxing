@@ -7,7 +7,8 @@ import {
   releaseFileOpen,
   withoutClosedChapters,
 } from "../src/domain/read-gate";
-import { paceDates, readState, zonedInstant } from "../src/domain/reads";
+import { paceDates, zonedInstant } from "../src/domain/read-schedule";
+import { readState } from "../src/domain/reads";
 
 const seat = {
   leads: false,

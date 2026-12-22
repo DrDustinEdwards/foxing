@@ -35,6 +35,8 @@ export type {
   ClubScheduleRow,
 } from "./clubs";
 
+export * as readsRepo from "./reads";
+
 export * as socialRepo from "./social";
 export type { ReadingList, ReadingListBook, ActivityEvent } from "./social";
 

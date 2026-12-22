@@ -19,10 +19,6 @@ const FONT_ALGORITHMS = new Set([
   "http://ns.adobe.com/pdf/enc#RC",
 ]);
 
-export function isUploadSlug(slug: string): boolean {
-  return slug.startsWith("u_");
-}
-
 function refuseDrm(files: ExplodeResult["files"]): void {
   const encryption = files.get("META-INF/encryption.xml")?.toString("utf-8") ?? "";
   const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
