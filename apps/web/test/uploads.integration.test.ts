@@ -1,5 +1,13 @@
 import { env } from "cloudflare:test";
-import { addUpload, createDb, isUploadSlug, removeUpload, schema, views } from "@foxing/core";
+import {
+  addUpload,
+  createDb,
+  isUploadSlug,
+  removeUpload,
+  schema,
+  UPLOAD_MAX_BYTES,
+  views,
+} from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
@@ -65,5 +73,27 @@ describe("uploaded books", () => {
     await expect(
       addUpload(db(), env.MEDIA, { userId: "up-drm" }, new TextEncoder().encode("hi").buffer),
     ).rejects.toThrow(/not a readable EPUB/);
+  });
+
+  it("keeps to 40 MB and 50 books a reader", async () => {
+    await user("up-limit");
+    await expect(
+      addUpload(db(), env.MEDIA, { userId: "up-limit" }, new ArrayBuffer(UPLOAD_MAX_BYTES + 1)),
+    ).rejects.toThrow(/over 40 MB/);
+    for (let i = 0; i < 50; i++)
+      await db()
+        .insert(schema.books)
+        .values({
+          title: `u${i}`,
+          author: "x",
+          slug: `u_fill${i}`,
+          source: "upload",
+          sourceType: "upload",
+          language: "en",
+          addedBy: "up-limit",
+        });
+    await expect(addUpload(db(), env.MEDIA, { userId: "up-limit" }, await epub())).rejects.toThrow(
+      /50 uploaded books/,
+    );
   });
 });

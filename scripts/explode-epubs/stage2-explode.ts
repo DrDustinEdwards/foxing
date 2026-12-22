@@ -2,10 +2,10 @@
 // under reader/<slug>/. Idempotent (skips a book whose manifest.json already
 // exists in R2 unless --force). Mirrors the epub migrate script's S3 pattern.
 //
-//   node scripts/explode-epubs/stage2-explode.ts            # full run -> R2
-//   node scripts/explode-epubs/stage2-explode.ts --local    # write to out/ only
-//   node scripts/explode-epubs/stage2-explode.ts --slug slocum --local
-//   node scripts/explode-epubs/stage2-explode.ts --limit 20 --force
+//   npx tsx scripts/explode-epubs/stage2-explode.ts            # full run -> R2
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --local    # write to out/ only
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --slug slocum --local
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --limit 20 --force
 //
 // R2 creds (S3 API) come from env: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
