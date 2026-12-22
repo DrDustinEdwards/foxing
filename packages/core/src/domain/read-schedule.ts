@@ -9,6 +9,7 @@ import { bookChapters } from "../schema";
 import type { SetScheduleInput } from "../validators/reads";
 import { requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 
 type Read = clubsRepo.Club;
 const DAY_MS = 86_400_000;
@@ -181,6 +182,7 @@ export async function updateReadChapter(
       throw domainErrors.validation("Chapters open in the book's order.");
     }
   }
+  assertAllowed(patch.intro);
   await readsRepo.setReadChapter(db, readId, chapterId, {
     ...(patch.intro !== undefined && { intro: patch.intro }),
     ...(opensAt !== undefined && { opensAt }),
