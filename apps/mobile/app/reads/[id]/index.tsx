@@ -1,5 +1,4 @@
 import {
-  useConfirmAdult,
   useJoinByCode,
   useJoinRead,
   useLeaveRead,
@@ -23,6 +22,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { keys } from "@foxing/client";
 import { useSeatLink } from "@/lib/store";
+import { useConfirmAdultHere } from "@/lib/store-age";
 import { webUrlOrNull } from "@/lib/web-url";
 
 const ROW =
@@ -111,7 +111,7 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
-  const confirmAdult = useConfirmAdult();
+  const confirmAdult = useConfirmAdultHere();
   const line = { fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary };
 
   const waiting = seat ? WAITING[seat.status] : undefined;
@@ -138,7 +138,7 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         <Button
           label="I am 18 or over"
           disabled={confirmAdult.pending}
-          onPress={() => confirmAdult.fire()}
+          onPress={() => void confirmAdult.fire()}
         />
         {confirmAdult.error ? (
           <Text style={[line, { color: colors.error }]}>{confirmAdult.error}</Text>
