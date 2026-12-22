@@ -7,6 +7,7 @@ export * from "./clubs";
 export * from "./social";
 export * from "./me";
 export * from "./reader";
+export * from "./chapters";
 export * from "./companion";
 export * from "./dictionary";
 export * from "./goals";

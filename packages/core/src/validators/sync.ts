@@ -9,6 +9,7 @@ import {
   highlightColor,
   userBookStatus,
 } from "../enums";
+import { readerChapterPayload } from "./chapters";
 
 export const syncResourceValues = [
   "annotation",
@@ -16,6 +17,7 @@ export const syncResourceValues = [
   "session",
   "vocabulary",
   "diary",
+  "reader_chapter",
 ] as const;
 export const syncResource = z.enum(syncResourceValues);
 export type SyncResource = z.infer<typeof syncResource>;
@@ -108,4 +110,5 @@ export const syncPayloadSchemas = {
   session: sessionPayload,
   vocabulary: vocabularyPayload,
   diary: diaryPayload,
+  reader_chapter: readerChapterPayload,
 } as const;

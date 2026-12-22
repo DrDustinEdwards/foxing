@@ -63,4 +63,14 @@ export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
 
 export { cleanBookMarkup } from "./epub-clean";
+
+export * from "./chapter-position";
+export { extractChapters, bookFileText } from "./epub-chapters";
+export type { ExtractedChapter, ExtractedChapters } from "./epub-chapters";
+export type { ReadBookFile } from "./epub-package";
+export * from "./chapters";
+export * from "./chapter-text";
+export * from "./reader-chapters";
+export * from "./listings";
+export { bookFile, epubStream } from "./book-file";
 export * as dictionaryDomain from "./dictionary";
