@@ -29,7 +29,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const page = await views.bookClubPage(db, params.slug, user.id, code);
   if (!page) {
     // An old club address whose club became a read lands on the read.
-    const at = await views.pageKind(db, params.slug);
+    const at = await views.pageKind(db, params.slug, user.id);
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
     throw new Response("Not found", { status: 404 });
   }
