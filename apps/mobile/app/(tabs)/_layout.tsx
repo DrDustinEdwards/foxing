@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Compass, Books, Newspaper, UsersThree, UserCircle } from "phosphor-react-native";
+import { Books, Sun, UserCircle, UsersThree } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -23,9 +23,17 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Discover",
-          tabBarAccessibilityLabel: "Discover tab",
-          tabBarIcon: ({ color, size }) => <Compass color={color as string} size={size} />,
+          title: "Today",
+          tabBarAccessibilityLabel: "Today tab",
+          tabBarIcon: ({ color, size }) => <Sun color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="reads"
+        options={{
+          title: "Reads",
+          tabBarAccessibilityLabel: "Reads tab",
+          tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -37,26 +45,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="feed"
-        options={{
-          title: "Feed",
-          tabBarAccessibilityLabel: "Feed tab",
-          tabBarIcon: ({ color, size }) => <Newspaper color={color as string} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="clubs"
-        options={{
-          title: "Clubs",
-          tabBarAccessibilityLabel: "Clubs tab",
-          tabBarIcon: ({ color, size }) => <UsersThree color={color as string} size={size} />,
-        }}
-      />
-      <Tabs.Screen
         name="profile"
         options={{
-          title: "Profile",
-          tabBarAccessibilityLabel: "Profile tab",
+          title: "Me",
+          tabBarAccessibilityLabel: "Me tab",
           tabBarIcon: ({ color, size }) => <UserCircle color={color as string} size={size} />,
         }}
       />

@@ -5,7 +5,9 @@ import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { canModerate, SEATED } from "../domain/membership";
+import { orderViews } from "../domain/orders";
 import * as clubsRepo from "../repositories/clubs";
+import * as ordersRepo from "../repositories/orders";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { notBlocked } from "../repositories/safety";
@@ -16,8 +18,9 @@ type Seat = clubsRepo.ClubMember;
 
 const PAGE = 50;
 
-/** `order` is PAY's: null until an order is opened for the seat. */
-export function mySeat(seat: Seat): W.MySeat {
+/** A reader's own seat, with the order that pays for it and what asking for a refund now would give back. */
+export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
+  const order = await ordersRepo.getSeatOrder(db, seat.clubId, seat.userId);
   return {
     readId: seat.clubId,
     role: seat.role as W.SeatRole,
@@ -28,7 +31,7 @@ export function mySeat(seat: Seat): W.MySeat {
     shareEmailAt: ms(seat.shareEmailAt),
     mutedUntil: ms(seat.mutedUntil),
     payBy: ms(seat.payBy),
-    order: null,
+    order: order ? (await orderViews(db, [order], "buyer"))[0] : null,
   };
 }
 

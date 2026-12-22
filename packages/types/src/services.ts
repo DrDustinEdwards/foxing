@@ -381,7 +381,7 @@ export interface AccountRead {
   read: ReadRef;
   state: ReadState;
   isPaid: boolean;
-  /** `keep` is a finished read of the leader's own release, which stays open to its seats. */
+  /** `keep` is a finished read of the leader's own release: nothing to hand over or cancel, and it goes with the account. */
   outcome: "hand_over" | "cancel" | "keep";
   /** Who may take it over; empty when nobody may. */
   candidates: { userId: string; name: string; role: SeatRole }[];

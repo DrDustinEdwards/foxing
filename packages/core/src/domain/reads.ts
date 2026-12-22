@@ -24,6 +24,7 @@ import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import { canModerate, isActiveMember, SEATED } from "./membership";
 import { bookKind } from "./chapters";
 import { respace } from "./read-schedule";
@@ -84,6 +85,7 @@ function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
     openTime: input.openTime,
     pace: input.pace,
     selfPaced: input.selfPaced,
+    adultsOnly: input.adultsOnly,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -100,6 +102,7 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
+  assertAllowed(input.title, input.about);
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
@@ -128,6 +131,7 @@ export async function updateRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await requireClub(db, readId);
+  assertAllowed(patch.title, patch.about);
   if (read.creatorId !== actor.userId) {
     await requireModerator(db, readId, actor.userId);
     if (Object.keys(patch).some((key) => key !== "about")) {
@@ -140,8 +144,8 @@ export async function updateRead(
     await readsRepo.writeSchedule(db, readId, []); // the old book's chapters are not this book's
   }
   const set = columns(patch);
-  // A published read takes a price only from a leader who could have published it with one.
-  if (read.publishedAt && set.priceCents) {
+  // A published read takes a price, or the mark for adults, only from a leader who could have published it with one.
+  if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
     requirePublishable(await publishNeeds(db, { ...read, ...set }, billing));
   }
   const updated = (await clubsRepo.updateClub(db, readId, set)) ?? read;
@@ -163,14 +167,17 @@ export async function deleteRead(db: Db, actor: EventActor, readId: string): Pro
 
 export type PublishNeed = "book" | "chapters" | "payouts" | "adult";
 
-/** What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. */
+/**
+ * What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. A read for
+ * adults is led by one too.
+ */
 export async function publishNeeds(db: Db, read: Read, billing: SeatBilling) {
   const needs: PublishNeed[] = [];
   if (!read.currentBookId) needs.push("book");
   const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
   if (chapters === 0) needs.push("chapters");
-  if (read.priceCents) {
-    if (!(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
+  if (read.priceCents && !(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
+  if (read.priceCents || read.adultsOnly) {
     if (!(await getProfileById(db, read.creatorId))?.adultConfirmedAt) needs.push("adult");
   }
   return needs;
@@ -214,7 +221,11 @@ export async function finishRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await running(db, actor, readId);
-  if (read.finishedAt) return read;
+  if (read.finishedAt) {
+    // Asked again: a subscription Stripe could not stop the first time is stopped now.
+    await billing.closeReadBilling(readId, "finished");
+    return read;
+  }
   const finished = await clubsRepo.updateClub(db, readId, { finishedAt: now });
   await billing.closeReadBilling(readId, "finished");
   return finished ?? read;
@@ -234,23 +245,34 @@ export async function cancelRead(
   billing: SeatBilling,
   now = new Date(),
 ): Promise<{ read: Read; refunds: number; ended: string[] }> {
-  const read = await running(db, actor, readId);
+  const read = await requireLeader(db, readId, actor.userId);
+  if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
+  const paid = !!read.priceCents && read.priceKind !== "group";
+  if (read.cancelledAt) {
+    // Asked again: the refunds Stripe could not make the first time are made now, and the seats that ended are said again.
+    const refunds = await billing.closeReadBilling(readId, "canceled");
+    const rows = await db
+      .select({ userId: clubMembers.userId })
+      .from(clubMembers)
+      .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.status, "ended")));
+    return { read, refunds, ended: rows.map((r) => r.userId) };
+  }
   const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: now });
   await readsRepo.moveUnopened(db, readId, now, null);
   const told = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
-  const paid = !!read.priceCents && read.priceKind !== "group";
   const ended = await readsRepo.endSeats(
     db,
     readId,
     paid ? [...SEATED, ...WAITING] : WAITING,
     read.creatorId,
   );
-  const refunds = await billing.closeReadBilling(readId, "canceled");
+  // Readers are told before Stripe is asked, so a fault at Stripe never leaves them untold.
   const recipientIds = told.filter((id) => id !== actor.userId);
   if (recipientIds.length > 0) {
-    const payload = { recipientIds, readId, readTitle: read.name, refunded: refunds > 0 };
+    const payload = { recipientIds, readId, readTitle: read.name, refunded: paid };
     await emit(db, "read.canceled", actor, payload);
   }
+  const refunds = await billing.closeReadBilling(readId, "canceled");
   return { read: canceled ?? read, refunds, ended };
 }
 
@@ -280,7 +302,7 @@ export function handOverStatements(
       .where(and(inRead(clubMembers), eq(clubMembers.userId, fromId))),
     db
       .update(clubMembers)
-      .set({ role: "owner" })
+      .set({ role: "owner", status: "active", payBy: null })
       .where(and(inRead(clubMembers), eq(clubMembers.userId, toId))),
     db
       .update(clubThreads)
@@ -357,6 +379,7 @@ export async function handOverRead(
   }
   const stmts = handOverStatements(db, read, actor.userId, toUserId, false);
   await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  await billing.leaderChanged(readId, toUserId);
   return requireClub(db, readId);
 }
 
@@ -379,6 +402,7 @@ export async function startNextRead(
       visibility: from.visibility as "public" | "private",
       memberApproval: from.memberApproval,
       selfPaced: from.selfPaced,
+      adultsOnly: from.adultsOnly,
       ...(from.pace && { pace: from.pace }),
       ...(from.maxMembers && { seatLimit: from.maxMembers }),
     },

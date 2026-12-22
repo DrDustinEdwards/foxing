@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { ACCOUNT_EXPORT_KEYS, createDb, deleteAccount, exportAccount, schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
+import { noMoney } from "./test-api";
 
 // Structural check on the export payload, run against the real (local) D1 schema.
 // It calls the core export function directly with a user id: no forged session, no
@@ -38,7 +39,7 @@ describe("account export payload", () => {
     });
     expect((await exportAccount(db, "buyer")).orders).toHaveLength(1);
 
-    await deleteAccount(db, "buyer");
+    await deleteAccount(db, "buyer", {}, noMoney());
     const kept = await db.select().from(schema.orders);
     expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([["order-1", null, 799]]);
   });

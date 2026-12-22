@@ -1,5 +1,6 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
+import { useEffect } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { qs } from "./http";
 import { keys } from "./keys";
@@ -9,13 +10,22 @@ import { useWrite } from "./query";
 
 export function useLibrary<S extends W.LibraryEntry[] | undefined = undefined>(seed?: S) {
   const api = useApi();
-  return useSeededQuery(
+  const library = useSeededQuery(
     {
       queryKey: keys.library,
       queryFn: () => api.get<{ library: W.LibraryEntry[] }>("/library").then((r) => r.library),
     },
     seed,
   );
+  // An upload is unpacked after its answer: look again until it is ready or has failed.
+  const preparing = library.data?.some((e) => e.fileStatus === "preparing") ?? false;
+  const { refetch } = library;
+  useEffect(() => {
+    if (!preparing) return;
+    const timer = setInterval(() => void refetch(), 3000);
+    return () => clearInterval(timer);
+  }, [preparing, refetch]);
+  return library;
 }
 
 export function useMyBook<S extends W.MyBookState | undefined = undefined>(
@@ -72,6 +82,8 @@ export function useSetBookStatus() {
             coverUrl: book.coverUrl,
             updatedAt: Date.now(),
             finishedAt: status === "finished" ? Date.now() : null,
+            fileStatus: null,
+            fileProblem: null,
           },
           ...list,
         ];
@@ -267,15 +279,12 @@ export function useMarkNotificationsRead() {
   });
 }
 
-/** The reader's own DRM-free EPUB, sent as the raw file: it becomes a private book in the library. */
+/** The reader's own DRM-free EPUB, sent as the raw file: it becomes a private book in the library, ready once unpacked. */
 export function useUploadBook() {
   const api = useApi();
-  return useWrite<File, { bookId: string; slug: string; title: string }>({
+  return useWrite<File, W.UploadItem>({
     write: (file) =>
-      api.post<{ bookId: string; slug: string; title: string }>(
-        "/uploads",
-        new Blob([file], { type: "application/epub+zip" }),
-      ),
+      api.post<W.UploadItem>("/uploads", new Blob([file], { type: "application/epub+zip" })),
     invalidates: () => [keys.library],
   });
 }

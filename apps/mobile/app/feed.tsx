@@ -1,5 +1,6 @@
 import { Screen } from "@/components/ui/screen";
-import { useDiscover, useFeedPages, useNotifications } from "@foxing/client";
+import { keys, useDiscover, useFeedPages } from "@foxing/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { View, FlatList, ActivityIndicator, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
@@ -15,16 +16,14 @@ export default function FeedScreen() {
   const colors = useColors();
   const router = useRouter();
   const feed = useFeedPages();
-  const notifications = useNotifications();
+  const queryClient = useQueryClient();
   const trending = useDiscover().data?.trending.slice(0, 8) ?? [];
-  const unread = notifications.data?.unread ?? 0;
   const rows = feed.data?.pages.flatMap((p) => p.rows) ?? [];
-  const openBell = () => router.push("/notifications" as never);
 
   if (feed.isPending) {
     return (
       <Screen>
-        <FeedHeader unread={unread} onBell={openBell} />
+        <FeedHeader />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
@@ -34,7 +33,7 @@ export default function FeedScreen() {
 
   return (
     <Screen>
-      <FeedHeader unread={unread} onBell={openBell} />
+      <FeedHeader />
       <FlatList
         ListHeaderComponent={
           <PopularSection
@@ -61,7 +60,7 @@ export default function FeedScreen() {
             refreshing={feed.isRefetching && !feed.isFetchingNextPage}
             onRefresh={() => {
               void feed.refetch();
-              void notifications.refetch();
+              void queryClient.invalidateQueries({ queryKey: keys.notifications });
             }}
             tintColor={colors.brandUi}
             colors={[colors.brandUi]}

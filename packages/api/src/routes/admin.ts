@@ -21,6 +21,7 @@ import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit, requireAdmin } from "./admin-shared";
 import { money } from "./billing";
+import { readBilling } from "./reads";
 
 export const adminRoutes = new Hono<Env>();
 
@@ -219,7 +220,7 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   await ordersDomain.endBuyerBilling(money(c), id);
   if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
   const removeFiles = await uploadFilesOf(c.get("db"), c.env.MEDIA, id);
-  await deleteAccount(c.get("db"), id);
+  await deleteAccount(c.get("db"), id, {}, readBilling(c));
   await removeFiles();
   await audit(c, "user.delete", { id });
   return c.json({ ok: true });
@@ -351,6 +352,8 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
 adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
+  // Its paid seats are refunded and its monthly seats stopped before its rows go.
+  await readBilling(c).closeReadBilling(id, "canceled");
   found(await adminRepo.deleteClubAdmin(c.get("db"), id));
   await audit(c, "club.delete", { id });
   return c.json({ ok: true });

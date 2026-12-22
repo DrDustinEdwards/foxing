@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@better-auth/expo": "1.7.31",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.2.0",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.0",
     "@expo-google-fonts/dm-mono": "0.4.2",
     "@expo-google-fonts/dm-sans": "0.4.2",
     "@expo-google-fonts/fraunces": "0.4.1",

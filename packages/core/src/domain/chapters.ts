@@ -17,6 +17,7 @@ import { chapterSpans, joinSpans } from "./chapter-position";
 import { extractChapters } from "./epub-chapters";
 import type { ReadBookFile } from "./epub-package";
 import { DomainError, domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import { bookAccess, mayOpenChapter } from "./read-gate";
 
 export type BookChapterRow = typeof bookChapters.$inferSelect;
@@ -253,6 +254,14 @@ export async function setChapters(
   const kind = bookKind(book);
   const existing = await listChapters(db, book.id);
   const byId = new Map(existing.map((c) => [c.id, c]));
+  // An upload is private to its reader; a listing's or a release's chapter titles are shown to others. A title left as it was is not checked again.
+  if (kind !== "upload") {
+    assertAllowed(
+      ...input.chapters
+        .filter((c) => !c.id || byId.get(c.id)?.title !== c.title)
+        .map((c) => c.title),
+    );
+  }
   const kept = new Set<string>();
   for (const c of input.chapters) {
     if (c.id === undefined) {

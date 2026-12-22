@@ -1,12 +1,12 @@
 // What readers reported in the read, for its leader and co-leaders to answer. Who reported is never sent here. A report about a
 // leader or co-leader, or about the read itself, goes to Foxing instead and is not in this list.
 import { REPORT_REASONS, useCloseReadReport, useReadReports } from "@foxing/client";
+import { personName } from "@foxing/client/read-words";
 import type { ReadReport } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Time } from "capsomer/react/time";
 import { must } from "~/lib/read-form";
-import { personName } from "~/lib/read-words";
 import { FormError, ShowMore } from "../ui";
 
 const WHAT: Partial<Record<ReadReport["targetType"], string>> = {

@@ -1,4 +1,5 @@
 import type { BookRef, ShelfStatus } from "./common";
+import type { FileStatus } from "./services";
 
 export interface LibraryEntry {
   bookId: string;
@@ -10,6 +11,10 @@ export interface LibraryEntry {
   coverUrl: string | null;
   updatedAt: number;
   finishedAt: number | null;
+  /** The reader's own upload: it opens once it is ready. Null for any other book. */
+  fileStatus: FileStatus | null;
+  /** Why it failed, to show the reader. */
+  fileProblem: string | null;
 }
 
 export interface Shelf {

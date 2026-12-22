@@ -6,7 +6,7 @@ const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 const at = (d: Date | null) => (d ? d.getTime() : null);
 
-export const isOpen = (c: SeatChapter, selfPaced: boolean, nowMs: number): boolean =>
+const isOpen = (c: SeatChapter, selfPaced: boolean, nowMs: number): boolean =>
   selfPaced || (c.opensAt !== null && c.opensAt.getTime() <= nowMs);
 
 /**
