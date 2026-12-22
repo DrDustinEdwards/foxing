@@ -25,10 +25,13 @@ export function LeadEarnings({ readId }: { readId: string }) {
   if (list.isError) return <FormError error="The earnings did not load. Reload the page." />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
-  const sum = (label: string, cents: number) => (
+  const sum = (label: string, cents: number, taken = false) => (
     <div className="cap-spread" data-gap="4">
       <dt className="cap-text">{label}</dt>
-      <dd className="cap-text">{money(cents, total.currency)}</dd>
+      <dd className="cap-text">
+        {taken && cents ? "−" : ""}
+        {money(cents, total.currency)}
+      </dd>
     </div>
   );
   const asked = refunding.subject;
@@ -42,9 +45,9 @@ export function LeadEarnings({ readId }: { readId: string }) {
           <dd className="cap-text">{total.paidSeats}</dd>
         </div>
         {sum("Readers paid", total.grossCents)}
-        {sum("Refunded", -total.refundedCents)}
-        {sum("Card fees", -total.cardFeeCents)}
-        {sum("Foxing's 15%", -total.foxingFeeCents)}
+        {sum("Refunded", total.refundedCents, true)}
+        {sum("Card fees", total.cardFeeCents, true)}
+        {sum("Foxing's 15%", total.foxingFeeCents, true)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours
