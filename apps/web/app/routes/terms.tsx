@@ -122,26 +122,6 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
-    id: "supporting-a-writer",
-    title: "Supporting a writer",
-    body: (
-      <>
-        <p>
-          You must be 18 or over to pay a writer. A membership renews each month at the price on the
-          writer's page until you stop it, and it then lasts to the end of the month you paid for.
-          You can have a month's payment back if no chapter has opened since you paid it. A one-time
-          support payment buys nothing and is returned only if the writer returns it.
-        </p>
-        <p>
-          The writer receives what members and supporters pay, less the card fee and Foxing's 10% of
-          what is left. If you share your email with a writer, the writer has it and may write to
-          you outside Foxing. You can stop sharing it, but Foxing cannot take back a copy already
-          downloaded.
-        </p>
-      </>
-    ),
-  },
-  {
     id: "copyright-complaints",
     title: "Copyright complaints",
     body: (
