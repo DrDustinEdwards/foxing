@@ -16,7 +16,10 @@ const READER_KEYS = ["recent_searches", "notification_prefs", "reading_defaults"
  */
 export async function signOutAndClear(): Promise<void> {
   const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY).catch(() => null);
-  if (token) await api.delete(`/push/${encodeURIComponent(token)}`).catch(() => {});
+  // At most three seconds: a connection that hangs must not hold the sign-out.
+  const wait = new Promise((done) => setTimeout(done, 3000));
+  if (token)
+    await Promise.race([api.delete(`/push/${encodeURIComponent(token)}`), wait]).catch(() => {});
   const result = await authClient.signOut();
   if (result?.error) throw new Error(result.error.message ?? "Sign-out failed");
   await clearQueue();

@@ -20,7 +20,7 @@ export default function JoinClub() {
 
   const onJoin = async () => {
     if (!signedIn) {
-      await AsyncStorage.setItem(PENDING_JOIN_KEY, code);
+      await AsyncStorage.setItem(PENDING_JOIN_KEY, code).catch(() => {});
       router.replace("/(auth)/login");
       return;
     }
