@@ -38,7 +38,11 @@ export default function Feed({ loaderData }: Route.ComponentProps) {
         />
 
         <div className="cap-stack" data-gap="6">
-          {rows.length === 0 ? <EmptyState title="Nothing from friends yet" /> : <FeedRows rows={rows} />}
+          {rows.length === 0 ? (
+            <EmptyState title="Nothing from friends yet" />
+          ) : (
+            <FeedRows rows={rows} />
+          )}
 
           {nextCursor ? (
             <div className="cap-text" data-align="center">
