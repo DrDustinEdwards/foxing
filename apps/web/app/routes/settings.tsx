@@ -59,7 +59,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   const methods = signInMethods(env, { social: true });
   const linked = new Map(accounts.map((a) => [a.providerId, a.id]));
-  const { visibility, notificationPrefs } = views.myProfile(profile);
+  const { visibility, notificationPrefs } = views.myProfile(profile, null);
   return {
     username: profile.username,
     userId: user.id,
@@ -74,10 +74,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     people,
-    notifications: {
-      categories: notificationPrefs.categories ?? {},
-      quietHours: notificationPrefs.quietHours ?? null,
-    },
+    notifications: notificationPrefs,
     signIn: {
       userId: user.id,
       email: user.email,

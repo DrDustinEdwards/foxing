@@ -1,26 +1,50 @@
-// Club polls, meetings and the reading schedule: same rules as clubs.ts (authorize, commit to D1, emit, return any `live` message).
+// A read's polls and meetings, by the gate (a seat reads them and votes or answers; the people leading make, close and call off).
+// A book club is its members' own: any of them starts a poll or a meeting, and ends the one they started.
+// Each write commits to D1, emits, and returns what to tell the read's open screens.
+import type { ReadLiveMessage } from "@foxing/types";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
-import type { LiveMessage } from "./clubs";
-import { requireActive, requireClub, requireModerator } from "./club-guards";
+import { isBookClub } from "./book-clubs";
+import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
+import { readGate } from "./read-gate";
+import { assertAllowed } from "./word-filter";
 import { computePollResult, firstPreferenceTallies } from "./poll-result";
+
+/** Ending a poll or a meeting: the leaders, and in a book club the member who started it. */
+async function mayEnd(db: Db, userId: string, readId: string, startedBy: string) {
+  const own = startedBy === userId && isBookClub(await requireClub(db, readId));
+  await seatIn(db, userId, readId, own ? "post" : "leads");
+}
+
+type Tally = Extract<ReadLiveMessage, { t: "tally" }>;
+
+/** The gate's answer for this person in this read. Without a seat the read's polls and meetings are not there at all. */
+async function seatIn(db: Db, userId: string, readId: string, need: "post" | "leads") {
+  const gate = await readGate(db, userId, readId);
+  if (!gate?.talk) throw domainErrors.notFound("Read not found.");
+  if (!gate[need])
+    throw domainErrors.forbidden(
+      need === "leads" ? "Only the read's leaders can do that." : "You cannot write in this read.",
+    );
+}
 
 export async function createPoll(
   db: Db,
   actor: EventActor,
-  clubId: string,
+  readId: string,
   input: clubsRepo.NewClubPoll,
 ): Promise<clubsRepo.ClubPoll> {
-  await requireActive(db, clubId, actor.userId);
-  const club = await requireClub(db, clubId);
-  const poll = await clubsRepo.createPoll(db, clubId, actor.userId, input);
-  const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
+  const read = await requireClub(db, readId);
+  // In a book club any member starts one; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
+  assertAllowed(input.title, input.description, ...input.options.map((o) => o.label));
+  const poll = await clubsRepo.createPoll(db, readId, actor.userId, input);
   await emit(db, "club.poll.created", actor, {
-    recipientIds,
-    clubId,
-    clubName: club.name,
+    recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
+    clubId: readId,
+    clubName: read.name,
     pollTitle: poll.title,
     pollId: poll.id,
   });
@@ -32,92 +56,76 @@ export async function votePoll(
   actor: EventActor,
   pollId: string,
   ranks: string[],
-): Promise<{ poll: clubsRepo.ClubPoll; clubId: string; live: LiveMessage }> {
+): Promise<{ readId: string; live: Tally }> {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (!poll) throw domainErrors.notFound("Poll not found.");
+  await seatIn(db, actor.userId, poll.clubId, "post");
   if (poll.isClosed || (poll.closesAt?.getTime() ?? Infinity) <= Date.now())
     throw domainErrors.conflict("This poll is closed.");
-  await requireActive(db, poll.clubId, actor.userId);
 
-  const optionIds = new Set((poll.options ?? []).map((o) => o.id));
-  if (ranks.length === 0 || ranks.some((id) => !optionIds.has(id))) {
+  const optionIds = (poll.options ?? []).map((o) => o.id);
+  if (ranks.length === 0 || ranks.some((id) => !optionIds.includes(id)))
     throw domainErrors.validation("Ballot references an unknown option.");
-  }
-  if (poll.pollType === "single" && ranks.length !== 1) {
+  if (poll.pollType === "single" && ranks.length !== 1)
     throw domainErrors.validation("This poll takes a single choice.");
-  }
-  if (new Set(ranks).size !== ranks.length) {
+  if (new Set(ranks).size !== ranks.length)
     throw domainErrors.validation("A ballot cannot rank the same option twice.");
-  }
 
   await clubsRepo.upsertVote(db, pollId, actor.userId, ranks);
   const votes = await clubsRepo.listVotes(db, pollId);
   const tallies = firstPreferenceTallies(
-    (poll.options ?? []).map((o) => o.id),
+    optionIds,
     votes.map((v) => v.ranks),
   );
-  return { poll, clubId: poll.clubId, live: { t: "tally", poll_id: pollId, tallies } };
+  return { readId: poll.clubId, live: { t: "tally", pollId, tallies } };
 }
 
 export async function closePoll(
   db: Db,
   actor: EventActor,
   pollId: string,
-): Promise<{
-  poll: clubsRepo.ClubPoll;
-  clubId: string;
-  result: ReturnType<typeof computePollResult>;
-  live: LiveMessage;
-}> {
+): Promise<{ readId: string; result: ReturnType<typeof computePollResult>; live: Tally }> {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (!poll) throw domainErrors.notFound("Poll not found.");
+  await mayEnd(db, actor.userId, poll.clubId, poll.createdBy);
   if (poll.isClosed) throw domainErrors.conflict("This poll is already closed.");
-  if (poll.createdBy !== actor.userId) {
-    await requireModerator(db, poll.clubId, actor.userId);
-  } else {
-    await requireActive(db, poll.clubId, actor.userId);
-  }
 
   const votes = await clubsRepo.listVotes(db, pollId);
-  const optionIds = (poll.options ?? []).map((o) => o.id);
   const result = computePollResult(
     poll.pollType === "irv" ? "irv" : "single",
-    optionIds,
+    (poll.options ?? []).map((o) => o.id),
     votes.map((v) => v.ranks),
   );
   await clubsRepo.closePoll(db, pollId);
-
-  const recipientIds = await clubsRepo.listActiveMemberIds(db, poll.clubId, actor.userId);
   await emit(db, "club.poll.closed", actor, {
-    recipientIds,
+    recipientIds: await clubsRepo.listActiveMemberIds(db, poll.clubId, actor.userId),
     clubId: poll.clubId,
     pollId,
     pollTitle: poll.title,
     result,
   });
-
   return {
-    poll,
-    clubId: poll.clubId,
+    readId: poll.clubId,
     result,
-    live: { t: "tally", poll_id: pollId, tallies: result.finalCounts, closed: true },
+    live: { t: "tally", pollId, tallies: result.finalCounts, closed: true },
   };
 }
 
 export async function createMeeting(
   db: Db,
   actor: EventActor,
-  clubId: string,
+  readId: string,
   input: Parameters<typeof clubsRepo.createMeeting>[3],
 ): Promise<clubsRepo.ClubMeeting> {
-  await requireActive(db, clubId, actor.userId);
-  const club = await requireClub(db, clubId);
-  const meeting = await clubsRepo.createMeeting(db, clubId, actor.userId, input);
-  const recipientIds = await clubsRepo.listActiveMemberIds(db, clubId, actor.userId);
+  const read = await requireClub(db, readId);
+  // In a book club any member starts one; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
+  assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
+  const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
   await emit(db, "club.meeting.created", actor, {
-    recipientIds,
-    clubId,
-    clubName: club.name,
+    recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
+    clubId: readId,
+    clubName: read.name,
     meetingTitle: meeting.title,
     meetingId: meeting.id,
   });
@@ -131,13 +139,8 @@ export async function cancelMeeting(
 ): Promise<clubsRepo.ClubMeeting> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
-  if (meeting.createdBy !== actor.userId) {
-    await requireModerator(db, meeting.clubId, actor.userId);
-  } else {
-    await requireActive(db, meeting.clubId, actor.userId);
-  }
-  const canceled = await clubsRepo.cancelMeeting(db, meetingId);
-  return canceled as clubsRepo.ClubMeeting;
+  await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
+  return (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
 }
 
 export async function rsvpMeeting(
@@ -148,27 +151,6 @@ export async function rsvpMeeting(
 ): Promise<void> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
-  await requireActive(db, meeting.clubId, actor.userId);
+  await seatIn(db, actor.userId, meeting.clubId, "post");
   await clubsRepo.upsertRsvp(db, meetingId, actor.userId, status);
-}
-
-export async function addSchedule(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  input: { chapterName: string; unlockDate: number },
-): Promise<clubsRepo.ClubScheduleRow> {
-  await requireModerator(db, clubId, actor.userId);
-  return clubsRepo.createSchedule(db, clubId, input);
-}
-
-export async function removeSchedule(
-  db: Db,
-  actor: EventActor,
-  clubId: string,
-  scheduleId: string,
-): Promise<void> {
-  await requireModerator(db, clubId, actor.userId);
-  const ok = await clubsRepo.deleteSchedule(db, scheduleId, clubId);
-  if (!ok) throw domainErrors.notFound("Schedule entry not found.");
 }

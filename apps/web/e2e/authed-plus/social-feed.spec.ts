@@ -1,4 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
+import { handleFromMe } from "../helpers";
 
 // THE FEED VISIBILITY GATE, driven by two real signed-in users through visible controls
 // only (e2e rule). User B is the Plus e2e account (this project's default session) and
@@ -11,15 +12,6 @@ import { type Page, expect, test } from "@playwright/test";
 // renders review TEXT (the feed intentionally shows only "reviewed <title>", never the
 // review body). The feed's own resolution is proven exhaustively at the API level in
 // test/social.integration.test.ts; here we confirm the real UI drives the same contract.
-
-async function handleFromMe(page: Page): Promise<string> {
-  await page.goto("/me");
-  const handle = await page
-    .getByText(/^@[a-z0-9_.-]+$/i)
-    .first()
-    .innerText();
-  return handle.replace(/^@/, "").trim();
-}
 
 // Log a book with a review + visibility, entirely through the visible diary form.
 async function logReview(page: Page, reviewText: string, visibility: string) {

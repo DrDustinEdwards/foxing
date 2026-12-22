@@ -2,8 +2,9 @@ import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import type { Profile } from "../repositories/profiles";
-import { categoryEnabled, PUSH_CATEGORIES } from "../domain/push";
+import { categoryEnabled, DEFAULT_DAILY_AT, PUSH_CATEGORIES } from "../domain/push";
 import { isPublicPref } from "./visibility";
+import { PHONE_BUYING } from "../billing/config";
 import { ms } from "./wire";
 
 /** Stored visibility strings, read the way every surface reads them (isPublicPref), and annotations default to private. */
@@ -19,12 +20,28 @@ function visibility(v: Profile["visibility"]): W.MyProfile["visibility"] {
 function notificationPrefs(prefs: Profile["notificationPrefs"]): W.MyProfile["notificationPrefs"] {
   return {
     categories: Object.fromEntries(PUSH_CATEGORIES.map((c) => [c, categoryEnabled(c, prefs)])),
-    ...(prefs?.quietHours ? { quietHours: prefs.quietHours } : {}),
+    // An email copy follows its category unless the reader unsubscribed from it.
+    emailCategories: Object.fromEntries(
+      PUSH_CATEGORIES.map((c) => [c, prefs?.emailCategories?.[c] !== false]),
+    ),
+    emailCopies: prefs?.emailCopies === true,
+    dailyAt: prefs?.dailyAt ?? DEFAULT_DAILY_AT,
+    quietHours: prefs?.quietHours ?? null,
   };
 }
 
-export function myProfile(p: Profile): W.MyProfile {
+const PLUS_FROM: Record<string, W.MyProfile["plusFrom"]> = {
+  stripe: "web",
+  apple: "apple",
+  google: "google",
+};
+
+/** `plusFrom` is where the reader's Plus was bought (`plusRepo.plusProvider`). */
+export function myProfile(p: Profile, plusFrom: string | null): W.MyProfile {
   return {
+    ...PHONE_BUYING,
+    adultConfirmedAt: ms(p.adultConfirmedAt),
+    plusFrom: PLUS_FROM[plusFrom ?? ""] ?? null,
     id: p.id,
     username: p.username,
     displayName: p.displayName,
@@ -40,10 +57,6 @@ export function myProfile(p: Profile): W.MyProfile {
     notificationPrefs: notificationPrefs(p.notificationPrefs),
     createdAt: p.createdAt.getTime(),
   };
-}
-
-export function me(user: { id: string; email: string }, profile: Profile | null): W.Me {
-  return { user: { id: user.id, email: user.email }, profile: profile ? myProfile(profile) : null };
 }
 
 export async function onboarding(db: Db): Promise<W.OnboardingPage> {

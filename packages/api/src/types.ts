@@ -3,17 +3,18 @@ import type {
   BillingClient,
   BillingPriceConfig,
   ClubSuccessors,
+  SeatBilling,
   CompanionCaller,
   Db,
-  LiveMessage,
   SignedInProfile,
   StructuredCaller,
 } from "@foxing/core";
+import type { ReadLiveMessage } from "@foxing/types";
 
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
 // ClubRoom socket. The DO is fan-out only and never writes D1.
 export type ClubLiveHub = {
-  broadcast: (clubId: string, message: LiveMessage | LiveMessage[]) => Promise<void>;
+  broadcast: (clubId: string, message: ReadLiveMessage) => Promise<void>;
   connect: (clubId: string, userId: string, request: Request) => Promise<Response>;
   disconnect: (clubId: string, userId: string) => Promise<void>;
 };
@@ -21,6 +22,10 @@ export type ClubLiveHub = {
 export type Bindings = {
   DB: D1Database;
   APP_KV: KVNamespace;
+  // The foxing-epubs bucket: a reader's uploaded EPUB is stored and unpacked in it under reader/ (routes/uploads.ts).
+  MEDIA?: R2Bucket;
+  // The companion queue; the route hands it the chapter digests one request should not wait for (routes/companion.ts).
+  COMPANION_CACHE_QUEUE?: Queue<{ bookId: string; chapterId: string }>;
   // site-runtime's RateLimiter Durable Object (middleware/rate-limit.ts).
   RATE_LIMITER?: Parameters<typeof limit>[0];
   // Operator bearer for /admin/* (the admin MCP Worker). A Worker secret; when unset,
@@ -28,10 +33,14 @@ export type Bindings = {
   ADMIN_OPERATOR_TOKEN?: string;
   // Better Auth's secret; the admin confirmation key is derived from it (admin-confirm.ts).
   BETTER_AUTH_SECRET?: string;
+  // Signs the unsubscribe links in notification emails (core push/unsubscribe.ts). Minted by the deploy; unset: no email copies go.
+  EMAIL_LINK_SECRET?: string;
   // Who is an admin (site-runtime isAdminEmail): the main admin and the comma-separated co-owners.
   // ADMIN_EMAIL unset: nobody.
   ADMIN_EMAIL?: string;
   CO_OWNER_EMAILS?: string;
+  // The Authorization header RevenueCat sends with a phone store's purchase events. Unset: those events are refused.
+  REVENUECAT_WEBHOOK_SECRET?: string;
   // Affiliate ids appended to buy links (core config/affiliate.ts); vars, both optional.
   AMAZON_ASSOC_TAG?: string;
   BOOKSHOP_AFFILIATE_ID?: string;
@@ -78,6 +87,6 @@ export type ApiDeps = {
   deleteUser: (
     req: Request,
     env: Bindings,
-    input: { userId: string; successors: ClubSuccessors },
+    input: { userId: string; successors: ClubSuccessors; billing: SeatBilling },
   ) => Promise<"deleted" | "not_fresh">;
 };

@@ -2,7 +2,8 @@ import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
 import type { ClubPost, ClubThread } from "./clubs";
 import { clubPosts, clubThreads } from "../schema";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { notBlocked } from "./safety";
 
 export async function createThread(
   db: Db,
@@ -12,7 +13,6 @@ export async function createThread(
     type?: string;
     title: string;
     bookId?: string;
-    chapter?: string;
     hasSpoilers?: boolean;
     expiresAt?: number;
     isAiStarter?: boolean;
@@ -26,7 +26,6 @@ export async function createThread(
       type: input.type ?? "discussion",
       title: input.title,
       bookId: input.bookId ?? null,
-      chapter: input.chapter ?? null,
       hasSpoilers: input.hasSpoilers ?? false,
       isAiStarter: input.isAiStarter ?? false,
       expiresAt: toDate(input.expiresAt),
@@ -38,15 +37,6 @@ export async function createThread(
 export async function getThreadById(db: Db, id: string): Promise<ClubThread | null> {
   const [row] = await db.select().from(clubThreads).where(eq(clubThreads.id, id)).limit(1);
   return row ?? null;
-}
-
-export async function listThreads(db: Db, clubId: string, limit = 50): Promise<ClubThread[]> {
-  return db
-    .select()
-    .from(clubThreads)
-    .where(and(eq(clubThreads.clubId, clubId), eq(clubThreads.isRemoved, false)))
-    .orderBy(desc(clubThreads.isPinned), desc(clubThreads.createdAt))
-    .limit(limit);
 }
 
 export async function removeThread(
@@ -86,11 +76,22 @@ export async function getPostById(db: Db, id: string): Promise<ClubPost | null> 
   return row ?? null;
 }
 
-export async function listPosts(db: Db, threadId: string, limit = 200): Promise<ClubPost[]> {
+export async function listPosts(
+  db: Db,
+  threadId: string,
+  viewerId: string | null,
+  limit = 200,
+): Promise<ClubPost[]> {
   return db
     .select()
     .from(clubPosts)
-    .where(and(eq(clubPosts.threadId, threadId), eq(clubPosts.isRemoved, false)))
+    .where(
+      and(
+        eq(clubPosts.threadId, threadId),
+        eq(clubPosts.isRemoved, false),
+        notBlocked(db, viewerId, clubPosts.authorId),
+      ),
+    )
     .orderBy(clubPosts.createdAt)
     .limit(limit);
 }

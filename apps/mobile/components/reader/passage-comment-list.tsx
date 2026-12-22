@@ -14,11 +14,11 @@ export function PassageCommentList({
   onReply,
 }: {
   loading: boolean;
-  comments: W.ResolvedComment[];
-  replies: W.ResolvedComment[];
+  comments: W.ReadNote[];
+  replies: W.ReadNote[];
   revealed: Set<string>;
   onToggleReveal: (id: string) => void;
-  onReply: (comment: W.ResolvedComment) => void;
+  onReply: (comment: W.ReadNote) => void;
 }) {
   const colors = useColors();
 

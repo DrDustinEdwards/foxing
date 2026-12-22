@@ -8,7 +8,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-01";
+const UPDATED = "2026-12-22";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -58,7 +58,8 @@ const SECTIONS: LegalSection[] = [
       <p>
         Books in the catalog are public-domain editions, primarily from Standard Ebooks and Project
         Gutenberg, and you can read them on the web and in the app. Where copyright applies, we
-        honor it.
+        honor it. Dictionary definitions come from Wiktionary, shortened, and are shared under the
+        Creative Commons Attribution-ShareAlike 4.0 license; each one links to its source.
       </p>
     ),
   },

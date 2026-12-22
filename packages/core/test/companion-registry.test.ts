@@ -7,6 +7,7 @@ import {
   PLUS_ACTION_NAMES,
 } from "../src/companion/registry";
 import { estimateCostCents, MODELS } from "../src/companion/models";
+import { fitReading } from "../src/companion/reading";
 
 const FIXTURE_BOOK = {
   id: "book-1",
@@ -21,8 +22,13 @@ function fixtureContext(overrides: Partial<CompanionContext> = {}): CompanionCon
   return {
     action: overrides.action ?? "chat",
     book: FIXTURE_BOOK,
-    selection: { text: "It is a truth universally acknowledged", chapter: "Chapter 1" },
-    chapter: "Chapter 1",
+    reading: {
+      digests: [{ title: "Chapter 1", summary: "The Bennets hear of Bingley.", characters: [] }],
+      open: { title: "Chapter 2", text: "Mr. Bennet was among the earliest" },
+      leaderNotes: [{ chapter: "Chapter 1", text: "Watch how Mrs. Bennet talks." }],
+      unread: 0,
+    },
+    selection: { text: "It is a truth universally acknowledged" },
     message: "What do you think of Mr. Darcy?",
     targetLanguage: "Spanish",
     history: [],
@@ -77,6 +83,39 @@ describe("buildContext / systemPrompt per action", () => {
     const ctx = fixtureContext({ action: "chat", message: null });
     const { userContent } = chat?.buildContext(ctx) ?? { userContent: "" };
     expect(userContent.length).toBeGreaterThan(0);
+  });
+});
+
+describe("what the reader has read", () => {
+  it("reaches the model as data in the system prompt, with the rule against anything later, and not at all for a word lookup", () => {
+    const system = getCompanionAction("chat")?.systemPrompt(fixtureContext()) ?? "";
+    expect(system).toMatch(/Use nothing from later in the book/);
+    expect(system).toContain("The Bennets hear of Bingley.");
+    expect(system).toContain("Mr. Bennet was among the earliest");
+    expect(system).toContain("Watch how Mrs. Bennet talks.");
+    const lookup = getCompanionAction("word_lookup")?.systemPrompt(fixtureContext()) ?? "";
+    expect(lookup).not.toContain("Bingley");
+  });
+
+  it("fits the cap by shortening the oldest summaries first and keeping the end of the open chapter", () => {
+    const digest = (n: number) => ({
+      title: `Chapter ${n}`,
+      summary: `First sentence of ${n}. ${"More. ".repeat(50)}`,
+      characters: [{ name: "A", description: "x".repeat(100) }],
+    });
+    const fitted = fitReading(
+      {
+        digests: [digest(1), digest(2), digest(3)],
+        open: { title: "Chapter 4", text: `START ${"y".repeat(2000)} END` },
+        leaderNotes: [],
+        unread: 0,
+      },
+      2000,
+    );
+    expect(fitted.open?.text.endsWith("END")).toBe(true);
+    expect(fitted.open?.text).not.toContain("START");
+    expect(fitted.digests.at(-1)).toEqual(digest(3));
+    expect(fitted.digests[0]?.summary ?? "").not.toContain("More.");
   });
 });
 

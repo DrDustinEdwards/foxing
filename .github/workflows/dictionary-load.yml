@@ -1,0 +1,44 @@
+name: Load dictionary
+
+# Fills dictionary_words, the free word lookup, from Wiktionary's English entries (scripts/dictionary/load.ts has the
+# source, the license and the undo). Run by hand: once after the table's migration has deployed, and again whenever the
+# definitions should be refreshed. It writes in small statements, so the site keeps answering while it runs (about
+# 1.4 million rows; the run's last lines give the counts and fail if the table holds fewer words than were written).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dictionary-load
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: Load dictionary
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Download Wiktionary's English entries (kaikki.org, 3.4 GB)
+        run: >-
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --continue-at -
+          --output "$RUNNER_TEMP/english.jsonl"
+          https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl
+      # Reads the whole file and writes nothing: a file whose shape has changed stops the run here, before the live table is touched.
+      - name: Check the file
+        run: node scripts/dictionary/load.ts "$RUNNER_TEMP/english.jsonl" --dry-run
+      # The script needs no install: it imports Node's own modules and one dependency-free file from packages/core.
+      - name: Load into D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: node scripts/dictionary/load.ts "$RUNNER_TEMP/english.jsonl" --remote

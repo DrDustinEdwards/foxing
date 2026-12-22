@@ -35,7 +35,7 @@ export default defineConfig(async () => {
             CLUB_ROOM: "ClubRoom",
             RATE_LIMITER: { className: "RateLimiter", useSQLite: true },
           },
-          compatibilityDate: "2026-07-01",
+          compatibilityDate: "2026-12-22",
           compatibilityFlags: ["nodejs_compat"],
           d1Databases: ["DB"],
           kvNamespaces: ["APP_KV"],
@@ -53,6 +53,8 @@ export default defineConfig(async () => {
             // with these bindings, not a suite's own env.
             BETTER_AUTH_URL: "https://foxing.test",
             BETTER_AUTH_SECRET: "test-secret-value-for-the-renderer-only",
+            // Signs notification emails' unsubscribe links; a fake test value.
+            EMAIL_LINK_SECRET: "sample-email-link-secret-for-tests-only",
             GOOGLE_CLIENT_ID: "test-google-client-id",
             GOOGLE_CLIENT_SECRET: "test-google-client-secret",
           },

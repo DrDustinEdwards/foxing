@@ -7,3 +7,7 @@ export * from "./clubs";
 export * from "./profiles";
 export * from "./catalog";
 export * from "./reader";
+export * from "./reads";
+export * from "./book-clubs";
+export * from "./talk";
+export * from "./services";

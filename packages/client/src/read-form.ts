@@ -1,0 +1,166 @@
+// The read's form, for the web and the phone: its fields as they are typed, checked, turned into what the API takes, and cut down
+// to what its leader changed. Each app only gathers the fields (the web from a FormData, the phone from its state).
+import type { CreateReadInput, ReadInfo, UpdateReadInput } from "@foxing/types";
+
+export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
+
+/** The chosen book. Only its id is sent; the phone keeps the title and author to show. */
+export type PickedBook = { id: string; title?: string; author?: string };
+
+/** The form as it is typed: numbers, the day and the time are text until they are checked. */
+export interface ReadFields {
+  title: string;
+  about: string;
+  book: PickedBook | null;
+  /** YYYY-MM-DD, or empty. */
+  startsOn: string;
+  /** HH:MM on a 24-hour clock. */
+  openTime: string;
+  selfPaced: boolean;
+  weekdays: number[];
+  chaptersPerOpening: string;
+  visibility: "public" | "private";
+  memberApproval: boolean;
+  /** For adults: joining takes the 18-or-over confirm. */
+  adultsOnly: boolean;
+  seatLimit: string;
+  priceKind: "free" | "once" | "monthly";
+  /** US dollars, as typed: 5 or 5.50. */
+  priceDollars: string;
+}
+
+export const NEW_READ: ReadFields = {
+  title: "",
+  about: "",
+  book: null,
+  startsOn: "",
+  openTime: "06:00",
+  selfPaced: false,
+  weekdays: EVERY_DAY,
+  chaptersPerOpening: "1",
+  visibility: "public",
+  memberApproval: false,
+  adultsOnly: false,
+  seatLimit: "",
+  priceKind: "free",
+  priceDollars: "",
+};
+
+export function fieldsOfRead(read: ReadInfo): ReadFields {
+  return {
+    title: read.title,
+    about: read.about ?? "",
+    book: read.book,
+    startsOn: read.startsOn ?? "",
+    openTime: read.openTime,
+    selfPaced: read.selfPaced,
+    weekdays: read.pace?.weekdays ?? EVERY_DAY,
+    chaptersPerOpening: String(read.pace?.chaptersPerOpening ?? 1),
+    visibility: read.visibility,
+    memberApproval: read.memberApproval,
+    adultsOnly: read.adultsOnly,
+    seatLimit: read.seatLimit === null ? "" : String(read.seatLimit),
+    // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
+    priceKind: read.price && read.price.kind !== "group" ? read.price.kind : "free",
+    priceDollars: read.price && read.price.kind !== "group" ? String(read.price.cents / 100) : "",
+  };
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** A real day of the calendar written YYYY-MM-DD. */
+export function isDay(text: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return false;
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return at.getUTCMonth() === Number(m[2]) - 1 && at.getUTCDate() === Number(m[3]);
+}
+
+/** HH:MM on a 24-hour clock. */
+export const isTime = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+
+/** A moment as its text field holds it, on the phone's clock: YYYY-MM-DD HH:MM. */
+export function momentText(at: number | null): string {
+  if (at === null) return "";
+  const d = new Date(at);
+  const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return `${day} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** The moment a text field names on the phone's clock; null when empty, NaN when it is not a date and time. */
+export function momentFrom(text: string): number | null {
+  const typed = text.trim();
+  if (!typed) return null;
+  const [day = "", time = "", ...rest] = typed.split(/[ T]+/);
+  if (rest.length > 0 || !isDay(day) || !isTime(time)) return Number.NaN;
+  const [y, mo, d] = day.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  return new Date(y, mo - 1, d, h, mi).getTime();
+}
+
+const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
+const within = (n: number, least: number, most: number) => n >= least && n <= most;
+/** Dollars typed as 5, 5.5 or 5.50, in cents; NaN for anything else. */
+const cents = (text: string) =>
+  /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim()) * 100) : Number.NaN;
+
+/** What the form may not send, in words for its leader; null when it may. */
+export function fieldsProblem(f: ReadFields): string | null {
+  if (!f.title.trim()) return "Give the read a title.";
+  if (f.startsOn.trim() && !isDay(f.startsOn.trim()))
+    return "The first day is not a date. Write it as YYYY-MM-DD, like 2027-01-15.";
+  if (!isTime(f.openTime.trim()))
+    return "The time is not a time. Write it as HH:MM on a 24-hour clock, like 06:00.";
+  if (!f.selfPaced && f.weekdays.length === 0) return "Tick a day or more for chapters to open on.";
+  if (!f.selfPaced && !within(whole(f.chaptersPerOpening), 1, 50))
+    return "Chapters each time is a number from 1 to 50.";
+  if (f.seatLimit.trim() && !within(whole(f.seatLimit), 1, 2000))
+    return "The seat limit is a number from 1 to 2000, or empty for no limit.";
+  if (f.priceKind !== "free" && !within(cents(f.priceDollars), 100, 1_000_000))
+    return "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
+  return null;
+}
+
+type Sent = UpdateReadInput & { title: string };
+
+/** The form's fields as the API takes them. A cleared field is null, which an update reads as "clear it"; a new read leaves those out. */
+export function readInputFrom(f: ReadFields): Sent {
+  return {
+    title: f.title.trim(),
+    about: f.about.trim() || null,
+    bookId: f.book?.id || undefined,
+    startsOn: f.startsOn.trim() || null,
+    openTime: f.openTime.trim() || undefined,
+    selfPaced: f.selfPaced,
+    pace: f.selfPaced
+      ? undefined
+      : {
+          chaptersPerOpening: whole(f.chaptersPerOpening) || 1,
+          weekdays: EVERY_DAY.filter((day) => f.weekdays.includes(day)),
+        },
+    visibility: f.visibility,
+    memberApproval: f.memberApproval,
+    adultsOnly: f.adultsOnly,
+    seatLimit: whole(f.seatLimit) || null,
+    price:
+      f.priceKind === "free"
+        ? null
+        : { cents: cents(f.priceDollars), currency: "usd", kind: f.priceKind },
+  };
+}
+
+/** Only the fields the leader changed: an old form left open does not write back what someone else has since changed. */
+export function changedFields(f: ReadFields, read: ReadInfo): UpdateReadInput {
+  const was = readInputFrom(fieldsOfRead(read));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return Object.fromEntries(
+    Object.entries(readInputFrom(f)).filter(([key, value]) => !same(value, was[key as keyof Sent])),
+  );
+}
+
+/** A new read takes no nulls: an empty field is left out. */
+export function newReadFrom(f: ReadFields, timezone: string): CreateReadInput {
+  const { title, ...rest } = readInputFrom(f);
+  const kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null));
+  return { title, ...(kept as Partial<Omit<CreateReadInput, "title" | "timezone">>), timezone };
+}

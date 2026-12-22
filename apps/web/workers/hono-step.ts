@@ -5,7 +5,14 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
-import { billing } from "@foxing/core";
+import {
+  billing,
+  BOOK_INDEX_FILES,
+  bookIndexCut,
+  canOpenBookFile,
+  createDb,
+  isPrivateSlug,
+} from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
 import { edgeCache } from "../app/lib/cache.server";
@@ -31,8 +38,7 @@ function suggestKeyFor(url: URL): Request {
 const api = createApi({
   resolveSession: (req, env) => sessionUserFromRequest(req, env as unknown as Env),
   isFresh: (req, env) => isFreshSession(req, env as unknown as Env),
-  deleteUser: (req, env, { successors }) =>
-    deleteUserAccount(req, env as unknown as Env, successors),
+  deleteUser: (req, env, left) => deleteUserAccount(req, env as unknown as Env, left),
   checkAdminAccess: async (req, env, email) =>
     (await accessAdmin(req, env as unknown as Env, { admins: [email] })) !== null,
   // Without ANTHROPIC_API_KEY only companion calls fail, cleanly.
@@ -52,13 +58,7 @@ const api = createApi({
     const stripe = billing.stripeSettings(env as unknown as Env);
     if (!stripe)
       return { client: billing.notConfiguredBilling(), prices: { monthly: "", annual: "" } };
-    return {
-      client: billing.createStripeBilling({
-        secretKey: stripe.secretKey,
-        webhookSecret: stripe.webhookSecret,
-      }),
-      prices: stripe.prices,
-    };
+    return { client: billing.createStripeBilling(stripe), prices: stripe.prices };
   },
   resolveHub: (env) => clubRoomHub((env as unknown as Env).CLUB_ROOM),
 });
@@ -100,6 +100,37 @@ app.get("/reader-assets/*", async (c) => {
     return plainNotFound(); // a malformed escape
   }
   if (!rest || rest.includes("..")) return plainNotFound();
+
+  // Only a classic's files are public. An upload's, a release's and any other slug with a prefix are private: the gate is asked on
+  // every request and the answer is never stored for anyone else.
+  const [slug] = rest.split("/");
+  if (isPrivateSlug(slug)) {
+    const user = await sessionUserFromRequest(c.req.raw, c.env);
+    const db = createDb(c.env.DB);
+    const viewerId = user?.id ?? null;
+    const path = rest.slice(slug.length + 1);
+    const cacheControl = "private, no-store";
+    if (!(await canOpenBookFile(db, viewerId, slug, path))) {
+      // The files that list a book's chapters go to a seat without the chapters still closed to it.
+      const cut = BOOK_INDEX_FILES.has(path) ? await bookIndexCut(db, viewerId, slug) : null;
+      const stored = cut && (await c.env.MEDIA.get(`reader/${rest}`));
+      if (!stored) return plainNotFound();
+      return Response.json(cut(await stored.json()), {
+        headers: { "Cache-Control": cacheControl, "X-Robots-Tag": "noindex" },
+      });
+    }
+    return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
+      cacheControl,
+      noindex: true,
+    });
+  }
+
+  // A book's manifest can be written again (its contents list), so it is asked for afresh after five minutes and never stored here.
+  if (rest === `${slug}/manifest.json`)
+    return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
+      cacheControl: "public, max-age=300",
+      noindex: true,
+    });
 
   const cache = edgeCache();
   // stored=2 abandons copies cached while stored pages lacked the XML declaration's closing "?" (immutable, so they would live a year).

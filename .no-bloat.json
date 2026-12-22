@@ -4,14 +4,14 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "04438eb",
+    "measured_at": "01d9342",
     "knip": {
       "files": 2
     },
     "jscpd": {
-      "clones": 55,
-      "lines": 498,
-      "percentage": 0.61,
+      "clones": 46,
+      "lines": 437,
+      "percentage": 0.39,
       "unread": 0
     },
     "shared copies": {
@@ -21,13 +21,13 @@
     "legacy": {},
     "size": {},
     "tests": {
-      "files": 80,
-      "cases": 394
+      "files": 113,
+      "cases": 782
     },
     "comments": {
-      "lines": 2386,
-      "code": 74031,
-      "percentage": 3.12
+      "lines": 4532,
+      "code": 101597,
+      "percentage": 4.27
     }
   }
 }

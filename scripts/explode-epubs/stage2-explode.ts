@@ -2,10 +2,10 @@
 // under reader/<slug>/. Idempotent (skips a book whose manifest.json already
 // exists in R2 unless --force). Mirrors the epub migrate script's S3 pattern.
 //
-//   node scripts/explode-epubs/stage2-explode.ts            # full run -> R2
-//   node scripts/explode-epubs/stage2-explode.ts --local    # write to out/ only
-//   node scripts/explode-epubs/stage2-explode.ts --slug slocum --local
-//   node scripts/explode-epubs/stage2-explode.ts --limit 20 --force
+//   npx tsx scripts/explode-epubs/stage2-explode.ts            # full run -> R2
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --local    # write to out/ only
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --slug slocum --local
+//   npx tsx scripts/explode-epubs/stage2-explode.ts --limit 20 --force
 //
 // R2 creds (S3 API) come from env: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,7 +13,8 @@ import { dirname, join, resolve } from "node:path";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
-import { explodeEpub } from "./lib.ts";
+import { explodeEpub } from "../../packages/core/src/domain/epub-explode.ts";
+import { openZip } from "../../packages/core/src/domain/zip.ts";
 import { isNotFound, KEY_PREFIX, numArg, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
 
 const BOOK_CONCURRENCY = 6;
@@ -103,7 +104,19 @@ async function processBook(book: Book): Promise<Result> {
   }
 
   try {
-    const { manifest, positionList, files, stats } = await explodeEpub(buf);
+    const source = {
+      size: buf.length,
+      read: async (offset: number, length: number) => buf.subarray(offset, offset + length),
+    };
+    const files = new Map<string, Buffer>();
+    const { manifest, positionList, stats } = await explodeEpub(
+      await openZip(source),
+      async (path, _size, chunks) => {
+        const held: Uint8Array[] = [];
+        for await (const chunk of chunks) held.push(chunk);
+        files.set(path, Buffer.concat(held));
+      },
+    );
     const manifestBuf = Buffer.from(JSON.stringify(manifest));
     const positionBuf = Buffer.from(JSON.stringify(positionList));
 

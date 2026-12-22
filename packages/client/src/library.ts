@@ -1,5 +1,8 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
+import { useEffect } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { qs } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
@@ -7,13 +10,22 @@ import { useWrite } from "./query";
 
 export function useLibrary<S extends W.LibraryEntry[] | undefined = undefined>(seed?: S) {
   const api = useApi();
-  return useSeededQuery(
+  const library = useSeededQuery(
     {
       queryKey: keys.library,
       queryFn: () => api.get<{ library: W.LibraryEntry[] }>("/library").then((r) => r.library),
     },
     seed,
   );
+  // An upload is unpacked after its answer: look again until it is ready or has failed.
+  const preparing = library.data?.some((e) => e.fileStatus === "preparing") ?? false;
+  const { refetch } = library;
+  useEffect(() => {
+    if (!preparing) return;
+    const timer = setInterval(() => void refetch(), 3000);
+    return () => clearInterval(timer);
+  }, [preparing, refetch]);
+  return library;
 }
 
 export function useMyBook<S extends W.MyBookState | undefined = undefined>(
@@ -70,6 +82,8 @@ export function useSetBookStatus() {
             coverUrl: book.coverUrl,
             updatedAt: Date.now(),
             finishedAt: status === "finished" ? Date.now() : null,
+            fileStatus: null,
+            fileProblem: null,
           },
           ...list,
         ];
@@ -203,22 +217,17 @@ export function useStats<S extends W.ReadingStats | undefined = undefined>(seed?
   );
 }
 
-export function useMyAnnotations<S extends W.MyAnnotation[] | undefined = undefined>(
-  types: W.AnnotationType[],
-  seed?: S,
-) {
+/** The reader's own notes across every book, newest first, a page at a time: `fetchNextPage` asks for the next 50. */
+export function useMyAnnotations(types: W.NoteType[]) {
   const api = useApi();
   const list = types.join(",");
-  return useSeededQuery(
-    {
-      queryKey: keys.myAnnotations(list),
-      queryFn: () =>
-        api
-          .get<{ annotations: W.MyAnnotation[] }>(`/annotations?types=${list}`)
-          .then((r) => r.annotations),
-    },
-    seed,
-  );
+  return useInfiniteQuery({
+    queryKey: keys.myAnnotations(list),
+    queryFn: ({ pageParam }) =>
+      api.get<W.MyNotesPage>(`/annotations${qs({ types: list, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
 }
 
 export function useVocabulary<S extends W.VocabularyWord[] | undefined = undefined>(seed?: S) {
@@ -267,5 +276,23 @@ export function useMarkNotificationsRead() {
       }),
     ],
     invalidates: () => [keys.notifications],
+  });
+}
+
+/** The reader's own DRM-free EPUB, sent as the raw file: it becomes a private book in the library, ready once unpacked. */
+export function useUploadBook() {
+  const api = useApi();
+  return useWrite<File, W.UploadItem>({
+    write: (file) =>
+      api.post<W.UploadItem>("/uploads", new Blob([file], { type: "application/epub+zip" })),
+    invalidates: () => [keys.library],
+  });
+}
+
+export function useDeleteUpload() {
+  const api = useApi();
+  return useWrite<{ bookId: string }>({
+    write: ({ bookId }) => api.delete(`/uploads/${bookId}`),
+    invalidates: () => [keys.library],
   });
 }

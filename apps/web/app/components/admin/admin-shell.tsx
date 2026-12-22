@@ -12,6 +12,7 @@ import {
   iconOverview,
   iconPeople,
   iconRoles,
+  iconShield,
   iconStar,
   iconStats,
 } from "capsomer/react/icons";
@@ -39,6 +40,7 @@ const ADMIN_SECTIONS: AdminEntry[] = [
   entry("/admin/content", "Content", iconDocument, "Catalog"),
   entry("/admin/users", "Users", iconPeople, "Readers"),
   entry("/admin/clubs", "Clubs", iconRoles, "Readers"),
+  entry("/admin/reports", "Reports", iconShield, "Readers"),
   entry("/admin/notifications", "Notifications", iconBell, "Readers"),
 ];
 
@@ -53,7 +55,7 @@ export function AdminShell({ title, children }: { title?: string; children: Reac
       documentTitle={false}
       renderLink={routerRenderLink}
       themePrefKey={THEME_PREF_KEY}
-      viewSite="/home"
+      viewSite="/today"
       account={{
         name: user?.displayName ?? "Admin",
         initials: avatarInitials(user?.displayName ?? "Admin"),

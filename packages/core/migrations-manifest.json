@@ -40,6 +40,16 @@
     "0035_checkout_claim.sql": "757ba830ca93c63ba761a49f8358166e47336aeb73a7f219998f62fe7c1dd2d7",
     "0036_fact_check_failed_at.sql": "14e61de156ec27a41d41f92ee01ca6a8ed114259f530882be230eaf35d546926",
     "0037_render_memo.sql": "a1dd1b7a25e13e439217f1a93b589cd093149f29af312a38720742031601331e",
-    "0038_book_rendered_texts.sql": "c8bcc63c8fd88886ef535ed3ffdc3a267932b254cc51e9f199854456e2865164"
+    "0038_book_rendered_texts.sql": "c8bcc63c8fd88886ef535ed3ffdc3a267932b254cc51e9f199854456e2865164",
+    "0039_blocks_reports.sql": "77112c5209dcb27cab5b718f2842cbe28a32d8139d6350ea67502578addc7fc5",
+    "0040_rebuild_tables.sql": "c2b0012d909eb79f073eb10012b01ea4fbf7da15b1fe689cb1fde3100a89ba92",
+    "0041_chapter_spans.sql": "b4c34d4b608fb1a3863c6d442602b697483a6ef072e1819f0f08469ea9f507d4",
+    "0042_payment_transfers.sql": "516d841fa613d842130cec4f2216d3742af2f3c27aeb5ba75254a5c94d6621c5",
+    "0043_push_tickets.sql": "0dc5853a11a742ed458e32b96a03ce3ca439a16efddae09cd3da5913478ab8b3",
+    "0045_ai_consent.sql": "b0f43e65ce284b6eb379095caecb41b6d586765627969957e061fdc749a69d76",
+    "0046_store_age_signal.sql": "8c452131bebe81ffac741d97f8e9e7aee0cd7119b58ee9315b7b030e108d0c10",
+    "0047_read_adults_only.sql": "972c0a2d159c6c61021b430a647f74d86652f30cd3a1f0d59aa16eee9bf6bf5d",
+    "0048_read_club.sql": "725fe98529ab01a4fbbbe16f8f35ee6d1a94ca4a6c7fc527097ab76f5ae5ca5f",
+    "0049_club_columns.sql": "550f356b25d46bbf05924a80aa31b243ae043d8aa80d2567a3a30307d091f9e0"
   }
 }

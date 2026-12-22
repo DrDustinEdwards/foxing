@@ -1,6 +1,6 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 // All profile data access goes through here so a tenancy layer can be added without touching call sites.
-import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { profiles } from "../schema";
 import type { UpdateMeInput } from "../validators/profile";
@@ -114,80 +114,50 @@ export async function getProfileByStripeCustomerId(
 }
 
 /**
- * Links the reader to a Stripe customer, once. A reader who already has a different customer keeps it (false): the second
- * checkout's customer must not replace the one whose subscription is billing. Clears the open-checkout claim.
+ * Links the reader to a Stripe customer, once. A reader who already has a customer keeps it: a later checkout's customer must not
+ * replace the one whose subscription is billing.
  */
-export async function setStripeCustomerId(
-  db: Db,
-  userId: string,
-  stripeCustomerId: string,
-): Promise<boolean> {
+export function linkStripeCustomerStmt(db: Db, userId: string, stripeCustomerId: string) {
+  return db
+    .update(profiles)
+    .set({ stripeCustomerId, updatedAt: new Date() })
+    .where(and(eq(profiles.id, userId), isNull(profiles.stripeCustomerId)));
+}
+
+/** "I am 18 or older", said once and kept. Never while the reader's app store says they are under 18. */
+export async function confirmAdult(db: Db, userId: string, now: Date): Promise<boolean> {
   const rows = await db
     .update(profiles)
-    .set({ stripeCustomerId, checkoutStartedAt: null, updatedAt: new Date() })
+    .set({ adultConfirmedAt: now, updatedAt: now })
     .where(
       and(
         eq(profiles.id, userId),
-        or(isNull(profiles.stripeCustomerId), eq(profiles.stripeCustomerId, stripeCustomerId)),
+        isNull(profiles.adultConfirmedAt),
+        isNull(profiles.storeUnder18At),
       ),
     )
     .returning({ id: profiles.id });
   return rows.length > 0;
 }
 
-/** How long one checkout stays the reader's only open one; its Stripe session expires at the same time. */
-export const CHECKOUT_WINDOW_MS = 30 * 60_000;
-
-/** Takes the reader's single checkout slot. False when another checkout started inside the window. */
-export async function claimCheckout(db: Db, userId: string, now = Date.now()): Promise<boolean> {
-  const rows = await db
+/**
+ * What the reader's app store says of their age: under 18 is kept as the one fact, and takes back an earlier "I am 18 or older";
+ * 18 or over clears it, and the reader confirms again.
+ */
+export async function setStoreUnder18(db: Db, userId: string, under18: boolean, now: Date) {
+  await db
     .update(profiles)
-    .set({ checkoutStartedAt: new Date(now) })
+    .set(
+      under18
+        ? { storeUnder18At: now, adultConfirmedAt: null, updatedAt: now }
+        : { storeUnder18At: null, updatedAt: now },
+    )
     .where(
       and(
         eq(profiles.id, userId),
-        or(
-          isNull(profiles.checkoutStartedAt),
-          lt(profiles.checkoutStartedAt, new Date(now - CHECKOUT_WINDOW_MS)),
-        ),
+        under18 ? isNull(profiles.storeUnder18At) : isNotNull(profiles.storeUnder18At),
       ),
-    )
-    .returning({ id: profiles.id });
-  return rows.length > 0;
-}
-
-/** Gives the slot back when Stripe refused to open a session. */
-export async function releaseCheckout(db: Db, userId: string): Promise<void> {
-  await db.update(profiles).set({ checkoutStartedAt: null }).where(eq(profiles.id, userId));
-}
-
-export type SubscriptionState = {
-  tier: "free" | "plus";
-  status: string;
-  periodEnd: Date | null;
-};
-
-export async function setSubscriptionState(
-  db: Db,
-  userId: string,
-  state: SubscriptionState,
-): Promise<void> {
-  await db
-    .update(profiles)
-    .set({
-      subscriptionTier: state.tier,
-      subscriptionStatus: state.status,
-      subscriptionPeriodEnd: state.periodEnd,
-      updatedAt: new Date(),
-    })
-    .where(eq(profiles.id, userId));
-}
-
-export async function setSubscriptionStatus(db: Db, userId: string, status: string): Promise<void> {
-  await db
-    .update(profiles)
-    .set({ subscriptionStatus: status, updatedAt: new Date() })
-    .where(eq(profiles.id, userId));
+    );
 }
 
 export async function setNotificationPrefs(
@@ -211,4 +181,16 @@ export async function setVisibilityPrefs(
     .update(profiles)
     .set({ visibility: prefs, updatedAt: new Date() })
     .where(eq(profiles.id, userId));
+}
+
+/** The reader's one-time yes to the companion sending their text to Anthropic. The first yes is kept. */
+export async function recordAiConsent(
+  db: Db,
+  userId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  await db
+    .update(profiles)
+    .set({ aiConsentAt: now })
+    .where(and(eq(profiles.id, userId), isNull(profiles.aiConsentAt)));
 }

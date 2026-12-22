@@ -1,6 +1,6 @@
 import { type Page, type WebSocket, expect, test } from "@playwright/test";
 
-// THE DURABLE OBJECT GATE. A Plus user creates a club, starts a thread, posts, and runs
+// THE DURABLE OBJECT GATE. A Plus user creates a book club, starts a thread, posts, and runs
 // a poll -- then a SECOND browser context on the same club proves the live layer: a post
 // made in context A appears in context B without a reload, and a vote in A updates the
 // tally in B live. Both prove the ClubRoom fan-out (write -> D1 commit -> DO notify).
@@ -34,9 +34,9 @@ test.describe("clubs live layer (signed in, plus)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
-    const id = found.ok() ? ((await found.json()) as { club?: { id?: string } }).club?.id : null;
-    if (id) await page.request.delete(`/api/v1/clubs/${id}`, { headers });
+    const found = await page.request.get(`/api/v1/reads/${clubSlug}`, { headers });
+    const id = found.ok() ? ((await found.json()) as { read?: { id?: string } }).read?.id : null;
+    if (id) await page.request.delete(`/api/v1/reads/${id}`, { headers });
     clubSlug = "";
   });
 
@@ -48,18 +48,15 @@ test.describe("clubs live layer (signed in, plus)", () => {
     test.setTimeout(60_000);
     const suffix = Date.now().toString(36);
 
+    // Start a book club: link only, so the test's club is never listed. Its leader lands on its page.
     await page.goto("/clubs/new");
-    await page.getByLabel("Club name").fill(`Live Club ${suffix}`);
-    await page.getByRole("button", { name: /^create club$/i }).click();
-    // "/clubs/new" itself matches a club URL, so wait for the new club's own page before
-    // keeping its address.
-    await expect(
-      page.getByRole("heading", { level: 1, name: `Live Club ${suffix}` }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/clubs\/[a-z0-9-]+$/);
-    await expect(page).not.toHaveURL(/\/clubs\/new$/);
+    await page.getByLabel("Name", { exact: true }).fill(`Live Club ${suffix}`);
+    await page.getByLabel("Who can find it").selectOption("private");
+    await page.getByRole("button", { name: /^start the club$/i }).click();
+    await expect(page).toHaveURL(/\/clubs\/(?!new$)[a-z0-9-]+$/);
+    clubSlug = page.url().split("/").at(-1) ?? "";
     const clubUrl = page.url();
-    clubSlug = clubUrl.split("/").pop() ?? "";
+    await gotoLive(page, clubUrl);
 
     // Start a thread and open it.
     await page.getByRole("button", { name: /^new thread$/i }).click();

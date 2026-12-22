@@ -20,7 +20,7 @@ import type { Route } from "./+types/marketing";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
-  if (user) throw redirect("/home");
+  if (user) throw redirect("/today");
   const [pick, browse, journal] = await Promise.all([
     catalogRepo.getTodaysPick(db),
     catalogRepo.listBooks(db, { sort: "title", pageSize: 10 }),
@@ -34,9 +34,9 @@ export const headers = listingPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return [
     ...buildMeta({
-      title: "Foxing: read the classics free, keep the record",
+      title: "Foxing: read books together",
       description:
-        "Foxing is a reading home for the classics: read free, track what you finish, and follow the conversations around great books.",
+        "Foxing is where books get read together: start a group around one book, read it free in your browser, and talk about it as you go.",
       pathname: location.pathname,
     }),
     jsonLd(websiteLd()),
@@ -54,23 +54,23 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <Container className="py-6">
           <Hero
             align="center"
-            title="Read the classics. Keep the record."
-            lead={`${formatCount(total)} books, free to read. Track what you finish, mark the passages that stay with you, and follow the picks worth reading.`}
+            title="Read a book together."
+            lead={`Start a group around one book, invite people with a link, and talk about it as you read. ${formatCount(total)} classics, free to read.`}
             actions={
               <>
                 <div className="fx-hero-search">
                   <SearchBox />
                 </div>
-                <Button to="/books">Browse the library</Button>
-                <Button to="/awards" variant="secondary">
-                  Award winners
+                <Button to="/signup">Join free</Button>
+                <Button to="/books" variant="secondary">
+                  Browse the library
                 </Button>
               </>
             }
           />
         </Container>
 
-        <ValueProps />
+        <ValueProps total={total} />
 
         {/* Today's Pick: a published Book of the Month, or a staff pick. */}
         {pick ? (
@@ -213,35 +213,35 @@ function ShelfIcon() {
   );
 }
 
-function CompassIcon() {
+function PeopleIcon() {
   return (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
       <path
-        d="m15 9-2 5-5 2 2-5 5-2Z"
+        d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5.5 8a5.5 5.5 0 0 1 11 0M16 11a2.5 2.5 0 1 0-1-4.8M17 14.5a4.5 4.5 0 0 1 3.5 4.5"
         stroke="currentColor"
         strokeWidth="1.6"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
   );
 }
 
-function ValueProps() {
+function ValueProps({ total }: { total: number }) {
   return (
     <Container>
       <div className="fx-values">
-        <ValueColumn icon={<BookOpenIcon />} heading="1,400+ classic books, free.">
+        <ValueColumn icon={<PeopleIcon />} heading="Read together.">
+          Start a group around one book and invite people with a link. Leave notes in the margin for
+          each other and talk it over as you go.
+        </ValueColumn>
+        <ValueColumn icon={<BookOpenIcon />} heading={`${formatCount(total)} classic books, free.`}>
           Public domain literature, properly formatted for reading on the web. No subscription, no
           paywall, no account required to open a book.
         </ValueColumn>
-        <ValueColumn icon={<ShelfIcon />} heading="Track every book.">
-          Mark what you're reading, finished, or paused. Set a reading goal, watch your streak
-          build, and organize your own shelves.
-        </ValueColumn>
-        <ValueColumn icon={<CompassIcon />} heading="Find your next read.">
-          Browse by genre, era, or length. Follow award winners and celebrity picks. Search that
-          forgives a misspelled author.
+        <ValueColumn icon={<ShelfIcon />} heading="Keep the record.">
+          Mark what you're reading, finished, or paused. Set a reading goal, keep a diary, and save
+          the passages that stay with you.
         </ValueColumn>
       </div>
     </Container>

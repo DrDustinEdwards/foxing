@@ -1,6 +1,14 @@
 import { env } from "cloudflare:test";
 import { type ApiDeps, createApi } from "@foxing/api";
-import { billing, createDb, deleteAccount, schema } from "@foxing/core";
+import {
+  addUpload,
+  billing,
+  createDb,
+  deleteAccount,
+  schema,
+  seatBilling,
+  unpackUpload,
+} from "@foxing/core";
 
 // The API as the integration suites build it: the caller is whoever the x-test-user header
 // names, and the companion and billing are stubs that fail if a suite reaches them. A suite
@@ -19,8 +27,8 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
     // Every test caller signed in just now.
     isFresh: async () => true,
     // The real one is Better Auth's deleteUser (security-notice.integration.test.ts).
-    deleteUser: async (_req, e, { userId, successors }) => {
-      await deleteAccount(createDb(e.DB), userId, successors);
+    deleteUser: async (_req, e, { userId, successors, billing }) => {
+      await deleteAccount(createDb(e.DB), userId, successors, billing);
       return "deleted";
     },
     resolveBilling: () => ({
@@ -83,6 +91,10 @@ export async function seedUser(
     });
 }
 
+/** The payment moves of a suite in which nobody has paid anything: Stripe is never reached. */
+export const noMoney = () =>
+  seatBilling({ db: createDb(env.DB), client: billing.notConfiguredBilling() }, () => false);
+
 /** A readable catalog book: `book-<id>`, or the fields a test sets. */
 export async function seedBook(id: string, values: Partial<typeof schema.books.$inferInsert> = {}) {
   await createDb(env.DB)
@@ -105,3 +117,12 @@ export const cookiesFrom = (res: Response) =>
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .join("; ");
+
+/** A reader's own book, uploaded and unpacked as the background job would. */
+export async function uploadBook(userId: string, bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) {
+  const db = createDb(env.DB);
+  const file = { size: bytes.byteLength, body: new Blob([bytes]).stream() };
+  const book = await addUpload(db, env.MEDIA, userId, file);
+  await unpackUpload(db, env.MEDIA, book.bookId);
+  return book;
+}

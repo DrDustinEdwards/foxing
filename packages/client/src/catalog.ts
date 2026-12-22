@@ -75,3 +75,39 @@ export function useRefreshRecommendations() {
     invalidates: () => [keys.recommendations],
   });
 }
+
+export function useBotm() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.botm, queryFn: () => api.get<W.BotmEntry[]>("/botm") });
+}
+
+export function usePickClubs() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.picks, queryFn: () => api.get<W.PickClubSummary[]>("/picks") });
+}
+
+export function usePickClub(slug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.pickClub(slug),
+    queryFn: () => api.get<W.PickClubPage>(`/picks/${encodeURIComponent(slug)}`),
+  });
+}
+
+export function useAwards() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.awards, queryFn: () => api.get<W.AwardSummary[]>("/awards") });
+}
+
+export function useAward(slug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.award(slug),
+    queryFn: () => api.get<W.AwardDetail>(`/awards/${encodeURIComponent(slug)}`),
+  });
+}
+
+export function useJournal() {
+  const api = useApi();
+  return useQuery({ queryKey: keys.journal, queryFn: () => api.get<W.JournalCard[]>("/journal") });
+}

@@ -221,3 +221,26 @@
   background-color: var(--crit-soft);
   color: var(--crit);
 }
+
+/* A chapter's page: the passage a note hangs on, and an answer set in under its note. */
+.fx-chapter-quote {
+  border-inline-start: var(--line-w) solid var(--line);
+  padding-inline-start: var(--space-4);
+  color: var(--dim);
+  font-style: italic;
+}
+.fx-chapter-notes > [data-reply] {
+  margin-inline-start: var(--space-6);
+}
+
+/* One chapter or one person on the leader's page: a ruled row. */
+.fx-lead-chapter {
+  border-bottom: var(--line-w) solid var(--line);
+  padding-block: var(--space-3);
+}
+/* A date, a count or a price: as wide as what it holds, not the row. */
+.fx-lead-short {
+  width: auto;
+  max-width: 100%;
+  align-self: start;
+}

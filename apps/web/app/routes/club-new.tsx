@@ -1,113 +1,57 @@
-import { useCreateClub } from "@foxing/client";
-import { redirect, useNavigate } from "react-router";
-import { PageShell } from "~/components/page-shell";
-import { Container } from "~/components/ui";
-import { sessionUserFromRequest } from "~/lib/auth.server";
-import { cloudflareContext } from "~/context";
-import type { Route } from "./+types/club-new";
-import { signInFrom } from "~/lib/sign-in-path";
-import { NativeSelect } from "capsomer/react/select-native";
+import { useCreateBookClub } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
+import { useNavigate } from "react-router";
+import { ClubFields, clubFieldsFrom } from "~/components/clubs/club-fields";
+import { PageShell } from "~/components/page-shell";
+import { Container, FormError } from "~/components/ui";
+import { cloudflareContext } from "~/context";
+import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
+import type { Route } from "./+types/club-new";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const user = await sessionUserFromRequest(request, env);
-  if (!user) throw redirect(signInFrom(request));
+  await requireProfile(context.get(cloudflareContext).env, request);
   return null;
 }
 
 export function meta() {
-  return noindexPageMeta("New club | Foxing");
+  return noindexPageMeta("Start a book club | Foxing");
 }
 
 export default function ClubNew() {
   const navigate = useNavigate();
   const hydrated = useHydrated();
-  const { run, pending, error } = useCreateClub();
+  const { run, pending, error } = useCreateBookClub();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const r = await run({
-      name: String(form.get("name") ?? "").trim(),
-      description: String(form.get("description") ?? "").trim() || undefined,
-      visibility: form.get("visibility") === "private" ? "private" : "public",
-      memberApproval: form.get("memberApproval") === "on",
-    });
-    if (r) void navigate(`/clubs/${r.club.slug ?? r.club.id}`);
+    const { about, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
+    const made = await run({ ...fields, ...(about && { about }) });
+    if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);
   }
 
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <h1 className="cap-title" data-size="1">
-          Start a club
-        </h1>
-
+        <div className="cap-stack" data-gap="3">
+          <h1 className="cap-title" data-size="1">
+            Start a book club
+          </h1>
+          <p className="cap-text" data-tone="muted">
+            A group that reads one book after another. You pick the first book once the club is
+            made, and everyone in it reads at their own speed unless you set dates.
+          </p>
+        </div>
         <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
-          <div className="cap-field">
-            <label htmlFor="name" className="block fx-club-new-field">
-              Club name
-            </label>
-            <input
-              id="name"
-              name="name"
-              required
-              maxLength={120}
-              className="cap-input py-2 fx-club-new-input"
-            />
-          </div>
-          <div className="cap-field">
-            <label htmlFor="description" className="block fx-club-new-field">
-              Description
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              rows={3}
-              maxLength={4000}
-              className="cap-input py-2 fx-club-new-input"
-            />
-          </div>
-          <div className="cap-field">
-            <label htmlFor="visibility" className="block fx-club-new-field">
-              Visibility
-            </label>
-            <NativeSelect
-              id="visibility"
-              name="visibility"
-              defaultValue="public"
-              options={[
-                { value: "public", label: "Public - anyone can find and join" },
-                { value: "private", label: "Private - members only, join by link" },
-              ]}
-            />
-          </div>
-          <label
-            className="cap-text cap-cluster"
-            data-size="small"
-            data-tone="muted"
-            data-face="ui"
-            data-gap="3"
-          >
-            <input type="checkbox" name="memberApproval" className="fx-club-new-input-2" />
-            Approve each member before they join
-          </label>
-
-          {error ? (
-            <p className="py-2 fx-club-new-text-2" role="alert">
-              {error}
-            </p>
-          ) : null}
-
+          <ClubFields />
+          <FormError error={error} />
           <button
             type="submit"
             disabled={pending || !hydrated}
             className="cap-btn"
             data-variant="primary"
           >
-            {pending ? "Creating..." : "Create club"}
+            {pending ? "Starting..." : "Start the club"}
           </button>
         </form>
       </Container>
@@ -116,3 +60,5 @@ export default function ClubNew() {
 }
 
 export const handle = { hydrate: true };
+
+export { ErrorBoundary } from "~/components/route-error";

@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { COMPANION_QUOTA, type companion, companionRepo, createDb, schema } from "@foxing/core";
+import { COMPANION_QUOTA, companion, companionRepo, createDb, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi } from "./test-api";
 
 function stubCaller(text = "Hello, reader."): companion.CompanionCaller {
   return async function* stub() {
@@ -124,11 +124,38 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     await d.delete(schema.profiles);
     await d.delete(schema.user);
     await d.delete(schema.books);
+    queued.length = 0;
   });
 
+  // A reader who has agreed to their text going to Anthropic.
+  const seedReader = (id: string, tier: "free" | "plus") =>
+    seedUser(id, tier, { aiConsentAt: new Date() });
+
+  // What the model was sent, and the chapter digests it was asked for.
+  let sent: companion.CompanionCallArgs | null = null;
+  const digested: string[] = [];
+  const queued: { bookId: string; chapterId: string }[] = [];
+
   function apiWith(caller: companion.CompanionCaller) {
+    sent = null;
+    digested.length = 0;
     return testApi({
-      resolveCompanionCaller: () => caller,
+      resolveCompanionCaller: () => (args) => {
+        sent = args;
+        return caller(args);
+      },
+      resolveStructuredCaller: () => async (args) => {
+        const text = String(args.messages[0]?.content);
+        digested.push(text);
+        const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
+        return {
+          value: {
+            summary: `SUMMARY OF ${/Chapter: [^\n]*?(One|Two|Three)/.exec(text)?.[1]}`,
+            characters: [{ name: "Elizabeth", description: "second daughter" }],
+          },
+          usage: { ...none, long: { ...none } },
+        };
+      },
     });
   }
 
@@ -139,12 +166,274 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
         headers: { "x-test-user": userId, "content-type": "application/json" },
         body: JSON.stringify(body),
       }),
-      env as never,
+      {
+        ...env,
+        COMPANION_CACHE_QUEUE: {
+          sendBatch: async (messages: { body: (typeof queued)[number] }[]) => {
+            queued.push(...messages.map((m) => m.body));
+          },
+        },
+      } as never,
     );
+
+  /** A three-chapter book stored the way the reader reads it, one file a chapter. */
+  async function seedChapters(bookId: string, count = 3): Promise<string[]> {
+    const [{ slug }] = await db()
+      .select({ slug: schema.books.slug })
+      .from(schema.books)
+      .where(eq(schema.books.id, bookId));
+    const names = ["One", "Two", "Three"];
+    const ids: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const name = names[i] ?? `N${i}`;
+      const href = `c${i}.xhtml`;
+      const body = `OPENING OF ${name}. ${"filler ".repeat(40)}ENDING OF ${name}.`;
+      await env.MEDIA.put(`reader/${slug}/${href}`, `<html><body><p>${body}</p></body></html>`);
+      const [row] = await db()
+        .insert(schema.bookChapters)
+        .values({
+          bookId,
+          position: i,
+          title: `Chapter ${name}`,
+          href,
+          spans: [{ href, from: 0, to: 1, weight: 1 }],
+        })
+        .returning({ id: schema.bookChapters.id });
+      ids.push(row.id);
+    }
+    return ids;
+  }
+
+  /** The reader finished the first `finished` chapters and is halfway through the next. */
+  async function seedPlace(userId: string, bookId: string, chapterIds: string[], finished: number) {
+    const [trip] = await db()
+      .insert(schema.readThroughs)
+      .values({ userId, bookId, startedAt: new Date() })
+      .returning({ id: schema.readThroughs.id });
+    for (const chapterId of chapterIds.slice(0, finished)) {
+      await db().insert(schema.readerChapters).values({
+        readThroughId: trip.id,
+        chapterId,
+        userId,
+        bookId,
+        reachedAt: new Date(),
+        finishedAt: new Date(),
+        source: "position",
+      });
+    }
+    await db()
+      .insert(schema.userBooks)
+      .values({
+        userId,
+        bookId,
+        status: "reading",
+        progress: {
+          href: `c${finished}.xhtml`,
+          type: "application/xhtml+xml",
+          locations: { progression: 0.5 },
+        },
+      });
+  }
+
+  it("sends the model summaries of finished chapters and the open chapter up to the reader's place, and nothing later", async () => {
+    const bookId = await seedBook();
+    await seedReader("u_reader", "plus");
+    const chapters = await seedChapters(bookId);
+    await seedPlace("u_reader", bookId, chapters, 1);
+
+    const res = await call(apiWith(stubCaller()), "u_reader", { action: "story_so_far", bookId });
+    expect(res.status).toBe(200);
+    await res.text();
+
+    // One digest was made, from chapter one's own text, and stored for the next reader.
+    expect(digested).toHaveLength(1);
+    expect(digested[0]).toContain("ENDING OF One");
+    const stored = await companionRepo.listDigests(db(), chapters);
+    expect(stored.map((d) => d.chapterId)).toEqual([chapters[0]]);
+
+    expect(sent?.system).toContain("SUMMARY OF One");
+    expect(sent?.system).toContain("OPENING OF Two");
+    expect(sent?.system).not.toContain("ENDING OF Two");
+    expect(sent?.system).not.toContain("Three");
+
+    // Asking again makes no second digest.
+    await (
+      await call(apiWith(stubCaller()), "u_reader", { action: "character_map", bookId })
+    ).text();
+    expect(digested).toHaveLength(0);
+    expect(sent?.system).toContain("Elizabeth: second daughter");
+  });
+
+  it("reads a selection just past the saved place as read, and never takes a chapter from the app", async () => {
+    const bookId = await seedBook();
+    await seedReader("u_sel", "plus");
+    const chapters = await seedChapters(bookId);
+    await seedPlace("u_sel", bookId, chapters, 0);
+
+    const res = await call(apiWith(stubCaller()), "u_sel", {
+      action: "passage_analysis",
+      bookId,
+      selection: { text: "ENDING OF One." },
+    });
+    await res.text();
+    expect(sent?.system).toContain("ENDING OF One");
+    expect(sent?.system).not.toContain("Two");
+
+    // Only just past: in a long chapter, text far beyond the saved place is not taken on the app's word.
+    const [{ slug }] = await db()
+      .select({ slug: schema.books.slug })
+      .from(schema.books)
+      .where(eq(schema.books.id, bookId));
+    await env.MEDIA.put(
+      `reader/${slug}/c0.xhtml`,
+      `<html><body><p>OPENING OF One. ${"filler ".repeat(4000)}FAR END OF One.</p></body></html>`,
+    );
+    const far = await call(apiWith(stubCaller()), "u_sel", {
+      action: "passage_analysis",
+      bookId,
+      selection: { text: "FAR END OF One." },
+    });
+    await far.text();
+    expect(sent?.system).toContain("OPENING OF One");
+    expect(sent?.system).not.toContain("FAR END");
+
+    const forged = await call(apiWith(stubCaller()), "u_sel", {
+      action: "chat",
+      bookId,
+      message: "hi",
+      chapter: "Chapter Three",
+      selection: { text: "x", chapter: "Chapter Three" },
+    });
+    await forged.text();
+    expect(sent?.system).not.toContain("Three");
+  });
+
+  it("queues the digests when too many are missing, answers 409 preparing and spends none of the reader's quota", async () => {
+    const bookId = await seedBook();
+    await seedReader("u_far", "plus");
+    const chapters = await seedChapters(bookId, companion.DIGESTS_PER_REQUEST + 2);
+    await seedPlace("u_far", bookId, chapters, companion.DIGESTS_PER_REQUEST + 1);
+
+    const res = await call(apiWith(stubCaller()), "u_far", { action: "story_so_far", bookId });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { code: string }).code).toBe("preparing");
+    expect(queued).toHaveLength(companion.DIGESTS_PER_REQUEST + 1);
+    expect(digested).toHaveLength(0);
+    expect(await db().select().from(schema.companionUsage)).toHaveLength(0);
+  });
+
+  it("refuses a book that does not allow AI, selected text included, and a book the reader may not open", async () => {
+    await seedReader("u_owner", "plus");
+    await seedReader("u_other", "plus");
+    const [upload] = await db()
+      .insert(schema.books)
+      .values({
+        slug: `u_${crypto.randomUUID()}`,
+        title: "My own file",
+        author: "Someone",
+        source: "upload",
+        sourceType: "upload",
+        language: "en",
+        addedBy: "u_owner",
+      })
+      .returning({ id: schema.books.id });
+    const ask = (user: string) =>
+      call(apiWith(stubCaller()), user, {
+        action: "passage_analysis",
+        bookId: upload.id,
+        selection: { text: "private words" },
+      });
+
+    const off = await ask("u_owner");
+    expect(off.status).toBe(403);
+    expect(sent).toBeNull();
+    expect((await ask("u_other")).status).toBe(404);
+
+    await db().update(schema.books).set({ aiAllowed: true }).where(eq(schema.books.id, upload.id));
+    expect((await ask("u_owner")).status).toBe(200);
+    expect((await ask("u_other")).status).toBe(404);
+    expect(sent).toBeNull();
+  });
+
+  it("sends nothing to the model until the reader agrees once, and takes a report on an answer from its own reader only", async () => {
+    const bookId = await seedBook();
+    await seedUser("u_new", "plus");
+    await seedReader("u_nosy", "plus");
+    const ask = () =>
+      call(apiWith(stubCaller("An answer.")), "u_new", { action: "chat", bookId, message: "hi" });
+
+    const before = await ask();
+    expect(before.status).toBe(403);
+    expect(((await before.json()) as { code: string }).code).toBe("ai_consent");
+    expect(sent).toBeNull();
+
+    const api = apiWith(stubCaller());
+    expect(
+      (await callApi(api, "/companion/consent", { method: "POST", user: "u_new" })).status,
+    ).toBe(200);
+    const after = await ask();
+    expect(after.status).toBe(200);
+    const done = /event: done\ndata: (.*)/.exec(await after.text())?.[1] ?? "{}";
+    const { messageId } = JSON.parse(done) as { messageId: string };
+
+    const report = (user: string) =>
+      callApi(api, "/reports", {
+        method: "POST",
+        user,
+        body: { targetType: "ai_answer", targetId: messageId, reason: "other" },
+      });
+    expect((await report("u_nosy")).status).toBe(404);
+    expect((await report("u_new")).status).toBe(201);
+    const [row] = await db().select().from(schema.reports);
+    expect(row).toMatchObject({
+      targetType: "ai_answer",
+      reportedText: "An answer.",
+      reportedUserId: null,
+    });
+    await db().delete(schema.reports);
+  });
+
+  it("lets only the people leading a read draft its questions, with no Plus needed", async () => {
+    const bookId = await seedBook();
+    await seedReader("u_lead", "free");
+    await seedReader("u_seat", "plus");
+    const chapters = await seedChapters(bookId);
+    const [read] = await db()
+      .insert(schema.clubs)
+      .values({
+        name: "A read",
+        slug: `read-${crypto.randomUUID()}`,
+        creatorId: "u_lead",
+        currentBookId: bookId,
+      })
+      .returning({ id: schema.clubs.id });
+    await db()
+      .insert(schema.clubMembers)
+      .values([
+        { clubId: read.id, userId: "u_lead", role: "owner", status: "active" },
+        { clubId: read.id, userId: "u_seat", role: "member", status: "active" },
+      ]);
+    const draft = (user: string) =>
+      call(apiWith(stubCaller()), user, {
+        action: "discussion_starter",
+        bookId,
+        readId: read.id,
+        forChapterId: chapters[1],
+      });
+
+    expect((await draft("u_seat")).status).toBe(403);
+    const res = await draft("u_lead");
+    expect(res.status).toBe(200);
+    await res.text();
+    // The leader's chapter whole, the one before it as a summary, nothing after.
+    expect(sent?.system).toContain("ENDING OF Two");
+    expect(sent?.system).toContain("SUMMARY OF One");
+    expect(sent?.system).not.toContain("Three");
+  });
 
   it("rejects a free-tier user with 403 plus_required", async () => {
     const bookId = await seedBook();
-    await seedUser("u_free", "free");
+    await seedReader("u_free", "free");
     const res = await call(apiWith(stubCaller()), "u_free", {
       action: "chat",
       bookId,
@@ -157,7 +446,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
 
   it("streams a response for a plus-tier user under quota, keyed by month, with nearLimit from 80%", async () => {
     const bookId = await seedBook();
-    await seedUser("u_plus", "plus");
+    await seedReader("u_plus", "plus");
     const res = await call(apiWith(stubCaller("The companion's answer.")), "u_plus", {
       action: "chat",
       bookId,
@@ -187,7 +476,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
 
   it("reserves quota before the model call: parallel requests cannot all pass the cap, and a failed reply still counts and surfaces as an SSE error event", async () => {
     const bookId = await seedBook();
-    await seedUser("u_over", "plus");
+    await seedReader("u_over", "plus");
     const usage = () =>
       db()
         .select()
@@ -203,6 +492,8 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     });
     expect(failed.status).toBe(200);
     expect(await failed.text()).toContain("event: error");
+    // The question is not kept without its answer, so a second try does not store it twice.
+    expect(await db().select().from(schema.companionMessages)).toHaveLength(0);
     const afterFailure = await usage();
     expect(afterFailure.requests).toBe(1);
     expect(afterFailure.costCents).toBeGreaterThan(0);
@@ -231,7 +522,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
 
   it("rejects a cached-only action name at the validation boundary", async () => {
     const bookId = await seedBook();
-    await seedUser("u_val", "plus");
+    await seedReader("u_val", "plus");
     const res = await call(apiWith(stubCaller()), "u_val", {
       action: "book_description",
       bookId,

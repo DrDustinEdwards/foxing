@@ -9,7 +9,7 @@ import {
 } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useFlushOnUnmount } from "./use-flush-on-unmount";
-import { ensureEpubLocalUri } from "@/lib/epub-cache";
+import { ensureBookFile } from "@/lib/book-file";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   ReadiumView,
@@ -31,7 +31,7 @@ import type {
   PassageCommentMarker,
   ReaderRect,
 } from "@/components/reader/reader-types";
-import { getChapterContent } from "@/lib/epub-content";
+import { forgetBook, getChapterContent } from "@/lib/epub-content";
 import {
   chapterWordsPerPage,
   closestPosition,
@@ -49,7 +49,7 @@ const PASSAGE_COMMENT_GROUP = "passage-comment-markers";
 const POPULAR_HIGHLIGHTS_GROUP = "popular-highlights";
 
 interface ReadiumReaderProps {
-  epubUrl: string;
+  bookKey: string;
   initialCfi?: string;
   initialSettings: ReaderSettings;
   onReady?: () => void;
@@ -74,7 +74,7 @@ interface ReadiumReaderProps {
 
 export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function ReadiumReader(
   {
-    epubUrl,
+    bookKey,
     initialCfi,
     initialSettings,
     onReady,
@@ -237,7 +237,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
         chapterSentencesRef.current = [];
         setSentenceDecoration(null);
         const href = locator.href;
-        void chapterWordsPerPage(epubUrl, href, positionsRef.current).then((words) => {
+        void chapterWordsPerPage(bookKey, href, positionsRef.current).then((words) => {
           if (words > 0 && currentLocatorRef.current?.href === href) {
             pageWordsRef.current = { href, words };
           }
@@ -253,7 +253,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => flushLocator(locator), 1500);
     },
-    [flushLocator, fireReadyOnce, epubUrl],
+    [flushLocator, fireReadyOnce, bookKey],
   );
 
   const handlePublicationReady = useCallback(
@@ -269,7 +269,8 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
     let canceled = false;
     void (async () => {
       try {
-        const uri = await ensureEpubLocalUri(epubUrl);
+        forgetBook(bookKey);
+        const uri = await ensureBookFile(bookKey);
         if (!canceled) setLocalUri(uri);
       } catch (e) {
         if (canceled) return;
@@ -281,7 +282,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
     return () => {
       canceled = true;
     };
-  }, [epubUrl]);
+  }, [bookKey]);
 
   // Safety net: surface the canvas 10s after the file is local even if no ready event fired, rather than lock on the loading overlay.
   useEffect(() => {
@@ -391,7 +392,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
       getChapterText: async () => {
         const href = currentLocatorRef.current?.href;
         if (!href) return "";
-        const { text } = await getChapterContent(epubUrl, href);
+        const { text } = await getChapterContent(bookKey, href);
         chapterSentencesRef.current = splitSentences(text);
         return text;
       },
@@ -424,7 +425,7 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function 
         });
       },
     }),
-    [epubUrl],
+    [bookKey],
   );
 
   // Single short tap with tight tolerance so swipes and long-presses pass through to Readium; onTap read via ref keeps the gesture stable.

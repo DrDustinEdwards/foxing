@@ -10,6 +10,17 @@ export type ReactionTarget =
   | "reading_list"
   | "journal_post";
 
+export type ReportTarget =
+  | "club_post"
+  | "club_thread"
+  | "annotation"
+  | "profile"
+  | "book_review"
+  | "reader_list"
+  | "ai_answer"
+  | "read";
+export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "other";
+
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
 
 export interface ProfileSummary {
@@ -37,3 +48,6 @@ export interface BookRef {
   author: string;
   coverUrl: string | null;
 }
+
+/** `<ms>.<id>` of the last row, for `?cursor=`, or null on the last page. A page is 50 rows. */
+export type NextCursor = string | null;

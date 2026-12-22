@@ -3,7 +3,7 @@
 // when a create op was lost, and the append-only rules for sessions.
 import { describe, expect, it } from "vitest";
 import { resolveSyncOp } from "../src/domain/sync";
-import { syncPayloadSchemas } from "../src/validators/sync";
+import { queuedNoteInput } from "../src/validators/notes";
 
 const existingAt = (ms: number) => ({ updatedAt: ms });
 
@@ -48,19 +48,19 @@ describe("resolveSyncOp - append-only (sessions)", () => {
   });
 });
 
-describe("annotation sync payload", () => {
-  it("never carries a club id, a parent or a comment type", () => {
-    const parsed = syncPayloadSchemas.annotation.parse({
+describe("a queued note", () => {
+  it("never carries a club id or a made-up search text; the read it names goes through the gate", () => {
+    const parsed = queuedNoteInput.parse({
+      id: "n1",
       bookId: "b1",
       type: "highlight",
       color: "yellow",
       clubId: "someone-elses-club",
-      parentId: "a1",
       normalizedText: "faked",
     });
     expect(parsed).not.toHaveProperty("clubId");
-    expect(parsed).not.toHaveProperty("parentId");
     expect(parsed).not.toHaveProperty("normalizedText");
-    expect(syncPayloadSchemas.annotation.safeParse({ type: "comment" }).success).toBe(false);
+    // A note shared with a read must name it, so the gate has a read to ask.
+    expect(queuedNoteInput.safeParse({ ...parsed, visibility: "read" }).success).toBe(false);
   });
 });

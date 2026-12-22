@@ -1,18 +1,33 @@
 import { expect, test } from "@playwright/test";
 
 // The signed-in app shell with a real session: the account button replaces Sign in,
-// and "/" hands off to /home.
+// and "/" hands off to /today.
 test.describe("app shell (signed in)", () => {
-  test('"/" redirects a signed-in visitor to /home', async ({ page }) => {
+  test('"/" redirects a signed-in visitor to /today', async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveURL(/\/home/);
+    await expect(page).toHaveURL(/\/today/);
   });
 
   test("the header shows the account button, not Sign in", async ({ page }) => {
-    await page.goto("/home");
+    await page.goto("/today");
     const header = page.getByRole("banner");
     await expect(header.getByRole("button", { name: /your account/i })).toBeVisible();
     await expect(header.getByRole("link", { name: /^sign in$/i })).toHaveCount(0);
+  });
+
+  test("the menu leads with Today, Reads and Library; the feed and People sit in the account menu", async ({
+    page,
+  }) => {
+    await page.goto("/today", { waitUntil: "networkidle" });
+    const header = page.getByRole("banner");
+    for (const name of [/^today$/i, /^reads$/i, /^library$/i]) {
+      await expect(header.getByRole("link", { name })).toBeVisible();
+    }
+    await expect(header.getByRole("link", { name: /^people$/i })).toHaveCount(0);
+    await header.getByRole("button", { name: /your account/i }).click();
+    for (const name of [/^feed$/i, /^people$/i, /^diary$/i]) {
+      await expect(header.getByRole("link", { name })).toBeVisible();
+    }
   });
 
   // The rule that private pages carry no analytics (site-runtime PRIVATE_PAGE_HEADERS), checked on the live site:
@@ -25,7 +40,7 @@ test.describe("app shell (signed in)", () => {
   }) => {
     const anonymous = await playwright.request.newContext({ baseURL });
     const pages = [
-      ...["/home", "/library", "/settings"].map((path) => ({ path, request: page.request })),
+      ...["/today", "/library", "/settings"].map((path) => ({ path, request: page.request })),
       ...["/login", "/signup"].map((path) => ({ path, request: anonymous })),
     ];
     for (const { path, request } of pages) {

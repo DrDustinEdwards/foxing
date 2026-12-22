@@ -1,0 +1,245 @@
+// What is done at Stripe after a payment, all of it by the five-minute job: a payment that bought nothing is refunded, each payment's
+// split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
+// twice at once, and still happen once.
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { StripeError, splitPayment } from "../billing";
+import type { Db } from "../db";
+import { ordersRepo, paymentsRepo } from "../repositories";
+import type { Order, OrderPayment, Stmt } from "../repositories/orders";
+import type { Money } from "./orders";
+
+export async function refundStmts(
+  db: Db,
+  paymentIntentId: string,
+  refundedCents: number,
+  now: Date,
+): Promise<Stmt[]> {
+  const found = await ordersRepo.getPaymentByIntent(db, paymentIntentId);
+  if (!found || found.payment.refundedCents >= refundedCents) return [];
+  const { order, payment } = found;
+  const stmts = paymentsRepo.refundedStmts(db, payment, refundedCents, now);
+  // A seat bought once that is refunded in full ends (a class's seats are the leader's to close). A monthly seat ends with its subscription.
+  if (refundedCents < payment.amountCents) return stmts;
+  // Money that bought nothing has gone back.
+  stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
+  if (order.priceKind !== "monthly") {
+    stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["paid", "disputed"]));
+    if (order.priceKind === "once") stmts.push(ordersRepo.endSeatStmt(db, order));
+  }
+  return stmts;
+}
+
+/** Writes a refund down: called with Stripe's event, and by the refund request itself so its answer is already true. */
+export async function applyRefund(
+  db: Db,
+  paymentIntentId: string,
+  refundedCents: number,
+  now: Date,
+): Promise<void> {
+  await ordersRepo.runBatch(db, await refundStmts(db, paymentIntentId, refundedCents, now));
+}
+
+/** Runs `run` for each row. One row's failure is logged and never stops the rest, so one bad row cannot hold up the others. */
+export async function each<T>(
+  what: string,
+  rows: T[],
+  id: (row: T) => string,
+  run: (row: T) => unknown,
+) {
+  for (const row of rows) {
+    try {
+      await run(row);
+    } catch (err) {
+      logEvent(`billing_${what}_failed`, { id: id(row), error: String(err) }, { level: "error" });
+    }
+  }
+}
+
+const SETTLE_BATCH = 50;
+
+/**
+ * Runs `run` for each payment this run can claim. A claim keeps a second run of the job off the same payment while this one is at
+ * Stripe with it, and moves the payment to the back of the queue, so payments that keep failing never hold up the ones behind them.
+ */
+function eachClaimed<T extends { payment: OrderPayment }>(
+  m: Money,
+  what: string,
+  rows: T[],
+  clock: () => Date,
+  run: (row: T) => unknown,
+) {
+  return each(
+    what,
+    rows,
+    (r) => r.payment.id,
+    async (row) => {
+      const payment = await paymentsRepo.claimPayment(m.db, row.payment.id, clock());
+      if (payment) await run({ ...row, payment });
+    },
+  );
+}
+
+/**
+ * A payment for an order that was closed, or whose buyer was removed or gone, before the money arrived bought nothing: all of it
+ * goes back and a monthly seat's subscription stops.
+ */
+async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now: Date) {
+  const intent = payment.stripePaymentIntentId;
+  if (!intent) return;
+  if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
+  const cents = payment.amountCents - payment.refundedCents;
+  let refunded = payment.amountCents;
+  try {
+    await m.client.createRefund({
+      paymentIntentId: intent,
+      amountCents: cents,
+      idempotencyKey: `refund:${payment.id}:${payment.amountCents}:${cents}`,
+    });
+  } catch (err) {
+    if (!(err instanceof StripeError && err.refused)) throw err;
+    // Stripe will not refund that much: part has gone back already, or the bank took it. What Stripe holds is what is written.
+    refunded = (await m.client.getPayment(intent)).refundedCents;
+    if (refunded < payment.amountCents) throw err;
+  }
+  await applyRefund(m.db, intent, refunded, now);
+}
+
+/**
+ * Finishes one payment at Stripe. First its split is written, once: the card fee Stripe took, Foxing's fee, and the leader's share
+ * less what they owe. Then the share is sent as a transfer tied to the charge and found again by it, so asking again can only ever
+ * get the same transfer back.
+ */
+async function settle(m: Money, payment: OrderPayment, order: Order, now: Date): Promise<void> {
+  const { db, client } = m;
+  if (!payment.stripePaymentIntentId) return;
+  const paid = await client.getPayment(payment.stripePaymentIntentId);
+  let split = payment;
+  if (split.transferCents === null) {
+    // Stripe has not written the charge to the balance yet; the next run reads it.
+    if (paid.cardFeeCents === null) return;
+    // A payment already given back in full has no share to send.
+    const shared = payment.leaderId !== null && payment.refundedCents < payment.amountCents;
+    await ordersRepo.runBatch(
+      db,
+      paymentsRepo.splitStmts(
+        db,
+        payment,
+        {
+          cardFeeCents: paid.cardFeeCents,
+          ...splitPayment(payment.amountCents, paid.cardFeeCents, shared),
+        },
+        now,
+      ),
+    );
+    split = (await paymentsRepo.getPayment(db, payment.id)) ?? payment;
+  }
+  if (split.transferCents === null) return;
+  let transferId: string | null = null;
+  if (split.transferCents > 0) {
+    const account = split.leaderId ? await paymentsRepo.getLeaderAccount(db, split.leaderId) : null;
+    if (!account) {
+      // The leader's account was deleted after the split: Foxing holds their share, for a person to send.
+      logEvent(
+        "billing_leader_gone",
+        { paymentId: split.id, cents: split.transferCents },
+        { level: "error" },
+      );
+    } else {
+      if (account.status !== "enabled") return;
+      const transfer = await client.createTransfer({
+        group: paid.transferGroup,
+        accountId: account.stripeAccountId,
+        amountCents: split.transferCents,
+        currency: order.currency,
+        chargeId: paid.chargeId,
+        orderId: order.id,
+        idempotencyKey: `transfer:${split.id}`,
+      });
+      transferId = transfer.id;
+    }
+  }
+  await paymentsRepo.setSettled(db, split.id, transferId, now);
+}
+
+const HOUR_MS = 60 * 60_000;
+
+/**
+ * Takes back the leader's share of what was refunded. Stripe is asked first how much of the transfer it has already taken back, so a
+ * reversal that happened but was never written down is counted, not repeated. Stripe only takes back what is in the leader's
+ * available balance, and a share takes days to become available: while the money is still on its way the job waits and asks again
+ * (the payout job holds it back meanwhile). Only what the leader's balance can no longer cover, because the share was kept for an
+ * older debt or has already been paid out to their bank, becomes the leader's debt, which comes out of their next shares.
+ */
+async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void> {
+  const { db, client } = m;
+  const due = paymentsRepo.shareDue(payment);
+  const transferId = payment.stripeTransferId;
+  const transfer = transferId ? await client.getTransfer(transferId) : null;
+  const reversed = Math.max(payment.reversedCents, transfer?.reversedCents ?? 0);
+  const outstanding = Math.max(0, due - reversed - payment.debtCents);
+  const ask = transferId ? Math.min(outstanding, (payment.transferCents ?? 0) - reversed) : 0;
+  let took = 0;
+  let debt = outstanding - ask;
+  if (transferId && transfer && ask > 0) {
+    // Stripe answers a repeated key with its first answer, a refusal included, so the key changes each hour the job must ask again.
+    const hour = Math.floor(now.getTime() / HOUR_MS);
+    const ok = await client.reverseTransfer({
+      transferId,
+      amountCents: ask,
+      idempotencyKey: `reversal:${payment.id}:${reversed}:${ask}:${hour}`,
+    });
+    if (ok) took = ask;
+    else {
+      // Asked of the account the transfer went to, which outlives the leader's row here when they delete their Foxing account.
+      const balance = await client.getLeaderBalance(transfer.accountId, transfer.currency);
+      debt += Math.max(0, ask - Math.max(0, balance.availableCents + balance.pendingCents));
+    }
+  }
+  await paymentsRepo.setReversed(db, payment, {
+    reversedCents: reversed + took,
+    debtCents: payment.debtCents + debt,
+  });
+}
+
+/**
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
+ * a read they handed over can still be refunded, and Stripe takes a refunded share back only from money still in the leader's Stripe
+ * balance, which the five-minute job finds through the transfer once their row is gone. What Stripe holds for them, and payments
+ * whose share had not been sent yet, are logged for a person to send when the refunds have run out.
+ */
+export async function leaderLeaves(m: Money, userId: string) {
+  const account = await paymentsRepo.getLeaderAccount(m.db, userId);
+  if (!account) return;
+  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
+  // An account Stripe has closed must not keep its owner from deleting theirs.
+  const balance = await m.client
+    .getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
+    .catch((err) => ({ error: String(err) }));
+  const empty = !("error" in balance) && balance.availableCents + balance.pendingCents === 0;
+  if (empty && unsentCents === 0) return;
+  logEvent(
+    "billing_leader_left",
+    { accountId: account.stripeAccountId, unsentCents, ...balance },
+    { level: "error" },
+  );
+}
+
+/**
+ * The five-minute job, and the only place money is moved after a payment: seats nobody paid for are freed, dead checkouts closed,
+ * payments that bought nothing refunded, each payment's split written and its leader's share sent, and refunded shares taken back.
+ */
+export async function sweepPayments(m: Money, clock = () => new Date()) {
+  const { db } = m;
+  const now = clock();
+  const seatsFreed = await paymentsRepo.releaseUnpaidSeats(db, now);
+  const ordersExpired = await paymentsRepo.expireStaleOrders(db, now);
+  const unseated = await paymentsRepo.listUnseatedPayments(db, SETTLE_BATCH);
+  await eachClaimed(m, "unseated_refund", unseated, clock, (r) =>
+    refundUnseated(m, r.payment, r.order, now),
+  );
+  const unsettled = await paymentsRepo.listUnsettledPayments(db, SETTLE_BATCH);
+  await eachClaimed(m, "settle", unsettled, clock, (r) => settle(m, r.payment, r.order, now));
+  const refunded = await paymentsRepo.listPaymentsToReverse(db, SETTLE_BATCH);
+  await eachClaimed(m, "reversal", refunded, clock, (r) => reverse(m, r.payment, now));
+  return { seatsFreed, ordersExpired };
+}

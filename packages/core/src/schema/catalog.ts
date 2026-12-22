@@ -1,5 +1,14 @@
 // Community books are first-class; readability is derived (source_type='catalog' AND epub_url present), not a column.
-import { integer, primaryKey, real, sqliteTable, text, index } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 
@@ -18,7 +27,7 @@ export const books = sqliteTable(
     coverUrl: text("cover_url"),
     epubUrl: text("epub_url"),
     source: text("source").notNull(),
-    sourceType: text("source_type").notNull(), // catalog | community
+    sourceType: text("source_type").notNull(), // catalog | community | upload
     language: text("language").notNull(),
     subjects: json<string[]>("subjects"),
     moodTags: json<string[]>("mood_tags"),
@@ -38,6 +47,13 @@ export const books = sqliteTable(
     weightedRating: real("weighted_rating"),
     ratingCount: integer("rating_count").notNull().default(0),
     addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+    // A withdrawn release: by the writer, active seats keep the files; by an admin, the files close to everyone.
+    withdrawnAt: ts("withdrawn_at"),
+    withdrawnBy: text("withdrawn_by"), // writer | admin
+    aiAllowed: bool("ai_allowed"), // null: yes for a classic, no for anything else
+    // An upload or an imported release being unpacked; null when nothing had to be.
+    fileStatus: text("file_status"), // preparing | ready | failed
+    fileProblem: text("file_problem"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -47,6 +63,47 @@ export const books = sqliteTable(
     index("books_author_source_idx").on(t.authorSlug, t.sourceType, t.publicationYear),
   ],
 );
+
+/** One piece of a chapter: `from` up to `to` (0 to 1) of the file at `href`. `weight` is the length of its text, in characters. */
+export type ChapterSpan = { href: string; from: number; to: number; weight: number };
+
+// Ids never change, so notes, threads and reading records can hang off them. A chapter runs from its contents entry to the next one,
+// so it can cover part of a file or several; `spans` lists the pieces, and a position belongs to the chapter whose piece holds it.
+export const bookChapters = sqliteTable(
+  "book_chapters",
+  {
+    id: idPk(),
+    bookId: cascadeFk("book_id", () => books.id),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    href: text("href"), // null when Foxing has no text (a listing)
+    fragment: text("fragment"),
+    startProgression: real("start_progression").notNull().default(0),
+    spans: json<ChapterSpan[]>("spans"), // null when Foxing has no text
+    isBody: bool("is_body").notNull().default(true),
+    status: text("status").notNull().default("ready"), // draft | ready
+    readyAt: ts("ready_at"), // a due chapter that was not ready opens at this time
+    contentVersion: integer("content_version").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // coalesce: SQLite counts two null fragments as different.
+    uniqueIndex("book_chapters_place_uq").on(t.bookId, t.href, sql`coalesce(${t.fragment}, '')`),
+    index("book_chapters_book_idx").on(t.bookId, t.position),
+  ],
+);
+
+// Why a release may be shared.
+export const bookRights = sqliteTable("book_rights", {
+  bookId: text("book_id")
+    .primaryKey()
+    .references(() => books.id, { onDelete: "cascade" }),
+  basis: text("basis").notNull(), // own_work | licensed | public_domain
+  statement: text("statement").notNull(),
+  statedBy: text("stated_by").references(() => user.id, { onDelete: "set null" }),
+  statedAt: ts("stated_at").notNull(),
+});
 
 export const bookAwards = sqliteTable(
   "book_awards",

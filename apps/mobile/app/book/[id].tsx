@@ -1,5 +1,5 @@
 import { Screen } from "@/components/ui/screen";
-import { useBookAnnotations, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
+import { useBookNotes, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
@@ -10,8 +10,6 @@ import {
   CaretDown,
   BookmarkSimple,
   CheckCircle,
-  Lightbulb,
-  Student,
 } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -30,10 +28,9 @@ import { BookHero } from "@/components/book/book-hero";
 import { BookIdentity } from "@/components/book/book-identity";
 import { BookCommunity } from "@/components/book/book-community";
 import { BookSocialSections } from "@/components/book/book-social-sections";
-import { BookClubs } from "@/components/book/book-clubs";
+import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
-import { CompanionSheet } from "@/components/reader/companion-sheet";
 
 export default function BookDetail() {
   const colors = useColors();
@@ -44,7 +41,7 @@ export default function BookDetail() {
   const book = page?.book ?? null;
   const myBook = useMyBook(book?.id ?? "", undefined, !!book);
   const userBook = myBook.data ?? null;
-  const annotations = useBookAnnotations(book?.id ?? "");
+  const annotations = useBookNotes(book?.id ?? "", null);
   const setBookStatus = useSetBookStatus();
 
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
@@ -54,7 +51,6 @@ export default function BookDetail() {
   // Celebration flow runs after the sheet closes so two routes do not stack.
   const [finishReviewOpen, setFinishReviewOpen] = useState(false);
   const finishCelebrationRef = useRef<(() => void) | null>(null);
-  const [companion, setCompanion] = useState<"book_insight" | "deep_dive" | null>(null);
 
   const [showDescription, setShowDescription] = useState(false);
 
@@ -261,30 +257,6 @@ export default function BookDetail() {
           </>
         ) : null}
 
-        {/* Plus companion answers about the whole book. */}
-        <SectionHeading>Ask the companion</SectionHeading>
-        <View className="flex-row" style={{ paddingHorizontal: 20, gap: 8 }}>
-          {(
-            [
-              { action: "book_insight", label: "An insight", Icon: Lightbulb },
-              { action: "deep_dive", label: "Go deeper", Icon: Student },
-            ] as const
-          ).map((t) => (
-            <Pressable
-              key={t.action}
-              onPress={() => setCompanion(t.action)}
-              accessibilityRole="button"
-              className="flex-1 flex-row items-center justify-center px-4 py-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-              style={{ gap: 8 }}
-            >
-              <t.Icon color={colors.brandUi} size={18} />
-              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
-                {t.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
         {page.awards.length > 0 ? (
           <>
             <SectionHeading>Awards</SectionHeading>
@@ -353,7 +325,7 @@ export default function BookDetail() {
           </>
         ) : null}
 
-        {page.clubs.length > 0 ? <BookClubs clubs={page.clubs} /> : null}
+        <BookReads reads={page.reads} />
       </ScrollView>
 
       {/* Add to Library status menu */}
@@ -419,13 +391,6 @@ export default function BookDetail() {
       />
 
       <BookShareMenu book={book} visible={shareMenuOpen} onClose={() => setShareMenuOpen(false)} />
-
-      <CompanionSheet
-        visible={companion !== null}
-        title={companion === "deep_dive" ? "Go deeper" : "An insight"}
-        request={companion ? { action: companion, bookId: book.id } : null}
-        onClose={() => setCompanion(null)}
-      />
     </View>
   );
 }

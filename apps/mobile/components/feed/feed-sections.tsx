@@ -2,7 +2,9 @@ import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
-import { Bell, Newspaper, UserPlus } from "phosphor-react-native";
+import { Newspaper, UserPlus } from "phosphor-react-native";
+import { BackHeader } from "@/components/ui/back-header";
+import { NotificationBell } from "@/components/ui/notification-bell";
 import { Fonts } from "@/constants/fonts";
 import { TrendingBookCard } from "@/components/feed/trending-book-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,14 +58,11 @@ export function FeedListFooter({
   return null;
 }
 
-export function FeedHeader({ unread, onBell }: { unread: number; onBell: () => void }) {
+export function FeedHeader() {
   const colors = useColors();
   const router = useRouter();
   return (
-    <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
-      <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
-        Feed
-      </Text>
+    <BackHeader title="Feed">
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable
           accessibilityRole="button"
@@ -83,43 +82,9 @@ export function FeedHeader({ unread, onBell }: { unread: number; onBell: () => v
             Find readers
           </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onBell}
-          hitSlop={10}
-          accessibilityLabel="Notifications"
-          style={{ padding: 4 }}
-        >
-          <Bell color={colors.textPrimary} size={22} weight="regular" />
-          {unread > 0 ? (
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                minWidth: 16,
-                height: 16,
-                borderRadius: 8,
-                backgroundColor: colors.brandUi,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingHorizontal: 4,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 9,
-                  color: colors.textOnBrand,
-                }}
-              >
-                {unread > 99 ? "99+" : unread}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <NotificationBell />
       </View>
-    </View>
+    </BackHeader>
   );
 }
 

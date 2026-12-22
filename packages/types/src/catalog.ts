@@ -1,5 +1,5 @@
 import type { BookCard, ProfileSummary } from "./common";
-import type { ClubCard } from "./clubs";
+import type { ReadCard } from "./reads";
 import type { PopularHighlight } from "./reader";
 
 export interface SearchSuggest {
@@ -46,7 +46,7 @@ export interface DiscoverPage {
   awardWinners: BookCard[];
   trending: BookCard[];
   newest: BookCard[];
-  clubs: ClubCard[];
+  reads: ReadCard[];
   genres: GenreFacet[];
   eras: { slug: string; label: string }[];
   lengths: { slug: string; label: string }[];
@@ -113,7 +113,7 @@ export interface BookPage {
     readingOrder: string | null;
   };
   reviews: BookReview[];
-  clubs: ClubCard[];
+  reads: ReadCard[];
   popular: PopularHighlight[];
   readerCount: number;
 }
@@ -132,4 +132,68 @@ export interface Recommendations {
   recommendations: Recommendation[];
   aiPersonalized: boolean;
   isPlus: boolean;
+}
+
+export interface PickBook {
+  slug: string;
+  title: string;
+  author: string;
+  coverUrl: string | null;
+  publicationYear: number | null;
+}
+
+export interface BotmEntry {
+  id: string;
+  year: number;
+  month: number;
+  category: string | null;
+  curatorNote: string | null;
+  book: (PickBook & { description: string | null }) | null;
+}
+
+export interface PickClubSummary {
+  slug: string;
+  name: string;
+  shortName: string;
+  description: string | null;
+  curator: string | null;
+  logoUrl: string | null;
+  focus: string | null;
+  pickCount: number;
+}
+
+export interface PickEntry {
+  id: string;
+  pickYear: number | null;
+  pickMonth: number | null;
+  category: string | null;
+  curatorQuote: string | null;
+  notes: string | null;
+  officialUrl: string | null;
+  book: PickBook | null;
+}
+
+export type PickClubPage = PickClubSummary & { picks: PickEntry[] };
+
+export interface AwardSummary {
+  slug: string;
+  name: string;
+  scope: string | null;
+  count: number;
+}
+
+export interface AwardDetail {
+  slug: string;
+  name: string;
+  scope: string | null;
+  entries: { year: number | null; distinction: string; book: BookCard }[];
+}
+
+export interface JournalCard {
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  readingTimeMinutes: number | null;
 }

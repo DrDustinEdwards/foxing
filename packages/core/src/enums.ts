@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const tuple = <T extends readonly [string, ...string[]]>(v: T) => v;
 
-export const sourceTypeValues = tuple(["catalog", "community"] as const);
+export const sourceTypeValues = tuple(["catalog", "community", "upload"] as const);
 export const sourceType = z.enum(sourceTypeValues);
 export type SourceType = z.infer<typeof sourceType>;
 
@@ -79,9 +79,6 @@ export const saveTargetValues = tuple([
 ] as const);
 export const saveTarget = z.enum(saveTargetValues);
 
-export const clubTypeValues = tuple(["reader", "bookstore"] as const);
-export const clubType = z.enum(clubTypeValues);
-
 export const clubVisibilityValues = tuple(["public", "private"] as const);
 export const clubVisibility = z.enum(clubVisibilityValues);
 
@@ -90,6 +87,9 @@ export const clubMemberStatusValues = tuple([
   "invited",
   "requested",
   "waitlisted",
+  "pending_payment",
+  "past_due",
+  "ended",
   "banned",
   "left",
 ] as const);
@@ -112,17 +112,23 @@ export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
 export const reportTargetValues = tuple([
-  "annotation",
   "club_post",
   "club_thread",
-  "diary_entry",
-  "reading_list",
-  "journal_post",
+  "annotation",
   "profile",
+  "book_review",
+  "reader_list",
+  "ai_answer", // a companion answer, reported by the reader it was written for
+  "read", // the read itself: it is about its leader, so it goes to the admin alone
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
-export const reportStatusValues = tuple(["open", "reviewing", "resolved", "dismissed"] as const);
+export type ReportTarget = z.infer<typeof reportTarget>;
+
+export const reportReasonValues = tuple(["spam", "harassment", "hate", "sexual", "other"] as const);
+export const reportReason = z.enum(reportReasonValues);
+
+export const reportStatusValues = tuple(["open", "actioned", "dismissed"] as const);
 export const reportStatus = z.enum(reportStatusValues);
 
 export const pushPlatformValues = tuple(["ios", "android"] as const);
@@ -159,7 +165,15 @@ export const notificationTypeValues = tuple([
   "reaction",
   "badge_earned",
   "goal_met",
-  "streak_at_risk",
+  "chapter_open",
+  "leader_note",
+  "read_starting",
+  "seat_confirmed",
+  "seat_approved",
+  "payment_problem",
+  "read_changed",
+  "chapter_not_ready",
+  "read_cancelled", // codespell:ignore
 ] as const);
 export const notificationType = z.enum(notificationTypeValues);
 export type NotificationType = z.infer<typeof notificationType>;

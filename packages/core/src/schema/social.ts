@@ -1,4 +1,4 @@
-// Social (5 tables). activity_events is written ONLY by the core event emitter on
+// Social (7 tables). activity_events is written ONLY by the core event emitter on
 // API write paths, which fixes web/mobile feed parity by construction.
 import {
   integer,
@@ -8,6 +8,7 @@ import {
   primaryKey,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { clubs } from "./clubs";
 import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 import { books } from "./catalog";
@@ -38,6 +39,38 @@ export const closeFriends = sqliteTable(
   ],
 );
 
+export const blocks = sqliteTable(
+  "blocks",
+  {
+    blockerId: cascadeFk("blocker_id", () => user.id),
+    blockedId: cascadeFk("blocked_id", () => user.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index("blocks_blocked_idx").on(t.blockedId),
+  ],
+);
+
+export const reports = sqliteTable(
+  "reports",
+  {
+    id: idPk(),
+    reporterId: cascadeFk("reporter_id", () => user.id),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    reportedUserId: text("reported_user_id").references(() => user.id, { onDelete: "set null" }),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    status: text("status").notNull().default("open"),
+    createdAt: createdAt(),
+    handledAt: ts("handled_at"),
+    clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
+    reportedText: text("reported_text"),
+  },
+  (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
+);
+
 export const readingLists = sqliteTable(
   "reading_lists",
   {
@@ -63,6 +96,7 @@ export const readingListBooks = sqliteTable(
     position: integer("position").notNull().default(0),
     note: text("note"),
     addedAt: ts("added_at"),
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }), // a club's want list: who put it there
   },
   (t) => [uniqueIndex("reading_list_books_list_book_uq").on(t.listId, t.bookId)],
 );

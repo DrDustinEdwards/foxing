@@ -2,7 +2,13 @@ import { env } from "cloudflare:test";
 import { resetDb } from "@dustinedwards/devkit/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BACKUP_EXCLUDE } from "../app/lib/backup-checks";
-import { backupStatus, runBackup, runCoversBackup, runMediaBackup } from "../app/lib/backup.server";
+import {
+  backupStatus,
+  runBackup,
+  runCoversBackup,
+  runMediaBackup,
+  runReaderBackup,
+} from "../app/lib/backup.server";
 import { CRON_TRIGGERS } from "../app/lib/cron-jobs";
 import { operatorTools } from "../app/lib/operator.server";
 import { healthResponse } from "@dustinedwards/site-runtime/health";
@@ -15,6 +21,7 @@ const BACKUP_RUNS: Record<string, (env: Env) => Promise<unknown>> = {
   backup: runBackup,
   "media-backup": runMediaBackup,
   "covers-backup": runCoversBackup,
+  "reader-backup": runReaderBackup,
 };
 const backupJobs = () =>
   Object.values(CRON_TRIGGERS)
@@ -115,6 +122,8 @@ describe("nightly backup", () => {
       "earlier bytes",
     );
     await env.MEDIA.put("reader/sample-book/chapter.xhtml", "re-derivable from the EPUB");
+    await env.MEDIA.put("reader/r_release/chapter.xhtml", "a writer's chapter");
+    await env.MEDIA.put("reader/u_upload/chapter.xhtml", "a reader's own book");
     const ran = (await operatorTools(workerEnv, backupJobs).run_job.run({ backup: true })) as {
       runs: { job: string; status: string }[];
     };
@@ -122,6 +131,7 @@ describe("nightly backup", () => {
       ["backup", "ok"],
       ["media-backup", "ok"],
       ["covers-backup", "ok"],
+      ["reader-backup", "ok"],
     ]);
 
     const written = await keys();
@@ -161,12 +171,22 @@ describe("nightly backup", () => {
         )
       )?.text(),
     ).toBe("earlier bytes");
-    expect(written.some((k) => k.includes("reader/"))).toBe(false);
+    // Under reader/ only what exists nowhere else is copied: releases and uploads, never a catalog book.
+    expect(written.filter((k) => k.includes("reader/")).sort()).toEqual([
+      "files/releases/reader/r_release/chapter.xhtml",
+      "files/uploads/reader/u_upload/chapter.xhtml",
+    ]);
 
     const answer = (await operatorTools(workerEnv, backupJobs).backup_status.run({})) as {
       files: Record<string, { age_hours: number }>;
     };
-    expect(Object.keys(answer.files)).toEqual(["journal", "covers", "journal-revisions"]);
+    expect(Object.keys(answer.files)).toEqual([
+      "journal",
+      "covers",
+      "releases",
+      "uploads",
+      "journal-revisions",
+    ]);
     expect(answer.files.covers.age_hours).toBeLessThan(1);
   });
 

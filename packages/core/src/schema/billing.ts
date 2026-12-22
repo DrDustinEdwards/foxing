@@ -1,10 +1,112 @@
 // Stripe is the source of truth; profiles carries the projected tier/status (written only by the webhook). billing_events is the
 // idempotency ledger: one row per event id, so a duplicate delivery is a no-op.
-import { sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { createdAt } from "./_helpers";
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
+import { user } from "./auth";
+import { clubMeetings, clubs } from "./clubs";
 
 export const billingEvents = sqliteTable("billing_events", {
   id: text("id").primaryKey(), // Stripe event id (evt_...)
   type: text("type").notNull(),
   createdAt: createdAt(),
+});
+
+// One row per thing bought: a seat, a class's seats, or Plus. A financial record, so it outlives the buyer's account and the read.
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: idPk(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: a school that is not a user
+    kind: text("kind").notNull(), // seat | plus
+    clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
+    priceKind: text("price_kind").notNull(), // once | monthly | group
+    seatCount: integer("seat_count").notNull().default(1),
+    amountCents: integer("amount_cents").notNull(),
+    feeCents: integer("fee_cents").notNull().default(0), // Foxing's share
+    cardFeeCents: integer("card_fee_cents").notNull().default(0), // the payment provider's
+    currency: text("currency").notNull(),
+    refundedCents: integer("refunded_cents").notNull().default(0),
+    status: text("status").notNull().default("pending"), // pending | paid | past_due | cancelled | refunded | disputed | expired // codespell:ignore
+    transfer: text("transfer").notNull().default("leader"), // leader | none: a house read, or the leader is the payer
+    periodEnd: ts("period_end"),
+    endsAtPeriodEnd: bool("ends_at_period_end").notNull().default(false),
+    provider: text("provider").notNull().default("stripe"), // stripe | apple | google
+    providerRef: text("provider_ref"),
+    stripeCheckoutId: text("stripe_checkout_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    payerName: text("payer_name"),
+    payerEmail: text("payer_email"),
+    invoiceRef: text("invoice_ref"),
+    meetingId: text("meeting_id").references(() => clubMeetings.id, { onDelete: "set null" }), // a ticket, or a share of a cost
+    forUserId: text("for_user_id").references(() => user.id, { onDelete: "set null" }), // who a gifted seat is for, once claimed
+    giftCode: text("gift_code"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("orders_user_idx").on(t.userId, t.createdAt),
+    index("orders_club_idx").on(t.clubId),
+    uniqueIndex("orders_provider_ref_uq").on(t.provider, t.providerRef),
+    uniqueIndex("orders_checkout_uq").on(t.stripeCheckoutId),
+    uniqueIndex("orders_gift_code_uq").on(t.giftCode),
+    uniqueIndex("orders_pending_meeting_uq")
+      .on(t.userId, t.meetingId)
+      .where(sql`status = 'pending' AND meeting_id IS NOT NULL`),
+    uniqueIndex("orders_subscription_uq").on(t.stripeSubscriptionId),
+    uniqueIndex("orders_payment_intent_uq").on(t.stripePaymentIntentId),
+    // The checkout claim: one open order per person and thing bought. Two indexes, so two orders whose reads are gone never collide.
+    uniqueIndex("orders_pending_seat_uq")
+      .on(t.userId, t.clubId)
+      .where(sql`status = 'pending' AND kind = 'seat'`),
+    uniqueIndex("orders_pending_plus_uq")
+      .on(t.userId)
+      .where(sql`status = 'pending' AND kind = 'plus'`),
+  ],
+);
+
+// Each payment of an order: the one payment of a seat bought once, or each month of a monthly one. The leader's transfer belongs to the payment.
+export const orderPayments = sqliteTable(
+  "order_payments",
+  {
+    id: idPk(),
+    orderId: cascadeFk("order_id", () => orders.id),
+    stripeInvoiceId: text("stripe_invoice_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    amountCents: integer("amount_cents").notNull(),
+    feeCents: integer("fee_cents").notNull().default(0),
+    cardFeeCents: integer("card_fee_cents").notNull().default(0),
+    refundedCents: integer("refunded_cents").notNull().default(0),
+    // Who led the read when this was paid, so the share and any debt stay theirs after a handover. Null: Foxing keeps it all.
+    leaderId: text("leader_id").references(() => user.id, { onDelete: "set null" }),
+    // What is sent to the leader: their share less what they owed. Null until the split is written; the difference was kept for debt.
+    transferCents: integer("transfer_cents"),
+    stripeTransferId: text("stripe_transfer_id"),
+    reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back from Stripe for refunds
+    debtCents: integer("debt_cents").notNull().default(0), // of the leader's share of refunds, what Stripe could not take back
+    paidAt: ts("paid_at").notNull(),
+    settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
+    triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
+  },
+  (t) => [
+    index("order_payments_order_idx").on(t.orderId),
+    index("order_payments_leader_idx").on(t.leaderId),
+    uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
+    uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
+  ],
+);
+
+// A leader's Stripe Connect account, projected from Stripe.
+export const leaderAccounts = sqliteTable("leader_accounts", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  stripeAccountId: text("stripe_account_id").notNull().unique(),
+  status: text("status").notNull().default("incomplete"), // incomplete | enabled | restricted
+  payoutsEnabled: bool("payouts_enabled").notNull().default(false),
+  country: text("country"),
+  currency: text("currency"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });

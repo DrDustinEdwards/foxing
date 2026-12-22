@@ -65,4 +65,26 @@ describe("security headers the live check cannot reach", () => {
     expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
     expect(failed(response.headers)).toEqual([]);
   });
+
+  it("a book's manifest is asked for again after five minutes, and a rewrite shows at once; its other files keep for a year", async () => {
+    await env.MEDIA.put("reader/sample-book/manifest.json", '{"toc":[]}');
+    await env.MEDIA.put("reader/sample-book/ch1.xhtml", "<p>one</p>");
+    const first = await fetchPath("/reader-assets/sample-book/manifest.json");
+    expect(first.response.headers.get("Cache-Control")).toBe("public, max-age=300");
+    await env.MEDIA.put("reader/sample-book/manifest.json", '{"toc":[1]}');
+    expect((await fetchPath("/reader-assets/sample-book/manifest.json")).body).toBe('{"toc":[1]}');
+    const page = await fetchPath("/reader-assets/sample-book/ch1.xhtml");
+    expect(page.response.headers.get("Cache-Control")).toContain("immutable");
+  });
+
+  it("an upload's or a release's files are not found by anyone signed out, even where the file exists", async () => {
+    for (const slug of ["u_someones", "r_a_release"]) {
+      await env.MEDIA.put(`reader/${slug}/ch-one.xhtml`, "<p>Private.</p>");
+      await env.MEDIA.put(`reader/${slug}/manifest.json`, "{}");
+      for (const file of ["ch-one.xhtml", "manifest.json"]) {
+        const { response } = await fetchPath(`/reader-assets/${slug}/${file}`);
+        expect(response.status).toBe(404);
+      }
+    }
+  });
 });

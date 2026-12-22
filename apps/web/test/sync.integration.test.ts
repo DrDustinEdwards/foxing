@@ -11,7 +11,13 @@ const db = () => createDb(env.DB);
 async function push(user: string, ops: unknown[]) {
   const res = await call("/sync", { method: "POST", user, body: { ops } });
   return (await res.json()) as {
-    results: { id: string; status: string; action: string; reason?: string }[];
+    results: {
+      id: string;
+      status: string;
+      action: string;
+      reason?: string;
+      keptPrivate?: string | null;
+    }[];
   };
 }
 
@@ -73,8 +79,9 @@ describe("sync API (web -> api -> core -> D1)", () => {
       payload: {
         bookId: "b1",
         type: "highlight",
-        selectedText: "hello world",
-        locator: { href: "x" },
+        color: "yellow",
+        quote: "hello world",
+        locator: { href: "x", type: "application/xhtml+xml" },
       },
     };
     const first = await push("alice", [op]);
@@ -237,6 +244,48 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(row.pagesRead).toBe(5);
   });
 
+  it("a queued note the gate will not share is kept, private, and the answer says why", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const note = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      resource: "annotation",
+      verb: "create",
+      clientTs: Date.now(),
+      payload: { bookId: "b1", type: "note", body: "a thought", ...extra },
+    });
+    const { results } = await push("alice", [
+      note("n-old", { visibility: "club" }),
+      note("n-read", { visibility: "read", readId: "no-such-read" }),
+      // An older app sends null for what it leaves out; the note is kept all the same.
+      note("n-mine", { color: null, chapterId: null, locator: null }),
+    ]);
+    expect(results.map((r) => [r.status, r.keptPrivate])).toEqual([
+      ["applied", "unknown_visibility"],
+      ["applied", "seat_ended"],
+      ["applied", null],
+    ]);
+    const rows = await db().select().from(schema.annotations);
+    expect(rows.map((r) => [r.visibility, r.clubId])).toEqual([
+      ["private", null],
+      ["private", null],
+      ["private", null],
+    ]);
+    const change = await push("alice", [
+      {
+        id: "n-mine",
+        resource: "annotation",
+        verb: "update",
+        clientTs: Date.now() + 1,
+        payload: { visibility: "club" },
+      },
+    ]);
+    expect(change.results[0]).toMatchObject({
+      status: "applied",
+      keptPrivate: "unknown_visibility",
+    });
+  });
+
   it("ops are scoped to the session user (payload cannot forge another user's row)", async () => {
     await seedUser("alice");
     await seedUser("bob");
@@ -247,7 +296,13 @@ describe("sync API (web -> api -> core -> D1)", () => {
         resource: "annotation",
         verb: "create",
         clientTs: 100,
-        payload: { bookId: "b1", type: "highlight", selectedText: "mine", user_id: "bob" },
+        payload: {
+          bookId: "b1",
+          type: "highlight",
+          color: "yellow",
+          quote: "mine",
+          user_id: "bob",
+        },
       },
     ]);
     const [row] = await db()
@@ -271,7 +326,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
     resource: "annotation",
     verb,
     clientTs,
-    payload: { bookId: "b1", type: "highlight", selectedText: id },
+    payload: { bookId: "b1", type: "highlight", color: "yellow", quote: id },
   });
 
   it("GET /sync with no cursor sends everything and a server-assigned cursor", async () => {
@@ -409,12 +464,23 @@ describe("sync API (web -> api -> core -> D1)", () => {
   it("a store error is marked retry, so the device keeps the op; a bad payload is final", async () => {
     await seedUser("alice");
     // The book does not exist: the insert fails on its foreign key, which is the store's fault, not the op's.
-    const failed = await push("alice", [annOp("ann-fk", Date.now())]);
+    const failed = await push("alice", [
+      {
+        id: "ub-fk",
+        resource: "user_book",
+        verb: "create",
+        clientTs: Date.now(),
+        payload: { bookId: "gone", status: "reading" },
+      },
+    ]);
     expect(failed.results[0]).toMatchObject({
       status: "skipped",
       error: "apply_failed",
       retry: true,
     });
+    // A note for a book that is gone will be refused every time: final, so the phone stops sending it.
+    const gone = await push("alice", [annOp("ann-fk", Date.now())]);
+    expect(gone.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
     const bad = await push("alice", [
       {
         id: "ann-bad",

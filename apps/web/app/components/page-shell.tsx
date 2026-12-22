@@ -15,15 +15,16 @@ import { THEME_PREF_KEY } from "~/lib/theme";
 import type { loader as RootLoader } from "~/root";
 import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
-import { BooksPanel, booksGroups, PicksPanel, picksGroups } from "./nav/header-panels";
+import { BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container } from "./ui";
 
-const YOUR_FOXING = [
-  { href: "/home", label: "Home" },
-  { href: "/library", label: "Library" },
-  { href: "/diary", label: "Diary" },
-  { href: "/feed", label: "Feed" },
-  { href: "/people", label: "People" },
+// The signed-in menu leads with the reader's day, clubs and reads. Picks, awards, the feed and People stay at their addresses
+// (footer and account menu), off the main menu.
+const SIGNED_IN = [
+  { id: "today", href: "/today", label: "Today" },
+  { id: "clubs", href: "/clubs", label: "Clubs" },
+  { id: "reads", href: "/reads", label: "Reads" },
+  { id: "library", href: "/library", label: "Library" },
 ];
 
 const isCurrent = (pathname: string, href: string) =>
@@ -32,31 +33,9 @@ const isCurrent = (pathname: string, href: string) =>
 const SEARCH_ICON = <Icon d={iconSearch} />;
 const BELL_ICON = <Icon d={iconBell} />;
 
-function YourFoxingBar({ pathname }: { pathname: string }) {
-  return (
-    <div className="fx-your-bar">
-      <Container>
-        <nav className="cap-tabs-list" data-variant="line" data-size="sm" aria-label="Your Foxing">
-          {YOUR_FOXING.map((item) => (
-            <Link
-              key={item.href}
-              to={item.href}
-              className="cap-tab"
-              aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </Container>
-    </div>
-  );
-}
-
 function SiteNav() {
   const data = useRouteLoaderData<typeof RootLoader>("root");
   const user = data?.navUser ?? null;
-  const menu = data?.navMenu ?? { featuredClubs: [], botm: null };
   const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -69,7 +48,12 @@ function SiteNav() {
     }
   }
 
+  const link = (s: { id: string; href: string; label: string }) => ({
+    ...s,
+    current: isCurrent(pathname, s.href),
+  });
   const sections: HeaderSection[] = [
+    ...(user ? SIGNED_IN.map(link) : []),
     {
       id: "books",
       label: "Books",
@@ -77,22 +61,7 @@ function SiteNav() {
       groups: booksGroups,
       panel: <BooksPanel />,
     },
-    {
-      id: "picks",
-      label: "Celebrity Picks",
-      current: isCurrent(pathname, "/picks") || isCurrent(pathname, "/book-of-the-month"),
-      groups: picksGroups(menu.featuredClubs, menu.botm),
-      panel: <PicksPanel featuredClubs={menu.featuredClubs} botm={menu.botm} />,
-    },
-    ...[
-      ...(user
-        ? [
-            { id: "clubs", href: "/clubs", label: "Clubs" },
-            { id: "people", href: "/people", label: "People" },
-          ]
-        : []),
-      { id: "journal", href: "/journal", label: "Journal" },
-    ].map((s) => ({ ...s, current: isCurrent(pathname, s.href) })),
+    link({ id: "journal", href: "/journal", label: "Journal" }),
   ];
 
   const extras: HeaderExtra[] = [
@@ -112,7 +81,7 @@ function SiteNav() {
     <>
       <SiteHeader
         logo={{
-          href: user ? "/home" : "/",
+          href: user ? "/today" : "/",
           label: "Foxing",
           mark: (
             <span className="fx-logo-mark" aria-hidden="true">
@@ -135,7 +104,6 @@ function SiteNav() {
         skipTo="#main"
         renderLink={routerRenderLink}
       />
-      {user ? <YourFoxingBar pathname={pathname} /> : null}
       <CommandPalette />
       {/* On a page that does not hydrate (root.tsx), the header island wires this header and the
           search palette (islands/header.ts). */}
@@ -201,6 +169,7 @@ function SiteFooter() {
             { to: "/privacy", label: "Privacy" },
             { to: "/terms", label: "Terms" },
             { to: "/accessibility", label: "Accessibility" },
+            { to: "/support", label: "Support" },
           ]}
         />
       </Container>
@@ -254,7 +223,11 @@ export function PageShell({ children }: { children: React.ReactNode }) {
         <SiteTabs
           label="Your Foxing"
           renderLink={routerRenderLink}
-          tabs={YOUR_FOXING.map((t) => ({ ...t, current: isCurrent(pathname, t.href) }))}
+          tabs={[...SIGNED_IN, { href: "/me", label: "Me" }].map((t) => ({
+            href: t.href,
+            label: t.label,
+            current: isCurrent(pathname, t.href),
+          }))}
         />
       ) : null}
     </>

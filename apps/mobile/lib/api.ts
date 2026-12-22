@@ -6,10 +6,10 @@ import { focusManager, onlineManager } from "@tanstack/react-query";
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
-import { AppState } from "react-native";
+import { Alert, AppState } from "react-native";
 import { enqueue, flush, type SyncTransport } from "./sync-queue";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
@@ -21,7 +21,7 @@ export const authClient = createAuthClient({
 
 let lastCookie = "";
 
-async function sessionHeaders(): Promise<Record<string, string>> {
+export async function sessionHeaders(): Promise<Record<string, string>> {
   lastCookie = await authClient.getCookie();
   return lastCookie ? { Cookie: lastCookie } : {};
 }
@@ -56,11 +56,26 @@ const syncTransport: SyncTransport = async (path, init) =>
     headers: { ...(init.headers as Record<string, string>), ...(await sessionHeaders()) },
   });
 
+const KEPT_PRIVATE: Record<string, string> = {
+  seat_ended: "Your seat in this read has ended, so the note was kept for you alone.",
+  chapter_closed: "This chapter is not open in your read yet, so the note was kept for you alone.",
+  not_allowed:
+    "The note has words Foxing does not allow in shared notes, so it was kept for you alone.",
+  unknown_visibility: "Only notes on a classic can be public, so the note was kept for you alone.",
+};
+
 export async function syncNow(): Promise<void> {
-  const { pushed } = await flush(syncTransport);
+  const { pushed, keptPrivate } = await flush(syncTransport);
+  // A shared note the server kept private is said, never passed over in silence.
+  if (keptPrivate[0])
+    Alert.alert(
+      "Saved as private",
+      KEPT_PRIVATE[keptPrivate[0]] ?? "This note could not be shared.",
+    );
   if (pushed === 0) return;
   for (const key of [
     keys.library,
+    keys.today,
     keys.stats,
     keys.streak,
     keys.vocabulary,

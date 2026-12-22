@@ -2,6 +2,8 @@
 import {
   addListBookInput,
   createListInput,
+  createReportInput,
+  safetyRepo,
   socialDomain,
   updateListInput,
   views,
@@ -39,6 +41,29 @@ socialRoutes.delete("/close-friends/:userId", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   await socialDomain.removeCloseFriend(c.get("db"), actor, c.req.param("userId"));
   return c.json({ ok: true });
+});
+
+socialRoutes.get("/blocks", async (c) => {
+  const session = requireSession(c);
+  return c.json({ blocked: await views.blocked(c.get("db"), session.id) });
+});
+
+socialRoutes.post("/blocks/:userId", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  await socialDomain.blockUser(c.get("db"), actor, c.req.param("userId"));
+  return c.json({ ok: true }, 201);
+});
+
+socialRoutes.delete("/blocks/:userId", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  await safetyRepo.unblock(c.get("db"), session.id, c.req.param("userId"));
+  return c.json({ ok: true });
+});
+
+socialRoutes.post("/reports", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  await socialDomain.report(c.get("db"), actor, await parseJson(c, createReportInput));
+  return c.json({ ok: true }, 201);
 });
 
 socialRoutes.get("/people", async (c) => {

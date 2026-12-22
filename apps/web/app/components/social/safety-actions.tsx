@@ -1,0 +1,133 @@
+// Report and Block on another reader's writing. Shows nothing on your own, or when signed out.
+import { REPORT_REASONS, useBlock, useReport } from "@foxing/client";
+import type { ReportReason, ReportTarget } from "@foxing/types";
+import { NativeSelect } from "capsomer/react/select-native";
+import { useState } from "react";
+import { useRouteLoaderData } from "react-router";
+import type { loader as RootLoader } from "~/root";
+
+type Step = "report" | "block" | "sent" | null;
+
+export function SafetyActions({
+  person,
+  targetType,
+  targetId,
+  onBlocked,
+}: {
+  person: { id: string; username: string | null; displayName: string | null } | null;
+  targetType: ReportTarget;
+  targetId: string;
+  onBlocked?: () => void;
+}) {
+  const me = useRouteLoaderData<typeof RootLoader>("root")?.navUser;
+  const [step, setStep] = useState<Step>(null);
+  const [reason, setReason] = useState<ReportReason>("spam");
+  const [note, setNote] = useState("");
+  const report = useReport();
+  const block = useBlock();
+  if (!me || !person || person.username === me.username) return null;
+  const name = person.displayName ?? person.username ?? "this reader";
+  const pending = report.pending || block.pending;
+  const error = step === "block" ? block.error : report.error;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!person) return;
+    if (step === "block") {
+      if (await block.run({ userId: person.id, on: true })) onBlocked?.();
+    } else if (await report.run({ targetType, targetId, reason, note: note.trim() || undefined })) {
+      setStep("sent");
+    }
+  }
+
+  if (step === null || step === "sent") {
+    return (
+      <div className="cap-cluster" data-gap="2">
+        {step === "sent" ? (
+          <span className="cap-text" data-size="small" data-face="ui" role="status">
+            Thanks. We will look at it.
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="cap-btn"
+            data-size="sm"
+            data-variant="quiet"
+            onClick={() => setStep("report")}
+          >
+            Report
+          </button>
+        )}
+        <button
+          type="button"
+          className="cap-btn"
+          data-size="sm"
+          data-variant="quiet"
+          aria-label={`Block ${name}`}
+          onClick={() => setStep("block")}
+        >
+          Block
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="cap-stack"
+      data-gap="3"
+      aria-label={step === "block" ? `Block ${name}` : "Report"}
+    >
+      {step === "block" ? (
+        <p className="cap-text" data-size="small" data-face="ui">
+          Block {name}? You will not see what they write.
+        </p>
+      ) : (
+        <>
+          <NativeSelect
+            aria-label="What is wrong?"
+            value={reason}
+            onChange={(e) => setReason(e.target.value as ReportReason)}
+            options={REPORT_REASONS}
+          />
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="Add a note (optional)"
+            aria-label="Add a note (optional)"
+            className="cap-input"
+          />
+        </>
+      )}
+      {error ? (
+        <p className="cap-text" data-size="small" data-face="ui" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="cap-cluster" data-gap="2">
+        <button
+          type="submit"
+          className="cap-btn"
+          data-size="sm"
+          data-variant={step === "block" ? "danger" : "primary"}
+          disabled={pending}
+        >
+          {step === "block" ? "Block" : "Send report"}
+        </button>
+        <button
+          type="button"
+          className="cap-btn"
+          data-size="sm"
+          data-variant="quiet"
+          disabled={pending}
+          onClick={() => setStep(null)}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

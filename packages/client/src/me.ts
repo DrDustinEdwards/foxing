@@ -87,8 +87,8 @@ export function useSetVisibility() {
   });
 }
 
-export const NOTIFICATION_LABELS: Record<string, { label: string }> = {
-  streak: { label: "Reading streak reminders" },
+export const NOTIFICATION_LABELS: Record<W.NotificationCategory, { label: string }> = {
+  reads: { label: "Your reads" },
   club_replies: { label: "Club replies" },
   meetings: { label: "Club meetings" },
   announcements: { label: "Foxing announcements" },
@@ -98,21 +98,25 @@ export const NOTIFICATION_LABELS: Record<string, { label: string }> = {
   club_admin: { label: "Club admin" },
   milestones: { label: "Reading milestones" },
 };
+export const NOTIFICATION_CATEGORIES = Object.keys(NOTIFICATION_LABELS) as W.NotificationCategory[];
 
+/** A field left out keeps what is stored. */
 export function useSetNotificationPrefs() {
   const api = useApi();
-  return useWrite<{
-    categories: Record<string, boolean>;
-    quietHours: { start: string; end: string } | null;
-  }>({
+  return useWrite<Partial<W.ReadNotificationPrefs>>({
     write: (prefs) => api.patch("/me/notification-prefs", prefs),
-    optimistic: ({ categories, quietHours }) => [
-      patchMe((p) => ({
-        ...p,
-        notificationPrefs: { categories, ...(quietHours ? { quietHours } : {}) },
-      })),
+    optimistic: (prefs) => [
+      patchMe((p) => ({ ...p, notificationPrefs: { ...p.notificationPrefs, ...prefs } })),
     ],
     invalidates: () => [keys.me],
+  });
+}
+
+/** Registers a phone's push token to the signed-in reader; registering it again only refreshes it. */
+export function useRegisterPush() {
+  const api = useApi();
+  return useWrite<{ token: string; platform: "ios" | "android" }, { ok: true }>({
+    write: (input) => api.post("/push/register", input),
   });
 }
 
@@ -136,8 +140,17 @@ export function useAccountClubs() {
   });
 }
 
-/** successors maps each club the reader created to the member taking it over, or null
- *  to delete it. The caller signs out and leaves once this resolves. */
+/** What deleting the account does to each read the person leads. */
+export function useAccountReads() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.accountReads,
+    queryFn: () => api.get<{ reads: W.AccountRead[] }>("/account/reads").then((r) => r.reads),
+  });
+}
+
+/** successors maps each read the person leads to who takes it over, or null to cancel it
+ *  with refunds. The caller signs out and leaves once this resolves. */
 export function useDeleteAccount() {
   const api = useApi();
   return useWrite<{ successors: Record<string, string | null> }>({

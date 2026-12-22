@@ -1,0 +1,353 @@
+// What the money suites share: a stand-in for Stripe that records what it was asked and answers from what a test set, and the rows a
+// paid read needs.
+import { env } from "cloudflare:test";
+import {
+  type BillingClient,
+  type BillingSubscriptionLite,
+  billing,
+  createDb,
+  orderEvents,
+  schema,
+} from "@foxing/core";
+import { and, eq } from "drizzle-orm";
+import { beforeEach, expect } from "vitest";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
+
+type StripeEvent = Awaited<ReturnType<BillingClient["verifyWebhook"]>>;
+
+export const db = () => createDb(env.DB);
+export const DAY = 24 * 60 * 60_000;
+
+/** Stripe as these tests need it: it records what it was asked and answers from what a test set. */
+export function fakeStripe() {
+  const asked = {
+    sessions: [] as Parameters<BillingClient["createCheckoutSession"]>[0][],
+    expired: [] as string[],
+    invoices: [] as Call[],
+    voided: [] as string[],
+    ended: [] as { id: string; when: string }[],
+    refunds: [] as Call[],
+    transfers: [] as Call[],
+    reversals: [] as Call[],
+    accounts: [] as Call[],
+    payouts: [] as Call[],
+    /** The accounts whose balance was asked for. */
+    balances: [] as string[],
+  };
+  const set = {
+    event: null as StripeEvent | null,
+    subs: new Map<string, Partial<BillingSubscriptionLite>>(),
+    current: undefined as Partial<BillingSubscriptionLite> | null | undefined,
+    cardFeeCents: 59 as number | null,
+    refunded: new Map<string, number>(),
+    /** What Stripe has taken back of each transfer. */
+    reversed: new Map<string, number>(),
+    /** As Stripe does, take a share back only from money the leader has available (`balanceCents`). Off, Stripe always can. */
+    refuseReversal: false,
+    refuseRefund: false,
+    /** Stripe is failing: a refund or stopping a subscription throws, as a timeout or a 500 does. */
+    down: false,
+    /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
+    checkoutError: null as Error | null,
+    invoiceError: null as Error | null,
+    leaderReady: true,
+    balanceCents: 0,
+    /** A leader's money still on its way from charges that have not settled. */
+    pendingCents: 0,
+    payoutList: [] as { id: string; amountCents: number; status: string; arrivesAt: number }[],
+  };
+  const sub = (
+    id: string,
+    over: Partial<BillingSubscriptionLite> = {},
+  ): BillingSubscriptionLite => ({
+    id,
+    status: "active",
+    currentPeriodEnd: 1_900_000_000,
+    customerId: "cus_1",
+    cancelAtPeriodEnd: false,
+    orderId: null,
+    plusPlan: null,
+    ...over,
+  });
+  const client: BillingClient = {
+    async createCheckoutSession(a) {
+      if (set.checkoutError) throw set.checkoutError;
+      asked.sessions.push(a);
+      return { id: `cs_${a.orderId}`, url: "https://stub.stripe/checkout" };
+    },
+    async expireCheckoutSession(id) {
+      asked.expired.push(id);
+    },
+    async createPortalSession() {
+      return { url: "https://stub.stripe/portal" };
+    },
+    async createInvoice(a) {
+      if (set.invoiceError) throw set.invoiceError;
+      asked.invoices.push(a);
+      return { id: `in_${a.orderId}`, url: "https://stub.stripe/invoice" };
+    },
+    async voidInvoice(id) {
+      asked.voided.push(id);
+    },
+    async verifyWebhook() {
+      if (!set.event) throw new Error("bad signature");
+      return set.event;
+    },
+    async getSubscription(id) {
+      return sub(id, set.subs.get(id));
+    },
+    async getCurrentSubscription(customerId) {
+      if (set.current === null) return null;
+      return sub(set.current?.id ?? "sub_plus", {
+        plusPlan: "monthly",
+        customerId,
+        ...set.current,
+      });
+    },
+    async endSubscription(id, when) {
+      if (set.down) throw new Error("Stripe is down");
+      asked.ended.push({ id, when });
+    },
+    async getInvoicePayment(invoiceId) {
+      return `pi_${invoiceId}`;
+    },
+    async getPayment(paymentIntentId) {
+      return {
+        chargeId: `ch_${paymentIntentId}`,
+        amountCents: 0,
+        cardFeeCents: set.cardFeeCents,
+        refundedCents: set.refunded.get(paymentIntentId) ?? 0,
+        transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
+          ? `group_${paymentIntentId}`
+          : null,
+      };
+    },
+    async createRefund(a) {
+      if (set.down) throw new Error("Stripe is down");
+      if (set.refuseRefund)
+        throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
+      if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
+      asked.refunds.push(a);
+      set.refunded.set(
+        a.paymentIntentId,
+        (set.refunded.get(a.paymentIntentId) ?? 0) + a.amountCents,
+      );
+    },
+    // As Stripe does, a charge's transfers share the group Stripe named for it, and are found by it.
+    async createTransfer(a) {
+      const made = asked.transfers.findIndex(
+        (t) => a.group === `group_${String(t.chargeId).slice(3)}`,
+      );
+      if (made >= 0) return { id: `tr_${made + 1}` };
+      asked.transfers.push(a);
+      return { id: `tr_${asked.transfers.length}` };
+    },
+    async reverseTransfer(a) {
+      if (asked.reversals.some((r) => r.idempotencyKey === a.idempotencyKey)) return true;
+      if (set.refuseReversal) {
+        if (a.amountCents > set.balanceCents) return false;
+        set.balanceCents -= a.amountCents;
+      }
+      asked.reversals.push(a);
+      set.reversed.set(a.transferId, (set.reversed.get(a.transferId) ?? 0) + a.amountCents);
+      return true;
+    },
+    async getTransfer(transferId) {
+      return {
+        reversedCents: set.reversed.get(transferId) ?? 0,
+        accountId: String(asked.transfers[Number(transferId.slice(3)) - 1].accountId),
+        currency: "usd",
+      };
+    },
+    async createLeaderAccount(a) {
+      asked.accounts.push(a);
+      return { accountId: "acct_new" };
+    },
+    async createLeaderLink(a) {
+      return { url: `https://stub.stripe/${a.to}` };
+    },
+    async getLeaderAccount() {
+      return {
+        transfersActive: set.leaderReady,
+        payoutsEnabled: set.leaderReady,
+        restricted: false,
+        country: "US",
+        currency: "usd",
+      };
+    },
+    async getLeaderBalance(accountId) {
+      asked.balances.push(accountId);
+      return { availableCents: set.balanceCents, pendingCents: set.pendingCents };
+    },
+    async listLeaderPayouts() {
+      return { payouts: set.payoutList, nextCursor: null };
+    },
+    async createLeaderPayout(a) {
+      asked.payouts.push(a);
+    },
+  };
+  const api = testApi({
+    // Whoever is an administrator has also passed Access.
+    checkAdminAccess: async () => true,
+    resolveBilling: () => ({
+      client,
+      prices: { monthly: "price_monthly", annual: "price_annual" },
+    }),
+  });
+  const m = { db: db(), client };
+  let n = 0;
+  /** One Stripe event, through the same code the webhook route runs. */
+  const send = (type: string, object: Call, account: string | null = null) =>
+    orderEvents.handleStripeEvent(m, { id: `evt_${++n}_${type}`, type, object, account });
+  return { asked, set, client, api, m, send };
+}
+
+export type Call = Record<string, unknown>;
+export type Fake = ReturnType<typeof fakeStripe>;
+
+export async function adult(id: string, values: Partial<typeof schema.profiles.$inferInsert> = {}) {
+  await seedUser(id, "free", { adultConfirmedAt: new Date(), ...values });
+}
+
+/** A published, priced read led by `leader`, who can be paid. */
+export async function seedRead(
+  id: string,
+  values: Partial<typeof schema.clubs.$inferInsert> = {},
+  leader = "leader",
+) {
+  const d = db();
+  if (!(await d.select().from(schema.user).where(eq(schema.user.id, leader))).length) {
+    await adult(leader);
+    await d.insert(schema.leaderAccounts).values({
+      userId: leader,
+      stripeAccountId: `acct_${leader}`,
+      status: "enabled",
+      payoutsEnabled: true,
+      currency: "usd",
+    });
+  }
+  await d.insert(schema.clubs).values({
+    id,
+    name: `Read ${id}`,
+    creatorId: leader,
+    priceCents: 1000,
+    currency: "usd",
+    priceKind: "once",
+    publishedAt: new Date(),
+    ...values,
+  });
+}
+
+/** Gives the read `opened` chapters already open and `closed` still to come. */
+export async function seedChapters(
+  readId: string,
+  opened: number,
+  closed: number,
+  at = Date.now() - DAY,
+) {
+  await seedBook(`book_${readId}`);
+  const d = db();
+  // A read's chapters are its book's; a published row with no book is a book club.
+  await d
+    .update(schema.clubs)
+    .set({ currentBookId: `book_${readId}` })
+    .where(eq(schema.clubs.id, readId));
+  for (let i = 0; i < opened + closed; i++) {
+    const chapterId = `${readId}_ch${i}`;
+    await d.insert(schema.bookChapters).values({
+      id: chapterId,
+      bookId: `book_${readId}`,
+      position: i,
+      title: `Chapter ${i + 1}`,
+      href: `c${i}.xhtml`,
+    });
+    await d.insert(schema.readChapters).values({
+      clubId: readId,
+      chapterId,
+      position: i,
+      opensAt: new Date(i < opened ? at : Date.now() + 30 * DAY),
+    });
+  }
+}
+
+export const post = (f: Fake, path: string, user: string, body: unknown = {}) =>
+  callApi(f.api, path, { method: "POST", user, body });
+
+export async function json<T = Record<string, never>>(res: Response): Promise<T> {
+  return (await res.json()) as T;
+}
+
+/** Starts a seat checkout and returns its order id. */
+export async function startSeat(f: Fake, readId: string, user: string, body: unknown = {}) {
+  const res = await post(f, `/reads/${readId}/checkout`, user, body);
+  expect(res.status).toBe(200);
+  return (await json<{ orderId: string }>(res)).orderId;
+}
+
+/** Stripe says a checkout was paid. */
+export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
+  f.send("checkout.session.completed", {
+    id: `cs_${orderId}`,
+    payment_status: "paid",
+    metadata: { order_id: orderId },
+    customer: `cus_${orderId}`,
+    payment_intent: `pi_${orderId}`,
+    ...extra,
+  });
+
+let clock = Date.now();
+/** The five-minute job, the only place a leader's share is sent or taken back. Each run is five minutes after the last. */
+export const sweep = (f: Fake, now = new Date((clock += 5 * 60_000))) =>
+  orderEvents.sweepPayments(f.m, () => now);
+
+/** The job run three times at the same moment, as when a run overruns into the next. */
+export function sweepTogether(f: Fake) {
+  const now = new Date((clock += 5 * 60_000));
+  return Promise.all([sweep(f, now), sweep(f, now), sweep(f, now)]);
+}
+
+/** A reader with a paid seat in the read, its leader's share sent; returns the order id. */
+export async function buySeat(f: Fake, readId: string, user: string) {
+  await adult(user);
+  const orderId = await startSeat(f, readId, user);
+  await paid(f, orderId);
+  await sweep(f);
+  return orderId;
+}
+
+export const orderOf = async (id: string) =>
+  (await db().select().from(schema.orders).where(eq(schema.orders.id, id)))[0];
+export const paymentsOf = (orderId: string) =>
+  db().select().from(schema.orderPayments).where(eq(schema.orderPayments.orderId, orderId));
+export const profileOf = async (id: string) =>
+  (await db().select().from(schema.profiles).where(eq(schema.profiles.id, id)))[0];
+export const seatOf = async (clubId: string, userId: string) =>
+  (
+    await db()
+      .select()
+      .from(schema.clubMembers)
+      .where(and(eq(schema.clubMembers.clubId, clubId), eq(schema.clubMembers.userId, userId)))
+  )[0];
+export const leaderOf = async (userId: string) =>
+  (
+    await db().select().from(schema.leaderAccounts).where(eq(schema.leaderAccounts.userId, userId))
+  )[0];
+
+beforeEach(async () => {
+  const d = db();
+  for (const table of [
+    schema.billingEvents,
+    schema.notifications,
+    schema.orderPayments,
+    schema.orders,
+    schema.leaderAccounts,
+    schema.readChapters,
+    schema.clubMembers,
+    schema.clubs,
+    schema.bookChapters,
+    schema.books,
+    schema.profiles,
+    schema.user,
+  ])
+    await d.delete(table);
+});

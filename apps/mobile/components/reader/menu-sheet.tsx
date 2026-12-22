@@ -2,10 +2,7 @@ import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, Share } from "react-native";
 import {
-  BookOpen,
-  Lightbulb,
-  Question,
-  Student,
+  ClockCounterClockwise,
   Users,
   Books,
   Highlighter,
@@ -13,7 +10,6 @@ import {
   Share as ShareIcon,
   Moon,
   SpeakerHigh,
-  MagnifyingGlass,
   ChatCircle,
   Lock,
   type Icon,
@@ -23,13 +19,7 @@ import { Fonts } from "@/constants/fonts";
 import { SectionLabel } from "@/components/ui/section-label";
 import { LockBadge } from "./floating-pill-parts";
 
-export type CompanionTool =
-  | "character_map"
-  | "book_insight"
-  | "semantic_search"
-  | "chapter_feature"
-  | "deep_dive"
-  | "discussion_starter";
+export type CompanionTool = "story_so_far" | "character_map";
 
 export type MenuAction =
   | "ask-chat"
@@ -42,12 +32,8 @@ export type MenuAction =
   | "sleep-timer";
 
 export const COMPANION_TOOL_TITLES: Record<CompanionTool, string> = {
+  story_so_far: "The story so far",
   character_map: "Characters so far",
-  book_insight: "An insight",
-  semantic_search: "Find in the book",
-  chapter_feature: "This chapter",
-  deep_dive: "Go deeper",
-  discussion_starter: "Discussion questions",
 };
 
 export type MenuInitialView = "secondary" | "companion";
@@ -86,14 +72,8 @@ const SECONDARY: MenuItem[] = [
 ];
 
 const BOOK_TOOLS: MenuItem[] = [
+  { key: "story_so_far", Icon: ClockCounterClockwise, label: "Story so far" },
   { key: "character_map", Icon: Users, label: "Characters" },
-  { key: "book_insight", Icon: Lightbulb, label: "Insight" },
-  { key: "semantic_search", Icon: MagnifyingGlass, label: "Find" },
-];
-const CHAPTER_TOOLS: MenuItem[] = [
-  { key: "chapter_feature", Icon: BookOpen, label: "This chapter" },
-  { key: "deep_dive", Icon: Student, label: "Go deeper" },
-  { key: "discussion_starter", Icon: Question, label: "Discuss" },
 ];
 
 export function MenuSheet({
@@ -211,10 +191,6 @@ export function MenuSheet({
               {locked ? <Lock color={colors.textOnBrand} size={16} weight="fill" /> : null}
             </Pressable>
             <Row items={BOOK_TOOLS} onSelect={handleSelect} locked={locked} />
-            <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
-              This chapter
-            </SectionLabel>
-            <Row items={CHAPTER_TOOLS} onSelect={handleSelect} locked={locked} />
           </View>
         </View>
       ) : (

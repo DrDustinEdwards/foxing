@@ -70,10 +70,9 @@ export default function AppGuide() {
 
         <Section id="companion" heading="The AI reading companion">
           <Prose>
-            Foxing Plus adds an AI companion to the reader. Select a passage for a plainer reading,
-            historical context, or the literary devices at work. Ask your own question, or get a
-            chapter or book summary. The companion defaults to spoiler-free and can be switched to
-            discuss the ending.
+            Foxing Plus adds an AI companion to the reader. Select a passage to have it explained,
+            ask your own question, or get the story so far and who's who. It knows only what you
+            have read, so it cannot spoil what comes next.
           </Prose>
         </Section>
 

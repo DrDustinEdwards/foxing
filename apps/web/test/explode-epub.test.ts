@@ -1,22 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-
-// The script runs under node with .ts import paths, which this project's tsconfig refuses, so it is loaded by a
-// variable path (not type-checked here) and given the one shape these tests read.
-type Exploded = {
-  manifest: {
-    metadata: { title: string };
-    readingOrder: { href: string }[];
-    resources: { href: string }[];
-    toc: { title: string }[];
-  };
-};
-const explodeEpub = async (buf: Buffer): Promise<Exploded> => {
-  const path = new URL("../../../scripts/explode-epubs/lib.ts", import.meta.url).pathname;
-  return (
-    (await import(/* @vite-ignore */ path)) as { explodeEpub: (b: Buffer) => Promise<Exploded> }
-  ).explodeEpub(buf);
-};
+import { explodeBuffer as explode } from "./explode-buffer";
 
 // A small EPUB 2 in memory: two titles, a part holding a chapter in the NCX, and a spine item that is not linear.
 async function epub(): Promise<Buffer> {
@@ -54,19 +38,19 @@ async function epub(): Promise<Buffer> {
 
 describe("explodeEpub", () => {
   it("takes the first of repeated titles instead of falling back to Untitled", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.metadata.title).toBe("First Title");
   });
 
   it("keeps a non-linear spine item reachable as a resource, outside the reading order", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.readingOrder.map((l) => l.href)).toEqual(["OEBPS/c1.xhtml", "OEBPS/c2.xhtml"]);
     expect(manifest.resources.map((l) => l.href)).toContain("OEBPS/notes.xhtml");
     expect(manifest.resources.map((l) => l.href)).not.toContain("OEBPS/c1.xhtml");
   });
 
   it("includes chapters nested inside an NCX part in the contents", async () => {
-    const { manifest } = await explodeEpub(await epub());
+    const { manifest } = await explode(await epub());
     expect(manifest.toc.map((t) => t.title)).toEqual(["Part One", "Chapter Two"]);
   });
 });

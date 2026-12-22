@@ -24,6 +24,8 @@ export async function library(db: Db, userId: string): Promise<W.LibraryEntry[]>
     coverUrl: e.coverUrl,
     updatedAt: e.updatedAt.getTime(),
     finishedAt: ms(e.finishedAt),
+    fileStatus: e.fileStatus as W.FileStatus | null,
+    fileProblem: e.fileProblem,
   }));
 }
 
@@ -233,18 +235,4 @@ export async function notifications(
         ? encodeCursor(rows[limit - 1]!.createdAt.getTime(), rows[limit - 1]!.id)
         : null,
   };
-}
-
-export async function myAnnotations(
-  db: Db,
-  userId: string,
-  types: W.AnnotationType[],
-): Promise<W.MyAnnotation[]> {
-  const rows = await annotationsRepo.listForUser(db, userId, { types });
-  return rows.map((a) => ({
-    ...a,
-    type: a.type as W.AnnotationType,
-    visibility: a.visibility as W.MyAnnotation["visibility"],
-    createdAt: a.createdAt.getTime(),
-  }));
 }

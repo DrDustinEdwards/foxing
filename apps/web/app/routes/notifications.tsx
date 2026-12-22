@@ -1,4 +1,5 @@
-import { useMarkNotificationsRead, useNotifications } from "@foxing/client";
+import { notificationPath, useMarkNotificationsRead, useNotifications } from "@foxing/client";
+import { Link } from "capsomer/react/link";
 import { createDb, views } from "@foxing/core";
 import { dateFormat } from "enarratio";
 import { PageShell } from "~/components/page-shell";
@@ -68,7 +69,13 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
                       data-weight="strong"
                       data-face="ui"
                     >
-                      {n.title}
+                      {notificationPath(n.data) ? (
+                        <Link to={notificationPath(n.data) ?? ""} className="hover-accent">
+                          {n.title}
+                        </Link>
+                      ) : (
+                        n.title
+                      )}
                     </p>
                     {n.body ? <p className="fx-notifications-text-2">{n.body}</p> : null}
                     <p className="fx-notifications-text-3">{formatDate(new Date(n.createdAt))}</p>
