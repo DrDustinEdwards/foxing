@@ -89,10 +89,21 @@ export async function getOrder(db: Db, userId: string, orderId: string): Promise
 export async function confirmAdult(db: Db, userId: string): Promise<number> {
   const profile = await profilesRepo.getProfileById(db, userId);
   if (!profile) throw domainErrors.notFound();
+  if (profile.storeUnder18At) throw adultRequired();
   if (profile.adultConfirmedAt) return profile.adultConfirmedAt.getTime();
   const now = new Date();
   await profilesRepo.confirmAdult(db, userId, now);
   return now.getTime();
+}
+
+/**
+ * The age range the phone's app store gave for the reader. Foxing keeps no age, only whether the store says under 18. A range that
+ * says neither (no upper bound and a lower bound under 18) changes nothing.
+ */
+export async function sendAgeSignal(db: Db, userId: string, signal: W.AgeSignalInput) {
+  const under18 = signal.upperBound !== null && signal.upperBound < 18;
+  if (under18 || (signal.lowerBound !== null && signal.lowerBound >= 18))
+    await profilesRepo.setStoreUnder18(db, userId, under18, new Date());
 }
 
 // Checkout

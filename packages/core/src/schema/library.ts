@@ -47,6 +47,7 @@ export const profiles = sqliteTable("profiles", {
   timezone: text("timezone"),
   onboardedAt: ts("onboarded_at"),
   adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
+  storeUnder18At: ts("store_under_18_at"), // the phone's app store said under 18; while set, nobody can confirm 18 or older
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

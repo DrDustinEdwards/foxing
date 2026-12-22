@@ -274,6 +274,30 @@ describe("Plus", () => {
   });
 });
 
+describe("the app store's age range", () => {
+  it("under 18 takes back and refuses the 18-or-older confirm until the store says 18 or over", async () => {
+    const f = fakeStripe();
+    await adult("reader");
+    const signal = (lowerBound: number | null, upperBound: number | null) =>
+      post(f, "/me/age-signal", "reader", { source: "apple", lowerBound, upperBound });
+    // A range that says neither changes nothing.
+    expect((await signal(16, null)).status).toBe(200);
+    expect((await profileOf("reader")).adultConfirmedAt).not.toBeNull();
+
+    await signal(13, 15);
+    expect(await profileOf("reader")).toMatchObject({ adultConfirmedAt: null });
+    expect((await profileOf("reader")).storeUnder18At).not.toBeNull();
+    const refused = await post(f, "/me/adult", "reader");
+    expect(refused.status).toBe(403);
+    expect(await json<{ code: string }>(refused)).toMatchObject({ code: "adult_required" });
+
+    await signal(18, null);
+    expect((await profileOf("reader")).storeUnder18At).toBeNull();
+    expect((await post(f, "/me/adult", "reader")).status).toBe(200);
+    expect((await post(f, "/me/age-signal", "reader", { source: "web" })).status).toBe(422);
+  });
+});
+
 describe("Plus bought in the phone app", () => {
   const hook = (f: Fake, event: Call, secret = "rc-secret") =>
     f.api.fetch(

@@ -1,6 +1,6 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 // All profile data access goes through here so a tenancy layer can be added without touching call sites.
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { profiles } from "../schema";
 import type { UpdateMeInput } from "../validators/profile";
@@ -124,12 +124,38 @@ export function linkStripeCustomerStmt(db: Db, userId: string, stripeCustomerId:
     .where(and(eq(profiles.id, userId), isNull(profiles.stripeCustomerId)));
 }
 
-/** "I am 18 or older", said once and kept. */
+/** "I am 18 or older", said once and kept. Never while the reader's app store says they are under 18. */
 export async function confirmAdult(db: Db, userId: string, now: Date): Promise<void> {
   await db
     .update(profiles)
     .set({ adultConfirmedAt: now, updatedAt: now })
-    .where(and(eq(profiles.id, userId), isNull(profiles.adultConfirmedAt)));
+    .where(
+      and(
+        eq(profiles.id, userId),
+        isNull(profiles.adultConfirmedAt),
+        isNull(profiles.storeUnder18At),
+      ),
+    );
+}
+
+/**
+ * What the reader's app store says of their age: under 18 is kept as the one fact, and takes back an earlier "I am 18 or older";
+ * 18 or over clears it, and the reader confirms again.
+ */
+export async function setStoreUnder18(db: Db, userId: string, under18: boolean, now: Date) {
+  await db
+    .update(profiles)
+    .set(
+      under18
+        ? { storeUnder18At: now, adultConfirmedAt: null, updatedAt: now }
+        : { storeUnder18At: null, updatedAt: now },
+    )
+    .where(
+      and(
+        eq(profiles.id, userId),
+        under18 ? isNull(profiles.storeUnder18At) : isNotNull(profiles.storeUnder18At),
+      ),
+    );
 }
 
 export async function setNotificationPrefs(

@@ -125,6 +125,13 @@ export interface Order {
   createdAt: number;
 }
 
+/** The age range the phone's app store declares for the reader; a bound the store did not give is null. Foxing stores no age. */
+export interface AgeSignalInput {
+  source: "apple" | "google";
+  lowerBound: number | null;
+  upperBound: number | null;
+}
+
 /** The seat's choices are taken before payment, so they survive the trip to Stripe. */
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
