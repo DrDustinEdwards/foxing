@@ -5,11 +5,33 @@ export function ToggleRow({
   checked,
   onChange,
   label,
+  second,
+  caption,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
+  /** A second switch on the same row, each then captioned (for example Alert and Email). */
+  second?: { caption: string; checked: boolean; onChange: (next: boolean) => void };
+  caption?: string;
 }) {
+  const toggle = (name: string | undefined, on: boolean, set: (next: boolean) => void) => (
+    <label className="cap-switch">
+      {name ? (
+        <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+          {name}
+        </span>
+      ) : null}
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={on}
+        aria-label={name ? `${label}: ${name}` : label}
+        checked={on}
+        onChange={(e) => set(e.target.checked)}
+      />
+    </label>
+  );
   return (
     <div className="items-start fx-settings-card-card">
       <div className="fx-settings-card-stack">
@@ -24,16 +46,10 @@ export function ToggleRow({
         </span>
       </div>
       {/* Capsomer's switch, sky blue when on (Rule 05). */}
-      <label className="cap-switch">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-checked={checked}
-          aria-label={label}
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-      </label>
+      <div className="cap-cluster" data-gap="4">
+        {toggle(caption, checked, onChange)}
+        {second ? toggle(second.caption, second.checked, second.onChange) : null}
+      </div>
     </div>
   );
 }
