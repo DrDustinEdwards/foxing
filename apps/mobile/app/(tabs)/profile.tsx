@@ -23,7 +23,7 @@ export default function ProfileScreen() {
   const page = useProfilePage(profile?.username ?? "").data;
   const publicPage = page && !page.isPrivate ? page : null;
   const stats = useStats().data;
-  const highlights = (useMyAnnotations(["highlight"]).data ?? []).slice(0, 3);
+  const highlights = (useMyAnnotations(["highlight"]).data?.pages[0]?.notes ?? []).slice(0, 3);
   const [editing, setEditing] = useState(false);
   const reading = publicPage?.currentlyReading[0] ?? null;
 

@@ -113,7 +113,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           ))}
           {reads.length === 0 && !reading ? (
             <EmptyState title="You are not in a read yet.">
-              <Button to="/clubs">Find a read</Button>
+              <Button to="/reads">Find a read</Button>
             </EmptyState>
           ) : null}
           {reading || reads.length === 0 ? <ContinueReadingCard reading={reading} /> : null}

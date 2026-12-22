@@ -1,21 +1,42 @@
 // Writes carry a client-made id, so a new highlight is on the page before the server answers and a failure takes it back off.
 import type * as W from "@foxing/types";
-import { useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useQuery } from "@tanstack/react-query";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
 import { useWrite } from "./query";
 
-export function useBookAnnotations<S extends W.ReaderAnnotations | undefined = undefined>(
+/** A book's notes for one viewer; with a read, the leaders' and the group's as the gate allows. */
+const notesPath = (bookId: string, readId?: string | null, cursor?: string | null) =>
+  `/books/${encodeURIComponent(bookId)}/notes?${new URLSearchParams({
+    ...(readId ? { read: readId } : {}),
+    ...(cursor ? { cursor } : {}),
+  })}`;
+
+/** The reader draws every note it may show at once, so further pages are joined on here, up to this many. */
+const NOTE_PAGES = 20;
+
+/** The reader's layers: the viewer's own notes, their read's, and on a classic the passages many readers marked. */
+export function useBookNotes<S extends W.BookNotes | undefined = undefined>(
   bookId: string,
+  readId: string | null,
   seed?: S,
 ) {
   const api = useApi();
   return useSeededQuery(
     {
-      queryKey: keys.annotations(bookId),
-      queryFn: () =>
-        api.get<W.ReaderAnnotations>(`/books/${encodeURIComponent(bookId)}/annotations`),
+      // One answer per read: the book page asks with no read and the reader with one, and they are not the same notes.
+      queryKey: [...keys.annotations(bookId), readId ?? ""],
+      queryFn: async () => {
+        const all = await api.get<W.BookNotes>(notesPath(bookId, readId));
+        for (let page = 1; all.nextCursor && page < NOTE_PAGES; page++) {
+          const next = await api.get<W.BookNotes>(notesPath(bookId, readId, all.nextCursor));
+          all.leader.push(...next.leader);
+          all.group.push(...next.group);
+          all.nextCursor = next.nextCursor;
+        }
+        return all;
+      },
     },
     seed,
   );
@@ -31,82 +52,116 @@ export function useReaderPage(idOrSlug: string) {
   });
 }
 
-function patchLayers(bookId: string, update: (l: W.ReaderAnnotations) => W.ReaderAnnotations) {
-  return patch<W.ReaderAnnotations>(keys.annotations(bookId), update);
+function patchLayers(bookId: string, update: (l: W.BookNotes) => W.BookNotes) {
+  // Every read's answer for this book holds the reader's own notes, so a write patches them all.
+  return patchAll<W.BookNotes>(keys.annotations(bookId), update);
 }
 
-export interface NewAnnotation {
-  id: string;
-  bookId: string;
-  type: "highlight" | "note" | "bookmark" | "commonplace";
-  locator: W.Locator | null;
-  selectedText?: string;
-  body?: string;
-  color?: string;
-  chapter?: string;
-  /** "club" shares it with the reader's clubs; omitted takes their default audience. */
-  visibility?: "private" | "friends" | "club" | "public";
+/** The reader's own lists (Highlights, Saved passages), page by page: a change or a delete shows there before the refetch. */
+function patchMyLists(update: (notes: W.MyNotesPage["notes"]) => W.MyNotesPage["notes"]) {
+  return patchAll<InfiniteData<W.MyNotesPage>>(keys.allMyAnnotations, (lists) => ({
+    ...lists,
+    pages: lists.pages.map((page) => ({ ...page, notes: update(page.notes) })),
+  }));
 }
 
-export function useCreateAnnotation() {
+const noteKeys = ({ bookId }: { bookId: string | null }) => [
+  ...(bookId ? [keys.annotations(bookId)] : []),
+  keys.allMyAnnotations,
+  keys.readChapters,
+];
+
+/** How a note looks until the server's copy arrives. `you` is its writer, shown on a reply. */
+function draftNote(a: W.SaveNoteInput, you: W.ProfileSummary | null): W.ReadNote {
+  return {
+    id: a.id,
+    type: a.type,
+    bookId: a.bookId,
+    readId: a.readId ?? null,
+    chapterId: a.chapterId ?? null,
+    locator: a.locator ?? null,
+    quote: a.quote ?? null,
+    body: a.body ?? null,
+    color: a.color ?? null,
+    visibility: a.visibility ?? "private",
+    parentId: a.parentId ?? null,
+    isPinned: false,
+    containsSpoilers: !!a.containsSpoilers,
+    author: you,
+    likeCount: 0,
+    likedByMe: false,
+    replyCount: 0,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+/** Saves a note or a reply to one. The id is made here, so a repeated send is the same note. */
+export function useSaveNote() {
   const api = useApi();
-  return useWrite<NewAnnotation>({
-    write: (input) => api.post("/annotations", { ...input }),
-    optimistic: (a) => [
-      patchLayers(a.bookId, (l) => ({
-        ...l,
-        mine: [
-          ...l.mine.filter((m) => m.id !== a.id),
-          {
-            id: a.id,
-            type: a.type,
-            locator: a.locator,
-            selectedText: a.selectedText ?? null,
-            body: a.body ?? null,
-            color: a.color ?? null,
-            chapter: a.chapter ?? null,
-          },
-        ],
-      })),
-    ],
-    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.allMyAnnotations, keys.streak],
+  return useWrite<W.SaveNoteInput & { you?: W.ProfileSummary }, W.SaveNoteResult>({
+    write: ({ you: _you, ...input }) => api.post("/annotations", input),
+    optimistic: ({ you, ...a }) =>
+      a.bookId
+        ? [
+            patchLayers(a.bookId, (l) => ({
+              ...l,
+              mine: [...l.mine.filter((m) => m.id !== a.id), draftNote(a, you ?? null)],
+              leader: l.leader.map(countReply(a.parentId, 1)),
+              group: l.group.map(countReply(a.parentId, 1)),
+            })),
+          ]
+        : [],
+    invalidates: (a) => [...noteKeys(a), keys.streak],
   });
 }
+
+const countReply = (parentId: string | undefined, by: number) => (n: W.ReadNote) =>
+  n.id === parentId ? { ...n, replyCount: n.replyCount + by } : n;
 
 export function useUpdateAnnotation() {
   const api = useApi();
-  return useWrite<{
-    bookId: string;
-    id: string;
-    color?: string;
-    body?: string | null;
-    visibility?: W.MyAnnotation["visibility"];
-  }>({
+  return useWrite<{ bookId: string | null; id: string } & W.UpdateNoteInput, W.SaveNoteResult>({
     write: ({ id, bookId: _bookId, ...fields }) => api.patch(`/annotations/${id}`, fields),
-    optimistic: ({ bookId, id, visibility, ...fields }) => [
-      patchLayers(bookId, (l) => ({
-        ...l,
-        mine: l.mine.map((m) => (m.id === id ? { ...m, ...fields } : m)),
-      })),
-      patchAll<W.MyAnnotation[]>(keys.allMyAnnotations, (list) =>
-        list.map((a) =>
-          a.id === id ? { ...a, ...fields, ...(visibility ? { visibility } : {}) } : a,
-        ),
-      ),
-    ],
-    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.allMyAnnotations],
+    optimistic: ({ bookId, id, readId: _readId, ...fields }) => {
+      const changed = <N extends W.ReadNote>(m: N): N => (m.id === id ? { ...m, ...fields } : m);
+      return [
+        patchMyLists((notes) => notes.map(changed)),
+        ...(bookId ? [patchLayers(bookId, (l) => ({ ...l, mine: l.mine.map(changed) }))] : []),
+      ];
+    },
+    invalidates: noteKeys,
   });
 }
 
+/** The writer deletes their own note; a leader takes down a shared one, and may say why. */
 export function useDeleteAnnotation() {
   const api = useApi();
-  return useWrite<{ bookId: string; id: string }>({
-    write: ({ id }) => api.delete(`/annotations/${id}`),
+  const without = (id: string) => (list: W.ReadNote[]) => list.filter((n) => n.id !== id);
+  return useWrite<{ bookId: string | null; id: string; reason?: string }>({
+    write: ({ id, reason }) => api.delete(`/annotations/${id}`, reason ? { reason } : undefined),
     optimistic: ({ bookId, id }) => [
-      patchLayers(bookId, (l) => ({ ...l, mine: l.mine.filter((m) => m.id !== id) })),
-      patchAll<W.MyAnnotation[]>(keys.allMyAnnotations, (list) => list.filter((a) => a.id !== id)),
+      patchMyLists((notes) => notes.filter((n) => n.id !== id)),
+      ...(bookId
+        ? [
+            patchLayers(bookId, (l) => ({
+              ...l,
+              mine: without(id)(l.mine),
+              leader: without(id)(l.leader),
+              group: without(id)(l.group),
+            })),
+          ]
+        : []),
     ],
-    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.allMyAnnotations],
+    invalidates: noteKeys,
+  });
+}
+
+export function usePinNote() {
+  const api = useApi();
+  return useWrite<{ bookId: string | null; id: string; on: boolean }>({
+    write: ({ id, on }) => api.put(`/annotations/${id}/pin`, { on }),
+    invalidates: noteKeys,
   });
 }
 
@@ -117,60 +172,20 @@ export function useLikeAnnotation() {
       const body = { targetType: "annotation", targetId: id, kind: "like" };
       return on ? api.put("/reactions", body) : api.delete("/reactions", body);
     },
-    optimistic: ({ bookId, id, on }) => [
-      patchLayers(bookId, (l) => ({
-        ...l,
-        others: l.others.map((o) =>
-          o.id === id && o.likedByMe !== on
-            ? { ...o, likedByMe: on, likeCount: Math.max(0, o.likeCount + (on ? 1 : -1)) }
-            : o,
-        ),
-      })),
-    ],
-    invalidates: ({ bookId }) => [keys.annotations(bookId)],
-  });
-}
-
-/** `you` is how the new comment shows until the server's copy arrives. */
-export function usePassageComment() {
-  const api = useApi();
-  return useWrite<{
-    id: string;
-    clubId: string;
-    bookId: string;
-    body: string;
-    parentId?: string;
-    locator?: W.Locator | null;
-    chapter?: string | null;
-    containsSpoilers?: boolean;
-    you: W.AnnotationAuthor;
-  }>({
-    write: ({ chapter: _chapter, you: _you, ...input }) => api.post("/annotations/comments", input),
-    optimistic: (c) => [
-      patchLayers(c.bookId, (l) => ({
-        ...l,
-        comments: [
-          ...l.comments,
-          {
-            id: c.id,
-            clubId: c.clubId,
-            parentId: c.parentId ?? null,
-            locator: c.locator ?? null,
-            body: c.body,
-            chapter: c.chapter ?? null,
-            isPinned: false,
-            containsSpoilers: !!c.containsSpoilers,
-            gate: { spoiler: false, ahead: false },
-            author: c.you,
-            createdAt: Date.now(),
-          },
-        ],
-        others: l.others.map((o) =>
-          o.id === c.parentId ? { ...o, replyCount: o.replyCount + 1 } : o,
-        ),
-      })),
-    ],
-    invalidates: ({ bookId }) => [keys.annotations(bookId)],
+    optimistic: ({ bookId, id, on }) => {
+      const like = (n: W.ReadNote) =>
+        n.id === id && n.likedByMe !== on
+          ? { ...n, likedByMe: on, likeCount: Math.max(0, n.likeCount + (on ? 1 : -1)) }
+          : n;
+      return [
+        patchLayers(bookId, (l) => ({
+          ...l,
+          leader: l.leader.map(like),
+          group: l.group.map(like),
+        })),
+      ];
+    },
+    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.readChapters],
   });
 }
 
@@ -192,7 +207,6 @@ export function useSaveProgress() {
       patch<W.LibraryEntry[]>(keys.library, (list) =>
         list.map((e) => (e.bookId === bookId ? { ...e, progressPct } : e)),
       ),
-      patchLayers(bookId, (l) => ({ ...l, viewerProgressPct: progressPct })),
     ],
   });
 }

@@ -36,7 +36,7 @@ import { FloatingPill } from "@/components/reader/floating-pill";
 import { bookFileKey } from "@/lib/book-file";
 import { authClient } from "@/lib/api";
 import { useReaderWrites } from "@/lib/reader-data";
-import { useBookAnnotations, useClubLive, useMe, useMyBook, useReaderPage } from "@foxing/client";
+import { useBookNotes, useMe, useMyBook, useReadLive, useReaderPage } from "@foxing/client";
 import { decodeLocator, encodeLocator } from "@/components/reader/readium-helpers";
 import { BookmarkNamingModal, ReaderToast } from "@/components/reader/reader-overlays";
 import {
@@ -59,7 +59,10 @@ export default function Reader() {
   const userId = session.data?.user.id ?? null;
   const me = useMe(undefined, !!userId);
   const myBook = useMyBook(book?.id ?? "", undefined, !!userId && !!book);
-  const layers = useBookAnnotations(book?.id ?? "");
+  // The read the reader holds a seat in for this book. Every reader of the layers below asks with it.
+  const read = readerPage.data?.shareableClubs[0] ?? null;
+  const readId = read?.id ?? null;
+  const layers = useBookNotes(book?.id ?? "", readId).data;
   const writes = useReaderWrites(book?.id ?? null);
   const isPdf = !!book && /\.pdf(\?|#|$)/i.test(book.epubUrl);
   const [readerState, setReaderState] = useState<"loading" | "ready" | "error">("loading");
@@ -115,18 +118,16 @@ export default function Reader() {
     userId,
     writes,
     readerRef,
-    chapterTitle: currentChapter.title,
+    readId,
     setToast,
   });
-
-  const matchingClubs = readerPage.data?.shareableClubs ?? [];
 
   const [commentSheet, setCommentSheet] = useState<{
     cfi: string;
     passageText: string;
   } | null>(null);
 
-  const live = useClubLive(matchingClubs[0]?.id ?? null);
+  const live = useReadLive(readId);
   const presence = live.presence.filter((u) => u !== userId);
 
   const { positionHistoryRef, swipeResponder, recordPosition } = usePositionHistory(
@@ -144,6 +145,7 @@ export default function Reader() {
   const { isCurrentBookmarked, bookmarkPrompt, setBookmarkPrompt, onBookmarkTap } =
     useReaderBookmarks({
       book,
+      readId,
       writes,
       positionRef,
       currentCfi,
@@ -164,6 +166,7 @@ export default function Reader() {
     readerRef,
     ready: readerState === "ready",
     layers,
+    readId,
     popularEnabled: prefs.popularHighlightsEnabled,
   });
 
@@ -195,10 +198,7 @@ export default function Reader() {
         }
         break;
       case "my-clubs":
-        // First matching club only.
-        if (matchingClubs.length > 0) {
-          router.push(`/clubs/${matchingClubs[0].id}` as never);
-        }
+        if (read) router.push(`/clubs/${read.id}` as never);
         break;
       case "listen":
         void (async () => {
@@ -316,7 +316,7 @@ export default function Reader() {
           isTablet={isTablet}
           progress={progress}
           chapterTitle={currentChapter.title}
-          clubName={matchingClubs[0]?.name ?? null}
+          clubName={read?.name ?? null}
           presenceCount={presence.length}
           sleepTimer={sleepTimer}
           sleepRemainingMs={sleepRemainingMs}
@@ -344,7 +344,7 @@ export default function Reader() {
         onTranslate={handleTranslate}
         locked={locked}
         onUpgrade={(feature) => setUpgradeFeature(feature)}
-        showClub={matchingClubs.length > 0}
+        readId={readId}
         onClub={() => {
           if (!passagePayload?.cfi) {
             setToast("Selection needs a position, try selecting again.");
@@ -375,8 +375,7 @@ export default function Reader() {
       <ReaderAiSheets
         bookId={book.id}
         bookTitle={book.title}
-        chapterTitle={currentChapter.title}
-        readId={matchingClubs[0]?.id}
+        readId={read?.id}
         targetLanguage={prefs.targetLanguage}
         writes={writes}
         wordSheet={wordSheet}
@@ -401,21 +400,22 @@ export default function Reader() {
         bookAuthor={book.author}
         currentChapterTitle={currentChapter.title}
         initialView={menuInitialView}
-        clubsReadingThis={matchingClubs}
+        clubsReadingThis={read ? [read] : []}
         onAction={handleMenuAction}
         locked={locked}
         onUpgrade={(feature) => setUpgradeFeature(feature)}
         onClose={() => setMenuOpen(false)}
       />
 
-      {matchingClubs.length > 0 ? (
+      {read ? (
         <ClubPanelSheet
           visible={clubPanelOpen}
-          club={matchingClubs[0]}
+          club={read}
           bookId={book.id}
           bookTitle={book.title}
           onOpenComment={(c) => {
-            if (c.locator) setCommentSheet({ cfi: encodeLocator(c.locator), passageText: "" });
+            if (c.locator)
+              setCommentSheet({ cfi: encodeLocator(c.locator), passageText: c.quote ?? "" });
             setClubPanelOpen(false);
           }}
           onClose={() => setClubPanelOpen(false)}
@@ -434,7 +434,7 @@ export default function Reader() {
           bookId={book.id}
           cfi={commentSheet.cfi}
           passageText={commentSheet.passageText}
-          clubs={matchingClubs}
+          readId={readId}
           onClose={() => setCommentSheet(null)}
         />
       ) : null}
@@ -443,6 +443,7 @@ export default function Reader() {
         readerRef={readerRef}
         positionHistoryRef={positionHistoryRef}
         bookId={book.id}
+        readId={readId}
         bookTitle={book.title}
         bookAuthor={book.author}
         bookLanguage={book.language}
@@ -467,9 +468,9 @@ export default function Reader() {
           onSave={(name) => {
             writes.addAnnotation({
               type: "bookmark",
+              visibility: "private",
               locator: decodeLocator(bookmarkPrompt.cfi) as unknown as Record<string, unknown>,
               body: name || bookmarkPrompt.suggestedName,
-              chapter: currentChapter.title || null,
             });
             setToast("Bookmark saved.");
             setBookmarkPrompt(null);

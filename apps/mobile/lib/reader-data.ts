@@ -1,27 +1,66 @@
-import { keys, useBookAnnotations } from "@foxing/client";
+import { keys, useBookNotes, useMyAnnotations } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import { queueWrite } from "./api";
 import { clientId } from "./sync-queue";
 
-export interface NewMine {
+export type NewMine = Pick<
+  W.SaveNoteInput,
+  "quote" | "body" | "color" | "visibility" | "readId"
+> & {
   type: "highlight" | "note" | "bookmark" | "commonplace";
   locator: W.Locator | null;
-  selectedText?: string | null;
-  body?: string | null;
-  color?: string | null;
-  chapter?: string | null;
-  visibility?: "private" | "friends" | "club" | "public";
+};
+
+/** The notes people in the read can talk about at a passage: the leaders', the group's and the reader's own shared with this read (their notes for the book come from every read). A bare shared highlight has nothing to answer. */
+export function passageNotes(layers: W.BookNotes | undefined, readId: string | null): W.ReadNote[] {
+  if (!layers || !readId) return [];
+  const shared = [
+    ...layers.leader,
+    ...layers.group,
+    ...layers.mine.filter((m) => m.readId === readId),
+  ];
+  const byId = new Map(
+    shared.filter((n) => !n.parentId && n.locator && n.body).map((n) => [n.id, n]),
+  );
+  return [...byId.values()];
+}
+
+/** How a note written on this phone looks until the server's copy arrives. */
+export function queuedNote(id: string, a: Omit<W.SaveNoteInput, "id">): W.ReadNote {
+  const now = Date.now();
+  return {
+    id,
+    type: a.type,
+    bookId: a.bookId,
+    readId: a.readId ?? null,
+    chapterId: null,
+    locator: a.locator ?? null,
+    quote: a.quote ?? null,
+    body: a.body ?? null,
+    color: a.color ?? null,
+    visibility: a.visibility ?? "private",
+    parentId: null,
+    isPinned: false,
+    containsSpoilers: false,
+    author: null,
+    likeCount: 0,
+    likedByMe: false,
+    replyCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export function useReaderWrites(bookId: string | null) {
   const qc = useQueryClient();
   return useMemo(() => {
-    const patchMine = (update: (mine: W.ReaderMine[]) => W.ReaderMine[]) => {
+    const patchMine = (update: (mine: W.ReadNote[]) => W.ReadNote[]) => {
       if (!bookId) return;
-      qc.setQueryData<W.ReaderAnnotations>(keys.annotations(bookId), (l) =>
+      // Every read's answer for this book holds the reader's own notes.
+      qc.setQueriesData<W.BookNotes>({ queryKey: keys.annotations(bookId) }, (l) =>
         l ? { ...l, mine: update(l.mine) } : l,
       );
     };
@@ -29,19 +68,10 @@ export function useReaderWrites(bookId: string | null) {
       addAnnotation(a: NewMine): string | null {
         if (!bookId) return null;
         const id = clientId();
-        patchMine((mine) => [
-          ...mine,
-          {
-            id,
-            type: a.type,
-            locator: a.locator,
-            selectedText: a.selectedText ?? null,
-            body: a.body ?? null,
-            color: a.color ?? null,
-            chapter: a.chapter ?? null,
-          },
-        ]);
-        void queueWrite({ id, resource: "annotation", verb: "create", payload: { bookId, ...a } });
+        // The server refuses a highlight without a color.
+        const note = { bookId, ...a, ...(a.type === "highlight" && { color: a.color ?? "amber" }) };
+        patchMine((mine) => [...mine, queuedNote(id, note)]);
+        void queueWrite({ id, resource: "annotation", verb: "create", payload: note });
         return id;
       },
       removeAnnotation(id: string) {
@@ -105,11 +135,14 @@ export interface BookmarkRow {
   name: string | null;
 }
 
-export function useBookmarks(bookId: string | null): {
+export function useBookmarks(
+  bookId: string | null,
+  readId: string | null,
+): {
   bookmarks: BookmarkRow[];
   loading: boolean;
 } {
-  const layers = useBookAnnotations(bookId ?? "");
+  const layers = useBookNotes(bookId ?? "", readId);
   const mine = layers.data?.mine;
   const bookmarks = useMemo(
     () =>
@@ -119,4 +152,17 @@ export function useBookmarks(bookId: string | null): {
     [mine],
   );
   return { bookmarks, loading: layers.isPending };
+}
+
+/** Every one of the reader's own notes of these types: the lists under Me show all of them, so the later pages are fetched as soon as each arrives. */
+export function useAllMyNotes(types: W.NoteType[]) {
+  const query = useMyAnnotations(types);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  // A page that failed is not asked for again by itself: the screen's retry does that.
+  const failed = query.isFetchNextPageError;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !failed) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, failed, fetchNextPage]);
+  const notes = useMemo(() => query.data?.pages.flatMap((p) => p.notes) ?? [], [query.data]);
+  return { ...query, notes };
 }

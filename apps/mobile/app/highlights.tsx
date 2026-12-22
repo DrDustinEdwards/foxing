@@ -1,4 +1,4 @@
-import { useMyAnnotations } from "@foxing/client";
+import { useAllMyNotes } from "@/lib/reader-data";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 
@@ -10,13 +10,13 @@ import { Screen } from "@/components/ui/screen";
 export default function HighlightsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const highlights = useMyAnnotations(["highlight"]);
-  const rows = highlights.data ?? [];
+  const highlights = useAllMyNotes(["highlight"]);
+  const rows = highlights.notes;
   const loading = highlights.isPending;
   const openQuoteCard = (h: (typeof rows)[number]) => {
-    if (!h.bookId || !h.selectedText) return;
+    if (!h.bookId || !h.quote) return;
     router.push(
-      `/quote-card?bookId=${h.bookId}&bookTitle=${encodeURIComponent(h.bookTitle ?? "")}&author=${encodeURIComponent(h.bookAuthor ?? "")}&passageText=${encodeURIComponent(h.selectedText)}` as never,
+      `/quote-card?bookId=${h.bookId}&bookTitle=${encodeURIComponent(h.book?.title ?? "")}&author=${encodeURIComponent(h.book?.author ?? "")}&passageText=${encodeURIComponent(h.quote)}` as never,
     );
   };
 
@@ -71,7 +71,7 @@ export default function HighlightsScreen() {
                   }}
                   numberOfLines={4}
                 >
-                  {h.selectedText}
+                  {h.quote}
                 </Text>
                 {h.body ? (
                   <Text
@@ -95,7 +95,7 @@ export default function HighlightsScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {[h.bookTitle ?? h.sourceTitle, h.bookAuthor].filter(Boolean).join(" · ")}
+                    {[h.book?.title ?? h.sourceTitle, h.book?.author].filter(Boolean).join(" · ")}
                   </Text>
                 </View>
               </View>

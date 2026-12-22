@@ -1,6 +1,7 @@
-import { useDeleteAnnotation, useMyAnnotations, useUpdateAnnotation } from "@foxing/client";
+import { useDeleteAnnotation, useUpdateAnnotation } from "@foxing/client";
+import { useAllMyNotes } from "@/lib/reader-data";
 import type * as W from "@foxing/types";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -19,19 +20,26 @@ import { Fonts } from "@/constants/fonts";
 import { BackHeader } from "@/components/ui/back-header";
 import { SectionLabel } from "@/components/ui/section-label";
 
+type Entry = W.MyNotesPage["notes"][number];
+
 export default function SavedPassagesScreen() {
   const colors = useColors();
   const router = useRouter();
-  const highlights = useMyAnnotations(["highlight"]);
-  const rows = useMemo(() => (highlights.data ?? []).filter((h) => h.body), [highlights.data]);
+  const highlights = useAllMyNotes(["highlight"]);
+  const rows = useMemo(() => highlights.notes.filter((h) => h.body), [highlights.notes]);
   const loading = highlights.isPending;
   const update = useUpdateAnnotation();
   const del = useDeleteAnnotation();
+  // A refused change (Public off a classic, say) is said, and the switch goes back.
+  const refused = update.error ?? del.error;
+  useEffect(() => {
+    if (refused) Alert.alert("Could not save", refused);
+  }, [refused]);
   const [editing, setEditing] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
 
   const grouped = useMemo(() => {
-    const m = new Map<string, W.MyAnnotation[]>();
+    const m = new Map<string, Entry[]>();
     for (const r of rows) {
       const key = r.bookId ?? "loose";
       const list = m.get(key) ?? [];
@@ -40,14 +48,14 @@ export default function SavedPassagesScreen() {
     }
     return Array.from(m.entries(), ([key, entries]) => ({
       key,
-      title: entries[0].bookTitle ?? entries[0].sourceTitle ?? "Loose pages",
+      title: entries[0].book?.title ?? entries[0].sourceTitle ?? "Loose pages",
       entries,
     }));
   }, [rows]);
 
   // Edits patch the cached list at once and roll back if the server refuses them.
   const onTogglePublic = useCallback(
-    (entry: W.MyAnnotation) => {
+    (entry: Entry) => {
       if (!entry.bookId) return;
       update.fire({
         bookId: entry.bookId,
@@ -59,7 +67,7 @@ export default function SavedPassagesScreen() {
   );
 
   const onSaveNote = useCallback(
-    (entry: W.MyAnnotation) => {
+    (entry: Entry) => {
       setEditing(null);
       if (entry.bookId)
         update.fire({ bookId: entry.bookId, id: entry.id, body: noteDraft.trim() || null });
@@ -68,8 +76,8 @@ export default function SavedPassagesScreen() {
   );
 
   const onDelete = useCallback(
-    (entry: W.MyAnnotation) => {
-      Alert.alert("Delete passage?", (entry.selectedText ?? "").slice(0, 120), [
+    (entry: Entry) => {
+      Alert.alert("Delete passage?", (entry.quote ?? "").slice(0, 120), [
         { text: "Cancel", style: "cancel" },
         {
           text: "Delete",
@@ -126,7 +134,7 @@ export default function SavedPassagesScreen() {
                         lineHeight: 21,
                       }}
                     >
-                      "{e.selectedText}"
+                      "{e.quote}"
                     </Text>
                     {editing === e.id ? (
                       <View
@@ -243,7 +251,7 @@ export default function SavedPassagesScreen() {
                             value={e.visibility === "public"}
                             onValueChange={() => onTogglePublic(e)}
                             trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
-                            accessibilityLabel={`Public: ${(e.selectedText ?? "").slice(0, 40)}`}
+                            accessibilityLabel={`Public: ${(e.quote ?? "").slice(0, 40)}`}
                           />
                         </View>
                         <Pressable
@@ -253,9 +261,9 @@ export default function SavedPassagesScreen() {
                               params: {
                                 type: "quote",
                                 bookId: e.bookId ?? "",
-                                bookTitle: e.bookTitle ?? "",
-                                author: e.bookAuthor ?? "",
-                                passageText: e.selectedText ?? "",
+                                bookTitle: e.book?.title ?? "",
+                                author: e.book?.author ?? "",
+                                passageText: e.quote ?? "",
                               },
                             } as never)
                           }

@@ -10,6 +10,7 @@ export function ReaderNavSheets({
   readerRef,
   positionHistoryRef,
   bookId,
+  readId,
   bookTitle,
   bookAuthor,
   bookLanguage,
@@ -29,6 +30,7 @@ export function ReaderNavSheets({
   readerRef: RefObject<ReaderRef | null>;
   positionHistoryRef: RefObject<PositionEntry[]>;
   bookId: string;
+  readId: string | null;
   bookTitle: string;
   bookAuthor: string;
   bookLanguage: string;
@@ -52,6 +54,7 @@ export function ReaderNavSheets({
         bookTitle={bookTitle}
         bookAuthor={bookAuthor}
         bookId={bookId}
+        readId={readId}
         onNavigate={(cfi) => readerRef.current?.goTo(cfi)}
         onClose={() => onCloseHighlights()}
       />
@@ -66,6 +69,7 @@ export function ReaderNavSheets({
       <GoToSheet
         visible={goToOpen}
         bookId={bookId}
+        readId={readId}
         currentProgress={progress}
         loadToc={() =>
           (readerRef.current?.getToc?.() ?? Promise.resolve([])).then((items) =>

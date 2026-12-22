@@ -1,11 +1,5 @@
-import { NativeSelect } from "capsomer/react/select-native";
 import { type HighlightColor, highlightColorValues } from "@foxing/core";
-import type {
-  AnnotationAuthor,
-  ReaderAnnotation,
-  ReaderComment,
-  ReaderOther,
-} from "./reader-types";
+import type { ReaderNote } from "./reader-types";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tintFor } from "~/lib/reader/locator";
@@ -77,50 +71,47 @@ function useAnchoredPopover(
   };
 }
 
-function authorName(a: AnnotationAuthor): string {
-  return a.displayName ?? a.username ?? "A reader";
+function authorName(a: ReaderNote["author"]): string {
+  return a?.displayName ?? a?.username ?? "A reader";
 }
 
-// Another reader's shared annotation: author, note (spoiler/progress gated), like, and replies, which post into a shared club (a picker only when more than one).
+// A note someone shared with the read: who wrote it, the note (behind a tap when its writer marked a spoiler), like, and replies.
 export function AttributionPopover({
   other,
   anchor,
   canvas,
   replies,
   revealed,
-  shareableClubs,
+  canReply,
   onReveal,
   onToggleLike,
   onReply,
   onClose,
 }: {
-  other: ReaderOther;
+  other: ReaderNote;
   anchor: DecorationRect | null;
   canvas: { bg: string; text: string };
-  replies: ReaderComment[];
+  replies: ReaderNote[];
   revealed: boolean;
-  shareableClubs: { id: string; name: string }[];
+  canReply: boolean;
   onReveal: () => void;
   onToggleLike: () => void;
-  onReply: (clubId: string, body: string) => Promise<boolean>;
+  onReply: (body: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [replyText, setReplyText] = useState("");
-  const [clubId, setClubId] = useState(shareableClubs[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const pop = useAnchoredPopover(anchor, onClose, canvas);
 
-  const gated = other.gate.spoiler || other.gate.ahead;
-  const gateLabel = other.gate.spoiler ? "Contains spoilers" : "Ahead of where you are";
-  const canReply = shareableClubs.length > 0;
+  const gated = other.containsSpoilers;
 
   const submit = async () => {
     const body = replyText.trim();
-    if (!body || !clubId) return;
+    if (!body) return;
     // The reply shows at once, so the box empties at once; a failed write puts the text back.
     setBusy(true);
     setReplyText("");
-    const ok = await onReply(clubId, body);
+    const ok = await onReply(body);
     setBusy(false);
     if (!ok) setReplyText(body);
   };
@@ -149,14 +140,12 @@ export function AttributionPopover({
         </button>
       </div>
 
-      {other.selectedText ? (
-        <p className="italic fx-reader-popovers-text">“{other.selectedText}”</p>
-      ) : null}
+      {other.quote ? <p className="italic fx-reader-popovers-text">“{other.quote}”</p> : null}
 
       {other.body ? (
         gated && !revealed ? (
           <button type="button" onClick={onReveal} className="cap-btn fx-reader-popovers-btn-2">
-            <span className="fx-reader-popovers-label-4">{gateLabel}.</span> Tap to reveal.
+            <span className="fx-reader-popovers-label-4">Contains spoilers.</span> Tap to reveal.
           </button>
         ) : (
           <p className="fx-reader-popovers-text-2">{other.body}</p>
@@ -205,14 +194,6 @@ export function AttributionPopover({
 
       {canReply ? (
         <div className="fx-reader-popovers-stack-2">
-          {shareableClubs.length > 1 ? (
-            <NativeSelect
-              aria-label="Reply in club"
-              value={clubId}
-              onChange={(e) => setClubId(e.target.value)}
-              options={shareableClubs.map((cl) => ({ value: cl.id, label: cl.name }))}
-            />
-          ) : null}
           <textarea
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
@@ -243,18 +224,18 @@ export function SelectionToolbar({
   onExplain,
   onDismiss,
   canvas,
-  canShareToClub,
+  canShare,
 }: {
-  onColor: (c: HighlightColor, shareToClub: boolean) => void;
+  onColor: (c: HighlightColor, share: boolean) => void;
   onNote: () => void;
   /** "Define" for a word (the free dictionary), "Explain" for a passage (the companion). */
   explainLabel: string;
   onExplain: () => void;
   onDismiss: () => void;
   canvas: { bg: string; text: string };
-  canShareToClub: boolean;
+  canShare: boolean;
 }) {
-  // An explicit per-annotation opt-in: nothing is club-shared by surprise.
+  // Asked for each note: nothing is shared with the read by surprise.
   const [share, setShare] = useState(false);
   return (
     <div
@@ -281,14 +262,14 @@ export function SelectionToolbar({
       <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
         {explainLabel}
       </button>
-      {canShareToClub ? (
+      {canShare ? (
         <button
           type="button"
           aria-pressed={share}
           onClick={() => setShare((s) => !s)}
           className="fx-reader-popovers-btn-7"
         >
-          Share to club
+          Share with my read
         </button>
       ) : null}
       <button
@@ -309,14 +290,14 @@ export function NoteComposer({
   onSave,
   onCancel,
   canvas,
-  canShareToClub,
+  canShare,
 }: {
   draft: { color: HighlightColor; text: string };
   onChange: (d: { color: HighlightColor; text: string }) => void;
-  onSave: (shareToClub: boolean) => void;
+  onSave: (share: boolean) => void;
   onCancel: () => void;
   canvas: { bg: string; text: string };
-  canShareToClub: boolean;
+  canShare: boolean;
 }) {
   const [share, setShare] = useState(false);
   return (
@@ -348,10 +329,10 @@ export function NoteComposer({
         className="cap-input fx-reader-note"
       />
       <div className="cap-spread" data-gap="3" data-align="center">
-        {canShareToClub ? (
+        {canShare ? (
           <label className="fx-reader-popovers-row-7">
             <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-            Share to club
+            Share with my read
           </label>
         ) : (
           <span />
@@ -378,7 +359,7 @@ export function EditPopover({
   onDelete,
   onClose,
 }: {
-  annotation: ReaderAnnotation;
+  annotation: ReaderNote;
   anchor: DecorationRect | null;
   canvas: { bg: string; text: string };
   onColor: (c: HighlightColor) => void;
@@ -410,8 +391,8 @@ export function EditPopover({
           />
         ))}
       </div>
-      {annotation.selectedText ? (
-        <p className="italic fx-reader-popovers-text-3">“{annotation.selectedText}”</p>
+      {annotation.quote ? (
+        <p className="italic fx-reader-popovers-text-3">“{annotation.quote}”</p>
       ) : null}
       <textarea
         value={body}
