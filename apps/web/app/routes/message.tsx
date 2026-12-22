@@ -23,7 +23,7 @@ import "~/styles/messages.css";
 import type { Route } from "./+types/message";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   return { page: await gated(() => messagesDomain.openConversation(db, viewerId, params.id)) };
 }
 

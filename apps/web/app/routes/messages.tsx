@@ -15,7 +15,7 @@ import "~/styles/messages.css";
 import type { Route } from "./+types/messages";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   return {
     page: await messagesDomain.listConversations(db, viewerId),
     to: new URL(request.url).searchParams.get("to"),

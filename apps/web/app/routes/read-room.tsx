@@ -14,7 +14,7 @@ import "~/styles/video-room.css";
 export const headers = () => ROOM_PAGE_HEADERS;
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   const status = await gated(() => videoRooms.roomStatus(db, viewerId, params.meetingId));
   return { status, viewerId };
 }

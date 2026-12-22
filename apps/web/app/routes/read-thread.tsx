@@ -1,19 +1,18 @@
 import { usePinThread, useReadLive, useRemoveThread, useThreadPage } from "@foxing/client";
 import { readTalk } from "@foxing/core";
-import { Link } from "capsomer/react/link";
 import type { ReadRef } from "@foxing/types";
 import { redirect, useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Posts } from "~/components/reads/posts";
 import { SafetyActions } from "~/components/social/safety-actions";
+import { BackHead } from "~/components/reads/back-head";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-thread";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId, leads } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId, leads } = await seatViewer(context, request);
   const page = await gated(() => readTalk.threadPage(db, viewerId, params.threadId));
   // One address a thread: a link that names only the thread, or an old slug, lands on it.
   const at = `${homeOf(page.read)}/t/${page.thread.id}`;
@@ -46,13 +45,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-stack" data-gap="4">
-          <p>
-            <Link to={home} className="fx-club-thread-link">
-              &larr; {read.title}
-            </Link>
-          </p>
-          <h1 className="fx-club-thread-title">{thread.title}</h1>
+        <BackHead to={home} back={read.title} title={thread.title}>
           <div className="cap-cluster" data-gap="4">
             {leads ? (
               <button
@@ -83,7 +76,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             />
           </div>
           <FormError error={remove.error ?? pin.error} />
-        </div>
+        </BackHead>
         <Posts
           page={page}
           viewerId={viewerId}

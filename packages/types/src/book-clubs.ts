@@ -3,8 +3,15 @@
 // (`/reads/:id/join`, `/reads/:id/threads`, `/reads/:id/people` and the rest); only what is the club's alone is here.
 import type { BuyLink } from "./catalog";
 import type { BookRef, ProfileSummary } from "./common";
-import type { CreateReadInput, MySeat, ReadCard, ReadPeoplePage, ReadPrice } from "./reads";
-import type { ReadMeeting, ReadNote, ReadPoll, ReadThreadItem } from "./talk";
+import type {
+  CreateReadInput,
+  MySeat,
+  ReadCard,
+  ReadPageChapter,
+  ReadPeoplePage,
+  ReadPrice,
+} from "./reads";
+import type { ReadMeeting, ReadNote, ReadPoll, ReadPostItem, ReadThreadItem } from "./talk";
 
 /** The club a read belongs to. */
 export interface BookClubRef {
@@ -273,4 +280,42 @@ export interface ClubYear {
       }
     | { hidden: true }
     | null;
+}
+
+/** One chapter a meeting discusses, as the gate shows it to this viewer. A part it holds back is null, never an empty list. */
+export interface MeetingPrepChapter {
+  chapter: ReadPageChapter;
+  /** The leaders' shared notes in it, in book order. */
+  leaderNotes: ReadNote[] | null;
+  /** The members' shared notes in it, in book order: the first page; `moreNotes` says the chapter's own page has more. */
+  groupNotes: ReadNote[] | null;
+  moreNotes: boolean;
+  /** What was asked and said in the chapter's own talk: its top posts, oldest first. */
+  talk: ReadPostItem[] | null;
+}
+
+/** Whose turn it is to host: the member who has hosted least, and of those the one whose last turn is longest ago. */
+export interface NextHost {
+  id: string;
+  name: string;
+  /** Meetings of this club they have hosted. */
+  hosted: number;
+}
+
+/**
+ * GET /meetings/:id/prep: the meeting's own page. It gathers what the members shared on the chapters it discusses, each chapter
+ * open to the viewer only as far as they have read (the chapter's "Show me anyway" opens it), says how many are ready, and whose
+ * turn it is to host.
+ */
+export interface MeetingPrep {
+  meeting: ReadMeeting;
+  /** Where the meeting is held: a book club's page or a read's. */
+  place: { kind: "club" | "read"; slug: string; name: string };
+  /** The read whose chapters it discusses, when the viewer has a seat in it. */
+  read: { id: string; slug: string; title: string; bookId: string } | null;
+  chapters: MeetingPrepChapter[];
+  /** "7 of 10 have finished <the last chapter it discusses>". Counts only, never names. */
+  ready: { finished: number; of: number; chapterTitle: string } | null;
+  /** Offered while the meeting is ahead and has no host. */
+  nextHost: NextHost | null;
 }

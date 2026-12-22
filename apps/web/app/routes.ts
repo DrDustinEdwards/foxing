@@ -83,6 +83,7 @@ export default [
     route("reads/:slug/keepsake", "routes/read-keepsake.tsx"),
     route("messages", "routes/messages.tsx"),
     route("messages/:id", "routes/message.tsx"),
+    route("meetings/:id", "routes/meeting.tsx"),
     route("books/:slug/talk", "routes/book-talk.tsx"),
     route("books/:slug/talk/t/:threadId", "routes/read-thread.tsx", {
       id: "routes/book-talk-thread",

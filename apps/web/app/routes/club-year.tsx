@@ -10,7 +10,7 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Route } from "./+types/club-year";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   const thisYear = new Date().getUTCFullYear();
   const year = params.year ? Number(params.year) : thisYear;
   if (!Number.isInteger(year) || year < 2000 || year > thisYear)
