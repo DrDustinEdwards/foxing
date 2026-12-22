@@ -20,6 +20,7 @@ import { isJoinable, publishNeeds, readState } from "../domain/reads";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
+import * as safetyRepo from "../repositories/safety";
 import { books, clubs } from "../schema";
 import { readMeetings, readPolls } from "./clubs";
 import { mySeat } from "./seats";
@@ -211,6 +212,34 @@ export async function readChapterItems(
       gate: gate.answers(c.chapterId),
     };
   });
+}
+
+/** GET /reads/:id/reports: the leaders' queue, without who reported. */
+export async function readReports(
+  db: Db,
+  readId: string,
+  cursor?: string,
+): Promise<W.ReadReportsPage> {
+  const { rows, more } = await safetyRepo.listReadReports(
+    db,
+    readId,
+    decodeCursor(cursor) ?? undefined,
+  );
+  const people = await getProfileSummaries(
+    db,
+    rows.flatMap((r) => r.reportedUserId ?? []),
+  );
+  const last = rows.at(-1);
+  return {
+    reports: rows.map(({ reportedUserId, createdAt, ...r }) => ({
+      ...r,
+      targetType: r.targetType as W.ReportTarget,
+      reason: r.reason as W.ReportReason,
+      reported: people.get(reportedUserId ?? "") ?? null,
+      createdAt: createdAt.getTime(),
+    })),
+    nextCursor: more && last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
+  };
 }
 
 /** Each chapter's intro, for the leaders' edit to answer with. */

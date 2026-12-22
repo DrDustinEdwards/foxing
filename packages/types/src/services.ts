@@ -337,7 +337,7 @@ export interface DictionaryEntry {
 // Safety
 
 export interface ReportInput {
-  targetType: ReportTarget | "read";
+  targetType: ReportTarget;
   targetId: string;
   reason: ReportReason;
   note?: string;

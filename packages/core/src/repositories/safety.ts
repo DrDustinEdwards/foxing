@@ -1,5 +1,17 @@
 // Blocks and reports. Every read of other people's writing takes notBlocked, so what a blocked person writes is never fetched.
-import { and, desc, eq, isNotNull, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
 import type { Db } from "../db";
@@ -10,6 +22,7 @@ import {
   closeFriends,
   clubPosts,
   clubThreads,
+  clubs,
   diaryEntries,
   follows,
   profiles,
@@ -66,44 +79,86 @@ export async function listBlockedIds(db: Db, blockerId: string): Promise<string[
   return rows.map((r) => r.id);
 }
 
-// `shared` is what makes a thing reportable when it can also be private.
+const nothing = sql<string | null>`NULL`;
+const listText = sql<string>`${readingLists.title} || coalesce(char(10) || ${readingLists.description}, '')`;
+
+// `shared` is what makes a thing reportable when it can also be private. `read` is the read it was written in, whose leaders get
+// the report; `text` is what it says, kept with the report so the report still reads after the thing is edited or gone.
 const TARGETS = {
-  club_post: { table: clubPosts, id: clubPosts.id, author: clubPosts.authorId },
-  club_thread: { table: clubThreads, id: clubThreads.id, author: clubThreads.authorId },
+  club_post: {
+    table: clubPosts,
+    id: clubPosts.id,
+    author: clubPosts.authorId,
+    shared: eq(clubPosts.isRemoved, false),
+    read: sql<string | null>`(SELECT club_id FROM club_threads WHERE id = ${clubPosts.threadId})`,
+    text: clubPosts.content,
+  },
+  club_thread: {
+    table: clubThreads,
+    id: clubThreads.id,
+    author: clubThreads.authorId,
+    shared: eq(clubThreads.isRemoved, false),
+    read: clubThreads.clubId,
+    text: clubThreads.title,
+  },
   annotation: {
     table: annotations,
     id: annotations.id,
     author: annotations.userId,
-    shared: ne(annotations.visibility, "private"),
+    shared: and(ne(annotations.visibility, "private"), isNull(annotations.removedAt)),
+    read: annotations.clubId,
+    text: sql<string | null>`coalesce(${annotations.body}, ${annotations.selectedText})`,
   },
-  profile: { table: profiles, id: profiles.id, author: profiles.id },
+  profile: {
+    table: profiles,
+    id: profiles.id,
+    author: profiles.id,
+    read: nothing,
+    text: profiles.bio,
+  },
   book_review: {
     table: diaryEntries,
     id: diaryEntries.id,
     author: diaryEntries.userId,
     shared: and(ne(diaryEntries.visibility, "private"), isNotNull(diaryEntries.review)),
+    read: nothing,
+    text: diaryEntries.review,
   },
   reader_list: {
     table: readingLists,
     id: readingLists.id,
     author: readingLists.userId,
     shared: eq(readingLists.isPublic, true),
+    read: nothing,
+    text: listText,
+  },
+  // The read's own page: its title and About, which its leader wrote.
+  read: {
+    table: clubs,
+    id: clubs.id,
+    author: clubs.creatorId,
+    shared: isNotNull(clubs.publishedAt),
+    read: clubs.id,
+    listed: sql<number>`${clubs.visibility} = 'public'`,
+    text: sql<string>`${clubs.name} || coalesce(char(10) || ${clubs.description}, '')`,
   },
 };
 
-/** Who wrote a reportable thing, or null when it does not exist or is private. */
-export async function reportedAuthor(
-  db: Db,
-  type: Exclude<ReportTarget, "ai_answer">,
-  id: string,
-): Promise<string | null> {
+/** A reportable thing: who wrote it, the read it was written in and what it says. Null when it does not exist or is private. */
+export async function reported(db: Db, type: Exclude<ReportTarget, "ai_answer">, id: string) {
   const target = TARGETS[type];
   const [row] = await db
-    .select({ author: target.author })
+    .select({
+      author: target.author,
+      read: target.read,
+      text: target.text,
+      /** A read anyone can find; only the `read` target says so. */
+      listed: "listed" in target ? target.listed : sql<number>`0`,
+    })
     .from(target.table)
     .where(and(eq(target.id, id), "shared" in target ? target.shared : undefined))
     .limit(1);
-  return row?.author ?? null;
+  return row ?? null;
 }
 
 // One open report per person and target, decided inside the insert so two requests at once cannot both add one.
@@ -136,7 +191,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${readingLists.title} || coalesce(char(10) || ${readingLists.description}, ''), ${reported.bio}, ${reports.reportedText})`,
+      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, ${reports.reportedText}, ${reported.bio})`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))
@@ -150,6 +205,78 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
     .orderBy(reports.createdAt)
     .limit(limit)
     .offset(offset);
+}
+
+/**
+ * The open reports a read's leaders handle: about what was written in the read, by someone who is not leading it. A report on
+ * the read itself, or on what its leader or a co-leader wrote, is the admin's alone.
+ */
+export function forLeadersOf(readId: string): SQL | undefined {
+  return and(
+    eq(reports.clubId, readId),
+    eq(reports.status, "open"),
+    ne(reports.targetType, "read"),
+    sql`${reports.reportedUserId} NOT IN (SELECT user_id FROM club_members
+      WHERE club_id = ${readId} AND role IN ('owner', 'moderator') AND status IN ('active', 'past_due'))`,
+  );
+}
+
+/** A page of 50 of the leaders' queue, oldest first, and whether more follow. Who reported is not read. */
+export async function listReadReports(db: Db, readId: string, after?: { at: number; id: string }) {
+  const rows = await db
+    .select({
+      id: reports.id,
+      targetType: reports.targetType,
+      targetId: reports.targetId,
+      reason: reports.reason,
+      note: reports.note,
+      reportedText: reports.reportedText,
+      reportedUserId: reports.reportedUserId,
+      createdAt: reports.createdAt,
+    })
+    .from(reports)
+    .where(
+      and(
+        forLeadersOf(readId),
+        after
+          ? or(
+              gt(reports.createdAt, new Date(after.at)),
+              and(eq(reports.createdAt, new Date(after.at)), gt(reports.id, after.id)),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(reports.createdAt, reports.id)
+    .limit(51);
+  return { rows: rows.slice(0, 50), more: rows.length > 50 };
+}
+
+/** One report of the leaders' queue, or null. */
+export async function getReadReport(db: Db, readId: string, id: string) {
+  const [row] = await db
+    .select({ id: reports.id, targetType: reports.targetType, targetId: reports.targetId })
+    .from(reports)
+    .where(and(forLeadersOf(readId), eq(reports.id, id)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Closes every open report on one thing: once it is taken down, or let stand, each report of it is answered. */
+export async function closeReportsOn(
+  db: Db,
+  target: { targetType: string; targetId: string },
+  status: "actioned" | "dismissed",
+): Promise<void> {
+  await db
+    .update(reports)
+    .set({ status, handledAt: new Date() })
+    .where(
+      and(
+        eq(reports.targetType, target.targetType),
+        eq(reports.targetId, target.targetId),
+        eq(reports.status, "open"),
+      ),
+    );
 }
 
 /** False when no open report has that id. */

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { createDb, schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
@@ -299,5 +300,140 @@ describe("blocks and reports", () => {
       ["s1", "kys", "private"],
       ["s2", "kys", "private"],
     ]);
+  });
+
+  describe("reports to a read's leaders", () => {
+    type Queue = { reports: Record<string, unknown>[]; nextCursor: string | null };
+    const queue = async (user: string) =>
+      (await (await call("/reads/c1/reports", { user })).json()) as Queue;
+    const close = (user: string, id: unknown, action: string) =>
+      call(`/reads/c1/reports/${String(id)}`, { method: "POST", user, body: { action } });
+
+    beforeEach(async () => {
+      const d = db();
+      const role = (userId: string, to: "owner" | "moderator") =>
+        d.update(schema.clubMembers).set({ role: to }).where(eq(schema.clubMembers.userId, userId));
+      await role("ana", "owner");
+      await role("cy", "moderator");
+      await seedUser("dan");
+      await d.insert(schema.clubMembers).values({ clubId: "c1", userId: "dan" });
+    });
+
+    it("shows them what a reader wrote and was reported for, never who reported it", async () => {
+      await report("dan", {
+        targetType: "club_post",
+        targetId: "p2",
+        reason: "hate",
+        note: "rude",
+      });
+      for (const leader of ["ana", "cy"]) {
+        const { reports, nextCursor } = await queue(leader);
+        expect(nextCursor).toBeNull();
+        expect(reports).toHaveLength(1);
+        expect(reports[0]).toMatchObject({
+          targetType: "club_post",
+          targetId: "p2",
+          reason: "hate",
+          note: "rude",
+          reportedText: "from bob",
+          reported: { id: "bob" },
+        });
+        expect(JSON.stringify(reports[0])).not.toContain("dan");
+      }
+      expect((await call("/reads/c1/reports", { user: "bob" })).status).toBe(403);
+      await seedUser("eve");
+      expect((await call("/reads/c1/reports", { user: "eve" })).status).toBe(403);
+      expect((await call("/reads/c1/reports")).status).toBe(401);
+    });
+
+    it("keeps a report about a leader, a co-leader or the read itself for the admin alone", async () => {
+      await db()
+        .insert(schema.clubPosts)
+        .values({ id: "p3", threadId: "t1", authorId: "cy", content: "from cy" });
+      await report("dan", { targetType: "club_post", targetId: "p1", reason: "harassment" });
+      await report("dan", { targetType: "club_post", targetId: "p3", reason: "harassment" });
+      await report("dan", { targetType: "read", targetId: "c1", reason: "spam" });
+      expect((await queue("ana")).reports).toEqual([]);
+      expect((await queue("cy")).reports).toEqual([]);
+
+      const [first] = await db()
+        .select()
+        .from(schema.reports)
+        .where(eq(schema.reports.targetId, "p1"));
+      expect((await close("ana", first.id, "dismiss")).status).toBe(404);
+
+      await seedUser("admin");
+      const { items } = (await (await call("/admin/reports", { user: "admin" })).json()) as {
+        items: { targetType: string; content: string; reported: string }[];
+      };
+      expect(items.map((i) => i.targetType).sort()).toEqual(["club_post", "club_post", "read"]);
+      expect(items.find((i) => i.targetType === "read")).toMatchObject({
+        content: "C",
+        reported: "ana",
+      });
+    });
+
+    it("lets a co-leader take the reported post down, which answers every report of it", async () => {
+      await report("dan", { targetType: "club_post", targetId: "p2", reason: "hate" });
+      await report("ana", { targetType: "club_post", targetId: "p2", reason: "spam" });
+      const { reports } = await queue("cy");
+      expect(reports).toHaveLength(2);
+      expect((await close("bob", reports[0].id, "remove")).status).toBe(403);
+      expect((await close("cy", reports[0].id, "erase")).status).toBe(422);
+      expect((await close("cy", reports[0].id, "remove")).status).toBe(200);
+
+      const [post] = await db()
+        .select()
+        .from(schema.clubPosts)
+        .where(eq(schema.clubPosts.id, "p2"));
+      expect(post).toMatchObject({ isRemoved: true, removedBy: "cy" });
+      expect((await queue("cy")).reports).toEqual([]);
+      const rows = await db().select().from(schema.reports);
+      expect(rows.map((r) => r.status)).toEqual(["actioned", "actioned"]);
+      expect((await close("cy", reports[0].id, "remove")).status).toBe(404);
+      expect((await close("cy", reports[1].id, "dismiss")).status).toBe(404);
+    });
+
+    it("lets the leader let it stand, and still answers when the thing has already gone", async () => {
+      await report("dan", { targetType: "club_thread", targetId: "t2", reason: "other" });
+      await report("dan", { targetType: "club_post", targetId: "p2", reason: "other" });
+      const { reports } = await queue("ana");
+      const of = (type: string) => reports.find((r) => r.targetType === type)?.id;
+
+      expect((await close("ana", of("club_thread"), "dismiss")).status).toBe(200);
+      const [thread] = await db()
+        .select()
+        .from(schema.clubThreads)
+        .where(eq(schema.clubThreads.id, "t2"));
+      expect(thread.isRemoved).toBe(false);
+
+      await db()
+        .update(schema.clubPosts)
+        .set({ isRemoved: true })
+        .where(eq(schema.clubPosts.id, "p2"));
+      expect((await close("ana", of("club_post"), "remove")).status).toBe(200);
+      const rows = await db().select().from(schema.reports).orderBy(schema.reports.targetType);
+      expect(rows.map((r) => [r.targetType, r.status])).toEqual([
+        ["club_post", "actioned"],
+        ["club_thread", "dismissed"],
+      ]);
+    });
+
+    it("takes a report on a read's post only from someone with a seat in it", async () => {
+      await seedUser("eve");
+      const post = { targetType: "club_post", targetId: "p2", reason: "spam" };
+      expect((await report("eve", post)).status).toBe(404);
+      expect((await report("eve", { ...post, targetType: "read", targetId: "c1" })).status).toBe(
+        201,
+      );
+      await db()
+        .update(schema.clubs)
+        .set({ visibility: "private" })
+        .where(eq(schema.clubs.id, "c1"));
+      await seedUser("fay");
+      expect((await report("fay", { ...post, targetType: "read", targetId: "c1" })).status).toBe(
+        404,
+      );
+    });
   });
 });
