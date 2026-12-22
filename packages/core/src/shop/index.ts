@@ -5,11 +5,11 @@ import { stripeCaller } from "../billing/stripe-call";
 
 /** A Printful product named "Adventure: Sectional chart tee" is on the Adventure shelf as "Sectional chart tee". */
 export const SHOP_THEMES = [
-  { slug: "adventure", name: "Adventure", blurb: "Aviation and the open sky." },
   { slug: "romance", name: "Romance", blurb: "For slow burns and last pages." },
-  { slug: "mystery", name: "Mystery", blurb: "Clues, lamps and locked rooms." },
-  { slug: "science-fiction", name: "Science fiction", blurb: "Other worlds and strange machines." },
-  { slug: "history", name: "History", blurb: "Old art and old words, drawn again." },
+  { slug: "horror", name: "Horror", blurb: "Read it with the lights on." },
+  { slug: "fantasy", name: "Fantasy", blurb: "Maps, magic, and one more chapter." },
+  { slug: "mystery", name: "Mystery", blurb: "Clues, lamps, and locked rooms." },
+  { slug: "adventure", name: "Adventure", blurb: "Far places and narrow escapes." },
 ] as const;
 
 /** One flat price per order, United States only. */
