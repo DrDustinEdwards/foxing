@@ -80,6 +80,9 @@ describe("a chapter's thread", () => {
       await call("/reads/read/threads", { user: "reader" }),
     );
     expect(general.threads).toEqual([]);
+    // Nor on the old club page, which the phone still reads.
+    const old = await json<{ threads: unknown[] }>(await call("/clubs/read", { user: "slow" }));
+    expect(old.threads).toEqual([]);
 
     // A chapter that has not opened has a thread nobody but the leaders can reach.
     const later = await readTalk.chapterThread(db(), "read", ids[1]);
