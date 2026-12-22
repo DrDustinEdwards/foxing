@@ -8,12 +8,8 @@ import { IconTabButton } from "@/components/ui/underline-tabs";
 import { useColors } from "@/constants/colors";
 import { DiscussionStarterSheet } from "@/components/clubs/discussion-starter-sheet";
 import { ClubJoinCta } from "@/components/clubs/club-join-cta";
-import {
-  DiscussionsTab,
-  ReadingTab,
-  MembersTab,
-  AboutTab,
-} from "@/components/clubs/club-detail-tabs";
+import { DiscussionsTab, MembersTab, AboutTab } from "@/components/clubs/club-detail-tabs";
+import { ReadingTab } from "@/components/clubs/club-reading-tab";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { NewThreadSheet } from "@/components/clubs/new-thread-sheet";
 import { BackHeader } from "@/components/ui/back-header";
