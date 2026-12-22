@@ -16,9 +16,10 @@ export {
 } from "./uploads";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
+export * as bookClubsDomain from "./book-clubs";
+export * as bookForum from "./book-forum";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
-export * as clubsDomain from "./clubs";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 
 export * as socialDomain from "./social";
@@ -75,6 +76,7 @@ export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
+export { importShelf } from "./shelf-import";
 export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
 export { refreshCatalogContents } from "./stored-contents";

@@ -2,7 +2,7 @@ import { useColors } from "@/constants/colors";
 import { CoverBox } from "@/components/book/cover-box";
 import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
-import type { ClubCard } from "@foxing/types";
+import type { ReadCard } from "@foxing/types";
 import { BookOpen, CaretDown, CaretUp } from "phosphor-react-native";
 import { useState } from "react";
 import { SectionBlock, SectionLabel } from "@/components/ui/section-label";
@@ -96,7 +96,7 @@ export function ChipRow({
   );
 }
 
-export function ClubMiniCard({ club, onPress }: { club: ClubCard; onPress: () => void }) {
+export function ReadMiniCard({ read, onPress }: { read: ReadCard; onPress: () => void }) {
   const colors = useColors();
   return (
     <Pressable
@@ -109,19 +109,19 @@ export function ClubMiniCard({ club, onPress }: { club: ClubCard; onPress: () =>
         style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
         numberOfLines={2}
       >
-        {club.name}
+        {read.title}
       </Text>
-      {club.currentBook ? (
+      {read.book ? (
         <Text
           style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
           numberOfLines={1}
         >
-          Reading {club.currentBook.title}
+          Reading {read.book.title}
         </Text>
       ) : null}
       <View className="flex-row items-center justify-between" style={{ marginTop: 8 }}>
         <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
-          {club.memberCount} member{club.memberCount === 1 ? "" : "s"}
+          {read.seatsTaken} reader{read.seatsTaken === 1 ? "" : "s"}
         </Text>
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
           Open →

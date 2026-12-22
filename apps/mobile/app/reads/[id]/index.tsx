@@ -1,5 +1,4 @@
 import {
-  useConfirmAdult,
   useJoinByCode,
   useJoinRead,
   useLeaveRead,
@@ -9,10 +8,9 @@ import {
 } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
-import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
 import { ThreadRow } from "@/components/reads/thread-row";
@@ -22,7 +20,11 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { keys } from "@foxing/client";
+import { isNotFound } from "@/components/ui/error-state";
+import { clubPath } from "@/lib/club-words";
+import { useBookClubPage } from "@foxing/client/book-clubs";
 import { useSeatLink } from "@/lib/store";
+import { useConfirmAdultHere } from "@/lib/store-age";
 import { webUrlOrNull } from "@/lib/web-url";
 
 const ROW =
@@ -38,12 +40,17 @@ export default function ReadScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
   const seatLink = useSeatLink();
+  const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
 
+  // A notification or an old link may name a book club by a read's address, which answers not found for a club.
+  if (readPage.isError && isNotFound(readPage.error) && isClub.data)
+    return <Redirect href={clubPath(isClub.data.club.id, code) as never} />;
+
   return (
     <ReadFrame
-      query={readPage}
+      query={isClub.isPending && readPage.isError ? { ...readPage, isPending: true } : readPage}
       notFound="We couldn't find that read."
       title={(page) => page.read.title}
       refresh={[keys.readPages]}
@@ -52,6 +59,7 @@ export default function ReadScreen() {
         const { read } = page;
         return (
           <>
+            {read.club ? <ClubLink club={read.club} words={`Part of ${read.club.name}`} /> : null}
             {read.book ? (
               <Text
                 accessibilityRole="link"
@@ -97,6 +105,20 @@ export default function ReadScreen() {
   );
 }
 
+function ClubLink({ club, words }: { club: W.BookClubRef; words: string }) {
+  const colors = useColors();
+  const router = useRouter();
+  return (
+    <Text
+      accessibilityRole="link"
+      onPress={() => router.push(clubPath(club.id) as never)}
+      style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.brandText, paddingVertical: 8 }}
+    >
+      {words}
+    </Text>
+  );
+}
+
 const WAITING: Partial<Record<W.SeatStatus, string>> = {
   requested: "You asked to join. The leader has not answered yet.",
   waitlisted: "You are on the waiting list.",
@@ -111,7 +133,7 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
-  const confirmAdult = useConfirmAdult();
+  const confirmAdult = useConfirmAdultHere();
   const line = { fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary };
 
   const waiting = seat ? WAITING[seat.status] : undefined;
@@ -138,7 +160,7 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         <Button
           label="I am 18 or over"
           disabled={confirmAdult.pending}
-          onPress={() => confirmAdult.fire()}
+          onPress={() => void confirmAdult.fire()}
         />
         {confirmAdult.error ? (
           <Text style={[line, { color: colors.error }]}>{confirmAdult.error}</Text>
@@ -156,6 +178,10 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
       />
       {(join.error ?? byCode.error) ? (
         <Text style={[line, { color: colors.error }]}>{join.error ?? byCode.error}</Text>
+      ) : null}
+      {/* A club's read is joined by joining its club. */}
+      {read.club && (join.error ?? byCode.error) ? (
+        <ClubLink club={read.club} words={`Go to ${read.club.name}`} />
       ) : null}
     </View>
   );
@@ -252,7 +278,7 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const canWrite = read.state !== "cancelled" && !muted; // codespell:ignore
   const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
-  const [sheet, setSheet] = useState<"thread" | "starter" | null>(null);
+  const [sheet, setSheet] = useState<"thread" | null>(null);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   const openThread = (threadId: string) => {
     setSheet(null);
@@ -310,11 +336,8 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
       ))}
       {canWrite ? (
-        <View className="flex-row" style={{ gap: 8, marginTop: 8 }}>
+        <View className="flex-row" style={{ marginTop: 8 }}>
           <Button label="New thread" quiet onPress={() => setSheet("thread")} />
-          {leads && read.book ? (
-            <Button label="Draft questions with AI" quiet onPress={() => setSheet("starter")} />
-          ) : null}
         </View>
       ) : null}
 
@@ -349,14 +372,6 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
       <NewThreadSheet
         visible={sheet === "thread"}
         clubId={read.id}
-        onClose={() => setSheet(null)}
-        onPosted={openThread}
-      />
-      <DiscussionStarterSheet
-        visible={sheet === "starter"}
-        clubId={read.id}
-        bookTitle={read.book?.title ?? null}
-        bookId={read.book?.id ?? null}
         onClose={() => setSheet(null)}
         onPosted={openThread}
       />

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
-import { clubs } from "./clubs";
+import { clubMeetings, clubs } from "./clubs";
 
 export const billingEvents = sqliteTable("billing_events", {
   id: text("id").primaryKey(), // Stripe event id (evt_...)
@@ -39,6 +39,9 @@ export const orders = sqliteTable(
     payerName: text("payer_name"),
     payerEmail: text("payer_email"),
     invoiceRef: text("invoice_ref"),
+    meetingId: text("meeting_id").references(() => clubMeetings.id, { onDelete: "set null" }), // a ticket, or a share of a cost
+    forUserId: text("for_user_id").references(() => user.id, { onDelete: "set null" }), // who a gifted seat is for, once claimed
+    giftCode: text("gift_code"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -47,6 +50,10 @@ export const orders = sqliteTable(
     index("orders_club_idx").on(t.clubId),
     uniqueIndex("orders_provider_ref_uq").on(t.provider, t.providerRef),
     uniqueIndex("orders_checkout_uq").on(t.stripeCheckoutId),
+    uniqueIndex("orders_gift_code_uq").on(t.giftCode),
+    uniqueIndex("orders_pending_meeting_uq")
+      .on(t.userId, t.meetingId)
+      .where(sql`status = 'pending' AND meeting_id IS NOT NULL`),
     uniqueIndex("orders_subscription_uq").on(t.stripeSubscriptionId),
     uniqueIndex("orders_payment_intent_uq").on(t.stripePaymentIntentId),
     // The checkout claim: one open order per person and thing bought. Two indexes, so two orders whose reads are gone never collide.

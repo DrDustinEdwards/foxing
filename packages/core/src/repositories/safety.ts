@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   isNotNull,
   isNull,
   ne,
@@ -20,6 +21,7 @@ import {
   annotations,
   blocks,
   closeFriends,
+  clubMembers,
   clubPosts,
   clubThreads,
   clubs,
@@ -49,6 +51,27 @@ export async function hasBlocked(
     .select({ x: sql<number>`1` })
     .from(blocks)
     .where(and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId)))
+    .limit(1);
+  return !!row;
+}
+
+/** Whether a block stands, either way, between this person and any of the people who lead a read or a club. */
+export async function blockedWithLeaders(db: Db, userId: string, readId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ x: sql<number>`1` })
+    .from(blocks)
+    .innerJoin(
+      clubMembers,
+      and(
+        eq(clubMembers.clubId, readId),
+        eq(clubMembers.status, "active"),
+        inArray(clubMembers.role, ["owner", "moderator"]),
+        or(
+          and(eq(blocks.blockerId, userId), eq(blocks.blockedId, clubMembers.userId)),
+          and(eq(blocks.blockedId, userId), eq(blocks.blockerId, clubMembers.userId)),
+        ),
+      ),
+    )
     .limit(1);
   return !!row;
 }

@@ -1,5 +1,5 @@
 // A read's chapters and its seats: data access only. The read is a row of `clubs`, a seat a row of `club_members`
-// (repositories/clubs.ts holds the reads of those two tables that the old club screens share).
+// (repositories/clubs.ts holds the reads of those two tables that the polls, meetings and talk share).
 import { notInList } from "@dustinedwards/site-runtime/d1";
 import {
   and,

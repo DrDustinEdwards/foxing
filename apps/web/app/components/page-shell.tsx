@@ -15,15 +15,26 @@ import { THEME_PREF_KEY } from "~/lib/theme";
 import type { loader as RootLoader } from "~/root";
 import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
-import { BooksPanel, booksGroups } from "./nav/header-panels";
+import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
 import { Container } from "./ui";
 
-// The signed-in menu leads with the reader's day and reads. Picks, awards, the feed and People stay at their addresses
-// (footer and account menu), off the main menu.
-const SIGNED_IN = [
-  { id: "today", href: "/today", label: "Today" },
+// The signed-in menu is the reader's own first (their day, their books, finding a book), then the people they read with.
+// Friends is the feed and People; picks, awards and Book of the Month are inside Books.
+const TODAY = { id: "today", href: "/today", label: "Today" };
+const LIBRARY = { id: "library", href: "/library", label: "Library" };
+const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
+const WITH_OTHERS = [
+  CLUBS,
+  { id: "friends", href: "/feed", label: "Friends" },
   { id: "reads", href: "/reads", label: "Reads" },
-  { id: "library", href: "/library", label: "Library" },
+];
+// The small-screen tab bar.
+const TABS = [
+  TODAY,
+  { href: "/books", label: "Books" },
+  LIBRARY,
+  CLUBS,
+  { href: "/me", label: "Me" },
 ];
 
 const isCurrent = (pathname: string, href: string) =>
@@ -52,14 +63,21 @@ function SiteNav() {
     current: isCurrent(pathname, s.href),
   });
   const sections: HeaderSection[] = [
-    ...(user ? SIGNED_IN.map(link) : []),
+    ...(user ? [TODAY, LIBRARY].map(link) : []),
     {
       id: "books",
       label: "Books",
-      current: isCurrent(pathname, "/books") || isCurrent(pathname, "/awards"),
-      groups: booksGroups,
-      panel: <BooksPanel />,
+      current: BOOKS_PATHS.some((p) => isCurrent(pathname, p)),
+      groups: booksGroups(Boolean(user)),
+      panel: <BooksPanel signedIn={Boolean(user)} />,
     },
+    ...(user
+      ? WITH_OTHERS.map((s) => ({
+          ...link(s),
+          current:
+            isCurrent(pathname, s.href) || (s.id === "friends" && isCurrent(pathname, "/people")),
+        }))
+      : []),
     link({ id: "journal", href: "/journal", label: "Journal" }),
   ];
 
@@ -222,10 +240,12 @@ export function PageShell({ children }: { children: React.ReactNode }) {
         <SiteTabs
           label="Your Foxing"
           renderLink={routerRenderLink}
-          tabs={[...SIGNED_IN, { href: "/me", label: "Me" }].map((t) => ({
+          tabs={TABS.map((t) => ({
             href: t.href,
             label: t.label,
-            current: isCurrent(pathname, t.href),
+            current: (t.href === "/books" ? BOOKS_PATHS : [t.href]).some((p) =>
+              isCurrent(pathname, p),
+            ),
           }))}
         />
       ) : null}

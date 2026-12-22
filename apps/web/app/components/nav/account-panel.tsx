@@ -1,4 +1,4 @@
-// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and the four it lacks pass their own path.
+// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and the three it lacks pass their own path.
 import type { HeaderAccount } from "capsomer/react/site-header";
 import {
   Icon,
@@ -11,31 +11,17 @@ import {
 } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
 import type { NavUser } from "~/lib/nav.server";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import { Avatar, avatarInitials } from "../ui";
 
 const OWN = {
-  findnext:
-    "M11 4l1.5 4L16.5 9.5 12.5 11 11 15l-1.5-4L5.5 9.5 9.5 8zM17.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z",
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
   admin: "M12 3.5l7 2.8v4.7c0 4.3-2.9 7.2-7 8.5-4.1-1.3-7-4.2-7-8.5V6.3z",
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
-const READING_LINKS = [
-  { to: "/stats", label: "Stats", icon: iconStats },
-  { to: "/goals", label: "Goals", icon: iconGoals },
-  { to: "/year", label: "Year in reading", icon: iconAward },
-];
-const COLLECTION_LINKS = [
-  { to: "/lists", label: "Lists" },
-  { to: "/diary", label: "Diary" },
-  { to: "/highlights", label: "Highlights" },
-  { to: "/commonplace", label: "Commonplace" },
-];
-const READER_LINKS = [
-  { to: "/feed", label: "Feed" },
-  { to: "/people", label: "People" },
-];
+const READING_ICONS = [iconStats, iconGoals, iconAward];
+const ME_LINK = { to: "/me", label: "Me" };
 
 function MenuLink({
   to,
@@ -152,10 +138,10 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ...READING_LINKS.map((l) => ({ label: l.label, href: l.to })),
-          { label: "Vocabulary", href: "/vocabulary" },
-          ...[...COLLECTION_LINKS, ...READER_LINKS].map((l) => ({ label: l.label, href: l.to })),
-          { label: "Find next book", href: "/find-next-book" },
+          ...[ME_LINK, ...READING_LINKS, VOCABULARY_LINK, ...COLLECTION_LINKS].map((l) => ({
+            label: l.label,
+            href: l.to,
+          })),
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Profile", href: `/u/${user.username}` },
           { label: "Settings", href: "/settings" },
@@ -227,21 +213,22 @@ function AccountPanel({
       </dl>
 
       <div className="fx-acct-group">
-        {READING_LINKS.map((l) => (
-          <MenuLink key={l.to} to={l.to} label={l.label} icon={l.icon} />
+        <MenuLink {...ME_LINK} icon={OWN.profile} />
+        {READING_LINKS.map((l, i) => (
+          <MenuLink key={l.to} {...l} icon={READING_ICONS[i]} />
         ))}
-        <MenuLink to="/vocabulary" label="Vocabulary" sublabel={vocab} icon={iconBook} />
+        <MenuLink {...VOCABULARY_LINK} sublabel={vocab} icon={iconBook} />
       </div>
 
       <div className="fx-acct-group">
         <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
-        <LinksRow label="Readers" icon={OWN.profile} links={READER_LINKS} />
       </div>
 
-      <div className="fx-acct-group">
-        <MenuLink to="/find-next-book" label="Find next book" icon={OWN.findnext} />
-        {user.isAdmin ? <MenuLink to="/admin" label="Admin dashboard" icon={OWN.admin} /> : null}
-      </div>
+      {user.isAdmin ? (
+        <div className="fx-acct-group">
+          <MenuLink to="/admin" label="Admin dashboard" icon={OWN.admin} />
+        </div>
+      ) : null}
 
       <div className="fx-acct-foots">
         <FooterAction icon={OWN.profile} label="Profile" to={`/u/${user.username}`} />
