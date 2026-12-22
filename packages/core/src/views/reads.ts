@@ -179,6 +179,15 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
   };
 }
 
+const rowOf = <R>(r: { read: R }) => r.read;
+
+/** Each card with the person's own seat in it; `rows` and `cards` are in the same order. */
+export const withSeats = <C>(rows: { seat: { role: string; status: string } }[], cards: C[]) =>
+  cards.map((card, i) => ({
+    ...card,
+    seat: { role: rows[i].seat.role as W.SeatRole, status: rows[i].seat.status as W.SeatStatus },
+  }));
+
 /**
  * GET /reads/mine: every read the person has a seat in or is waiting on, a book club's reads among them and never the club itself.
  * An invitation shows once its read is published.
@@ -187,14 +196,7 @@ export async function myReads(db: Db, userId: string): Promise<W.MyReadCard[]> {
   const rows = (await readsRepo.listSeatsForUser(db, userId)).filter(
     (r) => (r.read.publishedAt || r.read.creatorId === userId) && !isBookClub(r.read),
   );
-  const cards = await readCards(
-    db,
-    rows.map((r) => r.read),
-  );
-  return cards.map((card, i) => ({
-    ...card,
-    seat: { role: rows[i].seat.role as W.SeatRole, status: rows[i].seat.status as W.SeatStatus },
-  }));
+  return withSeats(rows, await readCards(db, rows.map(rowOf)));
 }
 
 /** Chapters in a row finished within 48 hours of opening, counted back from the newest open one, which may still be running. */

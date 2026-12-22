@@ -1,9 +1,9 @@
-import { useReadPeople } from "@foxing/client";
+import { useLeaveRead, useReadPeople } from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
 import type { ReadPeoplePage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { ShowMore } from "../ui";
+import { FormError, ShowMore } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, and who leads. `first` is the page the server sent. */
 export function Members({
@@ -42,5 +42,38 @@ export function Members({
       )}
       <ShowMore list={list} />
     </section>
+  );
+}
+
+/** Giving up a seat in a read or a place in a book club; the leader hands over or closes instead. */
+export function Leave({
+  readId,
+  label,
+  note,
+  onLeft,
+}: {
+  readId: string;
+  label: string;
+  note?: string;
+  onLeft: () => void;
+}) {
+  const leave = useLeaveRead();
+  return (
+    <div className="cap-stack" data-gap="3" data-align="start">
+      <button
+        type="button"
+        className="cap-btn"
+        disabled={leave.pending}
+        onClick={() => void leave.run({ readId }).then((left) => left && onLeft())}
+      >
+        {label}
+      </button>
+      {note ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {note}
+        </p>
+      ) : null}
+      <FormError error={leave.error} />
+    </div>
   );
 }

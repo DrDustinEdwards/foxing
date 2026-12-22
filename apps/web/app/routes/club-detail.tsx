@@ -1,4 +1,4 @@
-import { useJoinByCode, useJoinRead, useLeaveRead, useReadLive } from "@foxing/client";
+import { useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
@@ -8,7 +8,7 @@ import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { PageShell } from "~/components/page-shell";
-import { Members } from "~/components/reads/members";
+import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
@@ -94,7 +94,6 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
   // A mute that has run out still comes with its past time.
   const [now] = useState(() => Date.now());
   const canWrite = (seat.mutedUntil ?? 0) <= now;
-  const leave = useLeaveRead();
   const navigate = useNavigate();
   useReadLive(club.id);
 
@@ -146,22 +145,12 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
           <MeetingsSection readId={club.id} meetings={page.meetings} leads />
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
           {seat.role === "owner" ? null : (
-            <div className="cap-stack" data-gap="3" data-align="start">
-              <button
-                type="button"
-                className="cap-btn"
-                disabled={leave.pending}
-                onClick={() =>
-                  void leave.run({ readId: club.id }).then((left) => left && navigate("/clubs"))
-                }
-              >
-                Leave this club
-              </button>
-              <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                Leaving also gives up your seat in what the club is reading.
-              </p>
-              <FormError error={leave.error} />
-            </div>
+            <Leave
+              readId={club.id}
+              label="Leave this club"
+              note="Leaving also gives up your seat in what the club is reading."
+              onLeft={() => void navigate("/clubs")}
+            />
           )}
         </aside>
       </div>

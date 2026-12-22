@@ -3,7 +3,6 @@ import {
   useConfirmAdult,
   useJoinByCode,
   useJoinRead,
-  useLeaveRead,
   useReadLive,
   useReadPage,
   useSeatCheckout,
@@ -14,7 +13,7 @@ import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
-import { Members } from "~/components/reads/members";
+import { Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -197,7 +196,6 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
   // A mute that has run out still comes with its past time.
   const [now] = useState(() => Date.now());
   const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
-  const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
 
   return (
@@ -256,22 +254,12 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
           <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
           <Members readId={read.id} title="Readers" />
           {seat.role === "owner" ? null : (
-            <div className="cap-stack" data-gap="3" data-align="start">
-              <button
-                type="button"
-                className="cap-btn"
-                disabled={leave.pending}
-                // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
-                onClick={() =>
-                  void leave
-                    .run({ readId: read.id })
-                    .then((left) => left && window.location.reload())
-                }
-              >
-                Leave this read
-              </button>
-              <FormError error={leave.error} />
-            </div>
+            <Leave
+              readId={read.id}
+              label="Leave this read"
+              // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
+              onLeft={() => window.location.reload()}
+            />
           )}
         </aside>
       </div>

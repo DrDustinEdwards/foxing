@@ -9,7 +9,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
-import { readCards } from "./reads";
+import { readCards, withSeats } from "./reads";
 import { mySeat, readPeople } from "./seats";
 
 type Row = clubsRepo.Club;
@@ -52,14 +52,13 @@ export async function listedBookClubs(db: Db): Promise<W.BookClubCard[]> {
 /** GET /clubs/mine: the clubs a person is in or waiting on. */
 export async function myBookClubs(db: Db, userId: string): Promise<W.MyBookClubCard[]> {
   const rows = await clubsOf(db, userId);
-  const found = await cards(
-    db,
-    rows.map((r) => r.read),
+  return withSeats(
+    rows,
+    await cards(
+      db,
+      rows.map((r) => r.read),
+    ),
   );
-  return found.map((card, i) => ({
-    ...card,
-    seat: { role: rows[i].seat.role as W.SeatRole, status: rows[i].seat.status as W.SeatStatus },
-  }));
 }
 
 export async function bookClubsIndex(db: Db, userId: string): Promise<W.BookClubsIndex> {
