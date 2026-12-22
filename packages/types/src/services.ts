@@ -46,7 +46,8 @@ export type NotificationCategory =
   | "reactions"
   | "club_activity"
   | "club_admin"
-  | "milestones";
+  | "milestones"
+  | "messages";
 
 export type ReadNotificationType =
   | "chapter_open"
@@ -67,6 +68,8 @@ export interface NotificationTarget {
   chapterId?: string;
   threadId?: string;
   orderId?: string;
+  /** A one-to-one conversation. */
+  conversationId?: string;
 }
 
 export interface ReadNotificationPrefs {

@@ -18,5 +18,6 @@ export function notificationPath(data: W.NotificationTarget | null | undefined):
   if (data?.readId) return `/reads/${data.readId}`;
   if (data?.clubId && data.threadId) return `/reads/${data.clubId}/t/${data.threadId}`;
   if (data?.clubId) return `/reads/${data.clubId}`;
+  if (data?.conversationId) return `/messages/${data.conversationId}`;
   return null;
 }

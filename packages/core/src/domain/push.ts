@@ -26,6 +26,7 @@ export const PUSH_CATEGORIES = [
   "club_activity",
   "club_admin",
   "milestones",
+  "messages",
 ] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
@@ -39,6 +40,7 @@ const CATEGORY_DEFAULT: Record<PushCategory, boolean> = {
   club_activity: false, // poll churn is noisy
   club_admin: true,
   milestones: true,
+  messages: true,
 };
 
 const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
@@ -63,6 +65,8 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   club_ownership: "club_admin",
   goal_met: "milestones",
   badge_earned: "milestones",
+  message_request: "messages",
+  message: "messages",
 };
 
 export function pushCategoryFor(notificationType: string): PushCategory | null {

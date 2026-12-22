@@ -97,6 +97,7 @@ export const NOTIFICATION_LABELS: Record<W.NotificationCategory, { label: string
   club_activity: { label: "Club activity" },
   club_admin: { label: "Club admin" },
   milestones: { label: "Reading milestones" },
+  messages: { label: "Messages" },
 };
 export const NOTIFICATION_CATEGORIES = Object.keys(NOTIFICATION_LABELS) as W.NotificationCategory[];
 
