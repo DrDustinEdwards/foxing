@@ -50,7 +50,7 @@
       "reason": "hydrates React for the email-change link"
     },
     "routes/login": {
-      "budget_bytes": 220600,
+      "budget_bytes": 220900,
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
@@ -62,11 +62,11 @@
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings"
     },
     "routes/sign-in-confirm": {
-      "budget_bytes": 220500,
+      "budget_bytes": 220800,
       "reason": "hydrates React for the sign-in form"
     },
     "routes/signup": {
-      "budget_bytes": 220500,
+      "budget_bytes": 220800,
       "reason": "hydrates React for the sign-in form"
     }
   },
