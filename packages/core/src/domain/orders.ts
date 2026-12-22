@@ -143,14 +143,14 @@ async function claimOrder(
   now: Date,
 ): Promise<Order> {
   const clubId = values.clubId ?? null;
+  const same = (o: Order) =>
+    o.priceKind === values.priceKind &&
+    o.seatCount === (values.seatCount ?? 1) &&
+    o.amountCents === values.amountCents;
   const open = await ordersRepo.getPendingOrder(db, values.userId, clubId);
   if (open) {
     const fresh = open.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
-    const same =
-      open.priceKind === values.priceKind &&
-      open.seatCount === (values.seatCount ?? 1) &&
-      open.amountCents === values.amountCents;
-    if (fresh && same) return open;
+    if (fresh && same(open)) return open;
     // A different choice while the first session can still be paid would let both be paid.
     if (fresh) throw checkoutOpen();
     await ordersRepo.setOrder(db, open.id, { status: "expired" }, "pending");
@@ -160,7 +160,7 @@ async function claimOrder(
   } catch {
     // Lost a race with the buyer's other tab, which holds the claim now.
     const theirs = await ordersRepo.getPendingOrder(db, values.userId, clubId);
-    if (theirs) return theirs;
+    if (theirs && same(theirs)) return theirs;
     throw checkoutOpen();
   }
 }
@@ -173,11 +173,9 @@ export async function startPlusCheckout(
   origin: string,
 ): Promise<OpenedCheckout> {
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
-  // A second checkout would start a second subscription on the same customer.
-  if (
-    profile?.subscriptionTier === "plus" ||
-    ["active", "trialing", "past_due"].includes(profile?.subscriptionStatus ?? "")
-  )
+  // A second checkout would start a second subscription on the same customer. The tier is the test: it is on exactly while a
+  // Plus order of theirs is live.
+  if (profile?.subscriptionTier === "plus")
     throw domainErrors.conflict(
       "You already have a subscription. Manage it from the billing portal.",
     );
@@ -195,8 +193,8 @@ export async function startPlusCheckout(
   );
   return openCheckout(m, order, buyer, {
     line: { priceId: priceIdForPlan(plan, prices) },
-    // The free trial is for a reader who has never subscribed.
-    trialDays: profile?.stripeCustomerId ? null : TRIAL_DAYS,
+    // The free trial is for a reader who has never subscribed. Having a Stripe customer does not say so: buying a seat makes one.
+    trialDays: profile?.subscriptionStatus ? null : TRIAL_DAYS,
     successUrl: `${origin}/settings?billing=success`,
     cancelUrl: `${origin}/settings?billing=canceled`,
   });
@@ -232,7 +230,8 @@ export async function startSeatCheckout(
     !club.publishedAt ||
     club.cancelledAt ||
     !club.priceCents ||
-    !club.currency ||
+    // One currency for now: the card fee Stripe reports and a leader's debt are both counted in Foxing's own.
+    club.currency !== "usd" ||
     !club.priceKind
   )
     throw domainErrors.conflict("This read is not selling seats.");
@@ -365,7 +364,9 @@ async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise
     await m.client.createRefund({
       paymentIntentId: payment.stripePaymentIntentId,
       amountCents: cents,
-      idempotencyKey: `refund:${payment.id}:${total}`,
+      // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
+      // with another amount, which Stripe would refuse.
+      idempotencyKey: `refund:${payment.id}:${total}:${cents}`,
     });
     await applyRefund(m.db, payment.stripePaymentIntentId, total, now);
   }
@@ -453,9 +454,19 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
       })
     : null;
   if (plus && tierForStatus(plus.status) === "plus") await end(plus.id);
-  for (const order of await ordersRepo.listOrdersForUser(m.db, userId)) {
-    const live = order.status === "paid" || order.status === "past_due";
-    if (live && order.provider === "stripe" && order.stripeSubscriptionId)
-      await end(order.stripeSubscriptionId);
+  for (const order of await ordersRepo.listChargeableOrders(m.db, userId)) {
+    if (order.stripeSubscriptionId) await end(order.stripeSubscriptionId);
+    // A checkout left open in another tab could still be paid by someone who no longer has an account.
+    if (order.status !== "pending") continue;
+    const { stripeCheckoutId } = order;
+    if (stripeCheckoutId)
+      await m.client.expireCheckoutSession(stripeCheckoutId).catch((err) => {
+        logEvent(
+          "billing_end_failed",
+          { userId, stripeCheckoutId, error: String(err) },
+          { level: "error" },
+        );
+      });
+    await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
   }
 }

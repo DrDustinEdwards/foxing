@@ -159,6 +159,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         "checkout/sessions",
         {
           mode: monthly ? "subscription" : "payment",
+          // Cards (and the wallets that are cards) say yes or no at once. A bank debit takes days to say, long after the seat
+          // was let go.
+          payment_method_types: ["card"],
           line_items: [
             "priceId" in a.line
               ? { price: a.line.priceId, quantity: a.quantity }

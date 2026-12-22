@@ -12,13 +12,16 @@ export class StripeError extends Error {
     public httpStatus: number,
     public stripeCode: string | null,
     what: string,
+    /** Stripe's error type, such as `idempotency_error`. */
+    public stripeType: string | null = null,
   ) {
     super(`Stripe ${what} answered ${httpStatus}${stripeCode ? ` (${stripeCode})` : ""}.`);
     this.name = "StripeError";
   }
+  /** Not a no: a key used before with other parameters means the first request went through (https://docs.stripe.com/api/idempotent_requests). */
   get refused(): boolean {
     const s = this.httpStatus;
-    return s >= 400 && s < 500 && s !== 429 && s !== 409;
+    return s >= 400 && s < 500 && s !== 429 && s !== 409 && this.stripeType !== "idempotency_error";
   }
 }
 
@@ -67,9 +70,10 @@ export function stripeCaller(secretKey: string) {
     });
     if (!res.ok) {
       const problem = (await res.json().catch(() => null)) as {
-        error?: { code?: string };
+        error?: { code?: string; type?: string };
       } | null;
-      throw new StripeError(res.status, problem?.error?.code ?? null, `${method} ${path}`);
+      const { code = null, type = null } = problem?.error ?? {};
+      throw new StripeError(res.status, code, `${method} ${path}`, type);
     }
     return (await res.json()) as T;
   }

@@ -81,6 +81,7 @@ export const orderPayments = sqliteTable(
     debtCents: integer("debt_cents").notNull().default(0), // of the leader's share of refunds, what Stripe could not take back
     paidAt: ts("paid_at").notNull(),
     settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
+    triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
   },
   (t) => [
     index("order_payments_order_idx").on(t.orderId),

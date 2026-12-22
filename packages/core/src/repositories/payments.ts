@@ -1,6 +1,6 @@
 // Leaders' accounts, and the money of each payment after it is paid: the card fee, the split, the leader's transfer, taking a
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
-import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { leaderAccounts, orderPayments, orders, profiles } from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
@@ -48,9 +48,52 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
 
 const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
 
+/** How long one run's claim on a payment keeps other runs off it: shorter than the five minutes between runs. */
+const CLAIM_MS = 4 * 60_000;
+
+/** Takes a payment up for this run. False when another run took it up moments ago. */
+export async function claimPayment(db: Db, id: string, now: Date): Promise<boolean> {
+  const rows = await db
+    .update(orderPayments)
+    .set({ triedAt: now })
+    .where(
+      and(
+        eq(orderPayments.id, id),
+        or(
+          isNull(orderPayments.triedAt),
+          lte(orderPayments.triedAt, new Date(now.getTime() - CLAIM_MS)),
+        ),
+      ),
+    )
+    .returning({ id: orderPayments.id });
+  return rows.length > 0;
+}
+
+/** The leader's share of what has been refunded of a payment, rounded up: what they must give back in all. */
+export function shareDue(p: OrderPayment): number {
+  const whole = p.amountCents - p.cardFeeCents - p.feeCents;
+  return Math.ceil((whole * p.refundedCents) / p.amountCents);
+}
+
+/** Refunded shares of the leader's that Stripe has yet to take back and that are not written off as debt: held back from payouts. */
+export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<number> {
+  const rows = await db
+    .select()
+    .from(orderPayments)
+    .where(
+      and(
+        eq(orderPayments.leaderId, leaderId),
+        isNotNull(orderPayments.settledAt),
+        gt(orderPayments.refundedCents, 0),
+      ),
+    );
+  return rows.reduce((sum, p) => sum + Math.max(0, shareDue(p) - p.reversedCents - p.debtCents), 0);
+}
+
 /**
- * Payments not finished at Stripe, oldest first. One whose leader cannot be paid yet is left out, so it never holds up the rest; it
- * comes back the day Stripe says the leader's account works.
+ * Payments not finished at Stripe, those never tried first, then the longest since tried. One whose leader cannot be paid yet is
+ * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
+ * was closed: it bought nothing and is going back to its buyer.
  */
 export async function listUnsettledPayments(db: Db, limit: number) {
   return db
@@ -61,6 +104,7 @@ export async function listUnsettledPayments(db: Db, limit: number) {
     .where(
       and(
         isNull(orderPayments.settledAt),
+        ne(orders.status, "expired"),
         or(
           isNull(orderPayments.leaderId),
           eq(leaderAccounts.status, "enabled"),
@@ -68,7 +112,7 @@ export async function listUnsettledPayments(db: Db, limit: number) {
         ),
       ),
     )
-    .orderBy(orderPayments.paidAt)
+    .orderBy(orderPayments.triedAt, orderPayments.paidAt)
     .limit(limit);
 }
 
@@ -118,9 +162,9 @@ export async function setSettled(db: Db, id: string, transferId: string | null, 
 }
 
 /** Settled payments whose leader has not yet given back their share of a refund: reversed + debt < ceil(share * refunded / amount). */
-export async function listPaymentsToReverse(db: Db, limit: number): Promise<OrderPayment[]> {
+export async function listPaymentsToReverse(db: Db, limit: number) {
   return db
-    .select()
+    .select({ payment: orderPayments })
     .from(orderPayments)
     .where(
       and(
@@ -129,7 +173,7 @@ export async function listPaymentsToReverse(db: Db, limit: number): Promise<Orde
             < ${share} * ${orderPayments.refundedCents}`,
       ),
     )
-    .orderBy(orderPayments.paidAt)
+    .orderBy(orderPayments.triedAt, orderPayments.paidAt)
     .limit(limit);
 }
 
@@ -164,7 +208,7 @@ export async function listUnseatedPayments(db: Db, limit: number) {
         lt(orderPayments.refundedCents, orderPayments.amountCents),
       ),
     )
-    .orderBy(orderPayments.paidAt)
+    .orderBy(orderPayments.triedAt, orderPayments.paidAt)
     .limit(limit);
 }
 

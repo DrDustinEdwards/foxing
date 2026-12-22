@@ -89,11 +89,11 @@ export async function getPayouts(
 ): Promise<W.LeaderPayouts> {
   const row = await requireAccount(m, userId);
   const currency = row.currency ?? "usd";
-  const [balanceCents, page] = await Promise.all([
+  const [balance, page] = await Promise.all([
     m.client.getLeaderBalance(row.stripeAccountId, currency),
     m.client.listLeaderPayouts(row.stripeAccountId, cursor),
   ]);
-  return { currency, balanceCents, ...page };
+  return { currency, balanceCents: balance.availableCents, ...page };
 }
 
 const EARNINGS_PAGE = 50;
@@ -139,8 +139,9 @@ export async function getReadEarnings(
 
 /**
  * The daily payout job. Stripe bills Foxing for each month a leader is paid out, so a leader is paid at most once a calendar month:
- * the first day their balance has reached the minimum and no payout of theirs is arriving this month. One leader's failure (a closed
- * bank account) is logged and does not stop the rest.
+ * the first day what they can be paid has reached the minimum and no payout of theirs is arriving this month. Their share of a
+ * refund that Stripe has yet to take back is never paid out: it stays in their Stripe balance until it is taken. One leader's
+ * failure (a closed bank account) is logged and does not stop the rest.
  */
 export async function payLeaders(m: Money, now = new Date()) {
   const month = now.toISOString().slice(0, 7);
@@ -152,12 +153,14 @@ export async function payLeaders(m: Money, now = new Date()) {
       const { payouts } = await m.client.listLeaderPayouts(row.stripeAccountId, null);
       if (payouts.some((p) => p.arrivesAt >= monthStart && p.status !== "failed")) continue;
       const balance = await m.client.getLeaderBalance(row.stripeAccountId, currency);
-      if (balance < MIN_PAYOUT_CENTS) continue;
+      const held = await paymentsRepo.sumAwaitingReversal(m.db, row.userId);
+      const amountCents = balance.availableCents - held;
+      if (amountCents < MIN_PAYOUT_CENTS) continue;
       await m.client.createLeaderPayout({
         accountId: row.stripeAccountId,
-        amountCents: balance,
+        amountCents,
         currency,
-        idempotencyKey: `payout:${row.stripeAccountId}:${month}`,
+        idempotencyKey: `payout:${row.stripeAccountId}:${month}:${amountCents}`,
       });
       paid += 1;
     } catch (err) {

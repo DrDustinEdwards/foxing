@@ -91,7 +91,14 @@ export function storeOrderStmt(
     .values(values)
     .onConflictDoUpdate({
       target: [orders.provider, orders.providerRef],
-      set: { status, periodEnd, endsAtPeriodEnd, updatedAt },
+      // The buyer too, when the row has lost its own: someone who deleted their account and came back still pays the store.
+      set: {
+        status,
+        periodEnd,
+        endsAtPeriodEnd,
+        updatedAt,
+        userId: sql`coalesce(${orders.userId}, excluded.user_id)`,
+      },
       setWhere: sql`${orders.updatedAt} <= excluded.updated_at`,
     });
 }

@@ -14,8 +14,12 @@ export type LeaderAccountState = {
 export type LeaderPayout = { id: string; amountCents: number; status: string; arrivesAt: number };
 
 export interface ConnectClient {
-  /** Moves a leader's share of one charge to their account; the money arrives when the charge's does. */
+  /**
+   * Moves a leader's share of one charge to their account; the money arrives when the charge's does. `group` names the payment: a
+   * transfer already made for it is found and returned, so the share is sent once even after Stripe has forgotten the key.
+   */
   createTransfer(args: {
+    group: string;
     accountId: string;
     amountCents: number;
     currency: string;
@@ -45,7 +49,11 @@ export interface ConnectClient {
     refreshUrl: string;
   }): Promise<{ url: string }>;
   getLeaderAccount(accountId: string): Promise<LeaderAccountState>;
-  getLeaderBalance(accountId: string, currency: string): Promise<number>;
+  /** What the leader can be paid now, and what is still on its way from charges that have not settled. */
+  getLeaderBalance(
+    accountId: string,
+    currency: string,
+  ): Promise<{ availableCents: number; pendingCents: number }>;
   listLeaderPayouts(
     accountId: string,
     after: string | null,
@@ -63,6 +71,11 @@ export function connectCalls(call: StripeCall): ConnectClient {
     // source_transaction ties the transfer to its charge, so it never fails for want of balance and settles when the charge does
     // (https://docs.stripe.com/connect/separate-charges-and-transfers#transfer-availability).
     async createTransfer(a) {
+      const made = await call<{ data: { id: string }[] }>("GET", "transfers", {
+        transfer_group: a.group,
+        limit: 1,
+      });
+      if (made.data[0]) return { id: made.data[0].id };
       const transfer = await call<{ id: string }>(
         "POST",
         "transfers",
@@ -71,6 +84,7 @@ export function connectCalls(call: StripeCall): ConnectClient {
           currency: a.currency,
           destination: a.accountId,
           source_transaction: a.chargeId,
+          transfer_group: a.group,
           metadata: { order_id: a.orderId },
         },
         { idempotencyKey: a.idempotencyKey },
@@ -182,13 +196,15 @@ export function connectCalls(call: StripeCall): ConnectClient {
     },
 
     async getLeaderBalance(accountId, currency) {
-      const balance = await call<{ available: { amount: number; currency: string }[] }>(
+      type Funds = { amount: number; currency: string }[];
+      const balance = await call<{ available: Funds; pending: Funds }>(
         "GET",
         "balance",
         {},
         { account: accountId },
       );
-      return balance.available.find((b) => b.currency === currency)?.amount ?? 0;
+      const of = (funds: Funds) => funds.find((b) => b.currency === currency)?.amount ?? 0;
+      return { availableCents: of(balance.available), pendingCents: of(balance.pending) };
     },
 
     async listLeaderPayouts(accountId, after) {

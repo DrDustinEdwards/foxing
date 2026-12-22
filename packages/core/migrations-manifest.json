@@ -43,6 +43,6 @@
     "0038_book_rendered_texts.sql": "c8bcc63c8fd88886ef535ed3ffdc3a267932b254cc51e9f199854456e2865164",
     "0039_blocks_reports.sql": "77112c5209dcb27cab5b718f2842cbe28a32d8139d6350ea67502578addc7fc5",
     "0040_rebuild_tables.sql": "c2b0012d909eb79f073eb10012b01ea4fbf7da15b1fe689cb1fde3100a89ba92",
-    "0041_payment_transfers.sql": "f006035e215290bf46793a3b23d3032593ee171242afdcfd7c12ae66dfd9daba"
+    "0041_payment_transfers.sql": "516d841fa613d842130cec4f2216d3742af2f3c27aeb5ba75254a5c94d6621c5"
   }
 }

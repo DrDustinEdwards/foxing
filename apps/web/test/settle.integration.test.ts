@@ -18,6 +18,7 @@ import {
   seedRead,
   startSeat,
   sweep,
+  sweepTogether,
 } from "./money";
 
 /** A paid order whose share has not been sent yet. */
@@ -25,6 +26,15 @@ async function pay(f: Fake, readId: string, user: string) {
   await adult(user);
   const orderId = await startSeat(f, readId, user);
   await paid(f, orderId);
+  return orderId;
+}
+
+/** A reader's monthly seat in r1, its checkout paid. */
+async function subscribe(f: Fake) {
+  await seedRead("r1", { priceKind: "monthly" });
+  await adult("reader");
+  const orderId = await startSeat(f, "r1", "reader");
+  await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
   return orderId;
 }
 
@@ -47,7 +57,7 @@ describe("a leader's share", () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await pay(f, "r1", "reader");
-    await Promise.all([sweep(f), sweep(f), sweep(f)]);
+    await sweepTogether(f);
     expect(f.asked.transfers).toHaveLength(1);
     // The order's fees are its payments' fees, however often they are written.
     expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 142 });
@@ -59,7 +69,7 @@ describe("a leader's share", () => {
     await indebt(f);
     const two = await pay(f, "r1", "two");
     const three = await pay(f, "r1", "three");
-    await Promise.all([sweep(f), sweep(f)]);
+    await sweepTogether(f);
     const sent = [(await paymentsOf(two))[0], (await paymentsOf(three))[0]].map(
       (p) => p.transferCents,
     );
@@ -100,7 +110,7 @@ describe("a leader's share", () => {
     expect((await paymentsOf(orderId))[0].reversedCents).toBe(320);
     // The rest of the refund takes only the rest of the share.
     await refundedTo(f, orderId, 1000);
-    await Promise.all([sweep(f), sweep(f)]);
+    await sweepTogether(f);
     expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 479 }]);
     expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
   });
@@ -195,6 +205,9 @@ describe("a payment that bought nothing", () => {
     expect(await orderOf(gone)).toMatchObject({ status: "refunded", refundedCents: 1000 });
     expect(await orderOf(stuck)).toMatchObject({ status: "expired", refundedCents: 0 });
     expect(f.asked.refunds).toHaveLength(0);
+    // Money waiting to go back to its buyer is never shared with the leader.
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(0);
   });
 
   it("is not what a reader removed after paying gets: they get the rule's share, once", async () => {
@@ -214,10 +227,7 @@ describe("a payment that bought nothing", () => {
 describe("a refund asked for twice", () => {
   it("stops a monthly seat on the second ask when the first could only give the money back", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
-    await adult("reader");
-    const orderId = await startSeat(f, "r1", "reader");
-    await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
+    const orderId = await subscribe(f);
     await f.send("invoice.paid", {
       id: "in_1",
       amount_paid: 1000,
@@ -239,21 +249,57 @@ describe("a refund asked for twice", () => {
     expect(f.asked.refunds).toHaveLength(1);
   });
 
-  it("is refused by Stripe's own key when the amount already went back", async () => {
+  it("at the same moment by the buyer and the leader goes back once", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);
-    expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(409);
+    await Promise.all([
+      post(f, `/orders/${orderId}/refund`, "leader"),
+      post(f, `/orders/${orderId}/refund`, "reader"),
+    ]);
     const [payment] = await paymentsOf(orderId);
-    // The key names the payment and the total refunded, so the same refund can only ever be made once.
+    // Both asks carry the same key (the payment, the total after the refund, the amount), so Stripe makes one refund.
     expect(f.asked.refunds).toEqual([
       {
         paymentIntentId: `pi_${orderId}`,
         amountCents: 1000,
-        idempotencyKey: `refund:${payment.id}:1000`,
+        idempotencyKey: `refund:${payment.id}:1000:1000`,
       },
     ]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+    expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(409);
+  });
+});
+
+describe("a monthly seat Stripe had given up on", () => {
+  it("comes back when its buyer pays after all, unless they were removed", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    const changed = () =>
+      f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
+    f.set.subs.set("sub_seat", { status: "unpaid" });
+    await changed();
+    expect((await seatOf("r1", "reader")).status).toBe("ended");
+    f.set.subs.set("sub_seat", { status: "active" });
+    await changed();
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+
+    f.set.subs.set("sub_seat", { status: "unpaid" });
+    await changed();
+    await db().update(schema.clubMembers).set({ status: "banned" });
+    f.set.subs.set("sub_seat", { status: "active" });
+    await changed();
+    expect((await seatOf("r1", "reader")).status).toBe("banned");
+  });
+});
+
+describe("a read priced in another currency", () => {
+  it("is not sold", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { currency: "eur" });
+    await adult("reader");
+    expect((await post(f, "/reads/r1/checkout", "reader")).status).toBe(409);
   });
 });
 

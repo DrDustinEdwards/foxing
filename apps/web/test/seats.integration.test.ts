@@ -82,6 +82,7 @@ describe("a seat", () => {
     const [payment] = await paymentsOf(orderId);
     expect(f.asked.transfers).toEqual([
       {
+        group: `payment_${payment.id}`,
         accountId: "acct_leader",
         amountCents: 799,
         currency: "usd",
@@ -104,7 +105,7 @@ describe("a seat", () => {
 
     // Stripe delivering the same payment under a second event id pays nobody twice.
     await paid(f, orderId);
-    await orderEvents.sweepPayments(f.m);
+    await sweep(f);
     expect(f.asked.transfers).toHaveLength(1);
     expect(await paymentsOf(orderId)).toHaveLength(1);
     const mine = await json<{ orders: { id: string; refundableCents: number }[] }>(
@@ -120,7 +121,7 @@ describe("a seat", () => {
     const orderId = await buySeat(f, "r1", "reader");
     expect(f.asked.transfers).toHaveLength(0);
     f.set.cardFeeCents = 59;
-    await orderEvents.sweepPayments(f.m);
+    await sweep(f);
     expect(f.asked.transfers).toHaveLength(1);
     expect((await paymentsOf(orderId))[0].settledAt).not.toBeNull();
   });

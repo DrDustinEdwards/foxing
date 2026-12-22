@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { createStripeBilling } from "../src/billing/client";
+import { StripeError } from "../src/billing/stripe-call";
 import { splitPayment, stripeSettings } from "../src/billing/config";
 import {
   interpretStripeEvent,
@@ -26,6 +27,25 @@ describe("tierForStatus", () => {
 });
 
 describe("interpretStripeEvent", () => {
+  it("lets a leader's account say only that it changed", () => {
+    const session = { id: "cs_1", payment_status: "paid", metadata: { order_id: "o_1" } };
+    expect(event("checkout.session.completed", session).op).toBe("checkout");
+    expect(event("checkout.session.completed", session, "acct_1")).toEqual({ op: "ignore" });
+    expect(event("account.updated", { id: "acct_1" }, "acct_1")).toEqual({
+      op: "account",
+      accountId: "acct_1",
+    });
+  });
+
+  it("does not take a reused key for Stripe's no", () => {
+    expect(
+      new StripeError(400, "parameter_invalid", "POST x", "invalid_request_error").refused,
+    ).toBe(true);
+    // The first request with this key went through, so whatever it made exists.
+    expect(new StripeError(400, null, "POST x", "idempotency_error").refused).toBe(false);
+    expect(new StripeError(500, null, "POST x").refused).toBe(false);
+  });
+
   it("reads a checkout's order from its metadata, paid or still on its way", () => {
     const session = {
       id: "cs_1",
@@ -167,6 +187,8 @@ describe("refundableCents", () => {
 
   it("is the unopened share, rounded up, when the leader removes a reader or cancels", () => {
     for (const by of ["removed", "canceled"] as const) {
+      // Never less than the buyer could have asked for themselves.
+      expect(refundableCents({ ...base, by, clock: at(1) })).toBe(1000);
       expect(refundableCents({ ...base, by, clock: at(3) })).toBe(700);
       expect(
         refundableCents({ ...base, by, clock: { chapters: 3, opened: 2, lastOpenedAt: 0 } }),
@@ -328,6 +350,7 @@ describe("the Stripe client", () => {
     const fields = new URLSearchParams(sent[0].body);
     expect(Object.fromEntries(fields)).toMatchObject({
       mode: "payment",
+      "payment_method_types[0]": "card",
       "line_items[0][price_data][unit_amount]": "1000",
       "line_items[0][price_data][currency]": "usd",
       "line_items[0][price_data][product_data][name]": "Seat in Emma",
@@ -383,7 +406,9 @@ describe("the Stripe client", () => {
 
   it("ties a leader's transfer to its charge, and says when Stripe will not take one back", async () => {
     const sent = stripe(
+      { body: { data: [] } },
       { body: { id: "tr_1" } },
+      { body: { data: [{ id: "tr_1" }] } },
       { body: { id: "trr_1" } },
       { status: 400, body: { error: { code: "balance_insufficient" } } },
       { status: 400, body: { error: { code: "transfers_not_allowed" } } },
@@ -392,15 +417,24 @@ describe("the Stripe client", () => {
       { body: { id: "in_1", status: "void" } },
       { status: 400, body: { error: { code: "invoice_not_editable" } } },
     );
-    await client.createTransfer({
+    const share = {
+      group: "payment_p_1",
       accountId: "acct_1",
       amountCents: 799,
       currency: "usd",
       chargeId: "ch_1",
       orderId: "o_1",
-      idempotencyKey: "transfer:p_1:799",
-    });
-    expect(Object.fromEntries(new URLSearchParams(sent[0].body))).toEqual({
+      idempotencyKey: "transfer:p_1",
+    };
+    expect(await client.createTransfer(share)).toEqual({ id: "tr_1" });
+    expect(sent[0].url).toBe(
+      "https://api.stripe.com/v1/transfers?transfer_group=payment_p_1&limit=1",
+    );
+    // Asked again after Stripe has forgotten the key: the payment's transfer is found, and none is made.
+    expect(await client.createTransfer(share)).toEqual({ id: "tr_1" });
+    expect(sent).toHaveLength(3);
+    expect(Object.fromEntries(new URLSearchParams(sent[1].body))).toEqual({
+      transfer_group: "payment_p_1",
       amount: "799",
       currency: "usd",
       destination: "acct_1",
@@ -409,7 +443,7 @@ describe("the Stripe client", () => {
     });
     const back = { transferId: "tr_1", amountCents: 200, idempotencyKey: "reversal:p_1:200" };
     expect(await client.reverseTransfer(back)).toBe(true);
-    expect(sent[1]).toMatchObject({
+    expect(sent[3]).toMatchObject({
       url: "https://api.stripe.com/v1/transfers/tr_1/reversals",
       body: "amount=200",
     });
@@ -418,12 +452,12 @@ describe("the Stripe client", () => {
     await expect(client.reverseTransfer(back)).rejects.toThrow();
     await expect(client.reverseTransfer(back)).rejects.toThrow();
     expect(await client.getTransferReversed("tr_1")).toBe(200);
-    expect(sent[5]).toMatchObject({
+    expect(sent[7]).toMatchObject({
       method: "GET",
       url: "https://api.stripe.com/v1/transfers/tr_1",
     });
     await client.voidInvoice("in_1");
-    expect(sent[6]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
+    expect(sent[8]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
     // An invoice already paid or void is left as it is.
     await client.voidInvoice("in_1");
   });
@@ -490,8 +524,19 @@ describe("the Stripe client", () => {
   });
 
   it("pays a leader out from their own balance", async () => {
-    const sent = stripe({ body: { available: [{ amount: 6000, currency: "usd" }] } }, { body: {} });
-    expect(await client.getLeaderBalance("acct_1", "usd")).toBe(6000);
+    const sent = stripe(
+      {
+        body: {
+          available: [{ amount: 6000, currency: "usd" }],
+          pending: [{ amount: 799, currency: "usd" }],
+        },
+      },
+      { body: {} },
+    );
+    expect(await client.getLeaderBalance("acct_1", "usd")).toEqual({
+      availableCents: 6000,
+      pendingCents: 799,
+    });
     await client.createLeaderPayout({
       accountId: "acct_1",
       amountCents: 6000,

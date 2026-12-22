@@ -78,6 +78,20 @@ export async function listOrdersForUser(db: Db, userId: string): Promise<Order[]
     .orderBy(desc(orders.createdAt));
 }
 
+/** Every order of the buyer's that can still take money: an open checkout, or a subscription that may still be charging. */
+export async function listChargeableOrders(db: Db, userId: string): Promise<Order[]> {
+  return db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.userId, userId),
+        eq(orders.provider, "stripe"),
+        inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+      ),
+    );
+}
+
 /** The buyer's open checkout for one thing: a read's seat, or Plus when `clubId` is null. */
 export async function getPendingOrder(db: Db, userId: string, clubId: string | null) {
   const [row] = await db
@@ -134,7 +148,12 @@ export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Ord
   return db
     .select()
     .from(orders)
-    .where(and(eq(orders.clubId, clubId), inArray(orders.status, ["pending", "paid", "past_due"])));
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+      ),
+    );
 }
 
 export async function listOrdersForRead(
@@ -408,9 +427,11 @@ export function paidStmts(
       .update(orders)
       .set({
         ...ids,
-        // Someone removed from the read while they were paying gets no seat, so the order is closed and its payment goes back.
-        status: sql`CASE WHEN EXISTS (SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId}
-          AND status = 'banned' AND ${order.priceKind} != 'group') THEN 'expired' ELSE 'paid' END`,
+        // Someone removed from the read while they were paying, or whose account is gone, gets no seat: the order is closed and
+        // its payment goes back. A class's order has no buyer to seat.
+        status: sql`CASE WHEN ${order.priceKind} != 'group' AND (${order.userId} IS NULL OR EXISTS (
+          SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'banned'
+        )) THEN 'expired' ELSE 'paid' END`,
         updatedAt: now,
       })
       .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),

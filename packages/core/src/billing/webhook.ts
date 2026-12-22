@@ -52,6 +52,8 @@ function obj(v: unknown): Record<string, unknown> {
 export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
   const o = event.object;
   const orderId = str(obj(o.metadata).order_id);
+  // A leader's account has one thing to tell Foxing: that it changed. Nothing else it sends can pay an order.
+  if (event.account && event.type !== "account.updated") return { op: "ignore" };
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":

@@ -31,7 +31,7 @@ export function refundableCents(a: {
   if (a.by === "leader") return left;
   if (a.order.priceKind === "monthly") return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
   if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
-  if (a.clock.opened < 2 && a.by === "buyer") return left;
+  if (a.clock.opened < 2) return left;
   if (a.by === "buyer") return 0;
   const unopened = a.clock.chapters - a.clock.opened;
   const share =

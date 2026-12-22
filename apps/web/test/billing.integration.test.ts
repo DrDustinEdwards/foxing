@@ -1,11 +1,13 @@
 // Plus, on the web through Stripe and on a phone through its store.
 import { env } from "cloudflare:test";
 import { billing, orderEvents, ordersRepo, schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   type Call,
   type Fake,
   DAY,
+  adult,
   db,
   fakeStripe,
   json,
@@ -14,6 +16,8 @@ import {
   post,
   profileOf,
   seedRead,
+  startSeat,
+  sweep,
 } from "./money";
 import { callApi, seedUser } from "./test-api";
 
@@ -201,7 +205,14 @@ describe("Plus", () => {
 
   it("keeps the customer a reader already has", async () => {
     const f = fakeStripe();
-    await seedUser("reader", "free", { stripeCustomerId: "cus_first" });
+    await seedUser("reader", "free", {
+      stripeCustomerId: "cus_first",
+      subscriptionStatus: "canceled",
+    });
+    // Someone who only ever bought a seat has a Stripe customer too, and has never had the trial.
+    await seedUser("seated", "free", { stripeCustomerId: "cus_seat" });
+    await post(f, "/billing/checkout", "seated", { plan: "monthly" });
+    expect(f.asked.sessions.pop()).toMatchObject({ trialDays: 7, existingCustomerId: "cus_seat" });
     const { orderId } = await json<{ orderId: string }>(
       await post(f, "/billing/checkout", "reader", { plan: "monthly" }),
     );
@@ -231,6 +242,19 @@ describe("Plus", () => {
       { id: "sub_plus", when: "now" },
       { id: "sub_seat", when: "now" },
     ]);
+
+    // A checkout left open in another tab is closed at Stripe. Paid all the same, it has nobody to seat: the money goes back.
+    await seedRead("r2");
+    await adult("leaving");
+    const open = await startSeat(f, "r2", "leaving");
+    await callApi(f.api, "/account", { method: "DELETE", user: "leaving", body: {} });
+    expect(f.asked.expired).toEqual([`cs_${open}`]);
+    await db().update(schema.orders).set({ status: "pending" }).where(eq(schema.orders.id, open));
+    await paid(f, open);
+    expect(await orderOf(open)).toMatchObject({ status: "expired", userId: null });
+    await sweep(f);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${open}`, amountCents: 1000 }]);
+    expect(f.asked.transfers).toHaveLength(0);
 
     // Stripe refusing to stop one does not keep the account: it is logged, and the deletion goes on.
     await seedUser("other", "plus", { stripeCustomerId: "cus_2" });
@@ -377,6 +401,23 @@ describe("Plus bought in the phone app", () => {
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
     expect((await profileOf("other")).subscriptionTier).toBe("plus");
     expect(await db().select().from(schema.orders)).toMatchObject([{ userId: "other" }]);
+    // The reader it left can buy Plus on the web.
+    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(200);
+  });
+
+  it("follows a reader who deleted their account and came back", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
+    // Deleting the account keeps the order without its buyer; the store goes on charging.
+    await db().update(schema.orders).set({ userId: null });
+    await seedUser("again");
+    await hook(
+      f,
+      event("rc_2", "RENEWAL", { app_user_id: "again", event_timestamp_ms: t0 + 30 * DAY }),
+    );
+    expect(await db().select().from(schema.orders)).toMatchObject([{ userId: "again" }]);
+    expect((await profileOf("again")).subscriptionTier).toBe("plus");
   });
 
   it("is ended by the nightly compare when its end was never reported", async () => {

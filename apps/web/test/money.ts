@@ -47,6 +47,8 @@ export function fakeStripe() {
     invoiceError: null as Error | null,
     leaderReady: true,
     balanceCents: 0,
+    /** A leader's money still on its way from charges that have not settled. */
+    pendingCents: 0,
     payoutList: [] as { id: string; amountCents: number; status: string; arrivesAt: number }[],
   };
   const sub = (
@@ -114,6 +116,7 @@ export function fakeStripe() {
     async createRefund(a) {
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
+      if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
       asked.refunds.push(a);
       set.refunded.set(
         a.paymentIntentId,
@@ -122,7 +125,7 @@ export function fakeStripe() {
     },
     // As Stripe does, a request repeated with the same key makes nothing new and answers as it did the first time.
     async createTransfer(a) {
-      const made = asked.transfers.findIndex((t) => t.idempotencyKey === a.idempotencyKey);
+      const made = asked.transfers.findIndex((t) => t.group === a.group);
       if (made >= 0) return { id: `tr_${made + 1}` };
       asked.transfers.push(a);
       return { id: `tr_${asked.transfers.length}` };
@@ -154,7 +157,7 @@ export function fakeStripe() {
       };
     },
     async getLeaderBalance() {
-      return set.balanceCents;
+      return { availableCents: set.balanceCents, pendingCents: set.pendingCents };
     },
     async listLeaderPayouts() {
       return { payouts: set.payoutList, nextCursor: null };
@@ -265,8 +268,16 @@ export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
     ...extra,
   });
 
-/** The five-minute job, the only place a leader's share is sent or taken back. */
-export const sweep = (f: Fake, now?: Date) => orderEvents.sweepPayments(f.m, now);
+let clock = Date.now();
+/** The five-minute job, the only place a leader's share is sent or taken back. Each run is five minutes after the last. */
+export const sweep = (f: Fake, now = new Date((clock += 5 * 60_000))) =>
+  orderEvents.sweepPayments(f.m, now);
+
+/** The job run three times at the same moment, as when a run overruns into the next. */
+export function sweepTogether(f: Fake) {
+  const now = new Date((clock += 5 * 60_000));
+  return Promise.all([sweep(f, now), sweep(f, now), sweep(f, now)]);
+}
 
 /** A reader with a paid seat in the read, its leader's share sent; returns the order id. */
 export async function buySeat(f: Fake, readId: string, user: string) {
