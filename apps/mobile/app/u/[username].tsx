@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useCloseFriend, useProfilePage } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
@@ -126,6 +127,13 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
         {!page.isOwner ? (
           <View style={{ marginTop: 14, flexDirection: "row", gap: 8 }}>
             <FollowButton userId={profile.id} isFollowing={page.isFollowing} />
+            {/* Whether this reader can be written to is said on the messages screen, which never says why not. */}
+            <Button
+              quiet
+              label="Message"
+              accessibilityLabel={`Message ${profile.displayName ?? profile.username}`}
+              onPress={() => router.push(`/messages?to=${profile.id}`)}
+            />
             {page.isFollowing ? (
               <Pressable
                 onPress={() =>

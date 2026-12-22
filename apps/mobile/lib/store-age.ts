@@ -54,6 +54,7 @@ async function askStore(quiet = false): Promise<Bounds | null> {
   }
 }
 
+<<<<<<< HEAD
 /** The store's answer as the server takes it, or null when there is none. */
 async function storeSignal(quiet?: boolean): Promise<AgeSignalInput | null> {
   const bounds = await askStore(quiet);
@@ -75,7 +76,7 @@ export function useStoreAge(userId: string | undefined) {
   }, [userId, run]);
 }
 
-/** "I am 18 or over": the store's answer goes to the server first, so the confirm is refused for a reader it says is under 18. */
+/** "I am 18 or over", and any other step that is for adults: the store's answer goes to the server first, so the confirm is refused for a reader it says is under 18. */
 export function useConfirmAdultHere() {
   const confirm = useConfirmAdult();
   const send = useSendAgeSignal();
@@ -83,12 +84,16 @@ export function useConfirmAdultHere() {
   return {
     pending: asking || confirm.pending || send.pending,
     error: confirm.error ?? send.error,
-    async fire() {
+    /**
+     * Asks the store, then takes the reader's own word unless they gave it before (`adult`). False when the step stops: the
+     * store's under-18 answer could not be sent, or the server refused the reader's word.
+     */
+    async run(adult = false) {
       setAsking(true);
       const signal = await storeSignal();
       setAsking(false);
-      if (signal && stopsConfirm(signal, !!(await send.run(signal)))) return;
-      confirm.fire();
+      if (signal && stopsConfirm(signal, !!(await send.run(signal)))) return false;
+      return adult || !!(await confirm.run());
     },
   };
 }
