@@ -25,6 +25,7 @@ export const PENDING_JOIN_KEY = "pending_join_code";
 
 /** The invite code in what a reader typed or pasted: a bare code or an invite link. */
 export function inviteCodeFrom(text: string): string {
-  const parts = text.trim().split(/[/?#]/).filter(Boolean);
+  // What follows ? or # is tracking a share added, never the code.
+  const parts = (text.trim().split(/[?#]/)[0] ?? "").split("/").filter(Boolean);
   return (parts[parts.length - 1] ?? "").toUpperCase();
 }
