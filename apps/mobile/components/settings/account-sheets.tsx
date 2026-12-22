@@ -6,9 +6,8 @@ import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { Field, inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { authClient, queryClient } from "@/lib/api";
-import { signOutAndClear } from "@/lib/sign-out";
-import { clearQueue } from "@/lib/sync-queue";
+import { authClient } from "@/lib/api";
+import { clearDevice, signOutAndClear } from "@/lib/sign-out";
 
 function FormSheet({
   visible,
@@ -263,10 +262,7 @@ export function DeleteAccountSheet({
     );
     if (!(await del.run({ successors }))) return;
     // The account is already deleted on the server, so a sign-out that fails here still clears this device.
-    await signOutAndClear().catch(() => {
-      void clearQueue();
-      queryClient.clear();
-    });
+    await signOutAndClear().catch(clearDevice);
   };
 
   const chip = (selected: boolean, label: string, onPress: () => void, danger = false) => (

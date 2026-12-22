@@ -9,7 +9,7 @@ import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { enqueue, flush, type SyncTransport } from "./sync-queue";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
@@ -21,7 +21,7 @@ export const authClient = createAuthClient({
 
 let lastCookie = "";
 
-async function sessionHeaders(): Promise<Record<string, string>> {
+export async function sessionHeaders(): Promise<Record<string, string>> {
   lastCookie = await authClient.getCookie();
   return lastCookie ? { Cookie: lastCookie } : {};
 }
