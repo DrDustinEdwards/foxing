@@ -1,4 +1,5 @@
-import { MONTH_NAMES, useMyAnnotations, useRecap, useStreak } from "@foxing/client";
+import { MONTH_NAMES, useRecap, useStreak } from "@foxing/client";
+import { useAllMyNotes } from "@/lib/reader-data";
 import { useCallback, useMemo, useState } from "react";
 import {
   View,
@@ -54,7 +55,7 @@ export default function YearInReadingScreen() {
   const [index, setIndex] = useState(0);
   const recap = useRecap(year);
   const streak = useStreak().data;
-  const highlights = useMyAnnotations(["highlight"]).data;
+  const highlights = useAllMyNotes(["highlight"]).notes;
   const loading = recap.isPending;
 
   const stats = useMemo<Stats | null>(() => {
@@ -64,8 +65,8 @@ export default function YearInReadingScreen() {
     for (const h of highlights ?? []) {
       if (!h.bookId || new Date(h.createdAt).getFullYear() !== year) continue;
       const c = counts.get(h.bookId) ?? {
-        title: h.bookTitle ?? "",
-        author: h.bookAuthor ?? "",
+        title: h.book?.title ?? "",
+        author: h.book?.author ?? "",
         count: 0,
       };
       c.count += 1;

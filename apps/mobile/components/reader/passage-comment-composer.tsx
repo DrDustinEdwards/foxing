@@ -21,7 +21,7 @@ export function PassageCommentComposer({
   onChangeHasSpoilers: (value: boolean) => void;
   posting: boolean;
   canPost: boolean;
-  replyTo: W.ResolvedComment | null;
+  replyTo: W.ReadNote | null;
   onCancelReply: () => void;
   onSend: () => void;
 }) {
@@ -43,7 +43,7 @@ export function PassageCommentComposer({
             }}
             numberOfLines={1}
           >
-            Replying to {replyTo.author.displayName ?? replyTo.author.username ?? "reader"}
+            Replying to {replyTo.author?.displayName ?? replyTo.author?.username ?? "reader"}
           </Text>
           <Pressable accessibilityRole="button" onPress={onCancelReply} hitSlop={8}>
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
@@ -58,7 +58,7 @@ export function PassageCommentComposer({
           onChangeText={onChangeBody}
           placeholder={
             !canPost
-              ? "Select a club above to post"
+              ? "Join a read of this book to post"
               : replyTo
                 ? "Write a reply…"
                 : "Share your take on this passage…"

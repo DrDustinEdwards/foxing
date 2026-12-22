@@ -1,9 +1,10 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
-import { useBookAnnotations, useMe, usePassageComment } from "@foxing/client";
+import { useBookNotes, useMe, useSaveNote } from "@foxing/client";
 import type * as W from "@foxing/types";
+import { passageNotes } from "@/lib/reader-data";
 import { clientId } from "@/lib/sync-queue";
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, Text } from "react-native";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -16,7 +17,8 @@ interface PassageCommentSheetProps {
   bookId: string;
   cfi: string | null;
   passageText: string;
-  clubs: { id: string; name: string }[];
+  /** The read whose seat the reader holds for this book; null when there is none, and then nothing can be posted. */
+  readId: string | null;
   onClose: () => void;
 }
 
@@ -25,18 +27,17 @@ export function PassageCommentSheet({
   bookId,
   cfi,
   passageText,
-  clubs,
+  readId,
   onClose,
 }: PassageCommentSheetProps) {
   const colors = useColors();
-  const layers = useBookAnnotations(bookId);
+  const layers = useBookNotes(bookId, readId);
   const me = useMe();
-  const post = usePassageComment();
+  const post = useSaveNote();
   const [body, setBody] = useState("");
   const [hasSpoilers, setHasSpoilers] = useState(false);
-  const [replyTo, setReplyTo] = useState<W.ResolvedComment | null>(null);
+  const [replyTo, setReplyTo] = useState<W.ReadNote | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
-  const [activeClubId, setActiveClubId] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -45,20 +46,24 @@ export function PassageCommentSheet({
       setHasSpoilers(false);
       setReplyTo(null);
       setRevealed(new Set());
-      setActiveClubId(clubs[0]?.id ?? null);
     }
-  }, [visible, clubs]);
+  }, [visible]);
 
-  const all = layers.data?.comments ?? [];
   const passage = decodeLocator(cfi ?? undefined);
-  const comments = all.filter(
+  const comments = passageNotes(layers.data).filter(
     (c) =>
-      !c.parentId &&
-      c.locator &&
       passage &&
       locatorKey(c.locator as unknown as Parameters<typeof locatorKey>[0]) === locatorKey(passage),
   );
-  const replies = all.filter((c) => c.parentId && comments.some((p) => p.id === c.parentId));
+  const { leader = [], group = [], mine = [] } = layers.data ?? {};
+  // The reader's own reply can come in both the group's list and their own: shown once.
+  const replies = [
+    ...new Map(
+      [...leader, ...group, ...mine]
+        .filter((c) => c.parentId && comments.some((p) => p.id === c.parentId))
+        .map((c) => [c.id, c]),
+    ).values(),
+  ];
 
   const toggleReveal = useCallback((key: string) => {
     setRevealed((prev) => {
@@ -72,16 +77,20 @@ export function PassageCommentSheet({
   const profile = me.data?.profile;
   const send = useCallback(() => {
     const text = body.trim();
-    const clubId = replyTo?.clubId ?? activeClubId;
-    if (!text || !clubId || !cfi || !profile) return;
+    if (!text || !readId || !cfi || !profile) return;
     post.fire({
       id: clientId(),
-      clubId,
       bookId,
+      visibility: "read",
+      readId,
       body: text,
       ...(replyTo
-        ? { parentId: replyTo.id }
-        : { locator: (decodeLocator(cfi) as unknown as W.Locator | undefined) ?? null }),
+        ? { type: "comment", parentId: replyTo.id }
+        : {
+            type: "note",
+            locator: (decodeLocator(cfi) as unknown as W.Locator | undefined) ?? null,
+            quote: passageText,
+          }),
       containsSpoilers: hasSpoilers,
       you: {
         id: profile.id,
@@ -93,9 +102,9 @@ export function PassageCommentSheet({
     setBody("");
     setReplyTo(null);
     setHasSpoilers(false);
-  }, [activeClubId, body, bookId, cfi, hasSpoilers, post, profile, replyTo]);
+  }, [body, bookId, cfi, hasSpoilers, passageText, post, profile, readId, replyTo]);
 
-  const canPost = !!activeClubId && !!cfi;
+  const canPost = !!readId && !!cfi;
 
   return (
     <SheetScaffold
@@ -142,42 +151,6 @@ export function PassageCommentSheet({
               “{passageText || "Selected passage"}”
             </Text>
           </View>
-
-          {/* Club selector, only when the viewer is in 2+ matching clubs */}
-          {clubs.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 8, gap: 6 }}
-            >
-              {clubs.map((c) => {
-                const active = c.id === activeClubId;
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={c.id}
-                    onPress={() => setActiveClubId(c.id)}
-                    className="px-3 py-1 rounded-full border"
-                    style={{
-                      backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                      borderColor: active ? colors.borderBrand : colors.borderSubtle,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: Fonts.uiMedium,
-                        fontSize: 11,
-                        color: active ? colors.brandText : colors.textSecondary,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {c.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          ) : null}
         </>
       }
     >
