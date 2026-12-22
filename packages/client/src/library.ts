@@ -203,8 +203,9 @@ export function useStats<S extends W.ReadingStats | undefined = undefined>(seed?
   );
 }
 
-export function useMyAnnotations<S extends W.MyAnnotation[] | undefined = undefined>(
-  types: W.AnnotationType[],
+/** The reader's own notes across every book, newest first: the first page, seeded by the page that shows it. */
+export function useMyAnnotations<S extends W.MyNotesPage | undefined = undefined>(
+  types: W.NoteType[],
   seed?: S,
 ) {
   const api = useApi();
@@ -212,10 +213,7 @@ export function useMyAnnotations<S extends W.MyAnnotation[] | undefined = undefi
   return useSeededQuery(
     {
       queryKey: keys.myAnnotations(list),
-      queryFn: () =>
-        api
-          .get<{ annotations: W.MyAnnotation[] }>(`/annotations?types=${list}`)
-          .then((r) => r.annotations),
+      queryFn: () => api.get<W.MyNotesPage>(`/annotations?types=${list}`),
     },
     seed,
   );

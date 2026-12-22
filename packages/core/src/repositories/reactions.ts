@@ -1,5 +1,5 @@
 // One generalized reactions table. Owner resolution (for the reaction notification) is here so the domain can notify the target's author without knowing each table's shape.
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { annotations, diaryEntries, reactions, readingLists } from "../schema";
 
@@ -75,12 +75,20 @@ export async function hasReacted(
   return !!row;
 }
 
+export type ReactionTarget = {
+  owner: string;
+  visibility: string;
+  /** A note shared with a read: the gate of that read decides who may see it. */
+  readId?: string | null;
+  chapterId?: string | null;
+};
+
 /** The owner of a reaction target and who may see it; null when it does not exist or takes no reactions. */
 export async function resolveTarget(
   db: Db,
   targetType: string,
   targetId: string,
-): Promise<{ owner: string; visibility: string } | null> {
+): Promise<ReactionTarget | null> {
   if (targetType === "reading_list") {
     const [row] = await db
       .select({ owner: readingLists.userId, isPublic: readingLists.isPublic })
@@ -89,13 +97,24 @@ export async function resolveTarget(
       .limit(1);
     return row ? { owner: row.owner, visibility: row.isPublic ? "public" : "private" } : null;
   }
-  const table =
-    targetType === "diary_entry" ? diaryEntries : targetType === "annotation" ? annotations : null;
-  if (!table) return null;
+  if (targetType === "annotation") {
+    const [note] = await db
+      .select({
+        owner: annotations.userId,
+        visibility: annotations.visibility,
+        readId: annotations.clubId,
+        chapterId: annotations.chapterId,
+      })
+      .from(annotations)
+      .where(and(eq(annotations.id, targetId), isNull(annotations.removedAt)))
+      .limit(1);
+    return note ?? null;
+  }
+  if (targetType !== "diary_entry") return null;
   const [row] = await db
-    .select({ owner: table.userId, visibility: table.visibility })
-    .from(table)
-    .where(eq(table.id, targetId))
+    .select({ owner: diaryEntries.userId, visibility: diaryEntries.visibility })
+    .from(diaryEntries)
+    .where(eq(diaryEntries.id, targetId))
     .limit(1);
   return row ?? null;
 }
