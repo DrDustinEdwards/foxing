@@ -21,6 +21,7 @@ import { Fonts } from "@/constants/fonts";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { authClient } from "@/lib/api";
 import { PostCard } from "@/components/clubs/post-card";
+import { ReportButton } from "@/components/safety/report-button";
 import { BackHeader } from "@/components/ui/back-header";
 
 export default function ThreadScreen() {
@@ -106,6 +107,10 @@ export default function ThreadScreen() {
 
   const thread = page.thread;
   const canPost = page.isMember;
+  // Blocking the thread's writer hides the thread, so leave it.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+  const onBlocked = (post: W.ClubPostItem) =>
+    post.author?.id === thread.author?.id ? leave : undefined;
 
   return (
     <Screen>
@@ -140,6 +145,12 @@ export default function ThreadScreen() {
             </Text>
           ) : null}
         </View>
+        <ReportButton
+          person={thread.author}
+          targetType="club_thread"
+          targetId={thread.id}
+          onBlocked={leave}
+        />
       </BackHeader>
 
       <ScrollView
@@ -172,6 +183,7 @@ export default function ThreadScreen() {
                 onReply={() => setReplyTo(post)}
                 onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
                 onLongPress={() => openPostActions(post)}
+                onBlocked={onBlocked(post)}
               />
               {replies.length > 0 ? (
                 <View style={{ marginLeft: 24 }}>
@@ -185,6 +197,7 @@ export default function ThreadScreen() {
                       onToggleReveal={() => toggleReveal(r.id)}
                       onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
                       onLongPress={() => openPostActions(r)}
+                      onBlocked={onBlocked(r)}
                     />
                   ))}
                 </View>

@@ -3,6 +3,7 @@ import type * as W from "@foxing/types";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, TextInput as RNTextInput } from "react-native";
 import { CaretRight, Sparkle, ChatCircle, Plus, PushPin } from "phosphor-react-native";
+import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -182,6 +183,7 @@ export function DiscussionsTab({
                   {relativeTime(t.createdAt)}
                 </Text>
               </View>
+              <ReportButton person={t.author} targetType="club_thread" targetId={t.id} />
               <CaretRight color={colors.textTertiary} size={14} />
             </Pressable>
           );

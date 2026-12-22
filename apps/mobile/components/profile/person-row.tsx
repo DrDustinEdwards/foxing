@@ -9,13 +9,16 @@ export function PersonRow({
   action,
 }: {
   person: { username: string; displayName: string | null; avatarUrl?: string | null };
-  onPress: () => void;
+  /** Leave out for a row that opens nothing, such as a blocked person. */
+  onPress?: () => void;
   action?: React.ReactNode;
 }) {
   const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
+      disabled={!onPress}
+      accessible={!!onPress}
       accessibilityRole="link"
       accessibilityLabel={`Open ${person.displayName ?? person.username} profile`}
       className="flex-row items-center py-3 px-3 mb-2 rounded-xl bg-bg-surface-light dark:bg-bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark"

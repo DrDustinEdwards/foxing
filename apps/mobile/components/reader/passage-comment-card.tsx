@@ -1,6 +1,7 @@
 import type * as W from "@foxing/types";
 import { ChatCircleDots } from "phosphor-react-native";
 import { Pressable, Text, View } from "react-native";
+import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
@@ -34,7 +35,13 @@ export function CommentCard({
         style={{ marginRight: 10 }}
       />
       <View style={{ flex: 1 }}>
-        <Byline name={name} meta={relativeTime(comment.createdAt)} />
+        <Byline
+          name={name}
+          meta={relativeTime(comment.createdAt)}
+          action={
+            <ReportButton person={comment.author} targetType="annotation" targetId={comment.id} />
+          }
+        />
 
         <SpoilerGate
           hidden={hidden}
@@ -82,14 +89,23 @@ export function CommentCard({
                       fontSize: 12,
                       color: colors.textPrimary,
                       marginRight: 6,
+                      flexShrink: 1,
                     }}
                     numberOfLines={1}
                   >
                     {r.author.displayName ?? r.author.username ?? "Reader"}
                   </Text>
-                  <Text style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textTertiary }}>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: Fonts.ui,
+                      fontSize: 10,
+                      color: colors.textTertiary,
+                    }}
+                  >
                     {relativeTime(r.createdAt)}
                   </Text>
+                  <ReportButton person={r.author} targetType="annotation" targetId={r.id} />
                 </View>
                 <Text
                   style={{

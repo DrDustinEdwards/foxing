@@ -376,10 +376,14 @@ export default function SettingsScreen() {
           ) : null}
         </Section>
 
-        <Section title="Close friends">
+        <Section title="People">
           <LinkRow
             label="Manage close friends"
             onPress={() => router.push("/close-friends" as never)}
+          />
+          <LinkRow
+            label="Blocked people"
+            onPress={() => router.push("/settings/blocked" as never)}
           />
         </Section>
 

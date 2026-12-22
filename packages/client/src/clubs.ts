@@ -9,11 +9,15 @@ import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
 import { useWrite } from "./query";
 
-export function useClubsIndex<S extends W.ClubsIndex | undefined = undefined>(seed?: S) {
+export function useClubsIndex<S extends W.ClubsIndex | undefined = undefined>(
+  seed?: S,
+  enabled = true,
+) {
   const api = useApi();
   return useSeededQuery(
     {
       queryKey: keys.clubsIndex,
+      enabled,
       queryFn: async () => {
         const [mine, discover] = await Promise.all([
           api.get<{ clubs: W.ClubCard[] }>("/clubs/mine"),
