@@ -121,6 +121,21 @@ export async function removeUpload(
   await deleteFiles(bucket, book.slug);
 }
 
+export const uploadsOf = (userId: string) =>
+  and(eq(books.addedBy, userId), eq(books.sourceType, "upload"));
+
+/** The files of a leaving reader's uploads. Call it before the account is erased, which deletes the rows that name them, and run what it returns once the erase has gone through. */
+export async function uploadFilesOf(
+  db: Db,
+  bucket: R2Bucket,
+  userId: string,
+): Promise<() => Promise<void>> {
+  const rows = await db.select({ slug: books.slug }).from(books).where(uploadsOf(userId));
+  return async () => {
+    for (const { slug } of rows) await deleteFiles(bucket, slug);
+  };
+}
+
 export async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
   let cursor: string | undefined;
   do {
