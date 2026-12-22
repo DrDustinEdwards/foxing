@@ -192,7 +192,8 @@ export function AttributionPopover({
         </ul>
       ) : null}
 
-      {canReply ? (
+      {/* A reply is to a read's group; a close friend's note has none. */}
+      {canReply && other.readId ? (
         <div className="fx-reader-popovers-stack-2">
           <textarea
             value={replyText}

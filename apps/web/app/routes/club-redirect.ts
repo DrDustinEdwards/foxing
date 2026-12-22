@@ -1,9 +1,7 @@
-// A club that became a read: its old addresses land on the read's. The bare list is a temporary redirect, because
-// /clubs is about to list book clubs again and a browser keeps a permanent one.
+// A thread's one address is under /reads, for a read's and a book club's alike: the old club thread addresses land there.
 import { redirect } from "react-router";
 import type { Route } from "./+types/club-redirect";
 
 export function loader({ params }: Route.LoaderArgs) {
-  if (!params.slug) return redirect("/reads", 302);
-  return redirect(`/reads/${params.slug}${params.threadId ? `/t/${params.threadId}` : ""}`, 301);
+  return redirect(`/reads/${params.slug}/t/${params.threadId}`, 301);
 }

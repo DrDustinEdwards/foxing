@@ -240,7 +240,8 @@ function ValueProps() {
           the passages that stay with you.
         </ValueColumn>
         <ValueColumn icon={<PeopleIcon />} heading="Read together.">
-          Follow friends, or start a group around one book and invite people with a link.
+          Follow friends, join a book club, or start a group around one book and invite people with
+          a link.
         </ValueColumn>
       </div>
     </Container>

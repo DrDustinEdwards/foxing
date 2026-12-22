@@ -1,5 +1,5 @@
 // A read's chapters and its seats: data access only. The read is a row of `clubs`, a seat a row of `club_members`
-// (repositories/clubs.ts holds the reads of those two tables that the old club screens share).
+// (repositories/clubs.ts holds the reads of those two tables that the polls, meetings and talk share).
 import { notInList } from "@dustinedwards/site-runtime/d1";
 import {
   and,
@@ -26,6 +26,7 @@ import {
   readerChapters,
   reports,
 } from "../schema";
+import { forLeadersOf } from "./safety";
 
 export type ReadChapterRow = Awaited<ReturnType<typeof listReadChapters>>[number];
 
@@ -184,10 +185,7 @@ export async function countByStatus(db: Db, readId: string): Promise<Map<string,
 }
 
 export async function countOpenReports(db: Db, readId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(reports)
-    .where(and(eq(reports.clubId, readId), eq(reports.status, "open")));
+  const [row] = await db.select({ n: count() }).from(reports).where(forLeadersOf(readId));
   return row?.n ?? 0;
 }
 

@@ -96,6 +96,7 @@ export const readingListBooks = sqliteTable(
     position: integer("position").notNull().default(0),
     note: text("note"),
     addedAt: ts("added_at"),
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }), // a club's want list: who put it there
   },
   (t) => [uniqueIndex("reading_list_books_list_book_uq").on(t.listId, t.bookId)],
 );

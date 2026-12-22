@@ -3,7 +3,7 @@ import { z } from "zod";
 import { annotationType, highlightColor } from "../enums";
 import { locator } from "./annotation";
 
-const noteVisibility = z.enum(["private", "read", "public"]);
+const noteVisibility = z.enum(["private", "friends", "read", "public"]);
 /** A quote typed from the reader's own copy, with no position to hold it. */
 const TYPED_QUOTE = 300;
 

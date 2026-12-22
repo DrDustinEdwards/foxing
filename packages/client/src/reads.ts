@@ -73,14 +73,14 @@ type OfRead = { readId: string };
 type OfSeat = { readId: string; userId: string };
 const all = (): QueryKey[] => [keys.reads];
 const pages = (): QueryKey[] => [keys.readPages];
-/** A read is a row of the old clubs screens' lists too, so making, publishing or deleting one rereads those. */
-const readsAndClubs = (): QueryKey[] => [keys.reads, keys.clubs, keys.accountClubs];
+/** A read is a row of the account page's hand-over list too, so making, publishing or deleting one rereads it. */
+const readsAndHandover = (): QueryKey[] => [keys.reads, keys.accountClubs];
 
 export function useCreateRead() {
   const api = useApi();
   return useWrite<W.CreateReadInput, { read: W.ReadInfo }>({
     write: (input) => api.post("/reads", { ...input }),
-    invalidates: readsAndClubs,
+    invalidates: readsAndHandover,
   });
 }
 
@@ -97,7 +97,7 @@ export function useDeleteRead() {
   const api = useApi();
   return useWrite<OfRead, { ok: true }>({
     write: ({ readId }) => api.delete(`/reads/${readId}`),
-    invalidates: readsAndClubs,
+    invalidates: readsAndHandover,
   });
 }
 
@@ -109,7 +109,7 @@ function useReadMove<R>(move: string, invalidates = all) {
   });
 }
 
-export const usePublishRead = () => useReadMove<{ read: W.ReadInfo }>("publish", readsAndClubs);
+export const usePublishRead = () => useReadMove<{ read: W.ReadInfo }>("publish", readsAndHandover);
 export const useFinishRead = () => useReadMove<{ read: W.ReadInfo }>("finish");
 export const useCancelRead = () => useReadMove<{ read: W.ReadInfo; refunds: number }>("cancel");
 export const useRotateInviteCode = () => useReadMove<{ joinCode: string }>("invite-code");
@@ -189,7 +189,7 @@ export function useJoinByCode() {
     W.JoinResult & { club: { id: string; slug: string | null } }
   >({
     write: ({ code, ...input }) => api.post(`/join/${enc(code)}`, input),
-    invalidates: () => [keys.reads, keys.clubs],
+    invalidates: () => [keys.reads],
   });
 }
 
@@ -238,6 +238,29 @@ export const useBanSeat = () => useSeatMove<OfSeat & W.BanSeatInput, Person>("ba
 export const useUnbanSeat = () => useSeatMove<OfSeat, Person>("unban");
 export const useMuteSeat = () => useSeatMove<OfSeat & W.MuteSeatInput, Person>("mute");
 export const useSetSeatRole = () => useSeatMove<OfSeat & W.SetSeatRoleInput, Person>("role");
+
+/** The leaders' queue: open reports on what readers wrote in the read. Who reported is never sent. */
+export function useReadReports(readId: string, enabled = true) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: keys.readReports(readId),
+    queryFn: ({ pageParam }) =>
+      api.get<W.ReadReportsPage>(`/reads/${readId}/reports${search({ cursor: pageParam })}`),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+/** `remove` takes the reported post, thread or note down; `dismiss` lets it stand. Either answers every report of it. */
+export function useCloseReadReport() {
+  const api = useApi();
+  return useWrite<OfRead & { reportId: string } & W.CloseReadReportInput, { ok: true }>({
+    write: ({ readId, reportId, ...input }) =>
+      api.post(`/reads/${readId}/reports/${reportId}`, input),
+    invalidates: all,
+  });
+}
 
 /** The leader's alone: the addresses of current seats whose reader ticked the box. */
 export function useReadEmails(readId: string, enabled = true) {

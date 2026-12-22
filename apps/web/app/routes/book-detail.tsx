@@ -196,6 +196,9 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     memberOf={mine?.shelfIds ?? []}
                   />
                 ) : null}
+                <Button to={`/books/${book.slug}/talk`} variant="secondary">
+                  Talk about this book
+                </Button>
                 {buys.map((b) => (
                   <ButtonLink
                     key={b.retailer}

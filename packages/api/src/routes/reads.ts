@@ -14,9 +14,11 @@ import {
   readsDomain,
   requireActive,
   requireLeader,
+  requireModerator,
   seatsDomain,
   setScheduleInput,
   setSeatRoleInput,
+  socialDomain,
   updateReadChapterInput,
   updateReadInput,
   views,
@@ -31,6 +33,7 @@ import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit } from "./admin-shared";
 import { money } from "./billing";
+import { tellRead } from "./read-talk";
 
 export const readRoutes = new Hono<Env>();
 
@@ -263,8 +266,8 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
-  await c.get("hub").disconnect(c.req.param("id"), actor.userId);
+  const left = await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  await Promise.all(left.map((readId) => c.get("hub").disconnect(readId, actor.userId)));
   return c.json({ ok: true });
 });
 
@@ -298,8 +301,9 @@ readRoutes.post("/reads/:id/seats/:userId/ban", rateLimit("write"), async (c) =>
   const { actor } = actorOf(c);
   const { id, userId } = c.req.param();
   const { reason } = await parseOptionalJson(c, banMemberInput);
-  const seat = await seatsDomain.banSeat(c.get("db"), actor, id, userId, reason, readBilling(c));
-  await c.get("hub").disconnect(id, userId);
+  const db = c.get("db");
+  const { seat, gone } = await seatsDomain.banSeat(db, actor, id, userId, reason, readBilling(c));
+  await Promise.all(gone.map((readId) => c.get("hub").disconnect(readId, userId)));
   return person(c, seat);
 });
 
@@ -321,6 +325,24 @@ readRoutes.post("/reads/:id/seats/:userId/role", rateLimit("write"), async (c) =
   const { id, userId } = c.req.param();
   const { role } = await parseJson(c, setSeatRoleInput);
   return person(c, await seatsDomain.setSeatRole(c.get("db"), actor, id, userId, role));
+});
+
+// Reports on what readers wrote in the read, for its leader and co-leaders; who reported is never said.
+readRoutes.get("/reads/:id/reports", async (c) => {
+  const session = requireSession(c);
+  await requireModerator(c.get("db"), c.req.param("id"), session.id);
+  return c.json(
+    await views.readReports(c.get("db"), c.req.param("id"), c.req.query("cursor") || undefined),
+  );
+});
+
+readRoutes.post("/reads/:id/reports/:reportId", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { id, reportId } = c.req.param();
+  const { action } = await parseJson(c, z.object({ action: z.enum(["remove", "dismiss"]) }));
+  const live = await socialDomain.closeReadReport(c.get("db"), actor, id, reportId, action);
+  if (live) await tellRead(c, id, live);
+  return c.json({ ok: true });
 });
 
 // The addresses of current seats whose reader ticked the box: the leader's alone, never a co-leader's.

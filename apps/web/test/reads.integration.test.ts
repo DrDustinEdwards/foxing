@@ -307,6 +307,15 @@ describe("a read's life", () => {
     const priced = (await api<W.ReadsPage>("/reads?q=persuasion")).body.reads[0];
     expect(priced.price).toEqual({ cents: 650, currency: "usd", kind: "monthly" });
   });
+
+  it("the discover and book pages show the public reads, and no draft or private one", async () => {
+    const open = await seedRead("lead", "book", [5]);
+    await seedRead("lead", "book", [5], { visibility: "private" });
+    await seedRead("lead", "book", [5], {}, false);
+    const ids = (page: { reads: W.ReadCard[] }) => page.reads.map((r) => r.id);
+    expect(ids((await api<W.DiscoverPage>("/discover")).body)).toEqual([open]);
+    expect(ids((await api<W.BookPage>("/books/book")).body)).toEqual([open]);
+  });
 });
 
 describe("what a read shows", () => {
