@@ -16,5 +16,7 @@ export function useToday<S extends W.TodayPage | undefined = undefined>(seed?: S
 export function notificationPath(data: W.NotificationTarget | null | undefined): string | null {
   if (data?.readId && data.chapterId) return `/reads/${data.readId}/chapters/${data.chapterId}`;
   if (data?.readId) return `/reads/${data.readId}`;
+  if (data?.clubId && data.threadId) return `/reads/${data.clubId}/t/${data.threadId}`;
+  if (data?.clubId) return `/reads/${data.clubId}`;
   return null;
 }

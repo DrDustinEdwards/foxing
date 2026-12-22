@@ -1,8 +1,10 @@
 // emit(db, event, actor, payload) writes activity_events and/or notifications in one D1 batch. Events are emitted ONLY on core
 // write paths, never by clients, so web and mobile feeds stay in parity.
+import { and, inArray, ne } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
-import { activityEvents, notifications } from "../schema";
+import { bellAllows } from "../domain/push";
+import { activityEvents, clubMembers, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
 
 export type EventActor = { userId: string; timezone?: string | null };
@@ -108,22 +110,29 @@ const handlers: EventHandlers = {
   },
 
   "club.member.approved": (actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
+    const { clubId, clubName, isPrivate, freed, toPay } = payload as {
       clubId: string;
       clubName: string;
       isPrivate?: boolean;
+      freed?: boolean;
+      toPay?: boolean;
     };
-    const activity: ActivityWrite | undefined = isPrivate
-      ? undefined
-      : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
+    const seat = freed
+      ? `You are off the waiting list for ${clubName}.`
+      : `Your seat in ${clubName} was approved.`;
+    // A seat still to be paid for is not a seat yet, so nothing is posted of it.
+    const activity: ActivityWrite | undefined =
+      isPrivate || toPay
+        ? undefined
+        : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
     return {
       ...(activity ? { activity } : {}),
       notifications: [
         {
           userId: actor.userId,
           type: "club_approval",
-          title: "Request approved",
-          body: `Your seat in ${clubName} was approved.`,
+          title: freed ? "A seat opened for you" : "Request approved",
+          body: toPay ? `${seat} Pay within 72 hours to keep it.` : seat,
           data: { clubId },
         },
       ],
@@ -131,8 +140,9 @@ const handlers: EventHandlers = {
   },
 
   "club.thread.announced": (_actor, payload) => {
-    const { recipientIds, clubName, threadTitle, threadId } = payload as {
+    const { recipientIds, clubId, clubName, threadTitle, threadId } = payload as {
       recipientIds: string[];
+      clubId: string;
       clubName: string;
       threadTitle: string;
       threadId: string;
@@ -143,14 +153,15 @@ const handlers: EventHandlers = {
         type: "announcement" as const,
         title: `New announcement in ${clubName}`,
         body: threadTitle,
-        data: { threadId },
+        data: { threadId, clubId },
       })),
     };
   },
 
   "club.post.created": (_actor, payload) => {
-    const { notify, threadId, threadTitle } = payload as {
+    const { notify, clubId, threadId, threadTitle } = payload as {
       notify: { userId: string; type: "thread_reply" | "post_reply" }[];
+      clubId: string;
       threadId: string;
       threadTitle: string;
     };
@@ -160,7 +171,7 @@ const handlers: EventHandlers = {
         type: n.type,
         title: n.type === "thread_reply" ? "New reply in your thread" : "Someone replied to you",
         body: threadTitle,
-        data: { threadId },
+        data: { threadId, clubId },
       })),
     };
   },
@@ -185,11 +196,13 @@ const handlers: EventHandlers = {
   },
 
   "club.poll.closed": (_actor, payload) => {
-    const { recipientIds, clubId, pollId, pollTitle, result } = payload as {
+    const { recipientIds, clubId, pollId, pollTitle, winner, isTie, result } = payload as {
       recipientIds: string[];
       clubId: string;
       pollId: string;
       pollTitle: string;
+      winner: string | null;
+      isTie?: boolean;
       result: unknown;
     };
     return {
@@ -197,7 +210,11 @@ const handlers: EventHandlers = {
         userId,
         type: "poll" as const,
         title: "Poll closed",
-        body: pollTitle,
+        body: isTie
+          ? `${pollTitle}: it is a tie.`
+          : winner
+            ? `${pollTitle}: ${winner} won.`
+            : `${pollTitle}: nobody voted.`,
         data: { pollId, clubId, result },
       })),
     };
@@ -400,6 +417,22 @@ const handlers: EventHandlers = {
   },
 };
 
+/** Leaves out what a reader's bell on that group quiets. A notification names its group as `clubId` or `readId`. */
+async function pastTheBell(db: Db, all: NotificationWrite[]): Promise<NotificationWrite[]> {
+  const groupOf = (n: NotificationWrite) =>
+    (n.data?.clubId ?? n.data?.readId) as string | undefined;
+  const groupIds = [...new Set(all.map(groupOf).filter((id) => id !== undefined))];
+  if (groupIds.length === 0) return all;
+  const quiet = await db
+    .select({ clubId: clubMembers.clubId, userId: clubMembers.userId, notify: clubMembers.notify })
+    .from(clubMembers)
+    .where(and(inArray(clubMembers.clubId, groupIds), ne(clubMembers.notify, "all")));
+  return all.filter((n) => {
+    const bell = quiet.find((q) => q.clubId === groupOf(n) && q.userId === n.userId);
+    return !bell || bellAllows(n.type, bell.notify);
+  });
+}
+
 export async function emit(
   db: Db,
   event: string,
@@ -411,6 +444,7 @@ export async function emit(
 
   const result = handler(actor, payload);
   const stmts: BatchItem<"sqlite">[] = [];
+  const told = await pastTheBell(db, result.notifications ?? []);
 
   if (result.activity) {
     stmts.push(
@@ -424,7 +458,7 @@ export async function emit(
       }),
     );
   }
-  for (const n of result.notifications ?? []) {
+  for (const n of told) {
     stmts.push(
       db
         .insert(notifications)

@@ -69,6 +69,22 @@ export function pushCategoryFor(notificationType: string): PushCategory | null {
   return TYPE_TO_CATEGORY[notificationType] ?? null;
 }
 
+/** What a group says to everyone in it. The bell on a group quiets these; what touches a reader's own seat or money always comes. */
+const GROUP_TALK = new Set([
+  "announcement",
+  "poll",
+  "meeting_reminder",
+  "thread_reply",
+  "post_reply",
+]);
+const REPLIES = new Set(["thread_reply", "post_reply"]);
+
+/** Whether a group's bell lets a notification of this type through. */
+export function bellAllows(type: string, bell: string): boolean {
+  if (bell === "all" || !GROUP_TALK.has(type)) return true;
+  return bell === "replies" && REPLIES.has(type);
+}
+
 export function categoryEnabled(category: PushCategory, prefs?: NotificationPrefs | null): boolean {
   const override = prefs?.categories?.[category];
   if (typeof override === "boolean") return override;

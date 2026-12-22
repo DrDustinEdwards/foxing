@@ -27,6 +27,10 @@ export interface ReadFields {
   priceKind: "free" | "once" | "monthly";
   /** US dollars, as typed: 5 or 5.50. */
   priceDollars: string;
+  /** Asked of a person who joins: one question on each line. */
+  joinQuestions: string;
+  rules: string;
+  welcome: string;
 }
 
 export const NEW_READ: ReadFields = {
@@ -44,6 +48,9 @@ export const NEW_READ: ReadFields = {
   seatLimit: "",
   priceKind: "free",
   priceDollars: "",
+  joinQuestions: "",
+  rules: "",
+  welcome: "",
 };
 
 export function fieldsOfRead(read: ReadInfo): ReadFields {
@@ -63,6 +70,9 @@ export function fieldsOfRead(read: ReadInfo): ReadFields {
     // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
     priceKind: read.price && read.price.kind !== "group" ? read.price.kind : "free",
     priceDollars: read.price && read.price.kind !== "group" ? String(read.price.cents / 100) : "",
+    joinQuestions: read.joinQuestions.join("\n"),
+    rules: read.rules ?? "",
+    welcome: read.welcome ?? "",
   };
 }
 
@@ -98,6 +108,11 @@ export function momentFrom(text: string): number | null {
   return new Date(y, mo - 1, d, h, mi).getTime();
 }
 
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
 const within = (n: number, least: number, most: number) => n >= least && n <= most;
 /** Dollars typed as 5, 5.5 or 5.50, in cents; NaN for anything else. */
@@ -118,6 +133,9 @@ export function fieldsProblem(f: ReadFields): string | null {
     return "The seat limit is a number from 1 to 2000, or empty for no limit.";
   if (f.priceKind !== "free" && !within(cents(f.priceDollars), 100, 1_000_000))
     return "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
+  const questions = lines(f.joinQuestions);
+  if (questions.length > 5) return "Ask five questions at most, one on each line.";
+  if (questions.some((q) => q.length > 200)) return "Keep each question to 200 characters.";
   return null;
 }
 
@@ -146,6 +164,9 @@ export function readInputFrom(f: ReadFields): Sent {
       f.priceKind === "free"
         ? null
         : { cents: cents(f.priceDollars), currency: "usd", kind: f.priceKind },
+    joinQuestions: lines(f.joinQuestions),
+    rules: f.rules.trim() || null,
+    welcome: f.welcome.trim() || null,
   };
 }
 
@@ -161,6 +182,7 @@ export function changedFields(f: ReadFields, read: ReadInfo): UpdateReadInput {
 /** A new read takes no nulls: an empty field is left out. */
 export function newReadFrom(f: ReadFields, timezone: string): CreateReadInput {
   const { title, ...rest } = readInputFrom(f);
-  const kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null));
+  const empty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0);
+  const kept = Object.fromEntries(Object.entries(rest).filter(([, value]) => !empty(value)));
   return { title, ...(kept as Partial<Omit<CreateReadInput, "title" | "timezone">>), timezone };
 }

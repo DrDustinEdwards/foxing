@@ -36,19 +36,70 @@ export function Field({
   );
 }
 
-export function AboutField({ about }: { about?: string | null }) {
+function TextBox({
+  id,
+  label,
+  help,
+  value,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  value?: string | null;
+}) {
   return (
-    <Field id="about" label="About" help="Who it is for and how you will lead it.">
+    <Field id={id} label={label} help={help}>
       <textarea
-        id="about"
-        name="about"
+        id={id}
+        name={id}
         rows={3}
         maxLength={5000}
-        defaultValue={about ?? ""}
-        aria-describedby="about-help"
+        defaultValue={value ?? ""}
+        aria-describedby={`${id}-help`}
         className="cap-input py-2 fx-club-new-input"
       />
     </Field>
+  );
+}
+
+export function AboutField({ about }: { about?: string | null }) {
+  return (
+    <TextBox
+      id="about"
+      label="About"
+      help="Who it is for and how you will lead it."
+      value={about}
+    />
+  );
+}
+
+/** What a person meets on joining: the rules they agree to, the leader's questions, and a welcome once they have a seat. */
+export function JoiningFields({
+  from,
+}: {
+  from?: { rules: string | null; joinQuestions: string[]; welcome: string | null };
+}) {
+  return (
+    <>
+      <TextBox
+        id="rules"
+        label="Rules"
+        help="Shown before joining. Joining agrees to them."
+        value={from?.rules}
+      />
+      <TextBox
+        id="joinQuestions"
+        label="Questions for people who join"
+        help="One question on each line, five at most. Only you and your co-leaders see the answers."
+        value={from?.joinQuestions.join("\n")}
+      />
+      <TextBox
+        id="welcome"
+        label="Welcome message"
+        help="Shown once to each person when they get their seat."
+        value={from?.welcome}
+      />
+    </>
   );
 }
 
@@ -75,74 +126,24 @@ export function ReadFields({
   read,
   bookFixed,
   hasChapters,
+  club,
 }: {
   read?: ReadInfo;
   bookFixed?: boolean;
   hasChapters?: boolean;
+  /** A book club picking its next book: only the book is asked for, and the rest is folded away with the club's defaults. */
+  club?: boolean;
 }) {
   const [book, setBook] = useState<Picked | null>(read?.book ?? null);
   const [adding, setAdding] = useState(false);
-  const [selfPaced, setSelfPaced] = useState(read?.selfPaced ?? false);
+  const [selfPaced, setSelfPaced] = useState(read?.selfPaced ?? !!club);
+  // Who finds a club's read and who is let in are the club's to say; the form carries them unchanged.
+  const clubs = club || !!read?.club;
   const [priceKind, setPriceKind] = useState<string>(read?.price?.kind ?? "free");
   const pace: ReadPace = read?.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY };
 
-  return (
+  const more = (
     <>
-      <Field id="title" label="Title">
-        <input
-          id="title"
-          name="title"
-          required
-          maxLength={120}
-          defaultValue={read?.title}
-          className="cap-input py-2 fx-club-new-input"
-        />
-      </Field>
-      <AboutField about={read?.about} />
-
-      <div className="cap-stack" data-gap="2">
-        <input type="hidden" name="bookId" value={book?.id ?? ""} />
-        {book ? (
-          <p className="cap-text">
-            <strong>{book.title}</strong>
-            <span data-tone="dim"> by {book.author}</span>
-          </p>
-        ) : null}
-        {bookFixed ? null : (
-          <BookCombobox
-            listings
-            label={book ? "Change the book" : "Book"}
-            help={
-              hasChapters
-                ? "Changing the book clears the schedule and every intro."
-                : "You can choose it later."
-            }
-            onPick={setBook}
-          />
-        )}
-        {bookFixed ? null : (
-          <div>
-            <button
-              type="button"
-              className="cap-btn"
-              data-variant="link"
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
-            >
-              The book is not on Foxing
-            </button>
-          </div>
-        )}
-        {adding && !bookFixed ? (
-          <ListingForm
-            onMade={(made) => {
-              setBook(made);
-              setAdding(false);
-            }}
-          />
-        ) : null}
-      </div>
-
       <div className="cap-cluster" data-gap="5" data-align="end">
         <Field id="startsOn" label="First chapter opens on">
           <input
@@ -210,39 +211,53 @@ export function ReadFields({
         </fieldset>
       )}
 
-      <Field id="visibility" label="Who can find it">
-        <NativeSelect
-          id="visibility"
-          name="visibility"
-          defaultValue={read?.visibility ?? "public"}
-          options={[
-            { value: "public", label: "Listed: anyone can find it" },
-            { value: "private", label: "Link only: people you send the link to" },
-          ]}
-        />
-      </Field>
-      <Check
-        name="memberApproval"
-        label="Approve each reader before they join"
-        on={read?.memberApproval}
-      />
-      <Check
-        name="adultsOnly"
-        label="For adults: readers confirm they are 18 or over"
-        on={read?.adultsOnly}
-      />
-      <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
-        <input
-          id="seatLimit"
-          aria-describedby="seatLimit-help"
-          name="seatLimit"
-          type="number"
-          min={1}
-          max={2000}
-          defaultValue={read?.seatLimit ?? ""}
-          className="cap-input py-2 fx-lead-short"
-        />
-      </Field>
+      {clubs ? (
+        <>
+          <input type="hidden" name="visibility" value={read?.visibility ?? "public"} />
+          {read?.memberApproval ? <input type="hidden" name="memberApproval" value="on" /> : null}
+        </>
+      ) : (
+        <>
+          <Field id="visibility" label="Who can find it">
+            <NativeSelect
+              id="visibility"
+              name="visibility"
+              defaultValue={read?.visibility ?? "public"}
+              options={[
+                { value: "public", label: "Listed: anyone can find it" },
+                { value: "private", label: "Link only: people you send the link to" },
+              ]}
+            />
+          </Field>
+          <Check
+            name="memberApproval"
+            label="Approve each reader before they join"
+            on={read?.memberApproval}
+          />
+        </>
+      )}
+      {/* Every member of a club has a seat in what it reads, so its read has no seat limit and no mark of its own. */}
+      {clubs ? null : (
+        <>
+          <Check
+            name="adultsOnly"
+            label="For adults: readers confirm they are 18 or over"
+            on={read?.adultsOnly}
+          />
+          <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
+            <input
+              id="seatLimit"
+              aria-describedby="seatLimit-help"
+              name="seatLimit"
+              type="number"
+              min={1}
+              max={2000}
+              defaultValue={read?.seatLimit ?? ""}
+              className="cap-input py-2 fx-lead-short"
+            />
+          </Field>
+        </>
+      )}
 
       <div className="cap-cluster" data-gap="5" data-align="end">
         <Field id="priceKind" label="Price">
@@ -274,6 +289,84 @@ export function ReadFields({
           </Field>
         )}
       </div>
+    </>
+  );
+
+  return (
+    <>
+      <Field
+        id="title"
+        label="Title"
+        help={club ? "Leave it empty to use the book's title." : undefined}
+      >
+        <input
+          id="title"
+          name="title"
+          required={!club}
+          maxLength={120}
+          defaultValue={read?.title}
+          className="cap-input py-2 fx-club-new-input"
+        />
+      </Field>
+      <AboutField about={read?.about} />
+
+      <div className="cap-stack" data-gap="2">
+        <input type="hidden" name="bookId" value={book?.id ?? ""} />
+        {book ? (
+          <p className="cap-text">
+            <strong>{book.title}</strong>
+            <span data-tone="dim"> by {book.author}</span>
+          </p>
+        ) : null}
+        {bookFixed ? null : (
+          <BookCombobox
+            listings
+            label={book ? "Change the book" : "Book"}
+            help={
+              hasChapters
+                ? "Changing the book clears the schedule and every intro."
+                : club
+                  ? "Every member of the club gets a seat."
+                  : "You can choose it later."
+            }
+            onPick={setBook}
+          />
+        )}
+        {bookFixed ? null : (
+          <div>
+            <button
+              type="button"
+              className="cap-btn"
+              data-variant="link"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              The book is not on Foxing
+            </button>
+          </div>
+        )}
+        {adding && !bookFixed ? (
+          <ListingForm
+            onMade={(made) => {
+              setBook(made);
+              setAdding(false);
+            }}
+          />
+        ) : null}
+      </div>
+
+      {club ? (
+        <details className="cap-stack" data-gap="5">
+          <summary className="cap-text" data-face="ui">
+            Dates or a price (all optional)
+          </summary>
+          {more}
+        </details>
+      ) : (
+        more
+      )}
+      {/* A book club's read is joined through the club, which has its own rules, questions and welcome. */}
+      {clubs ? null : <JoiningFields from={read} />}
     </>
   );
 }

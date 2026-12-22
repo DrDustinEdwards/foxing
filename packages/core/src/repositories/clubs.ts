@@ -2,7 +2,7 @@ import { likeContains } from "@dustinedwards/site-runtime/d1";
 // Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
 // and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { customAlphabet, nanoid } from "nanoid";
 import { chunked, type Db } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
@@ -187,6 +187,21 @@ export async function countActiveMembers(db: Db, clubId: string): Promise<number
   return row?.n ?? 0;
 }
 
+/** Seats held for people who have been let in and still have time to pay. */
+export async function countHeldSeats(db: Db, clubId: string, now: Date): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(clubMembers)
+    .where(
+      and(
+        eq(clubMembers.clubId, clubId),
+        eq(clubMembers.status, "pending_payment"),
+        gt(clubMembers.payBy, now),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
 export async function countActiveMembersFor(
   db: Db,
   clubIds: string[],
@@ -233,6 +248,8 @@ export async function upsertMembership(
         status: values.status,
         ...(values.role ? { role: values.role } : {}),
         joinedAt: values.joinedAt ?? null,
+        // A person who comes back goes to the end of the line, not to the place they once held.
+        requestedAt: values.requestedAt ?? null,
       },
     })
     .returning();
@@ -281,6 +298,53 @@ export async function setMemberMute(
     .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)))
     .returning();
   return row ?? null;
+}
+
+/** Lets a waiting person in, only if they are still waiting: a ban, a decline or a leave in the meantime stands. */
+export async function seatWaiting(
+  db: Db,
+  clubId: string,
+  userId: string,
+  status: ClubMemberStatus,
+  extra: Partial<typeof clubMembers.$inferInsert>,
+): Promise<ClubMember | null> {
+  const [row] = await db
+    .update(clubMembers)
+    .set({ status, ...extra })
+    .where(
+      and(
+        eq(clubMembers.clubId, clubId),
+        eq(clubMembers.userId, userId),
+        inArray(clubMembers.status, ["requested", "waitlisted"]),
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+export async function countWaitlisted(db: Db, clubId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(clubMembers)
+    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.status, "waitlisted")));
+  return row?.n ?? 0;
+}
+
+/** Everyone on a waiting list of a running read, longest wait first. */
+export async function listWaitlisted(db: Db): Promise<{ readId: string; userId: string }[]> {
+  return db
+    .select({ readId: clubMembers.clubId, userId: clubMembers.userId })
+    .from(clubMembers)
+    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
+    .where(
+      and(
+        eq(clubMembers.status, "waitlisted"),
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt), // codespell:ignore
+      ),
+    )
+    .orderBy(asc(clubMembers.requestedAt));
 }
 
 export async function listActiveMemberIds(

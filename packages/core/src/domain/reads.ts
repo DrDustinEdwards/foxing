@@ -86,6 +86,9 @@ function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
     pace: input.pace,
     selfPaced: input.selfPaced,
     adultsOnly: input.adultsOnly,
+    joinQuestions: input.joinQuestions,
+    rules: input.rules,
+    welcome: input.welcome,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -102,7 +105,13 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
-  assertAllowed(input.title, input.about);
+  assertAllowed(
+    input.title,
+    input.about,
+    input.rules,
+    input.welcome,
+    ...(input.joinQuestions ?? []),
+  );
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
@@ -131,7 +140,13 @@ export async function updateRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await requireClub(db, readId);
-  assertAllowed(patch.title, patch.about);
+  assertAllowed(
+    patch.title,
+    patch.about,
+    patch.rules,
+    patch.welcome,
+    ...(patch.joinQuestions ?? []),
+  );
   if (read.creatorId !== actor.userId) {
     await requireModerator(db, readId, actor.userId);
     if (Object.keys(patch).some((key) => key !== "about")) {

@@ -304,6 +304,7 @@ export async function createThread(
   if (thread.type === "announcement") {
     await emit(db, "club.thread.announced", actor, {
       recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
+      clubId: readId,
       clubName: (await readRef(db, readId)).title,
       threadTitle: thread.title,
       threadId: thread.id,
@@ -341,7 +342,12 @@ export async function createPost(
   )
     notify.push({ userId: parent.authorId, type: "post_reply" });
   if (notify.length > 0)
-    await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
+    await emit(db, "club.post.created", actor, {
+      notify,
+      clubId: thread.clubId,
+      threadId,
+      threadTitle: thread.title,
+    });
   return {
     post: (await postItems(db, actor.userId, [post]))[0],
     readId: thread.clubId,

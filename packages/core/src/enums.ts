@@ -108,6 +108,8 @@ export const pollType = z.enum(pollTypeValues);
 
 export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as const);
 export const meetingType = z.enum(meetingTypeValues);
+export const groupBell = z.enum(["all", "replies", "off"]);
+export type GroupBell = z.infer<typeof groupBell>;
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 

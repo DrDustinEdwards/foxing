@@ -21,6 +21,8 @@ export * as bookForum from "./book-forum";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
+export * as clubSweeps from "./club-sweeps";
+export * as meetingCalendar from "./meeting-calendar";
 
 export * as socialDomain from "./social";
 export { resolveFeed } from "./social";

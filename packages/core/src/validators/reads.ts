@@ -1,12 +1,14 @@
 // What the reads and seats routes accept (the shapes are in @foxing/types, src/reads.ts).
 import { z } from "zod";
-import { clubVisibility } from "../enums";
+import { clubVisibility, groupBell } from "../enums";
 import { webUrl } from "./web-url";
 
 /** A note, intro or post holds 5,000 characters. */
 export const READ_TEXT_MAX = 5000;
 export const READ_CHAPTER_LIMIT = 400;
 export const READ_SEAT_LIMIT = 2000;
+/** How many questions a leader may ask of a person who joins. */
+export const READ_QUESTION_LIMIT = 5;
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -46,6 +48,9 @@ const readFields = {
   selfPaced: z.boolean(),
   adultsOnly: z.boolean(),
   price,
+  joinQuestions: z.array(z.string().trim().min(1).max(200)).max(READ_QUESTION_LIMIT),
+  rules: z.string().trim().min(1).max(READ_TEXT_MAX),
+  welcome: z.string().trim().min(1).max(READ_TEXT_MAX),
 };
 
 export const createReadInput = z
@@ -62,6 +67,8 @@ export const updateReadInput = z
     startsOn: ymd.nullable(),
     pace: pace.nullable(),
     price: price.nullable(),
+    rules: readFields.rules.nullable(),
+    welcome: readFields.welcome.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
@@ -116,7 +123,9 @@ export const nextReadInput = z.object({
   bookId: z.string().min(1).optional(),
 });
 
-export const joinReadInput = z.object({ ownCopy: z.boolean(), shareEmail: z.boolean() }).partial();
+export const joinReadInput = z
+  .object({ ownCopy: z.boolean(), shareEmail: z.boolean(), notify: groupBell })
+  .partial();
 export type JoinReadInput = z.infer<typeof joinReadInput>;
 
 export const setSeatRoleInput = z.object({ role: z.enum(["moderator", "member"]) });

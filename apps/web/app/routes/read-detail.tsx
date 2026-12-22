@@ -13,7 +13,7 @@ import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
-import { Leave, Members } from "~/components/reads/members";
+import { Bell, Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -253,6 +253,7 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={read.id} meetings={page.meetings} leads={leads} />
           <Members readId={read.id} title="Readers" />
+          <Bell readId={read.id} notify={seat.notify} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={read.id}
