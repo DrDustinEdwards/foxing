@@ -1,14 +1,8 @@
 // A thread's posts and its reply box, on the thread's own page and under a chapter. Who may read and write was the gate's to say;
 // this only shows the answer.
-import {
-  useCreatePost,
-  useEditPost,
-  useLikePost,
-  useMorePosts,
-  usePinPost,
-  useRemovePost,
-  useSendPostPhoto,
-} from "@foxing/client";
+import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/client";
+import "~/styles/club-talk.css";
+import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
 import { personName, REACTION_WORDS } from "@foxing/client/read-words";
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
 import type { PostReaction, ReadPostItem, ReadThreadPage } from "@foxing/types";

@@ -95,7 +95,8 @@ export function JoinLink({
           role="img"
           aria-label={`A code picture that opens the join link for ${name}`}
           viewBox={`0 0 ${grid.length + 8} ${grid.length + 8}`}
-          className="fx-join-qr"
+          width="192"
+          height="192"
           shapeRendering="crispEdges"
         >
           <rect width="100%" height="100%" fill="#fff" />
