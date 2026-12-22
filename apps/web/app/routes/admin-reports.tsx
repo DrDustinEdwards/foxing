@@ -27,6 +27,8 @@ const TARGETS: Record<string, string> = {
   profile: "Profile",
   book_review: "Book review",
   reader_list: "List",
+  ai_answer: "AI answer",
+  read: "Read",
 };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {
