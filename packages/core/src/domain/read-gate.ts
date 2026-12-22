@@ -263,5 +263,7 @@ export async function canOpenBookFile(
   const holders = (await listChapters(db, book!.id)).filter(
     (c) => c.href === path || c.spans?.some((s) => s.href === path),
   );
-  return holders.length === 0 ? access.size > 0 : holders.some((c) => access.has(c.id));
+  if (holders.length > 0) return holders.some((c) => access.has(c.id));
+  // No chapter's file: a picture, style or font comes with any open chapter; a page of text that no chapter lists goes to nobody.
+  return access.size > 0 && !/\.x?html?$/i.test(path);
 }

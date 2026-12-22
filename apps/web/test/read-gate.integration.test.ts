@@ -245,6 +245,8 @@ describe("the gate on stored reads (local D1)", () => {
     expect(await canOpenBookFile(db(), "reader", "r_rel", "c0.xhtml", NOW)).toBe(true);
     expect(await canOpenBookFile(db(), "reader", "r_rel", "c1.xhtml", NOW)).toBe(false);
     expect(await canOpenBookFile(db(), "reader", "r_rel", "images/map.png", NOW)).toBe(true);
+    // A page of text no chapter lists is not a picture: it goes to no seat.
+    expect(await canOpenBookFile(db(), "reader", "r_rel", "extra.xhtml", NOW)).toBe(false);
     // The lists of chapters go to a seat cut down, never as stored.
     expect(await canOpenBookFile(db(), "reader", "r_rel", "manifest.json", NOW)).toBe(false);
     expect(await canOpenBookFile(db(), "writer", "r_rel", "manifest.json", NOW)).toBe(true);
