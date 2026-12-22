@@ -26,7 +26,6 @@ export type AnnotationCard = {
   selectedText: string | null;
   body: string | null;
   color: string | null;
-  chapter: string | null;
   sourceTitle: string | null;
   visibility: string;
   createdAt: Date;
@@ -45,7 +44,6 @@ function selectCards(db: Db) {
       selectedText: annotations.selectedText,
       body: annotations.body,
       color: annotations.color,
-      chapter: annotations.chapter,
       sourceTitle: annotations.sourceTitle,
       visibility: annotations.visibility,
       createdAt: annotations.createdAt,

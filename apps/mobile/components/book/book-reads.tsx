@@ -4,17 +4,19 @@ import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionHeading } from "@/components/book/book-detail-parts";
+import { useJoinable } from "@/lib/store";
 
-export function BookClubs({ clubs }: { clubs: W.BookPage["clubs"] }) {
+export function BookReads({ reads: all }: { reads: W.ReadCard[] }) {
   const colors = useColors();
   const router = useRouter();
+  const reads = useJoinable(all);
   return (
     <>
-      {clubs.length > 0 ? (
+      {reads.length > 0 ? (
         <>
-          <SectionHeading>Clubs reading this</SectionHeading>
+          <SectionHeading>Reads of this book</SectionHeading>
           <View style={{ paddingHorizontal: 20, gap: 8 }}>
-            {clubs.map((c) => (
+            {reads.map((c) => (
               <Pressable
                 accessibilityRole="button"
                 key={c.id}
@@ -30,7 +32,7 @@ export function BookClubs({ clubs }: { clubs: W.BookPage["clubs"] }) {
                     }}
                     numberOfLines={1}
                   >
-                    {c.name}
+                    {c.title}
                   </Text>
                   <Text
                     style={{
@@ -40,7 +42,7 @@ export function BookClubs({ clubs }: { clubs: W.BookPage["clubs"] }) {
                       marginTop: 2,
                     }}
                   >
-                    {c.memberCount} members
+                    {c.seatsTaken} {c.seatsTaken === 1 ? "reader" : "readers"}
                   </Text>
                 </View>
                 <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>

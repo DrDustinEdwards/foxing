@@ -222,24 +222,15 @@ describe("a read's money", () => {
     expect(await finishEndedReads(f.m)).toBe(0);
   });
 
-  it("refuses to delete a read with a price, and an admin's delete refunds its seats first", async () => {
+  it("a leader cannot delete a read that took money; an admin's delete refunds its seats first, whatever its price is now", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     await seedChapters("r1", 1, 3);
     await buySeat(f, "r1", "reader");
-    expect((await call(f, "DELETE", "/clubs/r1", "leader")).status).toBe(409);
+    expect((await call(f, "DELETE", "/reads/r1", "leader")).status).toBe(409);
+    await db().update(schema.clubs).set({ priceCents: null, priceKind: null });
     await adult("admin");
     expect((await call(f, "DELETE", "/admin/clubs/r1", "admin")).status).toBe(200);
-    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
-  });
-
-  it("refunds a read's orders when it is deleted after its price was cleared", async () => {
-    const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 1, 3);
-    await buySeat(f, "r1", "reader");
-    await db().update(schema.clubs).set({ priceCents: null, priceKind: null });
-    expect((await call(f, "DELETE", "/clubs/r1", "leader")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 
