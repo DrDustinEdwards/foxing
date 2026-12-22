@@ -307,6 +307,30 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     await plain.text();
     expect(JSON.stringify(sent?.messages)).toContain("ENDING OF One.");
     expect(sent?.system).not.toContain("OPENING OF One");
+    // It counts against the month's allowance like any other answer, and is refused where AI help is off.
+    const used = async () =>
+      (
+        await db()
+          .select()
+          .from(schema.companionUsage)
+          .where(eq(schema.companionUsage.userId, "u_sel"))
+      )[0].requests;
+    const before = await used();
+    const counted = await call(apiWith(stubCaller()), "u_sel", {
+      action: "plain_english",
+      bookId,
+      selection: { text: "ENDING OF One." },
+    });
+    await counted.text();
+    expect(await used()).toBe(before + 1);
+    await db().update(schema.books).set({ aiAllowed: false }).where(eq(schema.books.id, bookId));
+    const off = await call(apiWith(stubCaller()), "u_sel", {
+      action: "plain_english",
+      bookId,
+      selection: { text: "ENDING OF One." },
+    });
+    expect(off.status).toBe(403);
+    await db().update(schema.books).set({ aiAllowed: null }).where(eq(schema.books.id, bookId));
 
     const forged = await call(apiWith(stubCaller()), "u_sel", {
       action: "chat",

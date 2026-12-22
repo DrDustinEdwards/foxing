@@ -50,7 +50,9 @@ test("a Plus reader asks about the book and gets an answer", async ({ page }) =>
     { id: bookId, PASSAGE },
   );
   expect(plain.status).toBe(200);
-  // A rewording, not an echo: it still speaks of the journey, in words the passage did not use.
-  expect(plain.body).toMatch(/voyage|trip|sail|journey|travel|world|globe/i);
-  expect(plain.body).not.toContain("resolved on a voyage");
+  // A rewording, not an echo: the passage's one hard phrase, "resolved on", is said in plainer words the passage does not hold.
+  expect(plain.body).toMatch(
+    /decid|made up|plan|determin|chose|chosen|going to|intend|commit|set on/i,
+  );
+  expect(plain.body).not.toMatch(/resolved on/i);
 });
