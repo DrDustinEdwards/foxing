@@ -26,6 +26,7 @@ import {
   readerChapters,
   reports,
 } from "../schema";
+import { forLeadersOf } from "./safety";
 
 export type ReadChapterRow = Awaited<ReturnType<typeof listReadChapters>>[number];
 
@@ -184,10 +185,7 @@ export async function countByStatus(db: Db, readId: string): Promise<Map<string,
 }
 
 export async function countOpenReports(db: Db, readId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: count() })
-    .from(reports)
-    .where(and(eq(reports.clubId, readId), eq(reports.status, "open")));
+  const [row] = await db.select({ n: count() }).from(reports).where(forLeadersOf(readId));
   return row?.n ?? 0;
 }
 
