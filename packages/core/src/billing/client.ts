@@ -71,6 +71,8 @@ export type BillingPayment = {
   refundedCents: number;
   /** The name Stripe gave the charge's transfers once one was made; null before. */
   transferGroup: string | null;
+  /** The order a checkout paid once was for, as Foxing wrote it on the payment; null on a subscription's payments. */
+  orderId: string | null;
 };
 
 export interface BillingClient extends ConnectClient {
@@ -437,6 +439,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
     async getPayment(paymentIntentId) {
       const intent = await call<{
+        metadata?: { order_id?: string };
         latest_charge: {
           id: string;
           amount: number;
@@ -455,6 +458,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         cardFeeCents: charge.balance_transaction?.fee ?? null,
         refundedCents: charge.amount_refunded,
         transferGroup: charge.transfer_group,
+        orderId: intent.metadata?.order_id ?? null,
       };
     },
 

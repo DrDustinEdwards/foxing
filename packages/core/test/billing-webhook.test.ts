@@ -485,6 +485,7 @@ describe("the Stripe client", () => {
       cardFeeCents: 59,
       refundedCents: 0,
       transferGroup: "group_pi_1",
+      orderId: null,
     });
     expect(sent[0].url).toBe(
       "https://api.stripe.com/v1/payment_intents/pi_1?expand%5B0%5D=latest_charge.balance_transaction",

@@ -7,8 +7,15 @@ import type { Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 import { moneyBackStmts, refundAtStripe, refundStmts } from "./settle";
 
-/** A bank's word about a payment Foxing has no row for (Plus from before its payments were written down): a person must look. */
-function unknownPayment(what: string, paymentIntentId: string): Stmt[] {
+/**
+ * A bank's word about a payment Foxing has no row for. Stripe's events come in no order, so the word can come before the payment
+ * itself: when the payment names one of Foxing's orders this throws, and Stripe sends the event again later. Otherwise (Plus from
+ * before its payments were written down) a person must look.
+ */
+async function unknownPayment(m: Money, what: string, paymentIntentId: string): Promise<Stmt[]> {
+  const { orderId } = await m.client.getPayment(paymentIntentId);
+  if (orderId && (await ordersRepo.getOrder(m.db, orderId)))
+    throw new Error(`The ${what} for order ${orderId} came before its payment.`);
   logEvent(`billing_${what}_unknown_payment`, { paymentIntentId }, { level: "error" });
   return [];
 }
@@ -20,7 +27,7 @@ export async function disputeStmts(
 ): Promise<Stmt[]> {
   const { db } = m;
   const found = await ordersRepo.getPaymentByIntent(db, intent.paymentIntentId);
-  if (!found) return unknownPayment("dispute", intent.paymentIntentId);
+  if (!found) return unknownPayment(m, "dispute", intent.paymentIntentId);
   const { order, payment } = found;
   const { disputeId } = intent;
   const asked = Math.min(intent.amountCents ?? payment.amountCents, payment.amountCents);
@@ -87,7 +94,7 @@ export async function fraudWarningStmts(
 ): Promise<Stmt[]> {
   const { db } = m;
   const found = await ordersRepo.getPaymentByIntent(db, intent.paymentIntentId);
-  if (!found) return unknownPayment("fraud_warning", intent.paymentIntentId);
+  if (!found) return unknownPayment(m, "fraud_warning", intent.paymentIntentId);
   const { order, payment } = found;
   // A large one is a person's to decide.
   if (payment.amountCents > SMALL_DISPUTE_CENTS) return [];

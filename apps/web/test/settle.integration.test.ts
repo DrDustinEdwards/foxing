@@ -374,6 +374,20 @@ describe("a payment a bank is disputing", () => {
     expect(f.asked.transfers).toHaveLength(1);
   });
 
+  it("waits for its payment when Stripe sends it first", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    await adult("reader");
+    const orderId = await startSeat(f, "r1", "reader");
+    const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
+    const early = f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    // Refused, so that Stripe sends it again.
+    await expect(early).rejects.toThrow(/before its payment/);
+    await paid(f, orderId);
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBe(3000);
+  });
+
   it("has its share held back from the leader's payout when it was already sent", async () => {
     const f = fakeStripe();
     await seedRead("r1", { priceCents: 3000 });
