@@ -200,7 +200,6 @@ export function AddMeetingModal({
 }
 
 const DAY_MS = 86_400_000;
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The leader adds one chapter to the schedule. The date starts a week after the last one, so a weekly read is a tap each. */
 export function AddScheduleModal({
@@ -218,7 +217,8 @@ export function AddScheduleModal({
   const [chapterName, setChapterName] = useState("");
   const [typedDay, setTypedDay] = useState<string | null>(null);
   const [today] = useState(() => Date.now());
-  const day = typedDay ?? isoDay(lastUnlock ? lastUnlock + 7 * DAY_MS : today);
+  const day =
+    typedDay ?? new Date(lastUnlock ? lastUnlock + 7 * DAY_MS : today).toISOString().slice(0, 10);
   const add = useAddSchedule();
 
   async function save() {
