@@ -117,7 +117,6 @@ export function FloatingPill({
             Icon: MagnifyingGlass,
             onPress: () => onLookup?.(),
             primary: true,
-            gated: true,
           },
           {
             key: "highlight",
