@@ -25,6 +25,8 @@ interface Env extends SiteSecrets {
   REVENUECAT_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_ANNUAL?: string;
+  // Printful's private token for the shop. Unset: the shop pages answer 404.
+  PRINTFUL_TOKEN?: string;
   // Signs the unsubscribe links in notification emails; minted by the deploy. Unset: no notification email goes.
   EMAIL_LINK_SECRET?: string;
   // Operator bearer for /api/v1/admin/* (the admin MCP Worker). Unset: every bearer

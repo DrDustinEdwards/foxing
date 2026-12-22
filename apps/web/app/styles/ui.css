@@ -115,3 +115,20 @@ a:hover > .fx-entity {
   --cap-btn-fg: var(--accent-text);
   --cap-btn-hover: var(--accent-soft);
 }
+
+/* A chapter as its writer types it: the family's input, as tall as a page, set in the reading face. */
+.fx-chapter-text {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 28rem;
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+  color: var(--text);
+  cursor: text;
+}
+.fx-chapter-text hr {
+  inline-size: 30%;
+  margin-block: 2em;
+  margin-inline: auto;
+}

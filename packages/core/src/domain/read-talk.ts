@@ -349,6 +349,19 @@ export async function createPost(
   };
 }
 
+/** A post in a chapter's own thread, which that chapter's lock covers. A leader's drafted questions go here, never into general talk. */
+export async function createChapterPost(
+  db: Db,
+  actor: EventActor,
+  readId: string,
+  chapterId: string,
+  input: W.CreatePostInput,
+) {
+  const thread = await chapterThread(db, readId, chapterId);
+  if (!thread) throw domainErrors.notFound("Chapter not found.");
+  return { ...(await createPost(db, actor, thread.id, input)), threadId: thread.id };
+}
+
 /** A post with its thread and the viewer's gate; not found when the gate does not show them the thread. */
 async function openPost(db: Db, viewerId: string, postId: string) {
   const post = await clubsRepo.getPostById(db, postId);

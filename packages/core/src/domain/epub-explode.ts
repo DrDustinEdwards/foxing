@@ -54,7 +54,7 @@ export const ORIGINAL_FILE = "book.epub";
 // Names Foxing writes itself, and mimetype (added by wrappers): an archive's own file of the name is left out.
 const RESERVED = new Set(["mimetype", "manifest.json", "position-list.json", ORIGINAL_FILE]);
 
-const CHARS_PER_POSITION = 1500;
+export const CHARS_PER_POSITION = 1500;
 const MAX_POSITIONS = 20_000; // a longer book gets longer positions, so the list stays small
 const MAX_XML_BYTES = 2 * 1024 * 1024; // the package file, contents and the like are parsed whole
 // Cleaning markup is most of the work, and a Worker gets 30 seconds of it. The Bible is about 10 MB.

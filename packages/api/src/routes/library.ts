@@ -5,6 +5,8 @@ import {
   createGoalInput,
   createShelfInput,
   goalsRepo,
+  importShelf,
+  importShelfInput,
   libraryRepo,
   setStatusInput,
   shelfBookInput,
@@ -39,6 +41,12 @@ libraryRoutes.put("/library/:bookId", rateLimit("write"), async (c) => {
     status,
   );
   return c.json({ userBook });
+});
+
+libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const { rows } = await parseJson(c, importShelfInput);
+  return c.json(await importShelf(c.get("db"), session.id, rows));
 });
 
 libraryRoutes.delete("/library/:bookId", rateLimit("write"), async (c) => {

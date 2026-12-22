@@ -9,6 +9,8 @@ import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
 import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
+import { releasesForExport } from "./release-books";
+import { importsOf } from "./shelf-import";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
 import { chapterSpans } from "../repositories/reads";
@@ -179,7 +181,8 @@ const REGISTRY: Entry[] = [
   byColumn("profiles", profiles, profiles.id),
 ];
 
-export const ACCOUNT_EXPORT_KEYS: string[] = REGISTRY.map((e) => e.key);
+/** `releases` is not one table: a person's own books, each with its rights and chapter list. */
+export const ACCOUNT_EXPORT_KEYS: string[] = [...REGISTRY.map((e) => e.key), "releases"];
 
 export const USER_SCOPED_TABLE_NAMES: ReadonlySet<string> = new Set(
   REGISTRY.map((e) => e.tableName),
@@ -205,6 +208,7 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
   for (const entry of REGISTRY) {
     out[entry.key] = await entry.select(db, userId);
   }
+  out.releases = await releasesForExport(db, userId);
   return out;
 }
 
@@ -335,6 +339,7 @@ async function erasureStatements(
       .where(and(eq(orders.forUserId, userId), eq(orders.kind, "gift"), eq(orders.status, "paid"))),
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
+    db.delete(books).where(importsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];

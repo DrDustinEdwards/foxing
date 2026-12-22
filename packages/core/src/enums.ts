@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const tuple = <T extends readonly [string, ...string[]]>(v: T) => v;
 
-export const sourceTypeValues = tuple(["catalog", "community", "upload"] as const);
+export const sourceTypeValues = tuple(["catalog", "community", "upload", "release"] as const);
 export const sourceType = z.enum(sourceTypeValues);
 export type SourceType = z.infer<typeof sourceType>;
 
