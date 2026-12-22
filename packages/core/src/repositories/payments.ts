@@ -21,7 +21,6 @@ import {
   clubMembers,
   clubs,
   leaderAccounts,
-  leftLeaders,
   orderPayments,
   orders,
   profiles,
@@ -84,24 +83,6 @@ export async function paysTo(
 
 export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRow[]> {
   return db.select().from(leaderAccounts).where(eq(leaderAccounts.payoutsEnabled, true));
-}
-
-/** The Stripe accounts of leaders who deleted their Foxing account. */
-export const listLeftLeaders = (db: Db) => db.select().from(leftLeaders);
-export const addLeftLeader = (db: Db, row: typeof leftLeaders.$inferInsert) =>
-  db.insert(leftLeaders).values(row).onConflictDoNothing();
-export const dropLeftLeader = (db: Db, accountId: string) =>
-  db.delete(leftLeaders).where(eq(leftLeaders.stripeAccountId, accountId));
-
-/** What readers have paid for a leader's reads whose share has not been sent to them yet. */
-export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
-  const [row] = await db
-    .select({
-      cents: sql<number>`coalesce(sum(${orderPayments.amountCents} - ${orderPayments.refundedCents}), 0)`,
-    })
-    .from(orderPayments)
-    .where(and(eq(orderPayments.leaderId, leaderId), isNull(orderPayments.settledAt)));
-  return row.cents;
 }
 
 /**
@@ -225,14 +206,19 @@ export function shareDue(p: OrderPayment, refundedCents = p.refundedCents): numb
   return Math.ceil(back / p.amountCents) + p.disputeFeeCents;
 }
 
-/** Refunded shares of the leader's that Stripe has yet to take back and that are not written off as debt: held back from payouts. */
-export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<number> {
+/**
+ * What a leader must give back that Stripe has yet to take and that is not written off as debt: held back from payouts. A leader
+ * who deleted their Foxing account is known by their Stripe account.
+ */
+export async function sumAwaitingReversal(db: Db, leaderId: string | null, account?: string) {
   const rows = await db
     .select()
     .from(orderPayments)
     .where(
       and(
-        eq(orderPayments.leaderId, leaderId),
+        leaderId
+          ? eq(orderPayments.leaderId, leaderId)
+          : eq(orderPayments.leaderAccount, account ?? ""),
         isNotNull(orderPayments.settledAt),
         or(gt(orderPayments.refundedCents, 0), isNotNull(orderPayments.disputedCents)),
       ),
@@ -254,7 +240,7 @@ export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<num
  * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
  * was closed: it bought nothing and is going back to its buyer. So is one a bank is disputing, until the bank decides.
  */
-export async function listUnsettledPayments(db: Db, limit: number, leaderId?: string) {
+export async function listUnsettledPayments(db: Db, limit: number) {
   return db
     .select({ payment: orderPayments, order: orders })
     .from(orderPayments)
@@ -265,7 +251,6 @@ export async function listUnsettledPayments(db: Db, limit: number, leaderId?: st
         isNull(orderPayments.settledAt),
         isNull(orderPayments.disputedCents),
         ne(orders.status, "expired"),
-        leaderId ? eq(orderPayments.leaderId, leaderId) : undefined,
         or(
           isNull(orderPayments.leaderId),
           eq(leaderAccounts.status, "enabled"),
@@ -289,14 +274,22 @@ export function splitStmts(
   now: Date,
 ): Stmt[] {
   const owed = sql`(SELECT coalesce(sum(p.debt_cents - (p.amount_cents - p.card_fee_cents - p.fee_cents - p.transfer_cents)), 0)
-    FROM order_payments p WHERE p.leader_id = ${payment.leaderId} AND p.transfer_cents IS NOT NULL)`;
+    FROM order_payments p WHERE (p.leader_id = ${payment.leaderId} OR p.leader_account = ${payment.leaderAccount})
+    AND p.transfer_cents IS NOT NULL)`;
+  // Given back in full before its share was sent: nothing is sent, and what the leader bears of it is owed at once.
+  const gone = payment.refundedCents >= payment.amountCents && split.leaderCents > 0;
   return [
     db
       .update(orderPayments)
       .set({
         cardFeeCents: split.cardFeeCents,
         feeCents: split.feeCents,
-        transferCents: sql`${split.leaderCents} - min(${split.leaderCents}, max(0, ${owed}))`,
+        transferCents: gone
+          ? 0
+          : sql`${split.leaderCents} - min(${split.leaderCents}, max(0, ${owed}))`,
+        ...(gone
+          ? { debtCents: sql`${split.leaderCents + split.cardFeeCents} + dispute_fee_cents` }
+          : {}),
       })
       .where(and(eq(orderPayments.id, payment.id), isNull(orderPayments.transferCents))),
     db

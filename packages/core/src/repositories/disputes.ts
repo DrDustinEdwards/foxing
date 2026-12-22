@@ -39,10 +39,10 @@ export function openedStmts(
   ];
 }
 
-/** The bank has decided the dispute: nothing is asked back any more. `feeCents` is Stripe's fee for it when the leader bears it. */
-export function closedStmt(db: Db, paymentId: string, disputeId: string, feeCents = 0): Stmt {
+/** The bank has decided the dispute: nothing is asked back any more. */
+export function closedStmt(db: Db, paymentId: string, disputeId: string): Stmt {
   return db
     .update(orderPayments)
-    .set({ disputedCents: null, disputeId, disputeFeeCents: feeCents })
+    .set({ disputedCents: null, disputeId })
     .where(eq(orderPayments.id, paymentId));
 }

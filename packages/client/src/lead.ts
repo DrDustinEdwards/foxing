@@ -313,7 +313,7 @@ export const LEADER_MONEY_WORDS = {
   paidOut:
     "Foxing pays you at most once a month, as soon as $50 or more is available, and once a year whatever is waiting.",
   givenBack:
-    "A refund takes back your share and the card fee on it, and it is held back from payouts until Stripe has taken it. A payment a bank takes back costs you $15 more.",
+    "A refund takes back your share and the card fee on it. A payment a bank takes back costs you $15 more. Until that money is taken back, and while a bank is deciding, it is held from payouts; what cannot be taken back comes out of your next shares.",
 };
 
 /** Whether Stripe can pay the leader. */

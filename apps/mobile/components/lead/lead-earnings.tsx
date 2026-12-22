@@ -78,7 +78,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
         <Sum label="Card fees" amount={taken(total.cardFeeCents)} />
         <Sum label="Foxing's fee" amount={taken(total.foxingFeeCents)} />
         <Sum label="Not settled yet" amount={taken(total.unsettledCents)} />
-        <Sum label="Your share of refunds" amount={taken(total.takenBackCents)} />
+        <Sum label="Refunds and their fees" amount={taken(total.takenBackCents)} />
         <Sum label="Yours" amount={money(total.netCents, total.currency)} strong />
       </View>
       <Line tone="dim" size={12}>

@@ -2,7 +2,7 @@
 // (order-events.ts), and held to its rules: each returns the writes for one batch, and can be replayed.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { type BillingIntent, DISPUTE_FEE_CENTS } from "../billing";
-import { boughtRepo, disputesRepo, ordersRepo } from "../repositories";
+import { boughtRepo, disputesRepo, leftLeadersRepo, ordersRepo } from "../repositories";
 import type { Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 import { moneyBackStmts, refundAtStripe, refundStmts } from "./settle";
@@ -59,9 +59,7 @@ export async function disputeStmts(
   }
   // Its end, heard already.
   if (payment.disputeId === disputeId && payment.disputedCents === null) return [];
-  // The leader of a payment its buyer's bank took back bears Stripe's fee for the dispute.
-  const feeCents = intent.lost && payment.leaderId ? DISPUTE_FEE_CENTS : 0;
-  const decided = disputesRepo.closedStmt(db, payment.id, disputeId, feeCents);
+  const decided = disputesRepo.closedStmt(db, payment.id, disputeId);
   // The order says what it would have said had nobody disputed it: a subscription's as Stripe has it now.
   const sub = subscribed ? await m.client.getSubscription(subscribed) : null;
   const status = sub ? ordersRepo.statusOf(sub.status) : "paid";
@@ -77,7 +75,12 @@ export async function disputeStmts(
   if (!intent.lost) return [decided, back];
   // The bank gave the money back to the buyer: what was asked counts as refunded, and the leader's share of it is owed back.
   const refunded = Math.min(payment.amountCents, payment.refundedCents + asked);
-  const stmts = [decided, ...moneyBackStmts(db, order, payment, refunded, now)];
+  const stmts = [
+    decided,
+    // The leader of the payment bears Stripe's fee for the dispute.
+    leftLeadersRepo.disputeFeeStmt(db, payment.id, DISPUTE_FEE_CENTS),
+    ...moneyBackStmts(db, order, payment, refunded, now),
+  ];
   if (refunded < payment.amountCents) return [...stmts, back];
   // All of it: a subscription ends now, and Plus with it by its event. A seat is over here and now.
   if (subscribed) await m.client.endSubscription(subscribed, "now");

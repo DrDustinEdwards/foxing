@@ -4,7 +4,7 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { StripeError, recurs, sharePercent, splitPayment } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, ordersRepo, paymentsRepo } from "../repositories";
+import { boughtRepo, leftLeadersRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
@@ -104,7 +104,10 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
   const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);
   if (refunded < payment.amountCents) throw new Error(`Stripe would not refund ${intent}.`);
-  await applyRefund(m.db, intent, refunded, now);
+  await ordersRepo.runBatch(m.db, [
+    leftLeadersRepo.noLeaderStmt(m.db, payment.id),
+    ...(await refundStmts(m.db, intent, refunded, now)),
+  ]);
 }
 
 /**
@@ -141,8 +144,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
   if (split.transferCents === null) {
     // Stripe has not written the charge to the balance yet; the next run reads it.
     if (paid.cardFeeCents === null) return;
-    // A payment already given back in full has no share to send.
-    const shared = payment.leaderId !== null && payment.refundedCents < payment.amountCents;
+    const shared = payment.leaderId !== null || payment.leaderAccount !== null;
     await ordersRepo.runBatch(
       db,
       paymentsRepo.splitStmts(
@@ -166,18 +168,19 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
   let transferId: string | null = null;
   if (split.transferCents > 0) {
     const account = split.leaderId ? await paymentsRepo.getLeaderAccount(db, split.leaderId) : null;
-    if (!account) {
-      // The leader's account was deleted after the split: Foxing holds their share, for a person to send.
+    if (account && account.status !== "enabled") return;
+    // A leader who has deleted their Foxing account is still sent what was theirs, at the Stripe account that outlives it.
+    const accountId = account?.stripeAccountId ?? split.leaderAccount;
+    if (!accountId) {
       logEvent(
         "billing_leader_gone",
         { paymentId: split.id, cents: split.transferCents },
         { level: "error" },
       );
     } else {
-      if (account.status !== "enabled") return;
       const transfer = await client.createTransfer({
         group: paid.transferGroup,
-        accountId: account.stripeAccountId,
+        accountId,
         amountCents: split.transferCents,
         currency: order.currency,
         chargeId: paid.chargeId,
@@ -231,35 +234,13 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
 }
 
 /**
- * A leader deletes their account, after the reads nobody took over were canceled and refunded. Shares not sent yet are sent now,
- * while the payments still name their leader. Nothing is paid out here: readers of a read they handed over can still be refunded,
- * and Stripe takes a refunded share back only from money still in the leader's Stripe balance, which the five-minute job finds
- * through the transfer once their row is gone. Their Stripe account is kept for the payout job, which pays out all it holds when
- * the refunds have run out. A share that could not be sent (Stripe had not yet said what the card cost) is logged for a person.
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
+ * a read they handed over can still be refunded. Their Stripe account is kept, and their payments marked with it, so the
+ * five-minute job still sends them shares not sent yet and takes refunded ones back, and the payout job pays out what is left.
  */
 export async function leaderLeaves(m: Money, userId: string, now = new Date()) {
   const account = await paymentsRepo.getLeaderAccount(m.db, userId);
-  if (!account) return;
-  const unsent = await paymentsRepo.listUnsettledPayments(m.db, SETTLE_BATCH, userId);
-  await eachClaimed(
-    m,
-    "settle",
-    unsent,
-    () => now,
-    (r) => settle(m, r.payment, r.order, now),
-  );
-  await paymentsRepo.addLeftLeader(m.db, {
-    stripeAccountId: account.stripeAccountId,
-    currency: account.currency,
-    leftAt: now,
-  });
-  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
-  if (unsentCents > 0)
-    logEvent(
-      "billing_leader_left",
-      { accountId: account.stripeAccountId, unsentCents },
-      { level: "error" },
-    );
+  if (account) await ordersRepo.runBatch(m.db, leftLeadersRepo.leftStmts(m.db, account, now));
 }
 
 /**

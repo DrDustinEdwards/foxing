@@ -3,7 +3,7 @@
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { LEFT_PAYOUT_DAYS, MIN_PAYOUT_CENTS, PAYOUT_AT_LEAST_DAYS } from "../billing";
-import { ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
+import { leftLeadersRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
 import { seesMoney } from "./club-money";
 import { DomainError, domainErrors } from "./errors";
@@ -132,69 +132,77 @@ export async function getReadEarnings(
 }
 
 const DAY_MS = 86_400_000;
+/** A payout still counts for this long after it should have arrived: a bank sends one back within days. */
+const PAYOUT_SETTLES_MS = 7 * DAY_MS;
 
 /**
  * The daily payout job. Stripe bills Foxing for each month a leader is paid out, so a leader is paid at most once a calendar month:
  * the first day what they can be paid has reached the minimum and no payout of theirs is arriving this month. Less than the minimum
- * is paid once a year has passed with no payout. Their share of a refund that Stripe has yet to take back is never paid out: it
- * stays in their Stripe balance until it is taken. A leader who deleted their account is paid all that Stripe holds for them once
- * the refunds of their last seats have run out. One leader's failure (a closed bank account) is logged and does not stop the rest.
+ * is paid once a year has passed with no payout. What a refund or a bank may still take back is never paid out: it stays in their
+ * Stripe balance until it is taken. A leader who deleted their account is paid all the rest a month after, and their Stripe
+ * account is let go once it is empty and its last payout has had time to arrive. One leader's failure (a closed bank account) is
+ * logged and does not stop the rest.
  */
 export async function payLeaders(m: Money, now = new Date()) {
+  const { db, client } = m;
   const month = now.toISOString().slice(0, 7);
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   let paid = 0;
-  const each = async (
-    accountId: string,
-    run: (currency: string) => Promise<number>,
-    as = "usd",
-  ) => {
+  /** What `owed` answers is paid out to the account; its failure is this account's alone. */
+  const each = async (accountId: string, currency: string, owed: () => Promise<number>) => {
     try {
-      const amountCents = await run(as);
+      const amountCents = await owed();
       if (amountCents <= 0) return;
-      await m.client.createLeaderPayout({
-        accountId,
-        amountCents,
-        currency: as,
-        idempotencyKey: `payout:${accountId}:${month}:${amountCents}`,
-      });
+      const idempotencyKey = `payout:${accountId}:${month}:${amountCents}`;
+      await client.createLeaderPayout({ accountId, amountCents, currency, idempotencyKey });
       paid += 1;
     } catch (err) {
       logEvent("leader_payout_failed", { accountId, error: String(err) }, { level: "error" });
     }
   };
-  const leaders = await paymentsRepo.listEnabledLeaderAccounts(m.db);
-  for (const row of leaders) {
-    await each(
-      row.stripeAccountId,
-      async (currency) => {
-        const { payouts } = await m.client.listLeaderPayouts(row.stripeAccountId, null);
-        const sent = payouts.filter((p) => p.status !== "failed").map((p) => p.arrivesAt);
-        const last = Math.max(row.createdAt.getTime(), ...sent);
-        if (sent.some((at) => at >= monthStart)) return 0;
-        const balance = await m.client.getLeaderBalance(row.stripeAccountId, currency);
-        const held = await paymentsRepo.sumAwaitingReversal(m.db, row.userId);
-        const amountCents = balance.availableCents - held;
-        const overdue = now.getTime() - last >= PAYOUT_AT_LEAST_DAYS * DAY_MS;
-        return amountCents >= MIN_PAYOUT_CENTS || overdue ? amountCents : 0;
-      },
-      row.currency ?? undefined,
-    );
+  /** When the account's payouts were sent, those that failed or were canceled left out. */
+  const sentAt = async (accountId: string) =>
+    (await client.listLeaderPayouts(accountId, null)).payouts
+      .filter((p) => p.status !== "failed" && p.status !== "canceled")
+      .map((p) => p.arrivesAt);
+  for (const row of await paymentsRepo.listEnabledLeaderAccounts(db)) {
+    const currency = row.currency ?? "usd";
+    await each(row.stripeAccountId, currency, async () => {
+      const sent = await sentAt(row.stripeAccountId);
+      if (sent.some((at) => at >= monthStart)) return 0;
+      const balance = await client.getLeaderBalance(row.stripeAccountId, currency);
+      const held = await paymentsRepo.sumAwaitingReversal(db, row.userId);
+      const amountCents = balance.availableCents - held;
+      const last = Math.max(row.createdAt.getTime(), ...sent);
+      const overdue = now.getTime() - last >= PAYOUT_AT_LEAST_DAYS * DAY_MS;
+      return amountCents >= MIN_PAYOUT_CENTS || overdue ? amountCents : 0;
+    });
   }
-  for (const row of await paymentsRepo.listLeftLeaders(m.db)) {
-    // A deletion that did not go through leaves its leader a leader.
-    if (leaders.some((l) => l.stripeAccountId === row.stripeAccountId)) continue;
-    await each(
-      row.stripeAccountId,
-      async (currency) => {
-        const balance = await m.client.getLeaderBalance(row.stripeAccountId, currency);
-        if (balance.availableCents + balance.pendingCents <= 0)
-          await paymentsRepo.dropLeftLeader(m.db, row.stripeAccountId);
-        const due = now.getTime() - row.leftAt.getTime() >= LEFT_PAYOUT_DAYS * DAY_MS;
-        return due ? balance.availableCents : 0;
-      },
-      row.currency ?? undefined,
-    );
+  for (const row of await leftLeadersRepo.list(db)) {
+    const accountId = row.stripeAccountId;
+    const currency = row.currency ?? "usd";
+    await each(accountId, currency, async () => {
+      // A deletion that did not go through leaves its leader a leader.
+      if (await paymentsRepo.getLeaderAccountByStripeId(db, accountId)) {
+        await leftLeadersRepo.drop(db, accountId);
+        return 0;
+      }
+      const gone = now.getTime() - row.leftAt.getTime();
+      if (gone < LEFT_PAYOUT_DAYS * DAY_MS) return 0;
+      const sent = await sentAt(accountId);
+      const balance = await client.getLeaderBalance(accountId, currency);
+      const held = await paymentsRepo.sumAwaitingReversal(db, null, accountId);
+      const settled = sent.every((at) => at + PAYOUT_SETTLES_MS <= now.getTime());
+      const left = balance.availableCents + balance.pendingCents;
+      if (settled && held === 0 && left <= 0) await leftLeadersRepo.drop(db, accountId);
+      else if (gone >= PAYOUT_AT_LEAST_DAYS * DAY_MS) {
+        // A year of trying: a person must look at what Stripe still holds for them.
+        logEvent("billing_leader_left_unpaid", { accountId, ...balance }, { level: "error" });
+        await leftLeadersRepo.drop(db, accountId);
+        return 0;
+      }
+      return settled ? balance.availableCents - held : 0;
+    });
   }
   return { paid };
 }

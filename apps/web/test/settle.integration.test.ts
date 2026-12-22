@@ -80,6 +80,20 @@ describe("a leader's share", () => {
     expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 95 });
   });
 
+  it("is not sent for a payment given back before the job ran, and its leader owes the card fee all the same", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const orderId = await pay(f, "r1", "reader");
+    await post(f, `/orders/${orderId}/refund`, "leader");
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(0);
+    expect(f.asked.reversals).toHaveLength(0);
+    // The 846 that would have been theirs was never sent; the 59 the card cost is what they owe.
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 0, debtCents: 905 });
+    const next = await buySeat(f, "r1", "two");
+    expect((await paymentsOf(next))[0].transferCents).toBe(846 - 59);
+  });
+
   it("has a debt kept from it once, when two payments are settled together", async () => {
     const f = fakeStripe();
     await seedRead("r1");
@@ -410,6 +424,11 @@ describe("a payment a bank is disputing", () => {
     expect(f.asked.reversals).toMatchObject([{ amountCents: share }]);
     expect((await paymentsOf(orderId))[0].debtCents).toBe(owed - share);
     expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(0);
+    // A second dispute of the same payment, lost too, costs its own fee.
+    const second = { id: "dp_2", payment_intent: `pi_${orderId}`, amount: 500 };
+    await f.send("charge.dispute.created", { ...second, status: "needs_response" });
+    await f.send("charge.dispute.closed", { ...second, status: "lost" });
+    expect((await paymentsOf(orderId))[0].disputeFeeCents).toBe(3000);
   });
 
   it("is given back at once when it is small: refunded while the bank only asks, accepted once it is a dispute", async () => {

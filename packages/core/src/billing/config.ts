@@ -20,7 +20,7 @@ export const MIN_PAYOUT_CENTS = 5000;
 /** Less than the minimum is still paid once this long has passed with no payout: Stripe wants a US balance paid out within two years (https://docs.stripe.com/connect/manual-payouts). */
 export const PAYOUT_AT_LEAST_DAYS = 365;
 
-/** A leader who deleted their account is paid all that is theirs this long after: a month's seat can be refunded until then. */
+/** A leader who deleted their account is paid what Stripe holds for them this long after, less what a refund or a bank may still take back. */
 export const LEFT_PAYOUT_DAYS = 30;
 
 /** How long a checkout can be paid. Stripe's shortest is 30 minutes from when the session is made (https://docs.stripe.com/api/checkout/sessions/create), and the order is made a moment before it. */

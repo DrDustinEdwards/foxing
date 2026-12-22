@@ -68,7 +68,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
         {sum("Card fees", total.cardFeeCents)}
         {sum("Foxing's fee", total.foxingFeeCents)}
         {sum("Not settled yet", total.unsettledCents)}
-        {sum("Your share of refunds", total.takenBackCents)}
+        {sum("Refunds and their fees", total.takenBackCents)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours
