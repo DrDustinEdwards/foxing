@@ -182,7 +182,7 @@ describe("the schedule a leader edits", () => {
     expect(draft({ selfPaced: true }, chapters).undated).toBe(0);
   });
 
-  it("is over once the read is finished or cancelled", () => {
+  it("is over once the read is finished or called off", () => {
     expect(draft({ finishedAt: 5 }, chapters).over).toBe(true);
     expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
     expect(draft({}, chapters).over).toBe(false);
