@@ -1,5 +1,5 @@
 import { useConfirmAdult } from "@foxing/client";
-import { useSetMessagesOn } from "@foxing/client/messages";
+import { MESSAGES_OFF_WORDS, useSetMessagesOn } from "@foxing/client/messages";
 import { Link } from "capsomer/react/link";
 import { FormError } from "~/components/ui";
 
@@ -35,16 +35,9 @@ export function MessagesSwitch({ on, adult }: { on: boolean; adult: boolean }) {
       <h2 className="cap-title" data-size="3">
         Messages are off
       </h2>
+      <p className="cap-text">{MESSAGES_OFF_WORDS[0]}</p>
       <p className="cap-text">
-        A message is between you and one other reader who is 18 or older and shares a club or a read
-        with you. Your first message to someone is a request they can accept or decline. Words only.
-      </p>
-      <p className="cap-text">
-        When you turn messages on, you agree that Foxing's automated check reads each message you
-        send before it is delivered. The check uses an AI model from Anthropic, and it holds a
-        doubtful message for a person at Foxing to look at. Nobody at Foxing reads a message unless
-        the check holds it or the reader it was sent to reports it. Messages are not end-to-end
-        encrypted. <Link to="/privacy">Privacy</Link>
+        {MESSAGES_OFF_WORDS[1]} <Link to="/privacy">Privacy</Link>
       </p>
       {adult ? null : (
         <label className="cap-cluster" data-gap="3">

@@ -1,9 +1,14 @@
-import { useMessagePeople, useMessageWith, useStartMessage } from "@foxing/client/messages";
+import {
+  BAR_WORDS,
+  NOBODY_TO_MESSAGE,
+  useMessagePeople,
+  useMessageWith,
+  useStartMessage,
+} from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { FormError } from "~/components/ui";
-import { BAR_WORDS } from "./words";
 
 /** A first message. `to` is the reader named by a "Message" link beside their name; without it the reader picks one. */
 export function NewMessage({ to }: { to: string | null }) {
@@ -38,9 +43,7 @@ export function NewMessage({ to }: { to: string | null }) {
           </label>
           {list.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {people.isPending
-                ? "Loading..."
-                : "Nobody yet. You can message a reader who shares a club or a read with you and has turned messages on."}
+              {people.isPending ? "Loading..." : NOBODY_TO_MESSAGE}
             </p>
           ) : (
             <select

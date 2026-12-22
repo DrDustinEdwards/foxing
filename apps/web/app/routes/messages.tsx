@@ -1,4 +1,4 @@
-import { useMessages } from "@foxing/client/messages";
+import { STATE_WORDS, useMessages } from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
 import { messagesDomain } from "@foxing/core";
 import type { ConversationItem } from "@foxing/types";
@@ -25,12 +25,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 export function meta() {
   return noindexPageMeta("Messages | Foxing");
 }
-
-const STATE_WORDS = {
-  open: "",
-  request_in: "Wants to message you",
-  request_out: "Request sent",
-} as const;
 
 function Row({ c }: { c: ConversationItem }) {
   return (

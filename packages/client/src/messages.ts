@@ -131,3 +131,38 @@ export function useSetMessagesOn() {
     invalidates: () => [all, keys.me],
   });
 }
+
+/** Why the reader cannot write here, said to them. The other reader's side is one sentence whatever the cause. */
+export const BAR_WORDS: Record<W.MessageBar, string> = {
+  off: "Your messages are off. Turn them on to write.",
+  adult: "Messages are for readers who are 18 or older.",
+  them: "This reader does not take messages.",
+  apart: "You can message only a reader who shares a club or a read with you.",
+  waiting: "Your request has not been answered yet. You can write again once it is.",
+};
+
+/** Beside a conversation in the list; nothing for one that is open. */
+export const STATE_WORDS: Record<W.ConversationState, string> = {
+  open: "",
+  request_in: "Wants to message you",
+  request_out: "Request sent",
+};
+
+/**
+ * Beside the switch while messages are off. Turning them on is the reader's yes to the automated check (Apple 5.1.2(i)), so the
+ * second paragraph is shown wherever the switch is, with a way to the privacy page after it.
+ */
+export const MESSAGES_OFF_WORDS = [
+  "A message is between you and one other reader who is 18 or older and shares a club or a read with you. Your first message to someone is a request they can accept or decline. Words only.",
+  "When you turn messages on, you agree that Foxing's automated check reads each message you send before it is delivered. The check uses an AI model from Anthropic, and it holds a doubtful message for a person at Foxing to look at. Nobody at Foxing reads a message unless the check holds it or the reader it was sent to reports it. Messages are not end-to-end encrypted.",
+];
+
+/** With nobody to write to. */
+export const NOBODY_TO_MESSAGE =
+  "Nobody yet. You can message a reader who shares a club or a read with you and has turned messages on.";
+
+/** A conversation's messages as they are read, oldest first: its newest page and the earlier ones asked for, each message once. */
+export function messagesInOrder(page: W.ConversationPage, earlier: W.ConversationPage[] = []) {
+  const all = [...page.messages, ...earlier.flatMap((p) => p.messages)];
+  return all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i).reverse();
+}

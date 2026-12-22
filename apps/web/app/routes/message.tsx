@@ -1,4 +1,6 @@
 import {
+  BAR_WORDS,
+  messagesInOrder,
   useAnswerRequest,
   useConversation,
   useEarlierMessages,
@@ -11,7 +13,6 @@ import type { ConversationPage, MessageItem } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useNavigate } from "react-router";
-import { BAR_WORDS } from "~/components/messages/words";
 import { PageShell } from "~/components/page-shell";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { Container, FormError, Waiting } from "~/components/ui";
@@ -67,9 +68,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
   const answer = useAnswerRequest();
   const navigate = useNavigate();
   const asked = conversation.state === "request_in";
-  // Newest first from the server; read top to bottom, oldest first.
-  const all = [...page.messages, ...(earlier.data?.pages.flatMap((p) => p.messages) ?? [])];
-  const shown = all.filter((m, i) => all.findIndex((x) => x.id === m.id) === i).reverse();
+  const shown = messagesInOrder(page, earlier.data?.pages);
   const more = earlier.data ? earlier.hasNextPage : page.nextCursor !== null;
 
   async function decline() {
