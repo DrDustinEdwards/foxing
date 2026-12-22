@@ -24,6 +24,7 @@ import {
 import {
   billing,
   createDb,
+  finishEndedReads,
   leaderDomain,
   orderEvents,
   type ordersDomain,
@@ -143,7 +144,11 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
-  "payment-sweep": (env) => withMoney(env, orderEvents.sweepPayments),
+  "payment-sweep": (env) =>
+    withMoney(env, async (m) => ({
+      ...(await orderEvents.sweepPayments(m)),
+      readsFinished: await finishEndedReads(m),
+    })),
   "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
   "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),
 };

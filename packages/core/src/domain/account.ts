@@ -5,10 +5,10 @@ import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
 import { eq, getTableName, inArray, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { noBilling, type SeatBilling } from "./club-guards";
+import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
-import { canTakeOver, handOverStatements, readState } from "./reads";
+import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
 import { releasesForExport } from "./release-books";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
@@ -213,12 +213,12 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
 /**
  * GET /account/reads: what deleting the account does to each read the person leads, so one person leaving never deletes everyone
  * else's talk. A read goes to someone who may take it over (domain/reads.ts canTakeOver), or is canceled with refunds and goes with
- * the account. `refundCents` is PAY's to fill.
+ * the account. `refundCents` is what canceling it would give back to its readers.
  */
 export async function accountReads(
   db: Db,
   userId: string,
-  billing: SeatBilling = noBilling,
+  billing: SeatBilling,
 ): Promise<AccountRead[]> {
   const led = await db.select().from(clubs).where(eq(clubs.creatorId, userId));
   const spans = await chapterSpans(
@@ -259,7 +259,7 @@ export async function accountReads(
             : "cancel",
       candidates,
       suggested: candidates[0]?.userId ?? null,
-      refundCents: 0,
+      refundCents: await billing.refundOnCancel(read.id),
     });
   }
   return out;
@@ -276,77 +276,98 @@ async function handoverPlan(db: Db, userId: string, chosen: ClubSuccessors, bill
     if (!led.has(id)) throw domainErrors.validation("That read is not yours to hand over.");
   }
   const stmts: BatchItem<"sqlite">[] = [];
-  const canceled: string[] = [];
+  const canceled: [readId: string, state: AccountRead["state"]][] = [];
+  const handed: [readId: string, toUserId: string][] = [];
   for (const { read, candidates, suggested, state } of plan) {
     const pick = read.id in chosen ? chosen[read.id] : suggested;
     if (pick === null) {
-      if (state !== "draft" && state !== "cancelled") canceled.push(read.id); // codespell:ignore
+      if (state !== "draft") canceled.push([read.id, state]);
       continue;
     }
     if (!candidates.some((c) => c.userId === pick)) {
       throw domainErrors.validation(`Pick someone who can take over ${read.title}.`);
     }
     stmts.push(...handOverStatements(db, { id: read.id, name: read.title }, userId, pick, true));
+    handed.push([read.id, pick]);
   }
-  return { stmts, canceled };
+  return { stmts, canceled, handed };
 }
 
 /**
  * Rows a deletion removes before Better Auth's: read hand-overs, user-owned rows, then sign-in codes kept under the email. A read
- * nobody takes over is canceled first, so its paid seats are refunded before it goes with the account.
+ * nobody takes over is canceled first, as its leader would cancel it, so it stops selling and its paid seats are refunded before it
+ * goes with the account; one already finished or canceled has its billing closed again, for what Stripe could not do then. Also
+ * returns the hand-overs, whose payments follow the new leader once the rows are written.
  */
 async function erasureStatements(
   db: Db,
   userId: string,
   successors: ClubSuccessors,
   billing: SeatBilling,
-): Promise<BatchItem<"sqlite">[]> {
-  const { stmts: handover, canceled } = await handoverPlan(db, userId, successors, billing);
-  for (const readId of canceled) await billing.closeReadBilling(readId, "canceled");
+) {
+  const plan = await handoverPlan(db, userId, successors, billing);
+  const handover = plan.stmts;
+  for (const [readId, state] of plan.canceled) {
+    if (state === "finished") await billing.closeReadBilling(readId, "finished");
+    else await cancelRead(db, { userId }, readId, billing);
+  }
+  await billing.leaderLeaves(userId);
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
-  return [
+  const stmts: BatchItem<"sqlite">[] = [
     ...handover,
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];
+  return { stmts, handed: plan.handed };
 }
 
-/** The reader's own deletion (Better Auth's deleteUser runs it first), one D1 batch so a refused hand-over leaves nothing half-done. */
+/** The erasure and `more` in one D1 batch, so the rows are never half-deleted; then each handed-over read's payments follow its new leader. */
+async function erase(
+  db: Db,
+  userId: string,
+  successors: ClubSuccessors,
+  billing: SeatBilling,
+  more: BatchItem<"sqlite">[] = [],
+) {
+  const { stmts, handed } = await erasureStatements(db, userId, successors, billing);
+  const all = [...stmts, ...more];
+  if (all.length > 0) await db.batch(all as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  for (const [readId, toUserId] of handed) await billing.leaderChanged(readId, toUserId);
+}
+
+/** The reader's own deletion (Better Auth's deleteUser runs it first). */
 export async function eraseAccountData(
   db: Db,
   userId: string,
-  successors: ClubSuccessors = {},
-  billing: SeatBilling = noBilling,
+  successors: ClubSuccessors,
+  billing: SeatBilling,
 ): Promise<void> {
-  const stmts = await erasureStatements(db, userId, successors, billing);
-  if (stmts.length > 0) await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  await erase(db, userId, successors, billing);
 }
 
 export async function checkSuccessors(
   db: Db,
   userId: string,
   successors: ClubSuccessors,
-  billing: SeatBilling = noBilling,
+  billing: SeatBilling,
 ): Promise<void> {
   await handoverPlan(db, userId, successors, billing);
 }
 
-/** GDPR erasure by an admin, one D1 batch so a failure leaves nothing half-done. */
+/** GDPR erasure by an admin. */
 export async function deleteAccount(
   db: Db,
   userId: string,
-  successors: ClubSuccessors = {},
-  billing: SeatBilling = noBilling,
+  successors: ClubSuccessors,
+  billing: SeatBilling,
 ): Promise<void> {
-  const stmts: BatchItem<"sqlite">[] = [
-    ...(await erasureStatements(db, userId, successors, billing)),
+  await erase(db, userId, successors, billing, [
     db.delete(session).where(eq(session.userId, userId)),
     db.delete(account).where(eq(account.userId, userId)),
     db.delete(passkey).where(eq(passkey.userId, userId)),
     db.delete(user).where(eq(user.id, userId)),
-  ];
-  await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  ]);
 }

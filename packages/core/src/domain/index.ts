@@ -13,7 +13,7 @@ export { addUpload, removeUpload, uploadFilesOf, UPLOAD_MAX_BYTES } from "./uplo
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
 export type { SeatBilling } from "./club-guards";
-export { noBilling, requireActive, requireLeader } from "./club-guards";
+export { requireActive, requireLeader } from "./club-guards";
 export * as clubsDomain from "./clubs";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 
@@ -47,6 +47,7 @@ export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
 export { isActiveMember } from "./membership";
 export * as ordersDomain from "./orders";
+export { finishEndedReads, seatBilling } from "./seat-billing";
 export * as leaderDomain from "./leader";
 export * as orderEvents from "./order-events";
 export { type RevenueCatEvent, handleRevenueCatEvent } from "./store-events";

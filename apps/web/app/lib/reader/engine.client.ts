@@ -411,7 +411,17 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
       const link = pub.readingOrder.items.find(
         (l) => l.href === href || href.startsWith(l.href) || l.href.startsWith(href.split("#")[0]),
       );
-      if (link) nav.goLink(link, false, () => {});
+      if (!link) return;
+      // To a place, not to the file: going to the file the reader is already in would move nothing. An entry with an anchor goes to
+      // the anchor, any other to the file's first page. Readium reads a progression of exactly 0 as none given and stays where it
+      // is, so the first page is asked for as the smallest step past it.
+      const anchor = href.split("#")[1];
+      const to = ReadiumLocator.deserialize({
+        href: link.href,
+        type: link.type ?? "application/xhtml+xml",
+        locations: anchor ? { fragments: [anchor] } : { progression: 1e-9 },
+      });
+      if (to) nav.go(to, false, () => {});
     },
     goToLocator: (locator: Locator) => {
       const loc = ReadiumLocator.deserialize(locator);

@@ -1,4 +1,3 @@
-import { readBilling } from "@foxing/api";
 import { useState } from "react";
 import {
   useJoinByCode,
@@ -18,6 +17,7 @@ import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
 import { requireProfile } from "~/lib/profile.server";
+import { pageBilling } from "~/lib/reads.server";
 import { personName, priceWords, readLine } from "~/lib/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-detail";
@@ -27,9 +27,10 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { user } = await requireProfile(env, request);
   // A link-only read opens to a person without a seat only with its code.
   const code = new URL(request.url).searchParams.get("code") ?? undefined;
-  const page = await views.readPage(createDb(env.DB), params.slug, user.id, {
+  const db = createDb(env.DB);
+  const page = await views.readPage(db, params.slug, user.id, {
     code,
-    billing: readBilling,
+    billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
   if (!page) throw new Response("Not found", { status: 404 });

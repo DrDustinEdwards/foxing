@@ -130,6 +130,8 @@ export interface ReadCard extends ReadRef {
   book: BookRef | null;
   bookKind: ReadBookKind | null;
   selfPaced: boolean;
+  /** The leader marked the read for adults: joining it needs the 18-or-older confirm (`adult_required` without it). */
+  adultsOnly: boolean;
   startsOn: string | null;
   /** Null for a free read. */
   price: ReadPrice | null;
@@ -262,6 +264,7 @@ export interface CreateReadInput {
   openTime?: string;
   pace?: ReadPace;
   selfPaced?: boolean;
+  adultsOnly?: boolean;
   price?: ReadPrice;
 }
 
