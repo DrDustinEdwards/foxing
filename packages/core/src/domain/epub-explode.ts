@@ -5,14 +5,14 @@ import { XMLParser } from "fast-xml-parser";
 import { posix } from "node:path";
 import { cleanBookMarkup } from "./epub-clean";
 
-export interface RwpmLink {
+interface RwpmLink {
   href: string;
   type: string;
   rel?: string[];
   title?: string;
 }
 
-export interface RwpmManifest {
+interface RwpmManifest {
   "@context": string;
   metadata: {
     "@type": string;
@@ -27,7 +27,7 @@ export interface RwpmManifest {
   toc: { href: string; title: string }[];
 }
 
-export interface PositionList {
+interface PositionList {
   total: number;
   positions: Array<{
     href: string;

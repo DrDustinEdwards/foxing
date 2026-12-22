@@ -9,7 +9,7 @@ import { changeBookStatus } from "./library";
 import { explodeEpub, type ExplodeResult } from "./epub-explode";
 
 export const UPLOAD_MAX_BYTES = 40 * 1024 * 1024;
-export const UPLOAD_LIMIT = 50;
+const UPLOAD_LIMIT = 50;
 
 // Font obfuscation is the only encryption an open EPUB uses; any other algorithm is a DRM scheme, which Foxing never opens.
 const FONT_ALGORITHMS = new Set([
