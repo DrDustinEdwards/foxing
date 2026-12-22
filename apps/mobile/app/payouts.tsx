@@ -1,5 +1,7 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
+  PAYOUTS_WORDS,
+  PAYOUT_WORDS,
   keys,
   money,
   useConfirmAdult,
@@ -17,21 +19,6 @@ import { Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
 import { stripeUrlOrNull } from "@/lib/web-url";
-
-const STATUS = {
-  none: "Not set up yet.",
-  incomplete: "Stripe is not ready to pay you yet. Continue to see if it needs anything.",
-  enabled: "Set up. Stripe can pay you.",
-  restricted: "Stripe has paused payouts until you give it what it asks for.",
-};
-
-const PAID: Record<string, string> = {
-  pending: "on its way",
-  in_transit: "on its way",
-  paid: "paid",
-  failed: "failed",
-  canceled: "canceled",
-};
 
 const dayText = (at: number) =>
   new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -63,7 +50,7 @@ function Paid() {
               {money(p.amountCents, currency)}
             </Line>
             <Line tone="dim">
-              {PAID[p.status] ?? p.status} · {dayText(p.arrivesAt)}
+              {PAYOUT_WORDS[p.status] ?? p.status} · {dayText(p.arrivesAt)}
             </Line>
           </View>
         ))
@@ -118,7 +105,7 @@ function Payouts({ adult }: { adult: boolean }) {
             ? "Loading..."
             : !status
               ? "Your payout account did not load. Pull down to try again."
-              : STATUS[status]}
+              : PAYOUTS_WORDS[status]}
         </Line>
         {status && adult ? (
           <View className="flex-row flex-wrap" style={{ gap: 10 }}>

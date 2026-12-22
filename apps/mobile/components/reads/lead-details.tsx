@@ -1,5 +1,8 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
+  READ_ENDINGS,
+  type ReadEnding,
+  readEndings,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -7,6 +10,7 @@ import {
   useRotateInviteCode,
   useStartNextRead,
   useUpdateRead,
+  type LeaderPage,
 } from "@foxing/client";
 import type { UpdateReadInput } from "@foxing/types";
 import { useRouter } from "expo-router";
@@ -15,7 +19,7 @@ import { Share, View } from "react-native";
 import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
 import { AboutField, ReadFields } from "@/components/reads/read-fields";
 import { Button } from "@/components/ui/button";
-import { type LeaderPage, changedFields, fieldsOfRead, fieldsProblem } from "@/lib/read-form";
+import { changedFields, fieldsOfRead, fieldsProblem } from "@/lib/read-form";
 
 type Props = { page: LeaderPage; isLeader: boolean };
 
@@ -186,33 +190,6 @@ function NextRead({ page }: { page: LeaderPage }) {
   );
 }
 
-type Ending = "finish" | "cancel" | "delete";
-
-const ENDINGS: Record<Ending, { title: string; body: string[]; action: string }> = {
-  finish: {
-    title: "Finish this read?",
-    body: [
-      "No more chapters open and nobody new can join, unless it is self-paced.",
-      "Its readers keep the book, their notes and the talk.",
-    ],
-    action: "Finish the read",
-  },
-  cancel: {
-    title: "Cancel this read?",
-    body: [
-      "Every seat ends now and the readers are told.",
-      "Paying readers are refunded for the chapters that had not opened.",
-      "This cannot be undone.",
-    ],
-    action: "Cancel the read",
-  },
-  delete: {
-    title: "Delete this draft?",
-    body: ["The draft and its schedule are deleted. This cannot be undone."],
-    action: "Delete the draft",
-  },
-};
-
 /** Finish and cancel end a published read; a draft is deleted. */
 function Endings({ page }: { page: LeaderPage }) {
   const { read } = page;
@@ -222,7 +199,7 @@ function Endings({ page }: { page: LeaderPage }) {
   const remove = useDeleteRead();
   const writes = [finish, cancel, remove];
 
-  async function perform(ending: Ending) {
+  async function perform(ending: ReadEnding) {
     for (const w of writes) w.reset();
     const readId = read.id;
     if (ending === "finish") finish.fire({ readId });
@@ -234,24 +211,22 @@ function Endings({ page }: { page: LeaderPage }) {
     <View style={{ gap: 8 }}>
       <Heading>End</Heading>
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-        {(read.publishedAt ? (["finish", "cancel"] as const) : (["delete"] as const)).map(
-          (kind) => (
-            <Button
-              key={kind}
-              label={ENDINGS[kind].action}
-              quiet
-              disabled={writes.some((w) => w.pending)}
-              onPress={() =>
-                confirmAct({
-                  ...ENDINGS[kind],
-                  cancelLabel: "Keep it",
-                  destructive: kind !== "finish",
-                  perform: () => void perform(kind),
-                })
-              }
-            />
-          ),
-        )}
+        {readEndings(read).map((kind) => (
+          <Button
+            key={kind}
+            label={READ_ENDINGS[kind].action}
+            quiet
+            disabled={writes.some((w) => w.pending)}
+            onPress={() =>
+              confirmAct({
+                ...READ_ENDINGS[kind],
+                cancelLabel: "Keep it",
+                destructive: kind !== "finish",
+                perform: () => void perform(kind),
+              })
+            }
+          />
+        ))}
       </View>
       <Problem error={finish.error ?? cancel.error ?? remove.error} />
     </View>

@@ -1,5 +1,7 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
+  PAYOUTS_WORDS,
+  PAYOUT_WORDS,
   useConfirmAdult,
   useLeaderAccount,
   useLeaderDashboard,
@@ -26,21 +28,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 export function meta() {
   return noindexPageMeta("Payouts | Foxing");
 }
-
-const STATUS = {
-  none: "Not set up yet.",
-  incomplete: "Stripe is not ready to pay you yet. Continue to see if it needs anything.",
-  enabled: "Set up. Stripe can pay you.",
-  restricted: "Stripe has paused payouts until you give it what it asks for.",
-};
-
-const PAID: Record<string, string> = {
-  pending: "on its way",
-  in_transit: "on its way",
-  paid: "paid",
-  failed: "failed",
-  canceled: "canceled",
-};
 
 function Paid() {
   const list = useLeaderPayouts();
@@ -69,7 +56,7 @@ function Paid() {
             <li key={p.id} className="cap-spread fx-lead-chapter" data-gap="4">
               <span className="cap-text">{money(p.amountCents, currency)}</span>
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {PAID[p.status] ?? p.status} · <Time at={p.arrivesAt} format="date" />
+                {PAYOUT_WORDS[p.status] ?? p.status} · <Time at={p.arrivesAt} format="date" />
               </span>
             </li>
           ))}
@@ -133,7 +120,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
               ? "Loading..."
               : !status
                 ? "Your payout account did not load. Reload the page."
-                : STATUS[status]}
+                : PAYOUTS_WORDS[status]}
           </p>
           {status && adult ? (
             <div className="cap-cluster" data-gap="3">

@@ -1,10 +1,8 @@
 import { readBilling } from "@foxing/api";
 import { createDb, views } from "@foxing/core";
-import type { ReadSeatPage } from "@foxing/types";
+import type { LeaderPage } from "@foxing/client";
 import { affiliateConfig } from "./loader.server";
 import { requireProfile } from "./profile.server";
-
-export type LeaderPage = ReadSeatPage & { leading: NonNullable<ReadSeatPage["leading"]> };
 
 /** The read as its leader or a co-leader sees it, with each chapter's intro to edit. Anyone else gets "not found". */
 export async function loadLeaderPage(env: Env, request: Request, idOrSlug: string) {

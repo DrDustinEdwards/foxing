@@ -1,17 +1,7 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
 // the read over and sees the emails readers chose to share.
-import {
-  personName,
-  useApproveSeat,
-  useBanSeat,
-  useDeclineSeat,
-  useHandOverRead,
-  useMuteSeat,
-  useReadPeople,
-  useSetSeatRole,
-  useUnbanSeat,
-} from "@foxing/client";
-import type { ReadPerson, SeatStatus } from "@foxing/types";
+import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, personName, useLeadPeople } from "@foxing/client";
+import type { ReadPerson } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { LeadEmails } from "@/components/lead/lead-emails";
@@ -28,19 +18,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import type { LeaderPage } from "@/lib/read-form";
 
-const LISTS: { value: SeatStatus; label: string }[] = [
-  { value: "active", label: "With a seat" },
-  { value: "requested", label: "Asking to join" },
-  { value: "waitlisted", label: "On the waiting list" },
-  { value: "invited", label: "Invited" },
-  { value: "pending_payment", label: "Yet to pay" },
-  { value: "past_due", label: "Payment problem" },
-  { value: "banned", label: "Removed" },
-];
-
-const ROLE = { owner: "Leader", moderator: "Co-leader", member: "" };
 const nameOf = (p: ReadPerson) => personName(p.profile);
 
 /** Removing asks why, which an alert cannot: the reason is kept with the read. */
@@ -110,78 +88,31 @@ export function LeadPeople({
 }) {
   const readId = page.read.id;
   const total = page.chapters.length;
-  const [status, setStatus] = useState<SeatStatus>(
-    page.leading.waiting > 0 ? "requested" : "active",
-  );
-  const list = useReadPeople(readId, status);
-  const people = list.data?.pages.flatMap((p) => p.people) ?? [];
   const now = useNow();
   const [removing, setRemoving] = useState<ReadPerson | null>(null);
-
-  const approve = useApproveSeat();
-  const decline = useDeclineSeat();
-  const ban = useBanSeat();
-  const unban = useUnbanSeat();
-  const mute = useMuteSeat();
-  const role = useSetSeatRole();
-  const handOver = useHandOverRead();
-  const writes = [approve, decline, ban, unban, mute, role, handOver];
-  const pending = writes.some((w) => w.pending);
-  /** One act at a time: an earlier act's error does not stay beside a later one that worked. */
-  const fresh = (act: () => void) => () => {
-    for (const w of writes) w.reset();
-    act();
-  };
-
-  function actions(p: ReadPerson) {
-    const seat = { readId, userId: p.userId };
-    const state = p.leading?.status;
-    if (state === "requested" || state === "waitlisted") {
-      return [
-        { label: "Let in", run: fresh(() => approve.fire(seat)) },
-        { label: "Decline", run: fresh(() => decline.fire(seat)) },
-      ];
-    }
-    if (state === "banned") return [{ label: "Lift the ban", run: fresh(() => unban.fire(seat)) }];
-    // Nobody acts on the leader or on themselves, and a co-leader not on another co-leader.
-    if (p.role === "owner" || p.userId === viewerId) return [];
-    if (p.role === "moderator" && !isLeader) return [];
-    const muted = (p.leading?.mutedUntil ?? 0) > now;
-    const name = nameOf(p);
-    const askHandOver = fresh(() =>
-      confirmAct({
-        title: `Hand the read over to ${name}?`,
-        body: [
-          `${name} becomes its leader and you become a co-leader.`,
-          "Only they can hand it back.",
-        ],
-        action: "Hand it over",
-        cancelLabel: "Keep leading",
-        destructive: true,
-        perform: () => handOver.fire(seat),
-      }),
-    );
-    return [
-      ...(isLeader && state === "active"
-        ? [
-            p.role === "moderator"
-              ? { label: "Make a reader", run: fresh(() => role.fire({ ...seat, role: "member" })) }
-              : {
-                  label: "Make co-leader",
-                  run: fresh(() => role.fire({ ...seat, role: "moderator" })),
-                },
-            { label: "Hand over the read", run: askHandOver },
-          ]
-        : []),
-      muted
-        ? { label: "Unmute", run: fresh(() => mute.fire({ ...seat, minutes: 0 })) }
-        : {
-            label: "Mute for a week",
-            run: fresh(() => mute.fire({ ...seat, minutes: 7 * 24 * 60 })),
-          },
-      { label: "Remove", run: fresh(() => setRemoving(p)) },
-    ];
-  }
+  const { status, setStatus, list, people, pending, error, ban, handOver, actions } = useLeadPeople(
+    {
+      page,
+      isLeader,
+      viewerId,
+      now,
+      ask(act, p) {
+        if (act === "remove") return setRemoving(p);
+        const name = nameOf(p);
+        confirmAct({
+          title: `Hand the read over to ${name}?`,
+          body: [
+            `${name} becomes its leader and you become a co-leader.`,
+            "Only they can hand it back.",
+          ],
+          action: "Hand it over",
+          cancelLabel: "Keep leading",
+          destructive: true,
+          perform: () => handOver.fire({ readId, userId: p.userId }),
+        });
+      },
+    },
+  );
 
   function facts(p: ReadPerson): string {
     if (!p.leading) return "";
@@ -199,7 +130,7 @@ export function LeadPeople({
   return (
     <View style={{ gap: 14 }}>
       <View accessibilityLabel="Show" className="flex-row flex-wrap" style={{ gap: 8 }}>
-        {LISTS.map((l) => (
+        {SEAT_LISTS.map((l) => (
           <Pill
             key={l.value}
             label={l.label}
@@ -230,7 +161,9 @@ export function LeadPeople({
                 <View style={{ flex: 1 }}>
                   <Line tone="strong" size={15}>
                     {nameOf(p)}
-                    {ROLE[p.role] ? <Line tone="dim" size={15}>{` · ${ROLE[p.role]}`}</Line> : null}
+                    {SEAT_ROLE[p.role] ? (
+                      <Line tone="dim" size={15}>{` · ${SEAT_ROLE[p.role]}`}</Line>
+                    ) : null}
                   </Line>
                   {line ? <Line tone="dim">{line}</Line> : null}
                 </View>
@@ -243,7 +176,7 @@ export function LeadPeople({
                     quiet
                     disabled={pending}
                     accessibilityLabel={`${a.label}: ${nameOf(p)}`}
-                    onPress={a.run}
+                    onPress={() => a.run()}
                   />
                 ))}
               </View>
@@ -252,7 +185,7 @@ export function LeadPeople({
         })
       )}
       <ShowMore list={list} />
-      <Problem error={writes.find((w) => w.error)?.error ?? null} />
+      <Problem error={error} />
 
       {isLeader ? <LeadEmails readId={readId} /> : null}
 

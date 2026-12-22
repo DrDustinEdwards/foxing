@@ -1,5 +1,8 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
+  READ_ENDINGS,
+  type ReadEnding,
+  readEndings,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -13,7 +16,7 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { LeaderPage } from "~/lib/reads.server";
+import type { LeaderPage } from "@foxing/client";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { changedFields, fieldsProblem, must } from "~/lib/read-form";
@@ -224,33 +227,6 @@ function NextRead({ page }: { page: LeaderPage }) {
   );
 }
 
-type Ending = "finish" | "cancel" | "delete";
-
-const ENDINGS: Record<Ending, { title: string; body: string[]; action: string }> = {
-  finish: {
-    title: "Finish this read?",
-    body: [
-      "No more chapters open and nobody new can join, unless it is self-paced.",
-      "Its readers keep the book, their notes and the talk.",
-    ],
-    action: "Finish the read",
-  },
-  cancel: {
-    title: "Cancel this read?",
-    body: [
-      "Every seat ends now and the readers are told.",
-      "Paying readers are refunded for the chapters that had not opened.",
-      "This cannot be undone.",
-    ],
-    action: "Cancel the read",
-  },
-  delete: {
-    title: "Delete this draft?",
-    body: ["The draft and its schedule are deleted. This cannot be undone."],
-    action: "Delete the draft",
-  },
-};
-
 /** Finish and cancel end a published read; a draft is deleted. */
 function Endings({ page }: { page: LeaderPage }) {
   const { read } = page;
@@ -258,9 +234,9 @@ function Endings({ page }: { page: LeaderPage }) {
   const finish = useFinishRead();
   const cancel = useCancelRead();
   const remove = useDeleteRead();
-  const confirm = useConfirmAction<Ending>();
+  const confirm = useConfirmAction<ReadEnding>();
 
-  async function perform(ending: Ending) {
+  async function perform(ending: ReadEnding) {
     const readId = read.id;
     if (ending === "finish") must(await finish.run({ readId }));
     if (ending === "cancel") must(await cancel.run({ readId }));
@@ -278,24 +254,22 @@ function Endings({ page }: { page: LeaderPage }) {
         End
       </h2>
       <div className="cap-cluster" data-gap="3">
-        {(read.publishedAt ? (["finish", "cancel"] as const) : (["delete"] as const)).map(
-          (kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="cap-btn"
-              data-variant={kind === "finish" ? undefined : "danger"}
-              onClick={(e) => confirm.ask(kind, e.currentTarget)}
-            >
-              {ENDINGS[kind].action}
-            </button>
-          ),
-        )}
+        {readEndings(read).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="cap-btn"
+            data-variant={kind === "finish" ? undefined : "danger"}
+            onClick={(e) => confirm.ask(kind, e.currentTarget)}
+          >
+            {READ_ENDINGS[kind].action}
+          </button>
+        ))}
       </div>
       <FormError error={finish.error ?? cancel.error ?? remove.error} />
       <ConfirmDialog
         open={ending !== null}
-        {...ENDINGS[ending ?? "finish"]}
+        {...READ_ENDINGS[ending ?? "finish"]}
         cancelLabel="Keep it"
         perform={() => perform(ending ?? "finish")}
         {...confirm.props}

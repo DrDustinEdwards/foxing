@@ -1,5 +1,5 @@
 // What a read with a price has earned, and each seat paid for. The leader's alone.
-import { money, personName, useReadEarnings, useRefundOrder } from "@foxing/client";
+import { ORDER_WORDS, money, personName, useReadEarnings, useRefundOrder } from "@foxing/client";
 import type { ReadEarnings } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { Text, View } from "react-native";
@@ -8,16 +8,6 @@ import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 
 type Sale = ReadEarnings["orders"][number];
-
-const STATUS: Record<Sale["status"], string> = {
-  pending: "not paid yet",
-  paid: "paid",
-  past_due: "payment failed",
-  cancelled: "canceled", // codespell:ignore
-  refunded: "refunded",
-  disputed: "disputed",
-  expired: "expired",
-};
 
 /** A row of the sum that ends in Yours. A row that is taken off and is nothing is left out. */
 function Sum({
@@ -118,7 +108,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
             </Line>
             <Line tone="dim">
               {money(o.price.cents * o.seatCount, o.price.currency)}
-              {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {STATUS[o.status]}
+              {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {ORDER_WORDS[o.status]}
               {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
               {" · "}
               {whenText(o.createdAt)}

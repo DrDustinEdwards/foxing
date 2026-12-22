@@ -1,14 +1,5 @@
 // What the read's form sends: read back from its fields, checked, and cut down to what its leader changed.
-import type {
-  BookRef,
-  CreateReadInput,
-  ReadInfo,
-  ReadSeatPage,
-  UpdateReadInput,
-} from "@foxing/types";
-
-/** The read's page as its leader or a co-leader gets it. */
-export type LeaderPage = ReadSeatPage & { leading: NonNullable<ReadSeatPage["leading"]> };
+import type { BookRef, CreateReadInput, ReadInfo, UpdateReadInput } from "@foxing/types";
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 

@@ -1,4 +1,4 @@
-import { keys, usePublishRead, useReadPage } from "@foxing/client";
+import { type LeaderPage, keys, leadFacts, usePublishRead, useReadPage } from "@foxing/client";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { useColors } from "@/constants/colors";
 import { authClient } from "@/lib/api";
-import type { LeaderPage } from "@/lib/read-form";
 
 const STATE: Record<ReadState, string> = {
   draft: "Draft: only you see it",
@@ -88,10 +87,7 @@ function Lead({ page }: { page: LeaderPage }) {
   const viewerId = authClient.useSession().data?.user.id ?? null;
   const [tab, setTab] = useState<Tab>("schedule");
   const { read, leading } = page;
-  const isLeader = page.seat.role === "owner";
-  // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
-  const earns = isLeader && !!read.publishedAt;
-  const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
+  const { isLeader, earns, undated } = leadFacts(page);
   const state = STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state];
 
   return (
