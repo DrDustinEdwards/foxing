@@ -4,15 +4,20 @@ import type { BookClubMemberPage } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Link } from "capsomer/react/link";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
-import { BookCombobox, type SuggestedBook } from "../book-combobox";
+import type { SuggestedBook } from "../book-combobox";
 import { JoinLink } from "../reads/join-link";
 import { LeadPeople } from "../reads/lead-people";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
 import { ClubFields, clubFieldsFrom } from "./club-fields";
+
+// The book search is the heaviest thing on the club's page and only its leaders use it, so it loads on demand.
+const BookCombobox = lazy(() =>
+  import("../book-combobox").then((m) => ({ default: m.BookCombobox })),
+);
 
 type LedClub = BookClubMemberPage & { leading: NonNullable<BookClubMemberPage["leading"]> };
 
@@ -33,11 +38,13 @@ export function PickBook({ clubId }: { clubId: string }) {
 
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
-      <BookCombobox
-        label="Pick our next book"
-        help="Every member gets a seat. It is free, and everyone reads at their own speed."
-        onPick={setBook}
-      />
+      <Suspense fallback={null}>
+        <BookCombobox
+          label="Pick our next book"
+          help="Every member gets a seat. It is free, and everyone reads at their own speed."
+          onPick={setBook}
+        />
+      </Suspense>
       {book ? (
         <button
           type="button"
