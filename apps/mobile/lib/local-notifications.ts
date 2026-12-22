@@ -164,7 +164,7 @@ export async function rescheduleAll(): Promise<void> {
   // No prompt for a reader who has not opted in: the permission is asked only when a reminder is wanted.
   if (!prefs || prefs.master === false) return;
   const wantsDaily = !!prefs.dailyReminder;
-  const wantsStreak = prefs.streakAtRisk === true;
+  const wantsStreak = prefs.streakAtRisk !== false;
   if (!wantsDaily && !wantsStreak) return;
   const granted = await ensureNotificationPermission();
   if (!granted) return;

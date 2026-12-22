@@ -1,10 +1,56 @@
 import { expect, test, vi } from "vitest";
 
-vi.mock("@foxing/client", () => ({}));
-vi.mock("expo-age-range", () => ({}));
+const store = vi.hoisted(() => ({
+  status: "SHARED" as string | null,
+  range: { lowerBound: 13 as number | null, upperBound: 15 as number | null },
+  sent: true,
+  run: vi.fn(),
+  fire: vi.fn(),
+}));
+vi.mock("@foxing/client", () => ({
+  useConfirmAdult: () => ({ fire: store.fire, pending: false, error: null }),
+  useSendAgeSignal: () => ({ run: store.run, pending: false, error: null }),
+}));
+vi.mock("expo-age-range", () => ({
+  requestAgeSignalsAccessAsync: async () => store.status,
+  requestAgeRangeAsync: async () => store.range,
+}));
+vi.mock("react", () => ({ useState: (v: unknown) => [v, () => {}] }));
 vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
 
-const { ageSignal, stopsConfirm } = await import("../lib/store-age");
+const {
+  ageSignal,
+  stopsConfirm,
+  useConfirmAdultHere: confirmHere,
+} = await import("../lib/store-age");
+
+async function tap(over: Partial<typeof store>) {
+  Object.assign(
+    store,
+    { status: "SHARED", range: { lowerBound: 13, upperBound: 15 }, sent: true },
+    over,
+  );
+  store.run.mockReset().mockImplementation(async () => (store.sent ? { ok: true } : undefined));
+  store.fire.mockReset();
+  await confirmHere().fire();
+}
+
+test("the tap sends the store's answer, then confirms", async () => {
+  await tap({});
+  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 13, upperBound: 15 });
+  expect(store.fire).toHaveBeenCalledTimes(1);
+});
+
+test("the tap does not confirm when an under-18 answer could not be sent", async () => {
+  await tap({ sent: false });
+  expect(store.fire).not.toHaveBeenCalled();
+});
+
+test("the tap confirms on the reader's word when the store will not say", async () => {
+  await tap({ status: "NOT_SHARED" });
+  expect(store.run).not.toHaveBeenCalled();
+  expect(store.fire).toHaveBeenCalledTimes(1);
+});
 
 test("sends what Google Play or the App Store said, named by store", () => {
   expect(ageSignal("android", 36, { lowerBound: 13, upperBound: 15 })).toEqual({

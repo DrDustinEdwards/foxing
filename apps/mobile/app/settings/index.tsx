@@ -110,7 +110,8 @@ export default function SettingsScreen() {
       if (!mounted) return;
       if (local) {
         try {
-          setReminders({ ...DEFAULT_LOCAL_REMINDERS, ...JSON.parse(local) });
+          // Saved reminders from before the streak switch had the streak notice on.
+          setReminders({ ...DEFAULT_LOCAL_REMINDERS, streakAtRisk: true, ...JSON.parse(local) });
         } catch {
           /* ignore */
         }
