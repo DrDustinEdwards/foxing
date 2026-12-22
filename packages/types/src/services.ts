@@ -82,10 +82,15 @@ export interface ReadProfileFields {
   adultConfirmedAt: number | null;
   /** Where Plus was bought, so settings opens the right place to manage it. */
   plusFrom: "web" | "apple" | "google" | null;
+  /** Store countries where the phone may sell Plus in the app (setting `plus_in_app_regions`); the phone compares the store's country to it before showing any way to buy. */
+  plusInAppRegions: string[];
+  /** RevenueCat product ids for the monthly and yearly Plus, so they are not fixed in the app. */
+  plusProducts: { monthly: string; yearly: string };
   notificationPrefs: ReadNotificationPrefs;
 }
 
 export interface RegisterPushInput {
+  /** The Expo push token, as today. */
   token: string;
   platform: "ios" | "android";
 }
