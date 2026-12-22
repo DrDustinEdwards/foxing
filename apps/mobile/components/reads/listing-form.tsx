@@ -1,6 +1,6 @@
 // A listing: the title, author and chapter list of a book Foxing holds no text for, typed by a leader so a read can follow it while
 // each reader uses their own copy. It sits inside the read's form.
-import { useListingDraft } from "@foxing/client";
+import { useListingDraft } from "@foxing/client/lead";
 import { View } from "react-native";
 import { Line, Problem, TextField } from "@/components/reads/lead-ui";
 import { Button } from "@/components/ui/button";

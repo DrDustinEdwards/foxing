@@ -3,15 +3,13 @@ import {
   createFoxingQueryClient,
   FoxingDataProvider,
   keys,
-  type LeaderPage,
   useCreateRead,
   useDeleteRead,
   usePauseRead,
-  useLeadPeople,
   usePublishRead,
-  useScheduleDraft,
   useSetSchedule,
 } from "@foxing/client";
+import { type LeaderPage, useLeadPeople, useScheduleDraft } from "@foxing/client/lead";
 import type { ReadPerson } from "@foxing/types";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";

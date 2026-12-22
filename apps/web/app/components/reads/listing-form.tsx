@@ -1,6 +1,6 @@
 // A listing: the title, author and chapter list of a book Foxing holds no text for, typed by a leader so a read can follow it while
 // each reader uses their own copy. It sits inside the read's form, so it is fields and a button, not a form of its own.
-import { useListingDraft } from "@foxing/client";
+import { useListingDraft } from "@foxing/client/lead";
 import type { BookRef } from "@foxing/types";
 import { FormError } from "../ui";
 import { Field } from "./read-fields";

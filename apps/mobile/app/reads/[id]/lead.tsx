@@ -1,4 +1,5 @@
-import { type LeaderPage, keys, leadFacts, usePublishRead, useReadPage } from "@foxing/client";
+import { keys, usePublishRead, useReadPage } from "@foxing/client";
+import { type LeaderPage, leadFacts } from "@foxing/client/lead";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";

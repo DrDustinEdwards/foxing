@@ -1,6 +1,6 @@
 import { readBilling } from "@foxing/api";
 import { createDb, views } from "@foxing/core";
-import type { LeaderPage } from "@foxing/client";
+import type { LeaderPage } from "@foxing/client/lead";
 import { affiliateConfig } from "./loader.server";
 import { requireProfile } from "./profile.server";
 

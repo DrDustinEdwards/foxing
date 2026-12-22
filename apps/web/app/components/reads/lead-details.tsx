@@ -1,9 +1,5 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
-  READ_ENDINGS,
-  leadFacts,
-  type ReadEnding,
-  readEndings,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -12,12 +8,18 @@ import {
   useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
+import {
+  type LeaderPage,
+  READ_ENDINGS,
+  leadFacts,
+  type ReadEnding,
+  readEndings,
+} from "@foxing/client/lead";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { LeaderPage } from "@foxing/client";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { changedFields, fieldsProblem, must } from "~/lib/read-form";

@@ -1,11 +1,7 @@
 // Which of the book's chapters are in the read, when each opens, and the intro a reader sees when it does. A chapter that has opened
 // stays as it is; the server holds that rule and this screen only shows it.
-import {
-  type LeaderPage,
-  useChapterPage,
-  useScheduleDraft,
-  useUpdateReadChapter,
-} from "@foxing/client";
+import { useChapterPage, useUpdateReadChapter } from "@foxing/client";
+import { type LeaderPage, useScheduleDraft } from "@foxing/client/lead";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Check, Line, Problem, confirmAct, useNow, whenText } from "@/components/reads/lead-ui";

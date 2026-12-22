@@ -1,9 +1,5 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
-  READ_ENDINGS,
-  leadFacts,
-  type ReadEnding,
-  readEndings,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -11,8 +7,14 @@ import {
   useRotateInviteCode,
   useStartNextRead,
   useUpdateRead,
-  type LeaderPage,
 } from "@foxing/client";
+import {
+  READ_ENDINGS,
+  leadFacts,
+  type ReadEnding,
+  readEndings,
+  type LeaderPage,
+} from "@foxing/client/lead";
 import type { UpdateReadInput } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";

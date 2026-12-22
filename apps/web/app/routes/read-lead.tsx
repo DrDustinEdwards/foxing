@@ -1,4 +1,5 @@
-import { type LeaderPage, leadFacts, usePublishRead, useReadPage } from "@foxing/client";
+import { usePublishRead, useReadPage } from "@foxing/client";
+import { type LeaderPage, leadFacts } from "@foxing/client/lead";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "capsomer/react/tabs";

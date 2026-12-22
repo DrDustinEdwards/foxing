@@ -1,13 +1,12 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
-  PAYOUTS_WORDS,
-  PAYOUT_WORDS,
   useConfirmAdult,
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
   usePaidOut,
 } from "@foxing/client";
+import { PAYOUTS_WORDS, PAYOUT_WORDS } from "@foxing/client/lead";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";

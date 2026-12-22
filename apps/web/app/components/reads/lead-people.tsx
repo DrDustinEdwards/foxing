@@ -1,13 +1,7 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders and sees
 // the emails readers chose to share.
-import {
-  type LeaderPage,
-  SEAT_LISTS,
-  SEAT_ROLE,
-  useExportReadEmails,
-  useLeadPeople,
-  useReadEmails,
-} from "@foxing/client";
+import { useExportReadEmails, useReadEmails } from "@foxing/client";
+import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
 import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";

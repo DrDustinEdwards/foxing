@@ -1,5 +1,6 @@
 // What a read with a price has earned, and each seat paid for. The leader's alone.
-import { ORDER_WORDS, useReadEarnings, useRefundOrder } from "@foxing/client";
+import { useReadEarnings, useRefundOrder } from "@foxing/client";
+import { ORDER_WORDS } from "@foxing/client/lead";
 import type { ReadEarnings } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";

@@ -1,6 +1,7 @@
 // Which of the book's chapters are in the read, when each opens, and the intro a reader sees when it does. A chapter that has opened
 // stays as it is; the server holds that rule and this screen only shows it.
-import { type LeaderPage, useScheduleDraft, useUpdateReadChapter } from "@foxing/client";
+import { useUpdateReadChapter } from "@foxing/client";
+import { type LeaderPage, useScheduleDraft } from "@foxing/client/lead";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useHydrated, useNow } from "capsomer/react/hooks";

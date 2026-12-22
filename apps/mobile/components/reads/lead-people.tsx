@@ -1,6 +1,7 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
 // the read over and sees the emails readers chose to share.
-import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, personName, useLeadPeople } from "@foxing/client";
+import { personName } from "@foxing/client";
+import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
 import type { ReadPerson } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
