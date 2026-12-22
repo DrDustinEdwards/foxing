@@ -29,7 +29,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return noindexPageMeta(`Join ${loaderData?.club?.name ?? "a club"} | Foxing`);
+  return noindexPageMeta(`Join ${loaderData?.club?.name ?? "a read"} | Foxing`);
 }
 
 export default function JoinCode({ loaderData }: Route.ComponentProps) {
@@ -38,7 +38,8 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
   const { run, error, pending } = useJoinByCode();
 
   async function join() {
-    if (await run({ code })) void navigate(`/clubs/${club.slug}`);
+    // A seat that waits on the leader or on payment says so on the read's page, which the code opens.
+    if (await run({ code })) void navigate(`/reads/${club.slug}?code=${code}`);
   }
 
   return (
@@ -51,18 +52,18 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
           </div>
           {club.description ? <p className="fx-join-code-text">{club.description}</p> : null}
           <p className="fx-join-code-text-2">
-            {memberCount} {memberCount === 1 ? "member" : "members"}
+            {memberCount} {memberCount === 1 ? "reader" : "readers"}
           </p>
         </div>
         <div className="cap-stack" data-gap="4" data-align="center">
           {alreadyMember ? (
             <button
               type="button"
-              onClick={() => void navigate(`/clubs/${club.slug}`)}
+              onClick={() => void navigate(`/reads/${club.slug}`)}
               className="cap-btn"
               data-variant="primary"
             >
-              Open club
+              Open the read
             </button>
           ) : (
             <button
@@ -72,7 +73,7 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
               className="cap-btn"
               data-variant="primary"
             >
-              {pending ? "Joining..." : "Join this club"}
+              {pending ? "Joining..." : "Join this read"}
             </button>
           )}
           {error ? (

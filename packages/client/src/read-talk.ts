@@ -10,14 +10,13 @@ import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 
-// Under the same root as the read's own pages, so a write that refetches every read view reaches these too.
-const READS = ["reads"] as const;
 const talk = {
-  chapters: (readId: string) => [...READS, "chapter", readId] as const,
-  chapter: (readId: string, chapterId: string) => [...READS, "chapter", readId, chapterId] as const,
-  threads: (readId: string) => [...READS, "threads", readId] as const,
-  threadPages: [...READS, "thread"] as const,
-  thread: (threadId: string) => [...READS, "thread", threadId] as const,
+  chapters: (readId: string) => [...keys.readChapters, readId] as const,
+  chapter: (readId: string, chapterId: string) =>
+    [...keys.readChapters, readId, chapterId] as const,
+  threads: (readId: string) => [...keys.reads, "threads", readId] as const,
+  threadPages: [...keys.reads, "thread"] as const,
+  thread: (threadId: string) => [...keys.reads, "thread", threadId] as const,
 };
 
 /** Where a thread or post write shows: the thread, the read's list of threads, and the chapter page that holds a chapter's thread. */
@@ -26,6 +25,7 @@ const shows = ({ readId, threadId }: Place) => [
   ...(threadId ? [talk.thread(threadId)] : []),
   talk.threads(readId),
   talk.chapters(readId),
+  keys.readPages,
 ];
 
 export function useChapterPage<S extends W.ChapterPage | undefined = undefined>(
@@ -143,6 +143,106 @@ export function usePinPost() {
   });
 }
 
+/** "Show me anyway": the chapter's talk opens without the chapter counting as finished. */
+export function useRevealChapter() {
+  const api = useApi();
+  return useWrite<{ readId: string; chapterId: string }, { chapter: W.ReadChapterItem }>({
+    write: ({ readId, chapterId }) => api.post(`/reads/${readId}/chapters/${chapterId}/reveal`),
+    invalidates: ({ readId }) => [talk.chapters(readId), keys.readPages, keys.allAnnotations],
+  });
+}
+
+// Polls and meetings are on the read's own page, so a vote or an answer shows there before the server's copy arrives.
+
+type SeatPage = Extract<W.ReadPage, { view: "seat" }>;
+type OfRead = { readId: string };
+const readPage = () => [keys.readPages];
+
+function patchRead(readId: string, update: (page: SeatPage) => Partial<SeatPage>) {
+  return patchAll<W.ReadPage>(keys.readPages, (page) =>
+    page.view === "seat" && page.read.id === readId ? { ...page, ...update(page) } : page,
+  );
+}
+const patchPoll = (readId: string, pollId: string, update: (poll: W.ReadPoll) => W.ReadPoll) =>
+  patchRead(readId, (page) => ({
+    polls: page.polls.map((p) => (p.id === pollId ? update(p) : p)),
+  }));
+const patchMeeting = (readId: string, id: string, update: (m: W.ReadMeeting) => W.ReadMeeting) =>
+  patchRead(readId, (page) => ({
+    meetings: page.meetings.map((m) => (m.id === id ? update(m) : m)),
+  }));
+
+export function useCreatePoll() {
+  const api = useApi();
+  return useWrite<OfRead & W.CreatePollInput, { poll: W.ReadPoll }>({
+    write: ({ readId, ...input }) => api.post(`/reads/${readId}/polls`, input),
+    invalidates: readPage,
+  });
+}
+
+export function useVotePoll() {
+  const api = useApi();
+  return useWrite<OfRead & { pollId: string; ranks: string[] }>({
+    write: ({ pollId, ranks }) => api.post(`/polls/${pollId}/vote`, { ranks }),
+    optimistic: ({ readId, pollId, ranks }) => [
+      patchPoll(readId, pollId, (p) => {
+        const tallies = { ...p.tallies };
+        const before = p.myVote?.[0];
+        if (before) tallies[before] = Math.max(0, (tallies[before] ?? 0) - 1);
+        if (ranks[0]) tallies[ranks[0]] = (tallies[ranks[0]] ?? 0) + 1;
+        return { ...p, tallies, myVote: ranks, voteCount: p.voteCount + (p.myVote ? 0 : 1) };
+      }),
+    ],
+    invalidates: readPage,
+  });
+}
+
+export function useClosePoll() {
+  const api = useApi();
+  return useWrite<OfRead & { pollId: string }>({
+    write: ({ pollId }) => api.post(`/polls/${pollId}/close`),
+    optimistic: ({ readId, pollId }) => [
+      patchPoll(readId, pollId, (p) => ({ ...p, isClosed: true })),
+    ],
+    invalidates: readPage,
+  });
+}
+
+export function useCreateMeeting() {
+  const api = useApi();
+  return useWrite<OfRead & W.CreateMeetingInput, { meeting: W.ReadMeeting }>({
+    write: ({ readId, ...input }) => api.post(`/reads/${readId}/meetings`, input),
+    invalidates: readPage,
+  });
+}
+
+export function useCancelMeeting() {
+  const api = useApi();
+  return useWrite<OfRead & { meetingId: string }, { meeting: W.ReadMeeting }>({
+    write: ({ meetingId }) => api.post(`/meetings/${meetingId}/cancel`),
+    optimistic: ({ readId, meetingId }) => [
+      patchMeeting(readId, meetingId, (m) => ({ ...m, isCancelled: true })),
+    ],
+    invalidates: readPage,
+  });
+}
+
+export function useRsvp() {
+  const api = useApi();
+  return useWrite<OfRead & { meetingId: string; status: W.RsvpStatus }>({
+    write: ({ meetingId, status }) => api.post(`/meetings/${meetingId}/rsvp`, { status }),
+    optimistic: ({ readId, meetingId, status }) => [
+      patchMeeting(readId, meetingId, (m) => {
+        const rsvps = { ...m.rsvps };
+        if (m.myRsvp) rsvps[m.myRsvp] = Math.max(0, rsvps[m.myRsvp] - 1);
+        rsvps[status] += 1;
+        return { ...m, rsvps, myRsvp: status };
+      }),
+    ],
+    invalidates: readPage,
+  });
+}
+
 /**
  * A read's socket while readId is set; the server refuses anyone without a seat. A message names what changed and the screens
  * showing it ask again, so nothing a reader may not see is ever sent down it.
@@ -174,10 +274,23 @@ export function useReadLive(readId: string | null) {
         again(talk.chapter(readId, msg.chapterId));
         again(keys.allAnnotations);
         break;
+      case "tally":
+        qc.setQueriesData<W.ReadPage>({ queryKey: keys.readPages }, (page) =>
+          page?.view === "seat" && page.read.id === readId
+            ? {
+                ...page,
+                polls: page.polls.map((p) =>
+                  p.id === msg.pollId
+                    ? { ...p, tallies: msg.tallies, isClosed: p.isClosed || !!msg.closed }
+                    : p,
+                ),
+              }
+            : page,
+        );
+        break;
       case "schedule":
       case "seat":
-      case "tally":
-        again(READS);
+        again(keys.reads);
         break;
     }
   };

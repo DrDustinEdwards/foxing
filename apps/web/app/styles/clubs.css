@@ -221,3 +221,14 @@
   background-color: var(--crit-soft);
   color: var(--crit);
 }
+
+/* A chapter's page: the passage a note hangs on, and an answer set in under its note. */
+.fx-chapter-quote {
+  border-inline-start: var(--line-w) solid var(--line);
+  padding-inline-start: var(--space-4);
+  color: var(--dim);
+  font-style: italic;
+}
+.fx-chapter-notes > [data-reply] {
+  margin-inline-start: var(--space-6);
+}
