@@ -29,6 +29,14 @@ export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMe
   }
 }
 
+// A seat is checked before the upgrade, so nobody without one gets a socket into the read's room.
+readTalkRoutes.get("/reads/:id/live", async (c) => {
+  const session = requireSession(c);
+  const gate = await readGate(c.get("db"), session.id, c.req.param("id"));
+  if (!gate?.seat && !gate?.leads) throw errors.forbidden("Join this read to connect to it.");
+  return c.get("hub").connect(gate.readId, session.id, c.req.raw);
+});
+
 // Further pages of a chapter's group notes; the first comes with the chapter page.
 readTalkRoutes.get("/reads/:id/chapters/:chapterId/notes", async (c) => {
   const session = requireSession(c);
