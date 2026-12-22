@@ -35,6 +35,20 @@ async function leaderIds(db: Db, readId: string): Promise<string[]> {
     .map((m) => m.userId);
 }
 
+/** Whether the gate shows this viewer a note shared with a read: the leaders' with the chapter's guidance, anyone's once its talk is open. */
+export async function maySeeSharedNote(
+  db: Db,
+  viewerId: string,
+  note: { owner: string; readId: string; chapterId?: string | null },
+): Promise<boolean> {
+  const gate = note.chapterId ? await readGate(db, viewerId, note.readId) : null;
+  if (!gate || !note.chapterId) return false;
+  const answers = gate.answers(note.chapterId);
+  return (
+    answers.group || (answers.guidance && (await leaderIds(db, note.readId)).includes(note.owner))
+  );
+}
+
 /** Where a note sits in its chapter: by the chapter's pieces, then how far down the file. A note with no position comes last. */
 function inBookOrder(rows: Annotation[], spans: { href: string }[] | null): Annotation[] {
   const fileAt = new Map((spans ?? []).map((s, i) => [hrefKey(s.href), i]));
@@ -210,8 +224,10 @@ export async function bookNotes(
 export async function myNotes(
   db: Db,
   userId: string,
-  query: { types?: W.NoteType[]; cursor?: string },
+  query: { types?: W.NoteType[]; cursor?: string; limit?: number },
 ): Promise<W.MyNotesPage> {
+  // A page is 50 for the apps; the web's own lists search and filter in the browser, so they ask for more at once.
+  const size = Math.min(query.limit ?? PAGE, 500);
   const after = decodeCursor(query.cursor);
   const rows = await db
     .select({ note: annotations, book: books, chapterTitle: bookChapters.title })
@@ -228,8 +244,8 @@ export async function myNotes(
       ),
     )
     .orderBy(desc(annotations.createdAt), desc(annotations.id))
-    .limit(PAGE + 1);
-  const page = rows.slice(0, PAGE);
+    .limit(size + 1);
+  const page = rows.slice(0, size);
   const notes = await toReadNotes(
     db,
     userId,
@@ -254,6 +270,6 @@ export async function myNotes(
         sourceTitle: row.sourceTitle,
       };
     }),
-    nextCursor: rows.length > PAGE && last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
+    nextCursor: rows.length > size && last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
