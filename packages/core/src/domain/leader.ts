@@ -7,7 +7,7 @@ import { ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { leaderAccountStmts } from "./order-events";
-import type { Money } from "./orders";
+import { type Money, orderViews } from "./orders";
 
 const NONE: W.LeaderAccount = {
   status: "none",
@@ -114,25 +114,17 @@ export async function getReadEarnings(
     ordersRepo.listOrdersForRead(m.db, clubId, before, EARNINGS_PAGE + 1),
   ]);
   const page = rows.slice(0, EARNINGS_PAGE);
-  const buyers = await profilesRepo.getProfileSummaries(
-    m.db,
-    page.flatMap((o) => (o.userId ? [o.userId] : [])),
-  );
+  const [buyers, seen] = await Promise.all([
+    profilesRepo.getProfileSummaries(
+      m.db,
+      page.flatMap((o) => (o.userId ? [o.userId] : [])),
+    ),
+    orderViews(m.db, page, "leader"),
+  ]);
   return {
     currency: club.currency ?? "usd",
     ...sums,
-    orders: page.map((o) => ({
-      id: o.id,
-      price: {
-        cents: Math.round(o.amountCents / o.seatCount),
-        currency: o.currency,
-        kind: o.priceKind as W.Order["price"]["kind"],
-      },
-      status: o.status as W.OrderStatus,
-      refundedCents: o.refundedCents,
-      createdAt: o.createdAt.getTime(),
-      buyer: (o.userId && buyers.get(o.userId)) || null,
-    })),
+    orders: page.map((o, i) => ({ ...seen[i], buyer: (o.userId && buyers.get(o.userId)) || null })),
     nextCursor: rows.length > EARNINGS_PAGE ? String(page.at(-1)?.createdAt.getTime()) : null,
   };
 }
