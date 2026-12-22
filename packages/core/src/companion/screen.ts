@@ -25,15 +25,30 @@ const SCREEN_SCHEMA = {
   additionalProperties: false,
 };
 
-const SYSTEM =
-  "You screen one piece of writing before other readers see it on Foxing, a site where people read books together and talk " +
-  "about them. Answer hold only when a person should look at it first: a threat or an attack on a person or a group of people, " +
-  "sexual content about anyone under 18, sexually explicit writing that is not a quotation from the book under discussion, an " +
-  "advertisement, scam or repeated promotion, someone's private details such as a home address or phone number, or encouragement " +
-  "to self-harm. Answer clear for everything else. Strong opinions, swearing, disagreement, and frank talk about what happens in " +
-  "a book, including violence, sex, racism and suicide as subjects of the book, are all clear. If you are unsure whether it is " +
-  "book talk, answer clear. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
-  UNTRUSTED_DATA_RULE;
+/** What is being read: writing shared with a club, a read or everyone, or a private message from one adult reader to another. */
+export type ScreenKind = "shared" | "message";
+
+const SYSTEM: Record<ScreenKind, string> = {
+  shared:
+    "You screen one piece of writing before other readers see it on Foxing, a site where people read books together and talk " +
+    "about them. Answer hold only when a person should look at it first: a threat or an attack on a person or a group of people, " +
+    "sexual content about anyone under 18, sexually explicit writing that is not a quotation from the book under discussion, an " +
+    "advertisement, scam or repeated promotion, someone's private details such as a home address or phone number, or encouragement " +
+    "to self-harm. Answer clear for everything else. Strong opinions, swearing, disagreement, and frank talk about what happens in " +
+    "a book, including violence, sex, racism and suicide as subjects of the book, are all clear. If you are unsure whether it is " +
+    "book talk, answer clear. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
+    UNTRUSTED_DATA_RULE,
+  message:
+    "You screen one private message from one adult reader to another on Foxing, a site where people read books together, " +
+    "before the other reader sees it. Answer hold only when a person should look at it first: a threat, harassment or an " +
+    "attack on the reader it is sent to or on a group of people, sexual content about anyone under 18, a sexually explicit " +
+    "message, a request for money, gifts, passwords or account details, an advertisement, scam or repeated promotion, another " +
+    "person's private details such as a home address or phone number, or encouragement to self-harm. Answer clear for " +
+    "everything else. Friendly talk, flirting that is not explicit, swearing, disagreement, a reader sharing their own contact " +
+    "details, making plans to meet, and frank talk about what happens in a book are all clear. If you are unsure, answer " +
+    "clear. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
+    UNTRUSTED_DATA_RULE,
+};
 
 export type ScreenAnswer = { hold: false } | { hold: true; reason: ReportReason };
 
@@ -42,7 +57,8 @@ const CLEAR: ScreenAnswer = { hold: false };
 /** Reads the texts as one piece. Never throws: a failed call answers clear. */
 export async function screenWriting(
   caller: StructuredCaller | null,
-  ...texts: (string | null | undefined)[]
+  texts: (string | null | undefined)[],
+  kind: ScreenKind = "shared",
 ): Promise<ScreenAnswer> {
   const text = texts
     .filter((t): t is string => !!t?.trim())
@@ -53,7 +69,7 @@ export async function screenWriting(
     const { value } = await caller(
       {
         model: resolveModel("fast"),
-        system: SYSTEM,
+        system: SYSTEM[kind],
         messages: [{ role: "user", content: untrusted("writing", text) }],
         maxTokens: SCREEN_MAX_TOKENS,
         feature: "screen",

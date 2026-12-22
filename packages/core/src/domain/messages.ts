@@ -12,7 +12,7 @@ import { getProfileById, getProfileSummaries } from "../repositories/profiles";
 import { forgetHeld, hasBlocked, notHeld } from "../repositories/safety";
 import { blocks, clubMembers, clubs, conversations, messages, profiles } from "../schema";
 import { domainErrors } from "./errors";
-import { queueHeld, screen } from "./screen";
+import { queueHeld, screenMessage } from "./screen";
 import { assertAllowed } from "./word-filter";
 
 type Conversation = typeof conversations.$inferSelect;
@@ -339,7 +339,7 @@ export async function sendMessage(
   // Answering a request accepts it, and so does writing again to a reader whose request was declined.
   const answering = !conversation.acceptedAt && conversation.requestedBy !== me;
 
-  const hold = await screen(actor.screen, body);
+  const hold = await screenMessage(actor.screen, body);
   const [row] = await db
     .insert(messages)
     .values({ conversationId: conversation.id, senderId: me, body, heldAt: hold?.at })
@@ -353,16 +353,8 @@ export async function sendMessage(
     })
     .where(eq(conversations.id, conversation.id));
   await queueHeld(db, me, hold, { type: "message", id: row.id, readId: null, text: body });
-  if (!hold) {
-    const from = await getProfileById(db, me);
-    const open = !!conversation.acceptedAt || answering;
-    await emit(db, open ? "message.sent" : "message.requested", actor, {
-      toUserId,
-      fromName: from?.displayName ?? from?.username ?? "A reader",
-      conversationId: conversation.id,
-      sentAtMs: now.getTime(),
-    });
-  }
+  if (!hold)
+    await tell(db, actor, conversation.id, toUserId, !!conversation.acceptedAt || answering, now);
   return {
     conversationId: conversation.id,
     message: {
@@ -373,6 +365,43 @@ export async function sendMessage(
       ...(hold ? { held: true as const } : {}),
     },
   };
+}
+
+/** The notice of a message: who wrote, never what (events/message-notices.ts). */
+async function tell(
+  db: Db,
+  actor: EventActor,
+  conversationId: string,
+  toUserId: string,
+  open: boolean,
+  at: Date,
+) {
+  const from = await getProfileById(db, actor.userId);
+  await emit(db, open ? "message.sent" : "message.requested", actor, {
+    toUserId,
+    fromName: from?.displayName ?? from?.username ?? "A reader",
+    conversationId,
+    sentAtMs: at.getTime(),
+  });
+}
+
+/** A person let a held message through: the reader it was sent to is told now, as if it had just been sent. */
+export async function tellReleased(db: Db, messageId: string): Promise<void> {
+  const [message] = await db.select().from(messages).where(eq(messages.id, messageId));
+  if (!message || message.heldAt || message.removedAt) return;
+  const [conversation] = await db
+    .select()
+    .from(conversations)
+    .where(eq(conversations.id, message.conversationId));
+  if (!conversation || (await eitherBlocked(db, conversation.userA, conversation.userB))) return;
+  await tell(
+    db,
+    { userId: message.senderId },
+    conversation.id,
+    otherOf(conversation, message.senderId),
+    !!conversation.acceptedAt,
+    new Date(),
+  );
 }
 
 /** Another message in a conversation the reader is part of. */

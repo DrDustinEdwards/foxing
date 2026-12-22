@@ -415,12 +415,13 @@ export async function closeReportsOn(
  * The admin answers a report. False when no open report has that id. Answering the screen's own report decides the held piece as
  * well: dismissed lets it through, actioned takes it down, and either answers every report of it.
  */
+/** Null when there was no open report with that id. `released` names a held piece this answer let through. */
 export async function closeReport(
   db: Db,
   id: string,
   status: "actioned" | "dismissed",
   by: string,
-): Promise<boolean> {
+): Promise<{ released: { targetType: string; targetId: string } | null } | null> {
   const [row] = await db
     .update(reports)
     .set({ status, handledAt: new Date() })
@@ -439,5 +440,5 @@ export async function closeReport(
     await takeDownHeld(db, row, by, "Reported, and removed by Foxing.");
     await closeReportsOn(db, row, status);
   }
-  return !!row;
+  return row ? { released: row.held && status === "dismissed" ? row : null } : null;
 }

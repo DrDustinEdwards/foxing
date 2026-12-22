@@ -180,6 +180,7 @@ describe("one-to-one messages", () => {
     // The admin lets it through: now it is a request Bob can see.
     await call(`/admin/reports/${queue[0].id}`, "admin", "POST", { status: "dismissed" });
     expect((await list("bob")).conversations[0]).toMatchObject({ state: "request_in", unread: 1 });
+    expect((await notices("bob")).map((n) => n.type)).toEqual(["message_request"]);
   });
 
   it("lets the reader it was sent to report a message, keeping what was said before it", async () => {
