@@ -1,16 +1,79 @@
 // The Ask panel's content, loaded when the panel first opens so the reader's first load stays small.
-import { useCompanion } from "@foxing/client";
+import { type CompanionAction, REPORT_REASONS, useCompanion, useReport } from "@foxing/client";
+import type { ReportReason } from "@foxing/types";
+import { NativeSelect } from "capsomer/react/select-native";
 import { useEffect, useState } from "react";
 import { Paywall } from "~/components/paywall";
 import type { AskRequest } from "./reader-companion";
 
+const RECAPS: { action: CompanionAction; label: string }[] = [
+  { action: "story_so_far", label: "The story so far" },
+  { action: "character_map", label: "Who's who" },
+];
+
+/** Sends one of the companion's answers to the same queue as any other report. */
+function ReportAnswer({ messageId }: { messageId: string }) {
+  const report = useReport();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [reason, setReason] = useState<ReportReason>("other");
+  if (sent) {
+    return (
+      <span className="cap-text" data-size="small" data-face="ui" role="status">
+        Thanks. We will look at it.
+      </span>
+    );
+  }
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="cap-btn"
+        data-size="sm"
+        data-variant="quiet"
+        onClick={() => setOpen(true)}
+      >
+        Report this answer
+      </button>
+    );
+  }
+  return (
+    <form
+      className="cap-cluster"
+      data-gap="2"
+      aria-label="Report this answer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void report
+          .run({ targetType: "ai_answer", targetId: messageId, reason })
+          .then((ok) => ok && setSent(true));
+      }}
+    >
+      <NativeSelect
+        aria-label="What is wrong?"
+        value={reason}
+        onChange={(e) => setReason(e.target.value as ReportReason)}
+        options={REPORT_REASONS}
+      />
+      <button type="submit" className="cap-btn" data-size="sm" disabled={report.pending}>
+        Send report
+      </button>
+      {report.error ? (
+        <p className="cap-text" data-size="small" data-face="ui" role="alert">
+          {report.error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 export default function CompanionPanel({
   bookId,
-  chapter,
+  readId,
   request,
 }: {
   bookId: string;
-  chapter: string;
+  readId: string | undefined;
   request: AskRequest;
 }) {
   const ai = useCompanion();
@@ -20,14 +83,14 @@ export default function CompanionPanel({
   const { action, text } = request;
 
   useEffect(() => {
-    if (text) void run({ action, bookId, selection: { text: text.slice(0, 4000), chapter } });
-  }, [run, action, text, bookId, chapter]);
+    if (text) void run({ action, bookId, readId, selection: { text: text.slice(0, 4000) } });
+  }, [run, action, text, bookId, readId]);
 
   const ask = () => {
     const message = question.trim();
     if (!message) return;
     setQuestion("");
-    void run({ action: "chat", bookId, threadId: ai.threadId ?? undefined, message, chapter });
+    void run({ action: "chat", bookId, readId, threadId: ai.threadId ?? undefined, message });
   };
 
   return (
@@ -36,11 +99,45 @@ export default function CompanionPanel({
         <blockquote className="cap-text" data-size="small" data-tone="dim">
           {text.length > 300 ? `${text.slice(0, 300)}…` : text}
         </blockquote>
-      ) : null}
+      ) : (
+        <div className="cap-cluster" data-gap="2">
+          {RECAPS.map((recap) => (
+            <button
+              key={recap.action}
+              type="button"
+              className="cap-btn"
+              data-variant="secondary"
+              disabled={ai.pending}
+              onClick={() => void run({ action: recap.action, bookId, readId })}
+            >
+              {recap.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="cap-stack" data-gap="3" aria-live="polite">
-        {ai.text ? <p className="cap-text">{ai.text}</p> : null}
+        {ai.text ? <p className="cap-text fx-companion-answer">{ai.text}</p> : null}
         {ai.pending && !ai.text ? <p className="cap-text">Thinking…</p> : null}
-        {ai.planRequired ? (
+        {ai.messageId && !ai.pending ? (
+          <ReportAnswer key={ai.messageId} messageId={ai.messageId} />
+        ) : null}
+        {ai.consentRequired ? (
+          <div className="cap-stack" data-gap="2">
+            <p className="cap-text">
+              AI help is run by Anthropic. The passage you select, your questions and what you have
+              read of this book are sent to Anthropic to write the answer. Other readers' notes
+              never are.
+            </p>
+            <button
+              type="button"
+              className="cap-btn"
+              disabled={ai.pending}
+              onClick={() => void ai.consent()}
+            >
+              Agree and continue
+            </button>
+          </div>
+        ) : ai.planRequired ? (
           <div className="cap-stack" data-gap="2">
             <p className="cap-text">The reading companion is part of Foxing Plus.</p>
             <button type="button" className="cap-btn" onClick={() => setPaywall(true)}>

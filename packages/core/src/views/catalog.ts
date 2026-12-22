@@ -3,6 +3,7 @@ import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { isTemplateDescription } from "../domain/catalog-health";
 import type { Db } from "../db";
+import { bookAccess } from "../domain/read-gate";
 import * as catalogRepo from "../repositories/catalog";
 import * as clubsRepo from "../repositories/clubs";
 import * as companionRepo from "../repositories/companion";
@@ -232,8 +233,10 @@ export async function readerPage(
   idOrSlug: string,
 ): Promise<W.ReaderPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  const own = book?.sourceType === "upload" && !!userId && book.addedBy === userId;
-  if (!book || !(own || catalogRepo.isReadable(book)) || !book.epubUrl) return null;
+  // A release stores no manifest: the reader's file route makes one for each viewer.
+  const epubUrl =
+    book?.epubUrl ?? (book?.sourceType === "release" ? `reader/${book.slug}/manifest.json` : null);
+  if (!book || !epubUrl || !(await bookAccess(db, userId, book))) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([
         libraryRepo.getUserBook(db, userId, book.id),
@@ -246,7 +249,7 @@ export async function readerPage(
       slug: book.slug,
       title: book.title,
       author: book.author,
-      epubUrl: book.epubUrl,
+      epubUrl,
       language: book.language,
     },
     initialLocator: (userBook?.progress as W.Locator | null | undefined) ?? null,

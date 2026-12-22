@@ -22,11 +22,11 @@ const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
 
 // Plus is the AI reading companion; everything social is free, so the paywall sells the AI, never clubs.
 const FEATURES = [
-  "AI reading companion: instant word lookups, passage analysis, and chat",
-  "AI Deep Dive: character arcs, symbolism, and criticism digests",
-  "Character maps and AI-generated discussion questions",
-  "Semantic scene search across the whole book",
-  "AI recommendations with reasoning, and your reading personality",
+  "Any passage explained, from what you have read so far",
+  "The story so far and who's who, with no spoilers",
+  "Your questions about the book answered",
+  "Passages translated side by side",
+  "Book recommendations with reasons",
   "Quote card image export",
 ];
 

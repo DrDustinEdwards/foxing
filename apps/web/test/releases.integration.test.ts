@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { createDb, releasesDomain, schema } from "@foxing/core";
+import { canOpenBookFile, createDb, releasesDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -490,6 +490,27 @@ describe("the compiled EPUB", () => {
       { id: second.id, opensAt: new Date(Date.now() + 86_400_000) },
     ]);
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
+    // In the reader they hold a book of one chapter: its file opens, the next one's does not, and the list names only the first.
+    const file = (who: string | null, path: string) => canOpenBookFile(db(), who, book.slug, path);
+    const listed = async (who: string | null) => {
+      const made = await releasesDomain.releaseIndexFile(
+        db(),
+        env.MEDIA,
+        who,
+        book.slug,
+        "manifest.json",
+      );
+      return made && (JSON.parse(made) as { readingOrder: { href: string }[] }).readingOrder;
+    };
+    expect(await listed("reader")).toEqual([
+      expect.objectContaining({ href: `ch-${one.id}.xhtml` }),
+    ]);
+    expect(await file("reader", `ch-${one.id}.xhtml`)).toBe(true);
+    expect(await file("reader", `ch-${second.id}.xhtml`)).toBe(false);
+    expect(await listed("writer")).toHaveLength(2);
+    expect(await listed("stranger")).toBeNull();
+    expect(await file("stranger", `ch-${one.id}.xhtml`)).toBe(false);
+    expect(await listed(null)).toBeNull();
     await db()
       .update(schema.readChapters)
       .set({ opensAt: new Date(Date.now() - 1000) });

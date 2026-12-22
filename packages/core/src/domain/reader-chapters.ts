@@ -7,7 +7,8 @@ import { chunked, inList, rowsPerInsert, type Db } from "../db";
 import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
-import { ensureChapters, listChapters, maySee, type BookChapterRow } from "./chapters";
+import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
+import { maySeeBook } from "./read-gate";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -104,13 +105,16 @@ async function mark(
 export async function recordPlace(
   db: Db,
   userId: string,
-  book: Pick<typeof books.$inferSelect, "id" | "slug" | "epubUrl" | "sourceType" | "addedBy">,
+  book: Pick<
+    typeof books.$inferSelect,
+    "id" | "slug" | "epubUrl" | "sourceType" | "addedBy" | "withdrawnBy"
+  >,
   locator: unknown,
   now: Date,
   bucket?: R2Bucket,
 ): Promise<ReaderChapter[]> {
   const place = locatorPlace(locator);
-  if (!place || !maySee(book, userId)) return [];
+  if (!place || !(await maySeeBook(db, userId, book))) return [];
   const bookId = book.id;
   // Only the chapters with a piece in this file: a long book has hundreds of chapters and a position is saved often.
   const inFile = () =>
@@ -204,11 +208,18 @@ export async function syncReaderChapter(
   now: Date,
 ): Promise<void> {
   const [chapter] = await db
-    .select({ id: bookChapters.id, sourceType: books.sourceType, addedBy: books.addedBy })
+    .select({
+      chapterId: bookChapters.id,
+      id: books.id,
+      sourceType: books.sourceType,
+      addedBy: books.addedBy,
+      withdrawnBy: books.withdrawnBy,
+    })
     .from(bookChapters)
     .innerJoin(books, eq(books.id, bookChapters.bookId))
     .where(and(eq(bookChapters.id, payload.chapterId), eq(bookChapters.bookId, payload.bookId)));
-  if (!chapter || !maySee(chapter, userId)) throw domainErrors.notFound("Chapter not found.");
+  if (!chapter || !(await maySeeBook(db, userId, chapter)))
+    throw domainErrors.notFound("Chapter not found.");
   const at = (ms?: number) =>
     ms === undefined ? undefined : new Date(Math.min(ms, now.getTime()));
   const tripId = await currentTrip(db, userId, payload.bookId, now);
@@ -217,7 +228,7 @@ export async function syncReaderChapter(
     { tripId, userId, bookId: payload.bookId },
     [
       {
-        chapterId: chapter.id,
+        chapterId: chapter.chapterId,
         reachedAt: at(payload.reachedAt),
         finishedAt: at(payload.finishedAt),
       },

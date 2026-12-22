@@ -5,7 +5,7 @@ import { accessAdmin } from "@dustinedwards/site-runtime/access";
 import { authHandler } from "@dustinedwards/site-runtime/sign-in-form";
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { createApi } from "@foxing/api";
-import { billing, isReleaseSlug, isUploadSlug } from "@foxing/core";
+import { billing, canOpenBookFile, createDb, releasesDomain } from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
 import { edgeCache } from "../app/lib/cache.server";
@@ -95,16 +95,35 @@ app.get("/reader-assets/*", async (c) => {
   }
   if (!rest || rest.includes("..")) return plainNotFound();
 
-  // An uploaded book's files are its uploader's alone, and a release's are its writer's here (its readers get them through the
-  // gate): checked on every request, never stored for anyone else.
-  if (isUploadSlug(rest) || isReleaseSlug(rest)) {
+  // Only a classic's files are public. An upload's, a release's and any other slug with a prefix are private: the gate is asked on
+  // every request and the answer is never stored for anyone else.
+  const slashAt = rest.indexOf("/");
+  const slug = slashAt < 0 ? rest : rest.slice(0, slashAt);
+  if (slug.includes("_")) {
     const user = await sessionUserFromRequest(c.req.raw, c.env);
-    const owner = user
-      ? await c.env.DB.prepare("SELECT 1 FROM books WHERE slug = ? AND added_by = ?")
-          .bind(rest.split("/")[0], user.id)
-          .first()
-      : null;
-    if (!owner) return plainNotFound();
+    // A release's manifest and position list are made for each viewer, as long as the book they hold.
+    const made = await releasesDomain.releaseIndexFile(
+      createDb(c.env.DB),
+      c.env.MEDIA,
+      user?.id ?? null,
+      slug,
+      rest.slice(slug.length + 1),
+    );
+    if (made !== null)
+      return new Response(made, {
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "private, no-store",
+          "x-robots-tag": "noindex",
+        },
+      });
+    const allowed = await canOpenBookFile(
+      createDb(c.env.DB),
+      user?.id ?? null,
+      slug,
+      rest.slice(slug.length + 1),
+    );
+    if (!allowed) return plainNotFound();
     return r2ObjectResponse(c.req.raw, readerAssets(c.env.MEDIA, rest), `reader/${rest}`, {
       cacheControl: "private, no-store",
       noindex: true,

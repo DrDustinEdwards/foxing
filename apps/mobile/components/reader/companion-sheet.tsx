@@ -12,7 +12,6 @@ export function CompanionSheet({
   request,
   onClose,
   children,
-  footer,
   onAnswer,
 }: {
   visible: boolean;
@@ -20,7 +19,6 @@ export function CompanionSheet({
   request: CompanionRequest | null;
   onClose: () => void;
   children?: ReactNode;
-  footer?: (answer: string) => ReactNode;
   onAnswer?: (answer: string) => void;
 }) {
   const colors = useColors();
@@ -100,7 +98,6 @@ export function CompanionSheet({
       ) : companion.pending ? (
         <ActivityIndicator color={colors.brandUi} style={{ marginTop: 16 }} />
       ) : null}
-      {footer && companion.text && !companion.pending ? footer(companion.text) : null}
     </SheetScaffold>
   );
 }
