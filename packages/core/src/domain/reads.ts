@@ -171,7 +171,11 @@ export type PublishNeed = "book" | "chapters" | "payouts" | "adult";
  * What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. A read for
  * adults is led by one too.
  */
-export async function publishNeeds(db: Db, read: Read, billing: SeatBilling) {
+export async function publishNeeds(
+  db: Db,
+  read: Read,
+  billing: Pick<SeatBilling, "payoutsEnabled">,
+) {
   const needs: PublishNeed[] = [];
   if (!read.currentBookId) needs.push("book");
   const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
@@ -196,7 +200,7 @@ export async function publishRead(
   db: Db,
   actor: EventActor,
   readId: string,
-  billing: SeatBilling,
+  billing: Pick<SeatBilling, "payoutsEnabled">,
   now = new Date(),
 ): Promise<Read> {
   const read = await requireLeader(db, readId, actor.userId);

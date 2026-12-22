@@ -107,6 +107,8 @@ Who may call:
 | PUT, DELETE | `/reactions`                           | `{ targetType, targetId, kind }` (exists)                                                 | `{ ok: true }`                             | reader who may see the target, by the gate              | `useReaction`, `useLikeAnnotation` | 8, 9         |
 | POST        | `/sync`                                | `annotation` takes `SaveNoteInput`; new `reader_chapter` takes `SyncReaderChapterPayload` | each note's result gains `SyncNoteOutcome` | reader                                                  | none: the phone's `queueWrite`     | 4, 8, 9      |
 
+Polls, one form: a `ReadPoll` is `single` (one choice, or `maxChoices` of them: pick several) or `irv` (ranked; the ballot is `ranks` in order and may stop short). An option is plain words, a book (`bookId`; the server sets `label` to the book's title and sends `book`) or a meeting date (`startsAt`). `closesAt` stops votes at that time and the server's sweep then closes the poll. `result` is null until the poll is closed, then says who won, whether the lead was shared, and each round. Who voted for what is never sent. In a book club a closed poll with one clear winning book starts that book as the club's next read by itself (`started`); on a tie the club's leaders start one of the tied books with `POST /clubs/:id/reads` and `fromPollId`.
+
 ## Today, notifications and push
 
 | Method | Path                     | Request                                               | Response                                                                                                   | Who                   | Hook                                                | Items     |

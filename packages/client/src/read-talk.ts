@@ -205,10 +205,11 @@ export function useVotePoll() {
     write: ({ pollId, ranks }) => api.post(`/polls/${pollId}/vote`, { ranks }),
     optimistic: ({ readId, pollId, ranks }) => [
       patchPoll(readId, pollId, (p) => {
+        // What a ballot counts toward while the poll is open: every choice of a pick-several ballot, else its first.
+        const counted = (ballot: string[]) => new Set(p.maxChoices ? ballot : ballot.slice(0, 1));
         const tallies = { ...p.tallies };
-        const before = p.myVote?.[0];
-        if (before) tallies[before] = Math.max(0, (tallies[before] ?? 0) - 1);
-        if (ranks[0]) tallies[ranks[0]] = (tallies[ranks[0]] ?? 0) + 1;
+        for (const id of counted(p.myVote ?? [])) tallies[id] = Math.max(0, (tallies[id] ?? 0) - 1);
+        for (const id of counted(ranks)) tallies[id] = (tallies[id] ?? 0) + 1;
         return { ...p, tallies, myVote: ranks, voteCount: p.voteCount + (p.myVote ? 0 : 1) };
       }),
     ],

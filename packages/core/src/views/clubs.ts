@@ -1,30 +1,57 @@
 // A read's polls and meetings with the viewer's own answers.
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
-import { firstPreferenceTallies } from "../domain/poll-result";
+import { readStartedBy } from "../domain/club-polls-meetings";
+import { resultOf, talliesOf } from "../domain/poll-result";
 import * as clubsRepo from "../repositories/clubs";
-import { ms } from "./wire";
+import { bookRefs, ms } from "./wire";
 
-/** A read's polls with their first-choice tallies and the viewer's own vote. */
-export function readPolls(db: Db, polls: clubsRepo.ClubPoll[], viewerId: string | null) {
+/**
+ * A read's polls with their tallies and the viewer's own vote. Who voted for what is never sent. A poll past its closing time
+ * reads as closed at once; its result waits for the close itself, which also starts the winning book.
+ */
+export async function readPolls(
+  db: Db,
+  polls: clubsRepo.ClubPoll[],
+  viewerId: string | null,
+  nowMs = Date.now(),
+) {
+  const refs = await bookRefs(
+    db,
+    polls.flatMap((p) => (p.options ?? []).map((o) => o.bookId ?? null)),
+  );
   return Promise.all(
     polls.map(async (poll): Promise<W.ClubPollItem> => {
-      const votes = await clubsRepo.listVotes(db, poll.id);
+      const ballots = (await clubsRepo.listVotes(db, poll.id)).map((v) => ({
+        userId: v.userId,
+        ranks: v.ranks,
+      }));
+      const ranks = ballots.map((b) => b.ranks);
+      const result = poll.isClosed ? resultOf(poll, ranks) : null;
       return {
         id: poll.id,
         title: poll.title,
         description: poll.description,
         pollType: poll.pollType as W.ClubPollItem["pollType"],
-        options: poll.options ?? [],
+        maxChoices: poll.maxChoices,
+        options: (poll.options ?? []).map((o) => {
+          const book = o.bookId ? refs.get(o.bookId) : undefined;
+          return book
+            ? { ...o, book: { slug: book.slug, author: book.author, coverUrl: book.coverUrl } }
+            : o;
+        }),
         closesAt: ms(poll.closesAt),
-        isClosed: poll.isClosed,
+        isClosed: poll.isClosed || (poll.closesAt?.getTime() ?? Infinity) <= nowMs,
         createdBy: poll.createdBy,
-        tallies: firstPreferenceTallies(
-          (poll.options ?? []).map((o) => o.id),
-          votes.map((v) => v.ranks),
-        ),
-        voteCount: votes.length,
-        myVote: viewerId ? (votes.find((v) => v.userId === viewerId)?.ranks ?? null) : null,
+        tallies: result?.finalCounts ?? talliesOf(poll, ranks),
+        voteCount: ballots.length,
+        myVote: viewerId ? (ballots.find((b) => b.userId === viewerId)?.ranks ?? null) : null,
+        result: result && {
+          winnerId: result.winnerId,
+          isTie: result.isTie,
+          rounds: result.rounds,
+        },
+        started: poll.isClosed ? await readStartedBy(db, poll.id) : null,
       };
     }),
   );

@@ -179,7 +179,9 @@ export interface CreatePollInput {
   title: string;
   description?: string;
   pollType: ReadPoll["pollType"];
-  options: ReadPoll["options"];
+  /** Pick several: 2 or more, on a `single` poll only. */
+  maxChoices?: number;
+  options: Pick<ReadPoll["options"][number], "id" | "label" | "bookId" | "startsAt">[];
   closesAt?: number;
 }
 
