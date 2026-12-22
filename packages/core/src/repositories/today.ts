@@ -1,14 +1,16 @@
 // What Today and the daily message are worked out from: each seat's read, its chapters with the reader's record of them on their
 // current trip through the book, and what the leaders have added. Read only.
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, asc, eq, gt, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { NotificationPrefs } from "../domain/push";
 import {
   annotations,
   bookChapters,
+  books,
   clubMembers,
   clubs,
+  follows,
   notifications,
   profiles,
   readChapters,
@@ -27,6 +29,13 @@ const running = and(
   isNotNull(clubs.publishedAt),
   isNull(clubs.finishedAt),
   isNull(clubs.cancelledAt), // codespell:ignore
+);
+
+/** A writer's page that anyone may open. */
+const openPage = and(
+  eq(clubs.isWriter, true),
+  eq(clubs.visibility, "public"),
+  isNull(clubs.cancelledAt),
 );
 
 export type SeatRead = {
@@ -190,18 +199,121 @@ export type DailyReader = {
   prefs: NotificationPrefs | null;
 };
 
-/** Everyone with a seat in a running read: who the daily message could be for. */
+/** Everyone with a seat in a running read, or who follows a writer with an open page: who the daily message could be for. */
 export async function dailyReaders(db: Db): Promise<DailyReader[]> {
-  return db
-    .selectDistinct({
-      userId: profiles.id,
-      timezone: profiles.timezone,
-      prefs: profiles.notificationPrefs,
-    })
+  const reader = {
+    userId: profiles.id,
+    timezone: profiles.timezone,
+    prefs: profiles.notificationPrefs,
+  };
+  const seated = await db
+    .selectDistinct(reader)
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
     .innerJoin(profiles, eq(profiles.id, clubMembers.userId))
     .where(and(inList(clubMembers.status, SEATED), running));
+  const following = await db
+    .selectDistinct(reader)
+    .from(follows)
+    .innerJoin(clubs, and(eq(clubs.creatorId, follows.followingId), openPage))
+    .innerJoin(profiles, eq(profiles.id, follows.followerId));
+  return [...new Map([...seated, ...following].map((r) => [r.userId, r])).values()];
+}
+
+/**
+ * The chapters that became free since a time on the pages of the writers these readers follow, each with its page as the read it came
+ * from. A member hears of a chapter when it opens to members, so not again here; a page for adults tells only who has confirmed.
+ */
+export async function followedChapters(
+  db: Db,
+  userIds: string[],
+  sinceMs: number,
+  nowMs: number,
+): Promise<{ read: SeatRead; chapter: SeatChapter }[]> {
+  if (userIds.length === 0) return [];
+  // The same times as writer-page.ts works out for one page.
+  const bodyAt = sql`(SELECT count(*) FROM book_chapters x WHERE x.book_id = ${books.id} AND x.is_body = 1
+    AND x.position <= ${bookChapters.position})`;
+  const freeAt = sql<
+    number | null
+  >`max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0))
+    + CASE WHEN ${bodyAt} <= ${books.freeChapters} THEN 0 ELSE ${books.freeAfterDays} * 86400000 END`;
+  const rows = await db
+    .select({
+      userId: follows.followerId,
+      readId: clubs.id,
+      slug: clubs.slug,
+      title: books.title,
+      followedAt: follows.createdAt,
+      chapterId: bookChapters.id,
+      chapter: bookChapters.title,
+      position: bookChapters.position,
+      freeAt,
+      finishedAt: sql<number | null>`(SELECT min(rc.finished_at) FROM reader_chapters rc
+        WHERE rc.user_id = ${follows.followerId} AND rc.chapter_id = ${bookChapters.id})`,
+    })
+    .from(follows)
+    .innerJoin(clubs, and(eq(clubs.creatorId, follows.followingId), openPage))
+    .innerJoin(profiles, eq(profiles.id, follows.followerId))
+    .innerJoin(
+      books,
+      and(
+        eq(books.addedBy, clubs.creatorId),
+        isNotNull(books.freeChapters),
+        isNull(books.withdrawnAt),
+      ),
+    )
+    .innerJoin(
+      bookChapters,
+      and(eq(bookChapters.bookId, books.id), eq(bookChapters.status, "ready")),
+    )
+    .innerJoin(
+      readChapters,
+      and(eq(readChapters.chapterId, bookChapters.id), eq(readChapters.clubId, clubs.id)),
+    )
+    .leftJoin(
+      clubMembers,
+      and(
+        eq(clubMembers.clubId, clubs.id),
+        eq(clubMembers.userId, follows.followerId),
+        inList(clubMembers.status, SEATED),
+      ),
+    )
+    .where(
+      and(
+        inList(follows.followerId, userIds),
+        isNull(clubMembers.userId),
+        or(eq(clubs.adultsOnly, false), isNotNull(profiles.adultConfirmedAt)),
+        gt(freeAt, sinceMs),
+        lte(freeAt, nowMs),
+      ),
+    )
+    .orderBy(asc(books.id), asc(bookChapters.position));
+  return rows.map((r) => {
+    const at = { userId: r.userId, readId: r.readId };
+    return {
+      read: {
+        ...at,
+        slug: r.slug,
+        title: r.title,
+        bookId: null,
+        selfPaced: false,
+        status: "active",
+        joinedAt: r.followedAt,
+      },
+      chapter: {
+        ...at,
+        chapterId: r.chapterId,
+        title: r.chapter,
+        position: r.position,
+        opensAt: r.freeAt === null ? null : new Date(r.freeAt),
+        hasIntro: false,
+        reachedAt: null,
+        finishedAt: r.finishedAt === null ? null : new Date(r.finishedAt),
+        revealedAt: null,
+      },
+    };
+  });
 }
 
 /** The reads whose schedule changed for each of these readers since a time: their `read_changed` notifications. */

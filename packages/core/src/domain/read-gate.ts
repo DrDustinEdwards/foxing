@@ -16,6 +16,9 @@
 // once the reader has got that far in the book (any chapter at or after it reached, or the book finished on their shelf). It has no
 // leaders, no schedule, no notes and no text of its own.
 //
+// A read of someone else's release (its writer lets clubs pick it) has notes and talk but opens none of the text, to its leader neither:
+// each reader opens what the writer's page gives them (writer-page.ts), free or as a member.
+//
 // A chapter outside the read's schedule (a part page, front matter) follows the next scheduled chapter in the book, and one after the
 // last scheduled chapter follows that last one: it opens when the chapter it follows opens, and counts as finished or revealed with it.
 import type { GateAnswers } from "@foxing/types";
@@ -34,6 +37,7 @@ import {
 import { bookKind, listChapters } from "./chapters";
 import { canModerate, holdsSeat } from "./membership";
 import type { ClubMemberRole } from "../enums";
+import { pageAccess, type PageBook } from "./writer-page";
 
 const NOTHING: GateAnswers = { text: false, guidance: false, group: false, write: false };
 const EVERYTHING: GateAnswers = { text: true, guidance: true, group: true, write: true };
@@ -54,7 +58,7 @@ export function gateAnswers(v: {
   return { text: true, guidance: true, group: v.finished || v.revealed, write: !v.closed };
 }
 
-type BookFacts = Pick<Book, "id" | "sourceType" | "addedBy" | "withdrawnBy">;
+type BookFacts = Pick<Book, "sourceType" | "withdrawnBy"> & PageBook;
 type ReadRow = Pick<
   typeof clubs.$inferSelect,
   "id" | "currentBookId" | "publishedAt" | "cancelledAt" | "selfPaced"
@@ -224,7 +228,8 @@ export async function readGate(
   now: Date = new Date(),
 ): Promise<ReadGate | null> {
   const [read] = await db.select().from(clubs).where(eq(clubs.id, readId)).limit(1);
-  if (!read) return null;
+  // A writer's page has members and chapters but no group: no talk, notes or polls of its own.
+  if (!read || read.isWriter) return null;
   const bookId = read.currentBookId;
   const [[member], [book], chapters, marks, order] = await Promise.all([
     viewerId
@@ -248,6 +253,10 @@ export async function readGate(
     return forumGate(db, viewerId, read, !!member?.mutedUntil && member.mutedUntil > now);
   const { leads, seat } = seatIn(read, member);
   const classic = !!book && bookKind(book) === "classic";
+  const elsewhere =
+    book && bookKind(book) === "release" && book.addedBy !== read.creatorId
+      ? { access: await bookAccess(db, viewerId, book, now) }
+      : null;
   // An admin's withdrawal closes the text to everyone, the people leading the read included.
   const withdrawn = book?.withdrawnBy === "admin";
   const openIds = new Set(
@@ -277,6 +286,7 @@ export async function readGate(
         revealed: ids.some((id) => marks.revealed.has(id)),
         closed,
       });
+      if (elsewhere) return { ...a, text: mayOpenChapter(elsewhere.access, chapterId) };
       return withdrawn ? { ...a, text: false } : a;
     },
   };
@@ -287,8 +297,9 @@ export type BookAccess = "all" | ReadonlySet<string>;
 
 /**
  * Whether, and how far, this viewer may open a book's text, in any read or none. A classic is anyone's. An upload is only ever its
- * owner's. A release is its writer's, and a seat's as far as the chapters of their reads have opened; an admin's withdrawal closes it to
- * everyone, a writer's leaves it to the seats that hold it. A listing has no text. Null means the book is not theirs to open.
+ * owner's. A release is its writer's; a seat's, in a read its writer leads, as far as that read's chapters have opened; and anyone's
+ * as far as the writer's page opens it to them. An admin's withdrawal closes it to everyone, a writer's leaves it to the seats that
+ * hold it. A listing has no text. Null means the book is not theirs to open.
  */
 export async function bookAccess(
   db: Db,
@@ -298,22 +309,31 @@ export async function bookAccess(
 ): Promise<BookAccess | null> {
   const kind = bookKind(book);
   if (kind === "classic") return "all";
-  if (!viewerId || kind === "listing") return null;
-  if (kind === "upload") return book.addedBy === viewerId ? "all" : null;
+  if (kind === "listing") return null;
+  if (kind === "upload") return !!viewerId && book.addedBy === viewerId ? "all" : null;
   if (book.withdrawnBy === "admin") return null;
-  if (book.addedBy === viewerId) return "all";
+  if (viewerId && book.addedBy === viewerId) return "all";
+
+  const open = await pageAccess(db, viewerId, book, now);
+  const onPage = open.size > 0 ? open : null;
+  if (!viewerId || !book.addedBy) return onPage;
 
   const seats = await db
     .select({ read: clubs, status: clubMembers.status, role: clubMembers.role })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(and(eq(clubMembers.userId, viewerId), eq(clubs.currentBookId, book.id)));
+    .where(
+      and(
+        eq(clubMembers.userId, viewerId),
+        eq(clubs.currentBookId, book.id),
+        eq(clubs.creatorId, book.addedBy),
+      ),
+    );
   const held = seats.filter((s) => seatIn(s.read, s).seat);
-  if (held.length === 0) return null;
+  if (held.length === 0) return onPage;
   if (held.some((s) => seatIn(s.read, s).leads)) return "all";
 
   const order = await bookOrder(db, book.id);
-  const open = new Set<string>();
   for (const s of held) {
     const rows = await readChapterRows(db, s.read.id);
     const opened = new Set(

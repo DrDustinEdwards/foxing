@@ -73,7 +73,8 @@ export async function bookClubCard(db: Db, club: Row): Promise<W.BookClubCard> {
 }
 
 /**
- * Where a row's page is, for the web's two addresses: a book club's at /clubs/:slug, a read's at /reads/:slug. Each page asks this
+ * Where a row's page is, for the web's addresses: a book club's at /clubs/:slug, a read's at /reads/:slug, a writer's at
+ * /writers/:username (their `slug` here). Each page asks this
  * only when its own view found nothing, and sends the visitor to the other. A row the visitor could not find on their own (link-only
  * and they are not in it, a draft, a book's forum) answers like one that is not there, so the redirect tells nobody it exists.
  */
@@ -81,12 +82,16 @@ export async function pageKind(
   db: Db,
   idOrSlug: string,
   viewerId: string,
-): Promise<{ kind: "club" | "read"; slug: string } | null> {
+): Promise<{ kind: "club" | "read" | "writer"; slug: string } | null> {
   const row =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
   if (!row || row.isForum) return null;
   const listed = row.visibility === "public" && !!row.publishedAt;
   if (!listed && !(await clubsRepo.getMembership(db, row.id, viewerId))) return null;
+  if (row.isWriter) {
+    const username = (await getProfileSummaries(db, [row.creatorId])).get(row.creatorId)?.username;
+    return username ? { kind: "writer", slug: username } : null;
+  }
   return { kind: isBookClub(row) ? "club" : "read", slug: row.slug ?? row.id };
 }
 

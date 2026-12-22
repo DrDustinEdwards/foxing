@@ -55,6 +55,11 @@ export async function hasBlocked(
   return !!row;
 }
 
+/** Whether a block stands, either way, between two people. */
+export async function blockedPair(db: Db, a: string, b: string): Promise<boolean> {
+  return (await hasBlocked(db, a, b)) || hasBlocked(db, b, a);
+}
+
 /** Whether a block stands, either way, between this person and any of the people who lead a read or a club. */
 export async function blockedWithLeaders(db: Db, userId: string, readId: string): Promise<boolean> {
   const [row] = await db

@@ -40,6 +40,7 @@ const listed = and(
   eq(clubs.visibility, "public"),
   isNotNull(clubs.publishedAt),
   isNull(clubs.cancelledAt),
+  eq(clubs.isWriter, false),
 );
 
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
@@ -71,6 +72,7 @@ export async function createClub(
     currentBookId?: string;
     /** Left out, the read is a draft. */
     publishedAt?: Date;
+    isWriter?: boolean;
   },
 ): Promise<Club> {
   const id = nanoid();
@@ -90,6 +92,7 @@ export async function createClub(
       maxMembers: input.maxMembers ?? null,
       joinCode: generateJoinCode(),
       publishedAt: input.publishedAt ?? null,
+      isWriter: input.isWriter ?? false,
       createdAt: now,
       updatedAt: now,
     })

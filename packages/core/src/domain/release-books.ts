@@ -3,14 +3,28 @@
 // an imported EPUB's pictures and styles sit under res/. index.json beside them holds what the reader's manifest needs without
 // opening a chapter. Foxing's form and Carrel both come in through putReleaseChapter. Who may open a chapter is the gate's to say.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, inArray, isNotNull, ne, notExists, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Db } from "../db";
-import { bookChapters, bookRights, books, clubMembers, clubs } from "../schema";
+import { bookChapters, bookRights, books, clubMembers, clubs, readChapters } from "../schema";
 import type { CreateReleaseInput, UpdateReleaseInput } from "../validators/releases";
 import { listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
 import { deleteFiles, UPLOAD_MAX_BYTES } from "./uploads";
+import { pageChapters } from "./writer-page";
 
 export const RELEASE_LIMIT = 50;
 /** The same stopgap as an upload, until books are unpacked in a background job. */
@@ -106,8 +120,13 @@ export async function listReleases(db: Db, userId: string): Promise<W.ReleaseCar
 }
 
 async function releasePage(db: Db, book: Book): Promise<W.ReleasePage> {
-  const [chapters, [rights], reads] = await Promise.all([
+  const [page] = await db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(and(eq(clubs.creatorId, book.addedBy ?? ""), eq(clubs.isWriter, true)));
+  const [chapters, onPage, [rights], reads] = await Promise.all([
     listChapters(db, book.id),
+    page ? pageChapters(db, page.id, [book]) : null,
     db.select().from(bookRights).where(eq(bookRights.bookId, book.id)),
     readsOf(db, [book.id]),
   ]);
@@ -125,6 +144,15 @@ async function releasePage(db: Db, book: Book): Promise<W.ReleasePage> {
       statement: rights.statement,
       statedAt: rights.statedAt.getTime(),
     },
+    notInSelect: !!rights.notInSelectAt,
+    openToClubs: book.openToClubs,
+    onPage:
+      book.freeChapters === null
+        ? null
+        : { freeChapters: book.freeChapters, freeAfterDays: book.freeAfterDays },
+    opensAt: Object.fromEntries(
+      (onPage?.get(book.id) ?? []).map((c) => [c.chapterId, ms(c.opensAt)]),
+    ),
     chapters: chapters.map(toBookChapter),
     importStatus: book.fileStatus as W.FileStatus | null,
     importProblem: book.fileProblem,
@@ -212,25 +240,54 @@ export async function updateRelease(
   input: UpdateReleaseInput,
 ): Promise<W.ReleasePage> {
   const book = await editableRelease(db, userId, bookId);
-  const { rights, ...fields } = input;
+  const { rights, notInSelect, ...fields } = input;
+  // A book going into KDP Select leaves the writer's page with it: Amazon allows it nowhere else.
+  const off = notInSelect === false ? { freeChapters: null, openToClubs: false } : {};
   await db
     .update(books)
-    .set({ ...fields, updatedAt: new Date() })
+    .set({ ...fields, ...off, updatedAt: new Date() })
     .where(eq(books.id, book.id));
   // A changed statement is stated again, by this person, now.
-  if (rights)
+  if (rights || notInSelect !== undefined)
     await db
       .update(bookRights)
-      .set({ ...rights, statedBy: userId, statedAt: new Date() })
+      .set({
+        ...(rights && { ...rights, statedBy: userId, statedAt: new Date() }),
+        ...(notInSelect !== undefined && { notInSelectAt: notInSelect ? new Date() : null }),
+      })
       .where(eq(bookRights.bookId, book.id));
   return getRelease(db, userId, bookId);
 }
 
+/** A published read of it, or a chapter that has opened on the writer's page: readers' notes may hang off either. */
 const everPublished = (db: Db, bookId: string) =>
   db
     .select({ id: clubs.id })
     .from(clubs)
-    .where(and(eq(clubs.currentBookId, bookId), isNotNull(clubs.publishedAt)))
+    .where(
+      and(
+        isNotNull(clubs.publishedAt),
+        or(
+          eq(clubs.currentBookId, bookId),
+          and(
+            eq(clubs.isWriter, true),
+            exists(
+              db
+                .select({ id: readChapters.chapterId })
+                .from(readChapters)
+                .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+                .where(
+                  and(
+                    eq(readChapters.clubId, clubs.id),
+                    eq(bookChapters.bookId, bookId),
+                    lte(readChapters.opensAt, new Date()),
+                  ),
+                ),
+            ),
+          ),
+        ),
+      ),
+    )
     .limit(1);
 
 /**

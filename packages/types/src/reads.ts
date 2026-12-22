@@ -253,7 +253,7 @@ export interface ReadLeading {
     finishedCount: number;
   }[];
   /** What publishing still needs; empty when it can be published. */
-  publishNeeds: ("book" | "chapters" | "payouts" | "adult")[];
+  publishNeeds: ("book" | "chapters" | "payouts" | "adult" | "not_in_select")[];
 }
 
 export interface CreateReadInput {

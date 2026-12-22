@@ -50,6 +50,11 @@ export const books = sqliteTable(
     // A withdrawn release: by the writer, active seats keep the files; by an admin, the files close to everyone.
     withdrawnAt: ts("withdrawn_at"),
     withdrawnBy: text("withdrawn_by"), // writer | admin
+    // A release on its writer's page: its first chapters are free as they open (null: not on the page), and later ones this many days
+    // after they open to members (null: never, 0: with the members).
+    freeChapters: integer("free_chapters"),
+    freeAfterDays: integer("free_after_days"),
+    openToClubs: bool("open_to_clubs").notNull().default(false), // a release other people may pick for a read
     aiAllowed: bool("ai_allowed"), // null: yes for a classic, no for anything else
     // An upload or an imported release being unpacked; null when nothing had to be.
     fileStatus: text("file_status"), // preparing | ready | failed
@@ -60,6 +65,9 @@ export const books = sqliteTable(
   (t) => [
     index("books_source_type_idx").on(t.sourceType),
     index("books_isbn13_idx").on(t.isbn13),
+    index("books_on_page_idx")
+      .on(t.addedBy)
+      .where(sql`free_chapters IS NOT NULL`),
     index("books_author_source_idx").on(t.authorSlug, t.sourceType, t.publicationYear),
   ],
 );
@@ -103,6 +111,7 @@ export const bookRights = sqliteTable("book_rights", {
   statement: text("statement").notNull(),
   statedBy: text("stated_by").references(() => user.id, { onDelete: "set null" }),
   statedAt: ts("stated_at").notNull(),
+  notInSelectAt: ts("not_in_select_at"), // when the writer said the book is not in Amazon's KDP Select
 });
 
 export const bookAwards = sqliteTable(

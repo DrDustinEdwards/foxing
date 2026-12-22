@@ -188,6 +188,8 @@ export async function releaseChapterText(
         .where(
           and(
             eq(clubs.currentBookId, bookId),
+            // Not a read of the book that someone else leads: its leaders read what the writer's page opens to them.
+            eq(clubs.creatorId, found.book.addedBy ?? ""),
             eq(clubMembers.userId, viewerId),
             eq(clubMembers.status, "active"),
             inArray(clubMembers.role, ["owner", "moderator"]),

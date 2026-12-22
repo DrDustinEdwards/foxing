@@ -61,6 +61,7 @@ import {
   userBooks,
   verification,
   vocabulary,
+  writerRecommendations,
 } from "../schema";
 
 type Entry = {
@@ -161,6 +162,7 @@ const REGISTRY: Entry[] = [
   byColumn("reactions", reactions, reactions.userId),
   byEitherColumn("follows", follows, follows.followerId, follows.followingId),
   byColumn("closeFriends", closeFriends, closeFriends.userId),
+  byColumn("writerRecommendations", writerRecommendations, writerRecommendations.writerId),
   // Only the reader's own: who blocked or reported them is not theirs to see.
   byColumn("blocks", blocks, blocks.blockerId),
   byColumn("reports", reports, reports.reporterId),

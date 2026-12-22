@@ -426,7 +426,7 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 export async function closeReadBilling(
   m: Money,
   clubId: string,
-  why: "canceled" | "finished",
+  why: "canceled" | "finished" | "ending",
 ): Promise<number> {
   const now = new Date();
   let refunds = 0;
@@ -440,7 +440,8 @@ export async function closeReadBilling(
       } else if (why === "canceled") {
         if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
-        await m.client.endSubscription(order.stripeSubscriptionId, "now");
+        const when = why === "ending" ? "period_end" : "now";
+        await m.client.endSubscription(order.stripeSubscriptionId, when);
       }
     } catch (err) {
       failed.push(err);

@@ -223,6 +223,14 @@ export interface ReleasePage extends ReleaseCard {
   language: string;
   aiAllowed: boolean;
   rights: RightsInput & { statedAt: number };
+  /** The writer has said the book is not in Amazon's KDP Select, which allows it nowhere else. Asked before a read or the page. */
+  notInSelect: boolean;
+  /** Other people may pick the book for a read; its text still opens only as the writer's page gives it. */
+  openToClubs: boolean;
+  /** How it opens on the writer's page; null when it is not there. */
+  onPage: { freeChapters: number; freeAfterDays: number | null } | null;
+  /** Per chapter id, the day it opens to members on the writer's page; null when none is set. */
+  opensAt: Record<string, number | null>;
   chapters: BookChapter[];
   /** An imported EPUB still being split. */
   importStatus: FileStatus | null;
@@ -240,7 +248,9 @@ export interface CreateReleaseInput {
   rights: RightsInput;
 }
 
-export type UpdateReleaseInput = Partial<CreateReleaseInput>;
+export type UpdateReleaseInput = Partial<
+  CreateReleaseInput & { notInSelect: boolean; openToClubs: boolean }
+>;
 
 /** Foxing's form and Carrel both send this; a DOCX goes as the raw body, with the other fields in the query. */
 export interface PutReleaseChapterInput {

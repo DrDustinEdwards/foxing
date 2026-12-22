@@ -1,4 +1,6 @@
 // A release as files: the finished book as one EPUB, and what the reader needs to open its chapters.
+import { toBase64 } from "@dustinedwards/site-runtime/encoding";
+import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { and, eq } from "drizzle-orm";
 import { type Db } from "../db";
 import { bookRights, books } from "../schema";
@@ -14,7 +16,8 @@ import {
 } from "./release-epub";
 
 import { withChapterTitle } from "./chapter-title-style";
-import { fileKey, readIndex, type Book } from "./release-books";
+import { fileKey, ownRelease, readIndex, type Book } from "./release-books";
+import { chapterBodyOf } from "./release-text";
 
 const metaOf = (book: Book, rights: string | null): ReleaseBookMeta => ({
   identifier: `urn:foxing:release:${book.id}`,
@@ -25,6 +28,9 @@ const metaOf = (book: Book, rights: string | null): ReleaseBookMeta => ({
   rights,
   modified: book.updatedAt,
 });
+
+const fileTitle = (book: Book) =>
+  book.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "book";
 
 type Chapter = Awaited<ReturnType<typeof listChapters>>[number];
 
@@ -88,8 +94,50 @@ export async function releaseEpub(
   if (chapters.length === 0) throw domainErrors.conflict("No chapter is ready yet.");
   return {
     ...(await packed(db, bucket, book, chapters)),
-    filename: `${book.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "book"}.epub`,
+    filename: `${fileTitle(book)}.epub`,
   };
+}
+
+/**
+ * The writer's own text, drafts and all, as one HTML page that a browser or a word processor opens: each chapter under its title, its
+ * pictures inside the page. Streamed a chapter at a time.
+ */
+export async function releaseText(db: Db, bucket: R2Bucket, userId: string, bookId: string) {
+  const book = await ownRelease(db, userId, bookId);
+  const [chapters, index] = await Promise.all([
+    listChapters(db, book.id),
+    readIndex(bucket, book.slug),
+  ]);
+  const types = new Map(index.resources.map((r) => [r.path, r.type]));
+  async function* parts() {
+    yield `<!DOCTYPE html>\n<html lang="${escapeHtml(book.language)}">\n<head><meta charset="utf-8"><title>${escapeHtml(book.title)}</title></head>\n<body>\n<h1>${escapeHtml(book.title)}</h1>\n<p>${escapeHtml(book.author)}</p>\n`;
+    for (const c of chapters) {
+      const stored = c.href ? await bucket.get(fileKey(book.slug, c.href)) : null;
+      let html = stored ? chapterBodyOf(await stored.text()) : "";
+      for (const [src, path] of new Map(
+        [...html.matchAll(/ src="(res\/[^"]+)"/g)].map((m) => [m[1], decodeURI(m[1])]),
+      )) {
+        const picture = await bucket.get(fileKey(book.slug, path));
+        if (picture)
+          html = html.replaceAll(
+            ` src="${src}"`,
+            ` src="data:${types.get(path) ?? "image/jpeg"};base64,${toBase64(new Uint8Array(await picture.arrayBuffer()))}"`,
+          );
+      }
+      yield `<h2>${escapeHtml(c.title)}${c.status === "draft" ? " (draft)" : ""}</h2>\n${html}\n`;
+    }
+    yield "</body>\n</html>\n";
+  }
+  const text = parts();
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { value, done } = await text.next();
+      if (done) controller.close();
+      else controller.enqueue(encoder.encode(value));
+    },
+  });
+  return { body, filename: `${fileTitle(book)}.html` };
 }
 
 /**

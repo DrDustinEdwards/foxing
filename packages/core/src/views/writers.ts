@@ -1,0 +1,285 @@
+// Writers' pages in their wire shape: one page, the lists of new and rising releases, the writer's own settings, and what the reader
+// offers at the end of a chapter.
+import type * as W from "@foxing/types";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import type { Db } from "../db";
+import { isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
+import { writerRow } from "../domain/writers";
+import * as clubsRepo from "../repositories/clubs";
+import {
+  getProfileById,
+  getProfileByUsername,
+  getProfileSummaries,
+} from "../repositories/profiles";
+import { blockedPair, notBlocked } from "../repositories/safety";
+import { countFollowers } from "../repositories/social";
+import {
+  bookChapters,
+  books,
+  clubs,
+  follows,
+  readChapters,
+  readerChapters,
+  writerRecommendations,
+} from "../schema";
+import { readCards } from "./reads";
+import { mySeat } from "./seats";
+import { ms } from "./wire";
+
+type Row = clubsRepo.Club;
+type Book = typeof books.$inferSelect;
+
+const LISTED = 24;
+const RISING_DAYS = 14;
+
+const priceOf = (page: Row): W.ReadPrice | null =>
+  page.priceCents
+    ? { cents: page.priceCents, currency: page.currency ?? "usd", kind: "monthly" }
+    : null;
+
+const refOf = (b: Book): W.BookRef => ({
+  id: b.id,
+  slug: b.slug,
+  title: b.title,
+  author: b.author,
+  coverUrl: b.coverUrl,
+});
+
+async function recommendsOf(db: Db, writerId: string, viewerId: string | null) {
+  const rows = await db
+    .select({ id: clubs.creatorId, about: clubs.description })
+    .from(writerRecommendations)
+    .innerJoin(
+      clubs,
+      and(eq(clubs.creatorId, writerRecommendations.recommendedId), eq(clubs.isWriter, true)),
+    )
+    .where(
+      and(
+        eq(writerRecommendations.writerId, writerId),
+        eq(clubs.visibility, "public"),
+        notBlocked(db, viewerId, clubs.creatorId),
+      ),
+    )
+    .orderBy(asc(writerRecommendations.position));
+  const people = await getProfileSummaries(
+    db,
+    rows.map((r) => r.id),
+  );
+  return rows.flatMap((r): W.WriterRef[] => {
+    const person = people.get(r.id);
+    return person ? [{ ...person, about: r.about }] : [];
+  });
+}
+
+async function followOf(db: Db, viewerId: string | null, writerId: string) {
+  if (!viewerId) return null;
+  const [row] = await db
+    .select({ shareEmail: follows.shareEmail })
+    .from(follows)
+    .where(and(eq(follows.followerId, viewerId), eq(follows.followingId, writerId)));
+  return row ?? null;
+}
+
+/** GET /writers/:username. Null is "not found": no page, a closed one to anyone but its members, or a block between the two. */
+export async function writerPage(
+  db: Db,
+  username: string,
+  viewerId: string | null,
+  now = new Date(),
+): Promise<W.WriterPage | null> {
+  const profile = await getProfileByUsername(db, username);
+  const viewer = profile && (await pageFor(db, profile.id, viewerId));
+  if (!viewer) return null;
+  const { page } = viewer;
+  const isOwner = viewerId === profile.id;
+  if (page.visibility !== "public" && !viewer.member && !isOwner) return null;
+  if (viewerId && !isOwner && (await blockedPair(db, viewerId, profile.id))) return null;
+
+  const releases = await db
+    .select()
+    .from(books)
+    .where(and(eq(books.addedBy, profile.id), eq(books.sourceType, "release")))
+    .orderBy(desc(books.createdAt));
+  const onPage = releases.filter(isOnPage);
+  const [chapters, reads, recommends, follow, seat, me] = await Promise.all([
+    pageChapters(db, page.id, onPage),
+    db
+      .select()
+      .from(clubs)
+      .where(
+        and(
+          eq(clubs.creatorId, profile.id),
+          eq(clubs.visibility, "public"),
+          isNotNull(clubs.publishedAt),
+          isNull(clubs.cancelledAt),
+          isNull(clubs.clubId),
+          eq(clubs.isWriter, false),
+          inArray(
+            clubs.currentBookId,
+            db
+              .select({ id: books.id })
+              .from(books)
+              .where(and(eq(books.addedBy, profile.id), eq(books.sourceType, "release"))),
+          ),
+        ),
+      )
+      .orderBy(desc(clubs.createdAt))
+      .then((rows) => readCards(db, rows, now.getTime())),
+    recommendsOf(db, profile.id, viewerId),
+    followOf(db, viewerId, profile.id),
+    viewerId ? clubsRepo.getMembership(db, page.id, viewerId) : null,
+    viewerId ? getProfileById(db, viewerId) : null,
+  ]);
+  return {
+    id: page.id,
+    writer: {
+      id: profile.id,
+      username: profile.username,
+      displayName: profile.displayName,
+      avatarUrl: profile.avatarUrl,
+    },
+    about: page.description,
+    adultsOnly: page.adultsOnly,
+    isOpen: page.visibility === "public",
+    price: priceOf(page),
+    books: onPage.map((b) => ({
+      book: refOf(b),
+      description: b.description,
+      freeChapters: b.freeChapters ?? 0,
+      freeAfterDays: b.freeAfterDays,
+      openToClubs: b.openToClubs,
+      chapters: (chapters.get(b.id) ?? [])
+        .filter((c) => c.opensAt)
+        .map((c) => ({
+          chapterId: c.chapterId,
+          title: c.title,
+          opensAt: ms(c.membersAt ?? c.opensAt),
+          freeAt: ms(c.freeAt),
+          isOpen: isOwner || openTo(c, viewer, now),
+        })),
+    })),
+    reads: reads.filter((r) => r.canJoin),
+    recommends,
+    viewer: {
+      isOwner,
+      isFollowing: !!follow,
+      sharesEmail: !!follow?.shareEmail,
+      adult: !!me?.adultConfirmedAt,
+      seat: seat && !isOwner ? await mySeat(db, seat) : null,
+    },
+  };
+}
+
+/**
+ * GET /writers: releases with a chapter open on an open page, newest first, and the rising ones. Each release is listed once, by when
+ * its first chapter opened, so a new writer is not pushed down by whoever posts most. A page for adults is listed only to a reader who
+ * has confirmed they are one.
+ */
+export async function writersIndex(
+  db: Db,
+  viewerId: string | null,
+  now = new Date(),
+): Promise<W.WritersIndex> {
+  const adult = !!viewerId && !!(await getProfileById(db, viewerId))?.adultConfirmedAt;
+  const since = now.getTime() - RISING_DAYS * 86_400_000;
+  const openedAt = sql<number>`max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0))`;
+  const first = sql<number>`min(${openedAt})`;
+  const score = sql<number>`(SELECT count(DISTINCT rc.user_id) FROM ${readerChapters} rc WHERE rc.book_id = ${books.id}
+      AND rc.finished_at >= ${since} AND rc.user_id <> ${books.addedBy})
+    + (SELECT count(*) FROM ${follows} f WHERE f.following_id = ${books.addedBy} AND f.created_at >= ${since})`;
+  const listed = (order: "newest" | "rising") =>
+    db
+      .select({ book: books, first, last: sql<number>`max(${openedAt})`, score })
+      .from(books)
+      .innerJoin(clubs, and(eq(clubs.creatorId, books.addedBy), eq(clubs.isWriter, true)))
+      .innerJoin(readChapters, eq(readChapters.clubId, clubs.id))
+      .innerJoin(
+        bookChapters,
+        and(eq(bookChapters.id, readChapters.chapterId), eq(bookChapters.bookId, books.id)),
+      )
+      .where(
+        and(
+          isNotNull(books.freeChapters),
+          isNull(books.withdrawnAt),
+          eq(clubs.visibility, "public"),
+          isNull(clubs.cancelledAt),
+          adult ? undefined : eq(clubs.adultsOnly, false),
+          eq(bookChapters.status, "ready"),
+          lte(readChapters.opensAt, now),
+          order === "rising" ? gt(score, 0) : undefined,
+          notBlocked(db, viewerId, clubs.creatorId),
+        ),
+      )
+      .groupBy(books.id)
+      .orderBy(...(order === "rising" ? [desc(score), desc(first)] : [desc(first)]))
+      .limit(LISTED);
+  const [newest, rising] = await Promise.all([listed("newest"), listed("rising")]);
+  const people = await getProfileSummaries(
+    db,
+    [...newest, ...rising].flatMap((r) => r.book.addedBy ?? []),
+  );
+  const cards = (rows: typeof newest) =>
+    rows.flatMap((r): W.WriterRelease[] => {
+      const writer = people.get(r.book.addedBy ?? "");
+      return writer
+        ? [
+            {
+              book: refOf(r.book),
+              writer,
+              description: r.book.description,
+              firstOpenedAt: Number(r.first),
+              lastOpenedAt: Number(r.last),
+            },
+          ]
+        : [];
+    });
+  return { newest: cards(newest), rising: cards(rising) };
+}
+
+/** GET /writers/me. */
+export async function myWriterPage(db: Db, userId: string): Promise<W.MyWriterPage> {
+  const page = await writerRow(db, userId);
+  if (!page) return { page: null, recommends: [] };
+  const [seated, followers, recommends] = await Promise.all([
+    clubsRepo.countActiveMembers(db, page.id),
+    countFollowers(db, userId),
+    recommendsOf(db, userId, null),
+  ]);
+  return {
+    page: {
+      id: page.id,
+      about: page.description,
+      adultsOnly: page.adultsOnly,
+      isOpen: page.visibility === "public",
+      price: priceOf(page),
+      members: Math.max(0, seated - 1), // the writer's own seat is not a member's
+      followers,
+    },
+    recommends,
+  };
+}
+
+/** For the reader, at the end of a chapter. Null for any book but a release on an open page, and for its own writer. */
+export async function afterChapter(
+  db: Db,
+  viewerId: string | null,
+  book: Pick<Book, "id" | "addedBy" | "freeChapters" | "freeAfterDays" | "withdrawnAt">,
+): Promise<W.AfterChapter | null> {
+  if (!book.addedBy || !isOnPage(book) || viewerId === book.addedBy) return null;
+  const viewer = await pageFor(db, book.addedBy, viewerId);
+  if (viewer?.page.visibility !== "public") return null;
+  const [people, follow, recommends] = await Promise.all([
+    getProfileSummaries(db, [book.addedBy]),
+    followOf(db, viewerId, book.addedBy),
+    recommendsOf(db, book.addedBy, viewerId),
+  ]);
+  const writer = people.get(book.addedBy);
+  if (!writer) return null;
+  return {
+    writer,
+    isFollowing: !!follow,
+    isMember: viewer.member,
+    hasMembership: !!viewer.page.priceCents,
+    recommends,
+  };
+}
