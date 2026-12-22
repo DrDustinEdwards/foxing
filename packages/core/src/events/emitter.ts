@@ -110,11 +110,16 @@ const handlers: EventHandlers = {
   },
 
   "club.member.approved": (actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
+    const { clubId, clubName, isPrivate, freed, toPay } = payload as {
       clubId: string;
       clubName: string;
       isPrivate?: boolean;
+      freed?: boolean;
+      toPay?: boolean;
     };
+    const seat = freed
+      ? `You are off the waiting list for ${clubName}.`
+      : `Your seat in ${clubName} was approved.`;
     const activity: ActivityWrite | undefined = isPrivate
       ? undefined
       : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
@@ -124,8 +129,8 @@ const handlers: EventHandlers = {
         {
           userId: actor.userId,
           type: "club_approval",
-          title: "Request approved",
-          body: `Your seat in ${clubName} was approved.`,
+          title: freed ? "A seat opened for you" : "Request approved",
+          body: toPay ? `${seat} Pay within 72 hours to keep it.` : seat,
           data: { clubId },
         },
       ],

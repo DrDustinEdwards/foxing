@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { clubSweeps, createDb, emit, meetingCalendar, schema } from "@foxing/core";
+import { clubSweeps, createDb, emit, meetingCalendar, schema, seatsDomain } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedUser, testApi } from "./test-api";
@@ -199,6 +199,61 @@ describe("the bell on a group", () => {
     await meeting("m1", DAY - HOUR, 3 * DAY);
     expect(await clubSweeps.writeMeetingReminders(db(), NOW)).toBe(1);
     expect((await told("meeting_reminder")).map((r) => r.userId)).toEqual(["lead"]);
+  });
+});
+
+describe("the waiting list", () => {
+  beforeEach(async () => {
+    const d = db();
+    for (const t of [schema.notifications, schema.clubMembers, schema.clubs, schema.user])
+      await d.delete(t);
+    await group();
+    for (const id of ["cy", "di"]) await seedUser(id, "free");
+    await d.update(schema.clubs).set({ maxMembers: 3 });
+    await d.insert(schema.clubMembers).values([
+      { clubId: "g1", userId: "di", status: "waitlisted", requestedAt: new Date(NOW - HOUR) },
+      { clubId: "g1", userId: "cy", status: "waitlisted", requestedAt: new Date(NOW - DAY) },
+    ]);
+  });
+
+  const statusOf = async (userId: string) =>
+    (await db().select().from(schema.clubMembers).where(eq(schema.clubMembers.userId, userId)))[0]
+      ?.status;
+
+  it("stays as it is while the read is full", async () => {
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(0);
+    expect(await statusOf("cy")).toBe("waitlisted");
+  });
+
+  it("when a seat frees, whoever waited longest gets it and is told; the next still waits", async () => {
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "left" })
+      .where(eq(schema.clubMembers.userId, "bo"));
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(1);
+    expect([await statusOf("cy"), await statusOf("di")]).toEqual(["active", "waitlisted"]);
+    const [note] = await db()
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.userId, "cy"));
+    expect(note).toMatchObject({
+      title: "A seat opened for you",
+      body: "You are off the waiting list for Thursday readers.",
+    });
+  });
+
+  it("a priced read holds the seat to be paid for, and says so", async () => {
+    await db().update(schema.clubs).set({ maxMembers: 4, priceCents: 500 });
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(1);
+    expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW + 5 * 60_000))).toBe(0);
+    expect([await statusOf("cy"), await statusOf("di")]).toEqual(["pending_payment", "waitlisted"]);
+    const [note] = await db()
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.userId, "cy"));
+    expect(note?.body).toBe(
+      "You are off the waiting list for Thursday readers. Pay within 72 hours to keep it.",
+    );
   });
 });
 

@@ -195,26 +195,63 @@ export async function approveSeat(
   now = new Date(),
 ): Promise<Seat> {
   await waiting(db, actor, readId, targetUserId);
-  const read = await requireClub(db, readId);
-  const taken = await clubsRepo.countActiveMembers(db, readId);
+  const seat = await giveSeat(db, await requireClub(db, readId), targetUserId, now);
+  if (!seat) throw domainErrors.readFull();
+  return seat;
+}
+
+/** Seats a waiting person and tells them, or null when the read is full. `freed`: a seat opened and they were next in line. */
+async function giveSeat(
+  db: Db,
+  read: Read,
+  userId: string,
+  now: Date,
+  freed = false,
+): Promise<Seat | null> {
+  // The line moves one seat at a time: a seat held for someone still to pay is not given to the next person too.
+  const held = freed ? await clubsRepo.countHeldSeats(db, read.id, now) : 0;
+  const taken = (await clubsRepo.countActiveMembers(db, read.id)) + held;
   const full = isClass(read)
     ? taken - 1 >= read.seatsPaid
     : read.maxMembers != null && taken >= read.maxMembers;
-  if (full) throw domainErrors.readFull();
+  if (full) return null;
   const status = membership.approvedStatus(!!read.priceCents && !isClass(read));
-  const seat = await clubsRepo.setMemberStatus(db, readId, targetUserId, status, {
+  const seat = await clubsRepo.setMemberStatus(db, read.id, userId, status, {
     joinedAt: status === "active" ? now : null,
     payBy:
       status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
   });
-  if (status === "active") await memberJoined(db, read, targetUserId, now);
+  if (status === "active") await memberJoined(db, read, userId, now);
   await emit(
     db,
     "club.member.approved",
-    { userId: targetUserId },
-    { clubId: readId, clubName: read.name, isPrivate: read.visibility === "private" },
+    { userId },
+    {
+      clubId: read.id,
+      clubName: read.name,
+      isPrivate: read.visibility === "private",
+      freed,
+      toPay: status === "pending_payment",
+    },
   );
   return seat as Seat;
+}
+
+/**
+ * The waiting list moves up: in every running read with room, the person who has waited longest gets the seat and is told, then
+ * the next, until it is full. Run by the five-minute job, so it follows a seat freed any way: someone left or was removed, a
+ * payment lapsed or was refunded, or the leader raised the limit.
+ */
+export async function seatTheWaiting(db: Db, now = new Date()): Promise<number> {
+  let seated = 0;
+  const full = new Set<string>();
+  for (const { readId, userId } of await clubsRepo.listWaitlisted(db)) {
+    if (full.has(readId)) continue;
+    const read = await requireClub(db, readId);
+    if (await giveSeat(db, read, userId, now, true)) seated += 1;
+    else full.add(readId);
+  }
+  return seated;
 }
 
 /** Turns a waiting reader down: `left`, from which they may ask or pay again. */
