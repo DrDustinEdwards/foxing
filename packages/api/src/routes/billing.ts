@@ -2,7 +2,12 @@
 // Stripe's events (webhooks-stripe.ts) say an order is paid. An unconfigured Stripe answers 503.
 import { Hono } from "hono";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import { billingCheckoutInput, ordersDomain, seatCheckoutInput } from "@foxing/core";
+import {
+  ageSignalInput,
+  billingCheckoutInput,
+  ordersDomain,
+  seatCheckoutInput,
+} from "@foxing/core";
 import type { Context } from "hono";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
@@ -40,6 +45,12 @@ billingRoutes.post("/billing/portal", rateLimit("write"), async (c) => {
 billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {
   const adultConfirmedAt = await ordersDomain.confirmAdult(c.get("db"), requireSession(c).id);
   return c.json({ adultConfirmedAt });
+});
+
+billingRoutes.post("/me/age-signal", rateLimit("write"), async (c) => {
+  const signal = await parseJson(c, ageSignalInput);
+  await ordersDomain.sendAgeSignal(money(c), requireSession(c).id, signal);
+  return c.json({ ok: true });
 });
 
 billingRoutes.post("/reads/:id/checkout", rateLimit("write"), async (c) => {

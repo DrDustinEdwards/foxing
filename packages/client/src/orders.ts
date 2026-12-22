@@ -15,6 +15,15 @@ export function useConfirmAdult() {
   });
 }
 
+/** The phone sends what its app store says of the reader's age before a step that needs 18 or older. */
+export function useSendAgeSignal() {
+  const api = useApi();
+  return useWrite<W.AgeSignalInput, { ok: true }>({
+    write: (input) => api.post("/me/age-signal", { ...input }),
+    invalidates: () => [keys.me],
+  });
+}
+
 /** The caller sends the buyer to `url`, Stripe's page. */
 export function useSeatCheckout(readId: string) {
   const api = useApi();
