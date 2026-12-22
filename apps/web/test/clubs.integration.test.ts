@@ -251,9 +251,27 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     const { body } = await createClub("owner6");
     await call(`/reads/${body.club.id}/join`, { method: "POST", user: "voter6" });
 
+    // Making a poll or a meeting is the leaders'; a seat votes and answers. Without a seat neither is there.
+    await seedUser("stranger6", "free");
+    const poll0 = { title: "Mine", options: [{ id: "a", label: "A" }] };
+    for (const [user, status] of [
+      ["voter6", 403],
+      ["stranger6", 404],
+    ] as const) {
+      for (const [path, input] of [
+        ["polls", poll0],
+        ["meetings", { title: "Mine", meetingDate: Date.now() + 86_400_000 }],
+      ] as const)
+        expect(
+          (await call(`/reads/${body.club.id}/${path}`, { method: "POST", user, body: input }))
+            .status,
+          `${user} ${path}`,
+        ).toBe(status);
+    }
+
     const { hub, sent } = captureHub();
     const pollRes = await call(
-      `/clubs/${body.club.id}/polls`,
+      `/reads/${body.club.id}/polls`,
       {
         method: "POST",
         user: "owner6",
@@ -308,7 +326,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("member7", "free");
     const { body } = await createClub("owner7");
     await call(`/reads/${body.club.id}/join`, { method: "POST", user: "member7" });
-    await call(`/clubs/${body.club.id}/polls`, {
+    await call(`/reads/${body.club.id}/polls`, {
       method: "POST",
       user: "owner7",
       body: {
@@ -319,7 +337,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
         ],
       },
     });
-    const meetingRes = await call(`/clubs/${body.club.id}/meetings`, {
+    const meetingRes = await call(`/reads/${body.club.id}/meetings`, {
       method: "POST",
       user: "owner7",
       body: { title: "Discussion night", meetingDate: Date.now() + 86_400_000 },

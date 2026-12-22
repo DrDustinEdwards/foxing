@@ -1,39 +1,22 @@
 // What the club screens still read and write of a club itself and its talk; every seat move is routes/reads.ts. Thin handlers: guard the session, validate, call the core clubs domain (authorizes, commits to D1, emits), then the injected hub.
 // D1 commits first, then the DO fans out; the DO never writes D1.
-import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono } from "hono";
 import {
-  type LiveMessage,
   clubPollsMeetingsDomain,
   clubsDomain,
   clubsRepo,
   isActiveMember,
   createClubInput,
-  createMeetingInput,
-  createPollInput,
   createScheduleInput,
-  rsvpInput,
   updateClubInput,
-  votePollInput,
   views,
 } from "@foxing/core";
 import { errors } from "../error";
 import { actorOf, parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
-import type { Context } from "hono";
 import type { Env } from "../types";
 
 export const clubRoutes = new Hono<Env>();
-
-// Fan out to the club's ClubRoom AFTER the write committed. A live-layer failure must
-// never fail an already-committed write, so this is best-effort and swallowed.
-async function notify(c: Context<Env>, clubId: string, live: LiveMessage | LiveMessage[]) {
-  try {
-    await c.get("hub").broadcast(clubId, live);
-  } catch (err) {
-    logEvent("club_broadcast_failed", { club_id: clubId, error: err }, { level: "error" });
-  }
-}
 
 clubRoutes.get("/clubs", async (c) => {
   return c.json({ clubs: await views.publicClubs(c.get("db")) });
@@ -70,71 +53,6 @@ clubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
 clubRoutes.delete("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   await clubsDomain.deleteClub(c.get("db"), actor, c.req.param("id"));
-  return c.json({ ok: true });
-});
-
-clubRoutes.post("/clubs/:id/polls", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const input = await parseJson(c, createPollInput);
-  const poll = await clubPollsMeetingsDomain.createPoll(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    input,
-  );
-  return c.json({ poll }, 201);
-});
-
-clubRoutes.post("/polls/:id/vote", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { ranks } = await parseJson(c, votePollInput);
-  const { clubId, live } = await clubPollsMeetingsDomain.votePoll(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    ranks,
-  );
-  await notify(c, clubId, live);
-  return c.json({ ok: true });
-});
-
-clubRoutes.post("/polls/:id/close", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { clubId, result, live } = await clubPollsMeetingsDomain.closePoll(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-  );
-  await notify(c, clubId, live);
-  return c.json({ result });
-});
-
-clubRoutes.post("/clubs/:id/meetings", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const input = await parseJson(c, createMeetingInput);
-  const meeting = await clubPollsMeetingsDomain.createMeeting(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    input,
-  );
-  return c.json({ meeting }, 201);
-});
-
-clubRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const meeting = await clubPollsMeetingsDomain.cancelMeeting(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-  );
-  return c.json({ meeting });
-});
-
-clubRoutes.post("/meetings/:id/rsvp", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { status } = await parseJson(c, rsvpInput);
-  await clubPollsMeetingsDomain.rsvpMeeting(c.get("db"), actor, c.req.param("id"), status);
   return c.json({ ok: true });
 });
 

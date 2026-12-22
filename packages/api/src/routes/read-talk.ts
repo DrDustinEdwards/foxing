@@ -6,13 +6,18 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import {
   chapterNotes,
+  clubPollsMeetingsDomain,
+  createMeetingInput,
+  createPollInput,
   createPostInput,
   createThreadInput,
   pinInput,
   readGate,
   readTalk,
   removeInput,
+  rsvpInput,
   views,
+  votePollInput,
 } from "@foxing/core";
 import { errors } from "../error";
 import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
@@ -134,3 +139,61 @@ for (const [path, remove, pin] of [
     return c.json({ ok: true });
   });
 }
+
+// Polls and meetings: the people leading make them, close a poll and call a meeting off; every seat votes and answers.
+readTalkRoutes.post("/reads/:id/polls", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const input = await parseJson(c, createPollInput);
+  const made = await clubPollsMeetingsDomain.createPoll(db, actor, c.req.param("id"), input);
+  const [poll] = await views.readPolls(db, [made], actor.userId);
+  return c.json({ poll }, 201);
+});
+
+readTalkRoutes.post("/polls/:id/vote", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { ranks } = await parseJson(c, votePollInput);
+  const { readId, live } = await clubPollsMeetingsDomain.votePoll(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    ranks,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ ok: true });
+});
+
+readTalkRoutes.post("/polls/:id/close", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { readId, result, live } = await clubPollsMeetingsDomain.closePoll(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+  );
+  await tellRead(c, readId, live);
+  return c.json({ result });
+});
+
+readTalkRoutes.post("/reads/:id/meetings", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const input = await parseJson(c, createMeetingInput);
+  const made = await clubPollsMeetingsDomain.createMeeting(db, actor, c.req.param("id"), input);
+  const [meeting] = await views.readMeetings(db, [made], actor.userId);
+  return c.json({ meeting }, 201);
+});
+
+readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const called = await clubPollsMeetingsDomain.cancelMeeting(db, actor, c.req.param("id"));
+  const [meeting] = await views.readMeetings(db, [called], actor.userId);
+  return c.json({ meeting });
+});
+
+readTalkRoutes.post("/meetings/:id/rsvp", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { status } = await parseJson(c, rsvpInput);
+  await clubPollsMeetingsDomain.rsvpMeeting(c.get("db"), actor, c.req.param("id"), status);
+  return c.json({ ok: true });
+});

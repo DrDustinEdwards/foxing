@@ -5,7 +5,6 @@ import type {
   ClubSuccessors,
   CompanionCaller,
   Db,
-  LiveMessage,
   SignedInProfile,
   StructuredCaller,
 } from "@foxing/core";
@@ -14,10 +13,7 @@ import type { ReadLiveMessage } from "@foxing/types";
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
 // ClubRoom socket. The DO is fan-out only and never writes D1.
 export type ClubLiveHub = {
-  broadcast: (
-    clubId: string,
-    message: LiveMessage | ReadLiveMessage | (LiveMessage | ReadLiveMessage)[],
-  ) => Promise<void>;
+  broadcast: (clubId: string, message: ReadLiveMessage) => Promise<void>;
   connect: (clubId: string, userId: string, request: Request) => Promise<Response>;
   disconnect: (clubId: string, userId: string) => Promise<void>;
 };

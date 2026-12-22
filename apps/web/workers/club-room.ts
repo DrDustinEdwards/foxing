@@ -6,13 +6,12 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { DurableObject } from "cloudflare:workers";
 import type { ClubLiveHub } from "@foxing/api";
-import type { LiveMessage } from "@foxing/core";
 import { PING_FRAME, PONG_FRAME, type ReadLiveMessage } from "@foxing/types";
 
 type Attachment = { userId: string };
 
 // Ids only for a read's talk and notes (ReadLiveMessage): each screen asks again through the gated API.
-type ServerMessage = LiveMessage | ReadLiveMessage;
+type ServerMessage = ReadLiveMessage;
 
 export class ClubRoom extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
