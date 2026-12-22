@@ -177,8 +177,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
           eq(schema.activityEvents.type, "joined_club"),
         ),
       );
-    // Joining a read is not public news: it writes no activity row.
-    expect(joinedActivity).toHaveLength(0);
+    expect(joinedActivity).toHaveLength(1);
   });
 
   it("PLANT: a private club's children and join-by-id are hidden from non-members; the invite code still works", async () => {

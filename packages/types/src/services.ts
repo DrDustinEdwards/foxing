@@ -111,7 +111,10 @@ export interface Order {
   id: string;
   kind: "seat" | "plus";
   readId: string | null;
-  price: ReadPrice;
+  /** The price of one seat, or of Plus for its period. */
+  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" };
+  /** More than one only for a class's block of seats. */
+  seatCount: number;
   status: OrderStatus;
   refundedCents: number;
   /** What a refund asked for now would return; 0 when the rule no longer allows one. */
@@ -126,6 +129,10 @@ export interface Order {
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
   code?: string;
+  /** A class: how many seats its leader is buying. */
+  seatCount?: number;
+  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. */
+  invoice?: { payerName: string; payerEmail: string };
 }
 
 export interface CheckoutResult {

@@ -59,13 +59,7 @@ const api = createApi({
     const stripe = billing.stripeSettings(env as unknown as Env);
     if (!stripe)
       return { client: billing.notConfiguredBilling(), prices: { monthly: "", annual: "" } };
-    return {
-      client: billing.createStripeBilling({
-        secretKey: stripe.secretKey,
-        webhookSecret: stripe.webhookSecret,
-      }),
-      prices: stripe.prices,
-    };
+    return { client: billing.createStripeBilling(stripe), prices: stripe.prices };
   },
   resolveHub: (env) => clubRoomHub((env as unknown as Env).CLUB_ROOM),
 });

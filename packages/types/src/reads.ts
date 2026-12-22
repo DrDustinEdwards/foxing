@@ -101,7 +101,8 @@ export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled";
 export interface ReadPrice {
   cents: number;
   currency: string;
-  kind: "once" | "monthly";
+  /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. */
+  kind: "once" | "monthly" | "group";
 }
 
 export interface ReadPace {

@@ -93,6 +93,11 @@ export async function joinRead(
 
   if (status === "active") {
     await emit(db, "read.seat.confirmed", actor, { readId, readTitle: read.name });
+    await emit(db, "club.member.joined", actor, {
+      clubId: readId,
+      clubName: read.name,
+      isPrivate: read.visibility === "private",
+    });
   } else if (status === "requested") {
     await emit(db, "club.join.requested", actor, {
       clubId: readId,
@@ -186,7 +191,7 @@ export async function approveSeat(
     db,
     "club.member.approved",
     { userId: targetUserId },
-    { clubId: readId, clubName: read.name },
+    { clubId: readId, clubName: read.name, isPrivate: read.visibility === "private" },
   );
   return seat as Seat;
 }

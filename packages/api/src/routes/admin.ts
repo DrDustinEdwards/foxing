@@ -9,6 +9,7 @@ import {
   deleteAccount,
   safetyRepo,
   webUrl,
+  ordersDomain,
 } from "@foxing/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -18,6 +19,7 @@ import { parseJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit, requireAdmin } from "./admin-shared";
+import { money } from "./billing";
 
 export const adminRoutes = new Hono<Env>();
 
@@ -212,6 +214,8 @@ adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   const target = await adminRepo.getUserDetail(c.get("db"), id, c.env);
   if (!target) throw errors.notFound("No user with that id.");
   if (target.isAdmin) throw errors.forbidden("An admin account cannot be deleted from here.");
+  // Nothing may go on charging a card whose owner is gone.
+  await ordersDomain.endBuyerBilling(money(c), id);
   await deleteAccount(c.get("db"), id);
   await audit(c, "user.delete", { id });
   return c.json({ ok: true });

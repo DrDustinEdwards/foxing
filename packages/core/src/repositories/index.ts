@@ -20,7 +20,10 @@ export type { AuthorRef, SocialAnnotationRow, PopularRow } from "./reader-social
 export * as companionRepo from "./companion";
 export type { CompanionThread, CompanionMessageRow, BookAiCacheRow } from "./companion";
 
-export * as billingRepo from "./billing";
+export * as ordersRepo from "./orders";
+export * as paymentsRepo from "./payments";
+export * as plusRepo from "./plus";
+export type { Order, OrderPayment, LeaderAccountRow } from "./orders";
 
 export * as clubsRepo from "./clubs";
 export type {
