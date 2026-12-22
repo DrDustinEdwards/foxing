@@ -46,9 +46,8 @@ const SECTIONS: LegalSection[] = [
     title: "Cancel Foxing Plus first",
     body: (
       <p>
-        Deleting an account does not cancel a subscription. Cancel it under Settings if you
-        subscribed on foxing.app, or in your Apple or Google account if you subscribed in the phone
-        app.
+        Deleting an account does not cancel a subscription. Cancel it under Settings before you
+        delete.
       </p>
     ),
   },
@@ -68,9 +67,8 @@ const SECTIONS: LegalSection[] = [
     title: "What is kept",
     body: (
       <p>
-        Records of payments stay with Stripe, Apple or Google, which took them. Backup copies of
-        Foxing's database made before the deletion are kept, encrypted and private, for up to six
-        months.
+        Records of payments stay with Stripe, which took them. Backup copies of Foxing's database
+        made before the deletion are kept, encrypted and private, for up to six months.
       </p>
     ),
   },

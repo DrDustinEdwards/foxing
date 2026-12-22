@@ -11,7 +11,7 @@ import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-12";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -50,16 +50,13 @@ const policy = privacyPolicy({
       blocks: [
         "A club holds its members, threads, posts, polls and votes, meetings and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
         "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
-        "A club's leader sees your email address only if you tick the box that shares it with them. Untick it and they stop seeing it.",
-        "When you report a post, note or person, Foxing keeps the report: what you reported, the reason and any note you add. Its staff read it to decide what to do. When you block someone, Foxing keeps that so it can hide what they write from you.",
       ],
     },
     {
       id: "plus",
       title: "Foxing Plus and payments",
       blocks: [
-        "Payments for Plus on foxing.app are handled by Stripe. You pay on Stripe's own page, so Foxing never sees or stores your card number. Foxing sends Stripe your email address, and keeps your Stripe customer and subscription identifiers, the plan and the payment events Stripe reports.",
-        "If you subscribe in the phone app, Apple or Google takes the payment and Foxing never sees your card. RevenueCat, which connects the two stores to Foxing, receives your Foxing account identifier and the purchase record, and tells Foxing whether your subscription is active.",
+        "Payments for Plus are handled by Stripe. You pay on Stripe's own page, so Foxing never sees or stores your card number. Foxing sends Stripe your email address, and keeps your Stripe customer and subscription identifiers, the plan and the payment events Stripe reports.",
       ],
     },
     {
@@ -102,15 +99,6 @@ const policy = privacyPolicy({
       policy: "https://stripe.com/privacy",
     },
     {
-      name: "Apple and Google",
-      does: "take your payment if you subscribe in the phone app",
-    },
-    {
-      name: "RevenueCat",
-      does: "checks phone app purchases with Apple and Google for Foxing",
-      policy: "https://www.revenuecat.com/privacy",
-    },
-    {
       name: "Anthropic",
       does: "writes the AI features' replies from what the section above lists",
       policy: "https://www.anthropic.com/legal/privacy",
@@ -121,7 +109,7 @@ const policy = privacyPolicy({
     },
     {
       name: "Google and Apple",
-      does: "also sign you in if you choose them, and tell Foxing your name and email address",
+      does: "sign you in if you choose them, and tell Foxing your name and email address",
     },
   ],
   retention: [
@@ -129,7 +117,7 @@ const policy = privacyPolicy({
     "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, goals and conversations.",
   ],
   choices: [
-    "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright. [Delete your account](/delete-account) has the steps, and what to do if you cannot sign in.",
+    "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright.",
   ],
 });
 

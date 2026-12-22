@@ -49,12 +49,7 @@ const SECTIONS: LegalSection[] = [
   {
     id: "plus",
     title: "Foxing Plus",
-    body: (
-      <p>
-        If you subscribed on foxing.app, change or cancel it under Settings. If you subscribed in
-        the phone app, do that in your Apple or Google account.
-      </p>
-    ),
+    body: <p>Change or cancel a subscription under Settings.</p>,
   },
   {
     id: "copyright",
