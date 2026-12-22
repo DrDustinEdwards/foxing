@@ -12,6 +12,7 @@ import {
   canOpenBookFile,
   createDb,
   isPrivateSlug,
+  releasesDomain,
 } from "@foxing/core";
 import { Hono } from "hono";
 import { anthropicCaller, anthropicStructured } from "../app/lib/anthropic.server";
@@ -110,6 +111,16 @@ app.get("/reader-assets/*", async (c) => {
     const viewerId = user?.id ?? null;
     const path = rest.slice(slug.length + 1);
     const cacheControl = "private, no-store";
+    // A release stores no manifest or position list: both are made for each viewer, as long as the book they hold.
+    const made = await releasesDomain.releaseIndexFile(db, c.env.MEDIA, viewerId, slug, path);
+    if (made !== null)
+      return new Response(made, {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": cacheControl,
+          "X-Robots-Tag": "noindex",
+        },
+      });
     if (!(await canOpenBookFile(db, viewerId, slug, path))) {
       // The files that list a book's chapters go to a seat without the chapters still closed to it.
       const cut = BOOK_INDEX_FILES.has(path) ? await bookIndexCut(db, viewerId, slug) : null;

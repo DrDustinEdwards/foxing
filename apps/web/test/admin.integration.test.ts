@@ -77,6 +77,41 @@ describe("admin write surface gate + audit log", () => {
     expect((await get(null)).status).toBe(401);
   });
 
+  it("lets only an admin withdraw a release, closing it for everyone, and records it", async () => {
+    const db = createDb(env.DB);
+    await db.delete(schema.books);
+    await db.insert(schema.books).values({
+      id: "rel",
+      slug: "r_abcdefghijklmn",
+      title: "The Salt Road",
+      author: "Ada Writer",
+      language: "en",
+      source: "release",
+      sourceType: "release",
+      addedBy: "reader",
+    });
+    const withdrawn = async () =>
+      (await db.select().from(schema.books).where(eq(schema.books.id, "rel")))[0].withdrawnBy;
+
+    expect((await post("/admin/releases/rel/withdraw", "reader", {})).status).toBe(403);
+    expect(await withdrawn()).toBeNull();
+    expect((await post("/admin/releases/none/withdraw", "admin", {})).status).toBe(404);
+
+    const res = await post("/admin/releases/rel/withdraw", "admin", {
+      reason: "Rights complaint.",
+    });
+    expect(res.status).toBe(200);
+    expect(await withdrawn()).toBe("admin");
+    const [audit] = await db
+      .select()
+      .from(schema.adminAuditLog)
+      .orderBy(desc(schema.adminAuditLog.performedAt))
+      .limit(1);
+    expect(audit.action).toBe("release.withdraw");
+    expect(audit.actor).toBe("admin");
+    await db.delete(schema.books);
+  });
+
   it("lets an admin create an announcement and records the audit log", async () => {
     const res = await post("/admin/announcements", "admin", {
       title: "Maintenance window",
