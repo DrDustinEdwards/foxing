@@ -2,7 +2,8 @@
 // EXCLUDED because a backup copy is one more place a credential could leak from, and restoring one revives it:
 // session (bearer tokens), verification (one-time values), account (Google/Apple links; recreated at next sign-in),
 // push_tokens and push_tickets (anyone holding a token can push; the app registers again), preview_links (a restore would bring back a
-// revoked link). Passkeys are KEPT: public keys only, and readers would otherwise add theirs again.
+// revoked link). dictionary_words is excluded for another reason: it is Wiktionary's public text, 1.4 million rows that
+// scripts/dictionary loads again from the source. Passkeys are KEPT: public keys only, and readers would otherwise add theirs again.
 // FTS5 tables are not excluded: d1-dump skips shadow tables and dumps these through their columns with rowid.
 // d1-dump fails the night on a dumped column named for a credential (allow it below with a reason) and on an excluded
 // name that is not a table, so a table dropped by a migration leaves this list too.
@@ -13,6 +14,7 @@ export const BACKUP_EXCLUDE = [
   "push_tokens",
   "push_tickets",
   "preview_links",
+  "dictionary_words",
 ] as const;
 
 export const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {

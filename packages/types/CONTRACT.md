@@ -165,6 +165,8 @@ Who may call:
 | POST   | `/companion`        | `CompanionRequest` | event stream: `delta`, `error`, `done` with `CompanionDone` | Plus readers who may open the book, if it allows AI; leaders for `discussion_starter` | `useCompanion`  | 17, 18, 10, 11 |
 | GET    | `/dictionary/:word` | `?language=`       | `{ entry: DictionaryEntry \| null }`                        | reader                                                                                | `useDictionary` | 17, 18         |
 
+The dictionary is free for every signed-in reader and makes no outside call: Wiktionary's English entries, loaded into `dictionary_words` by `scripts/dictionary/load.ts`. Send the selected text as it is; the server trims punctuation and tries its spellings, and `entry.word` is the one it found. `entry.related` holds the entries to show under it, in order: the words an inflected or old spelling points to ("foxes": fox) and the selection's other spelling ("But" answers "but", with the surname related). Show `entry.credit` with its link, and link each related word to its own `url`, wherever a definition is shown (CC BY-SA 4.0). `language` defaults to `en`, the only one loaded.
+
 `ChapterDigest` is the stored summary behind `story_so_far` and `character_map`. No endpoint returns it.
 
 ## Safety

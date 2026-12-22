@@ -294,10 +294,21 @@ export interface ChapterDigest {
   characters: { name: string; description: string }[];
 }
 
+export interface DictionarySense {
+  partOfSpeech: string;
+  definition: string;
+  example: string | null;
+}
+
 export interface DictionaryEntry {
   word: string;
   language: string;
-  senses: { partOfSpeech: string; definition: string; example: string | null }[];
+  senses: DictionarySense[];
+  /**
+   * The entries shown with this one, in order: the words it is a form or old spelling of ("foxes": fox; "leaves":
+   * leaf, leave) and the selection's other spelling ("But": the surname). `url` is each one's own source page.
+   */
+  related: { word: string; url: string; senses: DictionarySense[] }[];
   credit: { source: string; license: string; url: string };
 }
 

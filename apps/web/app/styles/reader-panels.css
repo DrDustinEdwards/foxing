@@ -208,3 +208,14 @@
 .fx-reader-panels-label-12 {
   color: color-mix(in srgb, currentColor 70%, transparent);
 }
+/* The dictionary's numbered senses (reader-dictionary.tsx); an example sits under its definition. */
+.fx-reader-senses {
+  list-style: decimal;
+  padding-inline-start: var(--space-5);
+}
+.fx-reader-sense-example {
+  display: block;
+  margin-block-start: var(--space-1);
+  font-style: italic;
+  color: var(--dim);
+}
