@@ -133,3 +133,44 @@ export interface Recommendations {
   aiPersonalized: boolean;
   isPlus: boolean;
 }
+
+export interface PickBook {
+  slug: string;
+  title: string;
+  author: string;
+  coverUrl: string | null;
+  publicationYear: number | null;
+}
+
+export interface BotmEntry {
+  id: string;
+  year: number;
+  month: number;
+  category: string | null;
+  curatorNote: string | null;
+  book: (PickBook & { description: string | null }) | null;
+}
+
+export interface PickClubSummary {
+  slug: string;
+  name: string;
+  shortName: string;
+  description: string | null;
+  curator: string | null;
+  logoUrl: string | null;
+  focus: string | null;
+  pickCount: number;
+}
+
+export interface PickEntry {
+  id: string;
+  pickYear: number | null;
+  pickMonth: number | null;
+  category: string | null;
+  curatorQuote: string | null;
+  notes: string | null;
+  officialUrl: string | null;
+  book: PickBook | null;
+}
+
+export type PickClubPage = PickClubSummary & { picks: PickEntry[] };

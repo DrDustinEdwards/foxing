@@ -148,6 +148,24 @@ export default function Discover() {
           </Pressable>
         </View>
 
+        <View className="flex-row mx-4 mt-3" style={{ gap: 10 }}>
+          {[
+            ["Book of the Month", "/botm"],
+            ["Book club picks", "/picks"],
+          ].map(([label, href]) => (
+            <Pressable
+              key={href}
+              onPress={() => router.push(href as never)}
+              accessibilityRole="button"
+              className="flex-1 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+            >
+              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
         {recommended.length > 0 ? (
           <SectionRow title="Recommended for you" books={recommended} onPressBook={openBook} />
         ) : null}
