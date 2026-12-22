@@ -19,7 +19,7 @@ import { assertAllowed, isAllowed } from "./word-filter";
 
 type Book = NonNullable<Awaited<ReturnType<typeof catalogRepo.getBookById>>>;
 type KeptPrivate = W.SaveNoteResult["keptPrivate"];
-const NOTE_VISIBILITIES = [
+export const NOTE_VISIBILITIES = [
   "private",
   "read",
   "public",
@@ -108,10 +108,13 @@ async function settleAudience(
     return { audience: { visibility: "public", readId: null }, keptPrivate: null };
   }
 
-  if (!wanted.readId) throw domainErrors.validation("Say which read this note is for.");
+  if (!wanted.readId)
+    return privately("unknown_visibility", "Say which read this note is for.", false);
   const gate = await readGate(db, userId, wanted.readId);
-  if (!gate || !note.book || gate.bookId !== note.book.id)
-    throw domainErrors.notFound("Read not found.");
+  if (!gate || !note.book || gate.bookId !== note.book.id) {
+    if (!queued) throw domainErrors.notFound("Read not found.");
+    return privately("seat_ended", "Read not found.");
+  }
   if (!gate.seat) return privately("seat_ended", "You have no seat in this read.");
   if (!note.chapterId || !gate.answers(note.chapterId).write)
     return privately("chapter_closed", "This chapter is not open in this read yet.");
