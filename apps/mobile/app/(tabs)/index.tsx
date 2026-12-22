@@ -1,4 +1,14 @@
-import { keys, useLibrary, useMe, useToday } from "@foxing/client";
+import {
+  keys,
+  useDiscover,
+  useFeed,
+  useGoals,
+  useLibrary,
+  useMe,
+  useRecommendations,
+  useStreak,
+  useToday,
+} from "@foxing/client";
 import { fromLeader } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
@@ -7,6 +17,10 @@ import { BookOpen } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
+import { SectionRow } from "@/components/discover/discover-sections";
+import { FeedRow } from "@/components/feed/feed-row";
+import { SectionBlock } from "@/components/ui/section-label";
+import { recordLine } from "@/lib/record-line";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationBell } from "@/components/ui/notification-bell";
@@ -44,7 +58,14 @@ export default function Today() {
       [queryClient],
     ),
   );
-  const [hour] = useState(() => new Date().getHours());
+  const [now] = useState(() => new Date());
+  const hour = now.getHours();
+  const year = now.getFullYear();
+  const streak = useStreak();
+  const goals = useGoals();
+  const recs = useRecommendations();
+  const discover = useDiscover();
+  const feed = useFeed(null);
 
   const reads = today.data?.reads ?? [];
   const waiting = today.data?.waiting ?? [];
@@ -54,9 +75,50 @@ export default function Today() {
     library.data?.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
   const firstName = (profile?.displayName ?? profile?.username ?? "").split(/\s+/)[0];
 
+  const openBook = (slug: string) => router.push(`/book/${slug}` as never);
+  const recommended = recs.data?.recommendations ?? [];
+  const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
+  // The feed also carries "started following you" rows, which are not from people the reader follows.
+  const friends = feed.data?.rows.filter((r) => r.kind !== "follower").slice(0, 3) ?? [];
+  const record = recordLine(streak.data, goals.data, year);
+  // The reader's groups: under the book they read alone, or first when there is none.
+  const groups = (
+    <>
+      {waiting.map((w) => (
+        <Pressable
+          key={w.id}
+          onPress={() => void Linking.openURL(`https://foxing.app/reads/${w.slug ?? w.id}`)}
+          accessibilityRole="link"
+          className={CARD}
+        >
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
+            {w.seat.status === "invited"
+              ? `You are invited to ${w.title}.`
+              : `Your seat in ${w.title} is held until you pay.`}
+          </Text>
+        </Pressable>
+      ))}
+
+      {reads.map((t) => (
+        <ReadCard key={t.read.id} today={t} />
+      ))}
+    </>
+  );
+
   return (
     <Screen>
-      <PullScroll refresh={[keys.today, keys.library, keys.notifications]}>
+      <PullScroll
+        refresh={[
+          keys.today,
+          keys.library,
+          keys.notifications,
+          keys.feed,
+          keys.recommendations,
+          keys.discover,
+          keys.goals,
+          keys.streak,
+        ]}
+      >
         <View className="flex-row items-center justify-between px-4 pt-2 pb-4">
           <Text
             accessibilityRole="header"
@@ -88,25 +150,6 @@ export default function Today() {
           </Text>
         ) : null}
 
-        {waiting.map((w) => (
-          <Pressable
-            key={w.id}
-            onPress={() => void Linking.openURL(`https://foxing.app/reads/${w.slug ?? w.id}`)}
-            accessibilityRole="link"
-            className={CARD}
-          >
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
-              {w.seat.status === "invited"
-                ? `You are invited to ${w.title}.`
-                : `Your seat in ${w.title} is held until you pay.`}
-            </Text>
-          </Pressable>
-        ))}
-
-        {reads.map((t) => (
-          <ReadCard key={t.read.id} today={t} />
-        ))}
-
         {reading ? (
           <BookCard
             cover={reading.coverUrl}
@@ -118,22 +161,63 @@ export default function Today() {
             action="Continue reading"
             onAction={() => router.push(`/reader/${reading.bookId}` as never)}
           />
-        ) : null}
+        ) : (
+          groups
+        )}
 
         {today.data && library.data && reads.length === 0 && !reading ? (
           <EmptyState
             icon={<BookOpen color={colors.brandSubtleText} size={32} weight="regular" />}
-            title="You are not in a read yet."
+            title="Pick a book to start."
           >
-            <View className="flex-row" style={{ gap: 8 }}>
-              <Button label="Find a read" onPress={() => router.push("/(tabs)/reads")} />
-              <Button
-                label="Browse the library"
-                quiet
-                onPress={() => router.push("/browse" as never)}
-              />
-            </View>
+            <Button label="Find a book" onPress={() => router.push("/browse" as never)} />
           </EmptyState>
+        ) : null}
+
+        {record ? (
+          <Text
+            onPress={() => router.push("/goals" as never)}
+            accessibilityRole="link"
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 13,
+              color: colors.textSecondary,
+              marginHorizontal: 16,
+              paddingVertical: 8,
+            }}
+          >
+            {record}
+          </Text>
+        ) : null}
+
+        {suggested.length > 0 ? (
+          <SectionRow
+            title={recommended.length > 0 ? "Recommended for you" : "Popular this month"}
+            books={suggested}
+            onPressBook={openBook}
+          />
+        ) : null}
+
+        {friends.length > 0 ? (
+          <SectionBlock title="From people you follow">
+            <View style={{ paddingHorizontal: 12, gap: 8 }}>
+              {friends.map((row) => (
+                <FeedRow
+                  key={`${row.kind}:${row.id}`}
+                  row={row}
+                  onOpenActor={(username) => router.push(`/u/${username}` as never)}
+                  onOpenBook={openBook}
+                />
+              ))}
+              <View className="flex-row">
+                <Button label="See all" quiet onPress={() => router.push("/feed" as never)} />
+              </View>
+            </View>
+          </SectionBlock>
+        ) : null}
+
+        {reading && (waiting.length > 0 || reads.length > 0) ? (
+          <SectionBlock title="Your clubs and reads">{groups}</SectionBlock>
         ) : null}
       </PullScroll>
     </Screen>

@@ -228,14 +228,11 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
-  const { pauses, ends, continues } = leadFacts(page);
+  const { pauses, ends, continues, joinCode } = leadFacts(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
-      {/* A draft's link opens nothing yet, and an ended read takes nobody. */}
-      {page.leading.joinCode && page.read.publishedAt && !leadFacts(page).over ? (
-        <JoinLink readId={page.read.id} code={page.leading.joinCode} isLeader={isLeader} />
-      ) : null}
+      {joinCode ? <JoinLink readId={page.read.id} code={joinCode} isLeader={isLeader} /> : null}
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
       {continues ? <NextRead page={page} /> : null}
