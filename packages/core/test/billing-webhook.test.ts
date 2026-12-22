@@ -233,6 +233,59 @@ describe("refundableCents", () => {
   });
 });
 
+describe("refundableCents for a club's money", () => {
+  const now = Date.UTC(2027, 0, 20);
+  const dues = {
+    by: "buyer" as const,
+    order: {
+      kind: "seat",
+      priceKind: "yearly",
+      status: "paid",
+      periodEnd: new Date(now + 265 * DAY),
+    },
+    payment: { amountCents: 3650, refundedCents: 0, paidAt: new Date(now - 100 * DAY) },
+    selfPaced: false,
+    clock: { chapters: 0, opened: 0, lastOpenedAt: null },
+    finished: 0,
+    now,
+    dues: true,
+  };
+  const fresh = { ...dues, payment: { ...dues.payment, paidAt: new Date(now - 6 * DAY) } };
+
+  it("gives dues back in full for seven days, then only the unused time when the leader ends it", () => {
+    expect(refundableCents(fresh)).toBe(3650);
+    expect(refundableCents(dues)).toBe(0);
+    for (const by of ["removed", "canceled"] as const)
+      expect(refundableCents({ ...dues, by })).toBe(2650);
+    expect(refundableCents({ ...dues, by: "leader" })).toBe(3650);
+    // Dues paid once have no time left to count.
+    const once = { ...dues, order: { ...dues.order, priceKind: "once", periodEnd: null } };
+    expect(refundableCents({ ...once, by: "removed" })).toBe(0);
+  });
+
+  it("gives a ticket or a share back until the meeting begins, and a donation only from the leader", () => {
+    const ticket = {
+      ...dues,
+      dues: false,
+      order: { kind: "ticket", priceKind: "once", status: "paid" },
+    };
+    expect(refundableCents({ ...ticket, meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, by: "canceled", meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, meetingAt: now - DAY })).toBe(0);
+    // A meeting already called off, or gone.
+    expect(refundableCents({ ...ticket, meetingAt: null })).toBe(0);
+    const give = { ...dues, order: { kind: "give", priceKind: "once", status: "paid" } };
+    expect(refundableCents({ ...give, by: "canceled" })).toBe(0);
+    expect(refundableCents({ ...give, by: "leader" })).toBe(3650);
+  });
+
+  it("gives a gift back in full until someone claims it", () => {
+    const gift = { ...dues, order: { ...dues.order, kind: "gift", forUserId: null } };
+    expect(refundableCents(gift)).toBe(3650);
+    expect(refundableCents({ ...gift, order: { ...gift.order, forUserId: "bob" } })).toBe(0);
+  });
+});
+
 describe("stripeSettings", () => {
   const env = {
     STRIPE_SECRET_KEY: "rk_test",

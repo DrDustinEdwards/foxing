@@ -111,10 +111,13 @@ export type OrderStatus =
 
 export interface Order {
   id: string;
-  kind: "seat" | "plus";
+  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation. */
+  kind: "seat" | "plus" | "gift" | "ticket" | "give";
   readId: string | null;
+  /** The meeting a ticket is for. */
+  meetingId: string | null;
   /** The price of one seat, or of Plus for its period. */
-  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" };
+  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */
   seatCount: number;
   status: OrderStatus;
@@ -125,6 +128,33 @@ export interface Order {
   periodEnd: number | null;
   endsAtPeriodEnd: boolean;
   createdAt: number;
+}
+
+/** A seat someone paid for as a gift. `code` opens it at /gifts/:code until it is claimed, then it is null. */
+export interface Gift {
+  order: Order;
+  code: string | null;
+}
+
+/** PUT /meetings/:id/money. A meeting has a ticket price or a shared cost, never both; null clears one. */
+export interface MeetingMoneyInput {
+  priceCents?: number | null;
+  costCents?: number | null;
+  costNote?: string | null;
+}
+
+/** A meeting's money, shown to every member: a ticket price, or a cost the people coming share and what it was for. */
+export interface MeetingMoney {
+  priceCents: number | null;
+  costCents: number | null;
+  costNote: string | null;
+  /** What the viewer would pay now: the ticket, or the cost over everyone going. */
+  dueCents: number;
+  /** What has been paid so far, less refunds. */
+  paidCents: number;
+  /** Who has paid. */
+  paidBy: string[];
+  myOrderId: string | null;
 }
 
 /** The age range the phone's app store declares for the reader; a bound the store did not give is null. Foxing stores no age. */

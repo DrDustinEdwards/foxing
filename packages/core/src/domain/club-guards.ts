@@ -20,6 +20,10 @@ export type SeatBilling = {
   leaderChanged: (readId: string, toUserId: string) => Promise<void>;
   /** A leader deletes their account: what Stripe still holds for them is logged for a person to send. */
   leaderLeaves: (userId: string) => Promise<void>;
+  /** A member is no longer going to a meeting they paid for: the ticket or share goes back by the rule. */
+  refundTicket: (meetingId: string, userId: string) => Promise<number>;
+  /** A meeting is called off: every ticket and share goes back. Safe to ask again. */
+  closeMeetingBilling: (meetingId: string) => Promise<number>;
   /** Whether this person may take payments: a leader account with payouts enabled, or one of Foxing's administrators. */
   payoutsEnabled: (userId: string) => Promise<boolean>;
 };

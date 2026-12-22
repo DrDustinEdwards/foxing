@@ -1,4 +1,4 @@
-import type { BookClubCard, CreateBookClubInput } from "@foxing/types";
+import type { BookClubCard, CreateBookClubInput, ReadPrice } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 
 // Its own small field, not the read form's: that file brings the book search with it, which starting a club does not need.
@@ -52,6 +52,33 @@ export function ClubFields({ club }: { club?: BookClubCard }) {
           ]}
         />
       </Field>
+      <Field id="priceKind" label="Dues">
+        <NativeSelect
+          id="priceKind"
+          name="priceKind"
+          defaultValue={club?.price?.kind ?? "free"}
+          options={[
+            { value: "free", label: "Free" },
+            { value: "yearly", label: "Each year" },
+            { value: "monthly", label: "Each month" },
+            { value: "once", label: "Once, on joining" },
+          ]}
+        />
+      </Field>
+      <Field id="priceDollars" label="Amount in US dollars">
+        <input
+          id="priceDollars"
+          name="priceDollars"
+          inputMode="decimal"
+          defaultValue={club?.price ? String(club.price.cents / 100) : ""}
+          aria-describedby="price-help"
+          className="cap-input py-2 fx-club-new-input"
+        />
+        <p id="price-help" className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Left at Free, the amount is ignored. Dues need payouts set up first; you keep 85% after
+          the card fee.
+        </p>
+      </Field>
       <label
         className="cap-text cap-cluster"
         data-size="small"
@@ -71,8 +98,17 @@ export function ClubFields({ club }: { club?: BookClubCard }) {
   );
 }
 
-export function clubFieldsFrom(form: FormData): Required<Omit<CreateBookClubInput, "coverUrl">> {
+/** `price` is null for a free club: making one leaves it out, and the leader's edit sends it to clear the dues. */
+export function clubFieldsFrom(
+  form: FormData,
+): Required<Omit<CreateBookClubInput, "coverUrl" | "price">> & { price: ReadPrice | null } {
+  const kind = String(form.get("priceKind") ?? "free");
+  const cents = Math.round(Number(form.get("priceDollars")) * 100);
   return {
+    price:
+      kind === "free" || !Number.isFinite(cents)
+        ? null
+        : { cents, currency: "usd", kind: kind as ReadPrice["kind"] },
     name: String(form.get("name") ?? "").trim(),
     about: String(form.get("about") ?? "").trim(),
     visibility: form.get("visibility") === "private" ? "private" : "public",

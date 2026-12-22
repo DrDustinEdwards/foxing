@@ -8,6 +8,7 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SuggestedBook } from "../book-combobox";
 import { JoinLink } from "../reads/join-link";
+import { LeadEarnings } from "../reads/lead-earnings";
 import { LeadPeople } from "../reads/lead-people";
 import { LeadReports } from "../reads/lead-reports";
 import { SubmitRow } from "../settings/settings-card";
@@ -137,6 +138,15 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
         </h3>
         <LeadReports club readId={club.id} />
       </div>
+
+      {isLeader ? (
+        <div className="cap-stack" data-gap="4">
+          <h3 className="cap-title" data-size="4">
+            Earnings
+          </h3>
+          <LeadEarnings readId={club.id} />
+        </div>
+      ) : null}
 
       {leading.joinCode ? (
         <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />

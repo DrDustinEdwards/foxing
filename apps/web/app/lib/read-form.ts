@@ -23,7 +23,7 @@ export function formFields(form: FormData): ReadFields {
     visibility: form.get("visibility") === "private" ? "private" : "public",
     memberApproval: form.get("memberApproval") === "on",
     seatLimit: text("seatLimit"),
-    priceKind: kind === "once" || kind === "monthly" ? kind : "free",
+    priceKind: kind === "once" || kind === "monthly" || kind === "yearly" ? kind : "free",
     priceDollars: text("priceDollars"),
   };
 }

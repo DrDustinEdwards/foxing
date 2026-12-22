@@ -6,7 +6,8 @@ import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { isBookClub } from "./book-clubs";
-import { requireClub } from "./club-guards";
+import { requireClub, type SeatBilling } from "./club-guards";
+import { requireFreeRsvp } from "./club-money";
 import { domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { assertAllowed } from "./word-filter";
@@ -136,10 +137,13 @@ export async function cancelMeeting(
   db: Db,
   actor: EventActor,
   meetingId: string,
+  billing: SeatBilling,
 ): Promise<clubsRepo.ClubMeeting> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
   await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
+  // Tickets and shares go back first, while the meeting is still to come.
+  await billing.closeMeetingBilling(meetingId);
   return (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
 }
 
@@ -148,9 +152,12 @@ export async function rsvpMeeting(
   actor: EventActor,
   meetingId: string,
   status: string,
+  billing: SeatBilling,
 ): Promise<void> {
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
   await seatIn(db, actor.userId, meeting.clubId, "post");
+  await requireFreeRsvp(db, meetingId, actor.userId, status);
+  if (status === "not_going") await billing.refundTicket(meetingId, actor.userId);
   await clubsRepo.upsertRsvp(db, meetingId, actor.userId, status);
 }

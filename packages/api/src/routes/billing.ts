@@ -5,8 +5,14 @@ import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import {
   ageSignalInput,
   billingCheckoutInput,
+  clubMoneyDomain,
+  giveInput,
+  meetingMoneyInput,
   ordersDomain,
+  seatBilling,
   seatCheckoutInput,
+  seesMoneyInput,
+  views,
 } from "@foxing/core";
 import type { Context } from "hono";
 import { errors } from "../error";
@@ -57,11 +63,73 @@ billingRoutes.post("/reads/:id/checkout", rateLimit("write"), async (c) => {
   const who = buyer(c);
   const input = await parseJson(c, seatCheckoutInput);
   return c.json(
-    await ordersDomain.startSeatCheckout(money(c), who, c.req.param("id"), input, {
-      origin: origin(c),
-      isAdmin: (email) => isAdminEmail(c.env, email),
-    }),
+    await ordersDomain.startSeatCheckout(money(c), who, c.req.param("id"), input, selling(c)),
   );
+});
+
+// A club's money beyond a seat (core domain/club-money.ts).
+
+const selling = (c: Context<Env>) => ({
+  origin: origin(c),
+  isAdmin: (email: string) => isAdminEmail(c.env, email),
+});
+
+billingRoutes.put("/meetings/:id/money", rateLimit("write"), async (c) => {
+  const db = c.get("db");
+  const userId = requireSession(c).id;
+  const input = await parseJson(c, meetingMoneyInput);
+  const { isAdmin } = selling(c);
+  const set = await clubMoneyDomain.setMeetingMoney(
+    db,
+    userId,
+    c.req.param("id"),
+    input,
+    seatBilling(money(c), isAdmin).payoutsEnabled,
+  );
+  const [meeting] = await views.readMeetings(db, [set], userId);
+  return c.json({ meeting });
+});
+
+billingRoutes.post("/meetings/:id/checkout", rateLimit("write"), async (c) =>
+  c.json(
+    await clubMoneyDomain.startMeetingCheckout(money(c), buyer(c), c.req.param("id"), selling(c)),
+  ),
+);
+
+billingRoutes.post("/reads/:id/gift", rateLimit("write"), async (c) =>
+  c.json(
+    await clubMoneyDomain.startGiftCheckout(money(c), buyer(c), c.req.param("id"), selling(c)),
+  ),
+);
+
+billingRoutes.get("/reads/:id/gifts", async (c) =>
+  c.json({
+    gifts: await clubMoneyDomain.listGifts(c.get("db"), requireSession(c).id, c.req.param("id")),
+  }),
+);
+
+billingRoutes.post("/gifts/:code/claim", rateLimit("write"), async (c) =>
+  c.json(await clubMoneyDomain.claimGift(money(c), requireSession(c).id, c.req.param("code"))),
+);
+
+billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
+  const who = buyer(c);
+  const { amountCents } = await parseJson(c, giveInput);
+  return c.json(
+    await clubMoneyDomain.startGive(money(c), who, c.req.param("id"), amountCents, selling(c)),
+  );
+});
+
+billingRoutes.put("/reads/:id/members/:userId/sees-money", rateLimit("write"), async (c) => {
+  const { seesMoney } = await parseJson(c, seesMoneyInput);
+  await clubMoneyDomain.setSeesMoney(
+    c.get("db"),
+    requireSession(c).id,
+    c.req.param("id"),
+    c.req.param("userId"),
+    seesMoney,
+  );
+  return c.json({ ok: true });
 });
 
 billingRoutes.get("/orders", async (c) =>

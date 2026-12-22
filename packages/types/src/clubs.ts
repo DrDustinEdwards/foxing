@@ -1,3 +1,5 @@
+import type { MeetingMoney } from "./services";
+
 export type ClubRole = "owner" | "moderator" | "member";
 
 export type RsvpStatus = "going" | "maybe" | "not_going";
@@ -29,6 +31,8 @@ export interface ClubMeetingItem {
   isCancelled: boolean;
   rsvps: Record<RsvpStatus, number>;
   myRsvp: RsvpStatus | null;
+  /** Null for a free meeting. */
+  money: MeetingMoney | null;
 }
 
 /** The keepalive frames of a club's live socket. The ClubRoom registers this exact

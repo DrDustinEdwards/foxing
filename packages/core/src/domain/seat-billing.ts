@@ -4,6 +4,7 @@ import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
 import { chapterSpans } from "../repositories/reads";
 import type { SeatBilling } from "./club-guards";
+import * as clubMoney from "./club-money";
 import * as orders from "./orders";
 import type { Money } from "./orders";
 import { refundable } from "./refund-rule";
@@ -17,6 +18,8 @@ export function seatBilling(m: Money, isAdmin: (email: string) => boolean): Seat
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
     refundOnCancel: (readId) => refundOnCancel(m.db, readId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
+    refundTicket: (meetingId, userId) => clubMoney.refundTicket(m, meetingId, userId),
+    closeMeetingBilling: (meetingId) => clubMoney.closeMeetingBilling(m, meetingId),
     payoutsEnabled: async (userId) => (await paymentsRepo.paysTo(m.db, userId, isAdmin)) !== null,
     async leaderChanged(readId, toUserId) {
       const pays = await paymentsRepo.paysTo(m.db, toUserId, isAdmin);

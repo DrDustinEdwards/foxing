@@ -5,6 +5,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { MIN_PAYOUT_CENTS } from "../billing";
 import { ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
+import { seesMoney } from "./club-money";
 import { DomainError, domainErrors } from "./errors";
 import { leaderAccountStmts } from "./order-events";
 import { type Money, orderViews } from "./orders";
@@ -98,7 +99,7 @@ export async function getPayouts(
 
 const EARNINGS_PAGE = 50;
 
-/** GET /reads/:id/earnings: the read's leader only. */
+/** GET /reads/:id/earnings: the read's or club's leader, and a member the leader lets see the money. */
 export async function getReadEarnings(
   m: Money,
   userId: string,
@@ -106,12 +107,13 @@ export async function getReadEarnings(
   cursor: string | null,
 ): Promise<W.ReadEarnings> {
   const club = await requireClub(m.db, clubId);
-  if (club.creatorId !== userId) throw domainErrors.forbidden("Only the leader sees earnings.");
+  if (!(await seesMoney(m.db, club, userId)))
+    throw domainErrors.forbidden("Only the leader sees earnings.");
   const before = cursor ? Number(cursor) : null;
   if (before !== null && !Number.isFinite(before)) throw domainErrors.validation("Bad cursor.");
   const [sums, rows] = await Promise.all([
-    ordersRepo.sumOrdersForRead(m.db, clubId),
-    ordersRepo.listOrdersForRead(m.db, clubId, before, EARNINGS_PAGE + 1),
+    paymentsRepo.sumOrdersForRead(m.db, clubId),
+    paymentsRepo.listOrdersForRead(m.db, clubId, before, EARNINGS_PAGE + 1),
   ]);
   const page = rows.slice(0, EARNINGS_PAGE);
   const [buyers, seen] = await Promise.all([
