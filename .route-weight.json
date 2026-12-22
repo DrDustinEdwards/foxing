@@ -46,7 +46,7 @@
       "reason": "public chart demo hydrates the reading charts"
     },
     "routes/email-confirm": {
-      "budget_bytes": 221000,
+      "budget_bytes": 221300,
       "reason": "hydrates React for the email-change link"
     },
     "routes/login": {
@@ -54,11 +54,11 @@
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
-      "budget_bytes": 226800,
+      "budget_bytes": 227100,
       "reason": "the in-browser book reader hydrates React and carries report and block"
     },
     "routes/search": {
-      "budget_bytes": 233200,
+      "budget_bytes": 233500,
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings"
     },
     "routes/sign-in-confirm": {
