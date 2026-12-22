@@ -52,8 +52,8 @@
       "reason": "hydrates React for the sign-in form"
     },
     "routes/read": {
-      "budget_bytes": 224200,
-      "reason": "the in-browser book reader hydrates React"
+      "budget_bytes": 226000,
+      "reason": "the in-browser book reader hydrates React and carries report and block"
     },
     "routes/search": {
       "budget_bytes": 231400,
