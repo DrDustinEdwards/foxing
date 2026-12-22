@@ -2,7 +2,6 @@
 node_modules/
 
 # Build outputs
-.next/
 dist/
 build/
 
@@ -22,7 +21,6 @@ apps/mobile/dist/
 .DS_Store
 Thumbs.db
 
-.vercel
 .env*
 !.env.example
 
