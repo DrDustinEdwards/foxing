@@ -140,8 +140,8 @@ const PAYOUT_SETTLES_MS = 7 * DAY_MS;
  * the first day what they can be paid has reached the minimum and no payout of theirs is arriving this month. Less than the minimum
  * is paid once a year has passed with no payout. What a refund or a bank may still take back is never paid out: it stays in their
  * Stripe balance until it is taken. A leader who deleted their account is paid all the rest a month after, and their Stripe
- * account is let go once it is empty and its last payout has had time to arrive. One leader's failure (a closed bank account) is
- * logged and does not stop the rest.
+ * account is let go once it is empty and its last payout has had time to arrive. A debt they left cannot be taken from shares
+ * that will never come: Foxing bears it. One leader's failure (a closed bank account) is logged and does not stop the rest.
  */
 export async function payLeaders(m: Money, now = new Date()) {
   const { db, client } = m;
@@ -181,27 +181,39 @@ export async function payLeaders(m: Money, now = new Date()) {
   for (const row of await leftLeadersRepo.list(db)) {
     const accountId = row.stripeAccountId;
     const currency = row.currency ?? "usd";
+    const gone = now.getTime() - row.leftAt.getTime();
+    /** A year of trying is enough: a person must look at what Stripe still holds for them. */
+    const giveUp = async (what: object) => {
+      if (gone < PAYOUT_AT_LEAST_DAYS * DAY_MS) return false;
+      logEvent("billing_leader_left_unpaid", { accountId, ...what }, { level: "error" });
+      await leftLeadersRepo.drop(db, accountId);
+      return true;
+    };
     await each(accountId, currency, async () => {
       // A deletion that did not go through leaves its leader a leader.
       if (await paymentsRepo.getLeaderAccountByStripeId(db, accountId)) {
         await leftLeadersRepo.drop(db, accountId);
         return 0;
       }
-      const gone = now.getTime() - row.leftAt.getTime();
       if (gone < LEFT_PAYOUT_DAYS * DAY_MS) return 0;
-      const sent = await sentAt(accountId);
-      const balance = await client.getLeaderBalance(accountId, currency);
-      const held = await paymentsRepo.sumAwaitingReversal(db, null, accountId);
-      const settled = sent.every((at) => at + PAYOUT_SETTLES_MS <= now.getTime());
-      const left = balance.availableCents + balance.pendingCents;
-      if (settled && held === 0 && left <= 0) await leftLeadersRepo.drop(db, accountId);
-      else if (gone >= PAYOUT_AT_LEAST_DAYS * DAY_MS) {
-        // A year of trying: a person must look at what Stripe still holds for them.
-        logEvent("billing_leader_left_unpaid", { accountId, ...balance }, { level: "error" });
-        await leftLeadersRepo.drop(db, accountId);
+      try {
+        const sent = await sentAt(accountId);
+        // A payout still on its way may come back; nothing more is decided until it has had time to.
+        if (sent.some((at) => at + PAYOUT_SETTLES_MS > now.getTime())) return 0;
+        const balance = await client.getLeaderBalance(accountId, currency);
+        const held = await paymentsRepo.sumAwaitingReversal(db, null, accountId);
+        const unsent = await leftLeadersRepo.hasUnsent(db, accountId);
+        const amountCents = balance.availableCents - held;
+        if (amountCents > 0) return amountCents;
+        // Nothing to pay today. The account is let go once nothing is left in it and nothing more can come to it.
+        const empty = balance.availableCents + balance.pendingCents <= 0 && held === 0 && !unsent;
+        if (empty) await leftLeadersRepo.drop(db, accountId);
+        else await giveUp({ ...balance, held, unsent });
         return 0;
+      } catch (err) {
+        if (await giveUp({ error: String(err) })) return 0;
+        throw err;
       }
-      return settled ? balance.availableCents - held : 0;
     });
   }
   return { paid };

@@ -1,5 +1,6 @@
 // Who may act in a read. A read is a row of `clubs`; a seat is `active` or `past_due`. Leaders are the leader (owner) and the
 // co-leaders (moderator).
+import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import * as clubsRepo from "../repositories/clubs";
@@ -18,8 +19,8 @@ export type SeatBilling = {
   refundOnCancel: (readId: string) => Promise<number>;
   /** The read has a new leader: coming monthly payments are theirs, and their own seat is no longer one they pay for. */
   leaderChanged: (readId: string, toUserId: string) => Promise<void>;
-  /** A leader deletes their account: what Stripe still holds for them is logged for a person to send. */
-  leaderLeaves: (userId: string) => Promise<void>;
+  /** A leader deletes their account: the writes that keep their Stripe account, for the deletion's own batch. */
+  leaderLeaves: (userId: string) => Promise<BatchItem<"sqlite">[]>;
   /** A member is no longer going to a meeting they paid for: the ticket or share goes back by the rule. */
   refundTicket: (meetingId: string, userId: string) => Promise<number>;
   /** A meeting is called off: every ticket and share goes back. Safe to ask again. */

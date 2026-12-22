@@ -57,9 +57,14 @@ export async function disputeStmts(
       });
     return disputesRepo.openedStmts(db, order, payment.id, disputeId, asked);
   }
-  // Its end, heard already.
-  if (payment.disputeId === disputeId && payment.disputedCents === null) return [];
-  const decided = disputesRepo.closedStmt(db, payment.id, disputeId);
+  // Its end, heard already: Stripe may send it again under another event, even after a later dispute of the same payment. Written
+  // as an event of its own, so that two deliveries at once cannot both be taken.
+  const ended = `dispute_closed:${disputeId}`;
+  if (await ordersRepo.eventSeen(db, ended)) return [];
+  const decided = [
+    ordersRepo.recordEvent(db, ended, "charge.dispute.closed"),
+    disputesRepo.closedStmt(db, payment.id, disputeId),
+  ];
   // The order says what it would have said had nobody disputed it: a subscription's as Stripe has it now.
   const sub = subscribed ? await m.client.getSubscription(subscribed) : null;
   const status = sub ? ordersRepo.statusOf(sub.status) : "paid";
@@ -72,11 +77,11 @@ export async function disputeStmts(
     },
     ["disputed"],
   );
-  if (!intent.lost) return [decided, back];
+  if (!intent.lost) return [...decided, back];
   // The bank gave the money back to the buyer: what was asked counts as refunded, and the leader's share of it is owed back.
   const refunded = Math.min(payment.amountCents, payment.refundedCents + asked);
   const stmts = [
-    decided,
+    ...decided,
     // The leader of the payment bears Stripe's fee for the dispute.
     leftLeadersRepo.disputeFeeStmt(db, payment.id, DISPUTE_FEE_CENTS),
     ...moneyBackStmts(db, order, payment, refunded, now),

@@ -222,6 +222,8 @@ describe("a payment that bought nothing", () => {
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_1", amountCents: 1000 }]);
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
     expect(f.asked.transfers).toHaveLength(0);
+    // It bought nothing, so it is no leader's: they owe no part of the card fee.
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ leaderId: null, debtCents: 0 });
   });
 
   it("is written as Stripe has it when Stripe will not refund it again", async () => {
@@ -493,7 +495,11 @@ describe("a payment a bank is disputing", () => {
     await f.send("charge.dispute.created", { ...second, status: "needs_response" });
     await f.send("charge.dispute.closed", { ...second, status: "lost" });
     expect(await orderOf(lost)).toMatchObject({ status: "refunded", refundedCents: 3000 });
-    expect((await paymentsOf(lost))[0].disputedCents).toBeNull();
+    // Heard twice, its fee is the leader's once.
+    expect((await paymentsOf(lost))[0]).toMatchObject({
+      disputedCents: null,
+      disputeFeeCents: 1500,
+    });
     // A new dispute of the first payment is a new matter.
     await f.send("charge.dispute.created", { ...dispute, id: "dp_3", status: "needs_response" });
     expect(await orderOf(won)).toMatchObject({ status: "disputed" });

@@ -98,6 +98,7 @@ export const orderPayments = sqliteTable(
   (t) => [
     index("order_payments_order_idx").on(t.orderId),
     index("order_payments_leader_idx").on(t.leaderId),
+    index("order_payments_leader_account_idx").on(t.leaderAccount),
     uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
     uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
   ],

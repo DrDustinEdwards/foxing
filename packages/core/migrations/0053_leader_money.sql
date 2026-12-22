@@ -4,4 +4,5 @@ CREATE TABLE `left_leaders` (
 	`stripe_account_id` text PRIMARY KEY NOT NULL,
 	`currency` text,
 	`left_at` integer NOT NULL
-);
+);--> statement-breakpoint
+CREATE INDEX `order_payments_leader_account_idx` ON `order_payments` (`leader_account`);

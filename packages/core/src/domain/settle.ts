@@ -31,7 +31,11 @@ export function moneyBackStmts(
   refundedCents: number,
   now: Date,
 ): Stmt[] {
-  const stmts = paymentsRepo.refundedStmts(db, payment, refundedCents, now);
+  // First, while the order still says the payment bought nothing: such a payment is no leader's.
+  const stmts = [
+    leftLeadersRepo.noLeaderStmt(db, payment.id),
+    ...paymentsRepo.refundedStmts(db, payment, refundedCents, now),
+  ];
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
@@ -104,10 +108,7 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
   const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);
   if (refunded < payment.amountCents) throw new Error(`Stripe would not refund ${intent}.`);
-  await ordersRepo.runBatch(m.db, [
-    leftLeadersRepo.noLeaderStmt(m.db, payment.id),
-    ...(await refundStmts(m.db, intent, refunded, now)),
-  ]);
+  await applyRefund(m.db, intent, refunded, now);
 }
 
 /**
@@ -234,13 +235,14 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
 }
 
 /**
- * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
- * a read they handed over can still be refunded. Their Stripe account is kept, and their payments marked with it, so the
- * five-minute job still sends them shares not sent yet and takes refunded ones back, and the payout job pays out what is left.
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded: the writes that go with the
+ * deletion. Nothing is paid out here: readers of a read they handed over can still be refunded. Their Stripe account is kept, and
+ * their payments marked with it, so the five-minute job still sends them shares not sent yet and takes refunded ones back, and the
+ * payout job pays out what is left.
  */
-export async function leaderLeaves(m: Money, userId: string, now = new Date()) {
+export async function leaderLeaves(m: Money, userId: string, now = new Date()): Promise<Stmt[]> {
   const account = await paymentsRepo.getLeaderAccount(m.db, userId);
-  if (account) await ordersRepo.runBatch(m.db, leftLeadersRepo.leftStmts(m.db, account, now));
+  return account ? leftLeadersRepo.leftStmts(m.db, account, now) : [];
 }
 
 /**
