@@ -107,10 +107,6 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
   const quotaMonth = await companionRepo.reserveUsage(db, session.id, reserved);
   if (!quotaMonth) throw errors.quotaExceeded(companion.quotaResetsAt());
 
-  if (input.message) {
-    await companionRepo.appendMessage(db, thread.id, "user", input.message, input.action);
-  }
-
   const streamCompanion = c.get("streamCompanion");
 
   return streamSSE(c, async (stream) => {
@@ -164,6 +160,9 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
       );
     }
 
+    // The question is saved with its answer, so a reply that broke off leaves nothing behind for a second try to repeat.
+    if (input.message)
+      await companionRepo.appendMessage(db, thread.id, "user", input.message, input.action);
     const answer = await companionRepo.appendMessage(
       db,
       thread.id,

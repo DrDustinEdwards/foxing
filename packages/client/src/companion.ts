@@ -100,6 +100,8 @@ export function useCompanion() {
     text,
     pending,
     error: failedRequestMessage(error),
+    // "companion" is a reply that broke off, worth trying again; any other code is a refusal a retry will not change.
+    errorCode: error instanceof ApiError ? error.code : null,
     planRequired,
     threadId,
     nearLimit,

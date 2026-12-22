@@ -474,6 +474,8 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     });
     expect(failed.status).toBe(200);
     expect(await failed.text()).toContain("event: error");
+    // The question is not kept without its answer, so a second try does not store it twice.
+    expect(await db().select().from(schema.companionMessages)).toHaveLength(0);
     const afterFailure = await usage();
     expect(afterFailure.requests).toBe(1);
     expect(afterFailure.costCents).toBeGreaterThan(0);
