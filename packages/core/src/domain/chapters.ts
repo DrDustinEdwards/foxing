@@ -17,7 +17,7 @@ import { chapterSpans, joinSpans } from "./chapter-position";
 import { extractChapters } from "./epub-chapters";
 import type { ReadBookFile } from "./epub-package";
 import { DomainError, domainErrors } from "./errors";
-import { maySeeBook } from "./read-gate";
+import { bookAccess, mayOpenChapter } from "./read-gate";
 
 export type BookChapterRow = typeof bookChapters.$inferSelect;
 type BookRow = typeof books.$inferSelect;
@@ -198,8 +198,10 @@ export async function bookChapterList(
   viewerId: string | null,
   book: BookRow,
 ): Promise<BookChapters> {
-  if (!(await maySeeBook(db, viewerId, book))) throw domainErrors.notFound("Book not found.");
-  const rows = await ensureChapters(db, bucket, book);
+  // A listing's list is anyone's. Otherwise the list is as long as the book this viewer holds: a seat sees the chapters that have opened.
+  const access = bookKind(book) === "listing" ? "all" : await bookAccess(db, viewerId, book);
+  if (!access) throw domainErrors.notFound("Book not found.");
+  const rows = (await ensureChapters(db, bucket, book)).filter((c) => mayOpenChapter(access, c.id));
   return { bookId: book.id, chapters: rows.map(toBookChapter), canEdit: mayEdit(book, viewerId) };
 }
 

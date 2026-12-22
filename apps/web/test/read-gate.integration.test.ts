@@ -1,11 +1,19 @@
 import { env } from "cloudflare:test";
-import { bookAccess, canOpenBookFile, createDb, gateAnswers, readGate, schema } from "@foxing/core";
+import {
+  bookAccess,
+  bookChapterList,
+  canOpenBookFile,
+  createDb,
+  gateAnswers,
+  readGate,
+  schema,
+} from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedBook, seedUser } from "./test-api";
 
 const db = () => createDb(env.DB);
 const HOUR = 3_600_000;
-const NOW = new Date("2027-01-10T12:00:00Z");
+const NOW = new Date();
 const ago = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
 
 describe("the gate's table", () => {
@@ -203,6 +211,14 @@ describe("the gate on stored reads (local D1)", () => {
     expect(await bookAccess(db(), "late", BOOK, NOW)).toEqual(new Set([one]));
     for (const outsider of ["gone", "stranger", null])
       expect(await bookAccess(db(), outsider, BOOK, NOW)).toBeNull();
+
+    // The chapter list is as long as the book the viewer holds.
+    const book = (await db().select().from(schema.books))[0];
+    const listed = async (viewer: string) =>
+      (await bookChapterList(db(), undefined, viewer, book)).chapters.map((c) => c.id);
+    expect(await listed("reader")).toEqual([one]);
+    expect(await listed("writer")).toHaveLength(3);
+    await expect(listed("stranger")).rejects.toThrow("Book not found.");
 
     expect(await canOpenBookFile(db(), "reader", "r_rel", "c0.xhtml", NOW)).toBe(true);
     expect(await canOpenBookFile(db(), "reader", "r_rel", "c1.xhtml", NOW)).toBe(false);
