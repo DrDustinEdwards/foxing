@@ -2,7 +2,6 @@
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
 import type * as W from "@foxing/types";
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { eq } from "drizzle-orm";
 import {
   type BillingClient,
   type BillingPlan,
@@ -20,11 +19,12 @@ import {
 import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
-import { user } from "../schema";
 import { requireClub } from "./club-guards";
+import { readState } from "./reads";
 import { DomainError, domainErrors } from "./errors";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
+import { chapterSpans } from "../repositories/reads";
 
 export type Money = { db: Db; client: BillingClient };
 export type Buyer = { userId: string; email: string };
@@ -258,18 +258,16 @@ export async function startSeatCheckout(
     !club.priceKind
   )
     throw domainErrors.conflict("This read is not selling seats.");
-  if (club.finishedAt && !club.selfPaced) throw domainErrors.conflict("This read has finished.");
+  // Finished by its leader or by its dates: its last chapter opened two weeks ago.
+  const span = (await chapterSpans(m.db, [clubId])).get(clubId);
+  if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
+    throw domainErrors.conflict("This read has finished.");
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
   if (!profile?.adultConfirmedAt) throw adultRequired();
 
-  const [leader] = await m.db
-    .select({ email: user.email })
-    .from(user)
-    .where(eq(user.id, club.creatorId))
-    .limit(1);
-  const house = leader ? ctx.isAdmin(leader.email) : false;
-  if (!house && (await paymentsRepo.getLeaderAccount(m.db, club.creatorId))?.status !== "enabled")
-    throw payoutsRequired();
+  const pays = await paymentsRepo.paysTo(m.db, club.creatorId, ctx.isAdmin);
+  if (!pays) throw payoutsRequired();
+  const house = pays === "house";
 
   const group = club.priceKind === "group";
   const seatCount = group ? input.seatCount : 1;
@@ -420,16 +418,10 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
   return order ? refund(m, order, "removed", new Date()) : 0;
 }
 
-/** A reader left a read of their own accord: a monthly seat stops charging, and nothing is refunded. */
-export async function stopSeatBilling(m: Money, clubId: string, userId: string): Promise<void> {
-  const order = await ordersRepo.getSeatOrder(m.db, clubId, userId);
-  if (order?.stripeSubscriptionId)
-    await m.client.endSubscription(order.stripeSubscriptionId, "now");
-}
-
 /**
  * A read ends. Canceled: every paid seat and class gets its unopened share back, monthly seats stop, and open checkouts close.
- * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded.
+ * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded. Every order is tried, so
+ * one Stripe refuses never keeps the rest from their money; the first failure is then thrown, and asking again finishes the job.
  */
 export async function closeReadBilling(
   m: Money,
@@ -438,17 +430,23 @@ export async function closeReadBilling(
 ): Promise<number> {
   const now = new Date();
   let refunds = 0;
+  const failed: unknown[] = [];
   for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
-    if (order.status === "pending") {
-      if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
-      if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
-      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-    } else if (why === "canceled") {
-      if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
-    } else if (order.stripeSubscriptionId) {
-      await m.client.endSubscription(order.stripeSubscriptionId, "now");
+    try {
+      if (order.status === "pending") {
+        if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
+        if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
+        await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+      } else if (why === "canceled") {
+        if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
+      } else if (order.stripeSubscriptionId) {
+        await m.client.endSubscription(order.stripeSubscriptionId, "now");
+      }
+    } catch (err) {
+      failed.push(err);
     }
   }
+  if (failed.length > 0) throw failed[0];
   return refunds;
 }
 

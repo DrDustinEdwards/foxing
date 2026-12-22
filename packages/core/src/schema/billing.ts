@@ -36,7 +36,6 @@ export const orders = sqliteTable(
     stripeCheckoutId: text("stripe_checkout_id"),
     stripeSubscriptionId: text("stripe_subscription_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
-    stripeTransferId: text("stripe_transfer_id"),
     payerName: text("payer_name"),
     payerEmail: text("payer_email"),
     invoiceRef: text("invoice_ref"),

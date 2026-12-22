@@ -12,7 +12,7 @@ import {
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
-import { seedUser, testApi } from "./test-api";
+import { noMoney, seedUser, testApi } from "./test-api";
 import { describe, expect, it } from "vitest";
 
 const db = () => createDb(env.DB);
@@ -89,7 +89,7 @@ describe("uploaded books", () => {
     await user("up-self");
     const own = await addUpload(db(), env.MEDIA, { userId: "up-self" }, await epub());
     const removeFiles = await uploadFilesOf(db(), env.MEDIA, "up-self");
-    await eraseAccountData(db(), "up-self");
+    await eraseAccountData(db(), "up-self", {}, noMoney());
     expect(await env.MEDIA.head(`reader/${own.slug}/manifest.json`)).not.toBeNull();
     await removeFiles();
     expect(await env.MEDIA.list({ prefix: `reader/${own.slug}/` })).toMatchObject({ objects: [] });

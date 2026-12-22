@@ -1,8 +1,31 @@
 // Leaders' accounts, and the money of each payment after it is paid: the card fee, the split, the leader's transfer, taking a
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
-import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "../db";
-import { clubMembers, leaderAccounts, orderPayments, orders, profiles } from "../schema";
+import {
+  clubMembers,
+  clubs,
+  leaderAccounts,
+  orderPayments,
+  orders,
+  profiles,
+  user,
+} from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -40,11 +63,92 @@ export function setLeaderAccountStmt(
     .where(eq(leaderAccounts.stripeAccountId, stripeAccountId));
 }
 
+/**
+ * Where a seat's money goes when this person leads: `house` for one of Foxing's administrators, whose reads keep their money with
+ * Foxing; `leader` for a leader whose Stripe account can be paid; null for anyone else, who cannot sell a seat yet.
+ */
+export async function paysTo(
+  db: Db,
+  userId: string,
+  isAdmin: (email: string) => boolean,
+): Promise<"house" | "leader" | null> {
+  const [leader] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (leader && isAdmin(leader.email)) return "house";
+  return (await getLeaderAccount(db, userId))?.status === "enabled" ? "leader" : null;
+}
+
 export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRow[]> {
   return db.select().from(leaderAccounts).where(eq(leaderAccounts.payoutsEnabled, true));
 }
 
+/** What readers have paid for a leader's reads whose share has not been sent to them yet. */
+export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
+  const [row] = await db
+    .select({
+      cents: sql<number>`coalesce(sum(${orderPayments.amountCents} - ${orderPayments.refundedCents}), 0)`,
+    })
+    .from(orderPayments)
+    .where(and(eq(orderPayments.leaderId, leaderId), isNull(orderPayments.settledAt)));
+  return row.cents;
+}
+
+/**
+ * A read has a new leader: what its monthly seats and its open checkouts pay from now on is shared with them, or stays with Foxing
+ * on a house read. Not a class's order with a buyer, which is a leader paying for their own class.
+ */
+export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
+  await db
+    .update(orders)
+    .set({ transfer })
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        eq(orders.kind, "seat"),
+        or(
+          and(
+            eq(orders.priceKind, "monthly"),
+            inArray(orders.status, ["paid", "past_due", "disputed"]),
+          ),
+          and(
+            eq(orders.status, "pending"),
+            or(ne(orders.priceKind, "group"), isNull(orders.userId)),
+          ),
+        ),
+      ),
+    );
+}
+
 // What the five-minute job clears before it settles
+
+/** Dated reads no leader has finished or canceled that still have a monthly seat charging. */
+export async function listReadsStillCharging(db: Db) {
+  const charging = db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubs.id),
+        isNotNull(orders.stripeSubscriptionId),
+        inArray(orders.status, ["paid", "past_due"]),
+      ),
+    );
+  return db
+    .select()
+    .from(clubs)
+    .where(
+      and(
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt),
+        eq(clubs.selfPaced, false),
+        exists(charging),
+      ),
+    );
+}
 
 /** A held seat whose time to pay has passed goes back to `left`. */
 export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {

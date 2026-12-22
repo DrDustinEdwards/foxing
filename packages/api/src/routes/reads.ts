@@ -9,7 +9,7 @@ import {
   joinReadInput,
   muteMemberInput,
   nextReadInput,
-  noBilling,
+  seatBilling,
   pauseReadInput,
   readsDomain,
   requireActive,
@@ -21,6 +21,7 @@ import {
   updateReadInput,
   views,
 } from "@foxing/core";
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -29,11 +30,13 @@ import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit } from "./admin-shared";
+import { money } from "./billing";
 
 export const readRoutes = new Hono<Env>();
 
-/** The payment moves a read or seat change sets off. None until PAY's orders land; then this is ordersDomain's four functions. */
-export const readBilling = noBilling;
+/** The payment moves a read or seat change sets off. */
+export const readBilling = (c: Context<Env>) =>
+  seatBilling(money(c), (email) => isAdminEmail(c.env, email));
 
 const affiliateOf = (c: Context<Env>) => ({
   bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
@@ -42,7 +45,7 @@ const affiliateOf = (c: Context<Env>) => ({
 
 const pageOptions = (c: Context<Env>) => ({
   code: c.req.query("code"),
-  billing: readBilling,
+  billing: readBilling(c),
   affiliate: affiliateOf(c),
 });
 
@@ -85,7 +88,7 @@ readRoutes.patch("/reads/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, updateReadInput);
   const id = c.req.param("id");
-  const read = await readsDomain.updateRead(c.get("db"), actor, id, input, readBilling);
+  const read = await readsDomain.updateRead(c.get("db"), actor, id, input, readBilling(c));
   return c.json(await readOf(c, read));
 });
 
@@ -97,13 +100,13 @@ readRoutes.delete("/reads/:id", rateLimit("write"), async (c) => {
 
 readRoutes.post("/reads/:id/publish", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const read = await readsDomain.publishRead(c.get("db"), actor, c.req.param("id"), readBilling);
+  const read = await readsDomain.publishRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
   return c.json(await readOf(c, read));
 });
 
 readRoutes.post("/reads/:id/finish", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const read = await readsDomain.finishRead(c.get("db"), actor, c.req.param("id"), readBilling);
+  const read = await readsDomain.finishRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
   return c.json(await readOf(c, read));
 });
 
@@ -114,7 +117,7 @@ readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
     c.get("db"),
     actor,
     id,
-    readBilling,
+    readBilling(c),
   );
   await Promise.all(ended.map((userId) => c.get("hub").disconnect(id, userId)));
   return c.json({ ...(await readOf(c, read)), refunds });
@@ -146,7 +149,7 @@ readRoutes.post("/reads/:id/hand-over", rateLimit("write"), async (c) => {
     actor,
     c.req.param("id"),
     userId,
-    readBilling,
+    readBilling(c),
   );
   return c.json(await readOf(c, read));
 });
@@ -190,7 +193,10 @@ readRoutes.patch("/reads/:id/chapters/:chapterId", rateLimit("write"), async (c)
 
 const joined = async (c: Context<Env>, read: clubsRepo.Club, seat: clubsRepo.ClubMember) =>
   c.json(
-    { read: { id: read.id, slug: read.slug, title: read.name }, seat: views.mySeat(seat) },
+    {
+      read: { id: read.id, slug: read.slug, title: read.name },
+      seat: await views.mySeat(c.get("db"), seat),
+    },
     201,
   );
 
@@ -240,7 +246,7 @@ readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
   return c.json(
     {
       read: { id: read.id, slug: read.slug, title: read.name },
-      seat: views.mySeat(seat),
+      seat: await views.mySeat(c.get("db"), seat),
       member: seat,
       club: read,
     },
@@ -252,12 +258,12 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, joinReadInput);
   const seat = await seatsDomain.updateSeat(c.get("db"), actor, c.req.param("id"), input);
-  return c.json({ seat: views.mySeat(seat) });
+  return c.json({ seat: await views.mySeat(c.get("db"), seat) });
 });
 
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling);
+  await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
   await c.get("hub").disconnect(c.req.param("id"), actor.userId);
   return c.json({ ok: true });
 });
@@ -292,7 +298,7 @@ readRoutes.post("/reads/:id/seats/:userId/ban", rateLimit("write"), async (c) =>
   const { actor } = actorOf(c);
   const { id, userId } = c.req.param();
   const { reason } = await parseOptionalJson(c, banMemberInput);
-  const seat = await seatsDomain.banSeat(c.get("db"), actor, id, userId, reason, readBilling);
+  const seat = await seatsDomain.banSeat(c.get("db"), actor, id, userId, reason, readBilling(c));
   await c.get("hub").disconnect(id, userId);
   return person(c, seat);
 });
