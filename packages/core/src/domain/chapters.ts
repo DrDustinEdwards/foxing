@@ -186,8 +186,14 @@ export function bookKind(book: Pick<BookRow, "sourceType">): BookKind {
   return book.sourceType === "upload" ? "upload" : "release";
 }
 
-/** A classic's or listing's chapter list is public; an upload's or a release's is its owner's until the gate opens it to seats. */
-function maySee(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
+/**
+ * A classic's or listing's chapter list is public; an upload's or a release's is its owner's until the gate opens it to seats.
+ * Reading records follow the same rule: nobody keeps a place in a book they cannot see.
+ */
+export function maySee(
+  book: Pick<BookRow, "sourceType" | "addedBy">,
+  viewerId: string | null,
+): boolean {
   const kind = bookKind(book);
   return kind === "classic" || kind === "listing" || (!!viewerId && book.addedBy === viewerId);
 }

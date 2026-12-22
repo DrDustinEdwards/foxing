@@ -9,7 +9,7 @@ import {
   schema,
 } from "@foxing/core";
 import type { BookChapters, ReaderChapter } from "@foxing/types";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -249,10 +249,10 @@ describe("Done with this chapter", () => {
   });
 
   it("arrives from an offline phone through sync, the earliest time winning, and is never deleted", async () => {
-    const push = (finishedAt: number, verb = "create") =>
+    const push = (finishedAt: number, verb = "create", user = "ch-owner") =>
       callApi(api, "/sync", {
         method: "POST",
-        user: "ch-other-sync",
+        user,
         body: {
           ops: [
             {
@@ -270,7 +270,6 @@ describe("Done with this chapter", () => {
           ],
         },
       });
-    await seedUser("ch-other-sync");
     const res = (await (await push(2000)).json()) as { results: { status: string }[] };
     expect(res.results[0].status).toBe("applied");
     await push(1000);
@@ -280,8 +279,25 @@ describe("Done with this chapter", () => {
     const [row] = await db()
       .select()
       .from(schema.readerChapters)
-      .where(eq(schema.readerChapters.userId, "ch-other-sync"));
+      .where(
+        and(
+          eq(schema.readerChapters.userId, "ch-owner"),
+          eq(schema.readerChapters.chapterId, ids["Chapter 1"]),
+        ),
+      );
     expect([row.reachedAt?.getTime(), row.finishedAt?.getTime()]).toEqual([995, 1000]);
+    // Somebody else's upload takes no record: not from sync, and not from a saved position.
+    const other = (await (await push(1000, "create", "ch-other")).json()) as {
+      results: { status: string }[];
+    };
+    expect(other.results[0].status).not.toBe("applied");
+    expect(await save("ch-other", "OEBPS/c1.xhtml", 0.5)).toEqual({ reached: [], finished: [] });
+    expect(
+      await db()
+        .select()
+        .from(schema.readerChapters)
+        .where(eq(schema.readerChapters.userId, "ch-other")),
+    ).toEqual([]);
   });
 });
 
