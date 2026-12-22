@@ -74,13 +74,19 @@ const clubFields = {
   coverUrl: readFields.coverUrl,
   visibility: readFields.visibility,
   memberApproval: readFields.memberApproval,
+  goalBooks: z.number().int().min(1).max(366),
 };
+export const addWantedInput = z.object({
+  bookId: z.string().min(1),
+  pitch: z.string().trim().max(500).optional(),
+});
 export const createBookClubInput = z.object(clubFields).partial().required({ name: true });
 export const updateBookClubInput = z
   .object({
     ...clubFields,
     about: clubFields.about.nullable(),
     coverUrl: clubFields.coverUrl.nullable(),
+    goalBooks: clubFields.goalBooks.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });

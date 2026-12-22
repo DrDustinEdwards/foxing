@@ -39,6 +39,7 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       leader: leaders.get(r.creatorId) ?? null,
       memberCount,
       canJoin: r.maxMembers == null || memberCount < r.maxMembers,
+      goalBooks: r.goalBooks,
       reading: reads[i],
     };
   });

@@ -114,3 +114,29 @@ export function useStartClubRead() {
     invalidates: reads,
   });
 }
+
+/** The club's shelf, for a member: its want list, suggestions, record, goal and what is coming up. */
+export function useClubShelf(clubId: string) {
+  const api = useApi();
+  return useSeededQuery({
+    queryKey: keys.clubShelf(clubId),
+    queryFn: () => api.get<W.ClubShelf>(`/clubs/${clubId}/shelf`),
+  });
+}
+
+/** Put a book on the club's want list, with a line on why. */
+export function useAddWanted() {
+  const api = useApi();
+  return useWrite<{ clubId: string } & W.AddWantedInput>({
+    write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/want`, input),
+    invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
+  });
+}
+
+export function useRemoveWanted() {
+  const api = useApi();
+  return useWrite<{ clubId: string; bookId: string }>({
+    write: ({ clubId, bookId }) => api.delete(`/clubs/${clubId}/want/${enc(bookId)}`),
+    invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
+  });
+}

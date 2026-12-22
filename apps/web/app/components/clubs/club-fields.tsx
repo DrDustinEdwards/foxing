@@ -67,12 +67,31 @@ export function ClubFields({ club }: { club?: BookClubCard }) {
         />
         Approve each person before they join
       </label>
+      <Field id="goalBooks" label="Books to finish this year">
+        <input
+          id="goalBooks"
+          name="goalBooks"
+          type="number"
+          min={1}
+          max={366}
+          inputMode="numeric"
+          defaultValue={club?.goalBooks ?? ""}
+          aria-describedby="goal-help"
+          className="cap-input py-2 fx-club-new-input"
+        />
+        <p id="goal-help" className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Leave it empty for no goal.
+        </p>
+      </Field>
     </>
   );
 }
 
-export function clubFieldsFrom(form: FormData): Required<Omit<CreateBookClubInput, "coverUrl">> {
+export function clubFieldsFrom(
+  form: FormData,
+): Required<Omit<CreateBookClubInput, "coverUrl" | "goalBooks">> & { goalBooks: number | null } {
   return {
+    goalBooks: Number(form.get("goalBooks")) || null,
     name: String(form.get("name") ?? "").trim(),
     about: String(form.get("about") ?? "").trim(),
     visibility: form.get("visibility") === "private" ? "private" : "public",

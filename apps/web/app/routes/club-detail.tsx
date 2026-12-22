@@ -7,6 +7,7 @@ import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
+import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
@@ -129,6 +130,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
             leads={leads}
           />
           <PollsSection readId={club.id} polls={page.polls} leads={leads} member={viewerId} />
+          <ClubWantList clubId={club.id} canWrite={canWrite} />
           {page.readBefore.length > 0 ? (
             <section className="cap-stack" data-gap="4">
               <h2 className="cap-title" data-size="3">
@@ -144,6 +146,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={club.id} meetings={page.meetings} leads />
+          <ClubRecord clubId={club.id} />
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
           {seat.role === "owner" ? null : (
             <Leave

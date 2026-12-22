@@ -146,8 +146,15 @@ export async function deleteList(db: Db, listId: string): Promise<void> {
   await db.delete(readingLists).where(eq(readingLists.id, listId));
 }
 
+/** A reader's own list. A book club's "want to read" list is a row here too, kept in its maker's name, and is nobody's own. */
+const personal = sql`NOT EXISTS (SELECT 1 FROM clubs c WHERE c.want_list_id = reading_lists.id)`;
+
 export async function getListById(db: Db, listId: string): Promise<ReadingList | null> {
-  const [row] = await db.select().from(readingLists).where(eq(readingLists.id, listId)).limit(1);
+  const [row] = await db
+    .select()
+    .from(readingLists)
+    .where(and(eq(readingLists.id, listId), personal))
+    .limit(1);
   return row ?? null;
 }
 
@@ -161,9 +168,11 @@ export async function listListsForUser(
   userId: string,
   opts: { publicOnly?: boolean } = {},
 ): Promise<ReadingList[]> {
-  const where = opts.publicOnly
-    ? and(eq(readingLists.userId, userId), eq(readingLists.isPublic, true))
-    : eq(readingLists.userId, userId);
+  const where = and(
+    eq(readingLists.userId, userId),
+    personal,
+    opts.publicOnly ? eq(readingLists.isPublic, true) : undefined,
+  );
   return db.select().from(readingLists).where(where).orderBy(desc(readingLists.updatedAt));
 }
 
@@ -179,7 +188,7 @@ export async function listSummariesForUser(db: Db, userId: string): Promise<List
     .from(readingListBooks)
     .innerJoin(
       readingLists,
-      and(eq(readingLists.id, readingListBooks.listId), eq(readingLists.userId, userId)),
+      and(eq(readingLists.id, readingListBooks.listId), eq(readingLists.userId, userId), personal),
     )
     .innerJoin(books, eq(books.id, readingListBooks.bookId))
     .orderBy(readingListBooks.listId, readingListBooks.position, readingListBooks.addedAt);

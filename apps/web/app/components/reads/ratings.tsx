@@ -72,7 +72,7 @@ export function Ratings({ readId }: { readId: string }) {
         <p className="cap-text" data-size="small" data-face="ui">
           {others === 1 ? "1 other reader has" : `${others} other readers have`} shared a rating.
           They stay covered until you finish the book.{" "}
-          <button type="button" className="fx-club-sections-btn" onClick={() => setShow(true)}>
+          <button type="button" className="fx-club-sections-btn-2" onClick={() => setShow(true)}>
             Show them
           </button>
         </p>

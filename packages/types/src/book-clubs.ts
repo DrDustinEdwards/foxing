@@ -1,7 +1,7 @@
 // Book clubs. A club is a standing group that reads one book after another: each book is a read that belongs to the club, and the
 // club's members get a seat in it. A club's own seats, talk, polls and people use the read routes with the club's id
 // (`/reads/:id/join`, `/reads/:id/threads`, `/reads/:id/people` and the rest); only what is the club's alone is here.
-import type { ProfileSummary } from "./common";
+import type { BookRef, ProfileSummary } from "./common";
 import type { CreateReadInput, MySeat, ReadCard, ReadPeoplePage } from "./reads";
 import type { ReadMeeting, ReadPoll, ReadThreadItem } from "./talk";
 
@@ -22,6 +22,7 @@ export interface BookClubCard extends BookClubRef {
   leader: ProfileSummary | null;
   memberCount: number;
   canJoin: boolean;
+  goalBooks: number | null;
   /** What the club is reading now, newest first; empty between books. */
   reading: ReadCard[];
 }
@@ -66,18 +67,75 @@ export interface BookClubMemberPage {
 
 export type BookClubPage = BookClubPublicPage | BookClubMemberPage;
 
+/** A book on the club's "Books we want to read" list. */
+export interface WantedBook {
+  book: BookRef;
+  /** Why the club should read it, in the words of whoever put it there. */
+  pitch: string | null;
+  addedBy: ProfileSummary | null;
+  /** The viewer put it there, or runs the club. */
+  canRemove: boolean;
+}
+
+/** A book the club has not read that fits what its members read. */
+export interface SuggestedForClub {
+  book: BookRef;
+  reason: string;
+}
+
+/** A book the club finished. */
+export interface ClubRecordBook {
+  read: { id: string; slug: string | null };
+  book: BookRef;
+  finishedAt: number | null;
+  /** The ratings members shared with that read; null when nobody did. */
+  averageHalf: number | null;
+  ratings: number;
+}
+
+export interface ClubComingUp {
+  /** A meeting, a book's first day, or its last chapter. */
+  kind: "meeting" | "start" | "end";
+  at: number;
+  title: string;
+  /** The read's address part for "start" and "end". */
+  readSlug: string | null;
+}
+
+/** GET /clubs/:id/shelf, for a member: what the club wants to read, what it has read, and what is ahead. */
+export interface ClubShelf {
+  want: WantedBook[];
+  suggestions: SuggestedForClub[];
+  /** Finished books, newest first, and the three its members rated best. */
+  record: { books: ClubRecordBook[]; best: ClubRecordBook[]; comments: number; meetings: number };
+  /** "Our goal: 12 books this year", counted from the club's finished reads. Null when the club set none. */
+  goal: { books: number; finished: number; year: number } | null;
+  /** The next twelve months, soonest first. */
+  comingUp: ClubComingUp[];
+}
+
+export interface AddWantedInput {
+  bookId: string;
+  pitch?: string;
+}
+
 export interface CreateBookClubInput {
   name: string;
   about?: string;
   coverUrl?: string;
   visibility?: "public" | "private";
   memberApproval?: boolean;
+  /** Books the club means to finish this year. */
+  goalBooks?: number;
 }
 
 /** Null clears a field. */
-export type UpdateBookClubInput = Partial<Omit<CreateBookClubInput, "about" | "coverUrl">> & {
+export type UpdateBookClubInput = Partial<
+  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks">
+> & {
   about?: string | null;
   coverUrl?: string | null;
+  goalBooks?: number | null;
 };
 
 /**

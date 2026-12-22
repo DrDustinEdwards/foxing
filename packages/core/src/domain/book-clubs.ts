@@ -35,7 +35,7 @@ export async function createBookClub(
   input: z.infer<typeof createBookClubInput>,
 ): Promise<Row> {
   assertAllowed(input.name, input.about);
-  return clubsRepo.createClub(db, actor.userId, {
+  const club = await clubsRepo.createClub(db, actor.userId, {
     name: input.name,
     description: input.about,
     coverUrl: input.coverUrl,
@@ -43,6 +43,9 @@ export async function createBookClub(
     memberApproval: input.memberApproval,
     publishedAt: new Date(),
   });
+  return input.goalBooks
+    ? (await clubsRepo.updateClub(db, club.id, { goalBooks: input.goalBooks }))!
+    : club;
 }
 
 /** The club's reads, newest first: what it is reading, what it read before, and what its leaders have not published yet. */

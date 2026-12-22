@@ -25,8 +25,8 @@ export default function ClubNew() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { about, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    const made = await run({ ...fields, ...(about && { about }) });
+    const { about, goalBooks, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
+    const made = await run({ ...fields, ...(about && { about }), ...(goalBooks && { goalBooks }) });
     if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);
   }
 

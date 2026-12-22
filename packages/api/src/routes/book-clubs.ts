@@ -1,7 +1,9 @@
 // Book clubs. Only what is the club's alone is here: its list, its page, making and closing one, and "Pick our next book". A club's
 // seats, talk, polls and people are a read's own routes on the club's id (routes/reads.ts, routes/read-talk.ts).
 import {
+  addWantedInput,
   bookClubsDomain,
+  clubShelf,
   createBookClubInput,
   readsDomain,
   startClubReadInput,
@@ -47,18 +49,16 @@ bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
 
 bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { name, ...rest } = await parseJson(c, updateBookClubInput);
+  const { name, goalBooks, ...rest } = await parseJson(c, updateBookClubInput);
   const db = c.get("db");
   const id = c.req.param("id");
   await bookClubsDomain.requireBookClub(db, id);
   // A club's name and about are its row's title and about, changed under a read's own rule: the leader anything, a co-leader the about.
-  const club = await readsDomain.updateRead(
-    db,
-    actor,
-    id,
-    { ...rest, ...(name !== undefined && { title: name }) },
-    readBilling(c),
-  );
+  const patch = { ...rest, ...(name !== undefined && { title: name }) };
+  if (Object.keys(patch).length > 0)
+    await readsDomain.updateRead(db, actor, id, patch, readBilling(c));
+  if (goalBooks !== undefined) await clubShelf.setGoal(db, actor, id, goalBooks);
+  const club = await bookClubsDomain.requireBookClub(db, id);
   return c.json({ club: await views.bookClubCard(db, club) });
 });
 
@@ -77,4 +77,23 @@ bookClubRoutes.post("/clubs/:id/reads", rateLimit("write"), async (c) => {
     bucket: c.env.MEDIA,
   });
   return c.json({ read: await views.readInfo(db, read) }, 201);
+});
+
+// The club's shelf: the books it wants to read, books that fit its members, its record, its goal and what is coming up.
+bookClubRoutes.get("/clubs/:id/shelf", async (c) => {
+  const session = requireSession(c);
+  return c.json(await clubShelf.clubShelf(c.get("db"), c.req.param("id"), session.id));
+});
+
+bookClubRoutes.post("/clubs/:id/want", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, addWantedInput);
+  await clubShelf.addWanted(c.get("db"), actor, c.req.param("id"), input);
+  return c.body(null, 204);
+});
+
+bookClubRoutes.delete("/clubs/:id/want/:bookId", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  await clubShelf.removeWanted(c.get("db"), actor, c.req.param("id"), c.req.param("bookId"));
+  return c.body(null, 204);
 });
