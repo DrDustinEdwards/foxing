@@ -1,0 +1,204 @@
+// Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
+// the read over and sees the emails readers chose to share.
+import { personName } from "@foxing/client/read-words";
+import { type LeaderPage, SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import type { ReadPerson } from "@foxing/types";
+import { useState } from "react";
+import { View } from "react-native";
+import { LeadEmails } from "@/components/lead/lead-emails";
+import {
+  Line,
+  Problem,
+  TextField,
+  confirmAct,
+  useNow,
+  whenText,
+  ShowMore,
+} from "@/components/reads/lead-ui";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
+import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+
+const nameOf = (p: ReadPerson) => personName(p.profile);
+
+/** Removing asks why, which an alert cannot: the reason is kept with the read. */
+function RemoveSheet({
+  person,
+  pending,
+  onClose,
+  onRemove,
+}: {
+  person: ReadPerson | null;
+  pending: boolean;
+  onClose: () => void;
+  onRemove: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const name = person ? nameOf(person) : "this reader";
+  // A reason typed for one reader is never left in the box for the next.
+  const close = () => {
+    setReason("");
+    onClose();
+  };
+  return (
+    <SheetScaffold
+      visible={person !== null}
+      onClose={close}
+      variant="bottom"
+      title={`Remove ${name}?`}
+      accessibilityLabel={`Remove ${name}?`}
+      closeLabel="Keep them"
+      contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
+    >
+      <Line>
+        They lose the book, the notes and the talk at once, and cannot join again unless you lift
+        the ban.
+      </Line>
+      <Line>A paying reader is refunded for the chapters that had not opened.</Line>
+      <TextField
+        label="Why"
+        help="Kept with the read. The reader is not shown it."
+        maxLength={500}
+        value={reason}
+        onChangeText={setReason}
+      />
+      <View className="flex-row" style={{ gap: 10 }}>
+        <Button
+          label="Remove"
+          disabled={pending}
+          onPress={() => {
+            onRemove(reason.trim());
+            setReason("");
+          }}
+        />
+        <Button label="Keep them" quiet onPress={close} />
+      </View>
+    </SheetScaffold>
+  );
+}
+
+export function LeadPeople({
+  page,
+  isLeader,
+  viewerId,
+}: {
+  page: LeaderPage;
+  isLeader: boolean;
+  viewerId: string | null;
+}) {
+  const readId = page.read.id;
+  const total = page.chapters.length;
+  const now = useNow();
+  const [removing, setRemoving] = useState<ReadPerson | null>(null);
+  const { status, setStatus, list, people, pending, error, ban, handOver, actions } = useLeadPeople(
+    {
+      page,
+      isLeader,
+      viewerId,
+      now,
+      ask(act, p) {
+        if (act === "remove") return setRemoving(p);
+        const name = nameOf(p);
+        confirmAct({
+          title: `Hand the read over to ${name}?`,
+          body: [
+            `${name} becomes its leader and you become a co-leader.`,
+            "Only they can hand it back.",
+          ],
+          action: "Hand it over",
+          cancelLabel: "Keep leading",
+          destructive: true,
+          perform: () => handOver.fire({ readId, userId: p.userId }),
+        });
+      },
+    },
+  );
+
+  function facts(p: ReadPerson): string {
+    if (!p.leading) return "";
+    if (status === "active" || status === "past_due") {
+      const last = p.leading.lastFinishedAt
+        ? `, the last ${whenText(p.leading.lastFinishedAt)}`
+        : "";
+      const muted = p.leading.mutedUntil && p.leading.mutedUntil > now ? " · muted" : "";
+      return `${p.leading.chaptersFinished} of ${total} chapters finished${last}${muted}`;
+    }
+    if (status === "banned") return p.leading.banReason ?? "";
+    return p.leading.requestedAt ? `Asked ${whenText(p.leading.requestedAt)}` : "";
+  }
+
+  return (
+    <View style={{ gap: 14 }}>
+      <View accessibilityLabel="Show" className="flex-row flex-wrap" style={{ gap: 8 }}>
+        {SEAT_LISTS.map((l) => (
+          <Pill
+            key={l.value}
+            label={l.label}
+            active={status === l.value}
+            onPress={() => setStatus(l.value)}
+          />
+        ))}
+      </View>
+      {people.length === 0 ? (
+        <Line tone="dim" size={14}>
+          {list.isPending
+            ? "Loading..."
+            : list.isError
+              ? "The list did not load. Pull down to try again."
+              : "Nobody."}
+        </Line>
+      ) : (
+        people.map((p) => {
+          const line = facts(p);
+          return (
+            <View
+              key={p.userId}
+              className="border-b border-border-subtle-light dark:border-border-subtle-dark"
+              style={{ gap: 8, paddingBottom: 12 }}
+            >
+              <View className="flex-row items-center" style={{ gap: 10 }}>
+                <Avatar profile={p.profile} size={32} />
+                <View style={{ flex: 1 }}>
+                  <Line tone="strong" size={15}>
+                    {nameOf(p)}
+                    {SEAT_ROLE[p.role] ? (
+                      <Line tone="dim" size={15}>{` · ${SEAT_ROLE[p.role]}`}</Line>
+                    ) : null}
+                  </Line>
+                  {line ? <Line tone="dim">{line}</Line> : null}
+                </View>
+              </View>
+              <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                {actions(p).map((a) => (
+                  <Button
+                    key={a.label}
+                    label={a.label}
+                    quiet
+                    disabled={pending}
+                    accessibilityLabel={`${a.label}: ${nameOf(p)}`}
+                    onPress={() => a.run()}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })
+      )}
+      <ShowMore list={list} />
+      <Problem error={error} />
+
+      {isLeader ? <LeadEmails readId={readId} /> : null}
+
+      <RemoveSheet
+        person={removing}
+        pending={ban.pending}
+        onClose={() => setRemoving(null)}
+        onRemove={(reason) => {
+          if (removing) ban.fire({ readId, userId: removing.userId, reason: reason || undefined });
+          setRemoving(null);
+        }}
+      />
+    </View>
+  );
+}

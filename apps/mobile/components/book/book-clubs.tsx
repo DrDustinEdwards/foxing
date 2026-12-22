@@ -18,7 +18,7 @@ export function BookClubs({ clubs }: { clubs: W.BookPage["clubs"] }) {
               <Pressable
                 accessibilityRole="button"
                 key={c.id}
-                onPress={() => router.push(`/clubs/${c.id}` as never)}
+                onPress={() => router.push(`/reads/${c.id}` as never)}
                 className="flex-row items-center p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
               >
                 <View style={{ flex: 1 }}>

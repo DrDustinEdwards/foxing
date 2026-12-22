@@ -177,6 +177,7 @@ export default function ProfileScreen() {
               contentContainerStyle={{ gap: 8, marginBottom: 16 }}
             >
               {[
+                { label: "Feed", href: "/feed" },
                 { label: "Saved Passages", href: "/saved-passages" },
                 { label: "Diary", href: "/diary" },
                 { label: "Timeline", href: "/reading-timeline" },

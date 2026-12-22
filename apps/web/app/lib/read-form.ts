@@ -1,9 +1,6 @@
 // The web's part of the read's form: its fields gathered from the submitted form. What they may hold and what is sent is
 // @foxing/client's read-form, shared with the phone.
-import { EVERY_DAY, type ReadFields } from "@foxing/client";
-
-export const money = (cents: number, currency: string) =>
-  (cents / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
+import { EVERY_DAY, type ReadFields } from "@foxing/client/read-form";
 
 /** For a confirm dialog, which stays open only when its action throws: the hook has put the reason on the page behind it. */
 export function must(done: unknown): void {

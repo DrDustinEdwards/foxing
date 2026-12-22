@@ -1,5 +1,5 @@
 // The fields of a read, shared by "Start a read" and the leader's Details: one set of inputs and one way to read them back.
-import { EVERY_DAY } from "@foxing/client";
+import { EVERY_DAY } from "@foxing/client/read-form";
 import type { BookRef, ReadInfo, ReadPace } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";

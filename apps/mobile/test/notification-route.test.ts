@@ -4,20 +4,20 @@ import { notificationRoute } from "../lib/notification-route";
 describe("notificationRoute", () => {
   it("opens the thread a reply or an announcement is in", () => {
     for (const type of ["thread_reply", "post_reply", "announcement"]) {
-      expect(notificationRoute({ type, data: { threadId: "t1" } })).toBe("/clubs/thread/t1");
+      expect(notificationRoute({ type, data: { threadId: "t1" } })).toBe("/reads/thread/t1");
     }
     expect(notificationRoute({ type: "thread_reply", data: {} })).toBeNull();
   });
 
   it("opens the club for its own kinds, or the Clubs tab without an id", () => {
-    expect(notificationRoute({ type: "club_request", data: { clubId: "c1" } })).toBe("/clubs/c1");
-    expect(notificationRoute({ type: "poll", data: {} })).toBe("/(tabs)/clubs");
+    expect(notificationRoute({ type: "club_request", data: { clubId: "c1" } })).toBe("/reads/c1");
+    expect(notificationRoute({ type: "poll", data: {} })).toBe("/(tabs)/reads");
   });
 
   it("opens the read for any kind that names one and has no screen of its own", () => {
     const data = { readId: "r1", chapterId: "ch1" };
-    expect(notificationRoute({ type: "chapter_open", data })).toBe("/clubs/r1");
-    expect(notificationRoute({ type: "a_kind_added_later", data })).toBe("/clubs/r1");
+    expect(notificationRoute({ type: "chapter_open", data })).toBe("/reads/r1/chapters/ch1");
+    expect(notificationRoute({ type: "a_kind_added_later", data })).toBe("/reads/r1/chapters/ch1");
   });
 
   it("opens nothing for a kind it does not know that names no read", () => {

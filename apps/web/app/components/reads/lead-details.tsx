@@ -1,7 +1,5 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import {
-  changedFields,
-  fieldsProblem,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -10,13 +8,20 @@ import {
   useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
+import { changedFields, fieldsProblem } from "@foxing/client/read-form";
+import {
+  type LeaderPage,
+  READ_ENDINGS,
+  leadFacts,
+  type ReadEnding,
+  readEndings,
+} from "@foxing/client/lead";
 import type { UpdateReadInput } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useBrowserZone, useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { LeaderPage } from "~/lib/reads.server";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { formFields, must } from "~/lib/read-form";
@@ -92,7 +97,7 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const code = page.leading.joinCode;
   // A draft's link opens nothing yet, and an ended read takes nobody.
-  if (!code || !page.read.publishedAt || isOver(page)) return null;
+  if (!code || !page.read.publishedAt || leadFacts(page).over) return null;
   const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
   return (
     <section className="cap-stack" data-gap="3">
@@ -142,8 +147,6 @@ function JoinLink({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
     </section>
   );
 }
-
-const isOver = (page: LeaderPage) => !!(page.read.finishedAt ?? page.read.cancelledAt); // codespell:ignore
 
 function Pause({ readId }: { readId: string }) {
   const pause = usePauseRead();
@@ -230,33 +233,6 @@ function NextRead({ page }: { page: LeaderPage }) {
   );
 }
 
-type Ending = "finish" | "cancel" | "delete";
-
-const ENDINGS: Record<Ending, { title: string; body: string[]; action: string }> = {
-  finish: {
-    title: "Finish this read?",
-    body: [
-      "No more chapters open and nobody new can join, unless it is self-paced.",
-      "Its readers keep the book, their notes and the talk.",
-    ],
-    action: "Finish the read",
-  },
-  cancel: {
-    title: "Cancel this read?",
-    body: [
-      "Every seat ends now and the readers are told.",
-      "Paying readers are refunded for the chapters that had not opened.",
-      "This cannot be undone.",
-    ],
-    action: "Cancel the read",
-  },
-  delete: {
-    title: "Delete this draft?",
-    body: ["The draft and its schedule are deleted. This cannot be undone."],
-    action: "Delete the draft",
-  },
-};
-
 /** Finish and cancel end a published read; a draft is deleted. */
 function Endings({ page }: { page: LeaderPage }) {
   const { read } = page;
@@ -264,9 +240,9 @@ function Endings({ page }: { page: LeaderPage }) {
   const finish = useFinishRead();
   const cancel = useCancelRead();
   const remove = useDeleteRead();
-  const confirm = useConfirmAction<Ending>();
+  const confirm = useConfirmAction<ReadEnding>();
 
-  async function perform(ending: Ending) {
+  async function perform(ending: ReadEnding) {
     const readId = read.id;
     if (ending === "finish") must(await finish.run({ readId }));
     if (ending === "cancel") must(await cancel.run({ readId }));
@@ -284,24 +260,22 @@ function Endings({ page }: { page: LeaderPage }) {
         End
       </h2>
       <div className="cap-cluster" data-gap="3">
-        {(read.publishedAt ? (["finish", "cancel"] as const) : (["delete"] as const)).map(
-          (kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="cap-btn"
-              data-variant={kind === "finish" ? undefined : "danger"}
-              onClick={(e) => confirm.ask(kind, e.currentTarget)}
-            >
-              {ENDINGS[kind].action}
-            </button>
-          ),
-        )}
+        {readEndings(read).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="cap-btn"
+            data-variant={kind === "finish" ? undefined : "danger"}
+            onClick={(e) => confirm.ask(kind, e.currentTarget)}
+          >
+            {READ_ENDINGS[kind].action}
+          </button>
+        ))}
       </div>
       <FormError error={finish.error ?? cancel.error ?? remove.error} />
       <ConfirmDialog
         open={ending !== null}
-        {...ENDINGS[ending ?? "finish"]}
+        {...READ_ENDINGS[ending ?? "finish"]}
         cancelLabel="Keep it"
         perform={() => perform(ending ?? "finish")}
         {...confirm.props}
@@ -311,15 +285,14 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
-  const { read } = page;
-  const over = isOver(page);
+  const { pauses, ends, continues } = leadFacts(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
       <JoinLink page={page} isLeader={isLeader} />
-      {read.publishedAt && !over && !read.selfPaced ? <Pause readId={read.id} /> : null}
-      {isLeader && !over ? <Endings page={page} /> : null}
-      {isLeader && read.publishedAt ? <NextRead page={page} /> : null}
+      {pauses ? <Pause readId={page.read.id} /> : null}
+      {ends ? <Endings page={page} /> : null}
+      {continues ? <NextRead page={page} /> : null}
     </div>
   );
 }
