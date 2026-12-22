@@ -14,12 +14,10 @@ import {
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { markChapter, seedPeople, seedRelease } from "./read-fixture";
+import { callApi, seedBook, testApi } from "./test-api";
 
 const db = () => createDb(env.DB);
-const HOUR = 3_600_000;
-const NOW = new Date();
-const ago = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
 const at = (chapter: number, progression: number, highlight = "a passage") => ({
   href: `c${chapter}.xhtml`,
   type: "application/xhtml+xml",
@@ -44,65 +42,16 @@ const save = async (
 const shared = (user: string, chapter: number, progression: number, extra = {}) =>
   save(user, { visibility: "read", readId: "read", locator: at(chapter, progression), ...extra });
 
-async function finish(userId: string, chapterId: string) {
-  const [trip] = await db()
-    .insert(schema.readThroughs)
-    .values({ userId, bookId: "rel", startedAt: ago(30) })
-    .returning({ id: schema.readThroughs.id });
-  await db()
-    .insert(schema.readerChapters)
-    .values({
-      readThroughId: trip.id,
-      chapterId,
-      userId,
-      bookId: "rel",
-      reachedAt: ago(20),
-      finishedAt: ago(10),
-      source: "done",
-    });
-}
+const finish = markChapter;
 
-/** A release of three one-file chapters in a published read: chapter 1 open, chapter 2 opens tomorrow, 3 has no date. */
+/** Chapter 1 open, chapter 2 opens tomorrow, 3 has no date; and a classic beside the release. */
 beforeEach(async () => {
-  const d = db();
-  await d.delete(schema.clubs);
-  await d.delete(schema.books);
-  await d.delete(schema.profiles);
-  await d.delete(schema.user);
-  for (const id of ["writer", "co", "reader", "slow", "gone", "stranger"]) await seedUser(id);
-  await seedBook("rel", { slug: "r_rel", sourceType: "release", addedBy: "writer" });
+  await seedPeople(["writer", "co", "reader", "slow", "gone", "stranger"]);
   await seedBook("classic");
-  const chapters = await d
-    .insert(schema.bookChapters)
-    .values(
-      [0, 1, 2].map((i) => ({
-        bookId: "rel",
-        position: i,
-        title: `Chapter ${i + 1}`,
-        href: `c${i}.xhtml`,
-        spans: [{ href: `c${i}.xhtml`, from: 0, to: 1, weight: 100 }],
-      })),
-    )
-    .returning({ id: schema.bookChapters.id });
-  ids = chapters.map((c) => c.id);
-  await d.insert(schema.clubs).values({
-    id: "read",
-    name: "A read",
-    creatorId: "writer",
-    currentBookId: "rel",
-    publishedAt: ago(48),
-  });
-  await d.insert(schema.readChapters).values([
-    { clubId: "read", chapterId: ids[0], position: 0, opensAt: ago(24) },
-    { clubId: "read", chapterId: ids[1], position: 1, opensAt: ago(-24) },
-    { clubId: "read", chapterId: ids[2], position: 2, opensAt: null },
-  ]);
-  await d.insert(schema.clubMembers).values([
-    { clubId: "read", userId: "writer", role: "owner" },
-    { clubId: "read", userId: "co", role: "moderator" },
-    { clubId: "read", userId: "reader" },
-    { clubId: "read", userId: "slow" },
-    { clubId: "read", userId: "gone", status: "ended" },
+  ids = await seedRelease([
+    { userId: "reader" },
+    { userId: "slow" },
+    { userId: "gone", status: "ended" },
   ]);
 });
 

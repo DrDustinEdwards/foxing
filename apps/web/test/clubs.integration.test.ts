@@ -7,7 +7,10 @@ import { type ClubRoom, clubRoomHub } from "../workers/club-room";
 import { callApi, seedUser, testApi } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
-function captureHub(): { hub: ClubLiveHub; sent: { clubId: string; message: { t: string; tallies?: Record<string, number> }[] }[] } {
+function captureHub(): {
+  hub: ClubLiveHub;
+  sent: { clubId: string; message: { t: string; tallies?: Record<string, number> }[] }[];
+} {
   const sent: { clubId: string; message: { t: string; tallies?: Record<string, number> }[] }[] = [];
   return {
     sent,

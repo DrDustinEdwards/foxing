@@ -1,5 +1,7 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { qs } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
@@ -203,20 +205,17 @@ export function useStats<S extends W.ReadingStats | undefined = undefined>(seed?
   );
 }
 
-/** The reader's own notes across every book, newest first: the first page, seeded by the page that shows it. */
-export function useMyAnnotations<S extends W.MyNotesPage | undefined = undefined>(
-  types: W.NoteType[],
-  seed?: S,
-) {
+/** The reader's own notes across every book, newest first, a page at a time: `fetchNextPage` asks for the next 50. */
+export function useMyAnnotations(types: W.NoteType[]) {
   const api = useApi();
   const list = types.join(",");
-  return useSeededQuery(
-    {
-      queryKey: keys.myAnnotations(list),
-      queryFn: () => api.get<W.MyNotesPage>(`/annotations?types=${list}`),
-    },
-    seed,
-  );
+  return useInfiniteQuery({
+    queryKey: keys.myAnnotations(list),
+    queryFn: ({ pageParam }) =>
+      api.get<W.MyNotesPage>(`/annotations${qs({ types: list, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
 }
 
 export function useVocabulary<S extends W.VocabularyWord[] | undefined = undefined>(seed?: S) {

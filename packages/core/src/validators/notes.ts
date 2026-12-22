@@ -34,10 +34,14 @@ const noteRules = <T extends z.ZodType<NoteShape>>(shape: T) =>
       message: "A comment needs some words.",
       path: ["body"],
     })
-    .refine((v) => !!v.locator || (v.quote?.length ?? 0) <= TYPED_QUOTE, {
-      message: `A typed quote is ${TYPED_QUOTE} characters at most.`,
-      path: ["quote"],
-    })
+    // A commonplace entry is a passage copied out of the reader's own book, kept for themselves: it is never shared, so it runs long.
+    .refine(
+      (v) => !!v.locator || v.type === "commonplace" || (v.quote?.length ?? 0) <= TYPED_QUOTE,
+      {
+        message: `A typed quote is ${TYPED_QUOTE} characters at most.`,
+        path: ["quote"],
+      },
+    )
     .refine((v) => !v.locator || !v.chapterId, {
       message: "A note with a position does not name its chapter.",
       path: ["chapterId"],

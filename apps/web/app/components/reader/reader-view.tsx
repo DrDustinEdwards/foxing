@@ -20,7 +20,6 @@ import {
   type LayerState,
   PROGRESS_DEBOUNCE,
   type ReaderNote,
-  type ReaderPopular,
   SETTINGS_KEY,
   parseLayers,
   parseSettings,
@@ -28,6 +27,7 @@ import {
   anchorFromRect,
   highlightSpecs,
   popularSpecs,
+  splitLayers,
 } from "./reader-types";
 import { ProgressScrubber } from "./reader-scrubber";
 import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
@@ -73,16 +73,10 @@ export function ReaderView(props: ReaderViewProps) {
   const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
   // The layers live in the shared cache: every write patches it first and rolls back on failure.
   const resolved = useBookNotes(book.id, read?.id ?? null, props.layers).data;
-  const { annotations, others, replies, popular } = useMemo(() => {
-    const mine = resolved.mine as ReaderNote[];
-    const shared = [...resolved.leader, ...resolved.group] as ReaderNote[];
-    return {
-      annotations: mine.filter((n) => !n.parentId),
-      others: shared.filter((n) => !n.parentId),
-      replies: [...shared, ...mine].filter((n) => n.parentId),
-      popular: resolved.popular as ReaderPopular[],
-    };
-  }, [resolved]);
+  const { annotations, others, replies, popular } = useMemo(
+    () => splitLayers(resolved),
+    [resolved],
+  );
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());

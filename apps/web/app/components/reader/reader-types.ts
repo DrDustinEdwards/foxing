@@ -1,5 +1,5 @@
 import type { HighlightColor } from "@foxing/core";
-import type { ReadNote } from "@foxing/types";
+import type { BookNotes, ReadNote } from "@foxing/types";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
 import { DEFAULT_SETTINGS, READING_CANVAS, type ReaderSettings } from "~/lib/reader/settings";
@@ -11,6 +11,18 @@ export interface ReaderPopular {
   normalizedText: string;
   count: number;
   locator: Locator | null;
+}
+
+/** The server's layers as the reader uses them: the reader's own marks, their read's, and the answers under either. */
+export function splitLayers(layers: BookNotes) {
+  const mine = layers.mine as ReaderNote[];
+  const shared = [...layers.leader, ...layers.group] as ReaderNote[];
+  return {
+    annotations: mine.filter((n) => !n.parentId),
+    others: shared.filter((n) => !n.parentId),
+    replies: [...shared, ...mine].filter((n) => n.parentId),
+    popular: layers.popular as ReaderPopular[],
+  };
 }
 
 /** What is drawn over the page: the reader's own notes, their read's (the leaders' and the group's), and what many readers marked. */

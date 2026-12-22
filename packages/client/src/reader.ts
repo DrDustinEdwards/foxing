@@ -25,7 +25,8 @@ export function useBookNotes<S extends W.BookNotes | undefined = undefined>(
   const api = useApi();
   return useSeededQuery(
     {
-      queryKey: keys.annotations(bookId),
+      // One answer per read: the book page asks with no read and the reader with one, and they are not the same notes.
+      queryKey: [...keys.annotations(bookId), readId ?? ""],
       queryFn: async () => {
         const all = await api.get<W.BookNotes>(notesPath(bookId, readId));
         for (let page = 1; all.nextCursor && page < NOTE_PAGES; page++) {
@@ -52,7 +53,8 @@ export function useReaderPage(idOrSlug: string) {
 }
 
 function patchLayers(bookId: string, update: (l: W.BookNotes) => W.BookNotes) {
-  return patch<W.BookNotes>(keys.annotations(bookId), update);
+  // Every read's answer for this book holds the reader's own notes, so a write patches them all.
+  return patchAll<W.BookNotes>(keys.annotations(bookId), update);
 }
 
 const noteKeys = ({ bookId }: { bookId: string | null }) => [
@@ -131,8 +133,8 @@ export function useDeleteAnnotation() {
   const without = (id: string) => (list: W.ReadNote[]) => list.filter((n) => n.id !== id);
   return useWrite<{ bookId: string | null; id: string; reason?: string }>({
     write: ({ id, reason }) => api.delete(`/annotations/${id}`, reason ? { reason } : undefined),
-    optimistic: ({ bookId, id }) => [
-      ...(bookId
+    optimistic: ({ bookId, id }) =>
+      bookId
         ? [
             patchLayers(bookId, (l) => ({
               ...l,
@@ -141,12 +143,7 @@ export function useDeleteAnnotation() {
               group: without(id)(l.group),
             })),
           ]
-        : []),
-      patchAll<W.MyNotesPage>(keys.allMyAnnotations, (page) => ({
-        ...page,
-        notes: page.notes.filter((n) => n.id !== id),
-      })),
-    ],
+        : [],
     invalidates: noteKeys,
   });
 }
