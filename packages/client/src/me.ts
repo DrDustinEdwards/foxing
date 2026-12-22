@@ -138,7 +138,9 @@ export function useBillingPortal() {
 /** Back from saving a new card: pays what the reader's failed subscriptions owe with it. */
 export function usePayDue() {
   const api = useApi();
-  return useWrite<void, { paid: number }>({ write: () => api.post("/billing/pay-due") });
+  return useWrite<void, { paid: number; owed: number }>({
+    write: () => api.post("/billing/pay-due"),
+  });
 }
 
 export function useAccountClubs() {

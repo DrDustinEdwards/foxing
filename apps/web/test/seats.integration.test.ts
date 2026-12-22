@@ -333,18 +333,26 @@ describe("a refund", () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${orderId}` });
+    await f.send("charge.dispute.created", { id: "dp_1", payment_intent: `pi_${orderId}` });
     expect((await orderOf(orderId)).status).toBe("disputed");
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${orderId}`, status: "lost" });
+    await f.send("charge.dispute.closed", {
+      id: "dp_1",
+      payment_intent: `pi_${orderId}`,
+      status: "lost",
+    });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
     expect((await orderOf(orderId)).status).toBe("refunded");
     await sweep(f);
     expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
 
     const won = await buySeat(f, "r1", "other");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${won}` });
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${won}`, status: "won" });
+    await f.send("charge.dispute.created", { id: "dp_2", payment_intent: `pi_${won}` });
+    await f.send("charge.dispute.closed", {
+      id: "dp_2",
+      payment_intent: `pi_${won}`,
+      status: "won",
+    });
     expect((await orderOf(won)).status).toBe("paid");
   });
 });
@@ -408,7 +416,7 @@ describe("a monthly seat", () => {
       .update(schema.profiles)
       .set({ stripeCustomerId: "cus_1" })
       .where(eq(schema.profiles.id, "reader"));
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1 });
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
     expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
     await invoice(f, "invoice.paid", "in_2", orderId);

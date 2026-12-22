@@ -102,21 +102,30 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
   const intent = payment.stripePaymentIntentId;
   if (!intent) return;
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
-  const cents = payment.amountCents - payment.refundedCents;
-  let refunded = payment.amountCents;
-  try {
-    await m.client.createRefund({
-      paymentIntentId: intent,
-      amountCents: cents,
-      idempotencyKey: `refund:${payment.id}:${payment.amountCents}:${cents}`,
-    });
-  } catch (err) {
-    if (!(err instanceof StripeError && err.refused)) throw err;
-    // Stripe will not refund that much: part has gone back already, or the bank took it. What Stripe holds is what is written.
-    refunded = (await m.client.getPayment(intent)).refundedCents;
-    if (refunded < payment.amountCents) throw err;
-  }
+  const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);
+  if (refunded < payment.amountCents) throw new Error(`Stripe would not refund ${intent}.`);
   await applyRefund(m.db, intent, refunded, now);
+}
+
+/**
+ * Asks Stripe to give `cents` more of a payment back, and returns what Stripe then says has gone back of it in all, for the
+ * refund's own code to write down. Stripe is read rather than trusted to have done as asked: it may refuse (part has gone back
+ * already, or a bank holds it), and an ask it has seen before (`key`) changes nothing.
+ */
+export async function refundAtStripe(
+  m: Money,
+  payment: OrderPayment,
+  cents: number,
+  key = `${payment.id}:${payment.amountCents}:${cents}`,
+) {
+  const intent = payment.stripePaymentIntentId;
+  if (!intent || cents <= 0) return payment.refundedCents;
+  await m.client
+    .createRefund({ paymentIntentId: intent, amountCents: cents, idempotencyKey: `refund:${key}` })
+    .catch((err) => {
+      if (!(err instanceof StripeError && err.refused)) throw err;
+    });
+  return (await m.client.getPayment(intent)).refundedCents;
 }
 
 /**

@@ -4,7 +4,7 @@ import type { BillingEventLite } from "./client";
 /**
  * Plus lasts while its payment is being retried: a failed charge alone is not a reason to take it away. `unpaid` is Stripe having
  * stopped its own retries with the subscription still there to be paid, so it counts the same; Foxing ends an overdue one itself
- * (settle.ts, endOverdue). It ends when the subscription is canceled.
+ * (order-events.ts, sweepPayments). It ends when the subscription is canceled.
  */
 export function tierForStatus(status: string): "free" | "plus" {
   return ["active", "trialing", "past_due", "unpaid"].includes(status) ? "plus" : "free";
@@ -46,7 +46,7 @@ export type BillingIntent =
   | {
       op: "dispute";
       paymentIntentId: string;
-      disputeId: string | null;
+      disputeId: string;
       /** Null while it is open. */
       lost: boolean | null;
       /** What the bank is asking back. */
@@ -129,12 +129,13 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
     case "charge.dispute.created":
     case "charge.dispute.closed": {
       const paymentIntentId = str(o.payment_intent);
-      if (!paymentIntentId) return { op: "ignore" };
+      const disputeId = str(o.id);
+      if (!paymentIntentId || !disputeId) return { op: "ignore" };
       const closed = event.type === "charge.dispute.closed";
       return {
         op: "dispute",
         paymentIntentId,
-        disputeId: str(o.id),
+        disputeId,
         lost: closed ? o.status === "lost" : null,
         amountCents: typeof o.amount === "number" ? o.amount : null,
         refundable: String(o.status).startsWith("warning") && o.is_charge_refundable === true,

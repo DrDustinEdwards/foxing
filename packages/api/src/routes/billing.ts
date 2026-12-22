@@ -53,7 +53,7 @@ billingRoutes.post("/billing/portal", rateLimit("write"), async (c) => {
 });
 
 billingRoutes.post("/billing/pay-due", rateLimit("write"), async (c) =>
-  c.json({ paid: await ordersDomain.payWithNewCard(money(c), requireSession(c).id) }),
+  c.json(await ordersDomain.payWithNewCard(money(c), requireSession(c).id)),
 );
 
 billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {

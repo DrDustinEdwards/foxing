@@ -418,6 +418,65 @@ describe("a payment a bank is disputing", () => {
     expect(f.asked.refunds).toHaveLength(1);
   });
 
+  it("gives back only what is asked, once, however often the bank's question is delivered", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const orderId = await buySeat(f, "r1", "reader");
+    const inquiry = {
+      id: "dp_1",
+      payment_intent: `pi_${orderId}`,
+      amount: 1000,
+      status: "warning_needs_response",
+      is_charge_refundable: true,
+    };
+    await f.send("charge.dispute.created", inquiry);
+    await f.send("charge.dispute.created", inquiry);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+    // Written down by the refund's own code, without waiting for Stripe's event.
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 1000 });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+  });
+
+  it("is not marked by an opening that arrives after its end", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const won = await pay(f, "r1", "reader");
+    const dispute = { id: "dp_1", payment_intent: `pi_${won}`, amount: 3000 };
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect(await orderOf(won)).toMatchObject({ status: "paid" });
+    expect((await paymentsOf(won))[0].disputedCents).toBeNull();
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(1);
+
+    const lost = await pay(f, "r1", "other");
+    const second = { id: "dp_2", payment_intent: `pi_${lost}`, amount: 3000 };
+    await f.send("charge.dispute.closed", { ...second, status: "lost" });
+    await f.send("charge.dispute.created", { ...second, status: "needs_response" });
+    await f.send("charge.dispute.closed", { ...second, status: "lost" });
+    expect(await orderOf(lost)).toMatchObject({ status: "refunded", refundedCents: 3000 });
+    expect((await paymentsOf(lost))[0].disputedCents).toBeNull();
+    // A new dispute of the first payment is a new matter.
+    await f.send("charge.dispute.created", { ...dispute, id: "dp_3", status: "needs_response" });
+    expect(await orderOf(won)).toMatchObject({ status: "disputed" });
+  });
+
+  it("won after its monthly seat ended leaves the seat ended", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
+    const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    // The month ran out while the bank was deciding.
+    f.set.subs.set("sub_seat", { status: "canceled" });
+    await f.send("customer.subscription.deleted", { id: "sub_seat", customer: "cus_1" });
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+    expect((await seatOf("r1", "reader")).status).toBe("ended");
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBeNull();
+  });
+
   it("ends a monthly seat and its subscription when the bank gives the month back", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
@@ -444,6 +503,13 @@ describe("a payment a bank is disputing", () => {
     expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_1", amountCents: 1000 }]);
     expect((await orderOf(orderId)).stripeSubscriptionId).toBe("sub_seat");
+
+    // Stripe will not refund what a bank already holds: that is not a failure to try again for ever.
+    const held = await buySeat(f, "r1", "third");
+    f.set.refuseRefund = true;
+    await f.send("radar.early_fraud_warning.created", { ...warning, payment_intent: `pi_${held}` });
+    f.set.refuseRefund = false;
+    expect(await orderOf(held)).toMatchObject({ status: "paid", refundedCents: 0 });
 
     // A large one is left for a person: Stripe's own rules may already be handling it.
     await seedRead("r2", { priceCents: 3000 });

@@ -8,7 +8,6 @@ import {
   type BillingIntent,
   type BillingSubscriptionLite,
   PLUS_PRICING,
-  SMALL_DISPUTE_CENTS,
   interpretStripeEvent,
   tierForStatus,
 } from "../billing";
@@ -16,25 +15,31 @@ import { boughtRepo, ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "..
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { notifications } from "../schema";
 
+import { disputeStmts, fraudWarningStmts } from "./disputes";
 import type { Money } from "./orders";
-import { applyRefund, each, moneyBackStmts, refundStmts, sweepPayments as sweep } from "./settle";
+import { applyRefund, each, refundStmts, sweepPayments as sweep } from "./settle";
 
 /**
  * The five-minute job. After the money is moved, a subscription whose card is still failing is ended before it would be charged for
  * a second month or year, and one that has never been paid (a Plus trial whose first charge failed) is ended at once. Stripe is
- * read again first: a card that has paid since is left alone. Ending cancels what is still owed, so nothing can be paid for it.
+ * read again first and decides: a card that has paid since is left alone, and so is one Stripe says was paid before, whose
+ * payments were never written down here. Ending cancels what is still owed, so nothing can be paid for it.
  */
 export async function sweepPayments(m: Money, clock = () => new Date()) {
   const swept = await sweep(m, clock);
-  const overdue = await ordersRepo.listOverdue(m.db, clock());
+  const now = clock();
   await each(
     "overdue",
-    overdue,
-    (order) => order.id,
-    async (order) => {
+    await ordersRepo.listOverdue(m.db, now),
+    ({ order }) => order.id,
+    async ({ order, paid }) => {
       const id = order.stripeSubscriptionId ?? "";
       const sub = await m.client.getSubscription(id);
-      if (orderStatus(sub.status) === "past_due") await m.client.endSubscription(id, "now");
+      if (ordersRepo.statusOf(sub.status) === "past_due") {
+        const over = ordersRepo.graceOver(seconds(sub.currentPeriodEnd), order.priceKind, now);
+        if (!over && (paid || (await m.client.hasPaid(id)))) return;
+        await m.client.endSubscription(id, "now");
+      }
       await ordersRepo.runBatch(m.db, await subscriptionStmts(m, id, sub.customerId, order.id));
     },
   );
@@ -42,14 +47,6 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
 }
 
 const seconds = (unix: number | null) => (unix ? new Date(unix * 1000) : null);
-
-/** A subscription's Stripe status as an order's. One Stripe has stopped retrying (`unpaid`) can still be paid, so it is past due. */
-function orderStatus(status: string): "paid" | "past_due" | typeof ordersRepo.CANCELED | "pending" {
-  if (status === "active" || status === "trialing") return "paid";
-  if (status === "past_due" || status === "unpaid") return "past_due";
-  if (status === "incomplete") return "pending";
-  return ordersRepo.CANCELED;
-}
 
 /** Plus: the customer's current Plus subscription decides, whichever subscription the event was about. */
 async function plusStmts(
@@ -64,7 +61,7 @@ async function plusStmts(
     logEvent("billing_unknown_subscription", { customerId }, { level: "error" });
     return [];
   }
-  const status = orderStatus(sub.status);
+  const status = ordersRepo.statusOf(sub.status);
   const periodEnd = seconds(sub.currentPeriodEnd);
   const values = { status, periodEnd, endsAtPeriodEnd: sub.cancelAtPeriodEnd };
   const order =
@@ -94,7 +91,8 @@ async function plusStmts(
         }),
     plusRepo.endOtherPlusStmt(m.db, userId, sub.id),
     plusRepo.plusTierStmt(m.db, userId, sub.status, periodEnd),
-    ...(status === "past_due"
+    // One that has never paid is ended at once, so there is nothing to keep.
+    ...(status === "past_due" && order && (await ordersRepo.listPayments(m.db, [order.id])).length
       ? [problemStmt(m.db, userId, "Update your card to keep Foxing Plus.", `plus:${sub.id}`, sub)]
       : []),
   ];
@@ -124,20 +122,21 @@ function problemStmt(
 
 /**
  * A seat's monthly or yearly subscription as Stripe has it now. One whose card failed keeps its seat while the card is retried; the
- * five-minute job ends it when its time is up (settle.ts, endOverdue).
+ * five-minute job ends it when its time is up (sweepPayments).
  */
 async function seatSubscriptionStmts(m: Money, order: Order, subscriptionId: string) {
   const { db } = m;
   const sub = await m.client.getSubscription(subscriptionId);
-  const status = orderStatus(sub.status);
+  const status = ordersRepo.statusOf(sub.status);
   if (status === "pending") return [];
   const stmts: Stmt[] = [
-    // A refunded or disputed order keeps saying so after its subscription ends.
+    // A refunded order keeps saying so after its subscription ends. A disputed one is over with its subscription: what the bank
+    // still asks back is on the payment.
     ordersRepo.setOrderStmt(
       db,
       order.id,
       { status, periodEnd: seconds(sub.currentPeriodEnd), endsAtPeriodEnd: sub.cancelAtPeriodEnd },
-      ["paid", "past_due"],
+      status === ordersRepo.CANCELED ? ["paid", "past_due", "disputed"] : ["paid", "past_due"],
     ),
   ];
   if (!order.clubId || !order.userId) return stmts;
@@ -168,8 +167,14 @@ async function subscriptionStmts(
   const profile = order?.userId
     ? await profilesRepo.getProfileById(m.db, order.userId)
     : await profilesRepo.getProfileByStripeCustomerId(m.db, customerId);
-  // Not linked yet (the subscription's event came before its checkout's); the checkout's event will do this.
-  return profile ? plusStmts(m, profile.id, customerId) : [];
+  if (profile) return plusStmts(m, profile.id, customerId);
+  // Not linked yet (the subscription's event came before its checkout's): the checkout's event will do this. Or its reader is
+  // gone: the order still follows its subscription, so it is not left owing for good.
+  if (!order) return [];
+  const status = ordersRepo.statusOf((await m.client.getSubscription(subscriptionId)).status);
+  return status === "pending"
+    ? []
+    : [ordersRepo.setOrderStmt(m.db, order.id, { status }, ["paid", "past_due"])];
 }
 
 async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<Stmt[]> {
@@ -213,7 +218,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           ordersRepo.setOrderStmt(
             db,
             order.id,
-            { ...ids, status: orderStatus(sub.status), periodEnd },
+            { ...ids, status: ordersRepo.statusOf(sub.status), periodEnd },
             ["pending", "expired"],
           ),
           plusRepo.plusTierStmt(db, order.userId, sub.status, periodEnd),
@@ -257,7 +262,12 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       if (!paymentIntentId || intent.amountCents === 0)
         return order.invoiceRef ? boughtRepo.paidStmts(db, order, {}, now) : [];
       // A month's invoice paid after its subscription had ended, and the seat or Plus with it, buys nothing: it goes straight back.
-      if (intent.subscriptionId && order.status === ordersRepo.CANCELED) {
+      // Stripe's word on the subscription decides, so one paid in the moment it was being ended goes back too.
+      const ended =
+        !!intent.subscriptionId &&
+        ordersRepo.statusOf((await m.client.getSubscription(intent.subscriptionId)).status) ===
+          ordersRepo.CANCELED;
+      if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
         await m.client.createRefund({
           paymentIntentId,
@@ -291,74 +301,10 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
     }
     case "refund":
       return refundStmts(db, intent.paymentIntentId, intent.refundedCents, now);
-    case "dispute": {
-      const found = await ordersRepo.getPaymentByIntent(db, intent.paymentIntentId);
-      if (!found) return [];
-      const { order, payment } = found;
-      const asked = Math.min(intent.amountCents ?? payment.amountCents, payment.amountCents);
-      const mark = (cents: number | null) => paymentsRepo.disputedStmt(db, payment.id, cents);
-      const subscribed = order.stripeSubscriptionId;
-      if (intent.lost === null) {
-        // Nothing more is charged to someone whose bank is taking a payment back: the subscription stops at the end of what is paid.
-        if (subscribed) await m.client.endSubscription(subscribed, "period_end");
-        // Too small to contest. While the bank is only asking, a refund ends it with no dispute fee; after that it is accepted.
-        if (asked <= SMALL_DISPUTE_CENTS) {
-          if (intent.refundable) {
-            await m.client.createRefund({
-              paymentIntentId: intent.paymentIntentId,
-              amountCents: payment.amountCents - payment.refundedCents,
-              idempotencyKey: `refund:inquiry:${payment.id}`,
-            });
-            return [];
-          }
-          if (intent.disputeId) await m.client.closeDispute(intent.disputeId);
-        }
-        return [
-          mark(asked),
-          // Plus has no "disputed": its order follows its subscription.
-          ...(order.kind === "plus"
-            ? []
-            : [
-                ordersRepo.setOrderStmt(db, order.id, { status: "disputed" }, ["paid", "past_due"]),
-              ]),
-        ];
-      }
-      // Its renewals were stopped when the dispute opened, and stay stopped.
-      const back = ordersRepo.setOrderStmt(
-        db,
-        order.id,
-        { status: "paid", endsAtPeriodEnd: !!subscribed },
-        ["disputed"],
-      );
-      if (!intent.lost) return [mark(null), back];
-      // The bank gave the money back to the buyer: what was asked counts as refunded, and the leader's share of it is owed back.
-      const refunded = Math.min(payment.amountCents, payment.refundedCents + asked);
-      const stmts = [mark(null), ...moneyBackStmts(db, order, payment, refunded, now)];
-      if (refunded < payment.amountCents) return [...stmts, back];
-      // All of it: a subscription ends now, and Plus with it by its event. A seat is over here and now.
-      if (subscribed) await m.client.endSubscription(subscribed, "now");
-      if (subscribed && order.kind === "seat")
-        stmts.push(
-          ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["disputed"]),
-          ...boughtRepo.endStmts(db, order),
-        );
-      return stmts;
-    }
-    case "fraud_warning": {
-      const found = await ordersRepo.getPaymentByIntent(db, intent.paymentIntentId);
-      if (!found || found.payment.amountCents > SMALL_DISPUTE_CENTS) return [];
-      const { order, payment } = found;
-      // The bank suspects the card was used without its owner: the money goes back before a dispute and its fee can come.
-      if (order.stripeSubscriptionId)
-        await m.client.endSubscription(order.stripeSubscriptionId, "now");
-      if (payment.refundedCents < payment.amountCents)
-        await m.client.createRefund({
-          paymentIntentId: intent.paymentIntentId,
-          amountCents: payment.amountCents - payment.refundedCents,
-          idempotencyKey: `refund:warning:${payment.id}`,
-        });
-      return [];
-    }
+    case "dispute":
+      return disputeStmts(m, intent, now);
+    case "fraud_warning":
+      return fraudWarningStmts(m, intent, now);
     case "account": {
       const row = await paymentsRepo.getLeaderAccountByStripeId(db, intent.accountId);
       return row ? leaderAccountStmts(m, row) : [];
@@ -432,7 +378,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     async (order) => {
       if (!order.stripeSubscriptionId) return;
       const sub = await client.getSubscription(order.stripeSubscriptionId);
-      if (orderStatus(sub.status) === order.status) return;
+      if (ordersRepo.statusOf(sub.status) === order.status) return;
       fixed({ orderId: order.id, stripe: sub.status });
       await ordersRepo.runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
     },

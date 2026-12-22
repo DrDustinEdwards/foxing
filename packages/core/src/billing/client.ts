@@ -90,9 +90,14 @@ export interface BillingClient extends ConnectClient {
   endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
   /**
    * After the customer saved a new card: makes it each subscription's card and pays what each still owes with it. Returns how
-   * many invoices were paid; one the card is refused for stays open, and Stripe's event says so.
+   * many invoices were paid and how many are still owed: one the card is refused for stays open, and Stripe's event says so.
    */
-  payWhatIsDue(customerId: string, subscriptionIds: string[]): Promise<number>;
+  payWhatIsDue(
+    customerId: string,
+    subscriptionIds: string[],
+  ): Promise<{ paid: number; owed: number }>;
+  /** Whether the subscription has ever been paid any money: a trial's free first invoice is not that. */
+  hasPaid(subscriptionId: string): Promise<boolean>;
   /** Accepts a dispute as lost, with no evidence sent. It cannot be undone. One already closed is left as it is. */
   closeDispute(disputeId: string): Promise<void>;
   /** Removes the customer and their cards from Stripe for good, ending every subscription they have. */
@@ -172,16 +177,18 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       return false;
     }
   };
-  /** A subscription's invoices that are finalized and unpaid (https://docs.stripe.com/api/invoices/list). */
-  const openInvoices = async (subscriptionId: string) =>
-    (
-      await call<{ data: { id: string }[] }>("GET", "invoices", {
+  /** A subscription's invoices in one state (https://docs.stripe.com/api/invoices/list); none when Stripe no longer knows it. */
+  const invoices = async (subscriptionId: string, status: "open" | "paid") => {
+    let found: { id: string; amount_paid: number }[] = [];
+    await unlessRefused(
+      call<{ data: typeof found }>("GET", "invoices", {
         subscription: subscriptionId,
-        status: "open",
+        status,
         limit: 100,
-      })
-    ).data.map((invoice) => invoice.id);
-
+      }).then((list) => (found = list.data ?? [])),
+    );
+    return found;
+  };
   return {
     async createCheckoutSession(a) {
       const monthly = "priceId" in a.line || a.line.monthly;
@@ -248,7 +255,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       };
       const session = await call<{ url: string }>("POST", "billing_portal/sessions", {
         customer: a.customerId,
-        return_url: a.returnUrl,
+        // Leaving without saving a card comes back to the plain page: only a saved card comes back to be charged.
+        return_url: a.updateCard ? a.returnUrl.split("?")[0] : a.returnUrl,
         ...(a.updateCard ? { flow_data: flow } : {}),
       });
       return { url: session.url };
@@ -370,11 +378,12 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         );
         return;
       }
-      // Canceling stops Stripe collecting an open invoice, but its link could still be paid: https://docs.stripe.com/billing/subscriptions/overview
-      let open: string[] = [];
-      await unlessRefused(openInvoices(subscriptionId).then((ids) => (open = ids)));
-      for (const invoice of open) await this.voidInvoice(invoice);
       await unlessRefused(call("DELETE", `subscriptions/${id(subscriptionId)}`));
+      // Canceling stops Stripe collecting an open invoice, but its link could still be paid
+      // (https://docs.stripe.com/billing/subscriptions/cancel). Canceled first: a subscription must never be left alive with
+      // nothing owed.
+      for (const invoice of await invoices(subscriptionId, "open"))
+        await this.voidInvoice(invoice.id);
     },
 
     // The portal saves a new card on the customer; a subscription Checkout made keeps its own card, so it is set there too
@@ -384,19 +393,27 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         invoice_settings?: { default_payment_method?: string | null };
       }>("GET", `customers/${id(customerId)}`);
       const card = customer.invoice_settings?.default_payment_method;
-      if (!card) return 0;
       let paid = 0;
+      let owed = 0;
       for (const subscriptionId of subscriptionIds) {
-        await call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card });
-        for (const invoice of await openInvoices(subscriptionId))
-          if (
-            await unlessRefused(
-              call("POST", `invoices/${id(invoice)}/pay`, { payment_method: card }),
-            )
-          )
-            paid += 1;
+        // One that has just ended, or is not theirs, does not keep the others from being paid.
+        const theirs =
+          !!card &&
+          (await unlessRefused(
+            call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
+          ));
+        for (const invoice of await invoices(subscriptionId, "open")) {
+          const pay = () =>
+            call("POST", `invoices/${id(invoice.id)}/pay`, { payment_method: card });
+          if (theirs && (await unlessRefused(pay()))) paid += 1;
+          else owed += 1;
+        }
       }
-      return paid;
+      return { paid, owed };
+    },
+
+    async hasPaid(subscriptionId) {
+      return (await invoices(subscriptionId, "paid")).some((invoice) => invoice.amount_paid > 0);
     },
 
     // https://docs.stripe.com/api/disputes/close

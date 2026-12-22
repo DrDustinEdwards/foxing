@@ -130,12 +130,13 @@ describe("interpretStripeEvent", () => {
       paymentIntentId: "pi_1",
       refundedCents: 400,
     });
-    expect(event("charge.dispute.created", { payment_intent: "pi_1" })).toMatchObject({
+    expect(event("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1" })).toMatchObject({
       lost: null,
-      disputeId: null,
+      disputeId: "dp_1",
       amountCents: null,
       refundable: false,
     });
+    expect(event("charge.dispute.created", { payment_intent: "pi_1" }).op).toBe("ignore");
     // While the bank is only asking, the charge can still be refunded.
     const inquiry = { id: "dp_1", payment_intent: "pi_1", amount: 900, is_charge_refundable: true };
     expect(
@@ -153,11 +154,11 @@ describe("interpretStripeEvent", () => {
       "ignore",
     );
     expect(
-      event("charge.dispute.closed", { payment_intent: "pi_1", status: "lost" }),
+      event("charge.dispute.closed", { id: "dp_1", payment_intent: "pi_1", status: "lost" }),
     ).toMatchObject({ op: "dispute", lost: true });
-    expect(event("charge.dispute.closed", { payment_intent: "pi_1", status: "won" })).toMatchObject(
-      { lost: false },
-    );
+    expect(
+      event("charge.dispute.closed", { id: "dp_1", payment_intent: "pi_1", status: "won" }),
+    ).toMatchObject({ lost: false });
     expect(event("account.updated", { id: "acct_1" }, "acct_1")).toEqual({
       op: "account",
       accountId: "acct_1",
@@ -672,8 +673,8 @@ describe("the Stripe client", () => {
     await client.endSubscription("sub_1", "now");
     await client.endSubscription("sub_1", "period_end");
     expect(sent.map((s) => [s.method, s.body])).toEqual([
-      ["GET", ""],
       ["DELETE", ""],
+      ["GET", ""],
       ["POST", "cancel_at_period_end=true"],
     ]);
     // A key that may not stop it is a failure to report, not a subscription already gone.
@@ -684,27 +685,51 @@ describe("the Stripe client", () => {
   const paths = (sent: { method: string; url: string }[]) =>
     sent.map((s) => `${s.method} ${s.url.replace("https://api.stripe.com/v1/", "")}`);
 
-  it("cancels what a subscription still owes before ending it now", async () => {
-    const sent = stripe({ body: { data: [{ id: "in_1" }, { id: "in_2" }] } }, { body: {} });
+  it("ends a subscription first, then cancels what it still owes", async () => {
+    const sent = stripe(
+      { body: {} },
+      { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
+      { body: {} },
+    );
     await client.endSubscription("sub_1", "now");
     expect(paths(sent)).toEqual([
+      "DELETE subscriptions/sub_1",
       "GET invoices?subscription=sub_1&status=open&limit=100",
       "POST invoices/in_1/void",
       "POST invoices/in_2/void",
-      "DELETE subscriptions/sub_1",
     ]);
+  });
+
+  it("says a subscription has been paid only when money came in, not for a trial's free invoice", async () => {
+    const sent = stripe({ body: { data: [{ id: "in_1", amount_paid: 0 }] } });
+    expect(await client.hasPaid("sub_1")).toBe(false);
+    expect(paths(sent)).toEqual(["GET invoices?subscription=sub_1&status=paid&limit=100"]);
+    stripe({
+      body: {
+        data: [
+          { id: "in_1", amount_paid: 0 },
+          { id: "in_2", amount_paid: 799 },
+        ],
+      },
+    });
+    expect(await client.hasPaid("sub_1")).toBe(true);
   });
 
   it("opens the portal on its new-card step only when asked, and pays what is owed with the saved card", async () => {
     const portal = stripe({ body: { url: "https://stripe.test/portal" } });
     const args = { customerId: "cus_1", returnUrl: "https://foxing.app/settings" };
     await client.createPortalSession(args);
-    await client.createPortalSession({ ...args, updateCard: true });
+    // Leaving without saving a card comes back to the plain page.
+    await client.createPortalSession({
+      customerId: "cus_1",
+      returnUrl: "https://foxing.app/settings?billing=card",
+      updateCard: true,
+    });
     expect(portal[0].body).toBe("customer=cus_1&return_url=https://foxing.app/settings");
     expect(portal[1].body).toBe(
       "customer=cus_1&return_url=https://foxing.app/settings&flow_data[type]=payment_method_update" +
         "&flow_data[after_completion][type]=redirect" +
-        "&flow_data[after_completion][redirect][return_url]=https://foxing.app/settings",
+        "&flow_data[after_completion][redirect][return_url]=https://foxing.app/settings?billing=card",
     );
 
     const sent = stripe(
@@ -715,7 +740,7 @@ describe("the Stripe client", () => {
       // The new card is refused for the second: it stays open, and Stripe's event says so.
       { status: 402, body: { error: { code: "card_declined" } } },
     );
-    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toBe(1);
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
     expect(paths(sent)).toEqual([
       "GET customers/cus_1",
       "POST subscriptions/sub_1",
@@ -725,10 +750,27 @@ describe("the Stripe client", () => {
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
     expect(sent[3].body).toBe("payment_method=pm_new");
-    // No card was saved: nothing is tried.
-    const none = stripe({ body: { invoice_settings: { default_payment_method: null } } });
-    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toBe(0);
-    expect(none).toHaveLength(1);
+    // No card was saved: nothing is tried, and what is open is still owed.
+    const none = stripe(
+      { body: { invoice_settings: { default_payment_method: null } } },
+      { body: { data: [{ id: "in_1" }] } },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 0, owed: 1 });
+    expect(paths(none)).toEqual([
+      "GET customers/cus_1",
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+    ]);
+    // A subscription that has just ended does not keep the next from being paid.
+    const two = stripe(
+      { body: { invoice_settings: { default_payment_method: "pm_new" } } },
+      { status: 404, body: { error: { code: "resource_missing" } } },
+      { body: { data: [] } },
+      { body: {} },
+      { body: { data: [{ id: "in_9" }] } },
+      { body: {} },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_gone", "sub_2"])).toEqual({ paid: 1, owed: 0 });
+    expect(paths(two).at(-1)).toBe("POST invoices/in_9/pay");
   });
 
   it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {

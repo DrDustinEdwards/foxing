@@ -1,6 +1,6 @@
 // Plus, on the web through Stripe and on a phone through its store.
 import { env } from "cloudflare:test";
-import { billing, orderEvents, ordersRepo, schema } from "@foxing/core";
+import { billing, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -194,7 +194,7 @@ describe("Plus", () => {
   it("sends back an invoice paid after Plus had ended", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    f.set.current = { status: "canceled" };
+    fails(f, { status: "canceled" });
     await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
     await invoice(f, "invoice.paid", "in_late");
@@ -226,12 +226,30 @@ describe("Plus", () => {
   it("ends at once when the trial's first charge fails: a card that never paid gets no grace", async () => {
     const f = fakeStripe();
     await subscribed(f);
-    fails(f);
+    fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400 });
     await f.send("customer.subscription.updated", { id: "sub_plus", customer: "cus_1" });
     expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // There is nothing to keep, so nothing is said about keeping it.
+    expect(await db().select().from(schema.notifications)).toEqual([]);
     await sweep(f);
     expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("gives the grace to a subscriber whose payments were never written down here, when Stripe says they paid", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    f.set.paidBefore.add("sub_plus");
+    fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 365 * 86400 });
+    await db().update(schema.orders).set({ priceKind: "annual" });
+    await f.send("customer.subscription.updated", { id: "sub_plus", customer: "cus_1" });
+    await sweep(f, new Date(Date.now() + 26 * DAY));
+    expect(f.asked.ended).toEqual([]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // A year's subscription gets the same 27 days, not a year of them.
+    await sweep(f, new Date(Date.now() + 27 * DAY + 60_000));
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
   });
 
   it("marks a payment that came in after its card failed, and pays what is owed with a new card", async () => {
@@ -239,7 +257,7 @@ describe("Plus", () => {
     const orderId = await subscribed(f);
     await invoice(f, "invoice.paid", "in_1");
     // Nothing is owed: nothing is asked of Stripe.
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0 });
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 0 });
     fails(f);
     await invoice(f, "invoice.payment_failed", "in_2");
 
@@ -252,8 +270,12 @@ describe("Plus", () => {
         updateCard: true,
       },
     ]);
-    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1 });
-    expect(f.asked.paidDue).toEqual([["sub_plus"]]);
+    // The new card is declined: it is still owed, and the reader is told so.
+    f.set.cardRefused = true;
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 1 });
+    f.set.cardRefused = false;
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    expect(f.asked.paidDue).toEqual([["sub_plus"], ["sub_plus"]]);
 
     f.set.subs.set("sub_plus", { status: "active" });
     f.set.current = { status: "active" };
@@ -384,6 +406,10 @@ describe("Plus", () => {
     ]);
     // Their cards and details leave Stripe with them.
     expect(f.asked.customersDeleted).toEqual(["cus_1"]);
+    // Should the deletion fail after this, the account no longer names a customer Stripe does not have.
+    await seedUser("staying", "free", { stripeCustomerId: "cus_9" });
+    await ordersDomain.endBuyerBilling(f.m, "staying");
+    expect((await profileOf("staying")).stripeCustomerId).toBeNull();
 
     // A checkout left open in another tab is closed at Stripe. Paid all the same, it has nobody to seat: the money goes back.
     await seedRead("r2");

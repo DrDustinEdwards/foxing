@@ -71,6 +71,14 @@ export async function getOrderByProviderRef(db: Db, provider: string, ref: strin
   return row ?? null;
 }
 
+/** A subscription's Stripe status as an order's. One Stripe has stopped retrying (`unpaid`) can still be paid, so it is past due. */
+export function statusOf(status: string): "paid" | "past_due" | typeof CANCELED | "pending" {
+  if (status === "active" || status === "trialing") return "paid";
+  if (status === "past_due" || status === "unpaid") return "past_due";
+  if (status === "incomplete") return "pending";
+  return CANCELED;
+}
+
 export async function listOrdersForUser(db: Db, userId: string): Promise<Order[]> {
   return db
     .select()
@@ -213,11 +221,20 @@ export function setOrderStmt(
     .where(and(eq(orders.id, id), inArray(orders.status, whereStatuses)));
 }
 
+/** When a failing subscription's time is up: PAST_DUE_DAYS into the period its failed charge was for. */
+export function graceOver(periodEnd: Date | null, priceKind: string | null, now: Date) {
+  const DAY = 24 * 60 * 60_000;
+  return (
+    !!periodEnd &&
+    periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(priceKind)) * DAY <= now.getTime()
+  );
+}
+
 /**
- * Subscriptions whose card is failing and whose time is up: PAST_DUE_DAYS into the period the failed charge was for, or at once when
- * no payment was ever made.
+ * Subscriptions whose card is failing and that may be due to end: their time is up as last heard, or no payment of theirs is
+ * written down. `paid` says which; Stripe is asked before anything ends.
  */
-export async function listOverdue(db: Db, now: Date): Promise<Order[]> {
+export async function listOverdue(db: Db, now: Date) {
   const rows = await db
     .select({
       order: orders,
@@ -228,16 +245,9 @@ export async function listOverdue(db: Db, now: Date): Promise<Order[]> {
     .where(and(eq(orders.status, "past_due"), isNotNull(orders.stripeSubscriptionId)))
     .orderBy(orders.updatedAt)
     .limit(200);
-  const DAY = 24 * 60 * 60_000;
   return rows
-    .filter(
-      ({ order, paid }) =>
-        !paid ||
-        (order.periodEnd &&
-          order.periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(order.priceKind)) * DAY <=
-            now.getTime()),
-    )
-    .map((row) => row.order);
+    .map(({ order, paid }) => ({ order, paid: !!paid }))
+    .filter(({ order, paid }) => !paid || graceOver(order.periodEnd, order.priceKind, now));
 }
 
 export async function listPayments(db: Db, orderIds: string[]): Promise<OrderPayment[]> {

@@ -89,6 +89,7 @@ export const orderPayments = sqliteTable(
     settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
     triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
     disputedCents: integer("disputed_cents"), // what the buyer's bank is asking back while its dispute is undecided; null otherwise
+    disputeId: text("dispute_id"), // the last dispute heard of, so its opening, arriving after its end, opens nothing
     recovered: bool("recovered").notNull().default(false), // paid after its card had failed, while the order was past due
   },
   (t) => [

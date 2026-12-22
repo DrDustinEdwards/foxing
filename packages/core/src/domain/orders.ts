@@ -416,28 +416,35 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
     // A checkout left open in another tab could still be paid by someone who no longer has an account.
     await closeCheckout(m, order);
   }
-  // Their cards and details leave Stripe with them, and whatever follows Foxing's Stripe account hears that they are gone.
+  // Their cards and details leave Stripe with them, and whatever follows Foxing's Stripe account hears that they are gone. The
+  // customer is forgotten here too: should the deletion then fail, the account must not go on naming one Stripe no longer has.
   if (customerId)
-    await m.client.deleteCustomer(customerId).catch((err) => {
-      logEvent(
-        "billing_end_failed",
-        { userId, customerId, error: String(err) },
-        { level: "error" },
-      );
-    });
+    await m.client
+      .deleteCustomer(customerId)
+      .then(() => profilesRepo.unlinkStripeCustomer(m.db, userId, customerId))
+      .catch((err) => {
+        logEvent(
+          "billing_end_failed",
+          { userId, customerId, error: String(err) },
+          { level: "error" },
+        );
+      });
 }
 
 /**
  * The reader has saved a new card in Stripe's portal: it becomes the card of each subscription of theirs whose payment failed, and
- * what they owe is paid with it now. Stripe's events write the result down. Returns how many invoices were paid.
+ * what they owe is paid with it now. Stripe's events write the result down. Returns how many invoices were paid, and how many are
+ * still owed.
  */
-export async function payWithNewCard(m: Money, userId: string): Promise<number> {
+export async function payWithNewCard(m: Money, userId: string) {
   const profile = await profilesRepo.getProfileById(m.db, userId);
-  if (!profile?.stripeCustomerId) return 0;
+  if (!profile?.stripeCustomerId) return { paid: 0, owed: 0 };
   const due = (await ordersRepo.listChargeableOrders(m.db, userId)).flatMap((order) =>
     order.status === "past_due" && order.stripeSubscriptionId ? [order.stripeSubscriptionId] : [],
   );
-  return due.length > 0 ? m.client.payWhatIsDue(profile.stripeCustomerId, due) : 0;
+  return due.length > 0
+    ? m.client.payWhatIsDue(profile.stripeCustomerId, due)
+    : { paid: 0, owed: 0 };
 }
 
 /** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */

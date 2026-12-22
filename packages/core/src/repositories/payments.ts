@@ -235,14 +235,6 @@ export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<num
   );
 }
 
-/** Marks what a bank is asking back from a payment while its dispute is undecided; null once it is decided. */
-export function disputedStmt(db: Db, paymentId: string, cents: number | null): Stmt {
-  return db
-    .update(orderPayments)
-    .set({ disputedCents: cents })
-    .where(eq(orderPayments.id, paymentId));
-}
-
 /**
  * Payments not finished at Stripe, those never tried first, then the longest since tried. One whose leader cannot be paid yet is
  * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
