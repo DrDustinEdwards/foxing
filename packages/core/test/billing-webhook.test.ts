@@ -387,7 +387,7 @@ describe("the Stripe client", () => {
   });
 
   it("reads a payment's card fee from its charge, null until Stripe has written it", async () => {
-    const charge = { id: "ch_1", amount: 1000, amount_refunded: 0 };
+    const charge = { id: "ch_1", amount: 1000, amount_refunded: 0, transfer_group: "group_pi_1" };
     const sent = stripe(
       { body: { latest_charge: { ...charge, balance_transaction: { fee: 59 } } } },
       { body: { latest_charge: { ...charge, balance_transaction: null } } },
@@ -397,6 +397,7 @@ describe("the Stripe client", () => {
       amountCents: 1000,
       cardFeeCents: 59,
       refundedCents: 0,
+      transferGroup: "group_pi_1",
     });
     expect(sent[0].url).toBe(
       "https://api.stripe.com/v1/payment_intents/pi_1?expand%5B0%5D=latest_charge.balance_transaction",
@@ -406,7 +407,6 @@ describe("the Stripe client", () => {
 
   it("ties a leader's transfer to its charge, and says when Stripe will not take one back", async () => {
     const sent = stripe(
-      { body: { data: [] } },
       { body: { id: "tr_1" } },
       { body: { data: [{ id: "tr_1" }] } },
       { body: { id: "trr_1" } },
@@ -418,7 +418,7 @@ describe("the Stripe client", () => {
       { status: 400, body: { error: { code: "invoice_not_editable" } } },
     );
     const share = {
-      group: "payment_p_1",
+      group: null as string | null,
       accountId: "acct_1",
       amountCents: 799,
       currency: "usd",
@@ -426,24 +426,25 @@ describe("the Stripe client", () => {
       orderId: "o_1",
       idempotencyKey: "transfer:p_1",
     };
+    // A charge with no transfer yet has no group to look in.
     expect(await client.createTransfer(share)).toEqual({ id: "tr_1" });
-    expect(sent[0].url).toBe(
-      "https://api.stripe.com/v1/transfers?transfer_group=payment_p_1&limit=1",
-    );
-    // Asked again after Stripe has forgotten the key: the payment's transfer is found, and none is made.
-    expect(await client.createTransfer(share)).toEqual({ id: "tr_1" });
-    expect(sent).toHaveLength(3);
-    expect(Object.fromEntries(new URLSearchParams(sent[1].body))).toEqual({
-      transfer_group: "payment_p_1",
+    expect(Object.fromEntries(new URLSearchParams(sent[0].body))).toEqual({
       amount: "799",
       currency: "usd",
       destination: "acct_1",
       source_transaction: "ch_1",
       "metadata[order_id]": "o_1",
     });
+    // Asked again after Stripe has forgotten the key: the charge's transfer is found in the group Stripe gave it, and none is made.
+    share.group = "group_pi_1";
+    expect(await client.createTransfer(share)).toEqual({ id: "tr_1" });
+    expect(sent).toHaveLength(2);
+    expect(sent[1].url).toBe(
+      "https://api.stripe.com/v1/transfers?transfer_group=group_pi_1&destination=acct_1&limit=1",
+    );
     const back = { transferId: "tr_1", amountCents: 200, idempotencyKey: "reversal:p_1:200" };
     expect(await client.reverseTransfer(back)).toBe(true);
-    expect(sent[3]).toMatchObject({
+    expect(sent[2]).toMatchObject({
       url: "https://api.stripe.com/v1/transfers/tr_1/reversals",
       body: "amount=200",
     });
@@ -452,12 +453,12 @@ describe("the Stripe client", () => {
     await expect(client.reverseTransfer(back)).rejects.toThrow();
     await expect(client.reverseTransfer(back)).rejects.toThrow();
     expect(await client.getTransferReversed("tr_1")).toBe(200);
-    expect(sent[7]).toMatchObject({
+    expect(sent[6]).toMatchObject({
       method: "GET",
       url: "https://api.stripe.com/v1/transfers/tr_1",
     });
     await client.voidInvoice("in_1");
-    expect(sent[8]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
+    expect(sent[7]).toMatchObject({ url: "https://api.stripe.com/v1/invoices/in_1/void" });
     // An invoice already paid or void is left as it is.
     await client.voidInvoice("in_1");
   });

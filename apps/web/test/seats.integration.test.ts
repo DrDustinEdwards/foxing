@@ -1,5 +1,5 @@
 // A seat in a read: buying it, the leader's share, and every way its money comes back.
-import { orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
+import { ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
@@ -82,7 +82,7 @@ describe("a seat", () => {
     const [payment] = await paymentsOf(orderId);
     expect(f.asked.transfers).toEqual([
       {
-        group: `payment_${payment.id}`,
+        group: null,
         accountId: "acct_leader",
         amountCents: 799,
         currency: "usd",
@@ -187,7 +187,7 @@ describe("a seat", () => {
     await adult("b");
     const orderId = await startSeat(f, "r1", "a");
     const later = new Date(Date.now() + 36 * 60_000);
-    expect(await orderEvents.sweepPayments(f.m, later)).toMatchObject({ seatsFreed: 1 });
+    expect(await sweep(f, later)).toMatchObject({ seatsFreed: 1 });
     expect((await seatOf("r1", "a")).status).toBe("left");
     await f.send("checkout.session.expired", {
       id: `cs_${orderId}`,
@@ -197,9 +197,9 @@ describe("a seat", () => {
     // The seat is free for the next buyer.
     await startSeat(f, "r1", "b");
     // A checkout Stripe never reported as expired is closed after a day.
-    expect(
-      await orderEvents.sweepPayments(f.m, new Date(Date.now() + 26 * 60 * 60_000)),
-    ).toMatchObject({ ordersExpired: 1 });
+    expect(await sweep(f, new Date(Date.now() + 26 * 60 * 60_000))).toMatchObject({
+      ordersExpired: 1,
+    });
   });
 
   it("is refunded to someone removed while they were paying", async () => {

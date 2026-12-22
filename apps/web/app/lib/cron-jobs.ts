@@ -12,13 +12,13 @@ export const CRON_TRIGGERS = {
   ],
   "*/5 * * * *": [
     { name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 },
-    { name: "payment-sweep", everyMinutes: 5, timeoutMs: 2 * 60_000 },
+    { name: "payment-sweep", everyMinutes: 5, timeoutMs: 2 * 60_000, holdOnTimeout: true },
   ],
 
   "0 9 * * *": [
     { name: "club-picks", everyMinutes: 1440, timeoutMs: 10 * 60_000 },
-    { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000 },
-    { name: "leader-payouts", everyMinutes: 1440, timeoutMs: 4 * 60_000 },
+    { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
+    { name: "leader-payouts", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
   ],
   "* * * * *": [{ name: "site-api-maintenance", everyMinutes: 1, timeoutMs: 50_000 }],
   // Daily; the COVERS copy has its own trigger so the nightly one stays inside its fifteen minutes.

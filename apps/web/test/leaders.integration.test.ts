@@ -75,7 +75,7 @@ describe("a class", () => {
       payerName: "Lincoln High",
     });
     // An invoice is not closed by the one-day sweep; a school takes its time.
-    await orderEvents.sweepPayments(f.m, new Date(Date.now() + 5 * DAY));
+    await sweep(f, new Date(Date.now() + 5 * DAY));
     expect((await orderOf(orderId)).status).toBe("pending");
 
     await invoicePaid(f, orderId, 24000);

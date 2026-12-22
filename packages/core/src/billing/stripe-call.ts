@@ -3,7 +3,8 @@
 export const STRIPE_API_VERSION = "2026-11-18.endive";
 
 /**
- * A request Stripe answered with an error. `refused` is Stripe saying no (4xx), which a retry will not change. Its fields are not
+ * A request Stripe answered with an error. `refused` is Stripe saying no to this request (4xx), which a retry will not change; a
+ * key that is wrong or lacks the right (401, 403) is a failure, never that. Its fields are not
  * named `status` and `code`: the API answers a thrown error that has those as the error says, and what Stripe told Foxing (a 401 for
  * a bad key, say) is never what Foxing should tell a reader. Uncaught, this is a logged 500.
  */
@@ -21,7 +22,8 @@ export class StripeError extends Error {
   /** Not a no: a key used before with other parameters means the first request went through (https://docs.stripe.com/api/idempotent_requests). */
   get refused(): boolean {
     const s = this.httpStatus;
-    return s >= 400 && s < 500 && s !== 429 && s !== 409 && this.stripeType !== "idempotency_error";
+    if (s === 401 || s === 403 || s === 409 || s === 429) return false;
+    return s >= 400 && s < 500 && this.stripeType !== "idempotency_error";
   }
 }
 

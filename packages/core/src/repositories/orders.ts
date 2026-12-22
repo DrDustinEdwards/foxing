@@ -1,6 +1,6 @@
 // Orders, their payments and leaders' accounts. Stripe is the record of the money and these rows are Foxing's copy, so every change
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
-import { and, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, inArray, isNotNull, lt, ne, notExists, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import {
@@ -336,6 +336,7 @@ export function setSeatStmt(
   userId: string,
   to: "active" | "past_due" | "ended",
   from: string[],
+  when?: SQL,
 ): Stmt {
   return db
     .update(clubMembers)
@@ -345,34 +346,26 @@ export function setSeatStmt(
         eq(clubMembers.clubId, clubId),
         eq(clubMembers.userId, userId),
         inArray(clubMembers.status, from),
+        when,
       ),
     );
 }
 
-/** A held seat whose time to pay has passed goes back to `left`. */
-export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
-  const rows = await db
-    .update(clubMembers)
-    .set({ status: "left", payBy: null })
-    .where(and(eq(clubMembers.status, "pending_payment"), lt(clubMembers.payBy, now)))
-    .returning({ userId: clubMembers.userId });
-  return rows.length;
-}
-
-/** A checkout Stripe never told us had expired: its session cannot outlive 24 hours. Invoices keep their own due date. */
-export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
-  const rows = await db
-    .update(orders)
-    .set({ status: "expired", updatedAt: now })
-    .where(
-      and(
-        eq(orders.status, "pending"),
-        isNull(orders.invoiceRef),
-        lt(orders.createdAt, new Date(now.getTime() - 25 * 60 * 60_000)),
-      ),
-    )
-    .returning({ id: orders.id });
-  return rows.length;
+/**
+ * Ends the seat an order paid for. A seat the reader has since bought again with another order is that order's, and stays. An order
+ * that never had a seat (Plus, a class's seats) ends none.
+ */
+export function endSeatStmt(db: Db, order: Order): Stmt {
+  const [clubId, userId] = [order.clubId ?? "", order.userId ?? ""];
+  const again = and(
+    eq(orders.clubId, clubId),
+    eq(orders.userId, userId),
+    eq(orders.kind, "seat"),
+    ne(orders.id, order.id),
+    inArray(orders.status, ["paid", "past_due"]),
+  );
+  const bought = db.select({ id: orders.id }).from(orders).where(again);
+  return setSeatStmt(db, clubId, userId, "ended", ["active", "past_due"], notExists(bought));
 }
 
 /**

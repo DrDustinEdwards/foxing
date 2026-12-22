@@ -40,6 +40,7 @@ export function fakeStripe() {
     refunded: new Map<string, number>(),
     /** What Stripe has taken back of each transfer. */
     reversed: new Map<string, number>(),
+    /** As Stripe does, take a share back only from money the leader has available (`balanceCents`). Off, Stripe always can. */
     refuseReversal: false,
     refuseRefund: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
@@ -111,6 +112,9 @@ export function fakeStripe() {
         amountCents: 0,
         cardFeeCents: set.cardFeeCents,
         refundedCents: set.refunded.get(paymentIntentId) ?? 0,
+        transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
+          ? `group_${paymentIntentId}`
+          : null,
       };
     },
     async createRefund(a) {
@@ -123,16 +127,21 @@ export function fakeStripe() {
         (set.refunded.get(a.paymentIntentId) ?? 0) + a.amountCents,
       );
     },
-    // As Stripe does, a request repeated with the same key makes nothing new and answers as it did the first time.
+    // As Stripe does, a charge's transfers share the group Stripe named for it, and are found by it.
     async createTransfer(a) {
-      const made = asked.transfers.findIndex((t) => t.group === a.group);
+      const made = asked.transfers.findIndex(
+        (t) => a.group === `group_${String(t.chargeId).slice(3)}`,
+      );
       if (made >= 0) return { id: `tr_${made + 1}` };
       asked.transfers.push(a);
       return { id: `tr_${asked.transfers.length}` };
     },
     async reverseTransfer(a) {
       if (asked.reversals.some((r) => r.idempotencyKey === a.idempotencyKey)) return true;
-      if (set.refuseReversal) return false;
+      if (set.refuseReversal) {
+        if (a.amountCents > set.balanceCents) return false;
+        set.balanceCents -= a.amountCents;
+      }
       asked.reversals.push(a);
       set.reversed.set(a.transferId, (set.reversed.get(a.transferId) ?? 0) + a.amountCents);
       return true;
@@ -271,7 +280,7 @@ export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
 let clock = Date.now();
 /** The five-minute job, the only place a leader's share is sent or taken back. Each run is five minutes after the last. */
 export const sweep = (f: Fake, now = new Date((clock += 5 * 60_000))) =>
-  orderEvents.sweepPayments(f.m, now);
+  orderEvents.sweepPayments(f.m, () => now);
 
 /** The job run three times at the same moment, as when a run overruns into the next. */
 export function sweepTogether(f: Fake) {

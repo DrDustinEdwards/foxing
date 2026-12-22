@@ -2,7 +2,7 @@
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
 import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { leaderAccounts, orderPayments, orders, profiles } from "../schema";
+import { clubMembers, leaderAccounts, orderPayments, orders, profiles } from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -44,6 +44,34 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
   return db.select().from(leaderAccounts).where(eq(leaderAccounts.payoutsEnabled, true));
 }
 
+// What the five-minute job clears before it settles
+
+/** A held seat whose time to pay has passed goes back to `left`. */
+export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
+  const rows = await db
+    .update(clubMembers)
+    .set({ status: "left", payBy: null })
+    .where(and(eq(clubMembers.status, "pending_payment"), lt(clubMembers.payBy, now)))
+    .returning({ userId: clubMembers.userId });
+  return rows.length;
+}
+
+/** A checkout Stripe never told us had expired: its session cannot outlive 24 hours. Invoices keep their own due date. */
+export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
+  const rows = await db
+    .update(orders)
+    .set({ status: "expired", updatedAt: now })
+    .where(
+      and(
+        eq(orders.status, "pending"),
+        isNull(orders.invoiceRef),
+        lt(orders.createdAt, new Date(now.getTime() - 25 * 60 * 60_000)),
+      ),
+    )
+    .returning({ id: orders.id });
+  return rows.length;
+}
+
 // Settling: the card fee, the split and the leader's transfer of each payment, and taking a refund's share back
 
 const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
@@ -51,8 +79,11 @@ const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} 
 /** How long one run's claim on a payment keeps other runs off it: shorter than the five minutes between runs. */
 const CLAIM_MS = 4 * 60_000;
 
-/** Takes a payment up for this run. False when another run took it up moments ago. */
-export async function claimPayment(db: Db, id: string, now: Date): Promise<boolean> {
+/**
+ * Takes a payment up for this run, at the time it is taken and not the time the run began, and answers with the payment as it now
+ * stands. Null when another run took it up moments ago.
+ */
+export async function claimPayment(db: Db, id: string, now: Date): Promise<OrderPayment | null> {
   const rows = await db
     .update(orderPayments)
     .set({ triedAt: now })
@@ -65,8 +96,8 @@ export async function claimPayment(db: Db, id: string, now: Date): Promise<boole
         ),
       ),
     )
-    .returning({ id: orderPayments.id });
-  return rows.length > 0;
+    .returning();
+  return rows[0] ?? null;
 }
 
 /** The leader's share of what has been refunded of a payment, rounded up: what they must give back in all. */

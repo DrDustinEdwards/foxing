@@ -24,10 +24,7 @@ export async function refundStmts(
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
   if (order.priceKind !== "monthly") {
     stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["paid", "disputed"]));
-    if (order.clubId && order.userId && order.priceKind === "once")
-      stmts.push(
-        ordersRepo.setSeatStmt(db, order.clubId, order.userId, "ended", ["active", "past_due"]),
-      );
+    if (order.priceKind === "once") stmts.push(ordersRepo.endSeatStmt(db, order));
   }
   return stmts;
 }
@@ -68,7 +65,7 @@ function eachClaimed<T extends { payment: OrderPayment }>(
   m: Money,
   what: string,
   rows: T[],
-  now: Date,
+  clock: () => Date,
   run: (row: T) => unknown,
 ) {
   return each(
@@ -76,7 +73,8 @@ function eachClaimed<T extends { payment: OrderPayment }>(
     rows,
     (r) => r.payment.id,
     async (row) => {
-      if (await paymentsRepo.claimPayment(m.db, row.payment.id, now)) await run(row);
+      const payment = await paymentsRepo.claimPayment(m.db, row.payment.id, clock());
+      if (payment) await run({ ...row, payment });
     },
   );
 }
@@ -108,8 +106,8 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
 
 /**
  * Finishes one payment at Stripe. First its split is written, once: the card fee Stripe took, Foxing's fee, and the leader's share
- * less what they owe. Then the share is sent as a transfer tied to the charge and named for the payment, so asking again can only
- * ever get the same transfer back.
+ * less what they owe. Then the share is sent as a transfer tied to the charge and found again by it, so asking again can only ever
+ * get the same transfer back.
  */
 async function settle(m: Money, payment: OrderPayment, order: Order, now: Date): Promise<void> {
   const { db, client } = m;
@@ -149,7 +147,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
     } else {
       if (account.status !== "enabled") return;
       const transfer = await client.createTransfer({
-        group: `payment_${split.id}`,
+        group: paid.transferGroup,
         accountId: account.stripeAccountId,
         amountCents: split.transferCents,
         currency: order.currency,
@@ -169,8 +167,8 @@ const HOUR_MS = 60 * 60_000;
  * Takes back the leader's share of what was refunded. Stripe is asked first how much of the transfer it has already taken back, so a
  * reversal that happened but was never written down is counted, not repeated. Stripe only takes back what is in the leader's
  * available balance, and a share takes days to become available: while the money is still on its way the job waits and asks again
- * (the payout job holds it back meanwhile). Only what can no longer come back, because the share was kept for an older debt or has
- * already been paid out to the leader's bank, becomes the leader's debt, which comes out of their next shares.
+ * (the payout job holds it back meanwhile). Only what the leader's balance can no longer cover, because the share was kept for an
+ * older debt or has already been paid out to their bank, becomes the leader's debt, which comes out of their next shares.
  */
 async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void> {
   const { db, client } = m;
@@ -199,7 +197,10 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
       const balance = account
         ? await client.getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
         : null;
-      if (!balance || balance.availableCents + balance.pendingCents < ask) debt += ask;
+      debt += Math.max(
+        0,
+        ask - Math.max(0, balance ? balance.availableCents + balance.pendingCents : 0),
+      );
     }
   }
   await paymentsRepo.setReversed(db, payment, {
@@ -212,17 +213,18 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
  * The five-minute job, and the only place money is moved after a payment: seats nobody paid for are freed, dead checkouts closed,
  * payments that bought nothing refunded, each payment's split written and its leader's share sent, and refunded shares taken back.
  */
-export async function sweepPayments(m: Money, now = new Date()) {
+export async function sweepPayments(m: Money, clock = () => new Date()) {
   const { db } = m;
-  const seatsFreed = await ordersRepo.releaseUnpaidSeats(db, now);
-  const ordersExpired = await ordersRepo.expireStaleOrders(db, now);
+  const now = clock();
+  const seatsFreed = await paymentsRepo.releaseUnpaidSeats(db, now);
+  const ordersExpired = await paymentsRepo.expireStaleOrders(db, now);
   const unseated = await paymentsRepo.listUnseatedPayments(db, SETTLE_BATCH);
-  await eachClaimed(m, "unseated_refund", unseated, now, (r) =>
+  await eachClaimed(m, "unseated_refund", unseated, clock, (r) =>
     refundUnseated(m, r.payment, r.order, now),
   );
   const unsettled = await paymentsRepo.listUnsettledPayments(db, SETTLE_BATCH);
-  await eachClaimed(m, "settle", unsettled, now, (r) => settle(m, r.payment, r.order, now));
+  await eachClaimed(m, "settle", unsettled, clock, (r) => settle(m, r.payment, r.order, now));
   const refunded = await paymentsRepo.listPaymentsToReverse(db, SETTLE_BATCH);
-  await eachClaimed(m, "reversal", refunded, now, (r) => reverse(m, r.payment, now));
+  await eachClaimed(m, "reversal", refunded, clock, (r) => reverse(m, r.payment, now));
   return { seatsFreed, ordersExpired };
 }

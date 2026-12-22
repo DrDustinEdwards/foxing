@@ -1,6 +1,6 @@
 // After a payment: the leader's share is sent once and taken back once, whatever is retried, run twice or fails on the way, and a
 // payment that bought nothing goes back.
-import { billing, ordersDomain, schema } from "@foxing/core";
+import { billing, leaderDomain, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -272,25 +272,69 @@ describe("a refund asked for twice", () => {
 });
 
 describe("a monthly seat Stripe had given up on", () => {
-  it("comes back when its buyer pays after all, unless they were removed", async () => {
+  it("is ended at Stripe, and its later events never end the seat bought again", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
+    const old = await subscribe(f);
     const changed = () =>
       f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
     f.set.subs.set("sub_seat", { status: "unpaid" });
     await changed();
+    expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
+    expect(await orderOf(old)).toMatchObject({ status: ordersRepo.CANCELED });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
-    f.set.subs.set("sub_seat", { status: "active" });
-    await changed();
-    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
-    expect((await seatOf("r1", "reader")).status).toBe("active");
 
-    f.set.subs.set("sub_seat", { status: "unpaid" });
+    const again = await startSeat(f, "r1", "reader");
+    await paid(f, again, { subscription: "sub_again", payment_intent: null });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+    f.set.subs.set("sub_seat", { status: "canceled" });
     await changed();
-    await db().update(schema.clubMembers).set({ status: "banned" });
-    f.set.subs.set("sub_seat", { status: "active" });
-    await changed();
-    expect((await seatOf("r1", "reader")).status).toBe("banned");
+    expect(await orderOf(again)).toMatchObject({ status: "paid" });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+  });
+});
+
+describe("two runs of the job five minutes apart, the first still working", () => {
+  it("take a refunded share back once", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const orderId = await buySeat(f, "r1", "reader");
+    await post(f, `/orders/${orderId}/refund`, "leader");
+    // The first run began before the hour and reaches the payment as the second begins after it.
+    const late = new Date("2027-03-01T10:01:00Z");
+    const times = [new Date("2027-03-01T09:56:00Z"), late];
+    await Promise.all([
+      orderEvents.sweepPayments(f.m, () => times.shift() ?? late),
+      orderEvents.sweepPayments(f.m, () => late),
+    ]);
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 799 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
+  });
+});
+
+describe("a refunded share the leader's balance covers only in part", () => {
+  it("becomes a debt for the part that is gone, and the rest is held and taken back", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const orderId = await buySeat(f, "r1", "reader");
+    f.set.refuseReversal = true;
+    f.set.balanceCents = 300;
+    f.set.pendingCents = 200;
+    await post(f, `/orders/${orderId}/refund`, "leader");
+    await sweep(f);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 299 });
+    await sweep(f);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 299 });
+    // What is still in the leader's balance is never paid out to them.
+    f.set.balanceCents = 3400;
+    f.set.pendingCents = 0;
+    expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-10T09:00:00Z"))).toEqual({
+      paid: 1,
+    });
+    expect(f.asked.payouts).toMatchObject([{ amountCents: 2900 }]);
+    f.set.balanceCents = 500;
+    await sweep(f);
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 500 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 500, debtCents: 299 });
   });
 });
 

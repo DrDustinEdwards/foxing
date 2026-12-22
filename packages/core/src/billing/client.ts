@@ -68,6 +68,8 @@ export type BillingPayment = {
   /** What Stripe kept; null until Stripe has written the charge to the balance. */
   cardFeeCents: number | null;
   refundedCents: number;
+  /** The name Stripe gave the charge's transfers once one was made; null before. */
+  transferGroup: string | null;
 };
 
 export interface BillingClient extends ConnectClient {
@@ -336,10 +338,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         else
           await call("POST", `subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: true });
       } catch (err) {
-        // Already ended at Stripe: there is nothing left to stop. A key without the right to stop it is a failure, not that.
-        const denied =
-          err instanceof StripeError && (err.httpStatus === 401 || err.httpStatus === 403);
-        if (denied || !(err instanceof StripeError && err.refused)) throw err;
+        // Already ended at Stripe: there is nothing left to stop.
+        if (!(err instanceof StripeError && err.refused)) throw err;
       }
     },
 
@@ -358,6 +358,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           id: string;
           amount: number;
           amount_refunded: number;
+          transfer_group: string | null;
           balance_transaction: { fee: number } | null;
         } | null;
       }>("GET", `payment_intents/${id(paymentIntentId)}`, {
@@ -370,6 +371,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         amountCents: charge.amount,
         cardFeeCents: charge.balance_transaction?.fee ?? null,
         refundedCents: charge.amount_refunded,
+        transferGroup: charge.transfer_group,
       };
     },
 

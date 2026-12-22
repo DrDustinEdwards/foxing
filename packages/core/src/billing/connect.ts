@@ -15,11 +15,12 @@ export type LeaderPayout = { id: string; amountCents: number; status: string; ar
 
 export interface ConnectClient {
   /**
-   * Moves a leader's share of one charge to their account; the money arrives when the charge's does. `group` names the payment: a
-   * transfer already made for it is found and returned, so the share is sent once even after Stripe has forgotten the key.
+   * Moves a leader's share of one charge to their account; the money arrives when the charge's does. `group` is the charge's
+   * transfer group: a transfer already made in it is found and returned, so the share is sent once even after Stripe has forgotten
+   * the key.
    */
   createTransfer(args: {
-    group: string;
+    group: string | null;
     accountId: string;
     amountCents: number;
     currency: string;
@@ -70,12 +71,17 @@ export function connectCalls(call: StripeCall): ConnectClient {
   return {
     // source_transaction ties the transfer to its charge, so it never fails for want of balance and settles when the charge does
     // (https://docs.stripe.com/connect/separate-charges-and-transfers#transfer-availability).
+    // Stripe names the group of a transfer tied to a charge itself and gives the charge the same name, so a charge with a group
+    // may already have its transfer: that one is the answer, however long ago it was made.
     async createTransfer(a) {
-      const made = await call<{ data: { id: string }[] }>("GET", "transfers", {
-        transfer_group: a.group,
-        limit: 1,
-      });
-      if (made.data[0]) return { id: made.data[0].id };
+      if (a.group) {
+        const made = await call<{ data: { id: string }[] }>("GET", "transfers", {
+          transfer_group: a.group,
+          destination: a.accountId,
+          limit: 1,
+        });
+        if (made.data[0]) return { id: made.data[0].id };
+      }
       const transfer = await call<{ id: string }>(
         "POST",
         "transfers",
@@ -84,7 +90,6 @@ export function connectCalls(call: StripeCall): ConnectClient {
           currency: a.currency,
           destination: a.accountId,
           source_transaction: a.chargeId,
-          transfer_group: a.group,
           metadata: { order_id: a.orderId },
         },
         { idempotencyKey: a.idempotencyKey },

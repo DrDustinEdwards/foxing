@@ -11,7 +11,6 @@ import {
   interpretStripeEvent,
   tierForStatus,
 } from "../billing";
-import type { Db } from "../db";
 import { ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { notifications } from "../schema";
@@ -77,33 +76,28 @@ async function plusStmts(
   ];
 }
 
-/** A seat's monthly subscription as Stripe has it now. */
-function seatSubscriptionStmts(db: Db, order: Order, sub: BillingSubscriptionLite): Stmt[] {
+/**
+ * A seat's monthly subscription as Stripe has it now. One Stripe has given up collecting (`unpaid`) is ended there, so it bills
+ * nothing more and the seat it held is over for good: the reader buys the seat again to come back.
+ */
+async function seatSubscriptionStmts(m: Money, order: Order, subscriptionId: string) {
+  const { db } = m;
+  const sub = await m.client.getSubscription(subscriptionId);
+  if (sub.status === "unpaid") await m.client.endSubscription(sub.id, "now");
   const status = orderStatus(sub.status);
   if (status === "pending") return [];
   const stmts: Stmt[] = [
+    // A refunded or disputed order keeps saying so after its subscription ends.
     ordersRepo.setOrderStmt(
       db,
       order.id,
       { status, periodEnd: seconds(sub.currentPeriodEnd), endsAtPeriodEnd: sub.cancelAtPeriodEnd },
-      // A refunded or disputed order keeps saying so after its subscription ends.
-      status === ordersRepo.CANCELED
-        ? ["paid", "past_due"]
-        : ["paid", "past_due", ordersRepo.CANCELED],
+      ["paid", "past_due"],
     ),
   ];
   if (!order.clubId || !order.userId) return stmts;
   if (status === "paid")
-    stmts.push(
-      ordersRepo.setSeatStmt(
-        db,
-        order.clubId,
-        order.userId,
-        "active",
-        // A subscription Stripe had given up on and the buyer then paid: the seat it ended comes back. Never a removed reader's.
-        order.status === ordersRepo.CANCELED ? ["past_due", "ended"] : ["past_due"],
-      ),
-    );
+    stmts.push(ordersRepo.setSeatStmt(db, order.clubId, order.userId, "active", ["past_due"]));
   else if (status === "past_due")
     stmts.push(
       ordersRepo.setSeatStmt(db, order.clubId, order.userId, "past_due", ["active"]),
@@ -119,10 +113,7 @@ function seatSubscriptionStmts(db: Db, order: Order, sub: BillingSubscriptionLit
         })
         .onConflictDoNothing(),
     );
-  else
-    stmts.push(
-      ordersRepo.setSeatStmt(db, order.clubId, order.userId, "ended", ["active", "past_due"]),
-    );
+  else stmts.push(ordersRepo.endSeatStmt(db, order));
   return stmts;
 }
 
@@ -135,8 +126,7 @@ async function subscriptionStmts(
   const order =
     (await ordersRepo.getOrderBySubscription(m.db, subscriptionId)) ??
     (orderId ? await ordersRepo.getOrder(m.db, orderId) : null);
-  if (order?.kind === "seat")
-    return seatSubscriptionStmts(m.db, order, await m.client.getSubscription(subscriptionId));
+  if (order?.kind === "seat") return seatSubscriptionStmts(m, order, subscriptionId);
   const profile = order?.userId
     ? await profilesRepo.getProfileById(m.db, order.userId)
     : await profilesRepo.getProfileByStripeCustomerId(m.db, customerId);
@@ -214,11 +204,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       if (!order || order.kind !== "seat") return [];
       if (!intent.paid) {
         if (!intent.subscriptionId) return [];
-        return seatSubscriptionStmts(
-          db,
-          order,
-          await m.client.getSubscription(intent.subscriptionId),
-        );
+        return seatSubscriptionStmts(m, order, intent.subscriptionId);
       }
       const paymentIntentId = await m.client.getInvoicePayment(intent.invoiceId);
       // Nothing was charged at Stripe. A class's invoice marked paid there (the school sent a check) still buys its seats; the
@@ -235,13 +221,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
         ...ordersRepo.paidStmts(db, order, { stripeSubscriptionId: intent.subscriptionId }, now),
       ];
       if (intent.subscriptionId)
-        stmts.push(
-          ...seatSubscriptionStmts(
-            db,
-            order,
-            await m.client.getSubscription(intent.subscriptionId),
-          ),
-        );
+        stmts.push(...(await seatSubscriptionStmts(m, order, intent.subscriptionId)));
       return stmts;
     }
     case "refund":
@@ -260,10 +240,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       if (order.stripeSubscriptionId)
         await m.client.endSubscription(order.stripeSubscriptionId, "now");
       const stmts = paymentsRepo.refundedStmts(db, payment, payment.amountCents, now);
-      if (order.clubId && order.userId)
-        stmts.push(
-          ordersRepo.setSeatStmt(db, order.clubId, order.userId, "ended", ["active", "past_due"]),
-        );
+      stmts.push(ordersRepo.endSeatStmt(db, order));
       return stmts;
     }
     case "account": {
