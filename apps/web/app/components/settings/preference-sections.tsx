@@ -222,8 +222,8 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
           ))}
         </div>
         <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-          Emails go when no phone is set up for alerts. A problem with a payment and a cancelled
-          read are always emailed.
+          Emails go when no phone is set up for alerts. A problem with a payment and a canceled read
+          are always emailed.
         </p>
         <ToggleRow
           checked={emailCopies}

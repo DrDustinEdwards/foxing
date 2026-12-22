@@ -22,11 +22,11 @@ const SEATED = ["active", "past_due"];
 const WAITING = ["invited", "pending_payment"];
 const LEADING = ["owner", "moderator"];
 
-/** Published and neither finished nor cancelled. */
+/** Published and neither finished nor canceled. */
 const running = and(
   isNotNull(clubs.publishedAt),
   isNull(clubs.finishedAt),
-  isNull(clubs.cancelledAt),
+  isNull(clubs.cancelledAt), // codespell:ignore
 );
 
 export type SeatRead = {

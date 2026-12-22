@@ -80,9 +80,10 @@ describe("planDelivery", () => {
       }),
     ).toMatchObject({ push: false, email: false });
   });
-  it("always emails a payment problem and a cancelled read, even unsubscribed or switched off", () => {
+  it("always emails a payment problem and a canceled read, even unsubscribed or switched off", () => {
     const prefs = { categories: { reads: false }, emailCategories: { reads: false } };
-    for (const notificationType of ["payment_problem", "read_cancelled"])
+    const always = ["payment_problem", "read_cancelled"]; // codespell:ignore
+    for (const notificationType of always)
       expect(planDelivery({ notificationType, ...base, prefs })).toMatchObject({
         action: "send",
         push: false,

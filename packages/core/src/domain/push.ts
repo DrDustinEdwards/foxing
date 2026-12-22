@@ -49,7 +49,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   seat_approved: "reads",
   payment_problem: "reads",
   read_changed: "reads",
-  read_cancelled: "reads",
+  read_cancelled: "reads", // codespell:ignore
   thread_reply: "club_replies",
   post_reply: "club_replies",
   meeting_reminder: "meetings",
@@ -141,8 +141,8 @@ export function dailyMessageDue(
   return since < windowMinutes;
 }
 
-/** A paid seat's trouble and a cancelled read are mailed whatever the reader switched off: money and access depend on them. */
-const ALWAYS_EMAILED = new Set(["payment_problem", "read_cancelled"]);
+/** A paid seat's trouble and a canceled read are mailed whatever the reader switched off: money and access depend on them. */
+const ALWAYS_EMAILED = new Set(["payment_problem", "read_cancelled"]); // codespell:ignore
 
 export type DeliveryPlan =
   | { action: "send"; category: PushCategory; push: boolean; email: boolean }

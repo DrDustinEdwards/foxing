@@ -343,7 +343,7 @@ const handlers: EventHandlers = {
     };
   },
 
-  "read.cancelled": (_actor, payload) => {
+  "read.canceled": (_actor, payload) => {
     const { recipientIds, readId, readTitle, refunded } = payload as {
       recipientIds: string[];
       readId: string;
@@ -353,11 +353,11 @@ const handlers: EventHandlers = {
     return {
       notifications: recipientIds.map((userId) => ({
         userId,
-        type: "read_cancelled" as const,
-        title: `${readTitle} was cancelled`,
+        type: "read_cancelled" as const, // codespell:ignore
+        title: `${readTitle} was canceled`,
         body: refunded ? "Your payment is being refunded in full." : null,
         data: { readId },
-        dedupeKey: `cancelled:${readId}`,
+        dedupeKey: `canceled:${readId}`,
       })),
     };
   },
