@@ -1,6 +1,6 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
-// Club data access: no permission logic and no event emission (domain/clubs.ts); writes run after the domain layer authorized them,
-// and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls, meetings and schedule in
+// Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
+// and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { customAlphabet, nanoid } from "nanoid";
@@ -9,14 +9,12 @@ import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import { SEATED } from "../domain/membership";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 import {
-  clubBooks,
   type clubMeetingRsvps,
   type clubMeetings,
   clubMembers,
   type clubPollVotes,
   type clubPolls,
   type clubPosts,
-  type clubSchedule,
   type clubThreads,
   clubs,
 } from "../schema";
@@ -29,7 +27,6 @@ export type ClubPoll = typeof clubPolls.$inferSelect;
 export type ClubPollVote = typeof clubPollVotes.$inferSelect;
 export type ClubMeeting = typeof clubMeetings.$inferSelect;
 export type ClubMeetingRsvp = typeof clubMeetingRsvps.$inferSelect;
-export type ClubScheduleRow = typeof clubSchedule.$inferSelect;
 
 const joinCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const makeJoinCode = customAlphabet(joinCodeAlphabet, 10);
@@ -71,9 +68,6 @@ export async function createClub(
     visibility?: string;
     memberApproval?: boolean;
     maxMembers?: number;
-    readingPace?: string;
-    chaptersPerWeek?: number;
-    genreTags?: string[];
     currentBookId?: string;
     /** Left out, the read is a draft. */
     publishedAt?: Date;
@@ -94,18 +88,12 @@ export async function createClub(
       visibility: input.visibility ?? "public",
       memberApproval: input.memberApproval ?? false,
       maxMembers: input.maxMembers ?? null,
-      readingPace: input.readingPace ?? null,
-      chaptersPerWeek: input.chaptersPerWeek ?? null,
-      genreTags: input.genreTags ?? null,
       joinCode: generateJoinCode(),
       publishedAt: input.publishedAt ?? null,
       createdAt: now,
       updatedAt: now,
     })
     .returning();
-  if (input.currentBookId) {
-    await db.insert(clubBooks).values({ clubId: id, bookId: input.currentBookId, startedAt: now });
-  }
   await db.insert(clubMembers).values({
     clubId: id,
     userId: creatorId,
@@ -174,19 +162,8 @@ export async function rotateJoinCode(db: Db, id: string): Promise<string> {
 }
 
 export async function deleteClub(db: Db, id: string): Promise<void> {
-  // FK cascade removes members/threads/posts/polls/meetings/schedule/books.
+  // FK cascade removes members/threads/posts/polls/meetings.
   await db.delete(clubs).where(eq(clubs.id, id));
-}
-
-/** Points the club at a book or none: clubs.current_book_id is the current read; club_books is the history, its open row (no finished_at) the book now being read. */
-export async function setCurrentBook(db: Db, clubId: string, bookId: string | null): Promise<void> {
-  const now = new Date();
-  await db
-    .update(clubBooks)
-    .set({ finishedAt: now })
-    .where(and(eq(clubBooks.clubId, clubId), isNull(clubBooks.finishedAt)));
-  if (bookId) await db.insert(clubBooks).values({ clubId, bookId, startedAt: now });
-  await db.update(clubs).set({ currentBookId: bookId, updatedAt: now }).where(eq(clubs.id, clubId));
 }
 
 export async function getMembership(
@@ -225,14 +202,6 @@ export async function countActiveMembersFor(
     for (const r of rows) map.set(r.clubId, r.n);
   }
   return map;
-}
-
-export async function listClubMembers(db: Db, clubId: string): Promise<ClubMember[]> {
-  return db
-    .select()
-    .from(clubMembers)
-    .where(eq(clubMembers.clubId, clubId))
-    .orderBy(desc(clubMembers.joinedAt));
 }
 
 export async function upsertMembership(
