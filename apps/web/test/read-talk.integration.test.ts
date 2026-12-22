@@ -227,7 +227,12 @@ describe("a chapter's page", () => {
     expect(before.leaderNotes!.map((n) => n.id)).toEqual(["n-lead"]);
     expect([before.groupNotes, before.thread]).toEqual([null, null]);
     // Asking to see it without finishing opens the same talk, and names the same one thread.
-    await markChapter("slow", ids[0], "revealedAt");
+    expect((await post("slow", `/reads/read/chapters/${ids[1]}/reveal`)).status).toBe(403);
+    expect((await post("stranger", `/reads/read/chapters/${ids[0]}/reveal`)).status).toBe(404);
+    const shown = await post("slow", `/reads/read/chapters/${ids[0]}/reveal`);
+    expect(await json(shown)).toMatchObject({
+      chapter: { chapterId: ids[0], finishedAt: null, gate: { group: true } },
+    });
     const revealed = await json<ChapterPage>(await page("slow", ids[0]));
     expect(revealed.groupNotes!.notes.map((n) => n.id)).toEqual(["n-group"]);
     expect(revealed.thread!.thread.id).toBe(done.thread!.thread.id);

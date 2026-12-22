@@ -15,6 +15,7 @@ import {
   readGate,
   readTalk,
   removeInput,
+  revealChapter,
   rsvpInput,
   views,
   votePollInput,
@@ -53,6 +54,17 @@ readTalkRoutes.get("/reads/:id/chapters/:chapterId", async (c) => {
   );
   if (!page) throw errors.notFound("Chapter not found.");
   return c.json(page);
+});
+
+// "Show me anyway": the chapter's row as the reader now sees it, its talk open.
+readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const { id, chapterId } = c.req.param();
+  await revealChapter(db, session.id, id, chapterId, new Date());
+  const page = await views.chapterPage(db, session.id, id, chapterId);
+  if (!page) throw errors.notFound("Chapter not found.");
+  return c.json({ chapter: page.chapter });
 });
 
 // Further pages of a chapter's group notes; the first comes with the chapter page.

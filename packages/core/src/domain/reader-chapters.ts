@@ -8,7 +8,7 @@ import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
 import { ensureChapters, listChapters, type BookChapterRow } from "./chapters";
-import { maySeeBook } from "./read-gate";
+import { maySeeBook, readGate } from "./read-gate";
 import { domainErrors } from "./errors";
 
 type ReaderChapterRow = typeof readerChapters.$inferSelect;
@@ -51,14 +51,14 @@ async function currentTrip(db: Db, userId: string, bookId: string, now: Date): P
   return made.id;
 }
 
-type Mark = { chapterId: string; reachedAt?: Date; finishedAt?: Date };
+type Mark = { chapterId: string; reachedAt?: Date; finishedAt?: Date; revealedAt?: Date };
 
 /** Writes marks on a trip; a time already there stays unless the new one is earlier. Returns the rows as they then stand. */
 async function mark(
   db: Db,
   key: { tripId: string; userId: string; bookId: string },
   marks: Mark[],
-  source: "position" | "done",
+  source: "position" | "done" | "reveal",
 ): Promise<ReaderChapter[]> {
   if (marks.length === 0) return [];
   const earliest = (column: string) =>
@@ -76,12 +76,17 @@ async function mark(
           bookId: key.bookId,
           reachedAt: m.reachedAt ?? null,
           finishedAt: m.finishedAt ?? null,
+          revealedAt: m.revealedAt ?? null,
           source,
         })),
       )
       .onConflictDoUpdate({
         target: [readerChapters.readThroughId, readerChapters.chapterId],
-        set: { reachedAt: earliest("reached_at"), finishedAt: earliest("finished_at") },
+        set: {
+          reachedAt: earliest("reached_at"),
+          finishedAt: earliest("finished_at"),
+          revealedAt: earliest("revealed_at"),
+        },
       });
   const rows = await db
     .select()
@@ -208,6 +213,30 @@ export async function finishChapter(
       finishedAt: now,
     })),
     "done",
+  );
+}
+
+/**
+ * "Show me anyway": an open chapter's talk opens to this seat without the chapter counting as finished. A chapter that has not
+ * opened is refused, and without a seat the read is not there.
+ */
+export async function revealChapter(
+  db: Db,
+  userId: string,
+  readId: string,
+  chapterId: string,
+  now: Date,
+): Promise<void> {
+  const gate = await readGate(db, userId, readId);
+  if (!gate?.seat || !gate.bookId || !gate.chapters.some((c) => c.chapterId === chapterId))
+    throw domainErrors.notFound("Chapter not found.");
+  if (!gate.isOpen(chapterId)) throw domainErrors.chapterClosed();
+  const tripId = await currentTrip(db, userId, gate.bookId, now);
+  await mark(
+    db,
+    { tripId, userId, bookId: gate.bookId },
+    [{ chapterId, revealedAt: now }],
+    "reveal",
   );
 }
 
