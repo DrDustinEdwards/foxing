@@ -11,6 +11,7 @@
     "routes/diary",
     "routes/feed",
     "routes/find-next-book",
+    "routes/gift",
     "routes/goals",
     "routes/highlights",
     "routes/join-code",
@@ -48,20 +49,20 @@
       "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
     },
     "routes/email-confirm": {
-      "budget_bytes": 222000,
-      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
+      "budget_bytes": 222200,
+      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared client hooks gained the Update card step"
     },
     "routes/login": {
       "budget_bytes": 221600,
       "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
     },
     "routes/read": {
-      "budget_bytes": 227900,
-      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
+      "budget_bytes": 228100,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared client hooks gained the Update card step"
     },
     "routes/search": {
-      "budget_bytes": 234200,
-      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages"
+      "budget_bytes": 234400,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared client hooks gained the Update card step"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 221500,

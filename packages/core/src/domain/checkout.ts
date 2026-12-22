@@ -51,7 +51,7 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
 }
 
 /** The page a read's or a book club's checkout comes back to. */
-export const pageOf = (origin: string, club: Club) =>
+export const clubPage = (origin: string, club: Club) =>
   `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
 
 export type OpenedCheckout = { url: string; orderId: string };
