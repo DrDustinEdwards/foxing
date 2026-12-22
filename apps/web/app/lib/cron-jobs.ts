@@ -28,6 +28,8 @@ export const CRON_TRIGGERS = {
     { name: "companion-fact-check", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "page-dates", everyMinutes: 1440, timeoutMs: 2 * 60_000 },
     { name: "covers-backup", backup: true, everyMinutes: 1440, timeoutMs: 6 * 60_000 },
+    // Writers' releases and readers' uploads; with it this trigger's timeouts add up to its fifteen minutes.
+    { name: "reader-backup", backup: true, everyMinutes: 1440, timeoutMs: 4 * 60_000 },
   ],
 } as const;
 
