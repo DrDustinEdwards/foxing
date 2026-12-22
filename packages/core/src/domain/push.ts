@@ -63,6 +63,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   club_request: "club_admin",
   club_approval: "club_admin",
   club_ownership: "club_admin",
+  goal_met: "milestones",
   badge_earned: "milestones",
 };
 

@@ -165,6 +165,7 @@ export const notificationTypeValues = tuple([
   "announcement",
   "reaction",
   "badge_earned",
+  "goal_met",
   "chapter_open",
   "leader_note",
   "read_starting",

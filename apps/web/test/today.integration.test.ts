@@ -158,6 +158,46 @@ describe("Today and the daily message (api -> core -> D1)", () => {
     expect(JSON.stringify(page)).not.toContain("A word before");
   });
 
+  it("tells a reader once when the book they finish meets a goal that is running", async () => {
+    // The year on New York's calendar, where ann reads.
+    const year = Number(
+      new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(),
+    );
+    const goal = (y: number) =>
+      call("/goals", {
+        method: "POST",
+        user: "ann",
+        body: { type: "books", target: 1, periodType: "year", year: y },
+      });
+    expect((await goal(year)).status).toBe(201);
+    // Last year's goal, met by a book finished then: nothing finished now is news about it.
+    await goal(year - 1);
+    await db()
+      .insert(schema.readThroughs)
+      .values({
+        id: "old",
+        userId: "ann",
+        bookId: "b1",
+        startedAt: new Date(Date.UTC(year - 1, 5, 1)),
+        finishedAt: new Date(Date.UTC(year - 1, 5, 9)),
+      });
+    const shelve = (status: string) =>
+      call("/library/b1", { method: "PUT", user: "ann", body: { status } });
+    const told = () =>
+      db().select().from(schema.notifications).where(eq(schema.notifications.type, "goal_met"));
+    await shelve("reading");
+    expect(await told()).toEqual([]);
+    await shelve("finished");
+    expect(await told()).toMatchObject([
+      { userId: "ann", title: "Goal reached", body: "You reached your goal of 1 book." },
+    ]);
+    // Shelved as something else and finished again, the count is the same and it is not said twice.
+    await shelve("finished");
+    await shelve("want");
+    await shelve("finished");
+    expect(await told()).toHaveLength(1);
+  });
+
   it("leaves out a read the viewer has no seat in, and lists one that waits on them", async () => {
     await seat("ann", "r1", "invited");
     const page = (await (await call("/today", { user: "ann" })).json()) as TodayPage;
