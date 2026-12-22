@@ -1,50 +1,50 @@
-// Thin handlers: session, validate, call core. createAnnotation goes through the domain seam so a new highlight inherits the reader's default visibility.
+// Notes and the reading position. Thin handlers: session, validate, call core, where the gate decides who a note is shown to and
+// who may share one; then tell the read's open screens that a chapter's notes changed, by id only.
+import type { Context } from "hono";
 import { Hono } from "hono";
 import {
-  annotationsDomain,
-  annotationsRepo,
-  createAnnotationInput,
-  createPassageCommentInput,
+  bookNotes,
+  catalogRepo,
   libraryRepo,
-  loadReaderAnnotations,
+  maySeeBook,
+  myNotes,
+  pinInput,
+  pinNote,
+  recordPlace,
+  removeInput,
+  removeNote,
+  saveNote,
+  saveNoteInput,
   saveProgressInput,
   type AnnotationType,
   annotationTypeValues,
-  updateAnnotationInput,
-  views,
+  updateNote,
+  updateNoteInput,
 } from "@foxing/core";
 import { errors } from "../error";
-import { parseJson, requireSession } from "../http";
+import { parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { tellRead } from "./read-talk";
 
 export const annotationRoutes = new Hono<Env>();
 
-// The reader's social layers for one book. Session optional: anonymous resolves to public + popular only. Entitlement is resolved server-side in core; the client only toggles layers.
-// ?layers= trims the payload (mine,club,friend,public,popular,comments); ?progressGate=off skips the automatic ahead-of-you gate (the manual spoiler flag always applies).
-annotationRoutes.get("/books/:id/annotations", async (c) => {
-  const session = c.get("session");
-  const progressGate = c.req.query("progressGate") !== "off";
-  const result = await loadReaderAnnotations(c.get("db"), session?.id ?? null, c.req.param("id"), {
-    progressGate,
-  });
+const noteChanged = async (c: Context<Env>, at: { readId: string; chapterId: string } | null) =>
+  at ? tellRead(c, at.readId, { t: "note", chapterId: at.chapterId }) : undefined;
 
-  const layersParam = c.req.query("layers");
-  if (!layersParam) return c.json(result);
-
-  const wanted = new Set(
-    layersParam
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
+// The reader's layers for one book. Signed out: the passages many readers marked on a classic, nothing else.
+annotationRoutes.get("/books/:id/notes", async (c) => {
+  const db = c.get("db");
+  const viewerId = c.get("session")?.id ?? null;
+  const book = await catalogRepo.getBookById(db, c.req.param("id"));
+  if (!book || !(await maySeeBook(db, viewerId, book))) throw errors.notFound("Book not found.");
+  return c.json(
+    await bookNotes(db, viewerId, book, {
+      read: c.req.query("read") || undefined,
+      chapter: c.req.query("chapter") || undefined,
+      cursor: c.req.query("cursor") || undefined,
+    }),
   );
-  return c.json({
-    viewerProgressPct: result.viewerProgressPct,
-    mine: wanted.has("mine") ? result.mine : [],
-    others: result.others.filter((o) => wanted.has(o.layer)),
-    comments: wanted.has("comments") ? result.comments : [],
-    popular: wanted.has("popular") ? result.popular : [],
-  });
 });
 
 annotationRoutes.get("/annotations", async (c) => {
@@ -53,51 +53,57 @@ annotationRoutes.get("/annotations", async (c) => {
     .split(",")
     .map((t) => t.trim())
     .filter((t): t is AnnotationType => (annotationTypeValues as readonly string[]).includes(t));
-  return c.json({ annotations: await views.myAnnotations(c.get("db"), session.id, types) });
+  return c.json(
+    await myNotes(c.get("db"), session.id, { types, cursor: c.req.query("cursor") || undefined }),
+  );
 });
 
 annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
   requireSession(c);
   const profile = c.get("profile");
-  if (!profile) throw errors.forbidden("Complete your profile to save annotations.");
-  const input = await parseJson(c, createAnnotationInput);
-  const annotation = await annotationsDomain.createAnnotation(c.get("db"), profile, input);
-  return c.json({ annotation }, 201);
-});
-
-// Passage comment: always club-scoped; core enforces active membership BEFORE inserting, so a non-member gets 403.
-annotationRoutes.post("/annotations/comments", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
-  const input = await parseJson(c, createPassageCommentInput);
-  const annotation = await annotationsDomain.createPassageComment(c.get("db"), session.id, input);
-  return c.json({ annotation }, 201);
+  if (!profile) throw errors.forbidden("Complete your profile to save notes.");
+  const input = await parseJson(c, saveNoteInput);
+  const { shared, ...result } = await saveNote(c.get("db"), profile, input, {
+    bucket: c.env.MEDIA,
+  });
+  await noteChanged(c, shared);
+  return c.json(result, 201);
 });
 
 annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const body = await parseJson(c, updateAnnotationInput.omit({ id: true }));
-  const annotation = await annotationsRepo.updateAnnotation(c.get("db"), session.id, {
-    ...body,
-    id: c.req.param("id"),
-  });
-  if (!annotation) throw errors.notFound("Annotation not found.");
-  return c.json({ annotation });
+  const input = await parseJson(c, updateNoteInput);
+  const saved = await updateNote(c.get("db"), session.id, c.req.param("id"), input);
+  if (!saved) throw errors.notFound("Note not found.");
+  const { shared, ...result } = saved;
+  await noteChanged(c, shared);
+  return c.json(result);
 });
 
+// Its writer deletes it; a leader takes a shared one down, and may say why. The body is optional.
 annotationRoutes.delete("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const ok = await annotationsRepo.deleteAnnotation(c.get("db"), session.id, c.req.param("id"));
-  if (!ok) throw errors.notFound("Annotation not found.");
-  return c.json({ ok });
+  const { reason } = await parseOptionalJson(c, removeInput);
+  await noteChanged(c, await removeNote(c.get("db"), session.id, c.req.param("id"), reason));
+  return c.json({ ok: true });
 });
 
-// Save reading position; the first write starts the book (status reading).
+annotationRoutes.put("/annotations/:id/pin", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const { on } = await parseJson(c, pinInput);
+  await noteChanged(c, await pinNote(c.get("db"), session.id, c.req.param("id"), on));
+  return c.json({ ok: true });
+});
+
+// Save reading position; the first write starts the book (status reading). The answer says which chapters this position reached or
+// finished, so the reader can open their talk without asking again.
 annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const body = await parseJson(c, saveProgressInput.omit({ bookId: true }));
-  const userBook = await libraryRepo.upsertProgress(c.get("db"), session.id, {
-    ...body,
-    bookId: c.req.param("bookId"),
-  });
-  return c.json({ progressPct: userBook.progressPct });
+  const db = c.get("db");
+  const book = await catalogRepo.getBookById(db, c.req.param("bookId"));
+  if (!book || !(await maySeeBook(db, session.id, book))) throw errors.notFound("Book not found.");
+  const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
+  const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);
+  return c.json({ progressPct: userBook.progressPct, chapters });
 });

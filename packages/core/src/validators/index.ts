@@ -16,6 +16,8 @@ export * from "./billing";
 export * as clubValidators from "./clubs";
 export * from "./clubs";
 
+export * from "./reads";
+
 export * as socialValidators from "./social";
 export * from "./social";
 
@@ -26,3 +28,6 @@ export * as pushValidators from "./push";
 export * from "./push";
 
 export * from "./web-url";
+
+export * from "./chapters";
+export * from "./notes";

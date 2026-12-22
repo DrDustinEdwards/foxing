@@ -21,7 +21,18 @@ import {
   siteWorker,
   type FetchHandler,
 } from "@dustinedwards/site-runtime/worker";
-import { createDb, renderMemoRepo, socialRepo, syncRepo } from "@foxing/core";
+import {
+  billing,
+  createDb,
+  finishEndedReads,
+  leaderDomain,
+  orderEvents,
+  type ordersDomain,
+  renderMemoRepo,
+  socialRepo,
+  sweepUploads,
+  syncRepo,
+} from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
 import {
@@ -33,7 +44,12 @@ import { INDEXNOW_KEY } from "../app/lib/indexnow";
 import { ROBOTS_DISALLOW, SITE_NAME } from "../app/lib/seo";
 import { FONT_PRELOADS } from "../app/lib/preloads";
 import { operatorTools } from "../app/lib/operator.server";
-import { runBackup, runCoversBackup, runMediaBackup } from "../app/lib/backup.server";
+import {
+  runBackup,
+  runCoversBackup,
+  runMediaBackup,
+  runReaderBackup,
+} from "../app/lib/backup.server";
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
@@ -113,18 +129,34 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   backup: runBackup,
   "media-backup": runMediaBackup,
   "covers-backup": runCoversBackup,
+  "reader-backup": runReaderBackup,
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "push-sweep": runPushSweep,
+  "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,
   "prune-expired-auth": (env) => pruneExpiredAuth(env.DB),
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
+  "payment-sweep": (env) =>
+    withMoney(env, async (m) => ({
+      ...(await orderEvents.sweepPayments(m)),
+      readsFinished: await finishEndedReads(m),
+    })),
+  "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
+  "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),
 };
+
+/** The money jobs talk to Stripe; until its secrets are set there is nothing for them to do. */
+function withMoney<T>(env: Env, job: (m: ordersDomain.Money) => Promise<T>) {
+  const stripe = billing.stripeSettings(env);
+  if (!stripe) return Promise.resolve({ skipped: "Stripe is not set up" });
+  return job({ db: createDb(env.DB), client: billing.createStripeBilling(stripe) });
+}
 
 const withRun =
   (env: Env) =>

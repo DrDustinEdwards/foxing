@@ -25,6 +25,10 @@ const TARGETS: Record<string, string> = {
   club_thread: "Club thread",
   annotation: "Note in a book",
   profile: "Profile",
+  book_review: "Book review",
+  reader_list: "List",
+  ai_answer: "AI answer",
+  read: "Read",
 };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {

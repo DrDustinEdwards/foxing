@@ -81,12 +81,14 @@ export interface ReadNotificationPrefs {
 /** What `MyProfile` gains. */
 export interface ReadProfileFields {
   adultConfirmedAt: number | null;
-  /** Where Plus was bought, so settings opens the right place to manage it. */
+  /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
-  /** Store countries where the phone may sell Plus in the app (setting `plus_in_app_regions`); the phone compares the store's country to it before showing any way to buy. */
+  /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
   plusInAppRegions: string[];
-  /** RevenueCat product ids for the monthly and yearly Plus, so they are not fixed in the app. */
-  plusProducts: { monthly: string; yearly: string };
+  /** Store countries where the phone may show a seat's price and a link to the read's page on the website, where seats are sold. Anywhere else it shows neither. */
+  seatLinkRegions: { ios: string[]; android: string[] };
+  /** Each store's product ids for the monthly and yearly Plus, as RevenueCat reports them, so they are not fixed in the app. */
+  plusProducts: Record<"ios" | "android", { monthly: string; yearly: string }>;
   notificationPrefs: ReadNotificationPrefs;
 }
 
@@ -111,7 +113,10 @@ export interface Order {
   id: string;
   kind: "seat" | "plus";
   readId: string | null;
-  price: ReadPrice;
+  /** The price of one seat, or of Plus for its period. */
+  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" };
+  /** More than one only for a class's block of seats. */
+  seatCount: number;
   status: OrderStatus;
   refundedCents: number;
   /** What a refund asked for now would return; 0 when the rule no longer allows one. */
@@ -122,10 +127,21 @@ export interface Order {
   createdAt: number;
 }
 
+/** The age range the phone's app store declares for the reader; a bound the store did not give is null. Foxing stores no age. */
+export interface AgeSignalInput {
+  source: "apple" | "google";
+  lowerBound: number | null;
+  upperBound: number | null;
+}
+
 /** The seat's choices are taken before payment, so they survive the trip to Stripe. */
 export interface SeatCheckoutInput extends JoinReadInput {
   /** Required for a link-only read. */
   code?: string;
+  /** A class: how many seats its leader is buying. */
+  seatCount?: number;
+  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. */
+  invoice?: { payerName: string; payerEmail: string };
 }
 
 export interface CheckoutResult {
@@ -153,12 +169,16 @@ export interface ReadEarnings {
   grossCents: number;
   cardFeeCents: number;
   foxingFeeCents: number;
+  /** What readers were given back, in full. The leader's part of it is in `takenBackCents`. */
   refundedCents: number;
-  /** The leader's share. */
+  /** Payments whose share has not reached the leader yet. */
+  unsettledCents: number;
+  /** The leader's share of refunds, taken back from them. */
+  takenBackCents: number;
+  /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;
-  orders: (Pick<Order, "id" | "price" | "status" | "refundedCents" | "createdAt"> & {
-    buyer: ProfileSummary | null;
-  })[];
+  /** `refundableCents` is what the leader could give back now. */
+  orders: (Order & { buyer: ProfileSummary | null })[];
   nextCursor: NextCursor;
 }
 
@@ -283,6 +303,8 @@ export interface CompanionRequest {
 /** The `done` event of the answer's stream. */
 export interface CompanionDone {
   threadId: string;
+  /** The stored answer, so the reader can report it (ReportInput targetType "ai_answer"). */
+  messageId: string;
   nearLimit: boolean;
 }
 
@@ -315,19 +337,18 @@ export interface DictionaryEntry {
 // Safety
 
 export interface ReportInput {
-  targetType: ReportTarget | "read";
+  targetType: ReportTarget;
   targetId: string;
   reason: ReportReason;
   note?: string;
 }
 
-/** A report in the leader's queue; who sent it is not said. */
+/** A report in the leader's queue. Who sent it is not said, nor the note they wrote, which could give them away. */
 export interface ReadReport {
   id: string;
   targetType: ReportInput["targetType"];
   targetId: string;
   reason: ReportReason;
-  note: string | null;
   /** The text as it was when reported. */
   reportedText: string | null;
   reported: ProfileSummary | null;
@@ -344,6 +365,7 @@ export interface CloseReadReportInput {
 }
 
 export interface AdminReport extends ReadReport {
+  note: string | null;
   reporter: ProfileSummary | null;
   read: ReadRef | null;
 }
@@ -359,7 +381,7 @@ export interface AccountRead {
   read: ReadRef;
   state: ReadState;
   isPaid: boolean;
-  /** `keep` is a finished read of the leader's own release, which stays open to its seats. */
+  /** `keep` is a finished read of the leader's own release: nothing to hand over or cancel, and it goes with the account. */
   outcome: "hand_over" | "cancel" | "keep";
   /** Who may take it over; empty when nobody may. */
   candidates: { userId: string; name: string; role: SeatRole }[];

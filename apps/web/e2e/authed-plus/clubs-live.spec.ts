@@ -34,9 +34,9 @@ test.describe("clubs live layer (signed in, plus)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
-    const id = found.ok() ? ((await found.json()) as { club?: { id?: string } }).club?.id : null;
-    if (id) await page.request.delete(`/api/v1/clubs/${id}`, { headers });
+    const found = await page.request.get(`/api/v1/reads/${clubSlug}`, { headers });
+    const id = found.ok() ? ((await found.json()) as { read?: { id?: string } }).read?.id : null;
+    if (id) await page.request.delete(`/api/v1/reads/${id}`, { headers });
     clubSlug = "";
   });
 
@@ -48,18 +48,14 @@ test.describe("clubs live layer (signed in, plus)", () => {
     test.setTimeout(60_000);
     const suffix = Date.now().toString(36);
 
-    await page.goto("/clubs/new");
-    await page.getByLabel("Club name").fill(`Live Club ${suffix}`);
-    await page.getByRole("button", { name: /^create club$/i }).click();
-    // "/clubs/new" itself matches a club URL, so wait for the new club's own page before
-    // keeping its address.
-    await expect(
-      page.getByRole("heading", { level: 1, name: `Live Club ${suffix}` }),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/clubs\/[a-z0-9-]+$/);
-    await expect(page).not.toHaveURL(/\/clubs\/new$/);
-    const clubUrl = page.url();
-    clubSlug = clubUrl.split("/").pop() ?? "";
+    // A club is a read: start one as a draft, then open its page. The leader has a seat in their own draft.
+    await page.goto("/reads/new");
+    await page.getByLabel("Title").fill(`Live Club ${suffix}`);
+    await page.getByRole("button", { name: /^start the draft$/i }).click();
+    await expect(page).toHaveURL(/\/reads\/[a-z0-9-]+\/lead$/);
+    clubSlug = page.url().split("/").at(-2) ?? "";
+    const clubUrl = new URL(`/clubs/${clubSlug}`, page.url()).href;
+    await gotoLive(page, clubUrl);
 
     // Start a thread and open it.
     await page.getByRole("button", { name: /^new thread$/i }).click();

@@ -1,5 +1,5 @@
 import type { BookCard, ProfileSummary } from "./common";
-import type { ClubCard } from "./clubs";
+import type { ReadCard } from "./reads";
 import type { PopularHighlight } from "./reader";
 
 export interface SearchSuggest {
@@ -46,7 +46,7 @@ export interface DiscoverPage {
   awardWinners: BookCard[];
   trending: BookCard[];
   newest: BookCard[];
-  clubs: ClubCard[];
+  reads: ReadCard[];
   genres: GenreFacet[];
   eras: { slug: string; label: string }[];
   lengths: { slug: string; label: string }[];
@@ -113,7 +113,7 @@ export interface BookPage {
     readingOrder: string | null;
   };
   reviews: BookReview[];
-  clubs: ClubCard[];
+  reads: ReadCard[];
   popular: PopularHighlight[];
   readerCount: number;
 }

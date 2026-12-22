@@ -13,6 +13,8 @@ export type ReadErrorCode =
   | "chapter_closed"
   | "chapter_in_use"
   | "file_preparing"
+  /** The word filter refused shared writing; `detail` says why and links the terms. */
+  | "not_allowed"
   | "payment_required"
   | "payouts_required"
   | "plus_required"
@@ -43,6 +45,8 @@ export interface BookChapter {
 export interface BookChapters {
   bookId: string;
   chapters: BookChapter[];
+  /** A release: its chapter files hold no heading, so the reader draws each chapter's `title` above its text. */
+  drawTitles: boolean;
   /** The viewer typed this listing's list, or owns this release or upload. */
   canEdit: boolean;
 }
@@ -99,7 +103,8 @@ export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled";
 export interface ReadPrice {
   cents: number;
   currency: string;
-  kind: "once" | "monthly";
+  /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. */
+  kind: "once" | "monthly" | "group";
 }
 
 export interface ReadPace {
@@ -125,6 +130,8 @@ export interface ReadCard extends ReadRef {
   book: BookRef | null;
   bookKind: ReadBookKind | null;
   selfPaced: boolean;
+  /** The leader marked the read for adults: joining it needs the 18-or-older confirm (`adult_required` without it). */
+  adultsOnly: boolean;
   startsOn: string | null;
   /** Null for a free read. */
   price: ReadPrice | null;
@@ -257,6 +264,7 @@ export interface CreateReadInput {
   openTime?: string;
   pace?: ReadPace;
   selfPaced?: boolean;
+  adultsOnly?: boolean;
   price?: ReadPrice;
 }
 

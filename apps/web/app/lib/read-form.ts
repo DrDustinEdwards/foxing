@@ -1,0 +1,29 @@
+// The web's part of the read's form: its fields gathered from the submitted form. What they may hold and what is sent is
+// @foxing/client's read-form, shared with the phone.
+import { EVERY_DAY, type ReadFields } from "@foxing/client/read-form";
+
+/** For a confirm dialog, which stays open only when its action throws: the hook has put the reason on the page behind it. */
+export function must(done: unknown): void {
+  if (!done) throw new Error("That did not work. Close this to see why.");
+}
+
+/** The form's fields as they were typed. */
+export function formFields(form: FormData): ReadFields {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const kind = text("priceKind");
+  return {
+    title: text("title"),
+    about: text("about"),
+    book: text("bookId") ? { id: text("bookId") } : null,
+    startsOn: text("startsOn"),
+    openTime: text("openTime"),
+    selfPaced: form.get("pacing") === "self",
+    weekdays: EVERY_DAY.filter((day) => form.get(`weekday${day}`) === "on"),
+    chaptersPerOpening: text("chaptersPerOpening"),
+    visibility: form.get("visibility") === "private" ? "private" : "public",
+    memberApproval: form.get("memberApproval") === "on",
+    seatLimit: text("seatLimit"),
+    priceKind: kind === "once" || kind === "monthly" ? kind : "free",
+    priceDollars: text("priceDollars"),
+  };
+}

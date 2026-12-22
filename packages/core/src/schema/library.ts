@@ -37,8 +37,9 @@ export const profiles = sqliteTable("profiles", {
   subscriptionTier: text("subscription_tier").notNull().default("free"), // free | plus
   // Stripe billing. The webhook is the single writer of these + tier.
   stripeCustomerId: text("stripe_customer_id"),
-  // When a checkout was started and not yet linked by the webhook: one open checkout per reader, so a double click or a second tab cannot open a second subscription.
-  checkoutStartedAt: ts("checkout_started_at"),
+  // No longer written: the open checkout is now the reader's pending order (orders_pending_plus_uq).
+  // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
+  aiConsentAt: ts("ai_consent_at"),
   subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
   subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
   visibility: json<VisibilityPrefs>("visibility"),
@@ -47,6 +48,7 @@ export const profiles = sqliteTable("profiles", {
   timezone: text("timezone"),
   onboardedAt: ts("onboarded_at"),
   adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
+  storeUnder18At: ts("store_under_18_at"), // the phone's app store said under 18; while set, nobody can confirm 18 or older
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

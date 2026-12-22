@@ -1,11 +1,16 @@
 // Every cache key in one place, so a write can name exactly what it changed.
-// Keys are prefixes: invalidating ["clubs"] refetches every club view.
+// Keys are prefixes: invalidating ["reads"] refetches every read view.
 
 export const keys = {
   me: ["me"] as const,
   usernameAvailable: (name: string) => ["me", "username", name] as const,
   accountClubs: ["me", "clubs"] as const,
+  accountReads: ["me", "reads"] as const,
   onboarding: ["me", "onboarding"] as const,
+  orders: ["orders"] as const,
+  order: (id: string) => ["orders", id] as const,
+  leader: ["leader"] as const,
+  earnings: ["earnings"] as const,
   library: ["library"] as const,
   myBook: (bookId: string) => ["library", "book", bookId] as const,
   shelves: ["shelves"] as const,
@@ -16,12 +21,17 @@ export const keys = {
   dictionary: (language: string, word: string) => ["dictionary", language, word] as const,
   notifications: ["notifications"] as const,
   today: ["today"] as const,
-  clubs: ["clubs"] as const,
-  clubsIndex: ["clubs", "index"] as const,
-  clubPages: ["clubs", "page"] as const,
-  clubPage: (idOrSlug: string) => ["clubs", "page", idOrSlug] as const,
-  threads: ["clubs", "thread"] as const,
-  thread: (id: string) => ["clubs", "thread", id] as const,
+  reads: ["reads"] as const,
+  readsIndex: ["reads", "index"] as const,
+  readsList: (query: object) => ["reads", "list", query] as const,
+  readPages: ["reads", "page"] as const,
+  /** Every chapter page of every read: a note or a finished chapter changes what they show. */
+  readChapters: ["reads", "chapter"] as const,
+  readPage: (idOrSlug: string, code?: string) => ["reads", "page", idOrSlug, code ?? ""] as const,
+  readPeople: (readId: string, status?: string) =>
+    ["reads", "people", readId, status ?? ""] as const,
+  readEmails: (readId: string) => ["reads", "emails", readId] as const,
+  readReports: (readId: string) => ["reads", "reports", readId] as const,
   feed: ["feed"] as const,
   profiles: ["profiles"] as const,
   profile: (username: string) => ["profiles", username] as const,
@@ -42,7 +52,10 @@ export const keys = {
   browse: (query: CatalogQuery) => ["books", "browse", query] as const,
   search: (q: string, query: CatalogQuery) => ["books", "search", q, query] as const,
   book: (idOrSlug: string) => ["books", "page", idOrSlug] as const,
+  readerPages: ["books", "reader"] as const,
   readerPage: (idOrSlug: string) => ["books", "reader", idOrSlug] as const,
+  chapters: (bookId: string) => ["books", "chapters", bookId] as const,
+  listings: ["listings"] as const,
   author: (slug: string) => ["authors", slug] as const,
   recommendations: ["recommendations"] as const,
   botm: ["botm"] as const,

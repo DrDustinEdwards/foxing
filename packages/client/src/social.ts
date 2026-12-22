@@ -211,7 +211,7 @@ export function useBlock() {
       keys.people,
       keys.profiles,
       keys.feed,
-      keys.clubs,
+      keys.reads,
       keys.lists,
       keys.allAnnotations,
     ],

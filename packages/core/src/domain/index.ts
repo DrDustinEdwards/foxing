@@ -1,28 +1,24 @@
 export * from "./account";
 export * from "./onboarding";
 export * from "./text";
-export * as annotationsDomain from "./annotations";
-export { resolveDefaultAnnotationVisibility } from "./annotations";
-export * as readerAnnotationsDomain from "./reader-annotations";
-export { loadReaderAnnotations, computeGate, annotationPct } from "./reader-annotations";
-export type {
-  ReaderAnnotationsResult,
-  ResolvedOther,
-  ResolvedComment,
-  ReaderMine,
-  PopularHighlight,
-  OtherLayer,
-  Gate,
-  LoadReaderAnnotationsOptions,
-} from "./reader-annotations";
+export * from "./word-filter";
 export * as libraryDomain from "./library";
 export { changeBookStatus } from "./library";
 
 export * from "./errors";
-export { addUpload, removeUpload, isUploadSlug, UPLOAD_MAX_BYTES } from "./uploads";
-export * as clubsDomain from "./clubs";
+export {
+  addUpload,
+  removeUpload,
+  sweepUploads,
+  unpackUpload,
+  uploadFilesOf,
+  UPLOAD_MAX_BYTES,
+} from "./uploads";
+export * as readsDomain from "./reads";
+export * as seatsDomain from "./seats";
+export type { SeatBilling } from "./club-guards";
+export { requireActive, requireLeader, requireModerator } from "./club-guards";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
-export type { LiveMessage } from "./clubs";
 
 export * as socialDomain from "./social";
 export { resolveFeed } from "./social";
@@ -52,6 +48,12 @@ export * as dailyMessage from "./daily-message";
 export { planDelivery } from "./push";
 export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
+export { isActiveMember } from "./membership";
+export * as ordersDomain from "./orders";
+export { finishEndedReads, seatBilling } from "./seat-billing";
+export * as leaderDomain from "./leader";
+export * as orderEvents from "./order-events";
+export { type RevenueCatEvent, handleRevenueCatEvent } from "./store-events";
 export * as pollResult from "./poll-result";
 export {
   computeIrv,
@@ -63,4 +65,19 @@ export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
 
 export { cleanBookMarkup } from "./epub-clean";
+
+export * from "./chapter-position";
+export { extractChapters, bookFileText } from "./epub-chapters";
+export type { ExtractedChapter, ExtractedChapters } from "./epub-chapters";
+export type { ReadBookFile } from "./epub-package";
+export * from "./chapters";
+export * from "./chapter-text";
+export * from "./reader-chapters";
+export * from "./listings";
+export * from "./read-gate";
+export { bookFile, epubStream } from "./book-file";
+export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
+export * from "./read-notes";
+export * from "./note-lists";
+export * as readTalk from "./read-talk";

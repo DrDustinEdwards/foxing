@@ -9,14 +9,21 @@
 // function so the whole matrix is unit-tested without D1.
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
 import { eq } from "drizzle-orm";
+import type { ReadLiveMessage } from "@foxing/types";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
+import * as companionRepo from "../repositories/companion";
 import * as notificationsRepo from "../repositories/notifications";
 import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
 import { books, user as authUser } from "../schema";
 import type { CreateReportInput } from "../validators/social";
-import { domainErrors } from "./errors";
+import { requireModerator } from "./club-guards";
+import { DomainError, domainErrors } from "./errors";
+import { readGate } from "./read-gate";
+import { removeNote } from "./read-notes";
+import * as readTalk from "./read-talk";
+import { assertAllowed } from "./word-filter";
 
 export type FeedItemKind = "activity" | "follower";
 
@@ -73,10 +80,68 @@ export async function blockUser(db: Db, actor: EventActor, targetUserId: string)
 }
 
 export async function report(db: Db, actor: EventActor, input: CreateReportInput): Promise<void> {
-  const reportedUserId = await safetyRepo.reportedAuthor(db, input.targetType, input.targetId);
-  if (!reportedUserId) throw domainErrors.notFound("There is nothing here to report.");
-  if (reportedUserId === actor.userId) throw domainErrors.validation("You cannot report yourself.");
-  await safetyRepo.createReport(db, { ...input, reporterId: actor.userId, reportedUserId });
+  if (input.targetType === "ai_answer") {
+    // Nobody wrote it, so the report keeps the answer itself for the admin queue.
+    const reportedText = await companionRepo.answerText(db, actor.userId, input.targetId);
+    if (!reportedText) throw domainErrors.notFound("There is nothing here to report.");
+    await safetyRepo.createReport(db, { ...input, reporterId: actor.userId, reportedText });
+    return;
+  }
+  const target = await safetyRepo.reported(db, input.targetType, input.targetId);
+  // A link-only read, and what is written in a read, is reported only by someone who can see it.
+  const seen =
+    !target?.read ||
+    (input.targetType === "read" && target.listed) ||
+    !!(await readGate(db, actor.userId, target.read))?.seat;
+  if (!target || !seen) throw domainErrors.notFound("There is nothing here to report.");
+  if (target.author === actor.userId) throw domainErrors.validation("You cannot report yourself.");
+  await safetyRepo.createReport(db, {
+    ...input,
+    reporterId: actor.userId,
+    reportedUserId: target.author,
+    clubId: target.read,
+    reportedText: target.text?.slice(0, 5000) ?? null,
+  });
+}
+
+/**
+ * A leader or co-leader answers a report from their read's queue: `remove` takes the post, thread or note down, `dismiss` lets it
+ * stand. Either answers every open report on the same thing. Removing the person is the People list's, not this.
+ */
+export async function closeReadReport(
+  db: Db,
+  actor: EventActor,
+  readId: string,
+  reportId: string,
+  action: "remove" | "dismiss",
+): Promise<ReadLiveMessage | null> {
+  await requireModerator(db, readId, actor.userId);
+  const report = await safetyRepo.getReadReport(db, readId, reportId);
+  if (!report) throw domainErrors.notFound("Report not found.");
+  const live = action === "remove" ? await takeDown(db, actor.userId, report) : null;
+  await safetyRepo.closeReportsOn(db, report, action === "remove" ? "actioned" : "dismissed");
+  return live;
+}
+
+const REPORTED = "Reported, and removed by the read's leaders.";
+
+/** What the read's room is told. Null when the thing had already gone: the report is still answered. */
+async function takeDown(
+  db: Db,
+  userId: string,
+  report: { targetType: string; targetId: string },
+): Promise<ReadLiveMessage | null> {
+  try {
+    if (report.targetType === "club_post")
+      return (await readTalk.removePost(db, userId, report.targetId, REPORTED)).live;
+    if (report.targetType === "club_thread")
+      return (await readTalk.removeThread(db, userId, report.targetId, REPORTED)).live;
+    const at = await removeNote(db, userId, report.targetId, REPORTED);
+    return at ? { t: "note", chapterId: at.chapterId } : null;
+  } catch (err) {
+    if (err instanceof DomainError && err.code === "not_found") return null;
+    throw err;
+  }
 }
 
 export async function followUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {
@@ -120,6 +185,7 @@ export async function createList(
   actor: EventActor,
   input: Parameters<typeof socialRepo.createList>[2],
 ): Promise<socialRepo.ReadingList> {
+  if (input.isPublic) assertAllowed(input.title, input.description);
   const list = await socialRepo.createList(db, actor.userId, input);
   if (list.isPublic) {
     await emit(db, "list.created", actor, { listId: list.id, title: list.title });
@@ -145,6 +211,14 @@ export async function updateList(
   patch: Parameters<typeof socialRepo.updateList>[2],
 ): Promise<socialRepo.ReadingList> {
   const before = await requireOwnedList(db, actor, listId);
+  if (patch.isPublic ?? before.isPublic) {
+    assertAllowed(patch.title, patch.description);
+    // Going public, everything already in the list is checked too.
+    if (!before.isPublic) {
+      const notes = (await socialRepo.listBooks(db, listId)).map((b) => b.note);
+      assertAllowed(patch.title ?? before.title, patch.description ?? before.description, ...notes);
+    }
+  }
   const updated = await socialRepo.updateList(db, listId, patch);
   if (!updated) throw domainErrors.notFound("List not found.");
   if (!before.isPublic && updated.isPublic) {
@@ -164,13 +238,14 @@ export async function addBookToList(
   listId: string,
   input: Parameters<typeof socialRepo.addBookToList>[2],
 ): Promise<socialRepo.ReadingListBook> {
-  await requireOwnedList(db, actor, listId);
+  const list = await requireOwnedList(db, actor, listId);
   const [exists] = await db
     .select({ id: books.id })
     .from(books)
     .where(eq(books.id, input.bookId))
     .limit(1);
   if (!exists) throw domainErrors.notFound("Book not found.");
+  if (list.isPublic) assertAllowed(input.note);
   return socialRepo.addBookToList(db, listId, input);
 }
 

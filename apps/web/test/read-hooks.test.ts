@@ -1,0 +1,190 @@
+import {
+  type ApiClient,
+  createFoxingQueryClient,
+  FoxingDataProvider,
+  keys,
+  useCreateRead,
+  useDeleteRead,
+  usePauseRead,
+  usePublishRead,
+  useSetSchedule,
+} from "@foxing/client";
+import { type LeaderPage, useLeadPeople, useScheduleDraft } from "@foxing/client/lead";
+import type { ReadPerson } from "@foxing/types";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+const moved = { chapters: [{ chapterId: "moved" }] };
+const api = {
+  post: async () => moved,
+  put: async () => moved,
+  delete: async () => ({ ok: true }),
+} as unknown as ApiClient;
+
+/** One render of a hook under the app's own provider: the write it hands back runs against `queryClient`. */
+function hook<T>(use: () => T) {
+  const queryClient = createFoxingQueryClient();
+  let got: T | undefined;
+  const Probe = () => {
+    got = use();
+    return null;
+  };
+  const props = { api, queryClient, children: createElement(Probe) };
+  renderToString(createElement(FoxingDataProvider, props));
+  return { queryClient, write: got as T };
+}
+
+const LISTS = [keys.readsIndex, keys.accountClubs];
+
+describe("the reads hooks", () => {
+  it("making, publishing and deleting a read reread the account hand-over list as well as the reads", async () => {
+    const writes = [
+      () => hook(useCreateRead),
+      () => hook(usePublishRead),
+      () => hook(useDeleteRead),
+    ] as const;
+    for (const make of writes) {
+      const { queryClient, write } = make();
+      for (const key of LISTS) queryClient.setQueryData(key, { seeded: true });
+      await write.run({ readId: "r1", title: "A read", timezone: "UTC" } as never);
+      for (const key of LISTS) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+  });
+
+  it("a pause and a new schedule read the page again and write nothing of their answer into it", async () => {
+    const key = keys.readPage("r1");
+    const page = { view: "seat", chapters: [{ chapterId: "mine" }] };
+    const pause = hook(usePauseRead);
+    pause.queryClient.setQueryData(key, page);
+    await pause.write.run({ readId: "r1", days: 7 });
+    expect(pause.queryClient.getQueryData(key)).toBe(page);
+    expect(pause.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+
+    const schedule = hook(useSetSchedule);
+    schedule.queryClient.setQueryData(key, page);
+    await schedule.write.run({ readId: "r1", chapterIds: ["c1"] });
+    expect(schedule.queryClient.getQueryData(key)).toBe(page);
+    expect(schedule.queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+});
+
+const NOW = 1_000_000;
+const leaderPage = (read: object, chapters: object[] = []) =>
+  ({
+    read: { id: "r1", ...read },
+    chapters,
+    leading: { waiting: 0, chapters: [] },
+  }) as never as LeaderPage;
+const person = (userId: string, role: string, leading: object = {}) =>
+  ({
+    userId,
+    role,
+    leading: { status: "active", mutedUntil: null, ...leading },
+  }) as never as ReadPerson;
+
+describe("what a leader may do to a person", () => {
+  const labels = (isLeader: boolean, p: ReadPerson) =>
+    hook(() =>
+      useLeadPeople({ page: leaderPage({}), isLeader, viewerId: "me", now: NOW, ask() {} }),
+    )
+      .write.actions(p)
+      .map((a) => a.label);
+
+  it("the leader names co-leaders and hands over; a co-leader only mutes and removes readers", () => {
+    const reader = person("u1", "member");
+    expect(labels(true, reader)).toEqual([
+      "Make co-leader",
+      "Hand over the read",
+      "Mute for a week",
+      "Remove",
+    ]);
+    expect(labels(false, reader)).toEqual(["Mute for a week", "Remove"]);
+    expect(labels(true, person("u2", "moderator"))[0]).toBe("Make a reader");
+  });
+
+  it("nobody acts on the leader, on themselves, or as a co-leader on another co-leader", () => {
+    expect(labels(false, person("u1", "owner"))).toEqual([]);
+    expect(labels(true, person("me", "member"))).toEqual([]);
+    expect(labels(false, person("u2", "moderator"))).toEqual([]);
+  });
+
+  it("a person asking is let in or declined, a removed one is let back, and a mute that has run out is over", () => {
+    expect(labels(false, person("u1", "member", { status: "requested" }))).toEqual([
+      "Let in",
+      "Decline",
+    ]);
+    expect(labels(false, person("u1", "member", { status: "banned" }))).toEqual(["Lift the ban"]);
+    expect(labels(false, person("u1", "member", { mutedUntil: NOW + 1 }))[0]).toBe("Unmute");
+    expect(labels(false, person("u1", "member", { mutedUntil: NOW - 1 }))[0]).toBe(
+      "Mute for a week",
+    );
+  });
+
+  it("removing and handing over go to the screen's own question, with what the button gave", () => {
+    const asked: unknown[] = [];
+    const { write } = hook(() =>
+      useLeadPeople<string>({
+        page: leaderPage({}),
+        isLeader: true,
+        viewerId: "me",
+        now: NOW,
+        ask: (act, p, at) => asked.push([act, p.userId, at]),
+      }),
+    );
+    for (const a of write.actions(person("u1", "member")))
+      if (a.label === "Remove" || a.label === "Hand over the read") a.run("button");
+    expect(asked).toEqual([
+      ["handOver", "u1", "button"],
+      ["remove", "u1", "button"],
+    ]);
+  });
+});
+
+describe("the schedule a leader edits", () => {
+  const draft = (read: object, chapters: object[]) =>
+    hook(() =>
+      useScheduleDraft({
+        page: leaderPage(read, chapters),
+        bookId: "b1",
+        now: NOW,
+        toText: (at) => (at === null ? "" : String(at)),
+        fromText: (text) => (text ? Number(text) : null),
+        dateProblem: "Not a date.",
+      }),
+    ).write;
+  const chapters = [
+    { chapterId: "c1", title: "One", opensAt: NOW - 1 },
+    { chapterId: "c2", title: "Two", opensAt: NOW + 1 },
+    { chapterId: "c3", title: "Three", opensAt: null },
+  ];
+
+  it("a chapter has opened once the read is published and its date has passed", () => {
+    expect(draft({ publishedAt: 1 }, chapters).rows.map((r) => r.opened)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(draft({ publishedAt: null }, chapters).rows.map((r) => r.opened)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(draft({ publishedAt: 1, selfPaced: true }, chapters).rows.every((r) => r.opened)).toBe(
+      true,
+    );
+  });
+
+  it("counts the chapters with no date, and none in a self-paced read", () => {
+    const dated = draft({}, chapters);
+    expect(dated.rows.map((r) => r.at)).toEqual([String(NOW - 1), String(NOW + 1), ""]);
+    expect(dated.undated).toBe(1);
+    expect(draft({ selfPaced: true }, chapters).undated).toBe(0);
+  });
+
+  it("is over once the read is finished or called off", () => {
+    expect(draft({ finishedAt: 5 }, chapters).over).toBe(true);
+    expect(draft({ cancelledAt: 5 }, chapters).over).toBe(true); // codespell:ignore
+    expect(draft({}, chapters).over).toBe(false);
+  });
+});

@@ -7,6 +7,8 @@
 //     from client_ts on every synced write).
 //   - session: append-only; only create applies, updates/deletes are no-ops.
 //   - delete: idempotent; deleting a missing row is success.
+//   - reader_chapter: no conflict to resolve. The earliest reached and finished times win, so it always applies; it is never deleted.
+//     A synced position (user_book with progress) also records the chapter it is in, as PUT /books/:id/progress does.
 //   - clientTs is clamped to now + 5 minutes, so a wrong clock cannot win every later conflict.
 //   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
@@ -15,9 +17,19 @@ import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp, type SyncResource } from "../validators/sync";
-import { domainErrors } from "./errors";
+import type { readerChapterPayload } from "../validators/chapters";
+import type { z } from "zod";
+import { DomainError, domainErrors } from "./errors";
+import { getBookById } from "../repositories/catalog";
 import { getUserBook } from "../repositories/library";
+import { recordPlace, syncReaderChapter } from "./reader-chapters";
 import { announceStatus, recordReadingSession } from "./library";
+import type { SaveNoteResult } from "@foxing/types";
+import { getProfileById } from "../repositories/profiles";
+import { queuedNoteInput, updateNoteInput } from "../validators/notes";
+import { NOTE_VISIBILITIES, saveNote, updateNote } from "./read-notes";
+
+type ReaderChapterPayload = z.infer<typeof readerChapterPayload>;
 
 export type SyncDecision =
   | { action: "insert" }
@@ -56,6 +68,8 @@ export type SyncOpResult = {
   action: SyncDecision["action"];
   reason?: string;
   error?: string;
+  /** A queued note only: why it was saved as private instead of shared. Never dropped. */
+  keptPrivate?: SaveNoteResult["keptPrivate"];
   /** The op may still apply: keep it queued and send it again. Set on a failure that is not the op's own fault. */
   retry?: boolean;
 };
@@ -66,6 +80,58 @@ export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 function statusOf(op: SyncOp): { bookId: string; status: UserBookStatus } | null {
   const p = (op.payload ?? {}) as { bookId?: string; status?: UserBookStatus };
   return p.bookId && p.status ? { bookId: p.bookId, status: p.status } : null;
+}
+
+const NOTE_CHANGES = ["body", "color", "visibility", "readId", "containsSpoilers"] as const;
+
+/**
+ * One queued note, through the same door as an online one (read-notes.ts), so the gate and the word filter decide who sees it. A
+ * note the gate will not share is kept, private, and the answer says why. A payload the note rules refuse is final, not retried.
+ */
+async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpResult> {
+  const adapter = syncAdapters.annotation;
+  const decision = resolveSyncOp(await adapter.probe(db, userId, op), op);
+  const invalid: SyncOpResult = {
+    id: op.id,
+    status: "skipped",
+    action: "noop",
+    error: "invalid_payload",
+  };
+  const now = new Date(op.clientTs);
+  // An older app sends null for a field it leaves out. Only a note's body may be null, and only in a change, where it clears it.
+  const p = Object.fromEntries(
+    Object.entries((op.payload ?? {}) as Record<string, unknown>).filter(
+      ([key, value]) => value !== null || (key === "body" && decision.action === "update"),
+    ),
+  );
+  let keptPrivate: SaveNoteResult["keptPrivate"] = null;
+  try {
+    if (decision.action === "noop")
+      return { id: op.id, status: "skipped", action: "noop", reason: decision.reason };
+    if (decision.action === "delete") await adapter.remove(db, userId, op);
+    if (decision.action === "insert") {
+      const input = queuedNoteInput.safeParse({ ...p, id: op.id });
+      const profile = input.success ? await getProfileById(db, userId) : null;
+      if (!input.success || !profile) return invalid;
+      ({ keptPrivate } = await saveNote(db, profile, input.data, { queued: true, now }));
+    }
+    if (decision.action === "update") {
+      // A visibility this server no longer knows is kept as private, like a new note's.
+      const known = (NOTE_VISIBILITIES as readonly unknown[]).includes(p.visibility ?? "private");
+      const fields = Object.fromEntries(NOTE_CHANGES.filter((k) => k in p).map((k) => [k, p[k]]));
+      const input = updateNoteInput.safeParse(
+        known ? fields : { ...fields, visibility: "private", readId: undefined },
+      );
+      if (!input.success) return invalid;
+      const saved = await updateNote(db, userId, op.id, input.data, { queued: true, now });
+      keptPrivate = known ? (saved?.keptPrivate ?? null) : "unknown_visibility";
+    }
+  } catch (err) {
+    // What the note rules refuse (a book that is gone, a chapter of another book) will be refused again: final.
+    if (err instanceof DomainError && err.status < 500) return invalid;
+    throw err;
+  }
+  return { id: op.id, status: "applied", action: decision.action, keptPrivate };
 }
 
 export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<SyncOpResult[]> {
@@ -82,6 +148,21 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
           continue;
         }
         op.payload = parsed.data as Record<string, unknown>;
+      }
+
+      if (op.resource === "reader_chapter") {
+        if (op.verb === "delete") {
+          results.push({ id: op.id, status: "skipped", action: "noop", reason: "append_only" });
+          continue;
+        }
+        await syncReaderChapter(db, userId, op.payload as ReaderChapterPayload, new Date());
+        results.push({ id: op.id, status: "applied", action: "update" });
+        continue;
+      }
+
+      if (op.resource === "annotation") {
+        results.push(await applyNoteOp(db, userId, op));
+        continue;
       }
 
       const adapter = syncAdapters[op.resource];
@@ -114,6 +195,9 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
           continue;
       }
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, wasFinished);
+      const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
+      const book = place?.progress ? await getBookById(db, place.bookId as string) : null;
+      if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
       logEvent("sync_apply_failed", { error: err, resource: op.resource }, { level: "error" });
@@ -130,7 +214,10 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
   return results;
 }
 
-const PULL_RESOURCES: SyncResource[] = [
+type PulledResource = keyof typeof syncAdapters;
+
+// reader_chapter is push only: a device reads its chapter records with the book's reader page.
+const PULL_RESOURCES: PulledResource[] = [
   "annotation",
   "user_book",
   "session",
@@ -175,9 +262,9 @@ export async function pullSync(db: Db, userId: string, since: number): Promise<S
   }
 
   const log = await changesAfter(db, userId, since, PULL_PAGE);
-  const keys = new Map<SyncResource, Set<string>>();
+  const keys = new Map<PulledResource, Set<string>>();
   for (const entry of log) {
-    const resource = entry.resource as SyncResource;
+    const resource = entry.resource as PulledResource;
     if (!(resource in syncAdapters)) continue;
     const set = keys.get(resource) ?? new Set<string>();
     set.add(entry.rowId);

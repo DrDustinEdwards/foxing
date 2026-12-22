@@ -2,6 +2,7 @@ import { View, Text } from "react-native";
 import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { ReportButton } from "@/components/safety/report-button";
 import { SectionHeading } from "@/components/book/book-detail-parts";
 
 export function BookSocialSections({ page }: { page: W.BookPage }) {
@@ -50,6 +51,9 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
                     {r.ratingHalf % 2 ? "½" : ""}
                   </Text>
                 ) : null}
+                <View style={{ marginLeft: "auto" }}>
+                  <ReportButton person={r.author} targetType="book_review" targetId={r.id} />
+                </View>
               </View>
               <Text
                 style={{

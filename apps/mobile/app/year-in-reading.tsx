@@ -1,4 +1,5 @@
-import { MONTH_NAMES, useCompanion, useMyAnnotations, useRecap, useStreak } from "@foxing/client";
+import { MONTH_NAMES, useRecap, useStreak } from "@foxing/client";
+import { useAllMyNotes } from "@/lib/reader-data";
 import { useCallback, useMemo, useState } from "react";
 import {
   View,
@@ -34,13 +35,12 @@ interface Stats {
   longestStreak: number;
   monthly: number[];
   mostHighlightedBook: { title: string; author: string; count: number } | null;
-  anchorBookId: string | null;
 }
 
 const WORDS_PER_PAGE = 250;
 const WORDS_PER_MINUTE = 250;
 
-const SLIDE_COUNT = 7;
+const SLIDE_COUNT = 6;
 
 const C = Colors.dark;
 
@@ -55,8 +55,7 @@ export default function YearInReadingScreen() {
   const [index, setIndex] = useState(0);
   const recap = useRecap(year);
   const streak = useStreak().data;
-  const highlights = useMyAnnotations(["highlight"]).data;
-  const personality = useCompanion();
+  const highlights = useAllMyNotes(["highlight"]).notes;
   const loading = recap.isPending;
 
   const stats = useMemo<Stats | null>(() => {
@@ -66,8 +65,8 @@ export default function YearInReadingScreen() {
     for (const h of highlights ?? []) {
       if (!h.bookId || new Date(h.createdAt).getFullYear() !== year) continue;
       const c = counts.get(h.bookId) ?? {
-        title: h.bookTitle ?? "",
-        author: h.bookAuthor ?? "",
+        title: h.book?.title ?? "",
+        author: h.book?.author ?? "",
         count: 0,
       };
       c.count += 1;
@@ -82,7 +81,6 @@ export default function YearInReadingScreen() {
       longestStreak: streak?.longestStreak ?? 0,
       monthly,
       mostHighlightedBook: [...counts.values()].sort((a, b) => b.count - a.count)[0] ?? null,
-      anchorBookId: r.topBooks[0]?.bookId ?? r.finished.at(-1)?.bookId ?? null,
     };
   }, [recap.data, highlights, streak, year]);
 
@@ -284,78 +282,7 @@ export default function YearInReadingScreen() {
             )}
           </Slide>
 
-          {/* Slide 6, reading personality */}
-          <Slide width={width}>
-            {personality.text ? (
-              <Text
-                style={{
-                  fontFamily: Fonts.bodyItalic,
-                  fontSize: 18,
-                  lineHeight: 27,
-                  color: C.textPrimary,
-                  textAlign: "center",
-                  paddingHorizontal: 12,
-                }}
-                numberOfLines={10}
-              >
-                {personality.text}
-              </Text>
-            ) : stats.anchorBookId ? (
-              <Pressable
-                onPress={() => {
-                  if (stats.anchorBookId)
-                    void personality.run({
-                      action: "reading_personality",
-                      bookId: stats.anchorBookId,
-                    });
-                }}
-                disabled={personality.pending}
-                accessibilityRole="button"
-                style={{
-                  marginTop: 8,
-                  paddingHorizontal: 18,
-                  paddingVertical: 10,
-                  borderRadius: 999,
-                  backgroundColor: C.brandUi,
-                  opacity: personality.pending ? 0.7 : 1,
-                }}
-              >
-                <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: C.textOnBrand }}>
-                  {personality.pending ? "Reading your year…" : "Write my reading personality"}
-                </Text>
-              </Pressable>
-            ) : (
-              <Text
-                style={{
-                  fontFamily: Fonts.body,
-                  fontSize: 14,
-                  color: C.textSecondary,
-                  textAlign: "center",
-                  paddingHorizontal: 24,
-                }}
-              >
-                Finish a book this year and the companion can describe your reading.
-              </Text>
-            )}
-            {personality.error ? (
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 12,
-                  color: C.textSecondary,
-                  marginTop: 10,
-                  textAlign: "center",
-                }}
-                accessibilityRole="alert"
-              >
-                {personality.planRequired
-                  ? "The reading personality is part of Foxing Plus."
-                  : personality.error}
-              </Text>
-            ) : null}
-          </Slide>
-
-          {/* Slide 7, outro */}
+          {/* Slide 6, outro */}
           <Slide width={width}>
             <Sparkle color={C.brandUi} size={24} weight="regular" />
             <Text

@@ -36,7 +36,6 @@ export const orders = sqliteTable(
     stripeCheckoutId: text("stripe_checkout_id"),
     stripeSubscriptionId: text("stripe_subscription_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
-    stripeTransferId: text("stripe_transfer_id"),
     payerName: text("payer_name"),
     payerEmail: text("payer_email"),
     invoiceRef: text("invoice_ref"),
@@ -60,7 +59,7 @@ export const orders = sqliteTable(
   ],
 );
 
-// Each renewal of a monthly order.
+// Each payment of an order: the one payment of a seat bought once, or each month of a monthly one. The leader's transfer belongs to the payment.
 export const orderPayments = sqliteTable(
   "order_payments",
   {
@@ -72,10 +71,20 @@ export const orderPayments = sqliteTable(
     feeCents: integer("fee_cents").notNull().default(0),
     cardFeeCents: integer("card_fee_cents").notNull().default(0),
     refundedCents: integer("refunded_cents").notNull().default(0),
+    // Who led the read when this was paid, so the share and any debt stay theirs after a handover. Null: Foxing keeps it all.
+    leaderId: text("leader_id").references(() => user.id, { onDelete: "set null" }),
+    // What is sent to the leader: their share less what they owed. Null until the split is written; the difference was kept for debt.
+    transferCents: integer("transfer_cents"),
+    stripeTransferId: text("stripe_transfer_id"),
+    reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back from Stripe for refunds
+    debtCents: integer("debt_cents").notNull().default(0), // of the leader's share of refunds, what Stripe could not take back
     paidAt: ts("paid_at").notNull(),
+    settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
+    triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
   },
   (t) => [
     index("order_payments_order_idx").on(t.orderId),
+    index("order_payments_leader_idx").on(t.leaderId),
     uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
     uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
   ],

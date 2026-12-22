@@ -15,6 +15,21 @@ test.describe("app shell (signed in)", () => {
     await expect(header.getByRole("link", { name: /^sign in$/i })).toHaveCount(0);
   });
 
+  test("the menu leads with Today, Reads and Library; the feed and People sit in the account menu", async ({
+    page,
+  }) => {
+    await page.goto("/today", { waitUntil: "networkidle" });
+    const header = page.getByRole("banner");
+    for (const name of [/^today$/i, /^reads$/i, /^library$/i]) {
+      await expect(header.getByRole("link", { name })).toBeVisible();
+    }
+    await expect(header.getByRole("link", { name: /^people$/i })).toHaveCount(0);
+    await header.getByRole("button", { name: /your account/i }).click();
+    for (const name of [/^feed$/i, /^people$/i, /^diary$/i]) {
+      await expect(header.getByRole("link", { name })).toBeVisible();
+    }
+  });
+
   // The rule that private pages carry no analytics (site-runtime PRIVATE_PAGE_HEADERS), checked on the live site:
   // signed-in pages with this session and the sign-in pages with none answer no-transform, so Cloudflare adds no
   // Web Analytics beacon, and the Worker still compresses them.

@@ -9,6 +9,14 @@ export function webUrlOrNull(value: string | null | undefined): string | null {
   }
 }
 
+/** Stripe's own page for a leader's payouts, or null: the payouts screen opens nothing else. */
+export function stripeUrlOrNull(value: string | null | undefined): string | null {
+  const url = webUrlOrNull(value);
+  if (!url || !url.startsWith("https:")) return null;
+  const { hostname } = new URL(url);
+  return hostname === "stripe.com" || hostname.endsWith(".stripe.com") ? url : null;
+}
+
 /** The link that admits a reader to a club: the invite link when the club has a code to give, else its page. */
 export function clubInviteUrl(club: {
   id: string;
@@ -17,7 +25,7 @@ export function clubInviteUrl(club: {
 }) {
   return club.joinCode
     ? `foxing.app/join/${club.joinCode}`
-    : `foxing.app/clubs/${club.slug ?? club.id}`;
+    : `foxing.app/reads/${club.slug ?? club.id}`;
 }
 
 /** Where an invite code waits while the person signs in (AsyncStorage); the root layout returns them to it once. */
@@ -25,6 +33,7 @@ export const PENDING_JOIN_KEY = "pending_join_code";
 
 /** The invite code in what a reader typed or pasted: a bare code or an invite link. */
 export function inviteCodeFrom(text: string): string {
-  const parts = text.trim().split(/[/?#]/).filter(Boolean);
+  // What follows ? or # is tracking a share added, never the code.
+  const parts = (text.trim().split(/[?#]/)[0] ?? "").split("/").filter(Boolean);
   return (parts[parts.length - 1] ?? "").toUpperCase();
 }

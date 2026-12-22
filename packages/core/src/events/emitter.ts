@@ -107,7 +107,7 @@ const handlers: EventHandlers = {
           userId: actor.userId,
           type: "club_approval",
           title: "Request approved",
-          body: `You are now a member of ${clubName}.`,
+          body: `Your seat in ${clubName} was approved.`,
           data: { clubId },
         },
       ],
@@ -355,7 +355,7 @@ const handlers: EventHandlers = {
         userId,
         type: "read_cancelled" as const, // codespell:ignore
         title: `${readTitle} was canceled`,
-        body: refunded ? "Your payment is being refunded in full." : null,
+        body: refunded ? "Any refund you are due is on its way." : null,
         data: { readId },
         dedupeKey: `canceled:${readId}`,
       })),

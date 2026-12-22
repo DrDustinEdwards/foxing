@@ -1,21 +1,20 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
-// Club data access: no permission logic and no event emission (domain/clubs.ts); writes run after the domain layer authorized them,
-// and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls, meetings and schedule in
+// Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
+// and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { customAlphabet, nanoid } from "nanoid";
 import { chunked, type Db } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
+import { SEATED } from "../domain/membership";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 import {
-  clubBooks,
   type clubMeetingRsvps,
   type clubMeetings,
   clubMembers,
   type clubPollVotes,
   type clubPolls,
   type clubPosts,
-  type clubSchedule,
   type clubThreads,
   clubs,
 } from "../schema";
@@ -28,7 +27,6 @@ export type ClubPoll = typeof clubPolls.$inferSelect;
 export type ClubPollVote = typeof clubPollVotes.$inferSelect;
 export type ClubMeeting = typeof clubMeetings.$inferSelect;
 export type ClubMeetingRsvp = typeof clubMeetingRsvps.$inferSelect;
-export type ClubScheduleRow = typeof clubSchedule.$inferSelect;
 
 const joinCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const makeJoinCode = customAlphabet(joinCodeAlphabet, 10);
@@ -36,6 +34,13 @@ const makeJoinCode = customAlphabet(joinCodeAlphabet, 10);
 export function generateJoinCode(): string {
   return makeJoinCode();
 }
+
+/** What anyone may be shown in a list: public, published and not canceled. A draft is its leader's alone. */
+const listed = and(
+  eq(clubs.visibility, "public"),
+  isNotNull(clubs.publishedAt),
+  isNull(clubs.cancelledAt),
+);
 
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
 export async function searchClubs(
@@ -48,7 +53,7 @@ export async function searchClubs(
   const rows = await db
     .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
     .from(clubs)
-    .where(and(likeContains(clubs.name, q), eq(clubs.visibility, "public"), isNotNull(clubs.slug)))
+    .where(and(likeContains(clubs.name, q), listed, isNotNull(clubs.slug)))
     .limit(limit);
   return rows.filter((r): r is { id: string; slug: string; name: string } => r.slug != null);
 }
@@ -63,10 +68,9 @@ export async function createClub(
     visibility?: string;
     memberApproval?: boolean;
     maxMembers?: number;
-    readingPace?: string;
-    chaptersPerWeek?: number;
-    genreTags?: string[];
     currentBookId?: string;
+    /** Left out, the read is a draft. */
+    publishedAt?: Date;
   },
 ): Promise<Club> {
   const id = nanoid();
@@ -84,17 +88,12 @@ export async function createClub(
       visibility: input.visibility ?? "public",
       memberApproval: input.memberApproval ?? false,
       maxMembers: input.maxMembers ?? null,
-      readingPace: input.readingPace ?? null,
-      chaptersPerWeek: input.chaptersPerWeek ?? null,
-      genreTags: input.genreTags ?? null,
       joinCode: generateJoinCode(),
+      publishedAt: input.publishedAt ?? null,
       createdAt: now,
       updatedAt: now,
     })
     .returning();
-  if (input.currentBookId) {
-    await db.insert(clubBooks).values({ clubId: id, bookId: input.currentBookId, startedAt: now });
-  }
   await db.insert(clubMembers).values({
     clubId: id,
     userId: creatorId,
@@ -121,19 +120,14 @@ export async function getClubByJoinCode(db: Db, code: string): Promise<Club | nu
 }
 
 export async function listPublicClubs(db: Db, limit = 50): Promise<Club[]> {
-  return db
-    .select()
-    .from(clubs)
-    .where(eq(clubs.visibility, "public"))
-    .orderBy(desc(clubs.createdAt))
-    .limit(limit);
+  return db.select().from(clubs).where(listed).orderBy(desc(clubs.createdAt)).limit(limit);
 }
 
 export async function listPublicClubsReading(db: Db, bookId: string, limit = 3): Promise<Club[]> {
   return db
     .select()
     .from(clubs)
-    .where(and(eq(clubs.visibility, "public"), eq(clubs.currentBookId, bookId)))
+    .where(and(listed, eq(clubs.currentBookId, bookId)))
     .orderBy(desc(clubs.updatedAt))
     .limit(limit);
 }
@@ -143,7 +137,7 @@ export async function listClubsForUser(db: Db, userId: string): Promise<Club[]> 
     .select({ club: clubs })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(and(eq(clubMembers.userId, userId), eq(clubMembers.status, "active")))
+    .where(and(eq(clubMembers.userId, userId), inArray(clubMembers.status, SEATED)))
     .orderBy(desc(clubs.updatedAt))
     .then((rows) => rows.map((r) => r.club));
 }
@@ -168,19 +162,8 @@ export async function rotateJoinCode(db: Db, id: string): Promise<string> {
 }
 
 export async function deleteClub(db: Db, id: string): Promise<void> {
-  // FK cascade removes members/threads/posts/polls/meetings/schedule/books.
+  // FK cascade removes members/threads/posts/polls/meetings.
   await db.delete(clubs).where(eq(clubs.id, id));
-}
-
-/** Points the club at a book or none: clubs.current_book_id is the current read; club_books is the history, its open row (no finished_at) the book now being read. */
-export async function setCurrentBook(db: Db, clubId: string, bookId: string | null): Promise<void> {
-  const now = new Date();
-  await db
-    .update(clubBooks)
-    .set({ finishedAt: now })
-    .where(and(eq(clubBooks.clubId, clubId), isNull(clubBooks.finishedAt)));
-  if (bookId) await db.insert(clubBooks).values({ clubId, bookId, startedAt: now });
-  await db.update(clubs).set({ currentBookId: bookId, updatedAt: now }).where(eq(clubs.id, clubId));
 }
 
 export async function getMembership(
@@ -200,7 +183,7 @@ export async function countActiveMembers(db: Db, clubId: string): Promise<number
   const [row] = await db
     .select({ n: sql<number>`count(*)` })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.status, "active")));
+    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED)));
   return row?.n ?? 0;
 }
 
@@ -214,19 +197,11 @@ export async function countActiveMembersFor(
     const rows = await db
       .select({ clubId: clubMembers.clubId, n: sql<number>`count(*)` })
       .from(clubMembers)
-      .where(and(inArray(clubMembers.clubId, chunk), eq(clubMembers.status, "active")))
+      .where(and(inArray(clubMembers.clubId, chunk), inArray(clubMembers.status, SEATED)))
       .groupBy(clubMembers.clubId);
     for (const r of rows) map.set(r.clubId, r.n);
   }
   return map;
-}
-
-export async function listClubMembers(db: Db, clubId: string): Promise<ClubMember[]> {
-  return db
-    .select()
-    .from(clubMembers)
-    .where(eq(clubMembers.clubId, clubId))
-    .orderBy(desc(clubMembers.joinedAt));
 }
 
 export async function upsertMembership(
@@ -316,7 +291,7 @@ export async function listActiveMemberIds(
   const rows = await db
     .select({ userId: clubMembers.userId })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.status, "active")));
+    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED)));
   return rows.map((r) => r.userId).filter((id) => id !== exclude);
 }
 

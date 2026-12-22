@@ -1,5 +1,5 @@
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { useBookAnnotations, useClubLive, useClubPage } from "@foxing/client";
+import { useBookNotes, useReadLive, useReadPeople } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import {
@@ -15,6 +15,7 @@ import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { passageNotes } from "@/lib/reader-data";
 
 // Not a Modal, so the reader canvas keeps receiving taps and swipes while the panel is open.
 
@@ -23,7 +24,7 @@ interface ClubPanelSheetProps {
   club: { id: string; name: string };
   bookId: string;
   bookTitle: string;
-  onOpenComment: (comment: W.ResolvedComment) => void;
+  onOpenComment: (comment: W.ReadNote) => void;
   onClose: () => void;
 }
 
@@ -42,14 +43,12 @@ export function ClubPanelSheet({
   const panelHeight = Math.round(screenHeight * 0.55);
 
   const [tab, setTab] = useState<Tab>("discussion");
-  const layers = useBookAnnotations(bookId);
-  const page = useClubPage(club.id);
-  const live = useClubLive(visible ? club.id : null);
-  const comments = (layers.data?.comments ?? [])
-    .filter((c) => c.clubId === club.id && !c.parentId)
-    .sort((a, b) => b.createdAt - a.createdAt);
-  const members = (page.data?.members ?? []).filter((m) => m.status === "active");
-  const loading = tab === "discussion" ? layers.isPending : page.isPending;
+  const layers = useBookNotes(bookId, club.id);
+  const people = useReadPeople(club.id, "active");
+  const live = useReadLive(visible ? club.id : null);
+  const comments = passageNotes(layers.data, club.id).sort((a, b) => b.createdAt - a.createdAt);
+  const members = people.data?.pages.flatMap((p) => p.people) ?? [];
+  const loading = tab === "discussion" ? layers.isPending : people.isPending;
 
   return (
     <SheetScaffold
@@ -193,8 +192,8 @@ function DiscussionList({
   comments,
   onOpenComment,
 }: {
-  comments: W.ResolvedComment[];
-  onOpenComment: (c: W.ResolvedComment) => void;
+  comments: W.ReadNote[];
+  onOpenComment: (c: W.ReadNote) => void;
 }) {
   const colors = useColors();
   if (comments.length === 0) {
@@ -234,20 +233,6 @@ function DiscussionList({
           <View className="self-end">
             <ReportButton person={c.author} targetType="annotation" targetId={c.id} />
           </View>
-          {c.chapter ? (
-            <Text
-              numberOfLines={1}
-              style={{
-                fontFamily: Fonts.bodyItalic,
-                fontSize: 12,
-                color: colors.textTertiary,
-                lineHeight: 17,
-                marginBottom: 6,
-              }}
-            >
-              {c.chapter}
-            </Text>
-          ) : null}
           <Text
             numberOfLines={2}
             style={{
@@ -257,7 +242,7 @@ function DiscussionList({
               lineHeight: 21,
             }}
           >
-            {c.gate.spoiler || c.gate.ahead ? "Hidden for now, tap to read" : c.body}
+            {c.containsSpoilers ? "Hidden for now, tap to read" : c.body}
           </Text>
         </Pressable>
       ))}
@@ -265,7 +250,7 @@ function DiscussionList({
   );
 }
 
-function MembersList({ members, online }: { members: W.ClubMemberItem[]; online: Set<string> }) {
+function MembersList({ members, online }: { members: W.ReadPerson[]; online: Set<string> }) {
   const colors = useColors();
   if (members.length === 0) {
     return (

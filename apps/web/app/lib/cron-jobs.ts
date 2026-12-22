@@ -10,9 +10,17 @@ export const CRON_TRIGGERS = {
     { name: "prune-activity", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "prune-sync-changes", everyMinutes: 1440, timeoutMs: 60_000 },
   ],
-  "*/5 * * * *": [{ name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 }],
+  "*/5 * * * *": [
+    { name: "push-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 },
+    { name: "payment-sweep", everyMinutes: 5, timeoutMs: 2 * 60_000, holdOnTimeout: true },
+    { name: "upload-sweep", everyMinutes: 5, timeoutMs: 4 * 60_000 },
+  ],
 
-  "0 9 * * *": [{ name: "club-picks", everyMinutes: 1440, timeoutMs: 10 * 60_000 }],
+  "0 9 * * *": [
+    { name: "club-picks", everyMinutes: 1440, timeoutMs: 10 * 60_000 },
+    { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000 },
+    { name: "leader-payouts", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
+  ],
   "* * * * *": [{ name: "site-api-maintenance", everyMinutes: 1, timeoutMs: 50_000 }],
   // Daily; the COVERS copy has its own trigger so the nightly one stays inside its fifteen minutes.
   "0 8 * * *": [
@@ -21,6 +29,8 @@ export const CRON_TRIGGERS = {
     { name: "companion-fact-check", everyMinutes: 1440, timeoutMs: 60_000 },
     { name: "page-dates", everyMinutes: 1440, timeoutMs: 2 * 60_000 },
     { name: "covers-backup", backup: true, everyMinutes: 1440, timeoutMs: 6 * 60_000 },
+    // Writers' releases and readers' uploads; with it this trigger's timeouts add up to its fifteen minutes.
+    { name: "reader-backup", backup: true, everyMinutes: 1440, timeoutMs: 4 * 60_000 },
   ],
 } as const;
 

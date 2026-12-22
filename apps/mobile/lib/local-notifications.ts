@@ -3,6 +3,10 @@ import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+type TapResponse = {
+  notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } };
+};
+
 type NotificationsModule = {
   setNotificationHandler: (handler: { handleNotification: () => Promise<unknown> }) => void;
   requestPermissionsAsync: () => Promise<{ status: string; granted?: boolean }>;
@@ -11,6 +15,11 @@ type NotificationsModule = {
     id: string,
     channel: { name: string; importance: number },
   ) => Promise<unknown>;
+  addNotificationResponseReceivedListener?: (listener: (response: TapResponse) => void) => {
+    remove: () => void;
+  };
+  getLastNotificationResponseAsync?: () => Promise<TapResponse | null>;
+  clearLastNotificationResponse?: () => void;
   getExpoPushTokenAsync?: (options: { projectId?: string }) => Promise<{ data: string }>;
   cancelAllScheduledNotificationsAsync: () => Promise<void>;
   cancelScheduledNotificationAsync: (id: string) => Promise<void>;
@@ -78,6 +87,32 @@ export async function expoPushToken(ask: boolean): Promise<string | null> {
     Sentry.captureException(error);
     return null;
   }
+}
+
+// The last tap handled, kept for the app's life so listening again (a second sign-in) does not open it twice.
+let tapSeen: string | null = null;
+
+/**
+ * Calls `open` with the data of each notification the reader taps, the one that launched the app included.
+ * A handled tap is cleared from the system's "last response", so the next launch does not open it again.
+ * Returns the function that stops listening.
+ */
+export function onNotificationTap(open: (data: Record<string, unknown>) => void): () => void {
+  const module = Notifications;
+  if (!module?.addNotificationResponseReceivedListener) return () => {};
+  const handle = (response: TapResponse | null) => {
+    const request = response?.notification.request;
+    if (!request || request.identifier === tapSeen) return;
+    tapSeen = request.identifier;
+    module.clearLastNotificationResponse?.();
+    open(request.content.data ?? {});
+  };
+  void module
+    .getLastNotificationResponseAsync?.()
+    .then(handle)
+    .catch(() => {});
+  const subscription = module.addNotificationResponseReceivedListener(handle);
+  return () => subscription.remove();
 }
 
 const REMINDER_ID = "foxing-daily-reading-reminder";

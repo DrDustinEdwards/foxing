@@ -1,6 +1,7 @@
 import type { Db } from "../db";
 import { emit } from "../events";
 import { createProfile, type Profile } from "../repositories/profiles";
+import { assertAllowed } from "./word-filter";
 import type { OnboardInput } from "../validators/profile";
 
 export async function onboardProfile(
@@ -8,6 +9,7 @@ export async function onboardProfile(
   userId: string,
   input: OnboardInput,
 ): Promise<Profile> {
+  assertAllowed(input.username, input.displayName, ...(input.favoriteGenres ?? []));
   const profile = await createProfile(db, {
     id: userId,
     username: input.username,

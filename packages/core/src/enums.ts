@@ -79,9 +79,6 @@ export const saveTargetValues = tuple([
 ] as const);
 export const saveTarget = z.enum(saveTargetValues);
 
-export const clubTypeValues = tuple(["reader", "bookstore"] as const);
-export const clubType = z.enum(clubTypeValues);
-
 export const clubVisibilityValues = tuple(["public", "private"] as const);
 export const clubVisibility = z.enum(clubVisibilityValues);
 
@@ -90,6 +87,9 @@ export const clubMemberStatusValues = tuple([
   "invited",
   "requested",
   "waitlisted",
+  "pending_payment",
+  "past_due",
+  "ended",
   "banned",
   "left",
 ] as const);
@@ -116,6 +116,10 @@ export const reportTargetValues = tuple([
   "club_thread",
   "annotation",
   "profile",
+  "book_review",
+  "reader_list",
+  "ai_answer", // a companion answer, reported by the reader it was written for
+  "read", // the read itself: it is about its leader, so it goes to the admin alone
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 

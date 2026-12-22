@@ -1,0 +1,274 @@
+// The fields of a read, shared by "Start a read" and the leader's Details: one set of inputs and one way to read them back.
+import { EVERY_DAY } from "@foxing/client/read-form";
+import type { BookRef, ReadInfo, ReadPace } from "@foxing/types";
+import { NativeSelect } from "capsomer/react/select-native";
+import { useState } from "react";
+import { BookCombobox } from "../book-combobox";
+import { ListingForm } from "./listing-form";
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+type Picked = Pick<BookRef, "id" | "title" | "author">;
+
+export function Field({
+  id,
+  label,
+  help,
+  children,
+}: {
+  id: string;
+  label: string;
+  help?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="cap-field">
+      <label htmlFor={id} className="block fx-club-new-field">
+        {label}
+      </label>
+      {children}
+      {help ? (
+        <p id={`${id}-help`} className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {help}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function AboutField({ about }: { about?: string | null }) {
+  return (
+    <Field id="about" label="About" help="Who it is for and how you will lead it.">
+      <textarea
+        id="about"
+        name="about"
+        rows={3}
+        maxLength={5000}
+        defaultValue={about ?? ""}
+        aria-describedby="about-help"
+        className="cap-input py-2 fx-club-new-input"
+      />
+    </Field>
+  );
+}
+
+function Check({ name, label, on }: { name: string; label: string; on?: boolean }) {
+  return (
+    <label
+      className="cap-text cap-cluster"
+      data-size="small"
+      data-tone="muted"
+      data-face="ui"
+      data-gap="3"
+    >
+      <input type="checkbox" name={name} defaultChecked={on} className="fx-club-new-input-2" />
+      {label}
+    </label>
+  );
+}
+
+/**
+ * `read` fills the fields when editing. `bookFixed` is a published read, whose book stays. Uncontrolled inputs, read back by
+ * `readFieldsFrom`; only the book and the two choices that show or hide other fields are state.
+ */
+export function ReadFields({
+  read,
+  bookFixed,
+  hasChapters,
+}: {
+  read?: ReadInfo;
+  bookFixed?: boolean;
+  hasChapters?: boolean;
+}) {
+  const [book, setBook] = useState<Picked | null>(read?.book ?? null);
+  const [adding, setAdding] = useState(false);
+  const [selfPaced, setSelfPaced] = useState(read?.selfPaced ?? false);
+  const [priceKind, setPriceKind] = useState<string>(read?.price?.kind ?? "free");
+  const pace: ReadPace = read?.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY };
+
+  return (
+    <>
+      <Field id="title" label="Title">
+        <input
+          id="title"
+          name="title"
+          required
+          maxLength={120}
+          defaultValue={read?.title}
+          className="cap-input py-2 fx-club-new-input"
+        />
+      </Field>
+      <AboutField about={read?.about} />
+
+      <div className="cap-stack" data-gap="2">
+        <input type="hidden" name="bookId" value={book?.id ?? ""} />
+        {book ? (
+          <p className="cap-text">
+            <strong>{book.title}</strong>
+            <span data-tone="dim"> by {book.author}</span>
+          </p>
+        ) : null}
+        {bookFixed ? null : (
+          <BookCombobox
+            listings
+            label={book ? "Change the book" : "Book"}
+            help={
+              hasChapters
+                ? "Changing the book clears the schedule and every intro."
+                : "You can choose it later."
+            }
+            onPick={setBook}
+          />
+        )}
+        {bookFixed ? null : (
+          <div>
+            <button
+              type="button"
+              className="cap-btn"
+              data-variant="link"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              The book is not on Foxing
+            </button>
+          </div>
+        )}
+        {adding && !bookFixed ? (
+          <ListingForm
+            onMade={(made) => {
+              setBook(made);
+              setAdding(false);
+            }}
+          />
+        ) : null}
+      </div>
+
+      <div className="cap-cluster" data-gap="5" data-align="end">
+        <Field id="startsOn" label="First chapter opens on">
+          <input
+            id="startsOn"
+            name="startsOn"
+            type="date"
+            defaultValue={read?.startsOn ?? ""}
+            className="cap-input py-2 fx-lead-short"
+          />
+        </Field>
+        <Field id="openTime" label="At">
+          <input
+            id="openTime"
+            name="openTime"
+            type="time"
+            required
+            defaultValue={read?.openTime ?? "06:00"}
+            className="cap-input py-2 fx-lead-short"
+          />
+        </Field>
+      </div>
+      {read ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Times are in {read.timezone.replaceAll("_", " ")}. Each reader sees them in their own.
+        </p>
+      ) : null}
+
+      <Field id="pacing" label="Chapters open">
+        <NativeSelect
+          id="pacing"
+          name="pacing"
+          value={selfPaced ? "self" : "paced"}
+          onChange={(e) => setSelfPaced(e.target.value === "self")}
+          options={[
+            { value: "paced", label: "A few at a time, on the days you choose" },
+            { value: "self", label: "All at once: readers go at their own pace" },
+          ]}
+        />
+      </Field>
+      {selfPaced ? null : (
+        <fieldset className="cap-stack" data-gap="3">
+          <legend className="fx-club-new-field">On these days</legend>
+          <div className="cap-cluster" data-gap="4">
+            {WEEKDAYS.map((day, i) => (
+              <Check
+                key={day}
+                name={`weekday${i + 1}`}
+                label={day}
+                on={pace.weekdays.includes(i + 1)}
+              />
+            ))}
+          </div>
+          <Field id="chaptersPerOpening" label="Chapters each time">
+            <input
+              id="chaptersPerOpening"
+              name="chaptersPerOpening"
+              type="number"
+              min={1}
+              max={50}
+              required
+              defaultValue={pace.chaptersPerOpening}
+              className="cap-input py-2 fx-lead-short"
+            />
+          </Field>
+        </fieldset>
+      )}
+
+      <Field id="visibility" label="Who can find it">
+        <NativeSelect
+          id="visibility"
+          name="visibility"
+          defaultValue={read?.visibility ?? "public"}
+          options={[
+            { value: "public", label: "Listed: anyone can find it" },
+            { value: "private", label: "Link only: people you send the link to" },
+          ]}
+        />
+      </Field>
+      <Check
+        name="memberApproval"
+        label="Approve each reader before they join"
+        on={read?.memberApproval}
+      />
+      <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
+        <input
+          id="seatLimit"
+          aria-describedby="seatLimit-help"
+          name="seatLimit"
+          type="number"
+          min={1}
+          max={2000}
+          defaultValue={read?.seatLimit ?? ""}
+          className="cap-input py-2 fx-lead-short"
+        />
+      </Field>
+
+      <div className="cap-cluster" data-gap="5" data-align="end">
+        <Field id="priceKind" label="Price">
+          <NativeSelect
+            id="priceKind"
+            name="priceKind"
+            value={priceKind}
+            onChange={(e) => setPriceKind(e.target.value)}
+            options={[
+              { value: "free", label: "Free" },
+              { value: "once", label: "One payment" },
+              { value: "monthly", label: "Monthly" },
+            ]}
+          />
+        </Field>
+        {priceKind === "free" ? null : (
+          <Field id="priceDollars" label="US dollars">
+            <input
+              id="priceDollars"
+              name="priceDollars"
+              type="number"
+              min={1}
+              max={10000}
+              step="0.01"
+              required
+              defaultValue={read?.price ? read.price.cents / 100 : ""}
+              className="cap-input py-2 fx-lead-short"
+            />
+          </Field>
+        )}
+      </div>
+    </>
+  );
+}

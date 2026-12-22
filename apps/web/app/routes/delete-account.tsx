@@ -42,12 +42,13 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
-    id: "plus-first",
-    title: "Cancel Foxing Plus first",
+    id: "plus",
+    title: "Foxing Plus",
     body: (
       <p>
-        Deleting an account does not cancel a subscription. Cancel it under Settings before you
-        delete.
+        Deleting your account ends your Foxing Plus subscription at once. No further charge is made.
+        If you subscribed in the phone app, cancel in your Apple or Google account; Foxing cannot do
+        that for you.
       </p>
     ),
   },
@@ -56,9 +57,9 @@ const SECTIONS: LegalSection[] = [
     title: "What is deleted",
     body: (
       <p>
-        Your profile, library, reading history, highlights, notes, posts, goals, AI conversations
-        and sign-in records, at once and for good. A club you created passes to the member you
-        choose, or is deleted if it has no one else.
+        Your profile, library, the books you uploaded, reading history, highlights, notes, posts,
+        goals, AI conversations and sign-in records, at once and for good. A club you created passes
+        to the member you choose, or is deleted if it has no one else.
       </p>
     ),
   },
@@ -67,8 +68,10 @@ const SECTIONS: LegalSection[] = [
     title: "What is kept",
     body: (
       <p>
-        Records of payments stay with Stripe, which took them. Backup copies of Foxing's database
-        made before the deletion are kept, encrypted and private, for up to six months.
+        Records of payments stay with Stripe, Apple or Google, which took them. Backup copies of
+        Foxing's database made before the deletion are kept, encrypted and private, for up to six
+        months. A book you uploaded stays in Foxing's backups for up to four months after you delete
+        it.
       </p>
     ),
   },

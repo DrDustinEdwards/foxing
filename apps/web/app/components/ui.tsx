@@ -232,3 +232,32 @@ export function FormError({
     </p>
   );
 }
+
+/** The button under a list that loads in pages. A later page that fails says so here and leaves the loaded ones on the screen. */
+export function ShowMore({
+  list,
+}: {
+  list: {
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+    isFetchNextPageError: boolean;
+    fetchNextPage: () => unknown;
+  };
+}) {
+  if (!list.hasNextPage) return null;
+  return (
+    <div className="cap-stack" data-gap="2">
+      <div>
+        <button
+          type="button"
+          className="cap-btn"
+          disabled={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        >
+          Show more
+        </button>
+      </div>
+      <FormError error={list.isFetchNextPageError ? "The rest did not load. Try again." : null} />
+    </div>
+  );
+}

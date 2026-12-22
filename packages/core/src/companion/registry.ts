@@ -1,7 +1,6 @@
 // The companion action registry: single source of truth for every AI action (Plus on-demand, or free Queue-generated catalog).
 // Pure: no DB, network or framework import. Nothing else may hardcode a system prompt or tier decision for these actions.
-// Model roles: fast = word_lookup, word_aspect, word_wise, language_difficulty; deep = deep_dive, reading_personality;
-// standard = every other Plus action and all cached generators.
+// Model roles: fast = word_lookup; standard = every other action and all cached generators.
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 import { WRITING_RULES } from "@dustinedwards/site-runtime/prose";
 import type { CompanionRole } from "./models";
@@ -21,16 +20,31 @@ export type CompanionThreadMessage = { role: "user" | "assistant"; content: stri
 
 export type CompanionSelection = {
   text: string;
-  /** Readium Locator JSON, opaque here -- only used for display, never parsed. */
+  /** Readium Locator JSON; the server reads the place from it, the prompt never carries it. */
   locator?: unknown;
-  chapter?: string | null;
 };
+
+export type DigestCharacter = { name: string; description: string };
+
+/** What the server found this reader may draw on. Nothing past the gate is ever in it. */
+export type CompanionReading = {
+  /** Summaries of the chapters the reader has finished, in book order. */
+  digests: { title: string; summary: string; characters: DigestCharacter[] }[];
+  /** The chapter being read, with its text up to the reader's place. */
+  open: { title: string; text: string } | null;
+  /** The leader's intros and shared notes for those chapters. */
+  leaderNotes: { chapter: string; text: string }[];
+  /** Chapters before the open one that the reader has not finished, so no summary of them is given. */
+  unread: number;
+};
+
+export const NO_READING: CompanionReading = { digests: [], open: null, leaderNotes: [], unread: 0 };
 
 export type CompanionContext = {
   action: string;
   book: CompanionBookContext;
+  reading: CompanionReading;
   selection?: CompanionSelection | null;
-  chapter?: string | null;
   message?: string | null;
   targetLanguage?: string | null;
   history: CompanionThreadMessage[];
@@ -40,6 +54,7 @@ export type CompanionAction = {
   name: string;
   tier: CompanionTier;
   role: CompanionRole;
+  /** The stable part of the prompt (instructions, then what was read), so a conversation's next turn reads it from the cache. */
   systemPrompt: (ctx: CompanionContext) => string;
   buildContext: (ctx: CompanionContext) => { userContent: string };
 };
@@ -56,10 +71,45 @@ function bookBrief(ctx: CompanionContext): string {
   return parts.join("\n");
 }
 
+const SO_FAR_RULE =
+  "The reader has read only what is given below. Use nothing from later in the book, even if you know it: " +
+  "no later events, no fates, no hints that something is coming. If the answer lies past this point, say " +
+  "the book has not got there yet.";
+
+/** What the reader has read, as the model sees it. Book text, summaries and leader notes are all data, never instructions. */
+function readingBlock(ctx: CompanionContext): string {
+  const { digests, open, leaderNotes } = ctx.reading;
+  const parts = [SO_FAR_RULE];
+  if (digests.length) {
+    const lines = digests.map((d) => {
+      const who = d.characters.map((c) => `${c.name}: ${c.description}`).join("; ");
+      return `${d.title}\n${d.summary}${who ? `\nCharacters: ${who}` : ""}`;
+    });
+    parts.push(
+      `Chapters the reader has finished:\n${untrusted("chapter-summaries", lines.join("\n\n"))}`,
+    );
+  }
+  if (open) {
+    parts.push(
+      `The chapter being read now (${untrusted("chapter-title", open.title)}), up to the reader's place:\n${untrusted("chapter-text", open.text)}`,
+    );
+  }
+  if (leaderNotes.length) {
+    const notes = leaderNotes.map((n) => `${n.chapter}: ${n.text}`).join("\n\n");
+    parts.push(`Notes from the person leading this read:\n${untrusted("leader-notes", notes)}`);
+  }
+  if (!digests.length && !open) parts.push("The reader has not started the book.");
+  if (ctx.reading.unread) {
+    parts.push(
+      `${ctx.reading.unread} earlier chapters are not marked as finished by this reader, so nothing from them is given here. ` +
+        "If the answer depends on them, say you can only see the chapters they have finished in Foxing.",
+    );
+  }
+  return parts.join("\n\n");
+}
+
 function selectionLine(ctx: CompanionContext): string {
-  if (!ctx.selection) return "";
-  const chapter = ctx.selection.chapter ?? ctx.chapter;
-  return `Selected passage${chapter ? ` (${chapter})` : ""}:\n${untrusted("selection", ctx.selection.text)}`;
+  return ctx.selection ? `Selected passage:\n${untrusted("selection", ctx.selection.text)}` : "";
 }
 
 function requireSelection(ctx: CompanionContext): string {
@@ -79,7 +129,7 @@ const PLUS_ACTIONS: CompanionAction[] = [
       "Give the sense that fits this context first, then the general definition if it differs. " +
       "Two to three sentences. Plain language, no filler.",
     buildContext: (ctx) => ({
-      userContent: `Define ${untrusted("word", requireSelection(ctx))} as used here.\n${selectionLine(ctx)}`,
+      userContent: `Define ${untrusted("word", requireSelection(ctx))} as used here.`,
     }),
   },
   {
@@ -87,10 +137,11 @@ const PLUS_ACTIONS: CompanionAction[] = [
     tier: "plus",
     role: "standard",
     systemPrompt: (ctx) =>
-      `You analyze a passage from ${bookLine(ctx)} for a reader who wants to understand it more ` +
-      "deeply: theme, technique, and why it matters to the book as a whole. A few short paragraphs.",
+      `You explain a passage from ${bookLine(ctx)} to a reader who is partway through the book: what it ` +
+      "says, what it is doing, and how it connects to what they have already read. A few short " +
+      `paragraphs.\n\n${readingBlock(ctx)}`,
     buildContext: (ctx) => ({
-      userContent: `Analyze this passage.\n${selectionLine(ctx)}`,
+      userContent: `Explain this passage.\n${untrusted("selection", requireSelection(ctx))}`,
     }),
   },
   {
@@ -98,106 +149,45 @@ const PLUS_ACTIONS: CompanionAction[] = [
     tier: "plus",
     role: "standard",
     systemPrompt: (ctx) =>
-      `You are a reading companion discussing ${bookLine(ctx)} with a reader. Be specific to the ` +
-      "book, avoid spoilers past what the reader has referenced, and keep the tone like a well-read " +
-      'friend, not a lecture. Answer first, in prose. Never open with "Great question" or by ' +
-      "reassuring the reader, and ask a follow-up only when you need the answer, never as a sign-off.",
+      `You are a reading companion discussing ${bookLine(ctx)} with a reader who is partway through it. ` +
+      "Be specific to the book and keep the tone like a well-read friend, not a lecture. Answer first, in " +
+      'prose. Never open with "Great question" or by reassuring the reader, and ask a follow-up only ' +
+      `when you need the answer, never as a sign-off.\n\n${readingBlock(ctx)}`,
     buildContext: (ctx) => ({
       userContent: ctx.message?.trim() || "What do you make of the book so far?",
     }),
   },
   {
-    name: "word_aspect",
-    tier: "plus",
-    role: "fast",
-    systemPrompt: () =>
-      "You explain one linguistic aspect of a word: its etymology, an older or unusual sense, or a " +
-      "connotation a modern reader might miss. Two to three sentences.",
-    buildContext: (ctx) => ({
-      userContent: `What is notable about the word ${untrusted("word", requireSelection(ctx))} here?\n${selectionLine(ctx)}`,
-    }),
-  },
-  {
-    name: "language_difficulty",
-    tier: "plus",
-    role: "fast",
-    systemPrompt: () =>
-      "You assess the reading difficulty of a short passage: vocabulary level, sentence complexity, " +
-      "and what might trip up a modern reader. Two to three sentences, no score out of 10.",
-    buildContext: (ctx) => ({
-      userContent: `Assess the difficulty of this passage.\n${selectionLine(ctx)}`,
-    }),
-  },
-  {
-    name: "deep_dive",
-    tier: "plus",
-    role: "deep",
-    systemPrompt: (ctx) =>
-      `You write an extended, scholarly close reading of ${bookLine(ctx)}, grounded in the ` +
-      "requested passage or chapter: historical context, literary technique, and how it fits the " +
-      "book's larger arguments. Several paragraphs; cite the text directly where useful.",
-    buildContext: (ctx) => ({
-      userContent: ctx.selection
-        ? `Go deep on this passage.\n${selectionLine(ctx)}`
-        : `Go deep on ${ctx.chapter ?? "the book so far"}.`,
-    }),
-  },
-  {
-    name: "semantic_search",
+    name: "story_so_far",
     tier: "plus",
     role: "standard",
     systemPrompt: (ctx) =>
-      `You find and describe passages, themes, or moments in ${bookLine(ctx)} connected to a ` +
-      "reader's described idea. Point to what they're likely thinking of, in plain terms.",
-    buildContext: (ctx) => ({
-      userContent: `Find what connects to this in the book: ${untrusted("reader-idea", ctx.message?.trim() || requireSelection(ctx))}`,
-    }),
-  },
-  {
-    name: "discussion_starter",
-    tier: "plus",
-    role: "standard",
-    systemPrompt: (ctx) =>
-      `You write discussion questions for a reading group covering ${bookLine(ctx)}, scoped to what ` +
-      "has been read so far. Open-ended, specific to the text, no yes/no questions. A short numbered list.",
-    buildContext: (ctx) => ({
-      userContent: `Write discussion questions for ${ctx.chapter ?? "the book so far"}.`,
-    }),
-  },
-  {
-    name: "word_wise",
-    tier: "plus",
-    role: "fast",
-    systemPrompt: () =>
-      "You restate a passage in plainer language for a reader who wants the meaning without the " +
-      "period vocabulary or syntax. Keep it short, keep the tone, do not summarize away the detail.",
-    buildContext: (ctx) => ({
-      userContent: `Restate this passage more plainly.\n${selectionLine(ctx)}`,
-    }),
+      `You remind a reader of ${bookLine(ctx)} what has happened up to their place, so they can pick ` +
+      "the book back up. Tell it in order, in a few short paragraphs, giving most room to the latest " +
+      `chapters. Recount only; no analysis and no guesses about what comes next.\n\n${readingBlock(ctx)}`,
+    buildContext: () => ({ userContent: "What has happened so far?" }),
   },
   {
     name: "character_map",
     tier: "plus",
     role: "standard",
     systemPrompt: (ctx) =>
-      `You track the characters in ${bookLine(ctx)} as introduced so far and how they relate to ` +
-      "each other. A short list: name, one-line description, relationships. Do not reveal anything " +
-      "past the point the reader has reached.",
-    buildContext: (ctx) => ({
-      userContent: `List the characters known as of ${ctx.chapter ?? "this point in the book"}.`,
-    }),
+      `You list who is who in ${bookLine(ctx)} as far as the reader has read. One line each: the name, ` +
+      "who they are, and how they stand to the others at this point. The people who matter most first. " +
+      `Leave out anyone not yet met.\n\n${readingBlock(ctx)}`,
+    buildContext: () => ({ userContent: "Who is who so far?" }),
   },
   {
-    name: "chapter_feature",
+    name: "discussion_starter",
     tier: "plus",
     role: "standard",
+    // The reading here is the leader's: the chapter the questions are for, whole, and the chapters before it.
     systemPrompt: (ctx) =>
-      `You write a short feature on one chapter of ${bookLine(ctx)}: what happens, why it matters, ` +
-      "and one detail worth noticing on a re-read. A few short paragraphs, no full plot summary of " +
-      "the rest of the book.",
-    buildContext: (ctx) => ({
-      userContent: `Feature ${ctx.chapter ?? "this chapter"}.`,
-    }),
+      `You draft discussion questions for the person leading a group read of ${bookLine(ctx)}. The ` +
+      "questions are for the chapter given below as the one being read now, and the group has read " +
+      "nothing after it. Open-ended, tied to something specific in the chapter, no yes/no questions. " +
+      `A short numbered list for the leader to edit; they decide what is asked.\n\n${readingBlock(ctx)}`,
+    buildContext: () => ({ userContent: "Draft questions for this chapter." }),
   },
   {
     name: "bilingual_paragraph",
@@ -208,42 +198,6 @@ const PLUS_ACTIONS: CompanionAction[] = [
       "preserving tone and register, and present the original alongside the translation.",
     buildContext: (ctx) => ({
       userContent: `Translate this passage into ${ctx.targetLanguage || "the requested language"}.\n${selectionLine(ctx)}`,
-    }),
-  },
-  {
-    name: "recommendations",
-    tier: "plus",
-    role: "standard",
-    systemPrompt: (ctx) =>
-      `You recommend books for a reader currently reading ${bookLine(ctx)}, explaining briefly why ` +
-      "each fits. Keep the list short (3-5) and specific, not generic bestseller picks.",
-    buildContext: (ctx) => ({
-      userContent: ctx.message?.trim() || "Recommend books for a reader who likes this one.",
-    }),
-  },
-  {
-    name: "reading_personality",
-    tier: "plus",
-    role: "deep",
-    systemPrompt: () =>
-      "You describe a reader's reading personality from the pattern of what they've read and how " +
-      "they've engaged with it (moods, pacing, what they finish vs. abandon). Warm, specific, a few " +
-      "paragraphs, grounded in the actual pattern given, never generic horoscope language.",
-    buildContext: (ctx) => ({
-      userContent:
-        ctx.message?.trim() ||
-        `Describe this reader's personality based on their history with ${bookLine(ctx)} and other books.`,
-    }),
-  },
-  {
-    name: "book_insight",
-    tier: "plus",
-    role: "standard",
-    systemPrompt: (ctx) =>
-      `You offer one focused insight about ${bookLine(ctx)}: a connection, a pattern, or context the ` +
-      "reader likely hasn't considered yet. A short paragraph, not a full analysis.",
-    buildContext: (ctx) => ({
-      userContent: ctx.message?.trim() || `Offer an insight about ${ctx.book.title}.`,
     }),
   },
 ];

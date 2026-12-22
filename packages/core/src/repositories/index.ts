@@ -15,12 +15,15 @@ export * as annotationsRepo from "./annotations";
 export type { Annotation, AnnotationCard } from "./annotations";
 
 export * as readerSocialRepo from "./reader-social";
-export type { AuthorRef, SocialAnnotationRow, PopularRow } from "./reader-social";
+export type { PopularRow } from "./reader-social";
 
 export * as companionRepo from "./companion";
 export type { CompanionThread, CompanionMessageRow, BookAiCacheRow } from "./companion";
 
-export * as billingRepo from "./billing";
+export * as ordersRepo from "./orders";
+export * as paymentsRepo from "./payments";
+export * as plusRepo from "./plus";
+export type { Order, OrderPayment, LeaderAccountRow } from "./orders";
 
 export * as clubsRepo from "./clubs";
 export type {
@@ -32,8 +35,9 @@ export type {
   ClubPollVote,
   ClubMeeting,
   ClubMeetingRsvp,
-  ClubScheduleRow,
 } from "./clubs";
+
+export * as readsRepo from "./reads";
 
 export * as socialRepo from "./social";
 export type { ReadingList, ReadingListBook, ActivityEvent } from "./social";
