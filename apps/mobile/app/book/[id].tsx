@@ -31,6 +31,8 @@ import { BookSocialSections } from "@/components/book/book-social-sections";
 import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
+import { Button } from "@/components/ui/button";
+import { bookTalkPath } from "@/lib/forum-words";
 
 export default function BookDetail() {
   const colors = useColors();
@@ -171,6 +173,13 @@ export default function BookDetail() {
               Icon={ShareNetwork}
               label="Share"
               onPress={() => setShareMenuOpen(true)}
+            />
+          </View>
+          <View className="flex-row justify-center mt-3">
+            <Button
+              label="Talk about this book"
+              quiet
+              onPress={() => router.push(bookTalkPath(book.slug) as never)}
             />
           </View>
         </View>
