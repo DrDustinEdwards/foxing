@@ -26,8 +26,8 @@ describe("clubInviteUrl", () => {
     expect(clubInviteUrl({ id: "c1", slug: "night-owls", joinCode: "ABC123" })).toBe(
       "foxing.app/join/ABC123",
     );
-    expect(clubInviteUrl({ id: "c1", slug: "night-owls" })).toBe("foxing.app/clubs/night-owls");
-    expect(clubInviteUrl({ id: "c1" })).toBe("foxing.app/clubs/c1");
+    expect(clubInviteUrl({ id: "c1", slug: "night-owls" })).toBe("foxing.app/reads/night-owls");
+    expect(clubInviteUrl({ id: "c1" })).toBe("foxing.app/reads/c1");
   });
 });
 

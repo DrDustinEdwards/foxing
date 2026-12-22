@@ -47,7 +47,7 @@ import {
 
 export default function Reader() {
   const colors = useColors();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, chapter } = useLocalSearchParams<{ id: string; chapter?: string }>();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const isTablet = windowWidth >= 768;
@@ -78,7 +78,14 @@ export default function Reader() {
 
   const [currentChapter, setCurrentChapter] = useState({ title: "" });
   const [progress, setProgress] = useState(0);
-  const initialCfi = useOpenReaderBook({ readerPage, myBook, userId, writes, setProgress });
+  const initialCfi = useOpenReaderBook({
+    readerPage,
+    myBook,
+    userId,
+    writes,
+    setProgress,
+    chapterId: chapter,
+  });
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuInitialView, setMenuInitialView] = useState<MenuInitialView>("secondary");

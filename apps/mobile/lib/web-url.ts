@@ -25,7 +25,7 @@ export function clubInviteUrl(club: {
 }) {
   return club.joinCode
     ? `foxing.app/join/${club.joinCode}`
-    : `foxing.app/clubs/${club.slug ?? club.id}`;
+    : `foxing.app/reads/${club.slug ?? club.id}`;
 }
 
 /** Where an invite code waits while the person signs in (AsyncStorage); the root layout returns them to it once. */

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import type { useReaderWrites } from "@/lib/reader-data";
-import type { useMyBook, useReaderPage } from "@foxing/client";
+import { chapterStart } from "@/lib/chapter-start";
+import { useBookChapters, type useMyBook, type useReaderPage } from "@foxing/client";
 
-// Once the book loads: open at the saved place, and put the book on the Reading shelf
+// Once the book loads: open at the saved place, or at the chapter the reader came for, and put the book on the Reading shelf
 // if it isn't there yet (finished and paused books stay where they are, so opening
 // a finished book to look something up doesn't bounce it back).
 export function useOpenReaderBook({
@@ -12,13 +13,17 @@ export function useOpenReaderBook({
   userId,
   writes,
   setProgress,
+  chapterId,
 }: {
   readerPage: ReturnType<typeof useReaderPage>;
   myBook: ReturnType<typeof useMyBook>;
   userId: string | null;
   writes: ReturnType<typeof useReaderWrites>;
   setProgress: Dispatch<SetStateAction<number>>;
+  /** Set when a chapter's page sent the reader here. */
+  chapterId?: string;
 }) {
+  const chapters = useBookChapters(chapterId ? (readerPage.data?.book.id ?? "") : "");
   // undefined until the place to open at is known; null when the book opens at its start.
   const [initialCfi, setInitialCfi] = useState<string | null | undefined>(undefined);
   const opened = useRef(false);
@@ -33,8 +38,13 @@ export function useOpenReaderBook({
     if (readerPage.isFetching && !waited) return;
     // Waited for only while it can still come: with no connection and no saved shelf entry the book still opens.
     if (userId && myBook.isLoading) return;
+    // The chapter list is waited for only while it can still come; offline, the book opens at the saved place.
+    if (chapterId && chapters.isLoading) return;
     opened.current = true;
-    const saved = readerPage.data.initialLocator;
+    const saved =
+      (chapterId &&
+        chapterStart(chapters.data?.chapters ?? [], chapterId, readerPage.data.initialLocator)) ||
+      readerPage.data.initialLocator;
     // oxlint-disable-next-line react/set-state-in-effect -- one-time seed once the book and shelf entry have loaded
     setInitialCfi(saved ? encodeLocator(saved) : null);
     if (myBook.data?.progressPct) setProgress(myBook.data.progressPct / 100);
@@ -50,6 +60,9 @@ export function useOpenReaderBook({
     readerPage.data,
     readerPage.isFetching,
     waited,
+    chapterId,
+    chapters.isLoading,
+    chapters.data,
     userId,
     myBook.isLoading,
     myBook.isPending,
