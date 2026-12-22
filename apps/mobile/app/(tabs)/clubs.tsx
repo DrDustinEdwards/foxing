@@ -1,3 +1,5 @@
+import { inputStyle } from "@/components/ui/form-field";
+import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
 import { useClubsIndex } from "@foxing/client";
 import type * as W from "@foxing/types";
@@ -10,6 +12,7 @@ import {
   Image,
   ActivityIndicator,
   RefreshControl,
+  TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { UsersThree, Plus, BookOpen } from "phosphor-react-native";
@@ -33,6 +36,7 @@ export default function ClubsScreen() {
   const index = useClubsIndex();
   const [tab, setTab] = useState<Tab>("mine");
   const [createOpen, setCreateOpen] = useState(false);
+  const [invite, setInvite] = useState("");
   const loading = index.isPending;
 
   const rows = (tab === "mine" ? index.data?.mine : index.data?.discover) ?? [];
@@ -68,6 +72,24 @@ export default function ClubsScreen() {
         tabs={CLUB_TABS}
         active={tab}
         onChange={setTab}
+      />
+
+      <TextInput
+        value={invite}
+        onChangeText={setInvite}
+        onSubmitEditing={() => {
+          const code = inviteCodeFrom(invite);
+          if (!code) return;
+          setInvite("");
+          router.push(`/join/${code}` as never);
+        }}
+        placeholder="Have an invite? Paste the code or link"
+        placeholderTextColor={colors.textTertiary}
+        accessibilityLabel="Invite code or link"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        returnKeyType="join"
+        style={[inputStyle(colors), { marginHorizontal: 12, marginBottom: 12 }]}
       />
 
       {loading ? (

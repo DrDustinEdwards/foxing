@@ -153,3 +153,16 @@ export type ClubLiveMessage =
   | { t: "tally"; poll_id: string; tallies: Record<string, number>; closed?: boolean }
   | { t: "notice"; kind: string; [k: string]: unknown }
   | { t: "pong" };
+
+/** What an invite code shows before the reader joins. */
+export interface InvitePreview {
+  club: {
+    id: string;
+    slug: string | null;
+    name: string;
+    description: string | null;
+    coverUrl: string | null;
+    memberApproval: boolean;
+  };
+  memberCount: number;
+}

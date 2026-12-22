@@ -6,6 +6,7 @@ import { X as XIcon, Check } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { CoverBox } from "@/components/book/cover-box";
+import { clubInviteUrl } from "@/lib/web-url";
 import { FieldLabel, StepHint, inputStyle } from "@/components/ui/form-field";
 
 type ClubPace = "chill" | "steady" | "fast";
@@ -19,6 +20,7 @@ const PACE_OPTIONS: Array<{ id: ClubPace; label: string; subtitle: string }> = [
 export interface CreatedClub {
   id: string;
   slug: string | null;
+  joinCode?: string | null;
   name: string;
   isPublic: boolean;
 }
@@ -89,15 +91,6 @@ export function BookStep({
   setDraft: (next: DraftState) => void;
 }) {
   const colors = useColors();
-  const [query, setQuery] = useState("");
-  const [term, setTerm] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(query.trim().length >= 2 ? query.trim() : ""), 300);
-    return () => clearTimeout(t);
-  }, [query]);
-  const search = useSearch(term);
-  const busy = term.length > 0 && search.isFetching;
-  const results = term ? (search.data?.books ?? []).slice(0, 10) : [];
 
   return (
     <View>
@@ -136,53 +129,71 @@ export function BookStep({
           </Pressable>
         </View>
       ) : (
-        <>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search a title…"
-            placeholderTextColor={colors.textTertiary}
-            style={inputStyle(colors)}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {busy ? (
-            <View style={{ padding: 12, alignItems: "center" }}>
-              <ActivityIndicator color={colors.brandUi} />
-            </View>
-          ) : null}
-          {results.map((b) => (
-            <Pressable
-              accessibilityRole="button"
-              key={b.id}
-              onPress={() => setDraft({ ...draft, book: b })}
-              className="flex-row mt-2 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-            >
-              <BookCover book={b} />
-              <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
-                <Text
-                  style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
-                  numberOfLines={2}
-                >
-                  {b.title}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: Fonts.ui,
-                    fontSize: 12,
-                    color: colors.textTertiary,
-                    marginTop: 2,
-                  }}
-                  numberOfLines={1}
-                >
-                  {b.author}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-        </>
+        <BookSearch onPick={(book) => setDraft({ ...draft, book })} />
       )}
     </View>
+  );
+}
+
+/** Search the catalog by title and pick one book. */
+export function BookSearch({ onPick }: { onPick: (book: W.BookCard) => void }) {
+  const colors = useColors();
+  const [query, setQuery] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(query.trim().length >= 2 ? query.trim() : ""), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+  const search = useSearch(term);
+  const busy = term.length > 0 && search.isFetching;
+  const results = term ? (search.data?.books ?? []).slice(0, 10) : [];
+
+  return (
+    <>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search a title…"
+        placeholderTextColor={colors.textTertiary}
+        style={inputStyle(colors)}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      {busy ? (
+        <View style={{ padding: 12, alignItems: "center" }}>
+          <ActivityIndicator color={colors.brandUi} />
+        </View>
+      ) : null}
+      {results.map((b) => (
+        <Pressable
+          accessibilityRole="button"
+          key={b.id}
+          onPress={() => onPick(b)}
+          className="flex-row mt-2 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+        >
+          <BookCover book={b} />
+          <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
+            <Text
+              style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
+              numberOfLines={2}
+            >
+              {b.title}
+            </Text>
+            <Text
+              style={{
+                fontFamily: Fonts.ui,
+                fontSize: 12,
+                color: colors.textTertiary,
+                marginTop: 2,
+              }}
+              numberOfLines={1}
+            >
+              {b.author}
+            </Text>
+          </View>
+        </Pressable>
+      ))}
+    </>
   );
 }
 
@@ -257,7 +268,7 @@ export function InviteStep({ club }: { club: CreatedClub | null }) {
 
       <View className="p-4 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
-          Club link
+          Invite link
         </Text>
         <Text
           selectable
@@ -268,7 +279,7 @@ export function InviteStep({ club }: { club: CreatedClub | null }) {
             marginTop: 6,
           }}
         >
-          https://foxing.app/clubs/{club.slug ?? club.id}
+          https://{clubInviteUrl(club)}
         </Text>
       </View>
     </View>

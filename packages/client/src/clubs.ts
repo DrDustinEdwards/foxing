@@ -1,7 +1,7 @@
 // Writes patch the open page and refetch only it; the socket tells open screens another member changed something, so they refetch (poll tallies patch in place).
 import { type ClubLiveMessage, PING_FRAME } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLiveRoom } from "capsomer/react/data";
 import { useState } from "react";
 import { keys } from "./keys";
@@ -77,6 +77,35 @@ export function useJoinByCode() {
   });
 }
 
+/** The club an invite code opens, read before joining. */
+export function useInvitePreview(code: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.clubs, "invite", code],
+    queryFn: () => api.get<W.InvitePreview>(`/join/${encodeURIComponent(code)}`),
+    enabled: code.length > 0,
+    retry: false,
+  });
+}
+
+/** A moderator's edit of the club; `currentBookId` changes the book the club reads. */
+export function useUpdateClub() {
+  const api = useApi();
+  return useWrite<{ clubId: string; currentBookId?: string | null }>({
+    write: ({ clubId, ...fields }) => api.patch(`/clubs/${clubId}`, fields),
+    invalidates: () => [keys.clubs],
+  });
+}
+
+/** A moderator lets a reader who asked to join into the club. */
+export function useApproveMember() {
+  const api = useApi();
+  return useWrite<{ clubId: string; userId: string }>({
+    write: ({ clubId, userId }) => api.post(`/clubs/${clubId}/members/${userId}/approve`),
+    invalidates: () => [keys.clubs],
+  });
+}
+
 export function useLeaveClub() {
   const api = useApi();
   return useWrite<{ clubId: string }>({
@@ -95,7 +124,10 @@ export function useRotateInviteCode() {
 
 export function useCreateClub() {
   const api = useApi();
-  return useWrite<Record<string, unknown>, { club: { id: string; slug: string | null } }>({
+  return useWrite<
+    Record<string, unknown>,
+    { club: { id: string; slug: string | null; joinCode: string | null } }
+  >({
     write: (input) => api.post("/clubs", input),
     invalidates: () => [keys.clubsIndex],
   });
