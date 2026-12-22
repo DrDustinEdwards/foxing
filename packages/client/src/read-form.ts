@@ -21,6 +21,8 @@ export interface ReadFields {
   chaptersPerOpening: string;
   visibility: "public" | "private";
   memberApproval: boolean;
+  /** For adults: joining takes the 18-or-over confirm. */
+  adultsOnly: boolean;
   seatLimit: string;
   priceKind: "free" | "once" | "monthly";
   /** US dollars, as typed: 5 or 5.50. */
@@ -38,6 +40,7 @@ export const NEW_READ: ReadFields = {
   chaptersPerOpening: "1",
   visibility: "public",
   memberApproval: false,
+  adultsOnly: false,
   seatLimit: "",
   priceKind: "free",
   priceDollars: "",
@@ -55,6 +58,7 @@ export function fieldsOfRead(read: ReadInfo): ReadFields {
     chaptersPerOpening: String(read.pace?.chaptersPerOpening ?? 1),
     visibility: read.visibility,
     memberApproval: read.memberApproval,
+    adultsOnly: read.adultsOnly,
     seatLimit: read.seatLimit === null ? "" : String(read.seatLimit),
     // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
     priceKind: read.price && read.price.kind !== "group" ? read.price.kind : "free",
@@ -136,6 +140,7 @@ export function readInputFrom(f: ReadFields): Sent {
         },
     visibility: f.visibility,
     memberApproval: f.memberApproval,
+    adultsOnly: f.adultsOnly,
     seatLimit: whole(f.seatLimit) || null,
     price:
       f.priceKind === "free"

@@ -7,9 +7,6 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block-start: var(--space-5);
 }
 
 /* The filters' disclosure: a native details whose summary reads as a control, the active filters beside it.

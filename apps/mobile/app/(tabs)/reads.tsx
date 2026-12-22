@@ -2,55 +2,89 @@ import { inputStyle } from "@/components/ui/form-field";
 import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
 import { useReads, useReadsIndex } from "@foxing/client";
-import { readLine } from "@foxing/client/read-words";
-import type * as W from "@foxing/types";
+import { useBookClubsIndex } from "@foxing/client/book-clubs";
 import { useState } from "react";
 import {
   View,
   Text,
   Pressable,
-  FlatList,
+  SectionList,
   ActivityIndicator,
+  Alert,
   RefreshControl,
   TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { UsersThree, Plus } from "phosphor-react-native";
-import { CoverBox } from "@/components/book/cover-box";
+import { Plus } from "phosphor-react-native";
+import { ClubSheet } from "@/components/clubs/club-sheet";
+import { Line } from "@/components/reads/lead-ui";
+import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
+import { SectionLabel } from "@/components/ui/section-label";
+import { clubPath, clubRow, type ListRow, readRow } from "@/lib/club-words";
 import { useSeatLink } from "@/lib/store";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
 import { StartReadSheet } from "@/components/reads/start-read-sheet";
-import { EmptyState } from "@/components/ui/empty-state";
 
-type Tab = "mine" | "discover";
+type Tab = "clubs" | "reads";
+type Making = "club" | "read" | null;
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: "mine", label: "My reads" },
-  { key: "discover", label: "Find a read" },
+  { key: "clubs", label: "Book clubs" },
+  { key: "reads", label: "Led reads" },
 ];
+
+/** What each tab says: its two lists' headings, and the words for a list with nothing in it. */
+const WORDS = {
+  clubs: {
+    mine: "My book clubs",
+    join: "Clubs to join",
+    none: "You are not in a book club yet",
+    noneToJoin: "No clubs to join right now",
+    start: "Start a book club",
+    making: "club",
+  },
+  reads: {
+    mine: "My reads",
+    join: "Reads to join",
+    none: "You are not in a read yet",
+    noneToJoin: "No reads to join right now",
+    start: "Start a read",
+    making: "read",
+  },
+} as const;
 
 export default function ReadsScreen() {
   const colors = useColors();
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>("clubs");
+  const [making, setMaking] = useState<Making>(null);
+  const [invite, setInvite] = useState("");
+  const clubs = useBookClubsIndex();
   const index = useReadsIndex();
   // Where a seat's price may not be shown, reads that have one are left out of the list.
   const seatLink = useSeatLink();
   const found = useReads({ freeOnly: !seatLink });
-  const [tab, setTab] = useState<Tab>("mine");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [invite, setInvite] = useState("");
-  const shown = tab === "mine" ? index : found;
-  const loading = shown.isPending;
-  const mine = index.data?.mine ?? [];
-  const mineIds = new Set(mine.map((r) => r.id));
-  const rows: W.ReadCard[] =
-    tab === "mine"
-      ? mine
-      : (found.data?.pages.flatMap((p) => p.reads).filter((r) => !mineIds.has(r.id)) ?? []);
+  const words = WORDS[tab];
+  // The led reads are two answers; the one that failed, or is still coming, is the one the screen waits on.
+  const reads = index.isPending || (index.isError && !index.data) ? index : found;
+  const shown = tab === "clubs" ? clubs : reads;
+
+  const mineReads = index.data?.mine ?? [];
+  const mineIds = new Set(mineReads.map((r) => r.id));
+  const [mine, toJoin]: ListRow[][] =
+    tab === "clubs"
+      ? [(clubs.data?.mine ?? []).map(clubRow), (clubs.data?.discover ?? []).map(clubRow)]
+      : [
+          mineReads.map((r) => readRow(r, seatLink)),
+          (found.data?.pages ?? [])
+            .flatMap((p) => p.reads)
+            .filter((r) => !mineIds.has(r.id))
+            .map((r) => readRow(r, seatLink)),
+        ];
 
   return (
     <Screen>
@@ -62,12 +96,18 @@ export default function ReadsScreen() {
             color: colors.textPrimary,
           }}
         >
-          Reads
+          Clubs
         </Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setCreateOpen(true)}
-          accessibilityLabel="Start a read"
+          onPress={() =>
+            Alert.alert("New", undefined, [
+              { text: WORDS.clubs.start, onPress: () => setMaking("club") },
+              { text: WORDS.reads.start, onPress: () => setMaking("read") },
+              { text: "Cancel", style: "cancel" },
+            ])
+          }
+          accessibilityLabel="Start a book club or a read"
           className="flex-row items-center gap-1 px-3 py-2 rounded-full"
           style={{ backgroundColor: colors.brandUi }}
         >
@@ -98,103 +138,71 @@ export default function ReadsScreen() {
         style={[inputStyle(colors), { marginHorizontal: 12, marginBottom: 12 }]}
       />
 
-      {loading ? (
+      {shown.isPending ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
       ) : shown.isError && !shown.data ? (
         <ErrorState onRetry={() => void shown.refetch()} />
       ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={(c) => c.id}
-          renderItem={({ item }) => (
-            <ReadCard
-              read={item}
-              price={seatLink}
-              onPress={() => router.push(`/reads/${item.id}` as never)}
-            />
+        <SectionList
+          sections={[
+            { title: words.mine, none: words.none, start: true, data: mine },
+            { title: words.join, none: words.noneToJoin, start: false, data: toJoin },
+          ]}
+          keyExtractor={(row) => row.id}
+          renderItem={({ item }) => <ListCard row={item} />}
+          renderSectionHeader={({ section }) => (
+            <SectionLabel style={{ marginTop: 8, marginBottom: 10 }}>{section.title}</SectionLabel>
           )}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64, gap: 8 }}
+          renderSectionFooter={({ section }) =>
+            section.data.length > 0 ? null : (
+              <View style={{ gap: 10, marginBottom: 16 }}>
+                <Line size={14}>{section.none}</Line>
+                {section.start ? (
+                  <Button label={words.start} onPress={() => setMaking(words.making)} />
+                ) : null}
+              </View>
+            )
+          }
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64 }}
           refreshControl={
             <RefreshControl
               refreshing={shown.isRefetching && !found.isFetchingNextPage}
-              onRefresh={() => void shown.refetch()}
+              onRefresh={() => {
+                void shown.refetch();
+                if (tab === "reads") void index.refetch();
+              }}
               tintColor={colors.brandUi}
               colors={[colors.brandUi]}
             />
           }
-          ListEmptyComponent={<ReadsEmpty tab={tab} onCreate={() => setCreateOpen(true)} />}
           onEndReached={() => {
-            if (tab === "discover" && found.hasNextPage && !found.isFetchingNextPage)
+            if (tab === "reads" && found.hasNextPage && !found.isFetchingNextPage)
               void found.fetchNextPage();
           }}
         />
       )}
 
+      <ClubSheet
+        visible={making === "club"}
+        onClose={() => setMaking(null)}
+        onSaved={(club) => {
+          setMaking(null);
+          setTab("clubs");
+          router.push(clubPath(club.id) as never);
+        }}
+      />
       <StartReadSheet
-        visible={createOpen}
-        onClose={() => setCreateOpen(false)}
+        visible={making === "read"}
+        onClose={() => setMaking(null)}
         onStarted={(readId) => {
-          setCreateOpen(false);
-          setTab("mine");
+          setMaking(null);
+          setTab("reads");
           router.push(`/reads/${readId}/lead` as never);
         }}
       />
     </Screen>
-  );
-}
-
-function ReadCard({
-  read,
-  price,
-  onPress,
-}: {
-  read: W.ReadCard;
-  price: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="flex-row p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-    >
-      <CoverBox uri={read.book?.coverUrl ?? read.coverUrl} width={56} height={80} />
-      <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
-        <Text
-          style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}
-          numberOfLines={2}
-        >
-          {read.title}
-        </Text>
-        {read.book ? (
-          <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 4 }}
-            numberOfLines={1}
-          >
-            {read.book.title}
-          </Text>
-        ) : null}
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 6 }}
-        >
-          {readLine(read, price)}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function ReadsEmpty({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
-  const colors = useColors();
-  return (
-    <EmptyState
-      icon={<UsersThree color={colors.brandSubtleText} size={32} weight="regular" />}
-      title={tab === "mine" ? "You are not in a read yet" : "No reads to join right now"}
-    >
-      {tab === "mine" ? <Button label="Start a read" onPress={onCreate} /> : null}
-    </EmptyState>
   );
 }
