@@ -31,6 +31,7 @@ export const keys = {
   readPeople: (readId: string, status?: string) =>
     ["reads", "people", readId, status ?? ""] as const,
   readEmails: (readId: string) => ["reads", "emails", readId] as const,
+  readReports: (readId: string) => ["reads", "reports", readId] as const,
   clubs: ["clubs"] as const,
   clubsIndex: ["clubs", "index"] as const,
   clubPages: ["clubs", "page"] as const,

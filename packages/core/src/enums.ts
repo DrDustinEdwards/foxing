@@ -122,6 +122,7 @@ export const reportTargetValues = tuple([
   "book_review",
   "reader_list",
   "ai_answer", // a companion answer, reported by the reader it was written for
+  "read", // the read itself: it is about its leader, so it goes to the admin alone
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
