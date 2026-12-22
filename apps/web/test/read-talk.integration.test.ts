@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
 import { createDb, readTalk, schema } from "@foxing/core";
-import type { ReadThreadPage, ReadThreadsPage } from "@foxing/types";
+import type { ChapterPage, ReadThreadPage, ReadThreadsPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ago, markChapter, seedPeople, seedRelease } from "./read-fixture";
@@ -113,6 +113,11 @@ describe("general threads", () => {
 
     const answer = await post("reader", `/threads/${thread.id}/posts`, { content: "Welcome" });
     const { post: reply } = await json<{ post: { id: string } }>(answer);
+    // Whoever started the thread is told of the answer.
+    const replies = (await db().select().from(schema.notifications)).filter(
+      (n) => n.type === "thread_reply",
+    );
+    expect(replies.map((n) => n.userId)).toEqual(["slow"]);
     const like = { targetType: "club_post", targetId: reply.id, kind: "like" };
     expect((await post("stranger", "/reactions", like, "PUT")).status).toBe(404);
     expect((await post("slow", "/reactions", like, "PUT")).status).toBeLessThan(300);
@@ -180,5 +185,70 @@ describe("a chapter's group notes, a page at a time", () => {
     expect((await call(`/reads/read/chapters/${ids[0]}/notes`, { user: "stranger" })).status).toBe(
       404,
     );
+  });
+});
+
+describe("a chapter's page", () => {
+  const page = async (user: string, chapter: string, read = "read") =>
+    call(`/reads/${read}/chapters/${chapter}`, { user });
+
+  it("gives each seat what the gate answers: all of it once finished, guidance before, nothing of a chapter not open", async () => {
+    const note = (user: string, id: string, body: string) =>
+      post(user, "/annotations", {
+        id,
+        bookId: "rel",
+        chapterId: ids[0],
+        type: "note",
+        body,
+        visibility: "read",
+        readId: "read",
+      });
+    expect((await note("writer", "n-lead", "Mind the lamp")).status).toBe(201);
+    expect((await note("reader", "n-group", "The lamp again")).status).toBe(201);
+
+    const done = await json<ChapterPage>(await page("reader", ids[0]));
+    expect(done).toMatchObject({
+      read: { id: "read", title: "A read", book: { id: "rel" }, bookKind: "release" },
+      chapter: { chapterId: ids[0], isOpen: true, gate: { group: true, write: true } },
+      previousChapterId: null,
+      nextChapterId: ids[1],
+      intro: "Watch the door.",
+      groupNotes: { nextCursor: null },
+      thread: { thread: { chapterId: ids[0], author: null }, canWrite: true, posts: [] },
+    });
+    // The group's notes are the chapter's talk in book order, so the reader's own shared note keeps its place among them.
+    expect(done.mine.map((n) => n.id)).toEqual(["n-group"]);
+    expect(done.groupNotes!.notes.map((n) => n.id)).toEqual(["n-group"]);
+    expect(done.leaderNotes!.map((n) => n.id)).toEqual(["n-lead"]);
+
+    // Slow has not finished: the intro and the leader's note, and the group's talk held back as null.
+    const before = await json<ChapterPage>(await page("slow", ids[0]));
+    expect(before.intro).toBe("Watch the door.");
+    expect(before.leaderNotes!.map((n) => n.id)).toEqual(["n-lead"]);
+    expect([before.groupNotes, before.thread]).toEqual([null, null]);
+    // Asking to see it without finishing opens the same talk, and names the same one thread.
+    await markChapter("slow", ids[0], "revealedAt");
+    const revealed = await json<ChapterPage>(await page("slow", ids[0]));
+    expect(revealed.groupNotes!.notes.map((n) => n.id)).toEqual(["n-group"]);
+    expect(revealed.thread!.thread.id).toBe(done.thread!.thread.id);
+
+    // Tomorrow's chapter: its title and date, and nothing else, not even its intro.
+    const closed = await json<ChapterPage>(await page("reader", ids[1]));
+    expect(closed).toMatchObject({
+      chapter: { chapterId: ids[1], isOpen: false },
+      previousChapterId: ids[0],
+      nextChapterId: ids[2],
+      intro: null,
+      leaderNotes: null,
+      groupNotes: null,
+      thread: null,
+    });
+  });
+
+  it("is not there without a seat, for a chapter of another book, or signed out", async () => {
+    expect((await page("stranger", ids[0])).status).toBe(404);
+    expect((await page("reader", "no-such-chapter")).status).toBe(404);
+    expect((await page("reader", ids[0], "no-such-read")).status).toBe(404);
+    expect((await call(`/reads/read/chapters/${ids[0]}`)).status).toBe(401);
   });
 });
