@@ -1,6 +1,7 @@
-import { BAR_WORDS, messagesInOrder, STATE_WORDS } from "@foxing/client/messages";
+import { messagesInOrder } from "@foxing/client/messages";
 import type { ConversationPage, MessageItem } from "@foxing/types";
 import { expect, it } from "vitest";
+import { notificationRoute } from "../lib/notification-route";
 
 const message = (id: string, createdAt: number): MessageItem => ({
   id,
@@ -18,7 +19,9 @@ it("reads a conversation oldest first, each message once, across the pages asked
   expect(messagesInOrder(newest).map((m) => m.id)).toEqual(["c", "d"]);
 });
 
-it("never says why the other reader cannot be written to", () => {
-  expect(BAR_WORDS.them).toBe("This reader does not take messages.");
-  expect(STATE_WORDS.open).toBe("");
+it("opens a message notice on its conversation", () => {
+  const data = { conversationId: "c1" };
+  expect(notificationRoute({ type: "message", data })).toBe("/messages/c1");
+  expect(notificationRoute({ type: "message_request", data })).toBe("/messages/c1");
+  expect(notificationRoute({ type: "message", data: {} })).toBe("/messages");
 });

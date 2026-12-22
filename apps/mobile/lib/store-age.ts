@@ -54,7 +54,6 @@ async function askStore(quiet = false): Promise<Bounds | null> {
   }
 }
 
-<<<<<<< HEAD
 /** The store's answer as the server takes it, or null when there is none. */
 async function storeSignal(quiet?: boolean): Promise<AgeSignalInput | null> {
   const bounds = await askStore(quiet);

@@ -125,7 +125,15 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
           </Text>
         ) : null}
         {!page.isOwner ? (
-          <View style={{ marginTop: 14, flexDirection: "row", gap: 8 }}>
+          <View
+            style={{
+              marginTop: 14,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: 8,
+            }}
+          >
             <FollowButton userId={profile.id} isFollowing={page.isFollowing} />
             {/* Whether this reader can be written to is said on the messages screen, which never says why not. */}
             <Button
