@@ -20,6 +20,7 @@ export function PersonRow({
       <Pressable
         onPress={onPress}
         disabled={!onPress}
+        accessible={!!onPress}
         accessibilityRole="link"
         accessibilityLabel={`Open ${person.displayName ?? person.username} profile`}
         className="flex-1 flex-row items-center"
