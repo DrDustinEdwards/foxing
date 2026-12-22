@@ -95,7 +95,8 @@ export function useCreateThread() {
 export function useCreatePost() {
   const api = useApi();
   return useWrite<W.CreatePostInput & Required<Place>, { post: W.ReadPostItem }>({
-    write: ({ threadId, readId: _, ...input }) => api.post(`/threads/${threadId}/posts`, input),
+    write: ({ threadId, content, parentPostId, hasSpoiler }) =>
+      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler }),
     invalidates: shows,
   });
 }

@@ -1,6 +1,6 @@
 // Who a reader shares reading with, and the passages many readers marked on a classic. Notes shared with a read are read by the
 // gate (domain/note-lists.ts).
-import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { annotations, clubMembers, clubs, closeFriends } from "../schema";
 import { notBlocked } from "./safety";
@@ -20,8 +20,12 @@ export async function shareableClubsForBook(
         eq(clubMembers.userId, viewerId),
         eq(clubMembers.status, "active"),
         eq(clubs.currentBookId, bookId),
+        // A draft or a called-off read takes no shared notes. One still running comes before a finished one, newest seat first.
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.cancelledAt),
       ),
-    );
+    )
+    .orderBy(sql`${clubs.finishedAt} is not null`, desc(clubMembers.joinedAt));
   const seen = new Map<string, string>();
   for (const r of rows) if (!seen.has(r.id)) seen.set(r.id, r.name);
   return [...seen.entries()].map(([id, name]) => ({ id, name }));
