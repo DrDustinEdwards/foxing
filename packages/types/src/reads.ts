@@ -332,13 +332,19 @@ export interface MySeat {
   shareEmail: boolean;
   shareEmailAt: number | null;
   mutedUntil: number | null;
+  /** The bell: what this group may tell the reader about. */
+  notify: GroupBell;
   /** Until when an unpaid seat is held. */
   payBy: number | null;
   order: Order | null;
 }
 
+/** Everything; only replies to the reader; or nothing but what touches their own seat and money. */
+export type GroupBell = "all" | "replies" | "off";
+
 export interface JoinReadInput {
   ownCopy?: boolean;
+  notify?: GroupBell;
   /** Unticked unless the reader ticks it; refused without the 18 or older confirmation. */
   shareEmail?: boolean;
 }

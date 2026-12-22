@@ -1,8 +1,9 @@
-import { useLeaveRead, useReadPeople } from "@foxing/client";
+import { useLeaveRead, useReadPeople, useUpdateSeat } from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
-import type { ReadPeoplePage } from "@foxing/types";
+import type { GroupBell, ReadPeoplePage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { NativeSelect } from "capsomer/react/select-native";
 import { FormError, ShowMore } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, and who leads. `first` is the page the server sent. */
@@ -42,6 +43,33 @@ export function Members({
       )}
       <ShowMore list={list} />
     </section>
+  );
+}
+
+const BELL: { value: GroupBell; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "replies", label: "Only replies to me" },
+  { value: "off", label: "Nothing" },
+];
+
+/** The bell: what this read or club may tell the reader about. News of their own seat and money always comes. */
+export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) {
+  const seat = useUpdateSeat();
+  return (
+    <div className="cap-field">
+      <label htmlFor="bell" className="cap-text" data-size="small" data-face="ui">
+        Notify me about
+      </label>
+      <NativeSelect
+        id="bell"
+        size="sm"
+        defaultValue={notify}
+        disabled={seat.pending}
+        options={BELL}
+        onChange={(e) => void seat.run({ readId, notify: e.target.value as GroupBell })}
+      />
+      <FormError error={seat.error} />
+    </div>
   );
 }
 

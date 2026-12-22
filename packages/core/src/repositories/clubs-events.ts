@@ -99,7 +99,7 @@ export type MeetingSeat = {
   timezone: string | null;
 };
 
-/** Every seat of each meeting that starts in a span of time, but not the people who said they are not going. */
+/** Every seat of each meeting that starts in a span of time, but not who said they are not going or turned the group's bell down. */
 export async function listMeetingSeats(
   db: Db,
   fromMs: number,
@@ -129,6 +129,7 @@ export async function listMeetingSeats(
     .where(
       and(
         eq(clubMeetings.isCancelled, false),
+        eq(clubMembers.notify, "all"),
         gt(clubMeetings.meetingDate, new Date(fromMs)),
         lte(clubMeetings.meetingDate, new Date(toMs)),
         or(isNull(clubMeetingRsvps.status), ne(clubMeetingRsvps.status, "not_going")),

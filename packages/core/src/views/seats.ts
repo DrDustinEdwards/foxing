@@ -30,6 +30,7 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
     shareEmail: seat.shareEmail,
     shareEmailAt: ms(seat.shareEmailAt),
     mutedUntil: ms(seat.mutedUntil),
+    notify: seat.notify as W.GroupBell,
     payBy: ms(seat.payBy),
     order: order ? (await orderViews(db, [order], "buyer"))[0] : null,
   };

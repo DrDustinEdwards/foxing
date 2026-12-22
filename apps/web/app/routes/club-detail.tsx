@@ -8,7 +8,7 @@ import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { PageShell } from "~/components/page-shell";
-import { Leave, Members } from "~/components/reads/members";
+import { Bell, Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
 import { Container, FormError } from "~/components/ui";
@@ -144,6 +144,7 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection readId={club.id} meetings={page.meetings} leads />
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
+          <Bell readId={club.id} notify={seat.notify} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={club.id}

@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { clubSweeps, createDb, meetingCalendar, schema } from "@foxing/core";
+import { clubSweeps, createDb, emit, meetingCalendar, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser } from "./test-api";
+import { callApi, seedUser, testApi } from "./test-api";
 
 const db = () => createDb(env.DB);
 const HOUR = 60 * 60 * 1000;
@@ -129,6 +129,76 @@ describe("what a group's polls and meetings do by the clock", () => {
     expect(rows.map((r) => r.userId)).toEqual(["ann", "bo", "lead"]);
     expect(rows[0]?.data).toMatchObject({ pollId: "due", clubId: "g1", result: { winnerId: "b" } });
     expect(rows[0]).toMatchObject({ title: "Poll closed", body: "Next book: Persuasion won." });
+  });
+});
+
+describe("the bell on a group", () => {
+  beforeEach(async () => {
+    const d = db();
+    for (const t of [
+      schema.notifications,
+      schema.clubMeetings,
+      schema.clubMembers,
+      schema.clubs,
+      schema.user,
+    ])
+      await d.delete(t);
+    await group();
+  });
+
+  const bell = (user: string, notify: string) =>
+    callApi(testApi(), "/reads/g1/seats/me", { method: "PATCH", user, body: { notify } });
+
+  it("a reader sets it on their own seat, and only to a bell there is", async () => {
+    const res = await bell("ann", "replies");
+    expect(((await res.json()) as { seat: { notify: string } }).seat.notify).toBe("replies");
+    expect((await bell("ann", "loud")).status).toBe(422);
+  });
+
+  it("quiets the group's talk: replies still reach 'replies', nothing reaches 'off', a seat's own news always comes", async () => {
+    await bell("ann", "replies");
+    await bell("bo", "off");
+    const everyone = ["lead", "ann", "bo"];
+    const actor = { userId: "lead" };
+    await emit(db(), "club.poll.created", actor, {
+      recipientIds: everyone,
+      clubId: "g1",
+      clubName: "Thursday readers",
+      pollTitle: "Next book",
+      pollId: "p1",
+    });
+    await emit(db(), "club.post.created", actor, {
+      notify: [
+        { userId: "ann", type: "post_reply" },
+        { userId: "bo", type: "post_reply" },
+      ],
+      clubId: "g1",
+      threadId: "t1",
+      threadTitle: "Chapter 3",
+    });
+    await emit(db(), "read.changed", actor, {
+      recipientIds: everyone,
+      readId: "g1",
+      readTitle: "Thursday readers",
+    });
+
+    const rows = await db().select().from(schema.notifications);
+    const got = (userId: string) =>
+      rows
+        .filter((r) => r.userId === userId)
+        .map((r) => r.type)
+        .sort();
+    expect(got("lead")).toEqual(["poll", "read_changed"]);
+    expect(got("ann")).toEqual(["post_reply", "read_changed"]);
+    expect(got("bo")).toEqual(["read_changed"]);
+  });
+
+  it("a meeting reminds only the seats whose bell is on", async () => {
+    await bell("ann", "replies");
+    await bell("bo", "off");
+    await meeting("m1", DAY - HOUR, 3 * DAY);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW)).toBe(1);
+    expect((await told("meeting_reminder")).map((r) => r.userId)).toEqual(["lead"]);
   });
 });
 

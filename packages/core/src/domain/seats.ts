@@ -29,6 +29,7 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
   }
   return {
     ...(input.ownCopy !== undefined && { ownCopy: input.ownCopy }),
+    ...(input.notify !== undefined && { notify: input.notify }),
     ...(input.shareEmail !== undefined && {
       shareEmail: input.shareEmail,
       shareEmailAt: input.shareEmail ? now : null,

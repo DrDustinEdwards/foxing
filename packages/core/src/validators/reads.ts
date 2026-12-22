@@ -1,6 +1,6 @@
 // What the reads and seats routes accept (the shapes are in @foxing/types, src/reads.ts).
 import { z } from "zod";
-import { clubVisibility } from "../enums";
+import { clubVisibility, groupBell } from "../enums";
 import { webUrl } from "./web-url";
 
 /** A note, intro or post holds 5,000 characters. */
@@ -116,7 +116,9 @@ export const nextReadInput = z.object({
   bookId: z.string().min(1).optional(),
 });
 
-export const joinReadInput = z.object({ ownCopy: z.boolean(), shareEmail: z.boolean() }).partial();
+export const joinReadInput = z
+  .object({ ownCopy: z.boolean(), shareEmail: z.boolean(), notify: groupBell })
+  .partial();
 export type JoinReadInput = z.infer<typeof joinReadInput>;
 
 export const setSeatRoleInput = z.object({ role: z.enum(["moderator", "member"]) });
