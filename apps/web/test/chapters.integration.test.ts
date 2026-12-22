@@ -248,8 +248,8 @@ describe("Done with this chapter", () => {
     ).toBe(404);
   });
 
-  it("arrives from an offline phone through sync, the earliest time winning", async () => {
-    const push = (finishedAt: number) =>
+  it("arrives from an offline phone through sync, the earliest time winning, and is never deleted", async () => {
+    const push = (finishedAt: number, verb = "create") =>
       callApi(api, "/sync", {
         method: "POST",
         user: "ch-other-sync",
@@ -258,7 +258,7 @@ describe("Done with this chapter", () => {
             {
               id: "op1",
               resource: "reader_chapter",
-              verb: "create",
+              verb,
               clientTs: Date.now(),
               payload: {
                 bookId,
@@ -275,6 +275,8 @@ describe("Done with this chapter", () => {
     expect(res.results[0].status).toBe("applied");
     await push(1000);
     await push(3000);
+    const gone = (await (await push(3000, "delete")).json()) as { results: { status: string }[] };
+    expect(gone.results[0].status).toBe("skipped");
     const [row] = await db()
       .select()
       .from(schema.readerChapters)
