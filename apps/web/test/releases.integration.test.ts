@@ -631,6 +631,9 @@ describe("removing a release", () => {
     expect(await db().select().from(schema.annotations)).toHaveLength(1);
 
     expect(await releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA)).toBe(0);
+    // A canceled read's seats keep what had opened, so the files stay for them too.
+    await db().update(schema.clubs).set({ cancelledAt: new Date() });
+    expect(await releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA)).toBe(0);
     expect(await env.MEDIA.head(`reader/${book.slug}/ch-${made!.id}.xhtml`)).not.toBeNull();
 
     await db().update(schema.clubMembers).set({ status: "left" });

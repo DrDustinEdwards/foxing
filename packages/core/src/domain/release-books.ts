@@ -3,7 +3,7 @@
 // an imported EPUB's pictures and styles sit under res/. index.json beside them holds what the reader's manifest needs without
 // opening a chapter. Foxing's form and Carrel both come in through putReleaseChapter. Who may open a chapter is the gate's to say.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Db } from "../db";
 import { bookChapters, bookRights, books, clubMembers, clubs } from "../schema";
@@ -268,8 +268,8 @@ export async function withdrawReleaseAsAdmin(db: Db, bookId: string): Promise<bo
 }
 
 /**
- * The daily clean-up behind a writer's withdrawal: the files go once no reader holds a seat in a read of the book. The chapter rows
- * stay, without a file, so notes and talk keep their place.
+ * The daily clean-up behind a writer's withdrawal: the files go once no reader holds a seat in a read of the book. A canceled read
+ * counts, since its seats keep what had opened. The chapter rows stay, without a file, so notes and talk keep their place.
  */
 export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<number> {
   const withdrawn = await db
@@ -287,7 +287,6 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
         and(
           eq(clubs.currentBookId, book.id),
           isNotNull(clubs.publishedAt),
-          isNull(clubs.cancelledAt),
           inArray(clubMembers.status, ["active", "past_due"]),
           ne(clubMembers.role, "owner"),
         ),
