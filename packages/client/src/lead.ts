@@ -7,8 +7,11 @@ import type {
   ReadPerson,
   ReadSeatPage,
   SeatStatus,
+  ReadReport,
 } from "@foxing/types";
 import { useState } from "react";
+import { personName } from "./read-words";
+import { REPORT_REASONS } from "./social";
 import { useBookChapters, useCreateListing } from "./chapters";
 import { useLeaderPayouts } from "./orders";
 import {
@@ -346,3 +349,24 @@ export function usePaidOut() {
   const pages = list.data?.pages ?? [];
   return { list, payouts: pages.flatMap((p) => p.payouts), first: pages[0] };
 }
+
+const REPORTED: Partial<Record<ReadReport["targetType"], string>> = {
+  club_post: "A post",
+  club_thread: "A thread",
+  annotation: "A note",
+};
+
+/** One line on a report for the read's leaders: what was reported, who wrote it and why. Never who reported. */
+export const reportedWhat = (r: ReadReport) =>
+  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason}`;
+
+/** What taking reported writing down does, said before it is done. */
+export const TAKE_DOWN_WORDS = {
+  title: "Take it down?",
+  body: [
+    "The read's readers stop seeing it at once. Every report of it is closed.",
+    "Its writer keeps their seat.",
+  ],
+  action: "Take it down",
+  cancelLabel: "Keep it",
+};
