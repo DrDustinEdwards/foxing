@@ -140,7 +140,8 @@ describe("Today and the daily message (api -> core -> D1)", () => {
       title: "Chapter 4",
       isOpen: true,
       finishedAt: null,
-      gate: { text: true, guidance: true, group: false, write: false },
+      // The one gate: a seat may write on an open chapter, and sees the group once it finishes.
+      gate: { text: true, guidance: true, group: false, write: true },
     });
     expect(read.continueWith?.chapterId).toBe("c2");
     expect(read).toMatchObject({
