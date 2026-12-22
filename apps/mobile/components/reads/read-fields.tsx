@@ -1,4 +1,4 @@
-// The fields of a read, shared by "Start a read" and the leader's Details. The phone has no price field.
+// The fields of a read, shared by "Start a read" and the leader's Details.
 import type { ReadInfo } from "@foxing/types";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -204,6 +204,27 @@ export function ReadFields({
         value={fields.seatLimit}
         onChangeText={(seatLimit) => edit({ seatLimit })}
       />
+
+      <Choice
+        label="Price"
+        value={fields.priceKind}
+        onChange={(priceKind) => edit({ priceKind })}
+        options={[
+          { value: "free", label: "Free" },
+          { value: "once", label: "One payment" },
+          { value: "monthly", label: "Monthly" },
+        ]}
+      />
+      {fields.priceKind === "free" ? null : (
+        <TextField
+          short
+          label="US dollars"
+          keyboardType="decimal-pad"
+          maxLength={8}
+          value={fields.priceDollars}
+          onChangeText={(priceDollars) => edit({ priceDollars })}
+        />
+      )}
     </View>
   );
 }

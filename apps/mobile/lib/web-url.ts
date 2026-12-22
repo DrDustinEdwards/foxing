@@ -9,6 +9,14 @@ export function webUrlOrNull(value: string | null | undefined): string | null {
   }
 }
 
+/** Stripe's own page for a leader's payouts, or null: the payouts screen opens nothing else. */
+export function stripeUrlOrNull(value: string | null | undefined): string | null {
+  const url = webUrlOrNull(value);
+  if (!url || !url.startsWith("https:")) return null;
+  const { hostname } = new URL(url);
+  return hostname === "stripe.com" || hostname.endsWith(".stripe.com") ? url : null;
+}
+
 /** The link that admits a reader to a club: the invite link when the club has a code to give, else its page. */
 export function clubInviteUrl(club: {
   id: string;

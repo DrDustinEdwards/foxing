@@ -1,5 +1,5 @@
-// Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders and hands
-// the read over.
+// Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders, hands
+// the read over and sees the emails readers chose to share.
 import {
   personName,
   useApproveSeat,
@@ -14,7 +14,16 @@ import {
 import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
-import { Line, Problem, TextField, confirmAct, useNow, whenText } from "@/components/reads/lead-ui";
+import { LeadEmails } from "@/components/lead/lead-emails";
+import {
+  Line,
+  Problem,
+  TextField,
+  confirmAct,
+  useNow,
+  whenText,
+  ShowMore,
+} from "@/components/reads/lead-ui";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -48,10 +57,15 @@ function RemoveSheet({
 }) {
   const [reason, setReason] = useState("");
   const name = person ? nameOf(person) : "this reader";
+  // A reason typed for one reader is never left in the box for the next.
+  const close = () => {
+    setReason("");
+    onClose();
+  };
   return (
     <SheetScaffold
       visible={person !== null}
-      onClose={onClose}
+      onClose={close}
       variant="bottom"
       title={`Remove ${name}?`}
       accessibilityLabel={`Remove ${name}?`}
@@ -79,7 +93,7 @@ function RemoveSheet({
             setReason("");
           }}
         />
-        <Button label="Keep them" quiet onPress={onClose} />
+        <Button label="Keep them" quiet onPress={close} />
       </View>
     </SheetScaffold>
   );
@@ -237,15 +251,10 @@ export function LeadPeople({
           );
         })
       )}
-      {list.hasNextPage ? (
-        <Button
-          label={list.isFetchingNextPage ? "Loading..." : "Show more"}
-          quiet
-          disabled={list.isFetchingNextPage}
-          onPress={() => void list.fetchNextPage()}
-        />
-      ) : null}
+      <ShowMore list={list} />
       <Problem error={writes.find((w) => w.error)?.error ?? null} />
+
+      {isLeader ? <LeadEmails readId={readId} /> : null}
 
       <RemoveSheet
         person={removing}

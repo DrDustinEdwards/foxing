@@ -3,6 +3,7 @@ import type { ReadLeading, ReadState } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { LeadDetails } from "@/components/reads/lead-details";
 import { LeadPeople } from "@/components/reads/lead-people";
 import { LeadSchedule } from "@/components/reads/lead-schedule";
@@ -22,13 +23,11 @@ const STATE: Record<ReadState, string> = {
   cancelled: "Canceled", // codespell:ignore
 };
 
-// A price is set, and its payouts are set up, on the website; the phone says only where.
-const PRICED = "This read has a price. Publish it on the website.";
 const NEEDS: Record<ReadLeading["publishNeeds"][number], string> = {
   book: "Choose its book, under Details.",
   chapters: "Add its chapters, under Schedule.",
-  payouts: PRICED,
-  adult: PRICED,
+  payouts: "A read with a price needs your payouts set up.",
+  adult: "A read with a price needs you to confirm you are 18 or over, under Payouts.",
 };
 
 const CARD =
@@ -45,17 +44,20 @@ function Publish({
   undated: number;
 }) {
   const publish = usePublishRead();
-  const sentences = [...new Set(needs.map((need) => NEEDS[need]))];
+  const router = useRouter();
   return (
     <View className={CARD} style={{ gap: 8, marginTop: 16 }}>
-      {sentences.length > 0 ? (
+      {needs.length > 0 ? (
         <>
           <Line tone="strong" size={14}>
             Before you can publish:
           </Line>
-          {sentences.map((sentence) => (
-            <Line key={sentence}>{sentence}</Line>
+          {needs.map((need) => (
+            <Line key={need}>{NEEDS[need]}</Line>
           ))}
+          {needs.includes("payouts") || needs.includes("adult") ? (
+            <Button label="Payouts" quiet onPress={() => router.push("/payouts" as never)} />
+          ) : null}
         </>
       ) : (
         <Line tone="strong" size={14}>
@@ -78,7 +80,7 @@ function Publish({
   );
 }
 
-type Tab = "schedule" | "people" | "details";
+type Tab = "schedule" | "people" | "details" | "earnings";
 
 function Lead({ page }: { page: LeaderPage }) {
   const colors = useColors();
@@ -87,6 +89,8 @@ function Lead({ page }: { page: LeaderPage }) {
   const [tab, setTab] = useState<Tab>("schedule");
   const { read, leading } = page;
   const isLeader = page.seat.role === "owner";
+  // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
+  const earns = isLeader && !!read.publishedAt;
   const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
   const state = STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state];
 
@@ -116,6 +120,7 @@ function Lead({ page }: { page: LeaderPage }) {
           { key: "schedule", label: "Schedule" },
           { key: "people", label: leading.waiting ? `People (${leading.waiting})` : "People" },
           { key: "details", label: "Details" },
+          ...(earns ? [{ key: "earnings" as const, label: "Earnings" }] : []),
         ]}
         active={tab}
         onChange={setTab}
@@ -123,6 +128,7 @@ function Lead({ page }: { page: LeaderPage }) {
       {tab === "schedule" ? <LeadSchedule page={page} isLeader={isLeader} /> : null}
       {tab === "people" ? <LeadPeople page={page} isLeader={isLeader} viewerId={viewerId} /> : null}
       {tab === "details" ? <LeadDetails page={page} isLeader={isLeader} /> : null}
+      {tab === "earnings" && earns ? <LeadEarnings readId={read.id} /> : null}
     </>
   );
 }
@@ -136,7 +142,7 @@ export default function LeadScreen() {
       query={readPage}
       notFound="We couldn't find that read."
       title={(page) => page.read.title}
-      refresh={[keys.reads]}
+      refresh={[keys.reads, keys.earnings]}
       keyboard
     >
       {(page) =>

@@ -109,3 +109,42 @@ describe("changedFields", () => {
     });
   });
 });
+
+describe("the price", () => {
+  it("is left out of a free new read and sent in cents for a paid one", () => {
+    expect(newReadFrom({ ...NEW_READ, title: "T" }, "UTC").price).toBeUndefined();
+    const paid = { ...NEW_READ, title: "T", priceKind: "monthly" as const, priceDollars: "5.5" };
+    expect(fieldsProblem(paid)).toBeNull();
+    expect(newReadFrom(paid, "UTC").price).toEqual({
+      cents: 550,
+      currency: "usd",
+      kind: "monthly",
+    });
+  });
+
+  it("is refused when it is not dollars and cents, or is under a dollar", () => {
+    const priced = (priceDollars: string) =>
+      fieldsProblem({ ...NEW_READ, title: "T", priceKind: "once", priceDollars });
+    expect(priced("")).toMatch(/price/);
+    expect(priced("5.555")).toMatch(/price/);
+    expect(priced("0.50")).toMatch(/price/);
+    expect(priced("abc")).toMatch(/price/);
+  });
+
+  it("is sent only when its leader changed it, and null when the read is made free", () => {
+    const fields = fieldsOfRead(read);
+    expect(fields.priceKind).toBe("once");
+    expect(fields.priceDollars).toBe("5");
+    expect(changedFields(fields, read)).toEqual({});
+    expect(changedFields({ ...fields, priceDollars: "7" }, read)).toEqual({
+      price: { cents: 700, currency: "usd", kind: "once" },
+    });
+    expect(changedFields({ ...fields, priceKind: "free" }, read)).toEqual({ price: null });
+  });
+
+  it("of a class is its group's: the form leaves it alone", () => {
+    const group = { ...read, price: { cents: 9000, currency: "usd", kind: "group" } } as ReadInfo;
+    expect(fieldsOfRead(group).priceKind).toBe("free");
+    expect(changedFields(fieldsOfRead(group), group)).toEqual({});
+  });
+});

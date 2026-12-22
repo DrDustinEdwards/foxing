@@ -11,6 +11,7 @@ import {
   type TextStyle,
   View,
 } from "react-native";
+import { Button } from "@/components/ui/button";
 import { FieldLabel, inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -226,4 +227,21 @@ export function confirmAct(ask: {
     { text: ask.cancelLabel, style: "cancel" },
     { text: ask.action, style: ask.destructive ? "destructive" : "default", onPress: ask.perform },
   ]);
+}
+
+/** The next page of a list that comes a page at a time; nothing when there is none. */
+export function ShowMore({
+  list,
+}: {
+  list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+}) {
+  if (!list.hasNextPage) return null;
+  return (
+    <Button
+      label={list.isFetchingNextPage ? "Loading..." : "Show more"}
+      quiet
+      disabled={list.isFetchingNextPage}
+      onPress={() => void list.fetchNextPage()}
+    />
+  );
 }

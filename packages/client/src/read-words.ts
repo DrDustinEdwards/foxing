@@ -3,12 +3,14 @@ import type { ProfileSummary, ReadCard, ReadPrice } from "@foxing/types";
 
 export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
 
+export const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(
+    cents / 100,
+  );
+
 export function priceWords(price: ReadPrice | null): string {
   if (!price || price.kind === "group") return "Free";
-  const amount = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: price.currency.toUpperCase(),
-  }).format(price.cents / 100);
+  const amount = money(price.cents, price.currency);
   return price.kind === "monthly" ? `${amount} a month` : amount;
 }
 

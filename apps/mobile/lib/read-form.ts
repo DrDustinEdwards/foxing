@@ -1,5 +1,4 @@
-// What the read's form sends: read back from its fields, checked, and cut down to what its leader changed. The phone has no price
-// field, so a price is never sent: a new read is free and an edit leaves the read's price as it is.
+// What the read's form sends: read back from its fields, checked, and cut down to what its leader changed.
 import type {
   BookRef,
   CreateReadInput,
@@ -30,6 +29,9 @@ export interface ReadFields {
   visibility: "public" | "private";
   memberApproval: boolean;
   seatLimit: string;
+  priceKind: "free" | "once" | "monthly";
+  /** US dollars, as typed: 5 or 5.50. */
+  priceDollars: string;
 }
 
 export const NEW_READ: ReadFields = {
@@ -44,6 +46,8 @@ export const NEW_READ: ReadFields = {
   visibility: "public",
   memberApproval: false,
   seatLimit: "",
+  priceKind: "free",
+  priceDollars: "",
 };
 
 export function fieldsOfRead(read: ReadInfo): ReadFields {
@@ -59,6 +63,9 @@ export function fieldsOfRead(read: ReadInfo): ReadFields {
     visibility: read.visibility,
     memberApproval: read.memberApproval,
     seatLimit: read.seatLimit === null ? "" : String(read.seatLimit),
+    // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
+    priceKind: read.price && read.price.kind !== "group" ? read.price.kind : "free",
+    priceDollars: read.price && read.price.kind !== "group" ? String(read.price.cents / 100) : "",
   };
 }
 
@@ -96,6 +103,9 @@ export function momentFrom(text: string): number | null {
 
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
 const within = (n: number, least: number, most: number) => n >= least && n <= most;
+/** Dollars typed as 5, 5.5 or 5.50, in cents; NaN for anything else. */
+const cents = (text: string) =>
+  /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim()) * 100) : Number.NaN;
 
 /** What the form may not send, in words for its leader; null when it may. */
 export function fieldsProblem(f: ReadFields): string | null {
@@ -109,10 +119,12 @@ export function fieldsProblem(f: ReadFields): string | null {
     return "Chapters each time is a number from 1 to 50.";
   if (f.seatLimit.trim() && !within(whole(f.seatLimit), 1, 2000))
     return "The seat limit is a number from 1 to 2000, or empty for no limit.";
+  if (f.priceKind !== "free" && !within(cents(f.priceDollars), 100, 1_000_000))
+    return "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
   return null;
 }
 
-type Sent = Omit<UpdateReadInput, "price"> & { title: string };
+type Sent = UpdateReadInput & { title: string };
 
 /** The form's fields as the API takes them. A cleared field is null, which an update reads as "clear it"; a new read leaves those out. */
 function readFieldsFrom(f: ReadFields): Sent {
@@ -132,6 +144,10 @@ function readFieldsFrom(f: ReadFields): Sent {
     visibility: f.visibility,
     memberApproval: f.memberApproval,
     seatLimit: whole(f.seatLimit) || null,
+    price:
+      f.priceKind === "free"
+        ? null
+        : { cents: cents(f.priceDollars), currency: "usd", kind: f.priceKind },
   };
 }
 
