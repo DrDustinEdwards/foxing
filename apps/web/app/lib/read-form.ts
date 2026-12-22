@@ -32,6 +32,7 @@ export function readFieldsFrom(form: FormData): UpdateReadInput & { title: strin
         },
     visibility: form.get("visibility") === "private" ? ("private" as const) : ("public" as const),
     memberApproval: form.get("memberApproval") === "on",
+    adultsOnly: form.get("adultsOnly") === "on",
     seatLimit: Number(text("seatLimit")) || null,
     price:
       kind === "once" || kind === "monthly"
@@ -60,6 +61,7 @@ function fieldsOf(read: ReadInfo): ReturnType<typeof readFieldsFrom> {
       : (read.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY }),
     visibility: read.visibility,
     memberApproval: read.memberApproval,
+    adultsOnly: read.adultsOnly,
     seatLimit: read.seatLimit,
     price: read.price,
   };

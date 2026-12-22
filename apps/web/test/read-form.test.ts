@@ -33,6 +33,7 @@ const read = {
   pace: { chaptersPerOpening: 2, weekdays: [1, 4] },
   visibility: "public",
   memberApproval: false,
+  adultsOnly: false,
   seatLimit: null,
   price: null,
 } as ReadInfo;
@@ -49,6 +50,7 @@ describe("the read's form", () => {
       pace: { chaptersPerOpening: 2, weekdays: [1, 4] },
       visibility: "public",
       memberApproval: false,
+      adultsOnly: false,
       seatLimit: null,
       price: { cents: 650, currency: "usd", kind: "monthly" },
     });
@@ -64,6 +66,7 @@ describe("the read's form", () => {
       selfPaced: true,
       visibility: "public",
       memberApproval: false,
+      adultsOnly: false,
       timezone: "Asia/Tokyo",
     });
   });
@@ -77,6 +80,7 @@ describe("the read's form", () => {
     // A read whose price the form cannot show (a class) is not made free by saving something else.
     expect(changedFields(form({ ...paced, title: "Emma" }), read)).toEqual({ title: "Emma" });
     expect(changedFields(form({ ...paced, pacing: "self" }), read)).toEqual({ selfPaced: true });
+    expect(changedFields(form({ ...paced, adultsOnly: "on" }), read)).toEqual({ adultsOnly: true });
   });
 
   it("refuses a paced read with no day ticked", () => {

@@ -226,6 +226,11 @@ export function ReadFields({
         label="Approve each reader before they join"
         on={read?.memberApproval}
       />
+      <Check
+        name="adultsOnly"
+        label="For adults: readers confirm they are 18 or over"
+        on={read?.adultsOnly}
+      />
       <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
         <input
           id="seatLimit"
