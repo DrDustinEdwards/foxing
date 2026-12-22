@@ -140,8 +140,17 @@ export function useAccountClubs() {
   });
 }
 
-/** successors maps each club the reader created to the member taking it over, or null
- *  to delete it. The caller signs out and leaves once this resolves. */
+/** What deleting the account does to each read the person leads. */
+export function useAccountReads() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.accountReads,
+    queryFn: () => api.get<{ reads: W.AccountRead[] }>("/account/reads").then((r) => r.reads),
+  });
+}
+
+/** successors maps each read the person leads to who takes it over, or null to cancel it
+ *  with refunds. The caller signs out and leaves once this resolves. */
 export function useDeleteAccount() {
   const api = useApi();
   return useWrite<{ successors: Record<string, string | null> }>({

@@ -16,6 +16,7 @@ import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
 import { catalogRoutes } from "./routes/catalog";
 import { clubRoutes } from "./routes/clubs";
+import { readRoutes } from "./routes/reads";
 import { companionRoutes } from "./routes/companion";
 import { companionOpsRoutes } from "./routes/companion-ops";
 import { diaryRoutes } from "./routes/diary";
@@ -77,6 +78,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", billingRoutes);
   app.route("/", stripeWebhookRoutes);
   app.route("/", clubRoutes);
+  app.route("/", readRoutes);
   app.route("/", socialRoutes);
   app.route("/", diaryRoutes);
   app.route("/", reactionRoutes);
