@@ -42,6 +42,12 @@ export default [
 
   route("read/:slug", "routes/read.tsx"),
 
+  // Merch. Each page answers 404 until the shop is open (core shop/).
+  route("shop", "routes/shop.tsx"),
+  route("shop/thanks", "routes/shop-thanks.tsx"),
+  route("shop/item/:id", "routes/shop-item.tsx"),
+  route("shop/:theme", "routes/shop.tsx", { id: "routes/shop-theme" }),
+
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("accessibility", "routes/accessibility.tsx"),
@@ -73,10 +79,15 @@ export default [
     route("reads/:slug/lead", "routes/read-lead.tsx"),
     route("reads/:slug/t/:threadId", "routes/read-thread.tsx"),
     route("reads/:slug/chapters/:chapterId", "routes/read-chapter.tsx"),
+    route("books/:slug/talk", "routes/book-talk.tsx"),
+    route("books/:slug/talk/t/:threadId", "routes/read-thread.tsx", {
+      id: "routes/book-talk-thread",
+    }),
     route("payouts", "routes/payouts.tsx"),
-    route("clubs/new", "routes/club-new-redirect.ts"),
-    route("clubs/:slug?", "routes/club-redirect.ts", { id: "club-redirect" }),
-    route("clubs/:slug/t/:threadId", "routes/club-redirect.ts", { id: "club-thread-redirect" }),
+    route("clubs", "routes/clubs.tsx"),
+    route("clubs/new", "routes/club-new.tsx"),
+    route("clubs/:slug", "routes/club-detail.tsx"),
+    route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
     route("join/:code", "routes/join-code.tsx"),
     route("feed", "routes/feed.tsx"),
     route("people", "routes/people.tsx"),

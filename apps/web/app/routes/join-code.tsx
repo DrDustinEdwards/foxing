@@ -3,7 +3,7 @@ import { redirect, useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import { clubsRepo, createDb } from "@foxing/core";
+import { bookClubsDomain, clubsRepo, createDb } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import type { Route } from "./+types/join-code";
 import { signInFrom } from "~/lib/sign-in-path";
@@ -22,7 +22,14 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 
   return {
     code: params.code,
-    club: { slug: club.slug, name: club.name, description: club.description },
+    club: {
+      slug: club.slug,
+      name: club.name,
+      description: club.description,
+      adultsOnly: club.adultsOnly,
+    },
+    // A book club's link lands on the club's page, a read's on the read's.
+    isClub: bookClubsDomain.isBookClub(club),
     memberCount,
     alreadyMember: membership?.status === "active",
   };
@@ -33,13 +40,16 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function JoinCode({ loaderData }: Route.ComponentProps) {
-  const { code, club, memberCount, alreadyMember } = loaderData;
+  const { code, club, memberCount, alreadyMember, isClub } = loaderData;
+  const home = `/${isClub ? "clubs" : "reads"}/${club.slug}`;
+  const what = isClub ? "club" : "read";
   const navigate = useNavigate();
   const { run, error, pending } = useJoinByCode();
 
   async function join() {
-    // A seat that waits on the leader or on payment says so on the read's page, which the code opens.
-    if (await run({ code })) void navigate(`/reads/${club.slug}?code=${code}`);
+    // A seat that waits on the leader or on payment says so on the page the code opens. A read for adults is joined
+    // there too, where the reader says they are 18 or over.
+    if (club.adultsOnly || (await run({ code }))) void navigate(`${home}?code=${code}`);
   }
 
   return (
@@ -52,18 +62,25 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
           </div>
           {club.description ? <p className="fx-join-code-text">{club.description}</p> : null}
           <p className="fx-join-code-text-2">
-            {memberCount} {memberCount === 1 ? "reader" : "readers"}
+            {memberCount}{" "}
+            {isClub
+              ? memberCount === 1
+                ? "member"
+                : "members"
+              : memberCount === 1
+                ? "reader"
+                : "readers"}
           </p>
         </div>
         <div className="cap-stack" data-gap="4" data-align="center">
           {alreadyMember ? (
             <button
               type="button"
-              onClick={() => void navigate(`/reads/${club.slug}`)}
+              onClick={() => void navigate(home)}
               className="cap-btn"
               data-variant="primary"
             >
-              Open the read
+              Open the {what}
             </button>
           ) : (
             <button
@@ -73,7 +90,7 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
               className="cap-btn"
               data-variant="primary"
             >
-              {pending ? "Joining..." : "Join this read"}
+              {pending ? "Joining..." : `Join this ${what}`}
             </button>
           )}
           {error ? (

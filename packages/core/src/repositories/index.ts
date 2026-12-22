@@ -35,7 +35,6 @@ export type {
   ClubPollVote,
   ClubMeeting,
   ClubMeetingRsvp,
-  ClubScheduleRow,
 } from "./clubs";
 
 export * as readsRepo from "./reads";

@@ -73,15 +73,16 @@ export default function Guide() {
 
         <Section id="clubs" heading="Joining a book club">
           <Prose>
-            foxing.app/clubs lists public reading clubs. Join any of them from the web. Clubs are
-            separate from the celebrity picks at foxing.app/picks and from Foxing's own monthly
-            pick. Creating a club is free, and a club can be public or private.
+            foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads
+            one book after another, and every member gets a seat in the book it is reading. Clubs
+            are separate from the celebrity picks at foxing.app/picks and from Foxing's own monthly
+            pick. Starting a club is free, and a club can be listed or link only.
           </Prose>
         </Section>
 
         <Section id="follow" heading="Following other readers">
           <Prose>
-            Follow any reader from a public profile, and their activity appears in your home feed. A
+            Follow any reader from a public profile, and their activity appears under Friends. A
             public profile shows favorite books, recent reviews, and reading stats. You control what
             others see from Settings.
           </Prose>

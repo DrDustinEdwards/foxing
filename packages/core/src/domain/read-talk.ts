@@ -1,7 +1,12 @@
 // A read's talk, by the gate: one thread for each chapter, open to a reader once they finish that chapter (or ask to see it), and the
 // general threads any seat may read. Notes are read-notes.ts; who holds a seat is the gate's to say (read-gate.ts), never this file's.
 import type * as W from "@foxing/types";
-import { decodeCursor, encodeCursor, olderThan } from "@dustinedwards/site-runtime/d1";
+import {
+  decodeCursor,
+  encodeCursor,
+  likeContains,
+  olderThan,
+} from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
@@ -9,7 +14,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import { likeSummary } from "../repositories/reactions";
 import { hasBlocked, notBlocked } from "../repositories/safety";
-import { bookChapters, clubPosts, clubThreads, clubs, readChapters } from "../schema";
+import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
 import { assertAllowed } from "./word-filter";
@@ -95,21 +100,36 @@ async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.Read
   }));
 }
 
+/** A forum's ref names its book, which is where its pages live. */
 async function readRef(db: Db, readId: string): Promise<W.ReadRef> {
   const [read] = await db
-    .select({ id: clubs.id, slug: clubs.slug, title: clubs.name })
+    .select({ id: clubs.id, slug: clubs.slug, title: clubs.name, bookSlug: books.slug })
     .from(clubs)
+    .leftJoin(books, and(eq(books.id, clubs.currentBookId), eq(clubs.isForum, true)))
     .where(eq(clubs.id, readId));
   if (!read) throw domainErrors.notFound("Read not found.");
-  return read;
+  const { bookSlug, ...ref } = read;
+  return bookSlug ? { ...ref, bookSlug } : ref;
 }
 
-/** A read's general threads, pinned first, then newest. A chapter's thread is on its chapter page, never here. */
+/** Threads with the words in their title or in a post that still stands. The table is named outright: this runs inside a one-table query. */
+const mentions = (q: string) =>
+  or(
+    likeContains(clubThreads.title, q),
+    sql`exists (select 1 from club_posts p where p.thread_id = club_threads.id and p.is_removed = 0
+      and ${likeContains(sql.raw("p.content"), q)})`,
+  );
+
+/**
+ * A read's general threads, pinned first, then newest; with `q`, only those that mention it. A chapter's thread is on its chapter
+ * page, never here.
+ */
 export async function readThreads(
   db: Db,
   viewerId: string,
   readId: string,
   cursor?: string,
+  q?: string,
 ): Promise<W.ReadThreadsPage> {
   const gate = await readGate(db, viewerId, readId);
   if (!gate?.talk) throw domainErrors.notFound("Read not found.");
@@ -122,6 +142,7 @@ export async function readThreads(
         eq(clubThreads.clubId, readId),
         isNull(clubThreads.chapterId),
         eq(clubThreads.isRemoved, false),
+        q ? mentions(q) : undefined,
         // Pinned threads all come with the first page; the pages after it are the rest, newest first.
         after
           ? and(
@@ -209,7 +230,36 @@ export async function chapterThread(
     .where(and(eq(readChapters.clubId, readId), eq(readChapters.chapterId, chapterId)));
   if (!row) return null;
   if (row.threadId) return clubsRepo.getThreadById(db, row.threadId);
-  // One thread a chapter in a read (club_threads_chapter_uq): the second of two arrivals inserts nothing and reads the first's.
+  const thread = await openChapterThread(db, readId, chapterId);
+  if (!thread) return null;
+  await db
+    .update(readChapters)
+    .set({ threadId: thread.id })
+    .where(
+      and(
+        eq(readChapters.clubId, readId),
+        eq(readChapters.chapterId, chapterId),
+        isNull(readChapters.threadId),
+      ),
+    );
+  return thread;
+}
+
+/**
+ * The one thread of a chapter of the read's own book (club_threads_chapter_uq), made when it is not there: the second of two arrivals
+ * inserts nothing and reads the first's. A forum's chapters have no schedule row, so this is all there is to theirs.
+ */
+export async function openChapterThread(
+  db: Db,
+  readId: string,
+  chapterId: string,
+): Promise<Thread | null> {
+  const [row] = await db
+    .select({ title: bookChapters.title, bookId: bookChapters.bookId, creatorId: clubs.creatorId })
+    .from(bookChapters)
+    .innerJoin(clubs, eq(clubs.currentBookId, bookChapters.bookId))
+    .where(and(eq(clubs.id, readId), eq(bookChapters.id, chapterId)));
+  if (!row) return null;
   await db
     .insert(clubThreads)
     .values({
@@ -225,16 +275,6 @@ export async function chapterThread(
     .select()
     .from(clubThreads)
     .where(and(eq(clubThreads.clubId, readId), eq(clubThreads.chapterId, chapterId)));
-  await db
-    .update(readChapters)
-    .set({ threadId: thread.id })
-    .where(
-      and(
-        eq(readChapters.clubId, readId),
-        eq(readChapters.chapterId, chapterId),
-        isNull(readChapters.threadId),
-      ),
-    );
   return thread;
 }
 
@@ -256,7 +296,11 @@ export async function createThread(
     title: input.title,
     hasSpoilers: input.hasSpoilers,
   });
-  if (input.body) await clubsRepo.createPost(db, thread.id, actor.userId, { content: input.body });
+  if (input.body)
+    await clubsRepo.createPost(db, thread.id, actor.userId, {
+      content: input.body,
+      hasSpoiler: input.hasSpoilers,
+    });
   if (thread.type === "announcement") {
     await emit(db, "club.thread.announced", actor, {
       recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),

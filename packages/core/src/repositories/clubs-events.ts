@@ -1,14 +1,8 @@
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
-import type {
-  ClubMeeting,
-  ClubMeetingRsvp,
-  ClubPoll,
-  ClubPollVote,
-  ClubScheduleRow,
-} from "./clubs";
-import { clubMeetingRsvps, clubMeetings, clubPolls, clubPollVotes, clubSchedule } from "../schema";
-import { and, desc, eq } from "drizzle-orm";
+import type { ClubMeeting, ClubMeetingRsvp, ClubPoll, ClubPollVote } from "./clubs";
+import { clubMeetingRsvps, clubMeetings, clubPolls, clubPollVotes } from "../schema";
+import { desc, eq } from "drizzle-orm";
 
 export type NewClubPoll = {
   title: string;
@@ -161,32 +155,4 @@ export async function upsertRsvp(
 
 export async function listRsvps(db: Db, meetingId: string): Promise<ClubMeetingRsvp[]> {
   return db.select().from(clubMeetingRsvps).where(eq(clubMeetingRsvps.meetingId, meetingId));
-}
-
-export async function createSchedule(
-  db: Db,
-  clubId: string,
-  input: { chapterName: string; unlockDate: number },
-): Promise<ClubScheduleRow> {
-  const [row] = await db
-    .insert(clubSchedule)
-    .values({ clubId, chapterName: input.chapterName, unlockDate: new Date(input.unlockDate) })
-    .returning();
-  return row;
-}
-
-export async function listSchedule(db: Db, clubId: string): Promise<ClubScheduleRow[]> {
-  return db
-    .select()
-    .from(clubSchedule)
-    .where(eq(clubSchedule.clubId, clubId))
-    .orderBy(clubSchedule.unlockDate);
-}
-
-export async function deleteSchedule(db: Db, id: string, clubId: string): Promise<boolean> {
-  const rows = await db
-    .delete(clubSchedule)
-    .where(and(eq(clubSchedule.id, id), eq(clubSchedule.clubId, clubId)))
-    .returning({ id: clubSchedule.id });
-  return rows.length > 0;
 }
