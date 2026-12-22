@@ -32,6 +32,7 @@ import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/a
 import { rescheduleAll } from "@/lib/local-notifications";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
+import { useStoreAge } from "@/lib/store-age";
 import { PENDING_JOIN_KEY } from "@/lib/web-url";
 import "../global.css";
 
@@ -51,6 +52,7 @@ function RootLayout() {
   const { data: session, isPending: authLoading } = authClient.useSession();
   const signedIn = !!session?.user;
   useSavedPages(session?.user.id ?? null);
+  useStoreAge(session?.user.id);
   const me = useMe(undefined, signedIn);
   const onboarded = me.data ? me.data.profile !== null : null;
   const [splashTimeoutReached, setSplashTimeoutReached] = useState(false);

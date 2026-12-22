@@ -1,9 +1,10 @@
-// What the phone's app store says of the reader's age, asked before a step that needs 18 or over. Foxing keeps only "under 18 or
-// not"; the server refuses the step for a reader the store says is under 18.
+// What the phone's app store says of the reader's age: asked for every signed-in reader where the store answers (Texas SB 2420
+// has the app check the store's age category for each user), and again before a step that needs 18 or over. Foxing keeps only
+// "under 18 or not"; the server refuses an adult step for a reader the store says is under 18.
 import { useConfirmAdult, useSendAgeSignal } from "@foxing/client";
 import type { AgeSignalInput } from "@foxing/types";
 import * as AgeRange from "expo-age-range";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
 type Bounds = { lowerBound: number | null; upperBound: number | null };
@@ -38,6 +39,21 @@ async function askStore(): Promise<Bounds | null> {
   }
 }
 
+/** The store's answer as the server takes it, or null when there is none. */
+async function storeSignal(): Promise<AgeSignalInput | null> {
+  const bounds = await askStore();
+  return bounds && ageSignal(Platform.OS, Number.parseInt(String(Platform.Version), 10), bounds);
+}
+
+/** Once for each sign-in on this phone: the store's answer goes to the server. No answer, or a send that fails, changes nothing. */
+export function useStoreAge(userId: string | undefined) {
+  const { run } = useSendAgeSignal();
+  useEffect(() => {
+    if (!userId) return;
+    void storeSignal().then((signal) => signal && run(signal));
+  }, [userId, run]);
+}
+
 /** "I am 18 or over": the store's answer goes to the server first, so the confirm is refused for a reader it says is under 18. */
 export function useConfirmAdultHere() {
   const confirm = useConfirmAdult();
@@ -48,10 +64,8 @@ export function useConfirmAdultHere() {
     error: confirm.error ?? send.error,
     async fire() {
       setAsking(true);
-      const bounds = await askStore();
+      const signal = await storeSignal();
       setAsking(false);
-      const signal =
-        bounds && ageSignal(Platform.OS, Number.parseInt(String(Platform.Version), 10), bounds);
       if (signal && stopsConfirm(signal, !!(await send.run(signal)))) return;
       confirm.fire();
     },

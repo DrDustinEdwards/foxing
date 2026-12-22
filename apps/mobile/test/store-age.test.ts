@@ -15,13 +15,18 @@ vi.mock("expo-age-range", () => ({
   requestAgeSignalsAccessAsync: async () => store.status,
   requestAgeRangeAsync: async () => store.range,
 }));
-vi.mock("react", () => ({ useState: (v: unknown) => [v, () => {}] }));
+const effects = vi.hoisted(() => [] as (() => void)[]);
+vi.mock("react", () => ({
+  useState: (v: unknown) => [v, () => {}],
+  useEffect: (run: () => void) => void effects.push(run),
+}));
 vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
 
 const {
   ageSignal,
   stopsConfirm,
   useConfirmAdultHere: confirmHere,
+  useStoreAge: storeAge,
 } = await import("../lib/store-age");
 
 async function tap(over: Partial<typeof store>) {
@@ -90,4 +95,27 @@ test("an under-18 answer that was not sent stops the confirm; a sent one, or an 
   expect(stopsConfirm(adult, false)).toBe(false);
   // Google's upper bound is the oldest age in the range, so an adult's range can carry one.
   expect(stopsConfirm({ ...adult, upperBound: 24 }, false)).toBe(false);
+});
+
+async function signIn(userId: string | undefined, over: Partial<typeof store> = {}) {
+  Object.assign(store, { status: "SHARED", range: { lowerBound: 13, upperBound: 15 } }, over);
+  store.run.mockReset();
+  effects.length = 0;
+  storeAge(userId);
+  effects.forEach((run) => run());
+  await new Promise((done) => setTimeout(done));
+}
+
+test("every signed-in reader's store answer goes to the server, with no adult step asked for", async () => {
+  await signIn("u1");
+  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 13, upperBound: 15 });
+  await signIn("u1", { range: { lowerBound: 18, upperBound: null } });
+  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 18, upperBound: null });
+});
+
+test("nothing is sent with nobody signed in, or when the store gives no answer", async () => {
+  await signIn(undefined);
+  expect(store.run).not.toHaveBeenCalled();
+  await signIn("u1", { status: "NOT_SHARED" });
+  expect(store.run).not.toHaveBeenCalled();
 });
