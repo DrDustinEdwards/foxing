@@ -18,6 +18,7 @@ import * as socialRepo from "../repositories/social";
 import { books, user as authUser } from "../schema";
 import type { CreateReportInput } from "../validators/social";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 
 export type FeedItemKind = "activity" | "follower";
 
@@ -128,6 +129,7 @@ export async function createList(
   actor: EventActor,
   input: Parameters<typeof socialRepo.createList>[2],
 ): Promise<socialRepo.ReadingList> {
+  if (input.isPublic) assertAllowed(input.title, input.description);
   const list = await socialRepo.createList(db, actor.userId, input);
   if (list.isPublic) {
     await emit(db, "list.created", actor, { listId: list.id, title: list.title });
@@ -153,6 +155,14 @@ export async function updateList(
   patch: Parameters<typeof socialRepo.updateList>[2],
 ): Promise<socialRepo.ReadingList> {
   const before = await requireOwnedList(db, actor, listId);
+  if (patch.isPublic ?? before.isPublic) {
+    assertAllowed(patch.title, patch.description);
+    // Going public, everything already in the list is checked too.
+    if (!before.isPublic) {
+      const notes = (await socialRepo.listBooks(db, listId)).map((b) => b.note);
+      assertAllowed(patch.title ?? before.title, patch.description ?? before.description, ...notes);
+    }
+  }
   const updated = await socialRepo.updateList(db, listId, patch);
   if (!updated) throw domainErrors.notFound("List not found.");
   if (!before.isPublic && updated.isPublic) {
@@ -172,13 +182,14 @@ export async function addBookToList(
   listId: string,
   input: Parameters<typeof socialRepo.addBookToList>[2],
 ): Promise<socialRepo.ReadingListBook> {
-  await requireOwnedList(db, actor, listId);
+  const list = await requireOwnedList(db, actor, listId);
   const [exists] = await db
     .select({ id: books.id })
     .from(books)
     .where(eq(books.id, input.bookId))
     .limit(1);
   if (!exists) throw domainErrors.notFound("Book not found.");
+  if (list.isPublic) assertAllowed(input.note);
   return socialRepo.addBookToList(db, listId, input);
 }
 

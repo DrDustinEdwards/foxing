@@ -1,5 +1,5 @@
 // Blocks and reports. Every read of other people's writing takes notBlocked, so what a blocked person writes is never fetched.
-import { and, desc, eq, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
 import type { Db } from "../db";
@@ -10,8 +10,10 @@ import {
   closeFriends,
   clubPosts,
   clubThreads,
+  diaryEntries,
   follows,
   profiles,
+  readingLists,
   reports,
 } from "../schema";
 
@@ -64,14 +66,32 @@ export async function listBlockedIds(db: Db, blockerId: string): Promise<string[
   return rows.map((r) => r.id);
 }
 
+// `shared` is what makes a thing reportable when it can also be private.
 const TARGETS = {
   club_post: { table: clubPosts, id: clubPosts.id, author: clubPosts.authorId },
   club_thread: { table: clubThreads, id: clubThreads.id, author: clubThreads.authorId },
-  annotation: { table: annotations, id: annotations.id, author: annotations.userId },
+  annotation: {
+    table: annotations,
+    id: annotations.id,
+    author: annotations.userId,
+    shared: ne(annotations.visibility, "private"),
+  },
   profile: { table: profiles, id: profiles.id, author: profiles.id },
+  book_review: {
+    table: diaryEntries,
+    id: diaryEntries.id,
+    author: diaryEntries.userId,
+    shared: and(ne(diaryEntries.visibility, "private"), isNotNull(diaryEntries.review)),
+  },
+  reader_list: {
+    table: readingLists,
+    id: readingLists.id,
+    author: readingLists.userId,
+    shared: eq(readingLists.isPublic, true),
+  },
 };
 
-/** Who wrote a reportable thing, or null when it does not exist or is a private note. */
+/** Who wrote a reportable thing, or null when it does not exist or is private. */
 export async function reportedAuthor(
   db: Db,
   type: Exclude<ReportTarget, "ai_answer">,
@@ -81,12 +101,7 @@ export async function reportedAuthor(
   const [row] = await db
     .select({ author: target.author })
     .from(target.table)
-    .where(
-      and(
-        eq(target.id, id),
-        type === "annotation" ? ne(annotations.visibility, "private") : undefined,
-      ),
-    )
+    .where(and(eq(target.id, id), "shared" in target ? target.shared : undefined))
     .limit(1);
   return row?.author ?? null;
 }
@@ -121,7 +136,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${reported.bio}, ${reports.reportedText})`,
+      >`coalesce(${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${readingLists.title} || coalesce(char(10) || ${readingLists.description}, ''), ${reported.bio}, ${reports.reportedText})`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))
@@ -129,6 +144,8 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
     .leftJoin(clubPosts, on("club_post", clubPosts.id))
     .leftJoin(clubThreads, on("club_thread", clubThreads.id))
     .leftJoin(annotations, on("annotation", annotations.id))
+    .leftJoin(diaryEntries, on("book_review", diaryEntries.id))
+    .leftJoin(readingLists, on("reader_list", readingLists.id))
     .where(eq(reports.status, "open"))
     .orderBy(reports.createdAt)
     .limit(limit)

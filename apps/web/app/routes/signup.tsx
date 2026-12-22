@@ -28,6 +28,7 @@ export default function Signup({ loaderData }: Route.ComponentProps) {
   return (
     <AuthShell
       title="Create your account"
+      terms
       footer={
         <>
           Already have an account? <AuthLink to={SIGN_IN_PATH}>Sign in</AuthLink>

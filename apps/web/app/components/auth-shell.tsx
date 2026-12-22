@@ -23,11 +23,14 @@ export function AuthShell({
   subtitle,
   children,
   footer,
+  terms,
 }: {
   title: string;
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** On the pages where an account can begin: the line that says continuing accepts the terms. */
+  terms?: boolean;
 }) {
   return (
     <main className="fx-auth-shell-grid">
@@ -45,6 +48,12 @@ export function AuthShell({
               {subtitle ? <p className="fx-auth-shell-text">{subtitle}</p> : null}
             </div>
             <div>{children}</div>
+            {terms ? (
+              <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+                By continuing you agree to the <AuthLink to="/terms">Terms</AuthLink> and{" "}
+                <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+              </p>
+            ) : null}
           </div>
           {footer ? (
             <div className="cap-text fx-auth-shell-box-2" data-align="center">

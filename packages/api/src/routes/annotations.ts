@@ -79,7 +79,7 @@ annotationRoutes.post("/annotations/comments", rateLimit("write"), async (c) => 
 annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const body = await parseJson(c, updateAnnotationInput.omit({ id: true }));
-  const annotation = await annotationsRepo.updateAnnotation(c.get("db"), session.id, {
+  const annotation = await annotationsDomain.updateAnnotation(c.get("db"), session.id, {
     ...body,
     id: c.req.param("id"),
   });

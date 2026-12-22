@@ -10,7 +10,14 @@ export type ReactionTarget =
   | "reading_list"
   | "journal_post";
 
-export type ReportTarget = "club_post" | "club_thread" | "annotation" | "profile" | "ai_answer";
+export type ReportTarget =
+  | "club_post"
+  | "club_thread"
+  | "annotation"
+  | "profile"
+  | "book_review"
+  | "reader_list"
+  | "ai_answer";
 export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "other";
 
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
