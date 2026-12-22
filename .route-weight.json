@@ -23,6 +23,7 @@
     "routes/onboarding",
     "routes/passkey-offer",
     "routes/people",
+    "routes/read-",
     "routes/private",
     "routes/settings",
     "routes/shelf-detail",
