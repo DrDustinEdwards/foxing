@@ -3,25 +3,31 @@
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
 import { posix } from "node:path";
-import { cleanBookMarkup } from "../../packages/core/src/domain/epub-clean.ts";
+import { cleanBookMarkup } from "./epub-clean";
 
-export interface RwpmLink {
+interface RwpmLink {
   href: string;
   type: string;
   rel?: string[];
   title?: string;
 }
 
-export interface RwpmManifest {
+interface RwpmManifest {
   "@context": string;
-  metadata: { "@type": string; title: string; language: string; identifier: string };
+  metadata: {
+    "@type": string;
+    title: string;
+    author: string | null;
+    language: string;
+    identifier: string;
+  };
   links: RwpmLink[];
   readingOrder: RwpmLink[];
   resources: RwpmLink[];
   toc: { href: string; title: string }[];
 }
 
-export interface PositionList {
+interface PositionList {
   total: number;
   positions: Array<{
     href: string;
@@ -91,6 +97,7 @@ export async function explodeEpub(buf: Buffer): Promise<ExplodeResult> {
   const byId = new Map(manifestItems.map((it) => [it["@_id"], it]));
 
   const title = textNode(meta["dc:title"]) ?? "Untitled";
+  const author = textNode(meta["dc:creator"])?.trim() || null;
   const language = textNode(meta["dc:language"]) ?? "en";
   const identifier = textNode(meta["dc:identifier"]) ?? opfPath;
 
@@ -174,7 +181,7 @@ export async function explodeEpub(buf: Buffer): Promise<ExplodeResult> {
 
   const manifest: RwpmManifest = {
     "@context": "https://readium.org/webpub-manifest/context.jsonld",
-    metadata: { "@type": "http://schema.org/Book", title, language, identifier },
+    metadata: { "@type": "http://schema.org/Book", title, author, language, identifier },
     links: [
       { rel: ["self"], href: "manifest.json", type: "application/webpub+json" },
       {

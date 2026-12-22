@@ -21,6 +21,8 @@ export type ClubLiveHub = {
 export type Bindings = {
   DB: D1Database;
   APP_KV: KVNamespace;
+  // The foxing-epubs bucket: a reader's uploaded EPUB is unpacked into it under reader/ (routes/uploads.ts).
+  MEDIA?: R2Bucket;
   // site-runtime's RateLimiter Durable Object (middleware/rate-limit.ts).
   RATE_LIMITER?: Parameters<typeof limit>[0];
   // Operator bearer for /admin/* (the admin MCP Worker). A Worker secret; when unset,
