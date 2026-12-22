@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { View, Text, Pressable } from "react-native";
 import { Eye, EyeSlash } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -8,10 +8,13 @@ export function Byline({
   name,
   meta,
   onPressName,
+  action,
 }: {
   name: string;
   meta: string;
   onPressName?: () => void;
+  /** Sits at the end of the line. */
+  action?: ReactNode;
 }) {
   const colors = useColors();
   return (
@@ -23,12 +26,19 @@ export function Byline({
           fontSize: 13,
           color: colors.textPrimary,
           marginRight: 6,
+          flexShrink: 1,
         }}
         numberOfLines={1}
       >
         {name}
       </Text>
-      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>{meta}</Text>
+      <Text
+        numberOfLines={1}
+        style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
+      >
+        {meta}
+      </Text>
+      {action}
     </View>
   );
 }
