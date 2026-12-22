@@ -82,6 +82,10 @@ describe("uploaded books", () => {
   it("refuses a small file that unpacks to more than the limit", async () => {
     await user("up-bomb");
     const zip = new JSZip();
+    zip.file(
+      "META-INF/container.xml",
+      `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`,
+    );
     zip.file("big.bin", new Uint8Array(50 * 1024 * 1024), { compression: "DEFLATE" });
     const bomb = await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
     expect(bomb.byteLength).toBeLessThan(1024 * 1024);

@@ -6,7 +6,7 @@ import type { Db } from "../db";
 import { books } from "../schema";
 import { domainErrors } from "./errors";
 import { changeBookStatus } from "./library";
-import { explodeEpub, type ExplodeResult } from "./epub-explode";
+import { explodeEpub, UNPACK_LIMIT_MESSAGE, type ExplodeResult } from "./epub-explode";
 
 export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 // The Worker has 128 MB: the file, its unpacked copy and the cleaned markup must all fit.
@@ -48,9 +48,11 @@ export async function addUpload(
   let exploded: ExplodeResult;
   try {
     exploded = await explodeEpub(Buffer.from(bytes), UNPACKED_MAX_BYTES);
-  } catch {
+  } catch (err) {
     throw domainErrors.validation(
-      "That file is not a readable EPUB, or it is too large once opened.",
+      err instanceof Error && err.message === UNPACK_LIMIT_MESSAGE
+        ? "That book is too large once opened."
+        : "That file is not a readable EPUB.",
     );
   }
   refuseDrm(exploded.files);
