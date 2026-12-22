@@ -17,7 +17,7 @@ export const CRON_TRIGGERS = {
 
   "0 9 * * *": [
     { name: "club-picks", everyMinutes: 1440, timeoutMs: 10 * 60_000 },
-    { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
+    { name: "payment-compare", everyMinutes: 1440, timeoutMs: 4 * 60_000 },
     { name: "leader-payouts", everyMinutes: 1440, timeoutMs: 4 * 60_000, holdOnTimeout: true },
   ],
   "* * * * *": [{ name: "site-api-maintenance", everyMinutes: 1, timeoutMs: 50_000 }],

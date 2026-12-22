@@ -337,6 +337,7 @@ describe("a refund", () => {
     expect((await seatOf("r1", "reader")).status).toBe("active");
     await f.send("charge.dispute.closed", { payment_intent: `pi_${orderId}`, status: "lost" });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
+    expect((await orderOf(orderId)).status).toBe("refunded");
     await sweep(f);
     expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
 

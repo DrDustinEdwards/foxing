@@ -211,6 +211,16 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       // money never reached Stripe, so there is no share to send.
       if (!paymentIntentId || intent.amountCents === 0)
         return order.invoiceRef ? ordersRepo.paidStmts(db, order, {}, now) : [];
+      // A month's invoice paid after its subscription, and the seat, had ended buys nothing: it goes straight back.
+      if (intent.subscriptionId && order.status === ordersRepo.CANCELED) {
+        logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
+        await m.client.createRefund({
+          paymentIntentId,
+          amountCents: intent.amountCents,
+          idempotencyKey: `refund:late:${paymentIntentId}`,
+        });
+        return [];
+      }
       const stmts: Stmt[] = [
         ordersRepo.insertPaymentStmt(db, order, {
           stripeInvoiceId: intent.invoiceId,
@@ -240,7 +250,9 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       if (order.stripeSubscriptionId)
         await m.client.endSubscription(order.stripeSubscriptionId, "now");
       const stmts = paymentsRepo.refundedStmts(db, payment, payment.amountCents, now);
-      stmts.push(ordersRepo.endSeatStmt(db, order));
+      stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["disputed"]));
+      // A class's seats are the leader's to close.
+      if (order.priceKind !== "group") stmts.push(ordersRepo.endSeatStmt(db, order));
       return stmts;
     }
     case "account": {

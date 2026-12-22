@@ -352,8 +352,8 @@ export function setSeatStmt(
 }
 
 /**
- * Ends the seat an order paid for. A seat the reader has since bought again with another order is that order's, and stays. An order
- * that never had a seat (Plus, a class's seats) ends none.
+ * Ends the seat one reader's order paid for (never called for a class's order, whose buyer is the leader). A seat the reader has
+ * since bought again with another order is that order's, and stays, while that order is paid for or its dispute is undecided.
  */
 export function endSeatStmt(db: Db, order: Order): Stmt {
   const [clubId, userId] = [order.clubId ?? "", order.userId ?? ""];
@@ -362,7 +362,7 @@ export function endSeatStmt(db: Db, order: Order): Stmt {
     eq(orders.userId, userId),
     eq(orders.kind, "seat"),
     ne(orders.id, order.id),
-    inArray(orders.status, ["paid", "past_due"]),
+    inArray(orders.status, ["paid", "past_due", "disputed"]),
   );
   const bought = db.select({ id: orders.id }).from(orders).where(again);
   return setSeatStmt(db, clubId, userId, "ended", ["active", "past_due"], notExists(bought));

@@ -290,6 +290,23 @@ describe("a monthly seat Stripe had given up on", () => {
     await changed();
     expect(await orderOf(again)).toMatchObject({ status: "paid" });
     expect((await seatOf("r1", "reader")).status).toBe("active");
+
+    // The old subscription's last invoice, paid after all, buys nothing: it goes straight back and no share is sent for it.
+    const transfers = f.asked.transfers.length;
+    const payments = (await paymentsOf(old)).length;
+    await f.send("invoice.paid", {
+      id: "in_late",
+      customer: "cus_1",
+      amount_paid: 1000,
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
+    });
+    await sweep(f);
+    expect(f.asked.refunds.at(-1)).toMatchObject({
+      paymentIntentId: "pi_in_late",
+      amountCents: 1000,
+    });
+    expect(await paymentsOf(old)).toHaveLength(payments);
+    expect(f.asked.transfers).toHaveLength(transfers);
   });
 });
 
