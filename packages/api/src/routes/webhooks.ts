@@ -40,11 +40,16 @@ webhookRoutes.post("/webhooks/revenuecat", async (c) => {
   if (!secret) throw errors.serviceUnavailable("In-app purchases are not available yet.");
   if (!(await safeEqual(c.req.header("authorization") ?? "", secret)))
     throw errors.forbidden("Invalid secret.");
-  const body = JSON.parse(await readBody(c, WEBHOOK_BODY_MAX_BYTES, true)) as {
-    event?: RevenueCatEvent;
-  };
-  if (!body.event?.id || !body.event.type)
+  let event: RevenueCatEvent | undefined;
+  try {
+    event = (
+      JSON.parse(await readBody(c, WEBHOOK_BODY_MAX_BYTES, true)) as { event?: RevenueCatEvent }
+    ).event;
+  } catch {
+    // Not JSON: refused below like any body that is not an event.
+  }
+  if (!event?.id || !event.type)
     throw errors.validation([{ path: "event", message: "Not a RevenueCat event." }]);
-  await handleRevenueCatEvent(c.get("db"), body.event);
+  await handleRevenueCatEvent(c.get("db"), event);
   return c.json({ received: true });
 });

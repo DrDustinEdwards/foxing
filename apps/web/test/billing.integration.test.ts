@@ -450,12 +450,22 @@ describe("Plus bought in the phone app", () => {
     expect((await profileOf("old")).subscriptionTier).toBe("plus");
   });
 
-  it("is refused until its secret is set", async () => {
+  it("is refused until its secret is set, and refuses a body that is not an event", async () => {
     const f = fakeStripe();
     const res = await f.api.fetch(
       new Request("https://test.local/webhooks/revenuecat", { method: "POST", body: "{}" }),
       env as never,
     );
     expect(res.status).toBe(503);
+    // With the secret set, a body that is not an event is refused, never a fault.
+    const bad = await f.api.fetch(
+      new Request("https://test.local/webhooks/revenuecat", {
+        method: "POST",
+        headers: { authorization: "rc-secret" },
+        body: "not json",
+      }),
+      { ...env, REVENUECAT_WEBHOOK_SECRET: "rc-secret" } as never,
+    );
+    expect(bad.status).toBe(422);
   });
 });
