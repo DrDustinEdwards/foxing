@@ -323,13 +323,13 @@ function StreakCard({ streak: s, goal }: { streak: Streak; goal: GoalWithProgres
       </div>
       <dl className="cap-text fx-home-grid-2" data-align="center">
         <div className="cap-stack fx-flip" data-gap="1">
-          <dt className="fx-home-caps">longest</dt>
+          <dt className="fx-goals-caps">longest</dt>
           <dd className="cap-title" data-size="4">
             {s.longestStreak}
           </dd>
         </div>
         <div className="cap-stack fx-flip" data-gap="1">
-          <dt className="fx-home-caps">finished</dt>
+          <dt className="fx-goals-caps">finished</dt>
           <dd className="cap-title" data-size="4">
             {s.totalBooksFinished}
           </dd>

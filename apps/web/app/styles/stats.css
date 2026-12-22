@@ -85,9 +85,6 @@
 .fx-home-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block-start: var(--space-5);
 }
 
 .fx-library-grid-2 {

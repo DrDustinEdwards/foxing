@@ -7,6 +7,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+}
+/* A row ruled off from what is above it: the catalog's filters, and the two counts under Today's streak. */
+.fx-books-row,
+.fx-home-grid-2 {
   gap: var(--space-4);
   border-block-start: var(--line-w) solid var(--line);
   padding-block-start: var(--space-5);
