@@ -4,9 +4,8 @@ import {
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
-  usePaidOut,
 } from "@foxing/client";
-import { PAYOUTS_WORDS, PAYOUT_WORDS } from "@foxing/client/lead";
+import { PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";

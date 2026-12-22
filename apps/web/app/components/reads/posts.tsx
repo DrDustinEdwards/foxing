@@ -6,7 +6,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
-import { personName } from "@foxing/client";
+import { personName } from "@foxing/client/read-words";
 
 export function Posts({
   page,

@@ -10,6 +10,7 @@ import type {
 } from "@foxing/types";
 import { useState } from "react";
 import { useBookChapters, useCreateListing } from "./chapters";
+import { useLeaderPayouts } from "./orders";
 import {
   useApproveSeat,
   useBanSeat,
@@ -338,3 +339,10 @@ export const READ_ENDINGS: Record<ReadEnding, { title: string; body: string[]; a
 /** Finish and cancel end a published read; a draft is deleted. */
 export const readEndings = (read: ReadInfo): ReadEnding[] =>
   read.publishedAt ? ["finish", "cancel"] : ["delete"];
+
+/** Every payout loaded so far; `first` has the balance and its currency once a page has come. */
+export function usePaidOut() {
+  const list = useLeaderPayouts();
+  const pages = list.data?.pages ?? [];
+  return { list, payouts: pages.flatMap((p) => p.payouts), first: pages[0] };
+}

@@ -18,7 +18,7 @@ import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
 import { requireProfile } from "~/lib/profile.server";
-import { personName, priceWords, readLine } from "@foxing/client";
+import { personName, priceWords, readLine } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-detail";
 

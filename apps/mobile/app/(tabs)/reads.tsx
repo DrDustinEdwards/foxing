@@ -1,7 +1,8 @@
 import { inputStyle } from "@/components/ui/form-field";
 import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
-import { readLine, useReads, useReadsIndex } from "@foxing/client";
+import { useReads, useReadsIndex } from "@foxing/client";
+import { readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import {

@@ -6,7 +6,6 @@ export * from "./catalog";
 export * from "./clubs";
 export * from "./reads";
 export * from "./read-talk";
-export * from "./read-words";
 export * from "./social";
 export * from "./me";
 export * from "./orders";

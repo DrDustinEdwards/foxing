@@ -1,15 +1,14 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
   keys,
-  money,
   useConfirmAdult,
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
-  usePaidOut,
   useMe,
 } from "@foxing/client";
-import { PAYOUTS_WORDS, PAYOUT_WORDS } from "@foxing/client/lead";
+import { money } from "@foxing/client/read-words";
+import { PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
 import { useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";

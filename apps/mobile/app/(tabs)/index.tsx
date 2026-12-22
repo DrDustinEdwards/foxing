@@ -1,4 +1,5 @@
-import { fromLeader, keys, useLibrary, useMe, useToday } from "@foxing/client";
+import { keys, useLibrary, useMe, useToday } from "@foxing/client";
+import { fromLeader } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";

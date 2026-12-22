@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { readLine, useInvitePreview } from "@foxing/client";
+import { useInvitePreview } from "@foxing/client";
+import { readLine } from "@foxing/client/read-words";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Text } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";

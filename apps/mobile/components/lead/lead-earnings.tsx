@@ -1,5 +1,6 @@
 // What a read with a price has earned, and each seat paid for. The leader's alone.
-import { money, personName, useReadEarnings, useRefundOrder } from "@foxing/client";
+import { useReadEarnings, useRefundOrder } from "@foxing/client";
+import { money, personName } from "@foxing/client/read-words";
 import { ORDER_WORDS } from "@foxing/client/lead";
 import type { ReadEarnings } from "@foxing/types";
 import { useRouter } from "expo-router";

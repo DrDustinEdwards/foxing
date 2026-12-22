@@ -1,12 +1,5 @@
-import {
-  personName,
-  readLine,
-  useJoinByCode,
-  useJoinRead,
-  useLeaveRead,
-  useReadLive,
-  useReadPage,
-} from "@foxing/client";
+import { useJoinByCode, useJoinRead, useLeaveRead, useReadLive, useReadPage } from "@foxing/client";
+import { personName, readLine } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";

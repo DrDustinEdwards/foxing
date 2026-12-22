@@ -93,13 +93,6 @@ export function useLeaderPayouts() {
   });
 }
 
-/** Every payout loaded so far; `first` has the balance and its currency once a page has come. */
-export function usePaidOut() {
-  const list = useLeaderPayouts();
-  const pages = list.data?.pages ?? [];
-  return { list, payouts: pages.flatMap((p) => p.payouts), first: pages[0] };
-}
-
 export function useReadEarnings(readId: string) {
   const api = useApi();
   return useInfiniteQuery({

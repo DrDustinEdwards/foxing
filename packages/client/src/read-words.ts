@@ -1,5 +1,5 @@
 // A read in a line of plain words: who leads it, where it stands, what a seat costs.
-import type { ProfileSummary, ReadCard, ReadPrice } from "@foxing/types";
+import type { ProfileSummary, ReadCard, ReadPrice, TodayRead } from "@foxing/types";
 
 export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
 
@@ -33,4 +33,15 @@ export function readLine(read: ReadCard, price = true): string {
     readers,
     ...(price ? [priceWords(read.price)] : []),
   ].join(" · ");
+}
+
+/** "From the leader: an intro and 2 notes." for the chapter a read shows today; null when the leader added nothing. */
+export function fromLeader(t: Pick<TodayRead, "hasIntro" | "leaderNoteCount">): string | null {
+  const added = [
+    t.hasIntro ? "an intro" : null,
+    t.leaderNoteCount > 0
+      ? `${t.leaderNoteCount} ${t.leaderNoteCount === 1 ? "note" : "notes"}`
+      : null,
+  ].filter(Boolean);
+  return added.length > 0 ? `From the leader: ${added.join(" and ")}.` : null;
 }

@@ -1,4 +1,5 @@
-import { fromLeader, useToday, useUpdateMe } from "@foxing/client";
+import { useToday, useUpdateMe } from "@foxing/client";
+import { fromLeader } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
