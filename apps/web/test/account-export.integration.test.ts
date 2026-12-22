@@ -1,5 +1,13 @@
 import { env } from "cloudflare:test";
-import { ACCOUNT_EXPORT_KEYS, createDb, deleteAccount, exportAccount, schema } from "@foxing/core";
+import {
+  ACCOUNT_EXPORT_KEYS,
+  billing,
+  createDb,
+  deleteAccount,
+  exportAccount,
+  schema,
+  seatBilling,
+} from "@foxing/core";
 import { describe, expect, it } from "vitest";
 
 // Structural check on the export payload, run against the real (local) D1 schema.
@@ -38,7 +46,12 @@ describe("account export payload", () => {
     });
     expect((await exportAccount(db, "buyer")).orders).toHaveLength(1);
 
-    await deleteAccount(db, "buyer");
+    await deleteAccount(
+      db,
+      "buyer",
+      {},
+      seatBilling({ db, client: billing.notConfiguredBilling() }, () => false),
+    );
     const kept = await db.select().from(schema.orders);
     expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([["order-1", null, 799]]);
   });

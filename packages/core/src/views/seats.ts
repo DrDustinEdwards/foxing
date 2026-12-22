@@ -18,7 +18,7 @@ type Seat = clubsRepo.ClubMember;
 
 const PAGE = 50;
 
-/** A reader's own seat, with the order that pays for it and what leaving now would give back. */
+/** A reader's own seat, with the order that pays for it and what asking for a refund now would give back. */
 export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
   const order = await ordersRepo.getSeatOrder(db, seat.clubId, seat.userId);
   return {

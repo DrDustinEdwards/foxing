@@ -1,6 +1,6 @@
 // Seats: every move a row of `club_members` makes (membership.ts holds the pure rules). Each write commits to D1 and emits; the
 // route then closes the live sockets of a seat that stopped being one. A paid seat is never made active here: it waits in
-// `pending_payment` until Stripe says paid (PAY's order events).
+// `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
@@ -147,14 +147,14 @@ export async function leaveRead(
     throw domainErrors.conflict("The leader cannot leave. Hand the read over, or end it.");
   }
   if (seat.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
-  const paying = membership.isActiveMember(seat.status);
+  // Stripe first: a leave that Stripe could not stop charging for has not happened, and is asked again.
+  if (membership.isActiveMember(seat.status)) await billing.stopSeatBilling(readId, actor.userId);
   await clubsRepo.setMemberStatus(db, readId, actor.userId, "left", {
     role: "member",
     payBy: null,
     shareEmail: false,
     shareEmailAt: null,
   });
-  if (paying) await billing.stopSeatBilling(readId, actor.userId);
 }
 
 async function waiting(db: Db, actor: EventActor, readId: string, targetUserId: string) {
@@ -228,6 +228,8 @@ export async function banSeat(
   billing: SeatBilling,
 ): Promise<Seat> {
   const target = await actOn(db, actor, readId, targetUserId);
+  // The money goes back first: a removal whose refund Stripe could not make has not happened, and is asked again.
+  if (membership.isActiveMember(target.status)) await billing.refundSeat(readId, targetUserId);
   const seat = await clubsRepo.setMemberStatus(db, readId, targetUserId, "banned", {
     role: "member",
     bannedAt: new Date(),
@@ -237,7 +239,6 @@ export async function banSeat(
     shareEmail: false,
     shareEmailAt: null,
   });
-  if (membership.isActiveMember(target.status)) await billing.refundSeat(readId, targetUserId);
   return seat as Seat;
 }
 

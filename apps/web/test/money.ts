@@ -31,6 +31,8 @@ export function fakeStripe() {
     reversals: [] as Call[],
     accounts: [] as Call[],
     payouts: [] as Call[],
+    /** The accounts whose balance was asked for. */
+    balances: [] as string[],
   };
   const set = {
     event: null as StripeEvent | null,
@@ -43,6 +45,8 @@ export function fakeStripe() {
     /** As Stripe does, take a share back only from money the leader has available (`balanceCents`). Off, Stripe always can. */
     refuseReversal: false,
     refuseRefund: false,
+    /** Stripe is failing: a refund or stopping a subscription throws, as a timeout or a 500 does. */
+    down: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
     checkoutError: null as Error | null,
     invoiceError: null as Error | null,
@@ -101,6 +105,7 @@ export function fakeStripe() {
       });
     },
     async endSubscription(id, when) {
+      if (set.down) throw new Error("Stripe is down");
       asked.ended.push({ id, when });
     },
     async getInvoicePayment(invoiceId) {
@@ -118,6 +123,7 @@ export function fakeStripe() {
       };
     },
     async createRefund(a) {
+      if (set.down) throw new Error("Stripe is down");
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
       if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
@@ -149,7 +155,7 @@ export function fakeStripe() {
     async getTransfer(transferId) {
       return {
         reversedCents: set.reversed.get(transferId) ?? 0,
-        accountId: "acct_leader",
+        accountId: String(asked.transfers[Number(transferId.slice(3)) - 1].accountId),
         currency: "usd",
       };
     },
@@ -169,7 +175,8 @@ export function fakeStripe() {
         currency: "usd",
       };
     },
-    async getLeaderBalance() {
+    async getLeaderBalance(accountId) {
+      asked.balances.push(accountId);
       return { availableCents: set.balanceCents, pendingCents: set.pendingCents };
     },
     async listLeaderPayouts() {
@@ -180,6 +187,8 @@ export function fakeStripe() {
     },
   };
   const api = testApi({
+    // Whoever is an administrator has also passed Access.
+    checkAdminAccess: async () => true,
     resolveBilling: () => ({
       client,
       prices: { monthly: "price_monthly", annual: "price_annual" },

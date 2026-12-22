@@ -1,8 +1,31 @@
 // Leaders' accounts, and the money of each payment after it is paid: the card fee, the split, the leader's transfer, taking a
 // refund's share back, and what the nightly compare reads. Like orders.ts, every write is conditional and can be replayed.
-import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "../db";
-import { clubMembers, leaderAccounts, orderPayments, orders, profiles, user } from "../schema";
+import {
+  clubMembers,
+  clubs,
+  leaderAccounts,
+  orderPayments,
+  orders,
+  profiles,
+  user,
+} from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -62,7 +85,44 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
   return db.select().from(leaderAccounts).where(eq(leaderAccounts.payoutsEnabled, true));
 }
 
+/** What readers have paid for a leader's reads whose share has not been sent to them yet. */
+export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
+  const [row] = await db
+    .select({
+      cents: sql<number>`coalesce(sum(${orderPayments.amountCents} - ${orderPayments.refundedCents}), 0)`,
+    })
+    .from(orderPayments)
+    .where(and(eq(orderPayments.leaderId, leaderId), isNull(orderPayments.settledAt)));
+  return row.cents;
+}
+
 // What the five-minute job clears before it settles
+
+/** Dated reads no leader has finished or canceled that still have a monthly seat charging. */
+export async function listReadsStillCharging(db: Db) {
+  const charging = db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubs.id),
+        isNotNull(orders.stripeSubscriptionId),
+        inArray(orders.status, ["paid", "past_due"]),
+      ),
+    );
+  return db
+    .select()
+    .from(clubs)
+    .where(
+      and(
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt),
+        eq(clubs.selfPaced, false),
+        exists(charging),
+      ),
+    );
+}
 
 /** A held seat whose time to pay has passed goes back to `left`. */
 export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {

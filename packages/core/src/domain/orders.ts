@@ -422,7 +422,8 @@ export async function stopSeatBilling(m: Money, clubId: string, userId: string):
 
 /**
  * A read ends. Canceled: every paid seat and class gets its unopened share back, monthly seats stop, and open checkouts close.
- * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded.
+ * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded. Every order is tried, so
+ * one Stripe refuses never keeps the rest from their money; the first failure is then thrown, and asking again finishes the job.
  */
 export async function closeReadBilling(
   m: Money,
@@ -431,17 +432,23 @@ export async function closeReadBilling(
 ): Promise<number> {
   const now = new Date();
   let refunds = 0;
+  const failed: unknown[] = [];
   for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
-    if (order.status === "pending") {
-      if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
-      if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
-      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-    } else if (why === "canceled") {
-      if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
-    } else if (order.stripeSubscriptionId) {
-      await m.client.endSubscription(order.stripeSubscriptionId, "now");
+    try {
+      if (order.status === "pending") {
+        if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
+        if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
+        await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+      } else if (why === "canceled") {
+        if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
+      } else if (order.stripeSubscriptionId) {
+        await m.client.endSubscription(order.stripeSubscriptionId, "now");
+      }
+    } catch (err) {
+      failed.push(err);
     }
   }
+  if (failed.length > 0) throw failed[0];
   return refunds;
 }
 

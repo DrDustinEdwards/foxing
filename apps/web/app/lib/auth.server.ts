@@ -102,8 +102,10 @@ async function buildAuth(env: Env) {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user: { id: string }) => {
+          // Only DELETE /api/v1/account deletes: it brings the hand-overs and the payment moves a deletion sets off.
           const left = leaving.getStore();
-          await eraseAccountData(db, user.id, left?.successors, left?.billing);
+          if (!left) throw new Error("An account is deleted through DELETE /api/v1/account.");
+          await eraseAccountData(db, user.id, left.successors, left.billing);
         },
       },
     },

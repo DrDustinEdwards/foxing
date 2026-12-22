@@ -214,7 +214,11 @@ export async function finishRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await running(db, actor, readId);
-  if (read.finishedAt) return read;
+  if (read.finishedAt) {
+    // Asked again: a subscription Stripe could not stop the first time is stopped now.
+    await billing.closeReadBilling(readId, "finished");
+    return read;
+  }
   const finished = await clubsRepo.updateClub(db, readId, { finishedAt: now });
   await billing.closeReadBilling(readId, "finished");
   return finished ?? read;
@@ -234,7 +238,12 @@ export async function cancelRead(
   billing: SeatBilling,
   now = new Date(),
 ): Promise<{ read: Read; refunds: number; ended: string[] }> {
-  const read = await running(db, actor, readId);
+  const read = await requireLeader(db, readId, actor.userId);
+  if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
+  if (read.cancelledAt) {
+    // Asked again: the refunds Stripe could not make the first time are made now.
+    return { read, refunds: await billing.closeReadBilling(readId, "canceled"), ended: [] };
+  }
   const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: now });
   await readsRepo.moveUnopened(db, readId, now, null);
   const told = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
@@ -357,8 +366,7 @@ export async function handOverRead(
   }
   const stmts = handOverStatements(db, read, actor.userId, toUserId, false);
   await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
-  // The new leader's own seat is no longer one they pay for.
-  await billing.stopSeatBilling(readId, toUserId);
+  await billing.leaderChanged(readId, toUserId);
   return requireClub(db, readId);
 }
 

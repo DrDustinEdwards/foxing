@@ -1,11 +1,12 @@
 // What a read's and a seat's own moves do to its money: the price a leader may set, the order on a reader's seat, and the refunds a
 // removal, a cancel and a leader's deleted account set off.
 import type * as W from "@foxing/types";
-import { schema } from "@foxing/core";
+import { finishEndedReads, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type Fake,
+  DAY,
   adult,
   buySeat,
   db,
@@ -30,6 +31,44 @@ const seatLeader = (readId: string, userId = "leader") =>
   db()
     .insert(schema.clubMembers)
     .values({ clubId: readId, userId, role: "owner", status: "active", joinedAt: new Date() });
+
+/** Stripe's subscription behind a monthly seat's order. */
+const subscribed = (orderId: string, stripeSubscriptionId: string) =>
+  db().update(schema.orders).set({ stripeSubscriptionId }).where(eq(schema.orders.id, orderId));
+
+const coLeader = (userId: string) =>
+  db()
+    .update(schema.clubMembers)
+    .set({ role: "moderator" })
+    .where(eq(schema.clubMembers.userId, userId));
+
+const payable = (userId: string) =>
+  db()
+    .insert(schema.leaderAccounts)
+    .values({
+      userId,
+      stripeAccountId: `acct_${userId}`,
+      status: "enabled",
+      payoutsEnabled: true,
+      currency: "usd",
+    });
+
+/** A running monthly read with its leader seated. */
+async function monthlyRead() {
+  const f = fakeStripe();
+  await seedRead("r1", { priceKind: "monthly" });
+  await seedChapters("r1", 1, 3);
+  await seatLeader("r1");
+  return f;
+}
+
+/** A co-leader paying monthly for their own seat; returns their order id. */
+async function coLeaderSeat(f: Fake) {
+  const orderId = await buySeat(f, "r1", "co");
+  await subscribed(orderId, "sub_co");
+  await coLeader("co");
+  return orderId;
+}
 
 describe("a read's money", () => {
   it("takes a price only from a leader who can be paid, or from Foxing itself", async () => {
@@ -79,7 +118,7 @@ describe("a read's money", () => {
     expect(later.seat.order?.refundableCents).toBe(0);
   });
 
-  it("gives a removed reader the unopened share back, and a reader who leaves nothing", async () => {
+  it("gives a removed reader the unopened share back, and a reader who leaves nothing by leaving", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     await seedChapters("r1", 2, 2);
@@ -120,85 +159,182 @@ describe("a read's money", () => {
     expect(after.reads[0].refundCents).toBe(0);
   });
 
-  it("stops the monthly seat of a co-leader who takes the read over, and pays them from then on", async () => {
+  it("asks Stripe again when a removal, a leave or a cancel is asked again after Stripe failed", async () => {
     const f = fakeStripe();
     await seedRead("r1", { priceKind: "monthly" });
-    await seedChapters("r1", 1, 3);
+    await seedChapters("r1", 2, 2, Date.now() - 40 * DAY);
     await seatLeader("r1");
-    const orderId = await buySeat(f, "r1", "co");
-    await db()
-      .update(schema.orders)
-      .set({ stripeSubscriptionId: "sub_co" })
-      .where(eq(schema.orders.id, orderId));
-    await db()
-      .update(schema.clubMembers)
-      .set({ role: "moderator" })
-      .where(eq(schema.clubMembers.userId, "co"));
+    for (const [user, sub] of [
+      ["removed", "sub_removed"],
+      ["left", "sub_left"],
+      ["stays", "sub_stays"],
+    ]) {
+      const orderId = await buySeat(f, "r1", user);
+      await subscribed(orderId, sub);
+    }
+    f.set.down = true;
+    expect((await post(f, "/reads/r1/seats/removed/ban", "leader")).status).toBe(500);
+    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBe(500);
+    expect(await seatOf("r1", "removed")).toMatchObject({ status: "active" });
+    expect(await seatOf("r1", "left")).toMatchObject({ status: "active" });
+    f.set.down = false;
+    expect((await post(f, "/reads/r1/seats/removed/ban", "leader")).status).toBe(200);
+    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBeLessThan(300);
+    expect(f.asked.ended.map((e) => e.id)).toEqual(["sub_removed", "sub_left"]);
+
+    f.set.down = true;
+    expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(500);
+    f.set.down = false;
+    expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(200);
+    expect(f.asked.ended.map((e) => e.id)).toContain("sub_stays");
+  });
+
+  it("stops the monthly seats of a read that finished by itself", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceKind: "monthly" });
+    // Its last chapter opened fifteen days ago and nobody tapped Finish.
+    await seedChapters("r1", 3, 0, Date.now() - 15 * DAY);
+    const orderId = await buySeat(f, "r1", "reader");
+    await subscribed(orderId, "sub_1");
+    expect(await finishEndedReads(f.m)).toBe(1);
+    expect(f.asked.ended).toEqual([{ id: "sub_1", when: "now" }]);
+    expect(await finishEndedReads(f.m)).toBe(0);
+  });
+
+  it("refuses to delete a read with a price, and an admin's delete refunds its seats first", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedChapters("r1", 1, 3);
+    await buySeat(f, "r1", "reader");
+    expect((await call(f, "DELETE", "/clubs/r1", "leader")).status).toBe(409);
+    await adult("admin");
+    expect((await call(f, "DELETE", "/admin/clubs/r1", "admin")).status).toBe(200);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+  });
+
+  it("totals what a cancel would give back for a read with more seats than one query can ask about", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedChapters("r1", 1, 1);
+    const paidAt = new Date();
+    for (let i = 0; i < 120; i += 5) {
+      const ids = Array.from({ length: 5 }, (_, k) => `o${i + k}`);
+      await db()
+        .insert(schema.orders)
+        .values(
+          ids.map((id) => ({
+            id,
+            kind: "seat",
+            clubId: "r1",
+            priceKind: "once",
+            amountCents: 1000,
+            currency: "usd",
+            status: "paid",
+            transfer: "leader",
+          })),
+        );
+      await db()
+        .insert(schema.orderPayments)
+        .values(ids.map((id) => ({ orderId: id, amountCents: 1000, paidAt })));
+    }
+    const { reads } = await json<{ reads: W.AccountRead[] }>(
+      await call(f, "GET", "/account/reads", "leader"),
+    );
+    expect(reads[0].refundCents).toBe(120_000);
+  });
+
+  it("gives a co-leader who takes the read over its coming payments, and their own seat stops being paid for", async () => {
+    const f = await monthlyRead();
+    const orderId = await coLeaderSeat(f);
+    const other = await buySeat(f, "r1", "reader");
     const unpaid = await post(f, "/reads/r1/hand-over", "leader", { userId: "co" });
     expect(await json<{ code: string }>(unpaid)).toMatchObject({ code: "payouts_required" });
 
-    await db().insert(schema.leaderAccounts).values({
-      userId: "co",
-      stripeAccountId: "acct_co",
-      status: "enabled",
-      payoutsEnabled: true,
-      currency: "usd",
-    });
+    await payable("co");
     expect((await post(f, "/reads/r1/hand-over", "leader", { userId: "co" })).status).toBe(200);
     expect(f.asked.ended).toEqual([{ id: "sub_co", when: "now" }]);
-    // What was paid before the hand-over stays the old leader's.
+    // Stripe then says the subscription is gone: the seat it paid for is now the leader's own, and stays.
+    f.set.subs.set("sub_co", { status: "canceled", orderId });
+    await f.send("customer.subscription.deleted", { id: "sub_co" });
+    expect(await seatOf("r1", "co")).toMatchObject({ status: "active", role: "owner" });
+    // What was paid before the hand-over stays the old leader's; the next month's is the new leader's.
     expect((await paymentsOf(orderId))[0]).toMatchObject({ leaderId: "leader" });
+    await f.send("invoice.paid", {
+      id: "in_2",
+      customer: "cus_1",
+      amount_paid: 1000,
+      parent: {
+        type: "subscription_details",
+        subscription_details: { subscription: "sub_reader", metadata: { order_id: other } },
+      },
+    });
+    const months = await paymentsOf(other);
+    expect(months.map((p) => p.leaderId).sort()).toEqual(["co", "leader"]);
+  });
+
+  it("moves a read's coming payments to Foxing when an administrator takes it over", async () => {
+    const f = await monthlyRead();
+    const orderId = await buySeat(f, "r1", "reader");
+    await adult("admin");
+    await seatLeader("r1", "admin");
+    await coLeader("admin");
+    expect((await post(f, "/reads/r1/hand-over", "leader", { userId: "admin" })).status).toBe(200);
+    expect(await orderOf(orderId)).toMatchObject({ transfer: "none" });
   });
 });
 
 describe("a leader who deletes their account", () => {
-  it("has their canceled read refunded, the refunded share kept back and the rest paid out", async () => {
-    const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
-    await seatLeader("r1");
-    const orderId = await buySeat(f, "r1", "reader");
-    const [payment] = await paymentsOf(orderId);
-    const share = payment.transferCents ?? 0;
-    expect(share).toBeGreaterThan(0);
-    // Stripe holds the leader's share of this seat and 2000 more from older ones, all of it available.
-    f.set.refuseReversal = true;
-    f.set.balanceCents = share + 2000;
-
-    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
-    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${orderId}`, amountCents: 500 }]);
-    // The refunded half of the share is kept back from the payout, whether Stripe has taken it yet or the job is about to.
-    const back = Math.ceil(share / 2);
-    expect(f.asked.payouts).toMatchObject([
-      { accountId: "acct_leader", amountCents: share + 2000 - back },
-    ]);
-    expect(await db().select().from(schema.leaderAccounts)).toHaveLength(0);
-    await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ amountCents: back }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: back, leaderId: null });
-  });
-
-  it("is paid nothing that a refund still waits on, and the job takes the share back once it can", async () => {
+  it("has their canceled read refunded and is paid nothing by the deletion: what Stripe holds is logged for a person", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     await seedChapters("r1", 2, 2);
     await seatLeader("r1");
     const orderId = await buySeat(f, "r1", "reader");
     const share = (await paymentsOf(orderId))[0].transferCents ?? 0;
+    expect(share).toBeGreaterThan(0);
     // The share is still on its way to the leader's balance: Stripe cannot take it back yet.
     f.set.refuseReversal = true;
-    f.set.balanceCents = 0;
     f.set.pendingCents = share;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
-    expect(f.asked.reversals).toHaveLength(0);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${orderId}`, amountCents: 500 }]);
+    expect(await seatOf("r1", "reader")).toBeUndefined(); // the read went with the account
     expect(f.asked.payouts).toHaveLength(0);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 0 });
+    expect(await db().select().from(schema.leaderAccounts)).toHaveLength(0);
+    expect(logged.mock.calls.flat().join(" ")).toContain("billing_leader_left");
+    logged.mockRestore();
 
+    // Their row is gone; the job still finds their Stripe account through the transfer and takes the refunded half back.
+    await sweep(f);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 0 });
     f.set.balanceCents = share;
     f.set.pendingCents = 0;
     await sweep(f, new Date(Date.now() + 2 * 60 * 60_000));
+    expect(f.asked.balances).toContain("acct_leader");
     expect(f.asked.reversals).toMatchObject([{ amountCents: Math.ceil(share / 2) }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ debtCents: 0 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ debtCents: 0, leaderId: null });
+  });
+
+  it("is not kept from deleting by a Stripe account that no longer answers", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: null, priceKind: null });
+    f.client.getLeaderBalance = async () => {
+      throw new Error("account closed");
+    };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
+    expect(logged.mock.calls.flat().join(" ")).toContain("account closed");
+    logged.mockRestore();
+  });
+
+  it("hands a read to its co-leader, whose own monthly seat stops being paid for", async () => {
+    const f = await monthlyRead();
+    await coLeaderSeat(f);
+    await payable("co");
+    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
+    expect(f.asked.ended).toEqual([{ id: "sub_co", when: "now" }]);
+    expect(f.asked.refunds).toHaveLength(0);
+    expect((await db().select().from(schema.clubs))[0]).toMatchObject({ creatorId: "co" });
   });
 });

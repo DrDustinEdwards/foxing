@@ -202,40 +202,26 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
 }
 
 /**
- * A leader deletes their account, after the reads nobody took over were canceled and refunded. What is theirs is paid to their bank
- * now, less their share of refunds Stripe has yet to take back: that stays in their Stripe balance for the five-minute job, which
- * finds the account through the transfer. So does money Stripe has not yet made available; with their row gone nothing pays that
- * out, so it is logged for a person to send.
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
+ * a read they handed over can still be refunded, and Stripe takes a refunded share back only from money still in the leader's Stripe
+ * balance, which the five-minute job finds through the transfer once their row is gone. What Stripe holds for them, and payments
+ * whose share had not been sent yet, are logged for a person to send when the refunds have run out.
  */
 export async function leaderLeaves(m: Money, userId: string) {
   const account = await paymentsRepo.getLeaderAccount(m.db, userId);
   if (!account) return;
-  const currency = account.currency ?? "usd";
-  const balance = await m.client.getLeaderBalance(account.stripeAccountId, currency);
-  const heldCents = await paymentsRepo.sumAwaitingReversal(m.db, userId);
-  const amountCents = balance.availableCents - heldCents;
-  let paidCents = 0;
-  if (amountCents > 0) {
-    try {
-      await m.client.createLeaderPayout({
-        accountId: account.stripeAccountId,
-        amountCents,
-        currency,
-        idempotencyKey: `payout:${account.stripeAccountId}:left:${amountCents}`,
-      });
-      paidCents = amountCents;
-    } catch (err) {
-      // A closed bank account, or an amount under Stripe's smallest payout: the money stays in the balance and is logged below.
-      if (!(err instanceof StripeError && err.refused)) throw err;
-    }
-  }
-  const leftCents = balance.availableCents + balance.pendingCents - paidCents;
-  if (leftCents !== 0)
-    logEvent(
-      "billing_leader_left",
-      { accountId: account.stripeAccountId, leftCents, heldCents },
-      { level: "error" },
-    );
+  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
+  // An account Stripe has closed must not keep its owner from deleting theirs.
+  const balance = await m.client
+    .getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
+    .catch((err) => ({ error: String(err) }));
+  const empty = !("error" in balance) && balance.availableCents + balance.pendingCents === 0;
+  if (empty && unsentCents === 0) return;
+  logEvent(
+    "billing_leader_left",
+    { accountId: account.stripeAccountId, unsentCents, ...balance },
+    { level: "error" },
+  );
 }
 
 /**

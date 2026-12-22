@@ -249,7 +249,8 @@ describe("a read's life", () => {
     ]);
     expect((await post(`/reads/${id}/join`, "bob")).status).toBe(409);
     expect((await api<W.ReadsPage>("/reads")).body.reads).toHaveLength(0);
-    expect((await post(`/reads/${id}/cancel`, "lead")).status).toBe(409);
+    // Asked again, it only makes any refund Stripe could not make the first time.
+    expect((await post(`/reads/${id}/cancel`, "lead")).status).toBe(200);
   });
 
   it("canceling tells every seat once, and ends at once everyone still waiting for one", async () => {
