@@ -1,4 +1,4 @@
-// Notes on the gate. A note is private, or shared with one read, or public (classics only), never two. Everything a person sees
+// Notes on the gate. A note is private, or for the writer's close friends, or shared with one read, or public (classics only), never two. Everything a person sees
 // of other people's notes is decided by readGate: the leaders' notes with the chapter's guidance, the group's once the chapter's
 // talk is open to them. A person's own notes are never hidden from them.
 import type * as W from "@foxing/types";
@@ -21,13 +21,18 @@ type Book = NonNullable<Awaited<ReturnType<typeof catalogRepo.getBookById>>>;
 type KeptPrivate = W.SaveNoteResult["keptPrivate"];
 export const NOTE_VISIBILITIES = [
   "private",
+  "friends",
   "read",
   "public",
 ] as const satisfies readonly W.NoteVisibility[];
 
-/** Old rows say friends or club; a note is now private, in one read, or public. */
+/** A row with a read is that read's; an old row that says club, with no read, is private. */
 const visibilityOf = (row: Pick<Annotation, "clubId" | "visibility">): W.NoteVisibility =>
-  row.clubId ? "read" : row.visibility === "public" ? "public" : "private";
+  row.clubId
+    ? "read"
+    : row.visibility === "public" || row.visibility === "friends"
+      ? row.visibility
+      : "private";
 
 /** Rows as the notes every screen shows, with who wrote each, its likes and how many replies it has. */
 export async function toReadNotes(
@@ -76,7 +81,7 @@ export async function toReadNotes(
 // Saving
 
 type Audience =
-  | { visibility: "private" | "public"; readId: null }
+  | { visibility: "private" | "friends" | "public"; readId: null }
   | { visibility: "read"; readId: string };
 
 /**
@@ -101,6 +106,10 @@ async function settleAudience(
   else if (!isAllowed(note.body ?? null))
     return privately("not_allowed", "That note cannot be shared.");
 
+  // Close friends see the note inside the book, which each of them opens by their own right to it.
+  if (wanted.visibility === "friends")
+    return { audience: { visibility: "friends", readId: null }, keptPrivate: null };
+
   if (wanted.visibility === "public") {
     // A public note shows its quoted passage on a profile, so only a classic's text may go there.
     if (!note.book || bookKind(note.book) !== "classic")
@@ -122,8 +131,9 @@ async function settleAudience(
 }
 
 function defaultVisibility(profile: Profile, book: Book | null): W.NoteVisibility {
-  const wantsPublic = profile.visibility?.defaultAnnotation === "public";
-  return wantsPublic && book && bookKind(book) === "classic" ? "public" : "private";
+  const usual = profile.visibility?.defaultAnnotation;
+  if (usual === "friends") return "friends";
+  return usual === "public" && book && bookKind(book) === "classic" ? "public" : "private";
 }
 
 /** The note a reply answers, when the viewer may answer it: one shared with a read they hold a seat in. */
@@ -179,7 +189,7 @@ export async function saveNote(
     chapterId = named.id;
   }
 
-  // An app from before the rebuild may still queue "friends" or "club": the note is kept, private.
+  // An app from before the rebuild may still queue "club": the note is kept, private.
   const known = (NOTE_VISIBILITIES as readonly string[]).includes(input.visibility ?? "private");
   const asked = known ? (input.visibility as W.NoteVisibility | undefined) : "private";
   const wanted = parent

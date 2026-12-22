@@ -16,9 +16,9 @@ export {
 } from "./uploads";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
+export * as bookClubsDomain from "./book-clubs";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
-export * as clubsDomain from "./clubs";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 
 export * as socialDomain from "./social";

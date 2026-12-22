@@ -29,7 +29,7 @@ export function useSeatCheckout(readId: string) {
   const api = useApi();
   return useWrite<W.SeatCheckoutInput, W.CheckoutResult>({
     write: (input) => api.post(`/reads/${readId}/checkout`, { ...input }),
-    invalidates: () => [keys.orders, keys.clubs],
+    invalidates: () => [keys.orders, keys.reads],
   });
 }
 
@@ -56,7 +56,7 @@ function useOrderWrite(action: "cancel" | "refund") {
   const api = useApi();
   return useWrite<string, { order: W.Order }>({
     write: (orderId) => api.post(`/orders/${orderId}/${action}`),
-    invalidates: () => [keys.orders, keys.clubs, keys.earnings],
+    invalidates: () => [keys.orders, keys.reads, keys.earnings],
   });
 }
 

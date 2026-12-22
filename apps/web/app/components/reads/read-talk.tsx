@@ -1,9 +1,11 @@
-// What a read's page shows of its general talk: threads any seat starts, and the polls and meetings its leaders set up.
+// What a read's page shows of its general talk: threads any seat starts, and the polls and meetings its leaders set up. A book
+// club's page shows the same three; there any member starts a poll or a meeting, and the threads can be searched.
 import {
   useClosePoll,
   useCreateMeeting,
   useCreatePoll,
   useCreateThread,
+  useReadThreads,
   useRsvp,
   useVotePoll,
 } from "@foxing/client";
@@ -22,14 +24,21 @@ export function ThreadsSection({
   slug,
   threads,
   canWrite,
+  search = false,
 }: {
   readId: string;
   slug: string;
   threads: ReadThreadItem[];
   canWrite: boolean;
+  /** A box that finds threads by their title or by what was said in them. */
+  search?: boolean;
 }) {
   const { run, error, pending } = useCreateThread();
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const asked = q.trim();
+  const found = useReadThreads(readId, asked, asked.length > 0);
+  const shown = asked ? (found.data?.pages.flatMap((p) => p.threads) ?? []) : threads;
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -88,13 +97,31 @@ export function ThreadsSection({
         </form>
       ) : null}
 
-      {threads.length === 0 ? (
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          No discussions yet.
+      {search && (threads.length > 0 || asked) ? (
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          maxLength={120}
+          placeholder="Search the discussions"
+          aria-label="Search the discussions"
+          className="cap-input"
+        />
+      ) : null}
+
+      {shown.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
+          {!asked
+            ? "No discussions yet."
+            : found.isPending
+              ? "Searching..."
+              : found.isError
+                ? "The search did not work. Try again."
+                : "Nothing mentions that."}
         </p>
       ) : (
         <ul className="cap-stack" data-gap="3">
-          {threads.map((t) => (
+          {shown.map((t) => (
             <li key={t.id}>
               <Link to={`/reads/${slug}/t/${t.id}`}>
                 <div className="cap-card">
@@ -120,11 +147,14 @@ export function PollsSection({
   readId,
   polls,
   leads,
+  member,
 }: {
   readId: string;
   polls: ReadPoll[];
   /** The people leading make and close polls; every seat votes. */
   leads: boolean;
+  /** In a book club: the viewer's id. Any member starts a poll there and closes their own. */
+  member?: string;
 }) {
   const createPoll = useCreatePoll();
   const vote = useVotePoll();
@@ -155,7 +185,7 @@ export function PollsSection({
         <h2 className="cap-title" data-size="3">
           Polls
         </h2>
-        {leads ? (
+        {leads || member ? (
           <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
             {open ? "Cancel" : "New poll"}
           </button>
@@ -223,7 +253,7 @@ export function PollsSection({
                   </p>
                   {poll.isClosed ? (
                     <span className="fx-club-schedule-caps">Closed</span>
-                  ) : leads ? (
+                  ) : leads || poll.createdBy === member ? (
                     <button
                       type="button"
                       onClick={() => close.fire({ readId, pollId: poll.id })}
@@ -272,6 +302,7 @@ export function MeetingsSection({
 }: {
   readId: string;
   meetings: ReadMeeting[];
+  /** May add a meeting: a read's leaders, and in a book club every member. */
   leads: boolean;
 }) {
   const createMeeting = useCreateMeeting();

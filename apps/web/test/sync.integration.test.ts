@@ -255,7 +255,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       payload: { bookId: "b1", type: "note", body: "a thought", ...extra },
     });
     const { results } = await push("alice", [
-      note("n-old", { visibility: "friends" }),
+      note("n-old", { visibility: "club" }),
       note("n-read", { visibility: "read", readId: "no-such-read" }),
       // An older app sends null for what it leaves out; the note is kept all the same.
       note("n-mine", { color: null, chapterId: null, locator: null }),

@@ -266,8 +266,8 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
-  await c.get("hub").disconnect(c.req.param("id"), actor.userId);
+  const left = await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  await Promise.all(left.map((readId) => c.get("hub").disconnect(readId, actor.userId)));
   return c.json({ ok: true });
 });
 
@@ -301,8 +301,9 @@ readRoutes.post("/reads/:id/seats/:userId/ban", rateLimit("write"), async (c) =>
   const { actor } = actorOf(c);
   const { id, userId } = c.req.param();
   const { reason } = await parseOptionalJson(c, banMemberInput);
-  const seat = await seatsDomain.banSeat(c.get("db"), actor, id, userId, reason, readBilling(c));
-  await c.get("hub").disconnect(id, userId);
+  const db = c.get("db");
+  const { seat, gone } = await seatsDomain.banSeat(db, actor, id, userId, reason, readBilling(c));
+  await Promise.all(gone.map((readId) => c.get("hub").disconnect(readId, userId)));
   return person(c, seat);
 });
 
