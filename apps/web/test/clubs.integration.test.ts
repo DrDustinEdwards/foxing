@@ -353,14 +353,14 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       expect(n.data).toMatchObject({ clubId: body.club.id });
   });
 
-  it("a member's live socket upgrades through the API to the club's ClubRoom", async () => {
+  it("the leader's live socket upgrades through the API to the read's room", async () => {
     // The real Durable Object: its 101 carries the socket.
     const ns = (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM;
     const hub = clubRoomHub(ns);
     await seedUser("liveowner", "plus");
     const { body } = await createClub("liveowner");
     const res = await apiWith(hub).fetch(
-      new Request(`https://test.local/clubs/${body.club.id}/live`, {
+      new Request(`https://test.local/reads/${body.club.id}/live`, {
         headers: { "x-test-user": "liveowner", Upgrade: "websocket" },
       }),
       env as never,
