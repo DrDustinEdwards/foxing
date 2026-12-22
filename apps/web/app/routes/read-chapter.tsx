@@ -14,12 +14,12 @@ import { NoteList, type NotePlace } from "~/components/reads/chapter-notes";
 import { Posts } from "~/components/reads/posts";
 import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import { gated, readViewer } from "~/lib/read-talk.server";
+import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-chapter";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId, leads } = await readViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId, leads } = await seatViewer(context.get(cloudflareContext).env, request);
   const page = await gated(() => views.chapterPage(db, viewerId, params.slug, params.chapterId));
   return { page, viewerId, leads: await leads(page.read.id) };
 }

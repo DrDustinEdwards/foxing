@@ -13,7 +13,7 @@ export async function gated<T>(load: () => Promise<T | null>): Promise<T> {
   throw new Response("Not found", { status: 404 });
 }
 
-export async function readViewer(env: Env, request: Request) {
+export async function seatViewer(env: Env, request: Request) {
   const { user } = await requireProfile(env, request);
   const db = createDb(env.DB);
   return {
