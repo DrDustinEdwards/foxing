@@ -33,7 +33,7 @@ import {
 } from "./reader-types";
 import { ProgressScrubber } from "./reader-scrubber";
 import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
-import { useCompanionPanel } from "./reader-companion";
+import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import { AttributionPopover, EditPopover, NoteComposer, SelectionToolbar } from "./reader-popovers";
 import {
   ContentsList,
@@ -321,7 +321,7 @@ export function ReaderView(props: ReaderViewProps) {
   );
 
   const canvas = READING_CANVAS[settings.theme];
-  const companion = useCompanionPanel(book.id, chapter, canvas);
+  const companion = useReaderHelp(book.id, chapter, canvas);
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
   const marks = annotations.filter(
     (a) => (a.type === "highlight" || a.type === "note") && a.locator,
@@ -400,6 +400,7 @@ export function ReaderView(props: ReaderViewProps) {
           canShareToClub={canShareToClub}
           onColor={(c, share) => void highlightSelection(c, undefined, share)}
           onNote={() => setNoteDraft({ color: "amber", text: "" })}
+          explainLabel={isDefinable(selection.text) ? "Define" : "Explain"}
           onExplain={() => {
             if (!requireSignIn()) return;
             companion.open(selection.text);

@@ -13,6 +13,7 @@ export const keys = {
   goals: ["goals"] as const,
   streak: ["streak"] as const,
   vocabulary: ["vocabulary"] as const,
+  dictionary: (language: string, word: string) => ["dictionary", language, word] as const,
   notifications: ["notifications"] as const,
   clubs: ["clubs"] as const,
   clubsIndex: ["clubs", "index"] as const,
