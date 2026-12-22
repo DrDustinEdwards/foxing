@@ -11,7 +11,7 @@ import { buildMeta } from "~/lib/seo";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import type { Route } from "./+types/privacy";
 
-const UPDATED = "2026-12-12";
+const UPDATED = "2026-12-22";
 
 const policy = privacyPolicy({
   site: "Foxing",
@@ -50,6 +50,7 @@ const policy = privacyPolicy({
       blocks: [
         "A club holds its members, threads, posts, polls and votes, meetings and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
         "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
+        "When you report a post, note or person, Foxing keeps the report: what you reported, the reason and any note you add. Its staff read it to decide what to do. When you block someone, Foxing keeps that so it can hide what they write from you.",
       ],
     },
     {
@@ -117,7 +118,7 @@ const policy = privacyPolicy({
     "Everything else on your account: until you delete it. Deleting your account removes your profile, library, reading history, highlights, notes, goals and conversations.",
   ],
   choices: [
-    "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright.",
+    "From settings you can download a JSON archive of everything tied to your account, and you can delete your account outright. [Delete your account](/delete-account) has the steps, and what to do if you cannot sign in.",
   ],
 });
 
