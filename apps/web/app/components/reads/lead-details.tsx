@@ -16,7 +16,8 @@ import { useNavigate } from "react-router";
 import type { LeaderPage } from "~/lib/reads.server";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
-import { AboutField, Field, ReadFields, changedFields, fieldsProblem, must } from "./read-fields";
+import { changedFields, fieldsProblem, must } from "~/lib/read-form";
+import { AboutField, Field, ReadFields } from "./read-fields";
 
 function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const { read } = page;
