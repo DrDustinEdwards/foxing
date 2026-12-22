@@ -1,24 +1,45 @@
 import { useBookClubsIndex, useRestoreBookClub } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { BookClubCard, BookClubsIndex } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
+import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { requireProfile } from "~/lib/profile.server";
-import { noindexPageMeta } from "~/lib/seo";
+import { openPage } from "~/lib/profile.server";
+import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/clubs";
 
-export async function loader({ context, request }: Route.LoaderArgs): Promise<BookClubsIndex> {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return views.bookClubsIndex(createDb(env.DB), user.id);
+export async function loader({ context, request }: Route.LoaderArgs) {
+  const { db, userId, url } = await openPage(context, request);
+  const found = foundFrom(url);
+  const none: BookClubsIndex = { mine: [], discover: [], closed: [] };
+  const [index, listed, forYou] = await Promise.all([
+    userId ? views.bookClubsIndex(db, userId) : none,
+    views.listedBookClubs(db, found),
+    userId ? views.clubsForYou(db, userId) : { shelf: [], friends: [] },
+  ]);
+  const mine = new Set(index.mine.map((c) => c.id));
+  return {
+    index,
+    found,
+    listed: listed.filter((c) => !mine.has(c.id)),
+    forYou,
+    signedIn: !!userId,
+  };
 }
 
-export function meta() {
-  return noindexPageMeta("Book clubs | Foxing");
+export function meta({ location }: Route.MetaArgs) {
+  // The list itself may be found by a search engine; a search of it is not a page of its own.
+  return location.search
+    ? noindexPageMeta("Book clubs | Foxing")
+    : buildMeta({
+        title: "Book clubs | Foxing",
+        description:
+          "Book clubs on Foxing: find one by what it reads, see what it is reading now, and join.",
+        pathname: "/clubs",
+      });
 }
 
 function ClubRow({ club }: { club: BookClubCard }) {
@@ -42,7 +63,9 @@ function ClubRow({ club }: { club: BookClubCard }) {
 }
 
 export default function Clubs({ loaderData }: Route.ComponentProps) {
-  const { mine, discover, closed } = useBookClubsIndex(loaderData).data;
+  const { index, found, listed, forYou, signedIn } = loaderData;
+  const { mine, closed } = useBookClubsIndex(index, signedIn).data;
+  const narrowed = !!found.q || !!found.genre;
   const restore = useRestoreBookClub();
 
   return (
@@ -57,28 +80,35 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
           </ButtonLink>
         </div>
 
-        <section className="cap-stack" data-gap="5">
-          <h2 className="fx-clubs-caps">Your clubs</h2>
-          {mine.length === 0 ? (
-            <EmptyState title="You are not in a book club yet." />
-          ) : (
-            <div className="fx-clubs-grid">
-              {mine.map((club) => (
-                <ClubRow key={club.id} club={club} />
-              ))}
-            </div>
-          )}
-        </section>
+        {signedIn ? (
+          <section className="cap-stack" data-gap="5">
+            <h2 className="fx-clubs-caps">Your clubs</h2>
+            {mine.length === 0 ? (
+              <EmptyState title="You are not in a book club yet." />
+            ) : (
+              <div className="fx-clubs-grid">
+                {mine.map((club) => (
+                  <ClubRow key={club.id} club={club} />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        <ForYouLists forYou={forYou} what="Clubs" row={(club) => <ClubRow club={club} />} />
 
         <section className="cap-stack" data-gap="5">
           <h2 className="fx-clubs-caps">Open to join</h2>
-          {discover.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No clubs are listed yet.
+          <Finder path="/clubs" label="Search book clubs" found={found} />
+          {listed.length === 0 ? (
+            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
+              {narrowed
+                ? "No club matches. Try other words or another genre."
+                : "No clubs are listed yet."}
             </p>
           ) : (
             <div className="fx-clubs-grid">
-              {discover.map((club) => (
+              {listed.map((club) => (
                 <ClubRow key={club.id} club={club} />
               ))}
             </div>

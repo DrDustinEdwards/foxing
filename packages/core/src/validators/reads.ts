@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import { clubVisibility } from "../enums";
+import { GENRE_SLUGS } from "../repositories/catalog/facets";
 import { webUrl } from "./web-url";
 
 /** A note, intro or post holds 5,000 characters. */
@@ -84,6 +85,13 @@ const clubFields = {
   rules: z.string().trim().min(1).max(5000),
   welcome: z.string().trim().min(1).max(5000),
   joinQuestions: z.array(z.string().trim().min(1).max(200)).max(JOIN_QUESTION_LIMIT),
+  genres: z.array(z.enum(GENRE_SLUGS)).max(3),
+};
+export const readTogetherInput = z.object({ timezone });
+/** GET /clubs and GET /reads: the words and the genre a list is narrowed by. */
+export const findQuery = {
+  q: z.string().trim().max(120).optional(),
+  genre: z.enum(GENRE_SLUGS).optional(),
 };
 export const addWantedInput = z.object({
   bookId: z.string().min(1),

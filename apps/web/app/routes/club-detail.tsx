@@ -1,7 +1,8 @@
 import { useConfirmAdult, useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
+import { GENRES } from "@foxing/types";
 import type { BookClubMemberPage, BookClubPublicPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
@@ -9,36 +10,49 @@ import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { PageShell } from "~/components/page-shell";
-import { useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
+import { SignInToJoin, useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { requireProfile } from "~/lib/profile.server";
-import { noindexPageMeta } from "~/lib/seo";
+import { openPage } from "~/lib/profile.server";
+import { signInFrom } from "~/lib/sign-in-path";
+import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  const url = new URL(request.url);
+  const { db, reader, userId, url } = await openPage(context, request);
   // A link-only club opens to a person who is not in it only with its code.
   const code = url.searchParams.get("code") ?? undefined;
-  const db = createDb(env.DB);
-  const page = await views.bookClubPage(db, params.slug, user.id, code);
+  const page = await views.bookClubPage(db, params.slug, userId, code);
+  // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
+  if (!reader) {
+    if (page?.club.visibility !== "public") throw redirect(signInFrom(request));
+    return { page, code, viewerId: "", adult: false, signIn: signInFrom(request) };
+  }
   if (!page) {
     // An old club address whose club became a read lands on the read.
-    const at = await views.pageKind(db, params.slug, user.id);
+    const at = await views.pageKind(db, params.slug, reader.user.id);
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
     throw new Response("Not found", { status: 404 });
   }
-  return { page, code, viewerId: user.id, adult: !!profile.adultConfirmedAt };
+  return {
+    page,
+    code,
+    viewerId: reader.user.id,
+    adult: !!reader.profile.adultConfirmedAt,
+    signIn: null,
+  };
 }
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  return noindexPageMeta(`${loaderData?.page.club.name ?? "Book club"} | Foxing`);
+/** Search engines may find a club only when anyone may open it, and never by a link that carries its code. */
+export function meta({ loaderData, location }: Route.MetaArgs) {
+  const club = loaderData?.page.club;
+  const title = `${club?.name ?? "Book club"} | Foxing`;
+  return club?.visibility === "public" && !location.search
+    ? buildMeta({ title, description: club.about ?? undefined, pathname: location.pathname })
+    : noindexPageMeta(title);
 }
 
 const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"], string>> = {
@@ -47,29 +61,51 @@ const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"],
   banned: "You cannot join this club.",
 };
 
-function PublicClub({
-  page,
-  code,
-  adult,
-}: {
-  page: BookClubPublicPage;
-  code?: string;
-  adult: boolean;
-}) {
+type PublicProps = { page: BookClubPublicPage; code?: string; adult: boolean };
+
+/** What anyone may see of a club: what it reads and is reading. Joining it needs an account. */
+function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null }) {
+  const { club } = props.page;
+  const genres = GENRES.filter((g) => club.genres.includes(g.slug));
+  return (
+    <>
+      {genres.length > 0 ? (
+        <p className="cap-cluster" data-gap="2">
+          {genres.map((g) => (
+            <Link key={g.slug} to={`/clubs?genre=${g.slug}`} className="cap-chip">
+              {g.label}
+            </Link>
+          ))}
+        </p>
+      ) : null}
+      {club.reading.length === 0 ? (
+        <p className="cap-text">Between books.</p>
+      ) : (
+        <div className="cap-stack" data-gap="3">
+          {club.reading.map((r) => (
+            <p key={r.id} className="cap-text">
+              Reading {r.book ? <Link to={`/books/${r.book.slug}`}>{r.book.title}</Link> : r.title}
+              {r.book ? ` by ${r.book.author}.` : "."}
+            </p>
+          ))}
+        </div>
+      )}
+      {signIn ? <SignInToJoin href={signIn} /> : <JoinClub {...props} />}
+    </>
+  );
+}
+
+function JoinClub({ page, code, adult }: PublicProps) {
   const { club, seat } = page;
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const asks = useJoinAsksForm(club.id, code);
   const [confirmed, setConfirmed] = useState(adult);
   const confirmAdult = useConfirmAdult();
-  const [now] = club.reading;
   const waiting = seat ? WAITING[seat.status] : undefined;
 
   return (
     <>
-      <p className="cap-text">
-        {now?.book ? `Reading ${now.book.title} by ${now.book.author}.` : "Between books."}
-      </p>
       {waiting ? (
         <p className="cap-text" role="status">
           {waiting}

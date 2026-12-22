@@ -3,20 +3,15 @@
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
-import {
-  RESTORE_DAYS,
-  closedClubs,
-  clubReads,
-  clubsOf,
-  isBookClub,
-  listedClubs,
-} from "../domain/book-clubs";
+import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readThreads } from "../domain/read-talk";
+import { findClubs, type FindQuery } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
+import { forYou } from "./finding";
 import { readCards, withSeats } from "./reads";
 import { mySeat, readPeople } from "./seats";
 
@@ -53,14 +48,26 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       memberCan: r.memberCan
         ? CLUB_MEMBER_CAN.filter((can) => r.memberCan?.includes(can))
         : [...CLUB_MEMBER_CAN],
+      genres: r.genreTags ?? [],
       reading: reads[i],
     };
   });
 }
 
-/** GET /clubs: public clubs, newest first. */
-export async function listedBookClubs(db: Db): Promise<W.BookClubCard[]> {
-  return cards(db, await listedClubs(db));
+/** GET /clubs: public clubs, the one talked in most lately first, narrowed by words or a genre. */
+export async function listedBookClubs(db: Db, query: FindQuery = {}): Promise<W.BookClubCard[]> {
+  return cards(db, await findClubs(db, query));
+}
+
+/** GET /clubs/for-you: clubs reading a book on the reader's shelf, and clubs the people they follow are in. */
+export function clubsForYou(db: Db, userId: string): Promise<W.ForYou<W.BookClubCard>> {
+  return forYou(
+    db,
+    userId,
+    "club",
+    (rows) => cards(db, rows),
+    (club, bookIds) => club.reading.some((r) => !!r.book && bookIds.has(r.book.id)),
+  );
 }
 
 /** GET /clubs/mine: the clubs a person is in or waiting on. */

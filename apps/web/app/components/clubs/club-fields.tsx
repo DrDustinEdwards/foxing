@@ -1,4 +1,4 @@
-import { CLUB_MEMBER_CAN } from "@foxing/types";
+import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
 import type { BookClubCard, BookClubMemberPage, ClubMemberCan } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 
@@ -84,6 +84,17 @@ export function ClubFields({
           ]}
         />
       </Field>
+      <fieldset className="cap-stack" data-gap="2">
+        <legend className="block fx-club-new-field">What you read</legend>
+        <div className="cap-cluster" data-gap="4">
+          {GENRES.map((g) => (
+            <Tick key={g.slug} name={`genre-${g.slug}`} on={club?.genres.includes(g.slug)}>
+              {g.label}
+            </Tick>
+          ))}
+        </div>
+        <Help id="genres-help">Up to three. People find the club by them.</Help>
+      </fieldset>
       <Tick name="memberApproval" on={club?.memberApproval}>
         Approve each person before they join
       </Tick>
@@ -169,6 +180,7 @@ export function clubFieldsFrom(form: FormData) {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean),
+    genres: GENRES.filter((g) => form.get(`genre-${g.slug}`) === "on").map((g) => g.slug),
     memberCan: CLUB_MEMBER_CAN.filter((can) => form.get(`can-${can}`) === "on"),
   };
 }

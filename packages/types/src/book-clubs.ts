@@ -33,6 +33,8 @@ export interface BookClubCard extends BookClubRef {
   adultsOnly: boolean;
   /** What every member may do; the rest is the leaders' alone. */
   memberCan: ClubMemberCan[];
+  /** The kinds of book the club reads, as genre slugs (`GENRES`); it is found by them. */
+  genres: string[];
   /** What the club is reading now, newest first; empty between books. */
   reading: ReadCard[];
 }
@@ -44,6 +46,28 @@ export interface ClosedClub {
   name: string;
   /** After this it is cleared for good. */
   restoreBy: number;
+}
+
+/** The people the reader follows who have a place in it. */
+export interface WithFriends {
+  friends: ProfileSummary[];
+}
+
+/** Suggested to one reader: what is reading a book on their shelf, and what the people they follow are in. Never one they are in. */
+export interface ForYou<Card> {
+  shelf: Card[];
+  friends: (Card & WithFriends)[];
+}
+
+/**
+ * GET /books/:id/together: how many other readers started the book in the last seven days, and this week's open read of it, if there
+ * is one with a seat left. POST joins that read, or starts it.
+ */
+export interface ReadTogether {
+  started: number;
+  read: ReadCard | null;
+  /** The reader already has a seat in `read`. */
+  mine: boolean;
 }
 
 /** GET /clubs/mine, GET /clubs and GET /clubs/closed together. */
@@ -155,6 +179,8 @@ export interface CreateBookClubInput {
   rules?: string;
   /** Shown once to a new member. */
   welcome?: string;
+  /** Up to three genre slugs the club is found by. */
+  genres?: string[];
   /** Asked of a person who joins; the answers go to the leaders. Up to five. */
   joinQuestions?: string[];
 }

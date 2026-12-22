@@ -1,0 +1,9 @@
+/* The search row over a list of clubs or reads: the box takes the row and the button keeps its size. Loaded with the two lists. */
+.fx-find-row {
+  display: flex;
+  gap: var(--space-3);
+  & .cap-input {
+    flex: 1;
+    min-width: 0;
+  }
+}

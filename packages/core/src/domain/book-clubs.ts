@@ -1,7 +1,7 @@
 // Book clubs: a standing group that reads one book after another. A club is a published row of `clubs` with no book; each book it
 // reads is a read whose `club_id` points at it, and the club's members get a seat there. The club's own seats, talk and polls are a
 // read's (seats.ts, read-talk.ts) on the club's row; this file holds only what joins a club to its reads.
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { z } from "zod";
@@ -32,7 +32,7 @@ export const isBookClub = (row: Pick<Row, "publishedAt" | "currentBookId" | "clu
 
 type Own = Pick<
   z.infer<typeof updateBookClubInput>,
-  "goalBooks" | "memberCan" | "rules" | "welcome" | "joinQuestions" | "adultsOnly"
+  "goalBooks" | "memberCan" | "rules" | "welcome" | "joinQuestions" | "adultsOnly" | "genres"
 >;
 /** The columns only a club has. A read's own fields go through `updateRead`. */
 function ownColumns(input: Own): Partial<typeof clubs.$inferInsert> {
@@ -43,6 +43,7 @@ function ownColumns(input: Own): Partial<typeof clubs.$inferInsert> {
     rules: input.rules,
     welcome: input.welcome,
     joinQuestions: input.joinQuestions,
+    genreTags: input.genres,
   };
   return Object.fromEntries(Object.entries(set).filter(([, v]) => v !== undefined));
 }
@@ -175,18 +176,28 @@ export async function startClubRead(
     })) ?? made;
   await seatMembers(db, read, await clubsRepo.listActiveMemberIds(db, clubId, actor.userId), now);
   if (!read.selfPaced) return read;
-  const chapters = (await ensureChapters(db, opts.bucket, book))
-    .filter((c) => c.isBody)
-    .slice(0, READ_CHAPTER_LIMIT);
-  await readsRepo.writeSchedule(
-    db,
-    read.id,
-    chapters.map((c) => ({ chapterId: c.id, opensAt: null })),
-  );
+  await scheduleWholeBook(db, opts.bucket, read.id, book);
   if ((await publishNeeds(db, read, opts.billing)).length === 0) {
     read = await publishRead(db, actor, read.id, opts.billing, now);
   }
   return read;
+}
+
+/** A self-paced read takes every chapter of its book's body, none with a date. */
+export async function scheduleWholeBook(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  readId: string,
+  book: typeof books.$inferSelect,
+) {
+  const chapters = (await ensureChapters(db, bucket, book))
+    .filter((c) => c.isBody)
+    .slice(0, READ_CHAPTER_LIMIT);
+  await readsRepo.writeSchedule(
+    db,
+    readId,
+    chapters.map((c) => ({ chapterId: c.id, opensAt: null })),
+  );
 }
 
 /** The club's unfinished reads, drafts included: where a member's seat follows their place in the club. */
@@ -300,23 +311,6 @@ export async function clearClosedClubs(db: Db, nowMs = Date.now()): Promise<numb
     .where(lt(clubs.deletedAt, new Date(nowMs - RESTORE_MS)))
     .returning({ id: clubs.id });
   return gone.length;
-}
-
-/** `isBookClub`, for a query. */
-const isClubRow = and(
-  isNotNull(clubs.publishedAt),
-  isNull(clubs.currentBookId),
-  isNull(clubs.clubId),
-);
-
-/** Public clubs, newest first. */
-export function listedClubs(db: Db, limit = 50): Promise<Row[]> {
-  return db
-    .select()
-    .from(clubs)
-    .where(and(eq(clubs.visibility, "public"), isNull(clubs.cancelledAt), isClubRow))
-    .orderBy(desc(clubs.createdAt))
-    .limit(limit);
 }
 
 /** The clubs a person is in or waiting on, newest first. */

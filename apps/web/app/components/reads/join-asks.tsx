@@ -3,6 +3,7 @@
 import { useJoinAsks } from "@foxing/client/book-clubs";
 import type { JoinReadInput } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
+import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 
 /**
@@ -87,5 +88,19 @@ export function Welcome({ id }: { id: string }) {
         Got it
       </button>
     </aside>
+  );
+}
+
+/** In place of the join button for a visitor who is not signed in. */
+export function SignInToJoin({ href }: { href: string }) {
+  return (
+    <div className="cap-stack" data-gap="3" data-align="start">
+      <ButtonLink to={href} variant="primary">
+        Sign in to join
+      </ButtonLink>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        You join with a Foxing account. Making one is free.
+      </p>
+    </div>
   );
 }

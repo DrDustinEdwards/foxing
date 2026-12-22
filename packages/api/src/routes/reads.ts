@@ -5,6 +5,7 @@ import {
   banMemberInput,
   clubsRepo,
   createReadInput,
+  findQuery,
   handOverReadInput,
   joinReadInput,
   muteMemberInput,
@@ -61,7 +62,7 @@ const readOf = async (c: Context<Env>, read: clubsRepo.Club) => ({
 });
 
 const readsQuery = z.object({
-  q: z.string().trim().max(120).optional(),
+  ...findQuery,
   state: z.enum(["open", "running", "finished"]).optional(),
   bookId: z.string().optional(),
   freeOnly: z.enum(["true", "1"]).optional(),
@@ -71,6 +72,11 @@ const readsQuery = z.object({
 readRoutes.get("/reads", async (c) => {
   const { freeOnly, ...query } = readsQuery.parse(c.req.query());
   return c.json(await views.listedReads(c.get("db"), { ...query, freeOnly: !!freeOnly }));
+});
+
+readRoutes.get("/reads/for-you", async (c) => {
+  const session = requireSession(c);
+  return c.json(await views.readsForYou(c.get("db"), session.id));
 });
 
 readRoutes.get("/reads/mine", async (c) => {

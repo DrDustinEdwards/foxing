@@ -5,22 +5,33 @@ import {
   bookClubsDomain,
   clubShelf,
   createBookClubInput,
+  findQuery,
+  readTogether,
+  readTogetherInput,
   readsDomain,
   startClubReadInput,
   updateBookClubInput,
   views,
 } from "@foxing/core";
 import { Hono } from "hono";
+import { z } from "zod";
 import { errors } from "../error";
 import { actorOf, parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { bookOf } from "./chapters";
 import { readBilling } from "./reads";
 
 export const bookClubRoutes = new Hono<Env>();
 
 bookClubRoutes.get("/clubs", async (c) => {
-  return c.json({ clubs: await views.listedBookClubs(c.get("db")) });
+  const query = z.object(findQuery).parse(c.req.query());
+  return c.json({ clubs: await views.listedBookClubs(c.get("db"), query) });
+});
+
+bookClubRoutes.get("/clubs/for-you", async (c) => {
+  const session = requireSession(c);
+  return c.json(await views.clubsForYou(c.get("db"), session.id));
 });
 
 bookClubRoutes.get("/clubs/mine", async (c) => {
@@ -63,7 +74,7 @@ bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
 
 bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { name, goalBooks, memberCan, rules, welcome, joinQuestions, adultsOnly, ...rest } =
+  const { name, goalBooks, memberCan, rules, welcome, joinQuestions, adultsOnly, genres, ...rest } =
     await parseJson(c, updateBookClubInput);
   const db = c.get("db");
   const id = c.req.param("id");
@@ -79,6 +90,7 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
     rules,
     welcome,
     joinQuestions,
+    genres,
   });
   const club = await bookClubsDomain.requireBookClub(db, id);
   return c.json({ club: await views.bookClubCard(db, club) });
@@ -118,4 +130,20 @@ bookClubRoutes.delete("/clubs/:id/want/:bookId", rateLimit("write"), async (c) =
   const { actor } = actorOf(c);
   await clubShelf.removeWanted(c.get("db"), actor, c.req.param("id"), c.req.param("bookId"));
   return c.body(null, 204);
+});
+
+// "Read together": the readers who started a book this week, and the one open read they share.
+bookClubRoutes.get("/books/:id/together", async (c) => {
+  const session = requireSession(c);
+  return c.json(await views.readTogetherView(c.get("db"), (await bookOf(c)).id, session.id));
+});
+
+bookClubRoutes.post("/books/:id/together", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { timezone } = await parseJson(c, readTogetherInput);
+  const read = await readTogether(c.get("db"), actor, await bookOf(c), timezone, {
+    billing: readBilling(c),
+    bucket: c.env.MEDIA,
+  });
+  return c.json({ id: read.id, slug: read.slug });
 });

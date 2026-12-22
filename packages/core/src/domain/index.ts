@@ -87,3 +87,4 @@ export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
 export * as readTalk from "./read-talk";
+export { readTogether } from "./read-together";

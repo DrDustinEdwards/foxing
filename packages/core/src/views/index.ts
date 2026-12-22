@@ -2,6 +2,7 @@ export * from "./library";
 export * from "./clubs";
 export * from "./reads";
 export * from "./book-clubs";
+export { readTogether as readTogetherView } from "./finding";
 export * from "./chapter-page";
 export * from "./seats";
 export { readRatings } from "./read-progress";

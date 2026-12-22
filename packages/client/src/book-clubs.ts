@@ -208,3 +208,47 @@ export function useShareRating() {
     invalidates: ({ readId }) => [[...keys.reads, "ratings", readId], keys.diary],
   });
 }
+
+const found = (query: { q?: string; genre?: string }) => {
+  const search = new URLSearchParams(
+    Object.entries(query).filter((e): e is [string, string] => !!e[1]),
+  ).toString();
+  return search ? `?${search}` : "";
+};
+
+/** Public clubs, the one talked in most lately first, narrowed by words or a genre (a slug of `GENRES`). */
+export function useFoundClubs(query: { q?: string; genre?: string } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "clubs", "found", query.q ?? "", query.genre ?? ""],
+    queryFn: () => api.get<{ clubs: W.BookClubCard[] }>(`/clubs${found(query)}`),
+  });
+}
+
+/** "For you": what is reading a book on the reader's shelf, and what the people they follow are in. `kind` picks clubs or reads. */
+export function useForYou<K extends "clubs" | "reads">(kind: K) {
+  const api = useApi();
+  type Card = K extends "clubs" ? W.BookClubCard : W.ReadCard;
+  return useQuery({
+    queryKey: [...keys.reads, "for-you", kind],
+    queryFn: () => api.get<W.ForYou<Card>>(`/${kind}/for-you`),
+  });
+}
+
+/** The readers who started this book in the last seven days, and this week's open read of it. */
+export function useReadTogether(bookId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "together", bookId],
+    queryFn: () => api.get<W.ReadTogether>(`/books/${enc(bookId)}/together`),
+  });
+}
+
+/** Take a seat in this week's open read of the book, or start it. */
+export function useStartTogether() {
+  const api = useApi();
+  return useWrite<{ bookId: string; timezone: string }, { id: string; slug: string | null }>({
+    write: ({ bookId, timezone }) => api.post(`/books/${enc(bookId)}/together`, { timezone }),
+    invalidates: reads,
+  });
+}

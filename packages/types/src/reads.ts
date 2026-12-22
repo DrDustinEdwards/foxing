@@ -150,7 +150,10 @@ export type MyReadCard = ReadCard & { seat: Pick<MySeat, "role" | "status"> };
 
 /** GET /reads: the one search over listed reads. */
 export interface ReadsQuery {
+  /** Words in the read's title, or in its book's title or author. */
   q?: string;
+  /** A genre slug: reads whose book is of that genre. */
+  genre?: string;
   state?: "open" | "running" | "finished";
   bookId?: string;
   /** Leaves out paid reads, for a phone whose store country may not show a price. */

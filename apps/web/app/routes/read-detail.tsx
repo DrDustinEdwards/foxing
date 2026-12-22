@@ -7,7 +7,7 @@ import {
   useReadPage,
   useSeatCheckout,
 } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
@@ -15,38 +15,42 @@ import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Leave, Members } from "~/components/reads/members";
 import { MeetingsSection, PollsSection } from "~/components/reads/read-talk";
-import { useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
+import { SignInToJoin, useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
 import { Ratings } from "~/components/reads/ratings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
-import { requireProfile } from "~/lib/profile.server";
+import { openPage } from "~/lib/profile.server";
+import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { personName, priceWords, readLine } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { env, db, reader, userId, url } = await openPage(context, request);
   // A link-only read opens to a person without a seat only with its code.
-  const code = new URL(request.url).searchParams.get("code") ?? undefined;
-  const db = createDb(env.DB);
-  const page = await views.readPage(db, params.slug, user.id, {
+  const code = url.searchParams.get("code") ?? undefined;
+  const page = await views.readPage(db, params.slug, userId, {
     code,
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
+  // Signed out, only a listed read opens; anything else asks for the sign-in first, as every read page once did.
+  if (!reader) {
+    if (page?.read.visibility !== "public") throw redirect(signInFrom(request));
+    return { page, code, adult: false, signIn: signInFrom(request) };
+  }
   if (!page) {
     // A book club's page is at its own address.
-    const at = await views.pageKind(db, params.slug, user.id);
-    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
+    const at = await views.pageKind(db, params.slug, reader.user.id);
+    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${url.search}`);
     throw new Response("Not found", { status: 404 });
   }
-  return { page, code, adult: !!profile.adultConfirmedAt };
+  return { page, code, adult: !!reader.profile.adultConfirmedAt, signIn: null };
 }
 
+// Anyone may open a listed read; search engines are let into book clubs only.
 export function meta({ loaderData }: Route.MetaArgs) {
   return noindexPageMeta(`${loaderData?.page.read.title ?? "Read"} | Foxing`);
 }
@@ -145,11 +149,11 @@ function Join({ page, code, adult }: JoinProps) {
   );
 }
 
-function PublicRead(props: JoinProps) {
+function PublicRead({ signIn, ...props }: JoinProps & { signIn: string | null }) {
   const { page } = props;
   return (
     <>
-      <Join {...props} />
+      {signIn ? <SignInToJoin href={signIn} /> : <Join {...props} />}
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
           Get the book:{" "}
@@ -344,7 +348,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "seat" ? (
           <SeatRead page={page} />
         ) : (
-          <PublicRead page={page} code={loaderData.code} adult={loaderData.adult} />
+          <PublicRead {...loaderData} page={page} />
         )}
       </Container>
     </PageShell>
