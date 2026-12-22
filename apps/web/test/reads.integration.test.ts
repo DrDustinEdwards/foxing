@@ -489,6 +489,23 @@ describe("seat moves", () => {
     );
   });
 
+  it("for adults: marked only by a leader of 18 or over, and joined only with the same confirm", async () => {
+    const id = await seedRead("lead", "book", [1]);
+    expect((await patch(`/reads/${id}`, "lead", { adultsOnly: true })).body.code).toBe(
+      "adult_required",
+    );
+    await confirmAdult("lead");
+    expect((await patch(`/reads/${id}`, "lead", { adultsOnly: true })).status).toBe(200);
+    // Anyone can see the mark before they join.
+    const shown = (await page(id, "ann")).body as W.ReadPublicPage;
+    expect(shown.read.adultsOnly).toBe(true);
+    const refused = await post(`/reads/${id}/join`, "ann");
+    expect([refused.status, refused.body.code]).toEqual([403, "adult_required"]);
+    expect(await status(id, "ann")).toBeUndefined();
+    await confirmAdult("ann");
+    expect((await post<W.JoinResult>(`/reads/${id}/join`, "ann")).body.seat.status).toBe("active");
+  });
+
   it("a class: readers join free until the seats its payer bought are used", async () => {
     const id = await seedRead("lead", "book", [-1]);
     await setRead(id, { priceCents: 1000, currency: "usd", priceKind: "group", seatsPaid: 1 });

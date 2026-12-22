@@ -89,6 +89,7 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
         : null,
       bookKind: book ? readBookKind(book) : null,
       selfPaced: r.selfPaced,
+      adultsOnly: r.adultsOnly,
       startsOn: r.startsOn,
       price: priced
         ? {
