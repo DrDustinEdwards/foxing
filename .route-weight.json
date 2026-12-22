@@ -22,6 +22,7 @@
     "routes/notifications",
     "routes/onboarding",
     "routes/passkey-offer",
+    "routes/payouts",
     "routes/people",
     "routes/read-",
     "routes/private",

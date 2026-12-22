@@ -1,6 +1,9 @@
 // What the read's form sends: read back from its fields, checked, and cut down to what its leader changed.
 import type { CreateReadInput, ReadInfo, UpdateReadInput } from "@foxing/types";
 
+export const money = (cents: number, currency: string) =>
+  (cents / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
+
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
 /** For a confirm dialog, which stays open only when its action throws: the hook has put the reason on the page behind it. */

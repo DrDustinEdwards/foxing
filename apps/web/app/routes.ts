@@ -70,6 +70,7 @@ export default [
     route("clubs/new", "routes/club-new-redirect.ts"),
     route("reads/new", "routes/read-new.tsx"),
     route("reads/:slug/lead", "routes/read-lead.tsx"),
+    route("payouts", "routes/payouts.tsx"),
     route("clubs/:slug", "routes/club-detail.tsx"),
     route("clubs/:slug/t/:threadId", "routes/club-thread.tsx"),
     route("join/:code", "routes/join-code.tsx"),
