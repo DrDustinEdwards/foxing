@@ -13,8 +13,8 @@ import { type DigestDeps, digestChapter, digestsFor } from "./digests";
 import { fitReading } from "./reading";
 import { type CompanionReading, NO_READING } from "./registry";
 
-/** The actions that need nothing but the selection: a definition and a translation. */
-const SELECTION_ONLY = new Set(["word_lookup", "bilingual_paragraph"]);
+/** The actions that need nothing but the selection: a definition, a plain rewording and a translation. */
+const SELECTION_ONLY = new Set(["word_lookup", "plain_english", "bilingual_paragraph"]);
 
 /** How far past the saved place a selection may sit and still count as read: a few pages, in characters. */
 const SELECTION_REACH = 6000;

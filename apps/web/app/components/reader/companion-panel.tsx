@@ -96,9 +96,31 @@ export default function CompanionPanel({
   return (
     <div className="cap-stack" data-gap="4">
       {text ? (
-        <blockquote className="cap-text" data-size="small" data-tone="dim">
-          {text.length > 300 ? `${text.slice(0, 300)}…` : text}
-        </blockquote>
+        <>
+          <blockquote className="cap-text" data-size="small" data-tone="dim">
+            {text.length > 300 ? `${text.slice(0, 300)}…` : text}
+          </blockquote>
+          {action === "passage_analysis" ? (
+            <div>
+              <button
+                type="button"
+                className="cap-btn"
+                data-variant="secondary"
+                disabled={ai.pending}
+                onClick={() =>
+                  void run({
+                    action: "plain_english",
+                    bookId,
+                    readId,
+                    selection: { text: text.slice(0, 4000) },
+                  })
+                }
+              >
+                In plain English
+              </button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className="cap-cluster" data-gap="2">
           {RECAPS.map((recap) => (

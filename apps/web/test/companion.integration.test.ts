@@ -297,6 +297,17 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(sent?.system).toContain("OPENING OF One");
     expect(sent?.system).not.toContain("FAR END");
 
+    // Plain English rewords the passage alone: nothing else of the book goes with it.
+    const plain = await call(apiWith(stubCaller()), "u_sel", {
+      action: "plain_english",
+      bookId,
+      selection: { text: "ENDING OF One." },
+    });
+    expect(plain.status).toBe(200);
+    await plain.text();
+    expect(JSON.stringify(sent?.messages)).toContain("ENDING OF One.");
+    expect(sent?.system).not.toContain("OPENING OF One");
+
     const forged = await call(apiWith(stubCaller()), "u_sel", {
       action: "chat",
       bookId,
