@@ -53,7 +53,7 @@ export async function releaseEpub(
   ]);
   const stored = (path: string) => bucket.get(fileKey(book.slug, path));
   return {
-    version: releaseFileVersion([
+    version: await releaseFileVersion([
       ...chapters,
       { id: "book", contentVersion: book.updatedAt.getTime() },
     ]),

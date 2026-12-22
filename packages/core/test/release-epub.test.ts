@@ -202,30 +202,30 @@ describe("releaseManifest", () => {
 });
 
 describe("releaseFileVersion", () => {
-  it("changes with the chapters, their order and their versions", () => {
-    const a = releaseFileVersion([
+  it("changes with the chapters, their order and their versions", async () => {
+    const a = await releaseFileVersion([
       { id: "x", contentVersion: 1 },
       { id: "y", contentVersion: 1 },
     ]);
     expect(a).toMatch(/^[0-9a-f]{24}$/);
     expect(
-      releaseFileVersion([
+      await releaseFileVersion([
         { id: "x", contentVersion: 1 },
         { id: "y", contentVersion: 1 },
       ]),
     ).toBe(a);
     expect(
-      releaseFileVersion([
+      await releaseFileVersion([
         { id: "x", contentVersion: 2 },
         { id: "y", contentVersion: 1 },
       ]),
     ).not.toBe(a);
     expect(
-      releaseFileVersion([
+      await releaseFileVersion([
         { id: "y", contentVersion: 1 },
         { id: "x", contentVersion: 1 },
       ]),
     ).not.toBe(a);
-    expect(releaseFileVersion([{ id: "x", contentVersion: 1 }])).not.toBe(a);
+    expect(await releaseFileVersion([{ id: "x", contentVersion: 1 }])).not.toBe(a);
   });
 });

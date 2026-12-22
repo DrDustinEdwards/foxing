@@ -7,11 +7,10 @@
 // placeChapterIds.
 import { decodeHTML } from "entities";
 import { Parser } from "htmlparser2";
-import { posix } from "node:path";
 import { cleanBookMarkup } from "./epub-clean";
 import { extractChapters } from "./epub-chapters";
 import { explodeEpub } from "./epub-explode";
-import { readPackage } from "./epub-package";
+import { archivePath, readPackage } from "./epub-package";
 import { refuseDrm } from "./uploads";
 
 export interface ImportedRelease {
@@ -45,7 +44,7 @@ function resolve(fromFile: string, ref: string): { path: string; fragment: strin
   if (!raw) return { path: fromFile, fragment };
   try {
     return {
-      path: posix.normalize(posix.join(posix.dirname(fromFile), decodeURIComponent(raw))),
+      path: archivePath(fromFile, decodeURIComponent(raw)),
       fragment,
     };
   } catch {

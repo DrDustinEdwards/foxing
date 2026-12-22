@@ -2,7 +2,7 @@
 // built from the stored chapter documents (ch-<chapter id>.xhtml) and the imported resources under res/; nothing here reads a database
 // or holds more than one chapter at a time.
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
-import { createHash } from "node:crypto";
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { CHARS_PER_POSITION, type PositionList, type RwpmManifest } from "./epub-explode";
 
 export interface EpubChapterSource {
@@ -217,9 +217,9 @@ export function releaseManifest(
 }
 
 /** An ETag for the set, without its quotes: it changes when a chapter joins, leaves, moves or is rewritten. */
-export function releaseFileVersion(chapters: { id: string; contentVersion: number }[]): string {
-  return createHash("sha256")
-    .update(chapters.map((c) => `${c.id}:${c.contentVersion}`).join("|"))
-    .digest("hex")
-    .slice(0, 24);
+export async function releaseFileVersion(
+  chapters: { id: string; contentVersion: number }[],
+): Promise<string> {
+  const hash = await sha256Hex(chapters.map((c) => `${c.id}:${c.contentVersion}`).join("|"));
+  return hash.slice(0, 24);
 }

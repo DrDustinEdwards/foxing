@@ -22,7 +22,10 @@ export function ClubBookSection({
       </h2>
       {book ? (
         <p className="cap-text">
-          <Link to={`/books/${book.slug}`}>{book.title}</Link>
+          {/* A release or an upload has no book page: its text opens in the reader, for those the read lets in. */}
+          <Link to={`/${book.slug.includes("_") ? "read" : "books"}/${book.slug}`}>
+            {book.title}
+          </Link>
           <span data-tone="dim"> by {book.author}</span>
         </p>
       ) : (
