@@ -12,7 +12,7 @@ import { PageShell } from "~/components/page-shell";
 import { Container, FormError, ShowMore } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
-import { money } from "~/lib/read-form";
+import { money } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/payouts";
 

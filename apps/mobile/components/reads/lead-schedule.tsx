@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { momentFrom, momentText } from "@/lib/read-form";
+import { momentFrom, momentText } from "@foxing/client/read-form";
 
 function IntroEditor({
   readId,

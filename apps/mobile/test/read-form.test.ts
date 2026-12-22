@@ -10,7 +10,7 @@ import {
   momentFrom,
   momentText,
   newReadFrom,
-} from "../lib/read-form";
+} from "@foxing/client/read-form";
 
 const read = {
   id: "r1",

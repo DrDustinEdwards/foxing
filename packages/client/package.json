@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./lead": "./src/lead.ts",
-    "./read-words": "./src/read-words.ts"
+    "./read-words": "./src/read-words.ts",
+    "./read-form": "./src/read-form.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

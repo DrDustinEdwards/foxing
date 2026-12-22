@@ -6,7 +6,8 @@ import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
-import { money, must } from "~/lib/read-form";
+import { must } from "~/lib/read-form";
+import { money } from "@foxing/client/read-words";
 import { FormError, ShowMore } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];

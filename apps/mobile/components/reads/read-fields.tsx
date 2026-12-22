@@ -8,7 +8,7 @@ import { ListingForm } from "@/components/reads/listing-form";
 import { FieldLabel } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import type { ReadFields as Fields } from "@/lib/read-form";
+import type { ReadFields as Fields } from "@foxing/client/read-form";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

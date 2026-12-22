@@ -22,7 +22,7 @@ import { Share, View } from "react-native";
 import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
 import { AboutField, ReadFields } from "@/components/reads/read-fields";
 import { Button } from "@/components/ui/button";
-import { changedFields, fieldsOfRead, fieldsProblem } from "@/lib/read-form";
+import { changedFields, fieldsOfRead, fieldsProblem } from "@foxing/client/read-form";
 
 type Props = { page: LeaderPage; isLeader: boolean };
 

@@ -5,7 +5,7 @@ import { CoverBox } from "@/components/book/cover-box";
 import { Line } from "@/components/reads/lead-ui";
 import { FieldLabel, inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
-import type { PickedBook } from "@/lib/read-form";
+import type { PickedBook } from "@foxing/client/read-form";
 
 type Found = PickedBook & { coverUrl?: string | null; hint: string };
 

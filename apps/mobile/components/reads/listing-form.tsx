@@ -4,7 +4,7 @@ import { useListingDraft } from "@foxing/client/lead";
 import { View } from "react-native";
 import { Line, Problem, TextField } from "@/components/reads/lead-ui";
 import { Button } from "@/components/ui/button";
-import type { PickedBook } from "@/lib/read-form";
+import type { PickedBook } from "@foxing/client/read-form";
 
 export function ListingForm({ onMade }: { onMade: (book: PickedBook) => void }) {
   const draft = useListingDraft(onMade);

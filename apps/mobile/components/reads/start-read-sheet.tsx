@@ -6,7 +6,7 @@ import { ReadFields } from "@/components/reads/read-fields";
 import { Button } from "@/components/ui/button";
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { NEW_READ, fieldsProblem, newReadFrom } from "@/lib/read-form";
+import { NEW_READ, fieldsProblem, newReadFrom } from "@foxing/client/read-form";
 
 /** "Start a read": one form that makes a draft, then hands its leader to the screen that leads it. */
 export function StartReadSheet({

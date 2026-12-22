@@ -36,8 +36,8 @@ export function useOpenReaderBook({
   useEffect(() => {
     if (!readerPage.data || opened.current) return;
     if (readerPage.isFetching && !waited) return;
-    // Waited for only while it can still come: with no connection and no saved shelf entry the book still opens.
-    if (userId && myBook.isLoading) return;
+    // Waited for only while it can still come, and no longer than the page: the book opens without it.
+    if (userId && myBook.isLoading && !waited) return;
     // The chapter list is waited for only while it can still come, and no longer than the page: without it the book opens at the saved place.
     if (chapterId && chapters.isLoading && !waited) return;
     opened.current = true;
