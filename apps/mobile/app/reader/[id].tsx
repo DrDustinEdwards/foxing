@@ -33,6 +33,7 @@ import {
 import { ClubPanelSheet } from "@/components/reader/club-panel-sheet";
 import { UpgradeSheet } from "@/components/reader/upgrade-sheet";
 import { FloatingPill } from "@/components/reader/floating-pill";
+import { bookFileKey } from "@/lib/book-file";
 import { authClient } from "@/lib/api";
 import { useReaderWrites } from "@/lib/reader-data";
 import { useBookAnnotations, useClubLive, useMe, useMyBook, useReaderPage } from "@foxing/client";
@@ -227,7 +228,7 @@ export default function Reader() {
 
   if (readerPage.isPending || !prefsLoaded) return <ReaderPending />;
 
-  if (!book) return <ReaderMissingBook onBack={() => router.back()} />;
+  if (!book || !userId) return <ReaderMissingBook onBack={() => router.back()} />;
 
   const themeColors = CANVAS_PALETTE[prefs.canvasTheme];
   const initialSettings: ReaderSettings = prefsToSettings(prefs);
@@ -243,7 +244,7 @@ export default function Reader() {
     >
       <ReadiumReader
         ref={readerRef}
-        epubUrl={book.epubUrl}
+        bookKey={bookFileKey(userId, book.id)}
         initialCfi={initialCfi ?? undefined}
         initialSettings={initialSettings}
         onReady={() => {
