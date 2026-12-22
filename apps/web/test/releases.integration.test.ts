@@ -567,7 +567,10 @@ describe("the compiled EPUB", () => {
       content: "More.",
       status: "ready",
     });
-    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
+    const three = await call(`/releases/${book.id}/epub`, { user: "reader" });
+    expect(three.status).toBe(200);
+    const held = await JSZip.loadAsync(await three.arrayBuffer());
+    expect(Object.keys(held.files)).toContain(`ch-${later.chapter!.id}.xhtml`);
     await db()
       .insert(schema.readChapters)
       .values({
