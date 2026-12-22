@@ -56,6 +56,7 @@ export type ReadNotificationType =
   | "seat_approved"
   | "payment_problem"
   | "read_changed"
+  | "chapter_not_ready"
   | "read_cancelled"; // codespell:ignore
 
 /** A notification's `data`: where a tap goes. */

@@ -242,6 +242,36 @@ describe("Today and the daily message (api -> core -> D1)", () => {
     expect(message?.body).toContain("The schedule changed in Emma in January.");
   });
 
+  it("tells the leader, once, when a chapter due within a day is not ready", async () => {
+    await db()
+      .update(schema.bookChapters)
+      .set({ status: "draft" })
+      .where(eq(schema.bookChapters.id, "c4"));
+    expect(await dailyMessage.writeChapterNotReady(db(), NOW)).toBe(1);
+    expect(await dailyMessage.writeChapterNotReady(db(), NOW + 5 * 60_000)).toBe(0);
+    const [told] = await daily("leader");
+    expect(told).toMatchObject({
+      type: "chapter_not_ready",
+      data: { readId: "r1", chapterId: "c4" },
+    });
+    // Two days out, nobody is told yet.
+    expect(await dailyMessage.writeChapterNotReady(db(), NOW - 30 * HOUR)).toBe(0);
+  });
+
+  it("a daily time just before midnight still gets one message a day, not one each side of it", async () => {
+    await seat("ann");
+    await db()
+      .update(schema.profiles)
+      .set({ notificationPrefs: { dailyAt: "23:45" } })
+      .where(eq(schema.profiles.id, "ann"));
+    // 23:50 on the 14th and 00:05 on the 15th in New York: the same half hour.
+    const before = Date.UTC(2026, 0, 15, 4, 50, 0);
+    expect((await dailyMessage.writeDailyMessages(db(), before)).written).toBe(1);
+    expect((await dailyMessage.writeDailyMessages(db(), before + 15 * 60_000)).written).toBe(0);
+    // And the next night's is not lost to the first night's key.
+    expect((await dailyMessage.writeDailyMessages(db(), before + 24 * HOUR)).written).toBe(1);
+  });
+
   it("the daily message is delivered by the sweep as an email to a reader with no phone", async () => {
     await seat("ann");
     await dailyMessage.writeDailyMessages(db(), NOW);
@@ -291,7 +321,8 @@ describe("notification settings, unsubscribe and push registration (api -> core 
       body: { categories: { reads: false }, quietHours: null },
     });
     expect(await prefs()).toEqual({
-      categories: { reads: false },
+      // Kind by kind: the kind the app did not send keeps its switch.
+      categories: { reads: false, reactions: true },
       emailCategories: { reads: false },
       emailCopies: true,
       dailyAt: "07:30",

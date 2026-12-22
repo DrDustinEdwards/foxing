@@ -59,7 +59,7 @@ export default function EmailUnsubscribe({ loaderData, actionData }: Route.Compo
     return (
       <AuthShell
         title="Emails stopped"
-        subtitle={`Foxing will not email you about ${about}. Alerts on your phone and in Foxing are unchanged.`}
+        subtitle={`Foxing will not email you about ${about}. Alerts on your phone and in Foxing are unchanged, and a problem with a payment or a canceled read is still emailed.`}
       >
         <form method="post">
           <input type="hidden" name="undo" value="1" />

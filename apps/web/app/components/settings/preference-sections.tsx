@@ -192,9 +192,12 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setStatus(null);
+    // Only the switches this page changed: one it merely showed may have been changed elsewhere since, by an unsubscribe link for one.
+    const changed = (now: Record<string, boolean>, was: Record<string, boolean>) =>
+      Object.fromEntries(Object.entries(now).filter(([kind, on]) => on !== was[kind]));
     const saved = await run({
-      categories,
-      emailCategories,
+      categories: changed(categories, initial.categories),
+      emailCategories: changed(emailCategories, initial.emailCategories),
       emailCopies,
       dailyAt,
       quietHours: quietOn ? { start, end } : null,

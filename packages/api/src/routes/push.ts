@@ -51,6 +51,9 @@ pushRoutes.patch("/me/notification-prefs", rateLimit("write"), async (c) => {
   await profilesRepo.setNotificationPrefs(c.get("db"), session.id, {
     ...stored,
     ...changed,
+    // Per kind, so a settings page opened before an unsubscribe cannot switch that email back on by saving.
+    categories: { ...stored.categories, ...changed.categories },
+    emailCategories: { ...stored.emailCategories, ...changed.emailCategories },
     // null switches quiet hours off; left out keeps them.
     quietHours: quietHours === undefined ? stored.quietHours : quietHours,
   });
@@ -63,8 +66,8 @@ pushRoutes.get("/today", async (c) => {
 });
 
 // The link in a notification email, and the mail app's own one-click button (RFC 8058 posts here with no session): the signed token is
-// the whole proof. Turns off that category's email copies only.
-pushRoutes.post("/email/unsubscribe", rateLimit("write"), async (c) => {
+// the whole proof, so there is no rate limit to turn a mail provider's shared address away. Turns off that category's email copies only.
+pushRoutes.post("/email/unsubscribe", async (c) => {
   const secret = c.env.EMAIL_LINK_SECRET;
   const found = secret ? await push.readUnsubscribeToken(secret, c.req.query("token") ?? "") : null;
   if (!found) throw errors.notFound("That unsubscribe link is not valid.");

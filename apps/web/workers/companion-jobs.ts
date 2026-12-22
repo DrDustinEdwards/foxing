@@ -18,13 +18,22 @@ export type CacheJobMessage = { bookId: string; factCheck?: true };
 export async function runPushSweep(env: Env): Promise<void> {
   const db = createDb(env.DB);
   const deps = { fetchImpl: fetch, nowUtcMs: Date.now() };
-  await dailyMessage.writeDailyMessages(db, deps.nowUtcMs);
-  await push.sweepPushDeliveries(db, {
-    ...deps,
-    sendEmail: (mail) => sendNotificationEmail(env, mail),
-    isUndeliverable: emailUndeliverable,
-  });
-  await push.sweepPushReceipts(db, deps);
+  const steps = [
+    () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
+    () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
+    () =>
+      push.sweepPushDeliveries(db, {
+        ...deps,
+        // Without the link key no unsubscribe link can be signed, so no email copy is sent at all.
+        sendEmail: env.EMAIL_LINK_SECRET ? (mail) => sendNotificationEmail(env, mail) : undefined,
+        isUndeliverable: emailUndeliverable,
+      }),
+    () => push.sweepPushReceipts(db, deps),
+  ];
+  // Each step runs whatever the one before did, so a fault in the daily message never holds back a push; the job still fails.
+  const faults: unknown[] = [];
+  for (const step of steps) await step().catch((err: unknown) => faults.push(err));
+  if (faults.length > 0) throw faults[0];
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";

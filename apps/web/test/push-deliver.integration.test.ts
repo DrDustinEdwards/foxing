@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { createDb, push, schema } from "@foxing/core";
+import { createDb, notificationsRepo, push, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -220,9 +220,13 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
 
 describe("email copies (core -> local D1, stub mailer)", () => {
   beforeEach(wipe);
-  const deps = (mailer: ReturnType<typeof stubMailer>, fetchImpl = stubFetch().fetchImpl) => ({
+  const deps = (
+    mailer: ReturnType<typeof stubMailer>,
+    fetchImpl = stubFetch().fetchImpl,
+    minutesOn = 0,
+  ) => ({
     fetchImpl,
-    nowUtcMs: Date.now(),
+    nowUtcMs: Date.now() + minutesOn * 60_000,
     sendEmail: mailer.sendEmail,
   });
 
@@ -279,16 +283,22 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     expect(mailer.sent.map((m) => m.type)).toEqual(["payment_problem"]);
   });
 
-  it("an email that fails is tried again by the next sweep; a suppressed address is given up", async () => {
+  it("an email that fails is tried again a quarter of an hour on; a suppressed address is given up", async () => {
     await seed({ tokens: [], notifType: "chapter_open" });
     const failing = stubMailer(new Error("E_DAILY_LIMIT_EXCEEDED"));
     await push.sweepPushDeliveries(db(), deps(failing));
     expect((await row()).pushedAt).toBeNull();
     const working = stubMailer();
-    expect((await push.sweepPushDeliveries(db(), deps(working))).emailed).toBe(1);
+    // Held back, so a mailer that is down is not asked again every five minutes.
+    expect((await push.sweepPushDeliveries(db(), deps(working))).scanned).toBe(0);
+    const later = deps(working, undefined, 16);
+    expect((await push.sweepPushDeliveries(db(), later)).emailed).toBe(1);
 
     await db().update(schema.notifications).set({ pushedAt: null, emailedAt: null });
-    await push.sweepPushDeliveries(db(), { ...deps(failing), isUndeliverable: () => true });
+    await push.sweepPushDeliveries(db(), {
+      ...deps(failing, undefined, 16),
+      isUndeliverable: () => true,
+    });
     expect((await row()).pushedAt).not.toBeNull();
   });
 
@@ -305,9 +315,19 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     await push.sweepPushDeliveries(db(), deps(mailer, down));
     expect(mailer.sent).toHaveLength(1);
     expect((await row()).pushedAt).toBeNull();
-    const retry = await push.sweepPushDeliveries(db(), deps(mailer));
+    const retry = await push.sweepPushDeliveries(db(), deps(mailer, undefined, 16));
     expect(retry).toEqual({ scanned: 1, delivered: 1, emailed: 0 });
     expect(mailer.sent).toHaveLength(1);
+  });
+
+  it("a row another sweep has taken is not sent again", async () => {
+    await seed({ tokens: [], notifType: "chapter_open" });
+    const mailer = stubMailer();
+    const { id } = await row();
+    expect(await notificationsRepo.claim(db(), id, Date.now())).toBe(true);
+    expect(await notificationsRepo.claim(db(), id, Date.now())).toBe(false);
+    await push.sweepPushDeliveries(db(), deps(mailer));
+    expect(mailer.sent).toHaveLength(0);
   });
 });
 

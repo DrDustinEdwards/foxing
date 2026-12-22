@@ -1,7 +1,7 @@
 // What Today and the daily message are worked out from: each seat's read, its chapters with the reader's record of them on their
 // current trip through the book, and what the leaders have added. Read only.
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, asc, eq, gt, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { NotificationPrefs } from "../domain/push";
 import {
@@ -226,4 +226,28 @@ export async function readChangesSince(
       ? [{ userId: r.userId, readId: r.data.readId, at: r.at }]
       : [],
   );
+}
+
+/** Chapters due to open within `withinMs` that are not ready yet, with the read's owner: the leader to tell. */
+export async function chaptersNotReady(db: Db, nowMs: number, withinMs: number) {
+  return db
+    .select({
+      leaderId: clubMembers.userId,
+      readId: clubs.id,
+      readTitle: clubs.name,
+      chapterId: bookChapters.id,
+      chapterTitle: bookChapters.title,
+    })
+    .from(readChapters)
+    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+    .innerJoin(clubs, eq(clubs.id, readChapters.clubId))
+    .innerJoin(clubMembers, and(eq(clubMembers.clubId, clubs.id), eq(clubMembers.role, "owner")))
+    .where(
+      and(
+        running,
+        ne(bookChapters.status, "ready"),
+        gt(readChapters.opensAt, new Date(nowMs)),
+        lte(readChapters.opensAt, new Date(nowMs + withinMs)),
+      ),
+    );
 }

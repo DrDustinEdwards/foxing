@@ -8,7 +8,7 @@ import * as todayRepo from "../repositories/today";
 import type { SeatChapter, SeatRead } from "../repositories/today";
 import { notifications } from "../schema";
 import type { NotificationType } from "../enums";
-import { dailyMessageDue, knownZone } from "./push";
+import { dailyMessageDue, dailyTimeLastCame, knownZone } from "./push";
 
 /** How long after a reader's chosen time a run may still write their message: six sweeps, so a missed one costs nothing. */
 const DUE_WINDOW_MINUTES = 30;
@@ -129,8 +129,9 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
       .values({
         userId: reader.userId,
         ...message,
-        // One a day by the reader's own calendar, whatever a second run or a second Worker does.
-        dedupeKey: `daily:${dayKey(new Date(nowMs), reader.timezone)}`,
+        // One for each coming of the reader's daily time, whatever a second run or a second Worker does, and
+        // whichever side of midnight the run falls on.
+        dedupeKey: `daily:${dayKey(new Date(dailyTimeLastCame(nowMs, reader.timezone, reader.prefs)), reader.timezone)}`,
         createdAt: new Date(nowMs),
       })
       .onConflictDoNothing()
@@ -138,4 +139,27 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
     written += rows.length;
   }
   return { due: due.length, written };
+}
+
+/** Tells a read's leader, once, that a chapter due to open within a day is not ready. It opens when it is, so readers wait on them. */
+export async function writeChapterNotReady(db: Db, nowMs: number): Promise<number> {
+  const late = await todayRepo.chaptersNotReady(db, nowMs, STARTING_WITHIN_MS);
+  let written = 0;
+  for (const c of late) {
+    const rows = await db
+      .insert(notifications)
+      .values({
+        userId: c.leaderId,
+        type: "chapter_not_ready",
+        title: `${c.chapterTitle} is not ready`,
+        body: `It is due to open in ${c.readTitle} within a day, and opens once it is ready.`,
+        data: { readId: c.readId, chapterId: c.chapterId },
+        dedupeKey: `not-ready:${c.readId}:${c.chapterId}`,
+        createdAt: new Date(nowMs),
+      })
+      .onConflictDoNothing()
+      .returning({ id: notifications.id });
+    written += rows.length;
+  }
+  return written;
 }

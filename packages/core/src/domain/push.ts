@@ -49,6 +49,7 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   seat_approved: "reads",
   payment_problem: "reads",
   read_changed: "reads",
+  chapter_not_ready: "club_admin",
   read_cancelled: "reads", // codespell:ignore
   thread_reply: "club_replies",
   post_reply: "club_replies",
@@ -129,6 +130,17 @@ export function quietEndsAt(nowUtcMs: number, timezone: string, quiet: QuietHour
   return startOfMinute + wait * 60_000;
 }
 
+/** The last time the reader's clock showed their chosen daily time. */
+export function dailyTimeLastCame(
+  nowUtcMs: number,
+  timezone: string,
+  prefs: NotificationPrefs | null | undefined,
+): number {
+  const at = hhmmToMinutes(prefs?.dailyAt ?? DEFAULT_DAILY_AT);
+  const since = (localMinutes(nowUtcMs, timezone) - at + 1440) % 1440;
+  return nowUtcMs - since * 60_000;
+}
+
 /** Whether the reader's daily message is due: their clock is within `windowMinutes` after their chosen time. */
 export function dailyMessageDue(
   nowUtcMs: number,
@@ -136,9 +148,7 @@ export function dailyMessageDue(
   prefs: NotificationPrefs | null | undefined,
   windowMinutes: number,
 ): boolean {
-  const at = hhmmToMinutes(prefs?.dailyAt ?? DEFAULT_DAILY_AT);
-  const since = (localMinutes(nowUtcMs, timezone) - at + 1440) % 1440;
-  return since < windowMinutes;
+  return nowUtcMs - dailyTimeLastCame(nowUtcMs, timezone, prefs) < windowMinutes * 60_000;
 }
 
 /** A paid seat's trouble and a canceled read are mailed whatever the reader switched off: money and access depend on them. */
@@ -155,6 +165,8 @@ export function planDelivery(input: {
   timezone?: string | null;
   nowUtcMs: number;
   hasPushToken: boolean;
+  /** Held long enough: send now even in quiet hours (quiet hours that never end would hold a row for good). */
+  overdue?: boolean;
 }): DeliveryPlan {
   const { prefs, hasPushToken, nowUtcMs } = input;
   const category = pushCategoryFor(input.notificationType);
@@ -163,7 +175,7 @@ export function planDelivery(input: {
   const on = categoryEnabled(category, prefs);
   if (!on && !always) return { action: "skip", reason: "category_off" };
   const timezone = input.timezone ?? "UTC";
-  if (inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
+  if (!input.overdue && inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
     return { action: "wait", until: quietEndsAt(nowUtcMs, timezone, prefs?.quietHours) };
   }
   const wantsEmail =
