@@ -93,6 +93,7 @@
 .fx-diary-caps-2,
 .fx-u-profile-caps-3,
 .fx-goals-caps,
+.fx-home-caps,
 .fx-admin-user-detail-caps-2,
 .fx-diary-caps-4,
 .fx-me-caps,
@@ -110,6 +111,7 @@
 .fx-diary-caps-2,
 .fx-u-profile-caps-3,
 .fx-goals-caps,
+.fx-home-caps,
 .fx-admin-user-detail-caps-2 {
   color: var(--dim);
 }
