@@ -50,9 +50,12 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
     throw domainErrors.conflict("This read has finished.");
 }
 
-/** The page a read's or a book club's checkout comes back to. */
-export const clubPage = (origin: string, club: Club) =>
-  `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
+/** The page a checkout comes back to: the read's, the book club's, or the writer's own. */
+export async function clubPage(db: Db, origin: string, club: Club): Promise<string> {
+  if (club.isWriter)
+    return `${origin}/writers/${(await profilesRepo.getProfileById(db, club.creatorId))?.username}`;
+  return `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
+}
 
 export type OpenedCheckout = { url: string; orderId: string };
 

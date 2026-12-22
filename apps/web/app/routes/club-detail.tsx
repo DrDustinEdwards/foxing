@@ -32,6 +32,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     // An old club address whose club became a read lands on the read.
     const at = await views.pageKind(db, params.slug, user.id);
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
+    if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
   return { page, code, viewerId: user.id, adult: !!profile.adultConfirmedAt, origin: url.origin };

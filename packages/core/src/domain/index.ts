@@ -1,3 +1,6 @@
+import * as releaseBooks from "./release-books";
+import * as releaseChapters from "./release-chapters";
+import * as releaseFiles from "./release-files";
 export * from "./account";
 export * from "./onboarding";
 export * from "./text";
@@ -16,10 +19,11 @@ export {
 } from "./uploads";
 export * as readsDomain from "./reads";
 export * as seatsDomain from "./seats";
+export * as writersDomain from "./writers";
 export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
 export type { SeatBilling } from "./club-guards";
-export { requireActive, requireLeader, requireModerator } from "./club-guards";
+export { requireActive, requireLeader, requireModerator, requireRead } from "./club-guards";
 export * as clubMoneyDomain from "./club-money";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 
@@ -84,3 +88,9 @@ export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
 export * as readTalk from "./read-talk";
+
+export const releasesDomain = { ...releaseBooks, ...releaseChapters, ...releaseFiles };
+export { isReleaseSlug, RELEASE_IMPORT_MAX_BYTES } from "./release-books";
+export { chapterTitleCss } from "./chapter-title-style";
+export type { PutReleaseChapter } from "./release-chapters";
+export { CHAPTER_MAX_BYTES, DOCX_MAX_BYTES } from "./release-text";

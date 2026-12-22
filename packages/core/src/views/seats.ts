@@ -11,7 +11,7 @@ import * as ordersRepo from "../repositories/orders";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { notBlocked } from "../repositories/safety";
-import { clubMembers, profiles, user } from "../schema";
+import { clubMembers, follows, profiles, user } from "../schema";
 import { ms } from "./wire";
 
 type Seat = clubsRepo.ClubMember;
@@ -112,15 +112,15 @@ export async function readPeople(
   };
 }
 
-/** The addresses the leader may see: current seats whose reader ticked the box. */
+/** The addresses the leader may see: current seats whose reader ticked the box and, on a writer's page, followers who did. */
 export async function readEmails(db: Db, readId: string, leaderId: string): Promise<W.ReadEmails> {
+  const address = {
+    userId: user.id,
+    name: sql<string>`coalesce(${profiles.displayName}, ${profiles.username}, ${user.name})`,
+    email: user.email,
+  };
   const rows = await db
-    .select({
-      userId: clubMembers.userId,
-      name: sql<string>`coalesce(${profiles.displayName}, ${profiles.username}, ${user.name})`,
-      email: user.email,
-      sharedAt: clubMembers.shareEmailAt,
-    })
+    .select({ ...address, sharedAt: clubMembers.shareEmailAt })
     .from(clubMembers)
     .innerJoin(user, eq(user.id, clubMembers.userId))
     .leftJoin(profiles, eq(profiles.id, clubMembers.userId))
@@ -133,5 +133,16 @@ export async function readEmails(db: Db, readId: string, leaderId: string): Prom
       ),
     )
     .orderBy(clubMembers.shareEmailAt);
-  return { emails: rows.map((r) => ({ ...r, sharedAt: ms(r.sharedAt) ?? 0 })) };
+  const followers = (await clubsRepo.getClubById(db, readId))?.isWriter
+    ? await db
+        .select({ ...address, sharedAt: follows.shareEmailAt })
+        .from(follows)
+        .innerJoin(user, eq(user.id, follows.followerId))
+        .leftJoin(profiles, eq(profiles.id, follows.followerId))
+        .where(and(eq(follows.followingId, leaderId), eq(follows.shareEmail, true)))
+        .orderBy(follows.shareEmailAt)
+    : [];
+  // A member who also follows is one person, once.
+  const people = new Map([...rows, ...followers].map((r) => [r.userId, r]));
+  return { emails: [...people.values()].map((r) => ({ ...r, sharedAt: ms(r.sharedAt) ?? 0 })) };
 }

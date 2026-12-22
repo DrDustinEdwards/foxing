@@ -1,5 +1,5 @@
 // The daily message: at each reader's chosen time, one notification that lists every chapter opened since their last one that they
-// have not finished, across all their reads, with the leaders' new notes, a changed schedule and a read about to start folded in.
+// have not finished, across all their reads and the writers they follow, with the leaders' new notes, a changed schedule and a read about to start folded in.
 // Nothing is written when there is nothing to say. It names reads and chapters only, never the text of a note, post or chapter.
 import { dayKey } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
@@ -85,9 +85,10 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
     .filter((r) => dailyMessageDue(nowMs, r.timezone, r.prefs, DUE_WINDOW_MINUTES));
   if (due.length === 0) return { due: 0, written: 0 };
   const userIds = due.map((r) => r.userId);
-  const [seats, chapters, lastAt] = await Promise.all([
+  const [seats, chapters, freed, lastAt] = await Promise.all([
     todayRepo.seatedReads(db, userIds),
     todayRepo.seatChapters(db, userIds),
+    todayRepo.followedChapters(db, userIds, nowMs - 7 * FIRST_LOOKBACK_MS, nowMs),
     notificationsRepo.lastDailyAt(db, userIds),
   ]);
   const readIds = [...new Set(seats.map((s) => s.readId))];
@@ -121,6 +122,11 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
       const firstOpens = own[0]?.opensAt?.getTime() ?? null;
       if (firstOpens !== null && firstOpens > nowMs && firstOpens - nowMs <= STARTING_WITHIN_MS)
         parts.starting.push(read);
+    }
+    for (const { read, chapter } of freed) {
+      const from = Math.max(since, read.joinedAt?.getTime() ?? 0);
+      if (read.userId === reader.userId && chapter.opensAt!.getTime() > from && !chapter.finishedAt)
+        parts.opened.push({ read, chapter });
     }
     const message = composeDaily(parts);
     if (!message) continue;

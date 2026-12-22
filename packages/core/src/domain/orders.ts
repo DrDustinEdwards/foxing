@@ -201,7 +201,7 @@ export async function startSeatCheckout(
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
   };
-  const page = clubPage(ctx.origin, club);
+  const page = await clubPage(m.db, ctx.origin, club);
 
   if (input.invoice) {
     if (!group || !leads)
@@ -261,7 +261,11 @@ export async function startSeatCheckout(
   }
   return openCheckout(m, claimed, buyer, {
     line: {
-      name: group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`,
+      name: club.isWriter
+        ? `Membership: ${club.name}`
+        : group
+          ? `Seat in ${club.name} (class)`
+          : `Seat in ${club.name}`,
       amountCents: club.priceCents,
       currency: "usd",
       monthly: recurs(club.priceKind),
@@ -362,7 +366,7 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 export async function closeReadBilling(
   m: Money,
   clubId: string,
-  why: "canceled" | "finished",
+  why: "canceled" | "finished" | "ending",
 ): Promise<number> {
   const now = new Date();
   let refunds = 0;
@@ -376,7 +380,8 @@ export async function closeReadBilling(
       } else if (why === "canceled") {
         if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
-        await m.client.endSubscription(order.stripeSubscriptionId, "now");
+        const when = why === "ending" ? "period_end" : "now";
+        await m.client.endSubscription(order.stripeSubscriptionId, when);
       }
     } catch (err) {
       failed.push(err);

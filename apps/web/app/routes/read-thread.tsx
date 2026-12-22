@@ -6,13 +6,12 @@ import { PageShell } from "~/components/page-shell";
 import { Posts } from "~/components/reads/posts";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-thread";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId, leads } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId, leads } = await seatViewer(context, request);
   const page = await gated(() => readTalk.threadPage(db, viewerId, params.threadId));
   return { page, viewerId, leads: await leads(page.read.id) };
 }

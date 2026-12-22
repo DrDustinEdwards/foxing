@@ -9,6 +9,7 @@ import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
 import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
+import { releasesForExport } from "./release-books";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
 import { chapterSpans } from "../repositories/reads";
@@ -60,6 +61,7 @@ import {
   userBooks,
   verification,
   vocabulary,
+  writerRecommendations,
 } from "../schema";
 import { CANCELED } from "../repositories/orders";
 
@@ -161,6 +163,7 @@ const REGISTRY: Entry[] = [
   byColumn("reactions", reactions, reactions.userId),
   byEitherColumn("follows", follows, follows.followerId, follows.followingId),
   byColumn("closeFriends", closeFriends, closeFriends.userId),
+  byColumn("writerRecommendations", writerRecommendations, writerRecommendations.writerId),
   // Only the reader's own: who blocked or reported them is not theirs to see.
   byColumn("blocks", blocks, blocks.blockerId),
   byColumn("reports", reports, reports.reporterId),
@@ -179,7 +182,8 @@ const REGISTRY: Entry[] = [
   byColumn("profiles", profiles, profiles.id),
 ];
 
-export const ACCOUNT_EXPORT_KEYS: string[] = REGISTRY.map((e) => e.key);
+/** `releases` is not one table: a person's own books, each with its rights and chapter list. */
+export const ACCOUNT_EXPORT_KEYS: string[] = [...REGISTRY.map((e) => e.key), "releases"];
 
 export const USER_SCOPED_TABLE_NAMES: ReadonlySet<string> = new Set(
   REGISTRY.map((e) => e.tableName),
@@ -205,6 +209,7 @@ export async function exportAccount(db: Db, userId: string): Promise<Record<stri
   for (const entry of REGISTRY) {
     out[entry.key] = await entry.select(db, userId);
   }
+  out.releases = await releasesForExport(db, userId);
   return out;
 }
 

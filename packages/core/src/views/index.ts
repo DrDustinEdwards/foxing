@@ -4,6 +4,7 @@ export * from "./reads";
 export * from "./book-clubs";
 export * from "./chapter-page";
 export * from "./seats";
+export * from "./writers";
 export * from "./social";
 export * from "./catalog";
 export * from "./me";

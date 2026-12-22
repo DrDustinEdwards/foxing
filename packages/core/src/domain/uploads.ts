@@ -43,7 +43,7 @@ const storage = <T>(work: Promise<T>): Promise<T> =>
     throw new StorageError(errorMessage(err));
   });
 
-async function refuseDrm(zip: Zip): Promise<void> {
+export async function refuseDrm(zip: Zip): Promise<void> {
   const encryption = (await readEntryText(zip, "META-INF/encryption.xml")) ?? "";
   const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || zip.entries.has("META-INF/rights.xml"))
@@ -305,7 +305,7 @@ export async function uploadFilesOf(
   };
 }
 
-async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
+export async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {
   let cursor: string | undefined;
   do {
     const page = await bucket.list({ prefix: `reader/${slug}/`, cursor });

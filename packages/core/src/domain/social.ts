@@ -66,11 +66,8 @@ async function requireUser(db: Db, userId: string): Promise<void> {
 /** A block, either way, stops following and close friends, so neither list ever holds a blocked person. */
 async function requireUnblocked(db: Db, actorId: string, userId: string): Promise<void> {
   await requireUser(db, userId);
-  const [byActor, byUser] = await Promise.all([
-    safetyRepo.hasBlocked(db, actorId, userId),
-    safetyRepo.hasBlocked(db, userId, actorId),
-  ]);
-  if (byActor || byUser) throw domainErrors.notFound("User not found.");
+  if (await safetyRepo.blockedPair(db, actorId, userId))
+    throw domainErrors.notFound("User not found.");
 }
 
 export async function blockUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {

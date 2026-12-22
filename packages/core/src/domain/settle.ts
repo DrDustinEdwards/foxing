@@ -4,7 +4,7 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { StripeError, recurs, sharePercent, splitPayment } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, ordersRepo, paymentsRepo } from "../repositories";
+import { boughtRepo, clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
@@ -154,7 +154,10 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
             payment.amountCents,
             paid.cardFeeCents,
             shared,
-            sharePercent(order.priceKind),
+            sharePercent(
+              order.priceKind,
+              !!order.clubId && !!(await clubsRepo.getClubById(db, order.clubId))?.isWriter,
+            ),
           ),
         },
         now,

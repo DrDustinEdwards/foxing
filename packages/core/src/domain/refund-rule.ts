@@ -13,7 +13,7 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * What a refund asked for now returns. The leader may give back all of it at any time. Otherwise: a read with dated chapters is refunded
  * in full until its second chapter opens, and after that only its unopened share when the leader cancels it or removes the reader; a
  * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
- * if no chapter has opened in it. A class's seats were paid for together and are given back together, only when its read is canceled.
+ * if no chapter has opened in it, and a writer's membership the same way. A class's seats were paid for together and are given back together, only when its read is canceled.
  * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
  * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
@@ -95,7 +95,7 @@ export async function refundable(
     clock: known?.clock ?? (await ordersRepo.readClock(db, order.clubId, now)),
     finished,
     now: now.getTime(),
-    dues: !club.currentBookId && !club.clubId,
+    dues: !club.currentBookId && !club.clubId && !club.isWriter,
     meetingAt: meeting?.isCancelled ? Infinity : (meeting?.meetingDate.getTime() ?? null),
   });
 }

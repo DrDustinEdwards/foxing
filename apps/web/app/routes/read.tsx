@@ -15,16 +15,20 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env, origin } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
   const userId = user?.id ?? null;
-  const page = await views.readerPage(db, userId, params.slug);
+  const search = new URL(request.url).searchParams;
+  const page = await views.readerPage(db, userId, params.slug, search.get("chapter"));
   if (!page || page.book.slug !== params.slug) throw new Response("Not found", { status: 404 });
 
   // The read whose notes are a layer here: the one the link names, when the reader holds a seat in it, else the first they hold.
-  const asked = new URL(request.url).searchParams.get("read");
+  const asked = search.get("read");
   const read = page.shareableClubs.find((r) => r.id === asked) ?? page.shareableClubs[0] ?? null;
   const row = await catalogRepo.getBookById(db, page.book.id);
   if (!row) throw new Response("Not found", { status: 404 });
   // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
-  const layers = await bookNotes(db, userId, row, { read: read?.id });
+  const [layers, after] = await Promise.all([
+    bookNotes(db, userId, row, { read: read?.id }),
+    views.afterChapter(db, userId, row),
+  ]);
   const { epubUrl: _epubUrl, ...book } = page.book;
 
   return {
@@ -35,6 +39,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     signedIn: !!userId,
     loginHref: signInHref(`/read/${book.slug}`),
     layers,
+    after,
     read,
     initialLocator: page.initialLocator as Locator | null,
   };

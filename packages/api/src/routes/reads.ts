@@ -14,6 +14,7 @@ import {
   readsDomain,
   requireActive,
   requireLeader,
+  requireRead,
   requireModerator,
   seatsDomain,
   setScheduleInput,
@@ -116,6 +117,7 @@ readRoutes.post("/reads/:id/finish", rateLimit("write"), async (c) => {
 readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const id = c.req.param("id");
+  await requireRead(c.get("db"), id);
   const { read, refunds, ended } = await readsDomain.cancelRead(
     c.get("db"),
     actor,

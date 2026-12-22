@@ -12,8 +12,8 @@ export type SeatBilling = {
   refundSeat: (readId: string, userId: string) => Promise<number>;
   /** A reader left: a monthly seat stops charging. */
   stopSeatBilling: (readId: string, userId: string) => Promise<void>;
-  /** The read ended. Returns how many orders were refunded. Safe to ask again. */
-  closeReadBilling: (readId: string, why: "canceled" | "finished") => Promise<number>;
+  /** The read ended, or (`ending`) a writer's membership did, at the end of each paid month. Returns how many orders were refunded. Safe to ask again. */
+  closeReadBilling: (readId: string, why: "canceled" | "finished" | "ending") => Promise<number>;
   /** What canceling the read now would give back to its readers in all. */
   refundOnCancel: (readId: string) => Promise<number>;
   /** The read has a new leader: coming monthly payments are theirs, and their own seat is no longer one they pay for. */
@@ -55,6 +55,13 @@ export async function requireClub(db: Db, clubId: string): Promise<clubsRepo.Clu
   const club = await clubsRepo.getClubById(db, clubId);
   if (!club) throw domainErrors.notFound("Read not found.");
   return club;
+}
+
+/** A read or a book club, and never a writer's page, which writers.ts alone changes. */
+export async function requireRead(db: Db, readId: string): Promise<clubsRepo.Club> {
+  const read = await requireClub(db, readId);
+  if (read.isWriter) throw domainErrors.notFound("Read not found.");
+  return read;
 }
 
 /** The leader alone: publishing, price, roles, hand-over and the rest of what a co-leader may not do. */

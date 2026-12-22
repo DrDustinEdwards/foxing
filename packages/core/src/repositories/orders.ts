@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
 import {
+  bookChapters,
   billingEvents,
   clubMembers,
   clubs,
@@ -460,16 +461,19 @@ export type ReadClock = {
   lastOpenedAt: number | null;
 };
 
+/** A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened. */
 export async function readClock(db: Db, clubId: string, now: Date): Promise<ReadClock> {
+  const openedAt = sql`case when ${bookChapters.status} = 'ready' then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
   const [row] = await db
     .select({
       chapters: sql<number>`count(*)`,
-      opened: sql<number>`coalesce(sum(case when ${readChapters.opensAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
+      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
       lastOpenedAt: sql<
         number | null
-      >`max(case when ${readChapters.opensAt} <= ${now.getTime()} then ${readChapters.opensAt} end)`,
+      >`max(case when ${openedAt} <= ${now.getTime()} then ${openedAt} end)`,
     })
     .from(readChapters)
+    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
     .where(eq(readChapters.clubId, clubId));
   return row;
 }

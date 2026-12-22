@@ -6,6 +6,7 @@ import { Link } from "capsomer/react/link";
 const BOOKS_BROWSE = [
   { href: "/books", label: "All books" },
   { href: "/awards", label: "Award winners" },
+  { href: "/writers", label: "Writers" },
 ];
 
 export const booksGroups: HeaderGroup[] = [

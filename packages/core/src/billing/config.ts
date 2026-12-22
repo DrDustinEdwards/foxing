@@ -75,9 +75,12 @@ export const PAST_DUE_DAYS = 27;
  */
 export const SMALL_DISPUTE_CENTS = 1500;
 
+/** A writer keeps this share of a membership or a support payment on their own page. */
+export const WRITER_SHARE_PERCENT = 90;
+
 /** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
-export const sharePercent = (priceKind: string) =>
-  priceKind === "share" ? 100 : LEADER_SHARE_PERCENT;
+export const sharePercent = (priceKind: string, onWriterPage: boolean) =>
+  priceKind === "share" ? 100 : onWriterPage ? WRITER_SHARE_PERCENT : LEADER_SHARE_PERCENT;
 
 /** The least a card can be charged (Stripe's minimum for US dollars): what is left of a shared cost below it counts as covered. */
 export const MIN_CHARGE_CENTS = 50;

@@ -20,6 +20,7 @@ import {
   sellsFor,
 } from "./checkout";
 import { requireActive, requireClub, requireLeader } from "./club-guards";
+import { requireSupporter } from "./writer-page";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
@@ -65,7 +66,7 @@ async function sell(
         throw checkoutOpen();
       }));
   if (!open) await placed?.(order);
-  const back = clubPage(ctx.origin, club);
+  const back = await clubPage(m.db, ctx.origin, club);
   return openCheckout(m, order, buyer, {
     line: { name, amountCents: order.amountCents, currency: "usd", monthly: false },
     trialDays: null,
@@ -408,7 +409,10 @@ export async function endGiftedSeats(db: Db, now = new Date()): Promise<number> 
   return over.length;
 }
 
-/** POST /reads/:id/give: a member gives the club or read an amount they choose. It buys nothing; only its leader can give it back. */
+/**
+ * POST /reads/:id/give: a member gives the club or read an amount they choose, and anyone gives a writer one on the writer's page,
+ * membership or none. It buys nothing; only its leader can give it back.
+ */
 export async function startGive(
   m: Money,
   buyer: Buyer,
@@ -417,16 +421,14 @@ export async function startGive(
   ctx: Ctx,
 ): Promise<OpenedCheckout> {
   const club = await requireClub(m.db, clubId);
-  await requireActive(m.db, clubId, buyer.userId);
-  if (!sells(club)) throw domainErrors.conflict("This club is not taking donations.");
+  if (club.isWriter) await requireSupporter(m.db, club, buyer.userId);
+  else await requireActive(m.db, clubId, buyer.userId);
+  if (!club.isWriter && !sells(club))
+    throw domainErrors.conflict("This club is not taking donations.");
   if (amountCents < GIVE_CENTS.min || amountCents > GIVE_CENTS.max)
     throw domainErrors.validation("Give between $1 and $500.");
-  return sell(m, buyer, club, ctx, {
-    kind: "give",
-    priceKind: "once",
-    amountCents,
-    name: `For ${club.name}`,
-  });
+  const name = `For ${club.name}`;
+  return sell(m, buyer, club, ctx, { kind: "give", priceKind: "once", amountCents, name });
 }
 
 /** The gifts a person has paid for in a read or club, each with its link's code until it is claimed. */
@@ -494,5 +496,5 @@ export async function giftPreview(db: Db, code: string, viewerId: string) {
   if (order.forUserId && order.forUserId !== viewerId) return null;
   const club = await clubsRepo.getClubById(db, order.clubId);
   if (!club) return null;
-  return { name: club.name, path: clubPage("", club), claimed: !!order.forUserId };
+  return { name: club.name, path: await clubPage(db, "", club), claimed: !!order.forUserId };
 }

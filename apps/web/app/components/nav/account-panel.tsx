@@ -17,6 +17,7 @@ const OWN = {
   findnext:
     "M11 4l1.5 4L16.5 9.5 12.5 11 11 15l-1.5-4L5.5 9.5 9.5 8zM17.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z",
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
+  write: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
   admin: "M12 3.5l7 2.8v4.7c0 4.3-2.9 7.2-7 8.5-4.1-1.3-7-4.2-7-8.5V6.3z",
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
@@ -31,6 +32,10 @@ const COLLECTION_LINKS = [
   { to: "/diary", label: "Diary" },
   { to: "/highlights", label: "Highlights" },
   { to: "/commonplace", label: "Commonplace" },
+];
+const WRITER_LINKS = [
+  { to: "/write", label: "Your books" },
+  { to: "/write/page", label: "Your page" },
 ];
 const READER_LINKS = [
   { to: "/feed", label: "Feed" },
@@ -154,7 +159,10 @@ export function headerAccount(
         links: [
           ...READING_LINKS.map((l) => ({ label: l.label, href: l.to })),
           { label: "Vocabulary", href: "/vocabulary" },
-          ...[...COLLECTION_LINKS, ...READER_LINKS].map((l) => ({ label: l.label, href: l.to })),
+          ...[...COLLECTION_LINKS, ...READER_LINKS, ...WRITER_LINKS].map((l) => ({
+            label: l.label,
+            href: l.to,
+          })),
           { label: "Find next book", href: "/find-next-book" },
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Profile", href: `/u/${user.username}` },
@@ -236,6 +244,7 @@ function AccountPanel({
       <div className="fx-acct-group">
         <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
         <LinksRow label="Readers" icon={OWN.profile} links={READER_LINKS} />
+        <LinksRow label="Writing" icon={OWN.write} links={WRITER_LINKS} />
       </div>
 
       <div className="fx-acct-group">

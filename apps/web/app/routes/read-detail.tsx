@@ -34,6 +34,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     // A book club's page is at its own address.
     const at = await views.pageKind(db, params.slug, user.id);
     if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
+    if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
   return { page, code, adult: !!profile.adultConfirmedAt, viewerId: user.id };
@@ -211,7 +212,16 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
           </h1>
           {read.book ? (
             <p className="cap-text">
-              <Link to={`/books/${read.book.slug}`}>{read.book.title}</Link>
+              {/* A writer's release has no catalog page: its name opens the book. */}
+              <Link
+                to={
+                  read.book.slug.includes("_")
+                    ? `/read/${read.book.slug}?read=${read.id}`
+                    : `/books/${read.book.slug}`
+                }
+              >
+                {read.book.title}
+              </Link>
               <span data-tone="dim"> by {read.book.author}</span>
             </p>
           ) : null}

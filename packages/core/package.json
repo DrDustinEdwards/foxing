@@ -15,7 +15,8 @@
     "./companion": "./src/companion/index.ts",
     "./billing": "./src/billing/index.ts",
     "./billing/config": "./src/billing/config.ts",
-    "./catalog-buckets": "./src/catalog-buckets.ts"
+    "./catalog-buckets": "./src/catalog-buckets.ts",
+    "./chapter-title-style": "./src/domain/chapter-title-style.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
