@@ -28,7 +28,7 @@ import { BookHero } from "@/components/book/book-hero";
 import { BookIdentity } from "@/components/book/book-identity";
 import { BookCommunity } from "@/components/book/book-community";
 import { BookSocialSections } from "@/components/book/book-social-sections";
-import { BookClubs } from "@/components/book/book-clubs";
+import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
 
@@ -325,7 +325,7 @@ export default function BookDetail() {
           </>
         ) : null}
 
-        {page.clubs.length > 0 ? <BookClubs clubs={page.clubs} /> : null}
+        <BookReads reads={page.reads} />
       </ScrollView>
 
       {/* Add to Library status menu */}

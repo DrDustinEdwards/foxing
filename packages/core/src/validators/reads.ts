@@ -67,6 +67,30 @@ export const updateReadInput = z
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 export type UpdateReadInput = z.infer<typeof updateReadInput>;
 
+/** A book club's own fields; the rest of a read's are its reads'. */
+const clubFields = {
+  name: readFields.title,
+  about: readFields.about,
+  coverUrl: readFields.coverUrl,
+  visibility: readFields.visibility,
+  memberApproval: readFields.memberApproval,
+};
+export const createBookClubInput = z.object(clubFields).partial().required({ name: true });
+export const updateBookClubInput = z
+  .object({
+    ...clubFields,
+    about: clubFields.about.nullable(),
+    coverUrl: clubFields.coverUrl.nullable(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
+/** "Pick our next book": any of a read's fields, and the book. The club decides who may see it. */
+export const startClubReadInput = z
+  .object(readFields)
+  .omit({ visibility: true })
+  .partial()
+  .required({ bookId: true });
+
 const chapterIds = z.array(z.string().min(1)).max(READ_CHAPTER_LIMIT);
 export const setScheduleInput = z.union([
   z.object({ chapterIds }),

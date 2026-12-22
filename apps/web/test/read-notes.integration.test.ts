@@ -99,8 +99,38 @@ describe("saving a note", () => {
       queued,
     );
     expect([ended.note.visibility, ended.keptPrivate]).toEqual(["private", "seat_ended"]);
-    const old = await save("reader", { visibility: "friends", locator: at(0, 0.5) }, queued);
+    const old = await save("reader", { visibility: "club", locator: at(0, 0.5) }, queued);
     expect([old.note.visibility, old.keptPrivate]).toEqual(["private", "unknown_visibility"]);
+  });
+
+  it("shows a note for close friends to those friends, inside the book, once they reach its chapter", async () => {
+    // "slow" names "reader" a close friend; "writer" is not one.
+    await db().insert(schema.closeFriends).values({ userId: "slow", friendId: "reader" });
+    const early = await save("slow", { visibility: "friends", locator: at(0, 0.5), body: "Early" });
+    expect(early.note).toMatchObject({ visibility: "friends", readId: null, chapterId: ids[0] });
+    await save("slow", { visibility: "friends", locator: at(1, 0.5), body: "Ahead" });
+    const [book] = await db().select().from(schema.books).where(eq(schema.books.id, "rel"));
+    const seen = async (user: string) =>
+      (await bookNotes(db(), user, book, {})).friends.map((x) => x.body);
+
+    // Nothing ahead of where the friend has got to.
+    expect(await seen("reader")).toEqual([]);
+    await finish("reader", ids[0]);
+    expect(await seen("reader")).toEqual(["Early"]);
+    expect(await seen("writer")).toEqual([]);
+    // Close friends is one way: the friend's own notes are not shown back.
+    await save("reader", { visibility: "friends", locator: at(0, 0.2), body: "Mine" });
+    expect(await seen("slow")).toEqual([]);
+
+    // The usual audience from Settings is used when a note names none.
+    await db()
+      .update(schema.profiles)
+      .set({ visibility: { defaultAnnotation: "friends" } })
+      .where(eq(schema.profiles.id, "slow"));
+    expect((await save("slow", { locator: at(0, 0.6) })).note.visibility).toBe("friends");
+    // Made private again, it is gone from the friend's book.
+    await updateNote(db(), "slow", early.note.id, { visibility: "private" });
+    expect(await seen("reader")).toEqual(["A thought"]);
   });
 
   it("lets a note be public on a classic only", async () => {

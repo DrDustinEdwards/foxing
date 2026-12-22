@@ -1,17 +1,21 @@
 import { useToday, useUpdateMe } from "@foxing/client";
+import { fromLeader } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
+import { BookCard } from "~/components/book-card";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Button, Container, EmptyState } from "~/components/ui";
+import { FeedRows } from "~/components/social/feed-rows";
+import { Button, Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import type { LibraryEntry as Entry, TodayRead } from "@foxing/types";
+import type { GoalWithProgress, LibraryEntry as Entry, Streak, TodayRead } from "@foxing/types";
 import { useEffect } from "react";
 import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
+import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -37,24 +41,54 @@ function hourInZone(tz: string | null): number | null {
   }
 }
 
+/** One row of covers at the page's widest. */
+const SUGGESTIONS = 5;
+
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user, profile } = await requireProfile(env, request);
-  const [data, today] = await Promise.all([
+  const db = createDb(env.DB);
+  // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
+  const [data, today, suggested, feed] = await Promise.all([
     loadLibraryData(env, user.id),
-    views.today(createDb(env.DB), user.id, Date.now()),
+    views.today(db, user.id, Date.now()),
+    suggestedBooks(env, user.id),
+    views
+      .feed(db, user.id, null)
+      .then((page) => page.rows)
+      .catch(() => []),
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(today.reads.map((r) => r.read.book.id));
+  const seated = new Set([...inReads, ...today.waiting.map((w) => w.book?.id)]);
+  const shelved = new Set(data.library.map((e) => e.bookId));
   const reading =
     data.library.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
   const firstName = (profile.displayName ?? profile.username).split(/\s+/)[0];
   const tzHour = hourInZone(profile.timezone);
+  // The year on the reader's own calendar, as their goal counts it.
+  const year = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tzHour === null ? "UTC" : (profile.timezone ?? "UTC"),
+      year: "numeric",
+    }).format(new Date()),
+  );
   return {
     firstName,
     greeting: timeOfDay(tzHour ?? new Date().getUTCHours()),
     timezone: tzHour === null ? null : profile.timezone,
     reading,
+    streak: data.streak,
+    // This year's books goal, the one a reader sets first.
+    goal:
+      data.goals.find(
+        (g) => g.goal.type === "books" && g.goal.periodType === "year" && g.goal.year === year,
+      ) ?? null,
+    // Kept for hours, so checked against now: a book since shelved, or one they have a seat for, is not news to them.
+    suggestions: suggested
+      .filter((book) => !seated.has(book.bookId) && !shelved.has(book.bookId))
+      .slice(0, SUGGESTIONS),
+    friends: feed.filter((r) => r.kind === "activity").slice(0, 3),
     today,
   };
 }
@@ -75,7 +109,7 @@ function useSavedTimezone(saved: string | null) {
 }
 
 export default function Today({ loaderData }: Route.ComponentProps) {
-  const { firstName, reading, timezone } = loaderData;
+  const { firstName, reading, timezone, streak, goal, suggestions, friends } = loaderData;
   const { reads, waiting } = useToday(loaderData.today).data;
   useSavedTimezone(timezone);
   // Without a saved timezone the server greeting is a UTC guess, so correct it to the visitor's local hour once live.
@@ -90,34 +124,70 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           Good {greeting}, {firstName}.
         </h1>
 
-        {waiting.length > 0 ? (
-          <ul className="cap-stack" data-gap="3" aria-label="Waiting on you">
-            {waiting.map((w) => (
-              <li key={w.id} className="cap-card cap-cluster fx-today-waiting" data-gap="4">
-                <p className="cap-text cap-shrink" data-face="ui">
-                  {w.seat.status === "invited"
-                    ? `You are invited to ${w.title}.`
-                    : `Your seat in ${w.title} is held until you pay.`}
-                </p>
-                <Button to={readPath(w)} variant="secondary">
-                  {w.seat.status === "invited" ? "See the read" : "Finish paying"}
-                </Button>
-              </li>
-            ))}
-          </ul>
+        <div className="fx-home-grid">
+          {/* Reading only inside a read: that read's card below is where they continue. */}
+          {reading || reads.length === 0 ? <ContinueReadingCard reading={reading} /> : null}
+          <StreakCard streak={streak} goal={goal} />
+        </div>
+
+        {suggestions.length > 0 ? (
+          <section className="cap-stack" data-gap="4" aria-labelledby="today-suggested">
+            <div className="cap-spread" data-gap="4" data-align="baseline">
+              <h2 className="cap-title" data-size="3" id="today-suggested">
+                You might like
+              </h2>
+              <Link to="/find-next-book" className="cap-text" data-size="small" data-face="ui">
+                More
+              </Link>
+            </div>
+            <div className="fx-find-next-book-grid">
+              {suggestions.map((book) => (
+                <BookCard key={book.bookId} book={book} />
+              ))}
+            </div>
+          </section>
         ) : null}
 
-        <div className="cap-stack" data-gap="6">
-          {reads.map((r) => (
-            <ReadCard key={r.read.id} today={r} live={now !== 0} />
-          ))}
-          {reads.length === 0 && !reading ? (
-            <EmptyState title="You are not in a read yet.">
-              <Button to="/reads">Find a read</Button>
-            </EmptyState>
-          ) : null}
-          {reading || reads.length === 0 ? <ContinueReadingCard reading={reading} /> : null}
-        </div>
+        {friends.length > 0 ? (
+          <section className="cap-stack" data-gap="4" aria-labelledby="today-friends">
+            <div className="cap-spread" data-gap="4" data-align="baseline">
+              <h2 className="cap-title" data-size="3" id="today-friends">
+                From your friends
+              </h2>
+              <Link to="/feed" className="cap-text" data-size="small" data-face="ui">
+                All of it
+              </Link>
+            </div>
+            <FeedRows rows={friends} />
+          </section>
+        ) : null}
+
+        {reads.length > 0 || waiting.length > 0 ? (
+          <section className="cap-stack" data-gap="5" aria-labelledby="today-reads">
+            <h2 className="cap-title" data-size="3" id="today-reads">
+              Reading together
+            </h2>
+            {waiting.length > 0 ? (
+              <ul className="cap-stack" data-gap="3" aria-label="Waiting on you">
+                {waiting.map((w) => (
+                  <li key={w.id} className="cap-card cap-cluster fx-today-waiting" data-gap="4">
+                    <p className="cap-text cap-shrink" data-face="ui">
+                      {w.seat.status === "invited"
+                        ? `You are invited to ${w.title}.`
+                        : `Your seat in ${w.title} is held until you pay.`}
+                    </p>
+                    <Button to={readPath(w)} variant="secondary">
+                      {w.seat.status === "invited" ? "See the read" : "Finish paying"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {reads.map((r) => (
+              <ReadCard key={r.read.id} today={r} live={now !== 0} />
+            ))}
+          </section>
+        ) : null}
       </Container>
     </PageShell>
   );
@@ -134,12 +204,7 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
   const { read, chapter, continueWith } = t;
   const chapterPath = (chapterId: string) => `${readPath(read)}/chapters/${chapterId}`;
   const done = chapter !== null && chapter.finishedAt !== null;
-  const fromLeader = [
-    t.hasIntro ? "an intro" : null,
-    t.leaderNoteCount > 0
-      ? `${t.leaderNoteCount} ${t.leaderNoteCount === 1 ? "note" : "notes"}`
-      : null,
-  ].filter(Boolean);
+  const leader = fromLeader(t);
   return (
     <section className="cap-card fx-home-card-2" aria-labelledby={`read-${read.id}`}>
       <div className="fx-home-box">
@@ -159,12 +224,10 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
               {read.title}
             </Link>
           </p>
-          <h2 className="fx-home-title-2" id={`read-${read.id}`}>
+          <h3 className="fx-home-title-2" id={`read-${read.id}`}>
             {chapter ? chapter.title : read.book.title}
-          </h2>
-          {fromLeader.length > 0 ? (
-            <p className="fx-home-text-2">From the leader: {fromLeader.join(" and ")}.</p>
-          ) : null}
+          </h3>
+          {leader ? <p className="fx-home-text-2">{leader}</p> : null}
           {continueWith ? (
             <p className="fx-home-text-2">
               {t.behind} earlier {t.behind === 1 ? "chapter" : "chapters"} to read.{" "}
@@ -211,11 +274,11 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
         data-gap="6"
         data-align="center"
       >
-        <p className="cap-title" data-size="4">
-          Nothing in progress
-        </p>
+        <h2 className="cap-title" data-size="4">
+          Pick a book to read
+        </h2>
         <div>
-          <Button to="/books">Browse the library</Button>
+          <Button to="/books">Browse the books</Button>
         </div>
       </section>
     );
@@ -257,6 +320,49 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function StreakCard({ streak: s, goal }: { streak: Streak; goal: GoalWithProgress | null }) {
+  return (
+    <aside className="cap-card cap-stack fx-home-card-3" data-gap="6">
+      <div className="cap-stack" data-gap="5">
+        <h2 className="cap-title" data-size="3">
+          Reading streak
+        </h2>
+        <p className="fx-home-title-3">
+          {s.currentStreak}
+          <span className="fx-home-label">{s.currentStreak === 1 ? "day" : "days"}</span>
+        </p>
+      </div>
+      <dl className="cap-text fx-home-grid-2" data-align="center">
+        <div className="cap-stack fx-flip" data-gap="1">
+          <dt className="fx-goals-caps">longest</dt>
+          <dd className="cap-title" data-size="4">
+            {s.longestStreak}
+          </dd>
+        </div>
+        <div className="cap-stack fx-flip" data-gap="1">
+          <dt className="fx-goals-caps">finished</dt>
+          <dd className="cap-title" data-size="4">
+            {s.totalBooksFinished}
+          </dd>
+        </div>
+      </dl>
+      {goal ? (
+        <Meter
+          label={`${goal.goal.year} goal`}
+          value={Math.min(goal.progress, goal.goal.target)}
+          max={goal.goal.target}
+          display={`${goal.progress} of ${goal.goal.target} ${goal.goal.target === 1 ? "book" : "books"}`}
+          valueText={`${goal.progress} of ${goal.goal.target} books read toward the ${goal.goal.year} goal`}
+        />
+      ) : (
+        <p className="cap-text" data-size="small" data-face="ui">
+          <Link to="/goals">Set a goal for the year</Link>
+        </p>
+      )}
+    </aside>
   );
 }
 

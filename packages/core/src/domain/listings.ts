@@ -9,6 +9,7 @@ import { getProfileSummaries } from "../repositories/profiles";
 import { bookChapters, books } from "../schema";
 import { listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 
 const LISTING_PAGE = 20;
 /** Listings one person may type or copy: enough for a busy leader, too few to flood the search. */
@@ -80,6 +81,7 @@ async function addListing(
 }
 
 export function createListing(db: Db, userId: string, input: CreateListingInput) {
+  assertAllowed(input.title, input.author, ...input.chapters.map((c) => c.title));
   return addListing(db, userId, input, input.chapters);
 }
 

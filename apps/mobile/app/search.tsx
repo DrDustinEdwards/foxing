@@ -280,7 +280,7 @@ export default function SearchScreen() {
               <ClubResult
                 key={c.id}
                 hit={c}
-                onPress={() => router.push(`/clubs/${c.id}` as never)}
+                onPress={() => router.push(`/reads/${c.id}` as never)}
               />
             ))}
           </ResultsSection>

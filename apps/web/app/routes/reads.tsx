@@ -1,12 +1,12 @@
 import { useReadsIndex } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
-import type { ReadCard, ReadsIndex } from "@foxing/types";
-import { ButtonLink, Link } from "capsomer/react/link";
+import type { ReadsIndex } from "@foxing/types";
+import { ButtonLink } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
+import { ReadRow } from "~/components/reads/read-row";
 import { Container, EmptyState } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
-import { readLine } from "~/lib/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/reads";
 
@@ -21,26 +21,6 @@ export async function loader({ context, request }: Route.LoaderArgs): Promise<Re
 
 export function meta() {
   return noindexPageMeta("Reads | Foxing");
-}
-
-function ReadRow({ read }: { read: ReadCard }) {
-  return (
-    <Link to={`/reads/${read.slug ?? read.id}`}>
-      <div className="cap-card cap-stack" data-gap="2">
-        <h3 className="cap-title" data-size="5">
-          {read.title}
-        </h3>
-        {read.book ? (
-          <p className="fx-clubs-text">
-            {read.book.title} by {read.book.author}
-          </p>
-        ) : null}
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {readLine(read)}
-        </p>
-      </div>
-    </Link>
-  );
 }
 
 export default function Reads({ loaderData }: Route.ComponentProps) {

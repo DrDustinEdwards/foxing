@@ -1,10 +1,8 @@
 import { billing, createDb, type Db, seatBilling, views } from "@foxing/core";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import type { ReadSeatPage } from "@foxing/types";
+import type { LeaderPage } from "@foxing/client/lead";
 import { affiliateConfig } from "./loader.server";
 import { requireProfile } from "./profile.server";
-
-export type LeaderPage = ReadSeatPage & { leading: NonNullable<ReadSeatPage["leading"]> };
 
 /** A read's page only asks whether its leader can be paid, which is read from Foxing's own rows: no call to Stripe. */
 export const pageBilling = (env: Env, db: Db) =>

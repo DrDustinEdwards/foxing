@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubInviteUrl, inviteCodeFrom, webUrlOrNull } from "../lib/web-url";
+import { clubInviteUrl, inviteCodeFrom, stripeUrlOrNull, webUrlOrNull } from "../lib/web-url";
 
 describe("inviteCodeFrom", () => {
   it("reads a bare code in any case", () => {
@@ -26,8 +26,8 @@ describe("clubInviteUrl", () => {
     expect(clubInviteUrl({ id: "c1", slug: "night-owls", joinCode: "ABC123" })).toBe(
       "foxing.app/join/ABC123",
     );
-    expect(clubInviteUrl({ id: "c1", slug: "night-owls" })).toBe("foxing.app/clubs/night-owls");
-    expect(clubInviteUrl({ id: "c1" })).toBe("foxing.app/clubs/c1");
+    expect(clubInviteUrl({ id: "c1", slug: "night-owls" })).toBe("foxing.app/reads/night-owls");
+    expect(clubInviteUrl({ id: "c1" })).toBe("foxing.app/reads/c1");
   });
 });
 
@@ -37,5 +37,18 @@ describe("webUrlOrNull", () => {
     expect(webUrlOrNull("tel:5551234")).toBeNull();
     expect(webUrlOrNull("not a link")).toBeNull();
     expect(webUrlOrNull(null)).toBeNull();
+  });
+});
+
+describe("stripeUrlOrNull", () => {
+  it("keeps Stripe's own https pages and refuses every other host", () => {
+    expect(stripeUrlOrNull("https://connect.stripe.com/setup/e/acct_1/x")).toBe(
+      "https://connect.stripe.com/setup/e/acct_1/x",
+    );
+    expect(stripeUrlOrNull("https://stripe.com/x")).toBe("https://stripe.com/x");
+    expect(stripeUrlOrNull("http://connect.stripe.com/x")).toBeNull();
+    expect(stripeUrlOrNull("https://stripe.com.example.org/x")).toBeNull();
+    expect(stripeUrlOrNull("https://notstripe.com/x")).toBeNull();
+    expect(stripeUrlOrNull(undefined)).toBeNull();
   });
 });

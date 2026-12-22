@@ -1,4 +1,5 @@
 import { usePublishRead, useReadPage } from "@foxing/client";
+import { type LeaderPage, leadFacts } from "@foxing/client/lead";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "capsomer/react/tabs";
@@ -6,10 +7,11 @@ import { PageShell } from "~/components/page-shell";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { LeadDetails } from "~/components/reads/lead-details";
 import { LeadPeople } from "~/components/reads/lead-people";
+import { LeadReports } from "~/components/reads/lead-reports";
 import { LeadSchedule } from "~/components/reads/lead-schedule";
 import { Container, EmptyState, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
-import { type LeaderPage, loadLeaderPage } from "~/lib/reads.server";
+import { loadLeaderPage } from "~/lib/reads.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-lead";
 
@@ -111,11 +113,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
   }
   const page = live as LeaderPage;
   const { read, leading } = page;
-  const isLeader = page.seat.role === "owner";
-  // Not asked of read.price: a class shows no price, and a read made free keeps its paid orders.
-  const earns = isLeader && !!read.publishedAt;
-  const undated = read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length;
-  // The read's own page still lives under /clubs; that address will redirect when it moves.
+  const { isLeader, earns, undated } = leadFacts(page);
   const path = `/reads/${read.slug ?? read.id}`;
 
   return (
@@ -147,6 +145,9 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
             <TabsTrigger value="people" count={leading.waiting || undefined}>
               People
             </TabsTrigger>
+            <TabsTrigger value="reports" count={leading.openReports || undefined}>
+              Reports
+            </TabsTrigger>
             <TabsTrigger value="details">Details</TabsTrigger>
             {earns ? <TabsTrigger value="earnings">Earnings</TabsTrigger> : null}
           </TabsList>
@@ -155,6 +156,9 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
           </TabsContent>
           <TabsContent value="people">
             <LeadPeople page={page} isLeader={isLeader} viewerId={viewerId} />
+          </TabsContent>
+          <TabsContent value="reports">
+            <LeadReports readId={read.id} />
           </TabsContent>
           {earns ? (
             <TabsContent value="earnings">

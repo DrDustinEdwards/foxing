@@ -24,6 +24,7 @@ import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
+import { assertAllowed } from "./word-filter";
 import { canModerate, isActiveMember, SEATED } from "./membership";
 import { bookKind } from "./chapters";
 import { respace } from "./read-schedule";
@@ -101,6 +102,7 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
+  assertAllowed(input.title, input.about);
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
@@ -129,6 +131,7 @@ export async function updateRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await requireClub(db, readId);
+  assertAllowed(patch.title, patch.about);
   if (read.creatorId !== actor.userId) {
     await requireModerator(db, readId, actor.userId);
     if (Object.keys(patch).some((key) => key !== "about")) {
@@ -199,7 +202,14 @@ export async function publishRead(
   const read = await requireLeader(db, readId, actor.userId);
   if (read.publishedAt) return read;
   requirePublishable(await publishNeeds(db, read, billing));
-  return (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
+  const published = (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
+  // A book club's read seats its members as it is made, so publishing is when they hear of it.
+  if (published.clubId && !published.priceCents) {
+    for (const userId of await clubsRepo.listActiveMemberIds(db, readId, actor.userId)) {
+      await emit(db, "read.seat.confirmed", { userId }, { readId, readTitle: read.name });
+    }
+  }
+  return published;
 }
 
 async function running(db: Db, actor: EventActor, readId: string): Promise<Read> {

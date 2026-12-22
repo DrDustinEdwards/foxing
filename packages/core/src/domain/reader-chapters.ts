@@ -315,6 +315,15 @@ export async function finishedChapterIds(
   return new Set(rows.map((r) => r.chapterId));
 }
 
+/** Chapters the reader has got to on any trip through the book: reached, finished, or opened with "Show me anyway". */
+export async function reachedChapterIds(db: Db, userId: string, bookId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ chapterId: readerChapters.chapterId })
+    .from(readerChapters)
+    .where(and(eq(readerChapters.userId, userId), eq(readerChapters.bookId, bookId)));
+  return rows.map((r) => r.chapterId);
+}
+
 /** The chapter the reader's saved position is in, and the file and progression of that position. Null before any is saved. */
 export async function savedPlace(
   db: Db,
