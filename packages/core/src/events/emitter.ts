@@ -56,6 +56,20 @@ const handlers: EventHandlers = {
     return { activity: { type: "finished_book", bookId, data: { title }, visibility: "public" } };
   },
 
+  "goal.met": (actor, payload) => {
+    const { goalType, target } = payload as { goalType: string; target: number };
+    return {
+      notifications: [
+        {
+          userId: actor.userId,
+          type: "goal_met",
+          title: "Goal reached",
+          body: `You reached your goal of ${target} ${goalType}.`,
+        },
+      ],
+    };
+  },
+
   // (no DB reads), so the domain layer loads active members and hands them here.
 
   // A private club's join is never a public activity row: the feed would hand its id
