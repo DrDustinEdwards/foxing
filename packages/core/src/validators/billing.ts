@@ -6,6 +6,14 @@ export const billingCheckoutInput = z.object({
 });
 export type BillingCheckoutInput = z.infer<typeof billingCheckoutInput>;
 
+const ageBound = z.number().int().min(0).max(150).nullable();
+/** POST /me/age-signal: the range the phone's app store declares. */
+export const ageSignalInput = z.object({
+  source: z.enum(["apple", "google"]),
+  lowerBound: ageBound,
+  upperBound: ageBound,
+});
+
 /** POST /reads/:id/checkout. A class's leader says how many seats, and names the school when it pays by invoice. */
 export const seatCheckoutInput = z.object({
   ownCopy: z.boolean().optional(),

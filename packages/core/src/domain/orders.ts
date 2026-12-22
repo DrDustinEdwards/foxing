@@ -89,10 +89,27 @@ export async function getOrder(db: Db, userId: string, orderId: string): Promise
 export async function confirmAdult(db: Db, userId: string): Promise<number> {
   const profile = await profilesRepo.getProfileById(db, userId);
   if (!profile) throw domainErrors.notFound();
+  if (profile.storeUnder18At) throw adultRequired();
   if (profile.adultConfirmedAt) return profile.adultConfirmedAt.getTime();
   const now = new Date();
-  await profilesRepo.confirmAdult(db, userId, now);
+  // Nothing written: the store's signal, or a second tap, got there first. What is stored is the answer.
+  if (!(await profilesRepo.confirmAdult(db, userId, now))) return confirmAdult(db, userId);
   return now.getTime();
+}
+
+/**
+ * The age range the phone's app store gave for the reader. Foxing keeps no age, only whether the store says under 18. A range that
+ * says neither (no upper bound and a lower bound under 18) changes nothing.
+ */
+export async function sendAgeSignal(m: Money, userId: string, signal: W.AgeSignalInput) {
+  if (!(await profilesRepo.getProfileById(m.db, userId))) throw domainErrors.notFound();
+  const under18 = signal.upperBound !== null && signal.upperBound < 18;
+  if (!under18 && !(signal.lowerBound !== null && signal.lowerBound >= 18)) return;
+  await profilesRepo.setStoreUnder18(m.db, userId, under18, new Date());
+  if (!under18) return;
+  // A seat's checkout opened before the store spoke cannot be paid now.
+  for (const order of await ordersRepo.listChargeableOrders(m.db, userId))
+    if (order.kind === "seat") await closeCheckout(m, order);
 }
 
 // Checkout
@@ -457,16 +474,21 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
   for (const order of await ordersRepo.listChargeableOrders(m.db, userId)) {
     if (order.stripeSubscriptionId) await end(order.stripeSubscriptionId);
     // A checkout left open in another tab could still be paid by someone who no longer has an account.
-    if (order.status !== "pending") continue;
-    const { stripeCheckoutId } = order;
-    if (stripeCheckoutId)
-      await m.client.expireCheckoutSession(stripeCheckoutId).catch((err) => {
-        logEvent(
-          "billing_end_failed",
-          { userId, stripeCheckoutId, error: String(err) },
-          { level: "error" },
-        );
-      });
-    await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+    await closeCheckout(m, order);
   }
+}
+
+/** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */
+async function closeCheckout(m: Money, order: Order): Promise<void> {
+  if (order.status !== "pending") return;
+  const { stripeCheckoutId } = order;
+  if (stripeCheckoutId)
+    await m.client.expireCheckoutSession(stripeCheckoutId).catch((err) => {
+      logEvent(
+        "billing_end_failed",
+        { orderId: order.id, stripeCheckoutId, error: String(err) },
+        { level: "error" },
+      );
+    });
+  await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
 }
