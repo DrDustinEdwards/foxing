@@ -238,12 +238,15 @@ export function ReadFields({
 
   return (
     <>
-      <Field id="title" label="Title">
+      <Field
+        id="title"
+        label="Title"
+        help={club ? "Leave it empty to use the book's title." : undefined}
+      >
         <input
           id="title"
           name="title"
           required={!club}
-          placeholder={club ? "The book's title, unless you write another" : undefined}
           maxLength={120}
           defaultValue={read?.title}
           className="cap-input py-2 fx-club-new-input"
