@@ -33,8 +33,8 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 253800,
-      "reason": "public chart demo hydrates the reading charts"
+      "budget_bytes": 254300,
+      "reason": "public chart demo hydrates the reading charts; the shared route list gained the writer's three pages"
     },
     "routes/demos/stats": {
       "budget_bytes": 256400,
@@ -61,12 +61,12 @@
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; the shared route list gained the writer's three pages"
     },
     "routes/sign-in-confirm": {
-      "budget_bytes": 218900,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 219500,
+      "reason": "hydrates React for the sign-in form; the shared route list gained the writer's three pages"
     },
     "routes/signup": {
-      "budget_bytes": 218900,
-      "reason": "hydrates React for the sign-in form"
+      "budget_bytes": 219500,
+      "reason": "hydrates React for the sign-in form; the shared route list gained the writer's three pages"
     }
   },
   "baseline": {
