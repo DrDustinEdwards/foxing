@@ -48,6 +48,8 @@ describe("a book club's links", () => {
     expect(before.leading).toMatchObject(links);
     expect(before.club).toMatchObject({ isVerified: false, shopUrl: null, websiteUrl: null });
 
+    expect((await page(id, "bob")).club).toMatchObject({ shopUrl: null, websiteUrl: null });
+
     await setRead(id, { isVerified: true });
     expect((await page(id, "bob")).club).toMatchObject({ isVerified: true, ...links });
 
@@ -88,5 +90,9 @@ describe("a book club's links", () => {
     expect(books[0]).toBe("title,author,started,status");
     expect(books).toHaveLength(2);
     expect(books[1]).toMatch(/,reading$/);
+
+    await db().update(schema.books).set({ title: "=SUM(A1)" }).where(eq(schema.books.id, "book"));
+    const guarded = (await api(`/clubs/${id}/books.csv`, { user: "lead" })).text;
+    expect(guarded.split(/\r?\n/)[1]).toMatch(/^'=SUM\(A1\),/);
   });
 });
