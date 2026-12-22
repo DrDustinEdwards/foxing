@@ -1,0 +1,219 @@
+// What a group keeps of its reading: a read's own copy of its book with everyone's shared notes, and a book club's year.
+import type * as W from "@foxing/types";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import type { Db } from "../db";
+import { clubReads, isBookClub } from "../domain/book-clubs";
+import { keepsakeNotes } from "../domain/note-lists";
+import { readGate } from "../domain/read-gate";
+import { zonedInstant } from "../domain/read-schedule";
+import { knownZone } from "../domain/push";
+import * as clubsRepo from "../repositories/clubs";
+import { getProfileSummaries } from "../repositories/profiles";
+import {
+  annotations,
+  bookChapters,
+  clubMeetings,
+  clubPosts,
+  clubThreads,
+  reactions,
+} from "../schema";
+import { bookRefs } from "./wire";
+
+const bySlug = async (db: Db, idOrSlug: string) =>
+  (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+
+/** GET /reads/:id/keepsake. Null is "not found": no such read, no book, or no seat in it. */
+export async function readKeepsake(
+  db: Db,
+  viewerId: string,
+  idOrSlug: string,
+): Promise<W.ReadKeepsake | null> {
+  const read = await bySlug(db, idOrSlug);
+  const gate = read && (await readGate(db, viewerId, read.id));
+  const book = read?.currentBookId
+    ? (await bookRefs(db, [read.currentBookId])).get(read.currentBookId)
+    : null;
+  if (!read || !gate?.seat || !book) return null;
+  const { chapters, closed } = await keepsakeNotes(db, viewerId, gate);
+  const people = new Set(
+    chapters.flatMap((c) =>
+      c.notes.map((n) => n.author?.displayName ?? n.author?.username ?? "A reader"),
+    ),
+  );
+  return {
+    read: { id: read.id, slug: read.slug, title: read.name },
+    book,
+    chapters: chapters.filter((c) => c.notes.length > 0),
+    closed,
+    people: [...people].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+/** GET /clubs/:id/year/:year. Null is "not found": no such book club, or the viewer is not a member. */
+export async function clubYear(
+  db: Db,
+  viewerId: string,
+  idOrSlug: string,
+  year: number,
+  nowMs = Date.now(),
+): Promise<W.ClubYear | null> {
+  const club = await bySlug(db, idOrSlug);
+  const gate = club && isBookClub(club) ? await readGate(db, viewerId, club.id) : null;
+  if (!club || !gate?.talk) return null;
+  const zone = knownZone(club.timezone);
+  const from = zonedInstant(`${year}-01-01`, "00:00", zone);
+  const to = zonedInstant(`${year + 1}-01-01`, "00:00", zone);
+
+  // The year's books: a read started in it, or started before and not finished before it began.
+  const all = await clubReads(db, club.id, nowMs);
+  const finishedIds = new Set(all.before.map((r) => r.id));
+  const reads = [...all.reading, ...all.before]
+    .filter((r) => r.publishedAt && r.publishedAt < to && !(r.finishedAt && r.finishedAt < from))
+    .sort((a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0));
+  const readIds = reads.map((r) => r.id);
+  const scope = [club.id, ...readIds];
+  const inYear = <C extends typeof clubPosts.createdAt | typeof annotations.createdAt>(at: C) =>
+    and(gte(at, from), lt(at, to));
+
+  const [refs, members, [met], threads, [shared], liked] = await Promise.all([
+    bookRefs(
+      db,
+      reads.map((r) => r.currentBookId),
+    ),
+    clubsRepo.countActiveMembers(db, club.id),
+    db
+      .select({ n: count() })
+      .from(clubMeetings)
+      .where(
+        and(
+          inArray(clubMeetings.clubId, scope),
+          eq(clubMeetings.isCancelled, false),
+          gte(clubMeetings.meetingDate, from),
+          lt(clubMeetings.meetingDate, new Date(Math.min(to.getTime(), nowMs))),
+        ),
+      ),
+    // Each thread with what was said in it this year, the busiest first.
+    db
+      .select({
+        id: clubThreads.id,
+        title: clubThreads.title,
+        readId: clubThreads.clubId,
+        chapterId: clubThreads.chapterId,
+        posts: count(),
+      })
+      .from(clubPosts)
+      .innerJoin(clubThreads, eq(clubThreads.id, clubPosts.threadId))
+      .where(
+        and(
+          inArray(clubThreads.clubId, scope),
+          eq(clubPosts.isRemoved, false),
+          isNull(clubPosts.heldAt),
+          eq(clubThreads.isRemoved, false),
+          inYear(clubPosts.createdAt),
+        ),
+      )
+      .groupBy(clubThreads.id)
+      .orderBy(desc(count()), clubThreads.createdAt),
+    db
+      .select({ n: count() })
+      .from(annotations)
+      .where(
+        and(
+          inArray(annotations.clubId, scope),
+          isNull(annotations.removedAt),
+          isNull(annotations.heldAt),
+          inYear(annotations.createdAt),
+        ),
+      ),
+    // The most liked passage a member shared with the club's reads this year.
+    db
+      .select({
+        id: annotations.id,
+        quote: annotations.selectedText,
+        userId: annotations.userId,
+        readId: annotations.clubId,
+        chapterId: annotations.chapterId,
+        likes: count(),
+      })
+      .from(annotations)
+      .innerJoin(
+        reactions,
+        and(
+          eq(reactions.targetType, "annotation"),
+          eq(reactions.targetId, annotations.id),
+          eq(reactions.kind, "like"),
+        ),
+      )
+      .where(
+        and(
+          inArray(annotations.clubId, scope),
+          isNotNull(annotations.selectedText),
+          isNotNull(annotations.chapterId),
+          isNull(annotations.removedAt),
+          isNull(annotations.heldAt),
+          inYear(annotations.createdAt),
+        ),
+      )
+      .groupBy(annotations.id)
+      .orderBy(desc(count()), annotations.createdAt)
+      .limit(1),
+  ]);
+
+  const argued = threads.find((t) => t.chapterId);
+  const longest = threads.find((t) => !t.chapterId);
+  const quote = liked[0];
+  const chapterIds = [argued?.chapterId, quote?.chapterId].filter((id) => id != null);
+  const [titles, names, quoteGate] = await Promise.all([
+    chapterIds.length
+      ? db
+          .select({ id: bookChapters.id, title: bookChapters.title })
+          .from(bookChapters)
+          .where(inArray(bookChapters.id, chapterIds))
+      : [],
+    getProfileSummaries(db, quote ? [quote.userId] : []),
+    quote?.readId ? readGate(db, viewerId, quote.readId) : null,
+  ]);
+  const chapterTitle = (id: string | null | undefined) =>
+    titles.find((t) => t.id === id)?.title ?? "";
+  const bookTitle = (readId: string | null | undefined) =>
+    refs.get(reads.find((r) => r.id === readId)?.currentBookId ?? "")?.title ?? "";
+  const by = quote && names.get(quote.userId);
+
+  return {
+    club: { id: club.id, slug: club.slug, name: club.name },
+    year,
+    books: reads.flatMap((r) => {
+      const book = refs.get(r.currentBookId ?? "");
+      return book
+        ? [{ read: { slug: r.slug, title: r.name }, book, finished: finishedIds.has(r.id) }]
+        : [];
+    }),
+    members,
+    meetings: met?.n ?? 0,
+    posts: threads.reduce((n, t) => n + t.posts, 0),
+    notes: shared?.n ?? 0,
+    mostArgued: argued?.chapterId
+      ? {
+          readSlug: reads.find((r) => r.id === argued.readId)?.slug ?? null,
+          chapterId: argued.chapterId,
+          chapterTitle: chapterTitle(argued.chapterId),
+          bookTitle: bookTitle(argued.readId),
+          posts: argued.posts,
+        }
+      : null,
+    longestThread: longest ? { id: longest.id, title: longest.title, posts: longest.posts } : null,
+    bestQuote:
+      quote?.quote && quote.chapterId
+        ? quoteGate?.answers(quote.chapterId).group
+          ? {
+              hidden: false,
+              quote: quote.quote,
+              by: by?.displayName ?? by?.username ?? "A reader",
+              chapterTitle: chapterTitle(quote.chapterId),
+              bookTitle: bookTitle(quote.readId),
+              likes: quote.likes,
+            }
+          : { hidden: true }
+        : null,
+  };
+}

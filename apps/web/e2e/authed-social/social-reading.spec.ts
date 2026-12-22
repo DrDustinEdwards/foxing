@@ -347,6 +347,18 @@ test.describe("social reading: three-reader gate", () => {
     // And C cannot see B's reply text anywhere on the page.
     await expect(c.getByText(replyText)).toHaveCount(0);
 
+    // The read keeps its own copy of the book: B's answer under A's shared passage is in it.
+    const copy = await a.context().newPage();
+    await copy.goto("/reads");
+    await copy
+      .getByRole("link", { name: /E2E social read/ })
+      .first()
+      .click();
+    await copy.getByRole("link", { name: /^our copy/i }).click();
+    await expect(copy.getByRole("heading", { level: 1, name: /^our copy of/i })).toBeVisible();
+    await expect(copy.getByText(replyText)).toBeVisible();
+    await copy.close();
+
     // The accounts persist across runs, so leave A's page unmarked for the next one.
     const own = await findParagraph(a, passage.text);
     const edit = a.getByRole("dialog", { name: /edit annotation/i });

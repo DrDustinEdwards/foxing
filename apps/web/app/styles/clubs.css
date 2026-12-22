@@ -244,3 +244,15 @@
   max-width: 100%;
   align-self: start;
 }
+
+/* A read's own copy and a club's year: the book's words set apart from what people said about them. */
+.fx-keepsake-quote {
+  font-family: var(--fx-body);
+  color: var(--text);
+  border-inline-start: var(--line-w) solid var(--line);
+  padding-inline-start: var(--space-4);
+  white-space: pre-wrap;
+}
+.fx-keepsake-notes > [data-reply] {
+  margin-inline-start: var(--space-6);
+}

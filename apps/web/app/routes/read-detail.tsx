@@ -204,6 +204,12 @@ function SeatRead({ page }: { page: ReadSeatPage }) {
         {read.book ? (
           <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>
         ) : null}
+        {read.book ? (
+          <>
+            {" · "}
+            <Link to={`/reads/${slug}/keepsake`}>Our copy, with everyone's notes</Link>
+          </>
+        ) : null}
         {leads ? (
           <>
             {read.book ? " · " : ""}
