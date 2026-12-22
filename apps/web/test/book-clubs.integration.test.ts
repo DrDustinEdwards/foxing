@@ -51,6 +51,15 @@ describe("a book club", () => {
     expect(mine.body.clubs[0]).toMatchObject({ id, seat: { role: "owner", status: "active" } });
   });
 
+  it("is not there for a person blocked by, or blocking, anyone who leads it", async () => {
+    const id = await club();
+    await api("/blocks/bob", { method: "POST", user: "lead" });
+    expect((await post(`/reads/${id}/join`, "bob")).status).toBe(404);
+    await api("/blocks/lead", { method: "POST", user: "cy" });
+    expect((await post(`/reads/${id}/join`, "cy")).status).toBe(404);
+    expect(await status(id, "bob")).toBeUndefined();
+  });
+
   it("shows a visitor its name and what it reads, and a member its people and talk", async () => {
     const id = await club();
     const outside = (await clubPage(id, "bob")).body;

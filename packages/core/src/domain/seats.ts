@@ -8,6 +8,7 @@ import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
+import { blockedWithLeaders } from "../repositories/safety";
 import type { JoinReadInput } from "../validators/reads";
 import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
 import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
@@ -60,6 +61,10 @@ export async function joinRead(
   }
   if (existing && !membership.canJoinFrom(existing.status)) return existing;
   if (!read.publishedAt || (read.visibility === "private" && !opts.viaCode && !invited)) {
+    throw domainErrors.notFound("Read not found.");
+  }
+  // A block between this person and anyone leading it, either way: the read is not there for them, and nothing says why.
+  if (await blockedWithLeaders(db, actor.userId, readId)) {
     throw domainErrors.notFound("Read not found.");
   }
   if (read.clubId && !inClub) throw domainErrors.forbidden("Join its book club to read with it.");
