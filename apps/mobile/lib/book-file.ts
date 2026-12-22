@@ -93,12 +93,15 @@ async function fetchBookFile(key: string): Promise<string> {
   const etag = have ? await FileSystem.readAsStringAsync(`${file}.etag`).catch(() => null) : null;
   // Into a side file: a "not changed" answer has no body, and must not replace the copy.
   const part = `${file}.${Date.now()}.part`;
-  const answer = FileSystem.downloadAsync(
-    `${API_URL}/api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`,
-    part,
-    {
-      headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) },
-    },
+  // The sign-in is read inside the download, so a failure there is handled like any failed download.
+  const answer = sessionHeaders().then((signIn) =>
+    FileSystem.downloadAsync(
+      `${API_URL}/api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`,
+      part,
+      {
+        headers: { ...signIn, ...(etag ? { "If-None-Match": etag } : {}) },
+      },
+    ),
   );
   // Header names arrive in whatever case the phone's network layer gives them.
   const etagOf = (result: FileSystem.FileSystemDownloadResult) =>

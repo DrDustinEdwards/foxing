@@ -6,6 +6,7 @@ type Answer = { status: number; headers: Record<string, string> };
 let answer: Answer | Error | "hang";
 let finish: (late: Answer) => void = () => {};
 let online = true;
+let signInReadable = true;
 let sent: Record<string, string> = {};
 
 vi.mock("expo-file-system/legacy", () => ({
@@ -44,7 +45,10 @@ vi.mock("expo-file-system/legacy", () => ({
 }));
 vi.mock("@/lib/api", () => ({
   API_URL: "https://example.test",
-  sessionHeaders: async () => ({ Cookie: "session" }),
+  sessionHeaders: async () => {
+    if (!signInReadable) throw new Error("sign-in not readable");
+    return { Cookie: "session" };
+  },
 }));
 vi.mock("@foxing/client", () => ({ bookFilePath: (id: string) => `/books/${id}/file` }));
 vi.mock("@tanstack/react-query", () => ({ onlineManager: { isOnline: () => online } }));
@@ -142,6 +146,9 @@ test("offline, or with the connection failing, the copy already here opens", asy
   online = true;
   answer = new Error("connection lost");
   expect(await ensureBookFile(key)).toBe(file);
+  signInReadable = false;
+  expect(await ensureBookFile(key)).toBe(file);
+  signInReadable = true;
   files.clear();
   await expect(ensureBookFile(key)).rejects.toThrow("connection lost");
 });
