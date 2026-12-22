@@ -45,8 +45,8 @@ libraryRoutes.put("/library/:bookId", rateLimit("write"), async (c) => {
 
 libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {
   const session = requireSession(c);
-  const { rows } = await parseJson(c, importShelfInput);
-  return c.json(await importShelf(c.get("db"), session.id, rows));
+  const { rows, clubId } = await parseJson(c, importShelfInput);
+  return c.json(await importShelf(c.get("db"), session.id, rows, clubId));
 });
 
 libraryRoutes.delete("/library/:bookId", rateLimit("write"), async (c) => {

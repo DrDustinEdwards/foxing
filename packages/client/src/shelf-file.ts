@@ -70,7 +70,13 @@ export function readShelfFile(text: string): ImportShelfRow[] | null {
     });
 }
 
-const NO_SHELF_RESULT: ImportShelfResult = { matched: 0, kept: 0, already: 0, skipped: 0 };
+const NO_SHELF_RESULT: ImportShelfResult = {
+  matched: 0,
+  kept: 0,
+  already: 0,
+  skipped: 0,
+  club: 0,
+};
 
 /** One plain sentence per outcome that happened. */
 export function shelfImportWords(r: ImportShelfResult): string[] {
@@ -80,17 +86,20 @@ export function shelfImportWords(r: ImportShelfResult): string[] {
     r.kept ? `${books(r.kept)} added that Foxing does not carry, kept on your shelves.` : "",
     r.already ? `${books(r.already)} already on your shelves, left as they were.` : "",
     r.skipped ? `${books(r.skipped)} not taken.` : "",
+    r.club ? `${books(r.club)} you want to read sent to your club's want list.` : "",
   ].filter(Boolean);
 }
 
 /**
  * Sends a file's books a few at a time and keeps count. A file can be sent again: a book already on the shelf is left as it is, so a
- * run that stopped part way (`error` says why) is finished by choosing the file once more.
+ * run that stopped part way (`error` says why) is finished by choosing the file once more. With `clubId`, the books the reader wants
+ * to read also go on that club's want list.
  */
 export async function sendShelf(
   api: Pick<ApiClient, "post">,
   rows: ImportShelfRow[],
   onProgress?: (done: number, total: number) => void,
+  clubId?: string,
 ): Promise<{ result: ImportShelfResult; error: string | null }> {
   const result = { ...NO_SHELF_RESULT };
   onProgress?.(0, rows.length);
@@ -98,6 +107,7 @@ export async function sendShelf(
     for (let at = 0; at < rows.length; at += BATCH) {
       const part = await api.post<ImportShelfResult>("/library/import", {
         rows: rows.slice(at, at + BATCH),
+        clubId,
       });
       for (const k of Object.keys(result) as (keyof ImportShelfResult)[]) result[k] += part[k];
       onProgress?.(Math.min(at + BATCH, rows.length), rows.length);
