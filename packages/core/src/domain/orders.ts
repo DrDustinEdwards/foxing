@@ -1,6 +1,7 @@
 // Buying: a seat in a read, a class's seats, Plus. An order is opened here and paid by Stripe's event (order-events.ts);
 // a refund is asked of Stripe here and written down by the same code its event runs, so the two can never disagree.
 import type * as W from "@foxing/types";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { eq } from "drizzle-orm";
 import {
   type BillingClient,
@@ -10,7 +11,6 @@ import {
   INVOICE_DAYS,
   PLUS_PRICING,
   SEAT_HOLD_MS,
-  SELF_PACED_REFUND_MS,
   StripeError,
   TRIAL_DAYS,
   priceIdForPlan,
@@ -18,11 +18,12 @@ import {
 } from "../billing";
 import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
-import type { Order, OrderPayment, ReadClock } from "../repositories/orders";
+import type { Order } from "../repositories/orders";
 import { user } from "../schema";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { applyRefund, settlePayments } from "./order-events";
+import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
 export type Buyer = { userId: string; email: string };
@@ -36,68 +37,6 @@ const payoutsRequired = () =>
 const readFull = () => new DomainError("read_full", "Every seat in this read is taken.", 409);
 const checkoutOpen = () =>
   domainErrors.conflict("A checkout is already open. Finish it, or try again in half an hour.");
-
-// The refund rule (plan, design check finding 9)
-
-export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
-
-/**
- * What a refund asked for now returns. The leader may give back all of it at any time. Otherwise: a read with dated chapters is refunded
- * in full until its second chapter opens, and after that only its unopened share when the leader cancels it or removes the reader; a
- * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
- * if no chapter has opened in it.
- */
-export function refundableCents(a: {
-  by: RefundAsk;
-  order: Pick<Order, "kind" | "priceKind" | "status">;
-  /** The order's newest payment. */
-  payment: Pick<OrderPayment, "amountCents" | "refundedCents" | "paidAt"> | null;
-  selfPaced: boolean;
-  clock: ReadClock;
-  finished: number;
-  now: number;
-}): number {
-  if (a.order.kind !== "seat" || !a.payment) return 0;
-  if (a.order.status !== "paid" && a.order.status !== "past_due") return 0;
-  const left = a.payment.amountCents - a.payment.refundedCents;
-  const paidAt = a.payment.paidAt.getTime();
-  if (a.by === "leader") return left;
-  if (a.order.priceKind === "monthly") return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
-  if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
-  if (a.clock.opened < 2 && a.by === "buyer") return left;
-  if (a.by === "buyer") return 0;
-  const unopened = a.clock.chapters - a.clock.opened;
-  const share =
-    a.clock.chapters === 0
-      ? a.payment.amountCents
-      : Math.ceil((a.payment.amountCents * unopened) / a.clock.chapters);
-  return Math.max(0, share - a.payment.refundedCents);
-}
-
-async function refundable(
-  db: Db,
-  order: Order,
-  payment: OrderPayment | null,
-  by: RefundAsk,
-  now: Date,
-): Promise<number> {
-  if (!order.clubId || !payment) return 0;
-  const club = await clubsRepo.getClubById(db, order.clubId);
-  if (!club) return 0;
-  const finished =
-    club.selfPaced && order.userId && club.currentBookId && order.priceKind !== "group"
-      ? await ordersRepo.chaptersFinished(db, order.userId, club.currentBookId)
-      : 0;
-  return refundableCents({
-    by,
-    order,
-    payment,
-    selfPaced: club.selfPaced,
-    clock: await ordersRepo.readClock(db, order.clubId, now),
-    finished,
-    now: now.getTime(),
-  });
-}
 
 // What the apps see
 
@@ -481,15 +420,24 @@ export async function closeReadBilling(
 
 /** Before an account is deleted: nothing may go on charging a card whose owner is gone. */
 export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
+  // A subscription Stripe will not stop must not keep someone from deleting their account; it is logged for a person to stop.
+  const end = (id: string) =>
+    m.client.endSubscription(id, "now").catch((err) => {
+      logEvent(
+        "billing_end_failed",
+        { userId, subscriptionId: id, error: String(err) },
+        { level: "error" },
+      );
+    });
   // Plus by the customer, which also finds a subscription from before orders existed.
   const profile = await profilesRepo.getProfileById(m.db, userId);
   const plus = profile?.stripeCustomerId
     ? await m.client.getCurrentSubscription(profile.stripeCustomerId)
     : null;
-  if (plus && tierForStatus(plus.status) === "plus") await m.client.endSubscription(plus.id, "now");
+  if (plus && tierForStatus(plus.status) === "plus") await end(plus.id);
   for (const order of await ordersRepo.listOrdersForUser(m.db, userId)) {
     const live = order.status === "paid" || order.status === "past_due";
     if (live && order.provider === "stripe" && order.stripeSubscriptionId)
-      await m.client.endSubscription(order.stripeSubscriptionId, "now");
+      await end(order.stripeSubscriptionId);
   }
 }

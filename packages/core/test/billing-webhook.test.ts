@@ -7,7 +7,7 @@ import {
   pickCurrentSubscription,
   tierForStatus,
 } from "../src/billing/webhook";
-import { refundableCents } from "../src/domain/orders";
+import { refundableCents } from "../src/domain/refund-rule";
 import { CANCELED } from "../src/repositories/orders";
 
 const DAY = 24 * 60 * 60_000;
@@ -511,5 +511,8 @@ describe("the Stripe client", () => {
       ["DELETE", ""],
       ["POST", "cancel_at_period_end=true"],
     ]);
+    // A key that may not stop it is a failure to report, not a subscription already gone.
+    stripe({ status: 403, body: { error: { code: "permission_error" } } });
+    await expect(client.endSubscription("sub_1", "now")).rejects.toThrow();
   });
 });

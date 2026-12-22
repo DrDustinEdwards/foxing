@@ -130,7 +130,16 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
   switch (intent.op) {
     case "checkout": {
       const order = intent.orderId ? await ordersRepo.getOrder(db, intent.orderId) : null;
-      if (!order) return [];
+      if (!order) {
+        // A Plus checkout that names its reader but no order (one opened before orders existed): the reader is linked to the
+        // customer and the subscription gets its order, as for any subscriber from before.
+        if (!intent.paid || !intent.userId || !intent.customerId || !intent.subscriptionId)
+          return [];
+        return [
+          profilesRepo.linkStripeCustomerStmt(db, intent.userId, intent.customerId),
+          ...(await plusStmts(m, intent.userId, intent.customerId)),
+        ];
+      }
       if (intent.paid === null)
         return [ordersRepo.setOrderStmt(db, order.id, { status: "expired" }, ["pending"])];
       const stmts: Stmt[] = [];

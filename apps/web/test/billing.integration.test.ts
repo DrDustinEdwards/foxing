@@ -148,6 +148,25 @@ describe("Plus", () => {
     });
   });
 
+  it("links a paid checkout that names its reader but no order", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await f.send("checkout.session.completed", {
+      id: "cs_before",
+      payment_status: "paid",
+      client_reference_id: "reader",
+      customer: "cus_before",
+      subscription: "sub_before",
+    });
+    expect(await profileOf("reader")).toMatchObject({
+      subscriptionTier: "plus",
+      stripeCustomerId: "cus_before",
+    });
+    expect(await db().select().from(schema.orders)).toMatchObject([
+      { kind: "plus", status: "paid", userId: "reader" },
+    ]);
+  });
+
   it("keeps the customer a reader already has", async () => {
     const f = fakeStripe();
     await seedUser("reader", "free", { stripeCustomerId: "cus_first" });
@@ -180,6 +199,14 @@ describe("Plus", () => {
       { id: "sub_plus", when: "now" },
       { id: "sub_seat", when: "now" },
     ]);
+
+    // Stripe refusing to stop one does not keep the account: it is logged, and the deletion goes on.
+    await seedUser("other", "plus", { stripeCustomerId: "cus_2" });
+    f.client.endSubscription = async () => {
+      throw new Error("Stripe said no");
+    };
+    const gone = await callApi(f.api, "/account", { method: "DELETE", user: "other", body: {} });
+    expect(gone.status).toBe(204);
   });
 });
 

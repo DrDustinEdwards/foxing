@@ -315,8 +315,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         else
           await call("POST", `subscriptions/${id(subscriptionId)}`, { cancel_at_period_end: true });
       } catch (err) {
-        // Already ended at Stripe: there is nothing left to stop.
-        if (!(err instanceof StripeError && (err.status === 404 || err.refused))) throw err;
+        // Already ended at Stripe: there is nothing left to stop. A key without the right to stop it is a failure, not that.
+        const denied = err instanceof StripeError && (err.status === 401 || err.status === 403);
+        if (denied || !(err instanceof StripeError && err.refused)) throw err;
       }
     },
 
