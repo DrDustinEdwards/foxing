@@ -16,6 +16,8 @@ export * from "./billing";
 export * as clubValidators from "./clubs";
 export * from "./clubs";
 
+export * from "./reads";
+
 export * as socialValidators from "./social";
 export * from "./social";
 

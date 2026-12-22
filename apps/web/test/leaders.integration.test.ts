@@ -153,6 +153,8 @@ describe("a leader", () => {
       cardFeeCents: 118,
       foxingFeeCents: 284,
       refundedCents: 1000,
+      unsettledCents: 0,
+      takenBackCents: 799,
       netCents: 799,
       nextCursor: null,
     });
@@ -162,6 +164,9 @@ describe("a leader", () => {
         id: kept,
         status: "paid",
         price: { cents: 1000, kind: "once" },
+        seatCount: 1,
+        // The leader may give back all of it at any time.
+        refundableCents: 1000,
         buyer: { username: "one" },
       },
     ]);

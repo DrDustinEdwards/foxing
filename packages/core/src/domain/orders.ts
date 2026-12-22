@@ -61,7 +61,13 @@ function view(order: Order, refundableNow: number): W.Order {
   };
 }
 
-async function views(db: Db, rows: Order[], by: RefundAsk, now = new Date()): Promise<W.Order[]> {
+/** Orders as the apps see them, with what `by` could have refunded now. */
+export async function orderViews(
+  db: Db,
+  rows: Order[],
+  by: RefundAsk,
+  now = new Date(),
+): Promise<W.Order[]> {
   const payments = await ordersRepo.listPayments(
     db,
     rows.map((o) => o.id),
@@ -76,14 +82,14 @@ async function views(db: Db, rows: Order[], by: RefundAsk, now = new Date()): Pr
 }
 
 export async function listOrders(db: Db, userId: string): Promise<W.Order[]> {
-  return views(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");
+  return orderViews(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");
 }
 
 /** The buyer's own order; the checkout return page polls it until Stripe's event has arrived. */
 export async function getOrder(db: Db, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
-  return (await views(db, [order], "buyer"))[0];
+  return (await orderViews(db, [order], "buyer"))[0];
 }
 
 export async function confirmAdult(db: Db, userId: string): Promise<number> {
@@ -405,7 +411,7 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
   if ((await refund(m, order, by, new Date())) === 0)
     throw domainErrors.conflict("This order can no longer be refunded.");
   const after = await ordersRepo.getOrder(m.db, orderId);
-  return (await views(m.db, [after ?? order], by))[0];
+  return (await orderViews(m.db, [after ?? order], by))[0];
 }
 
 /** The leader removed a paying reader: the unopened share goes back and a monthly seat stops. Returns the cents refunded. */

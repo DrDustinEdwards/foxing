@@ -1,13 +1,6 @@
 import { z } from "zod";
 import { webUrl } from "./web-url";
-import {
-  clubMemberRole,
-  clubThreadType,
-  clubVisibility,
-  meetingType,
-  pollType,
-  rsvpStatus,
-} from "../enums";
+import { clubThreadType, clubVisibility, meetingType, pollType, rsvpStatus } from "../enums";
 
 export const createClubInput = z.object({
   name: z.string().min(1).max(120),
@@ -39,11 +32,6 @@ export const updateClubInput = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 export type UpdateClubInput = z.infer<typeof updateClubInput>;
-
-export const setRoleInput = z.object({
-  role: clubMemberRole,
-});
-export type SetRoleInput = z.infer<typeof setRoleInput>;
 
 export const muteMemberInput = z.object({
   // minutes from now; omit or 0 to unmute.

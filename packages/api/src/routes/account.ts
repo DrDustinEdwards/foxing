@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import {
+  accountReads,
   checkSuccessors,
-  clubsToHandOver,
   deleteAccountInput,
   exportAccount,
   ordersDomain,
@@ -10,6 +10,7 @@ import { AppError } from "../error";
 import { parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { readBilling } from "./reads";
 
 export const accountRoutes = new Hono<Env>();
 
@@ -38,9 +39,23 @@ accountRoutes.get("/account/export", async (c) => {
   });
 });
 
+accountRoutes.get("/account/reads", async (c) => {
+  const session = requireSession(c);
+  return c.json({ reads: await accountReads(c.get("db"), session.id, readBilling) });
+});
+
+// The same answer in the club screens' shape, until the account sheets read /account/reads.
 accountRoutes.get("/account/clubs", async (c) => {
   const session = requireSession(c);
-  return c.json({ clubs: await clubsToHandOver(c.get("db"), session.id) });
+  const reads = await accountReads(c.get("db"), session.id, readBilling);
+  return c.json({
+    clubs: reads.map((r) => ({
+      clubId: r.read.id,
+      name: r.read.title,
+      candidates: r.candidates,
+      suggested: r.suggested,
+    })),
+  });
 });
 
 // DELETE /account erases through Better Auth's deleteUser (the Worker's deps.deleteUser) so sessions, passkeys and Google and Apple links go too;
@@ -49,7 +64,7 @@ accountRoutes.delete("/account", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseOptionalJson(c, deleteAccountInput);
   // A bad pick is refused before anything is deleted.
-  await checkSuccessors(c.get("db"), session.id, input.successors);
+  await checkSuccessors(c.get("db"), session.id, input.successors, readBilling);
   // Nothing may go on charging a card whose owner is gone; checked fresh first, so a refused deletion stops nothing.
   if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("delete your account");
   await ordersDomain.endBuyerBilling(
