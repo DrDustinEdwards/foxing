@@ -20,7 +20,7 @@ import {
   type ReaderTheme,
   READING_CANVAS,
 } from "~/lib/reader/settings";
-import type { LayerState, ReaderNote } from "./reader-types";
+import type { LayerState, layerCounts, ReaderNote } from "./reader-types";
 
 function ChromeButton({
   children,
@@ -403,8 +403,7 @@ export function ReaderTopBar({
   onAsk,
   layers,
   onToggleLayer,
-  readCount,
-  everyoneCount,
+  counts,
 }: {
   book: { slug: string; title: string };
   chapter: string;
@@ -415,9 +414,7 @@ export function ReaderTopBar({
   onAsk: () => void;
   layers: LayerState;
   onToggleLayer: (key: keyof LayerState) => void;
-  /** Null when the reader holds no seat in a read of this book: no such layer to show. */
-  readCount: number | null;
-  everyoneCount: number;
+  counts: ReturnType<typeof layerCounts>;
 }) {
   return (
     <>
@@ -474,20 +471,17 @@ export function ReaderTopBar({
       >
         <span className="fx-reader-panels-label-12">Layers</span>
         <LayerChip label="Mine" on={layers.mine} onClick={() => onToggleLayer("mine")} />
-        {readCount === null ? null : (
-          <LayerChip
-            label="My read"
-            on={layers.read}
-            count={readCount}
-            onClick={() => onToggleLayer("read")}
-          />
+        {(["read", "friends", "everyone"] as const).map((key) =>
+          counts[key] === null ? null : (
+            <LayerChip
+              key={key}
+              label={{ read: "My read", friends: "Close friends", everyone: "Everyone" }[key]}
+              on={layers[key]}
+              count={counts[key]}
+              onClick={() => onToggleLayer(key)}
+            />
+          ),
         )}
-        <LayerChip
-          label="Everyone"
-          on={layers.everyone}
-          count={everyoneCount}
-          onClick={() => onToggleLayer("everyone")}
-        />
       </div>
     </>
   );

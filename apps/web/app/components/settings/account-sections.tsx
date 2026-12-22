@@ -268,6 +268,7 @@ export function DataSection({ fresh }: { fresh: boolean }) {
       ) : (
         <ButtonLink to={signInHref("/settings")}>Sign in again</ButtonLink>
       )}
+      <ButtonLink to="/import">Import from Goodreads or StoryGraph</ButtonLink>
     </Card>
   );
 }

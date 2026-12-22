@@ -40,7 +40,7 @@ export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMe
 readTalkRoutes.get("/reads/:id/live", async (c) => {
   const session = requireSession(c);
   const gate = await readGate(c.get("db"), session.id, c.req.param("id"));
-  if (!gate?.seat && !gate?.leads) throw errors.forbidden("Join this read to connect to it.");
+  if (!gate?.talk) throw errors.forbidden("Join this read to connect to it.");
   return c.get("hub").connect(gate.readId, session.id, c.req.raw);
 });
 
@@ -68,6 +68,20 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"),
 });
 
 // Further pages of a chapter's group notes; the first comes with the chapter page.
+readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, createPostInput);
+  const { post, threadId, readId, live } = await readTalk.createChapterPost(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    c.req.param("chapterId"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ post, threadId }, 201);
+});
+
 readTalkRoutes.get("/reads/:id/chapters/:chapterId/notes", async (c) => {
   const session = requireSession(c);
   const db = c.get("db");
@@ -89,6 +103,7 @@ readTalkRoutes.get("/reads/:id/threads", async (c) => {
       session.id,
       c.req.param("id"),
       c.req.query("cursor") || undefined,
+      c.req.query("q")?.trim().slice(0, 120) || undefined,
     ),
   );
 });

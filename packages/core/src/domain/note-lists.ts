@@ -16,7 +16,7 @@ import { domainErrors } from "./errors";
 import { canModerate, holdsSeat } from "./membership";
 import { readGate, type ReadGate } from "./read-gate";
 import { toReadNotes } from "./read-notes";
-import { locatorPlace } from "./reader-chapters";
+import { locatorPlace, reachedChapterIds } from "./reader-chapters";
 
 type Book = NonNullable<Awaited<ReturnType<typeof catalogRepo.getBookById>>>;
 
@@ -161,7 +161,43 @@ export async function myBookNotes(
 }
 
 /**
- * The reader's layers for a book: their own notes; with `read`, the leaders' and the group's from the chapters the gate opens to
+ * What the viewer's close friends shared with their friends in this book, newest first. A friend's note shows only in a chapter the
+ * viewer has got to, so it never tells what is ahead; a note before the first chapter shows to all of them.
+ */
+async function friendsNotes(db: Db, viewerId: string, bookId: string, chapterId?: string) {
+  const [friends, reached] = await Promise.all([
+    readerSocial.closeFriendAuthorIds(db, viewerId),
+    reachedChapterIds(db, viewerId, bookId),
+  ]);
+  if (friends.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(annotations)
+    .where(
+      and(
+        eq(annotations.bookId, bookId),
+        eq(annotations.visibility, "friends"),
+        isNull(annotations.clubId),
+        isNull(annotations.removedAt),
+        inList(annotations.userId, friends),
+        chapterId
+          ? eq(annotations.chapterId, chapterId)
+          : or(isNull(annotations.chapterId), inList(annotations.chapterId, reached)),
+        notBlocked(db, viewerId, annotations.userId),
+      ),
+    )
+    .orderBy(desc(annotations.createdAt))
+    .limit(CHAPTER_NOTES_LIMIT);
+  const open = new Set(reached);
+  return toReadNotes(
+    db,
+    viewerId,
+    rows.filter((r) => !r.chapterId || open.has(r.chapterId)),
+  );
+}
+
+/**
+ * The reader's layers for a book: their own notes; their close friends' notes; with `read`, the leaders' and the group's from the chapters the gate opens to
  * them, newest first, a page at a time; and on a classic the passages many readers marked. `mine` and `popular` come with the first
  * page only.
  */
@@ -173,11 +209,12 @@ export async function bookNotes(
 ): Promise<W.BookNotes> {
   const first = !query.cursor;
   const classic = bookKind(book) === "classic";
-  const [mine, popular] = await Promise.all([
+  const [mine, friends, popular] = await Promise.all([
     first && viewerId ? myBookNotes(db, viewerId, book.id, query.chapter) : [],
+    first && viewerId ? friendsNotes(db, viewerId, book.id, query.chapter) : [],
     first && classic ? readerSocial.popularHighlights(db, book.id) : [],
   ]);
-  const out: W.BookNotes = { mine, leader: [], group: [], popular, nextCursor: null };
+  const out: W.BookNotes = { mine, leader: [], group: [], friends, popular, nextCursor: null };
   if (!viewerId || !query.read) return out;
   const gate = await readGate(db, viewerId, query.read);
   if (!gate || gate.bookId !== book.id) throw domainErrors.notFound("Read not found.");

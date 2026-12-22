@@ -3,12 +3,13 @@
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
-import { eq, getTableName, inArray, or } from "drizzle-orm";
+import { and, eq, getTableName, inArray, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
 import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
+import { importsOf } from "./shelf-import";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
 import { chapterSpans } from "../repositories/reads";
@@ -217,7 +218,11 @@ export async function accountReads(
   userId: string,
   billing: SeatBilling,
 ): Promise<AccountRead[]> {
-  const led = await db.select().from(clubs).where(eq(clubs.creatorId, userId));
+  // A book's forum belongs to Foxing's own account in name only: nobody leads it, and it is never handed on or canceled.
+  const led = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.creatorId, userId), eq(clubs.isForum, false)));
   const spans = await chapterSpans(
     db,
     led.map((r) => r.id),
@@ -315,6 +320,7 @@ async function erasureStatements(
     ...handover,
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
+    db.delete(books).where(importsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];

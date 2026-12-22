@@ -26,9 +26,9 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
   const page = useThreadPage(params.threadId, loaderData.page).data;
   const { read, thread } = page;
   const at = { readId: read.id, threadId: thread.id };
-  const home = `/reads/${read.slug ?? read.id}`;
+  const home = read.bookSlug ? `/books/${read.bookSlug}/talk` : `/reads/${read.slug ?? read.id}`;
   const navigate = useNavigate();
-  // A thread that is gone for you (taken down, or started by someone you blocked) leaves you at the read.
+  // A thread that is gone for you (taken down, or started by someone you blocked) leaves you at the read, or the book's talk page.
   const leave = () => void navigate(home);
   const remove = useRemoveThread();
   const pin = usePinThread();

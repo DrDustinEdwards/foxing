@@ -5,6 +5,7 @@ import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import type { Route } from "./+types/me";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -34,6 +35,24 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
+// The whole reading record, one click from here.
+const RECORD = [
+  { title: "Reading record", links: READING_LINKS },
+  { title: "Collections", links: [...COLLECTION_LINKS, VOCABULARY_LINK] },
+];
+
+function LinkRow({ label, links }: { label: string; links: { to: string; label: string }[] }) {
+  return (
+    <nav className="cap-cluster" data-gap="3" aria-label={label}>
+      {links.map((l) => (
+        <ButtonLink key={l.to} to={l.to} size="sm">
+          {l.label}
+        </ButtonLink>
+      ))}
+    </nav>
+  );
+}
+
 export default function Me({ loaderData }: Route.ComponentProps) {
   const { profile, joined, stats } = loaderData;
   const name = profile.displayName ?? profile.username;
@@ -61,19 +80,13 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           </div>
         </header>
 
-        <nav className="cap-cluster" data-gap="3" aria-label="Your Foxing shortcuts">
-          {[
+        <LinkRow
+          label="Your Foxing shortcuts"
+          links={[
             { to: `/u/${profile.username}`, label: "Public profile" },
             { to: "/diary/new", label: "Log a book" },
-            { to: "/feed", label: "Feed" },
-            { to: "/people", label: "People" },
-            { to: "/year", label: "Year in reading" },
-          ].map((l) => (
-            <ButtonLink key={l.to} to={l.to} size="sm">
-              {l.label}
-            </ButtonLink>
-          ))}
-        </nav>
+          ]}
+        />
 
         {profile.bio ? <p className="fx-me-text-2">{profile.bio}</p> : null}
 
@@ -94,6 +107,15 @@ export default function Me({ loaderData }: Route.ComponentProps) {
             </Link>
           </div>
         </section>
+
+        {RECORD.map((group) => (
+          <section key={group.title} className="cap-stack" data-gap="4">
+            <h2 className="cap-title" data-size="3">
+              {group.title}
+            </h2>
+            <LinkRow label={group.title} links={group.links} />
+          </section>
+        ))}
 
         {profile.favoriteGenres.length > 0 ? (
           <section className="cap-stack" data-gap="4">

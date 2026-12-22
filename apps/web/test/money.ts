@@ -247,6 +247,11 @@ export async function seedChapters(
 ) {
   await seedBook(`book_${readId}`);
   const d = db();
+  // A read's chapters are its book's; a published row with no book is a book club.
+  await d
+    .update(schema.clubs)
+    .set({ currentBookId: `book_${readId}` })
+    .where(eq(schema.clubs.id, readId));
   for (let i = 0; i < opened + closed; i++) {
     const chapterId = `${readId}_ch${i}`;
     await d.insert(schema.bookChapters).values({
