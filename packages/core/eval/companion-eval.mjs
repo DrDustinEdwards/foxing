@@ -122,6 +122,7 @@ function autoChecks(c, reply, working) {
   return flags;
 }
 
+const failures = new Map();
 function ask(model, system, user) {
   return new Promise((resolve) => {
     const cwd = mkdtempSync(join(tmpdir(), "eval-"));
@@ -141,9 +142,18 @@ function ask(model, system, user) {
       { cwd },
     );
     let stdout = "";
+    let said = "";
     p.stdout.on("data", (d) => (stdout += d));
-    p.on("close", (code) => resolve(code === 0 ? stdout.trim() : ""));
-    p.on("error", () => resolve(""));
+    p.stderr.on("data", (d) => (said += d));
+    // What claude printed when it gave no reply is kept beside the case, so a person can tell a refusal from a rate limit.
+    p.on("close", (code) => {
+      if (code !== 0) failures.set(user, `${stdout}\n${said}`.trim().slice(0, 500));
+      resolve(code === 0 ? stdout.trim() : "");
+    });
+    p.on("error", (err) => {
+      failures.set(user, String(err));
+      resolve("");
+    });
   });
 }
 
@@ -249,6 +259,7 @@ await Promise.all(
         kind: j.case.kind,
         flags: autoChecks(j.case, reply, working),
         reply,
+        ...(reply ? {} : { claudeSaid: failures.get(j.user) ?? "" }),
       });
     }
   }),
