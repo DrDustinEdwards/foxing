@@ -115,20 +115,20 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("owner2", "plus");
     await seedUser("joiner", "free");
     const open = await createClub("owner2");
-    const joined = await call(`/clubs/${open.body.club.id}/join`, {
+    const joined = await call(`/reads/${open.body.club.id}/join`, {
       method: "POST",
       user: "joiner",
     });
     expect(joined.status).toBe(201);
-    expect(((await joined.json()) as { member: { status: string } }).member.status).toBe("active");
+    expect(((await joined.json()) as { seat: { status: string } }).seat.status).toBe("active");
 
     await seedUser("owner3", "plus");
     await seedUser("req_user", "free");
     const { body } = await createClub("owner3", { memberApproval: true });
 
-    const join = await call(`/clubs/${body.club.id}/join`, { method: "POST", user: "req_user" });
-    const { member } = (await join.json()) as { member: { status: string } };
-    expect(member.status).toBe("requested");
+    const join = await call(`/reads/${body.club.id}/join`, { method: "POST", user: "req_user" });
+    const { seat } = (await join.json()) as { seat: { status: string } };
+    expect(seat.status).toBe("requested");
 
     const db = createDb(env.DB);
     const ownerNotifs = await db
@@ -144,7 +144,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     // The club travels with the notification, so a tap can open it.
     expect(ownerNotifs[0].data).toMatchObject({ clubId: body.club.id });
 
-    const approve = await call(`/clubs/${body.club.id}/members/req_user/approve`, {
+    const approve = await call(`/reads/${body.club.id}/seats/req_user/approve`, {
       method: "POST",
       user: "owner3",
     });
@@ -196,7 +196,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       expect((await call(path, { user: "outsider" })).status, path).toBe(404);
       expect((await call(path)).status, `${path} anonymous`).toBe(404);
     }
-    expect((await call(`/clubs/${id}/join`, { method: "POST", user: "outsider" })).status).toBe(
+    expect((await call(`/reads/${id}/join`, { method: "POST", user: "outsider" })).status).toBe(
       404,
     );
 
@@ -219,7 +219,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     const { body } = await createClub("owner4");
     const oldCode = body.club.joinCode;
 
-    const rotate = await call(`/clubs/${body.club.id}/invite-code`, {
+    const rotate = await call(`/reads/${body.club.id}/invite-code`, {
       method: "POST",
       user: "owner4",
     });
@@ -237,7 +237,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("owner5", "plus");
     await seedUser("member5", "free");
     const { body } = await createClub("owner5");
-    await call(`/clubs/${body.club.id}/join`, { method: "POST", user: "member5" });
+    await call(`/reads/${body.club.id}/join`, { method: "POST", user: "member5" });
 
     const { hub, sent } = captureHub();
     const threadRes = await call(
@@ -274,7 +274,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("owner6", "plus");
     await seedUser("voter6", "free");
     const { body } = await createClub("owner6");
-    await call(`/clubs/${body.club.id}/join`, { method: "POST", user: "voter6" });
+    await call(`/reads/${body.club.id}/join`, { method: "POST", user: "voter6" });
 
     const { hub, sent } = captureHub();
     const pollRes = await call(
@@ -332,7 +332,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("owner7", "plus");
     await seedUser("member7", "free");
     const { body } = await createClub("owner7");
-    await call(`/clubs/${body.club.id}/join`, { method: "POST", user: "member7" });
+    await call(`/reads/${body.club.id}/join`, { method: "POST", user: "member7" });
     await call(`/clubs/${body.club.id}/polls`, {
       method: "POST",
       user: "owner7",
@@ -355,8 +355,9 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       .select()
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, "member7"));
-    expect(rows.map((r) => r.type).sort()).toEqual(["meeting_reminder", "poll"]);
-    for (const n of rows) expect(n.data).toMatchObject({ clubId: body.club.id });
+    expect(rows.map((r) => r.type).sort()).toEqual(["meeting_reminder", "poll", "seat_confirmed"]);
+    for (const n of rows.filter((r) => r.type !== "seat_confirmed"))
+      expect(n.data).toMatchObject({ clubId: body.club.id });
   });
 
   it("a member's live socket upgrades through the API to the club's ClubRoom", async () => {
@@ -389,7 +390,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     const { body } = await createClub("owner8");
     const id = body.club.id;
     for (const user of ["banned1", "plain1"]) {
-      await call(`/clubs/${id}/join`, { method: "POST", user });
+      await call(`/reads/${id}/join`, { method: "POST", user });
     }
     const thread = await call(`/clubs/${id}/threads`, {
       method: "POST",
@@ -405,12 +406,12 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     });
     expect(outsiderPost.status).toBe(403);
 
-    const ban = await call(`/clubs/${id}/members/banned1/ban`, { method: "POST", user: "owner8" });
+    const ban = await call(`/reads/${id}/seats/banned1/ban`, { method: "POST", user: "owner8" });
     expect(ban.status).toBe(200);
 
-    const leave = await call(`/clubs/${id}/members/me`, { method: "DELETE", user: "banned1" });
+    const leave = await call(`/reads/${id}/seats/me`, { method: "DELETE", user: "banned1" });
     expect(leave.status).toBe(403);
-    const rejoin = await call(`/clubs/${id}/join`, { method: "POST", user: "banned1" });
+    const rejoin = await call(`/reads/${id}/join`, { method: "POST", user: "banned1" });
     expect(rejoin.status).toBe(403);
 
     const announce = await call(`/clubs/${id}/threads`, {
@@ -427,7 +428,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     await seedUser("outsider2", "free");
     const { body } = await createClub("leaver");
     const clubId = body.club.id;
-    await call(`/clubs/${clubId}/join`, { method: "POST", user: "stayer" });
+    await call(`/reads/${clubId}/join`, { method: "POST", user: "stayer" });
     const threadRes = await call(`/clubs/${clubId}/threads`, {
       method: "POST",
       user: "stayer",

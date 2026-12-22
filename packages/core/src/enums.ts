@@ -90,6 +90,9 @@ export const clubMemberStatusValues = tuple([
   "invited",
   "requested",
   "waitlisted",
+  "pending_payment",
+  "past_due",
+  "ended",
   "banned",
   "left",
 ] as const);

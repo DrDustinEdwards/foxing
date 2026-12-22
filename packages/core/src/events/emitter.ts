@@ -107,7 +107,7 @@ const handlers: EventHandlers = {
           userId: actor.userId,
           type: "club_approval",
           title: "Request approved",
-          body: `You are now a member of ${clubName}.`,
+          body: `Your seat in ${clubName} was approved.`,
           data: { clubId },
         },
       ],

@@ -1,4 +1,4 @@
-// Thin handlers: guard the session, validate, call the core clubs domain (authorizes, commits to D1, emits), then the injected hub.
+// What the club screens still read and write of a club itself and its talk; every seat move is routes/reads.ts. Thin handlers: guard the session, validate, call the core clubs domain (authorizes, commits to D1, emits), then the injected hub.
 // D1 commits first, then the DO fans out; the DO never writes D1.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono } from "hono";
@@ -7,17 +7,15 @@ import {
   clubPollsMeetingsDomain,
   clubsDomain,
   clubsRepo,
-  banMemberInput,
+  isActiveMember,
   createClubInput,
   createMeetingInput,
   createPollInput,
   createScheduleInput,
   createThreadInput,
   createPostInput,
-  muteMemberInput,
   removePostInput,
   rsvpInput,
-  setRoleInput,
   updateClubInput,
   votePollInput,
   views,
@@ -40,7 +38,6 @@ async function notify(c: Context<Env>, clubId: string, live: LiveMessage | LiveM
   }
 }
 
-// Same for closing a departed or banned member's live sockets: the D1 change already stands.
 clubRoutes.get("/clubs", async (c) => {
   return c.json({ clubs: await views.publicClubs(c.get("db")) });
 });
@@ -63,23 +60,6 @@ clubRoutes.get("/threads/:id", async (c) => {
   return c.json(page);
 });
 
-clubRoutes.get("/join/:code", async (c) => {
-  const club = await clubsRepo.getClubByJoinCode(c.get("db"), c.req.param("code"));
-  if (!club) throw errors.notFound("This invite link is no longer valid.");
-  const memberCount = await clubsRepo.countActiveMembers(c.get("db"), club.id);
-  return c.json({
-    club: {
-      id: club.id,
-      slug: club.slug,
-      name: club.name,
-      description: club.description,
-      coverUrl: club.coverUrl,
-      memberApproval: club.memberApproval,
-    },
-    memberCount,
-  });
-});
-
 clubRoutes.post("/clubs", rateLimit("write"), async (c) => {
   const { session } = actorOf(c);
   // Clubs are free: creating, joining, posting, polls, and inline passage comments are
@@ -100,94 +80,6 @@ clubRoutes.delete("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   await clubsDomain.deleteClub(c.get("db"), actor, c.req.param("id"));
   return c.json({ ok: true });
-});
-
-clubRoutes.post("/clubs/:id/invite-code", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const joinCode = await clubsDomain.rotateInviteCode(c.get("db"), actor, c.req.param("id"));
-  return c.json({ joinCode });
-});
-
-clubRoutes.post("/clubs/:id/join", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const member = await clubsDomain.joinClub(c.get("db"), actor, c.req.param("id"));
-  return c.json({ member }, 201);
-});
-
-clubRoutes.post("/join/:code", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { member, club } = await clubsDomain.joinByCode(c.get("db"), actor, c.req.param("code"));
-  return c.json({ member, club }, 201);
-});
-
-clubRoutes.delete("/clubs/:id/members/me", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  await clubsDomain.leaveClub(c.get("db"), actor, c.req.param("id"));
-  await c.get("hub").disconnect(c.req.param("id"), actor.userId);
-  return c.json({ ok: true });
-});
-
-clubRoutes.post("/clubs/:id/members/:userId/approve", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const member = await clubsDomain.approveMember(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    c.req.param("userId"),
-  );
-  return c.json({ member });
-});
-
-clubRoutes.post("/clubs/:id/members/:userId/ban", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { reason } = await parseOptionalJson(c, banMemberInput);
-  const member = await clubsDomain.banMember(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    c.req.param("userId"),
-    reason,
-  );
-  await c.get("hub").disconnect(c.req.param("id"), c.req.param("userId"));
-  return c.json({ member });
-});
-
-clubRoutes.post("/clubs/:id/members/:userId/unban", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const member = await clubsDomain.unbanMember(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    c.req.param("userId"),
-  );
-  return c.json({ member });
-});
-
-clubRoutes.post("/clubs/:id/members/:userId/mute", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { minutes } = await parseJson(c, muteMemberInput);
-  const member = await clubsDomain.muteMember(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    c.req.param("userId"),
-    minutes,
-    Date.now(),
-  );
-  return c.json({ member });
-});
-
-clubRoutes.post("/clubs/:id/members/:userId/role", rateLimit("write"), async (c) => {
-  const { actor } = actorOf(c);
-  const { role } = await parseJson(c, setRoleInput);
-  const member = await clubsDomain.setMemberRole(
-    c.get("db"),
-    actor,
-    c.req.param("id"),
-    c.req.param("userId"),
-    role,
-  );
-  return c.json({ member });
 });
 
 clubRoutes.post("/clubs/:id/threads", rateLimit("write"), async (c) => {
@@ -324,7 +216,7 @@ clubRoutes.get("/clubs/:id/live", async (c) => {
   const session = requireSession(c);
   const clubId = c.req.param("id");
   const membership = await clubsRepo.getMembership(c.get("db"), clubId, session.id);
-  if (!membership || membership.status !== "active") {
+  if (!membership || !isActiveMember(membership.status)) {
     throw errors.forbidden("Join this club to connect to its live room.");
   }
   return c.get("hub").connect(clubId, session.id, c.req.raw);

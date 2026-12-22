@@ -31,30 +31,34 @@ describe("command-palette federated search (public only)", () => {
     expect(usernames).not.toContain("marlowe_private");
   });
 
-  it("finds public clubs and hides private ones", async () => {
-    await db().insert(schema.clubs).values({
-      id: "c1",
-      name: "Gothic Readers",
-      slug: "gothic-readers",
-      creatorId: "clubowner",
-      visibility: "public",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    await db().insert(schema.clubs).values({
-      id: "c2",
-      name: "Gothic Secret Society",
-      slug: "gothic-secret",
-      creatorId: "clubowner",
-      visibility: "private",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+  it("finds public clubs and hides private ones and drafts", async () => {
+    const club = { creatorId: "clubowner", createdAt: new Date(), updatedAt: new Date() };
+    await db()
+      .insert(schema.clubs)
+      .values([
+        {
+          ...club,
+          id: "c1",
+          name: "Gothic Readers",
+          slug: "gothic-readers",
+          publishedAt: new Date(),
+        },
+        {
+          ...club,
+          id: "c2",
+          name: "Gothic Secret Society",
+          slug: "gothic-secret",
+          visibility: "private",
+          publishedAt: new Date(),
+        },
+        { ...club, id: "c3", name: "Gothic Draft", slug: "gothic-draft" },
+      ]);
 
     const hits = await clubsRepo.searchClubs(db(), "gothic", 10);
     const slugs = hits.map((h) => h.slug);
     expect(slugs).toContain("gothic-readers");
     expect(slugs).not.toContain("gothic-secret");
+    expect(slugs).not.toContain("gothic-draft");
   });
 
   it("returns nothing for a one-character query", async () => {

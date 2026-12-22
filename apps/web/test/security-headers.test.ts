@@ -66,13 +66,14 @@ describe("security headers the live check cannot reach", () => {
     expect(failed(response.headers)).toEqual([]);
   });
 
-  it("a release's chapter file is not handed to a visitor who is not its writer", async () => {
-    await env.MEDIA.put(
-      "reader/r_abcdefghijklmn/ch-one.xhtml",
-      "<html><body>Unreleased.</body></html>",
-    );
-    const { response, body } = await fetchPath("/reader-assets/r_abcdefghijklmn/ch-one.xhtml");
-    expect(response.status).toBe(404);
-    expect(body).not.toContain("Unreleased");
+  it("an upload's or a release's files are not found by anyone signed out, even where the file exists", async () => {
+    for (const slug of ["u_someones", "r_a_release"]) {
+      await env.MEDIA.put(`reader/${slug}/ch-one.xhtml`, "<p>Private.</p>");
+      await env.MEDIA.put(`reader/${slug}/manifest.json`, "{}");
+      for (const file of ["ch-one.xhtml", "manifest.json"]) {
+        const { response } = await fetchPath(`/reader-assets/${slug}/${file}`);
+        expect(response.status).toBe(404);
+      }
+    }
   });
 });
