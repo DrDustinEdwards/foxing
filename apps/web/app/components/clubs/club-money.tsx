@@ -22,17 +22,20 @@ const cents = (form: FormData, name: string) => {
 };
 
 /**
- * A meeting's money, as every member sees it: the ticket's price, or the cost, what it was for, each person's share and how much
- * has come in. The people leading set it; `mayPay` is false for a meeting that is over or called off.
+ * A meeting's money, as every member sees it: the ticket's price, or the cost, what it was for, what each person pays toward it
+ * and how much has come in. The people leading set it. `mayPay` is false for a meeting that is over or called off, and `owner`
+ * is the leader the money goes to, who never pays.
  */
 export function MeetingMoney({
   meeting,
   leads,
+  owner,
   viewerId,
   mayPay,
 }: {
   meeting: ReadMeeting;
   leads: boolean;
+  owner: boolean;
   viewerId: string;
   mayPay: boolean;
 }) {
@@ -40,32 +43,32 @@ export function MeetingMoney({
   const set = useSetMeetingMoney(meeting.id);
   const checkout = useMeetingCheckout(meeting.id);
   const [open, setOpen] = useState(false);
+  const [shared, setShared] = useState(!!m?.costCents);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const shared = form.get("kind") === "cost";
-    const amount = cents(form, "amount");
     const saved = await set.run({
-      priceCents: shared ? null : amount,
-      costCents: shared ? amount : null,
+      priceCents: cents(form, shared ? "each" : "amount"),
+      costCents: shared ? cents(form, "amount") : null,
       costNote: shared ? String(form.get("note") ?? "").trim() || null : null,
     });
     if (saved) setOpen(false);
   }
 
   const mine = m?.paidBy.includes(viewerId);
+  const usd = (n: number | null) => money(n ?? 0, "usd");
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       {m ? (
         <p className="cap-text" data-size="small" data-face="ui">
-          {m.priceCents
-            ? `Ticket ${money(m.priceCents, "usd")}`
-            : `${m.costNote ?? "Shared cost"} ${money(m.costCents ?? 0, "usd")}, ${money(m.dueCents, "usd")} each`}
-          {` · ${money(m.paidCents, "usd")} paid by ${m.paidBy.length}`}
+          {m.costCents
+            ? `${m.costNote ?? "Shared cost"} ${usd(m.costCents)} · ${usd(m.priceCents)} each`
+            : `Ticket ${usd(m.priceCents)}`}
+          {` · ${usd(m.paidCents)} paid by ${m.paidBy.length}`}
         </p>
       ) : null}
-      {m && mayPay && !mine ? (
+      {m && mayPay && !mine && !owner && m.dueCents > 0 ? (
         <button
           type="button"
           className="cap-btn"
@@ -73,7 +76,7 @@ export function MeetingMoney({
           disabled={checkout.pending}
           onClick={() => void checkout.run().then(leave)}
         >
-          {m.priceCents ? "Buy a ticket" : "Pay your share"} ({money(m.dueCents, "usd")})
+          {m.costCents ? "Pay your share" : "Buy a ticket"} ({usd(m.dueCents)})
         </button>
       ) : null}
       {m && mine ? (
@@ -89,10 +92,10 @@ export function MeetingMoney({
       {open ? (
         <form onSubmit={(e) => void save(e)} className="cap-stack" data-gap="2">
           <select
-            name="kind"
             aria-label="What the money is"
             className="cap-input"
-            defaultValue={m?.costCents ? "cost" : "price"}
+            value={shared ? "cost" : "price"}
+            onChange={(e) => setShared(e.target.value === "cost")}
           >
             <option value="price">A ticket each person buys</option>
             <option value="cost">A cost everyone going shares</option>
@@ -100,19 +103,34 @@ export function MeetingMoney({
           <input
             name="amount"
             inputMode="decimal"
-            aria-label="Amount in US dollars; empty for none"
-            placeholder="Amount in US dollars"
-            defaultValue={m ? String((m.priceCents ?? m.costCents ?? 0) / 100) : ""}
+            aria-label={
+              shared ? "The whole cost in US dollars" : "Ticket price in US dollars; empty for none"
+            }
+            placeholder={shared ? "The whole cost in US dollars" : "Ticket price in US dollars"}
+            defaultValue={m ? String((m.costCents ?? m.priceCents ?? 0) / 100) : ""}
             className="cap-input"
           />
-          <input
-            name="note"
-            maxLength={120}
-            aria-label="What a shared cost was for"
-            placeholder="What a shared cost was for"
-            defaultValue={m?.costNote ?? ""}
-            className="cap-input"
-          />
+          {shared ? (
+            <>
+              <input
+                name="each"
+                inputMode="decimal"
+                required
+                aria-label="What each person pays in US dollars"
+                placeholder="What each person pays"
+                defaultValue={m?.costCents ? String((m.priceCents ?? 0) / 100) : ""}
+                className="cap-input"
+              />
+              <input
+                name="note"
+                maxLength={120}
+                aria-label="What the cost was for"
+                placeholder="What the cost was for"
+                defaultValue={m?.costNote ?? ""}
+                className="cap-input"
+              />
+            </>
+          ) : null}
           <button type="submit" className="cap-btn" data-size="sm" disabled={set.pending}>
             Save
           </button>
@@ -125,18 +143,21 @@ export function MeetingMoney({
 
 /**
  * What a member can pay for beyond their own place: a seat for someone else, with the link to send them, and a donation to the
- * club. The gift is offered only where a seat has a price.
+ * club. The gift is offered only where a seat has a price and anyone may take one: where the leader approves each member, the
+ * leader invites them.
  */
 export function GiveSection({
   readId,
   price,
   origin,
+  ...p
 }: {
   readId: string;
   price: ReadPrice | null;
   origin: string;
+  memberApproval: boolean;
 }) {
-  const sells = !!price && price.kind !== "group";
+  const sells = !!price && price.kind !== "group" && !p.memberApproval;
   const gift = useGiftCheckout(readId);
   const gifts = useGifts(readId, sells);
   const give = useGive(readId);

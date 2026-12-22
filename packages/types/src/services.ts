@@ -136,19 +136,22 @@ export interface Gift {
   code: string | null;
 }
 
-/** PUT /meetings/:id/money. A meeting has a ticket price or a shared cost, never both; null clears one. */
+/**
+ * PUT /meetings/:id/money. A ticket is `priceCents` alone. A shared cost is `costCents`, the whole cost, with `priceCents` as what
+ * each person pays toward it. Null or absent clears.
+ */
 export interface MeetingMoneyInput {
   priceCents?: number | null;
   costCents?: number | null;
   costNote?: string | null;
 }
 
-/** A meeting's money, shown to every member: a ticket price, or a cost the people coming share and what it was for. */
+/** A meeting's money, shown to every member: a ticket price, or a cost the people coming share, what it was for and each one's share. */
 export interface MeetingMoney {
   priceCents: number | null;
   costCents: number | null;
   costNote: string | null;
-  /** What the viewer would pay now: the ticket, or the cost over everyone going. */
+  /** What the viewer would pay now: the ticket, or their share, which is no more than what is left of the cost. 0 once it is covered. */
   dueCents: number;
   /** What has been paid so far, less refunds. */
   paidCents: number;

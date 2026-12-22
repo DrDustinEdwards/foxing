@@ -20,12 +20,18 @@ import type { Db } from "../db";
 import { clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
-import { readState } from "./reads";
 import { domainErrors } from "./errors";
-import { type OpenedCheckout, claimOrder, openCheckout, sells, sellsFor } from "./checkout";
+import {
+  type OpenedCheckout,
+  claimOrder,
+  openCheckout,
+  pageOf,
+  requireOpenTo,
+  sells,
+  sellsFor,
+} from "./checkout";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
-import { chapterSpans } from "../repositories/reads";
 
 export type Money = { db: Db; client: BillingClient };
 export type Buyer = { userId: string; email: string };
@@ -109,9 +115,9 @@ export async function sendAgeSignal(m: Money, userId: string, signal: W.AgeSigna
   if (!under18 && !(signal.lowerBound !== null && signal.lowerBound >= 18)) return;
   await profilesRepo.setStoreUnder18(m.db, userId, under18, new Date());
   if (!under18) return;
-  // A seat's checkout opened before the store spoke cannot be paid now.
+  // A checkout opened before the store spoke cannot be paid now. Plus is the store's own to sell.
   for (const order of await ordersRepo.listChargeableOrders(m.db, userId))
-    if (order.kind === "seat") await closeCheckout(m, order);
+    if (order.kind !== "plus") await closeCheckout(m, order);
 }
 
 // Checkout
@@ -179,10 +185,7 @@ export async function startSeatCheckout(
     throw domainErrors.notFound("Read not found.");
   if (!sells(club) || !club.priceCents || !club.priceKind)
     throw domainErrors.conflict("This read is not selling seats.");
-  // Finished by its leader or by its dates: its last chapter opened two weeks ago.
-  const span = (await chapterSpans(m.db, [clubId])).get(clubId);
-  if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
-    throw domainErrors.conflict("This read has finished.");
+  await requireOpenTo(m.db, club, buyer.userId, now);
   const house = (await sellsFor(m.db, club, buyer.userId, ctx.isAdmin)) === "house";
 
   const group = club.priceKind === "group";
@@ -198,7 +201,7 @@ export async function startSeatCheckout(
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
   };
-  const page = `${ctx.origin}/reads/${club.slug ?? club.id}`;
+  const page = pageOf(ctx.origin, club);
 
   if (input.invoice) {
     if (!group || !leads)
@@ -396,7 +399,7 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
 }
 
 /** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */
-async function closeCheckout(m: Money, order: Order): Promise<void> {
+export async function closeCheckout(m: Money, order: Order): Promise<void> {
   if (order.status !== "pending") return;
   const { stripeCheckoutId } = order;
   if (stripeCheckoutId)

@@ -306,14 +306,16 @@ export function MeetingsSection({
   leads,
   viewerId,
   sets,
+  owner,
 }: {
   readId: string;
   meetings: ReadMeeting[];
   /** May add a meeting: a read's leaders, and in a book club every member. */
   leads: boolean;
-  /** The viewer, where the page shows a meeting's price or shared cost; `sets` when they lead and may set it. */
+  /** The viewer, where the page shows a meeting's price or shared cost; `sets` when they lead and may set it, `owner` when the money is theirs. */
   viewerId?: string;
   sets?: boolean;
+  owner?: boolean;
 }) {
   const now = useNow(60_000);
   const createMeeting = useCreateMeeting();
@@ -411,6 +413,7 @@ export function MeetingsSection({
                 <MeetingMoney
                   meeting={m}
                   leads={!!sets}
+                  owner={!!owner}
                   viewerId={viewerId}
                   mayPay={!m.isCancelled && m.meetingDate > now}
                 />

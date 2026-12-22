@@ -184,12 +184,14 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             leads={leads}
             viewerId={viewerId}
             sets={leads}
+            owner={seat.role === "owner"}
           />
           <Members readId={read.id} title="Readers" />
           {seat.role === "owner" ? null : (
             <Leave
               readId={read.id}
               label="Leave this read"
+              order={seat.order}
               // The page is asked for again from the server: a listed read shows its public page, a link-only one is not found.
               onLeft={() => window.location.reload()}
             />

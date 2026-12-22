@@ -1,56 +1,85 @@
 // What an order buys, by its kind, and how it is given and taken away. A seat order seats its buyer; a gift seats whoever claimed it;
 // a ticket (a meeting's price, or a share of its cost) says its buyer is going; a donation buys nothing. The seat itself is orders.ts.
 import { and, eq, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Db } from "../db";
 import { clubMeetingRsvps, clubMembers, clubs, orders } from "../schema";
-import { type Order, type Stmt, endSeatStmt, paidStmts as seatPaidStmts } from "./orders";
+import {
+  type Order,
+  type Stmt,
+  endSeatStmt,
+  paidStmts as seatPaidStmts,
+  seatOrderOf,
+} from "./orders";
 
 /** Who sits in the seat an order pays for: its buyer, or for a gift whoever claimed it. */
 export const seatOf = (order: Pick<Order, "kind" | "userId" | "forUserId">) =>
   order.kind === "gift" ? order.forUserId : order.userId;
 
-/** The seats a new member of a club gets in what it is reading: every unfinished read of the club that has no price of its own. */
+/**
+ * The seats a new member of a club gets in what it is reading: every unfinished read of the club that has no price of its own. They
+ * are written in the batch that seats the person in the club, after that statement; the last one takes them back if the club seat was
+ * not given after all (the order had closed, the person was removed, someone else claimed the gift first).
+ */
 export async function clubReadSeatStmts(
   db: Db,
   clubId: string,
   userId: string,
   now: Date,
 ): Promise<Stmt[]> {
-  const [reads, [seat]] = await Promise.all([
+  const reads = await db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(
+      and(
+        eq(clubs.clubId, clubId),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt),
+        isNull(clubs.priceCents),
+        ne(clubs.creatorId, userId),
+      ),
+    );
+  if (reads.length === 0) return [];
+  const ids = reads.map((read) => read.id);
+  const inClub = alias(clubMembers, "in_club");
+  const clubSeat = db
+    .select({ id: inClub.userId })
+    .from(inClub)
+    .where(
+      and(
+        eq(inClub.clubId, clubId),
+        eq(inClub.userId, userId),
+        inArray(inClub.status, ["active", "past_due"]),
+      ),
+    );
+  return [
+    ...ids.map((id) =>
+      db
+        .insert(clubMembers)
+        .values({ clubId: id, userId, status: "active", joinedAt: now })
+        .onConflictDoUpdate({
+          target: [clubMembers.clubId, clubMembers.userId],
+          set: { status: "active", joinedAt: now },
+          setWhere: inArray(clubMembers.status, ["left", "ended", "invited"]),
+        }),
+    ),
     db
-      .select({ id: clubs.id })
-      .from(clubs)
+      .update(clubMembers)
+      .set({ status: "ended" })
       .where(
         and(
-          eq(clubs.clubId, clubId),
-          isNull(clubs.finishedAt),
-          isNull(clubs.cancelledAt),
-          isNull(clubs.priceCents),
-          ne(clubs.creatorId, userId),
+          eq(clubMembers.userId, userId),
+          inArray(clubMembers.clubId, ids),
+          eq(clubMembers.status, "active"),
+          notExists(clubSeat),
         ),
       ),
-    db
-      .select({ status: clubMembers.status })
-      .from(clubMembers)
-      .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId))),
-  ]);
-  // Someone removed from the club while they were paying gets no seat, and their money back.
-  if (seat?.status === "banned") return [];
-  return reads.map((read) =>
-    db
-      .insert(clubMembers)
-      .values({ clubId: read.id, userId, status: "active", joinedAt: now })
-      .onConflictDoUpdate({
-        target: [clubMembers.clubId, clubMembers.userId],
-        set: { status: "active", joinedAt: now },
-        setWhere: inArray(clubMembers.status, ["left", "ended", "invited"]),
-      }),
-  );
+  ];
 }
 
 /**
- * "Stripe says paid" for any order: what `paidStmts` writes, for a ticket the buyer's "going", and for a club's dues a seat in
- * what the club is reading. Safe to run twice, as it is.
+ * "Stripe says paid" for any order: what `paidStmts` writes, and for an order still pending a ticket's "going" and, for a club's
+ * dues, a seat in what the club is reading. A renewal, or a payment that finds its order closed, gives neither again.
  */
 export async function paidStmts(
   db: Db,
@@ -58,11 +87,13 @@ export async function paidStmts(
   ids: Parameters<typeof seatPaidStmts>[2],
   now: Date,
 ): Promise<Stmt[]> {
+  const paid = seatPaidStmts(db, order, ids, now);
+  if (order.status !== "pending" || !order.userId) return paid;
   const stmts: Stmt[] = [];
-  if (order.kind === "seat" && order.priceKind !== "group" && order.clubId && order.userId)
+  if (order.kind === "seat" && order.priceKind !== "group" && order.clubId)
     stmts.push(...(await clubReadSeatStmts(db, order.clubId, order.userId, now)));
-  if (order.kind === "ticket" && order.meetingId && order.userId)
-    stmts.push(
+  if (order.kind === "ticket" && order.meetingId)
+    stmts.unshift(
       db
         .insert(clubMeetingRsvps)
         .values({ meetingId: order.meetingId, userId: order.userId, status: "going" })
@@ -72,7 +103,8 @@ export async function paidStmts(
           setWhere: sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'pending')`,
         }),
     );
-  return [...stmts, ...seatPaidStmts(db, order, ids, now)];
+  // The seat first: the club's reads follow it, and the order's own statement is last of all.
+  return [...paid.slice(0, -1), ...stmts, ...paid.slice(-1)];
 }
 
 /**
@@ -113,8 +145,7 @@ export function endStmts(db: Db, order: Order): Stmt[] {
     .where(
       and(
         eq(orders.clubId, clubMembers.clubId),
-        eq(orders.userId, userId),
-        eq(orders.kind, "seat"),
+        seatOrderOf(userId),
         inArray(orders.status, ["paid", "past_due", "disputed"]),
       ),
     );

@@ -134,16 +134,22 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             leads
             viewerId={viewerId}
             sets={leads}
+            owner={seat.role === "owner"}
           />
           {seat.role === "owner" ? null : (
-            <GiveSection readId={club.id} price={club.price} origin={origin} />
+            <GiveSection
+              readId={club.id}
+              price={club.price}
+              origin={origin}
+              memberApproval={club.memberApproval}
+            />
           )}
           {seat.seesMoney && seat.role !== "owner" ? (
             <section className="cap-stack" data-gap="4">
               <h2 className="cap-title" data-size="4">
                 Earnings
               </h2>
-              <LeadEarnings readId={club.id} />
+              <LeadEarnings readId={club.id} helper />
             </section>
           ) : null}
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
@@ -151,6 +157,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             <Leave
               readId={club.id}
               label="Leave this club"
+              order={seat.order}
               note="Leaving also gives up your seat in what the club is reading."
               onLeft={() => void navigate("/clubs")}
             />

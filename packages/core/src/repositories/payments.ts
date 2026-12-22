@@ -97,8 +97,9 @@ export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
 }
 
 /**
- * A read has a new leader: what its monthly seats and its open checkouts pay from now on is shared with them, or stays with Foxing
- * on a house read. Not a class's order with a buyer, which is a leader paying for their own class.
+ * A read has a new leader: what its monthly seats and its open checkouts (a seat's, a ticket's, a gift's, a donation's) pay from
+ * now on is shared with them, or stays with Foxing on a house read. Not a class's order with a buyer, which is a leader paying for
+ * their own class.
  */
 export async function setReadTransfer(db: Db, clubId: string, transfer: "leader" | "none") {
   await db
@@ -107,9 +108,9 @@ export async function setReadTransfer(db: Db, clubId: string, transfer: "leader"
     .where(
       and(
         eq(orders.clubId, clubId),
-        eq(orders.kind, "seat"),
         or(
           and(
+            eq(orders.kind, "seat"),
             inArray(orders.priceKind, ["monthly", "yearly"]),
             inArray(orders.status, ["paid", "past_due", "disputed"]),
           ),
@@ -338,7 +339,7 @@ export async function listUnseatedPayments(db: Db, limit: number) {
     .innerJoin(orders, eq(orders.id, orderPayments.orderId))
     .where(
       and(
-        eq(orders.kind, "seat"),
+        ne(orders.kind, "plus"),
         eq(orders.status, "expired"),
         lt(orderPayments.refundedCents, orderPayments.amountCents),
       ),

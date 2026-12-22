@@ -258,6 +258,9 @@ describe("refundableCents for a club's money", () => {
     for (const by of ["removed", "canceled"] as const)
       expect(refundableCents({ ...dues, by })).toBe(2650);
     expect(refundableCents({ ...dues, by: "leader" })).toBe(3650);
+    // Counted in whole days: asked again an hour later, the same amount, so Stripe sees the same refund and not a second one.
+    const later = { ...dues, by: "removed" as const, now: now + 60 * 60_000 };
+    expect(refundableCents(later)).toBe(refundableCents({ ...later, now: now + 2 * 60 * 60_000 }));
     // Dues paid once have no time left to count.
     const once = { ...dues, order: { ...dues.order, priceKind: "once", periodEnd: null } };
     expect(refundableCents({ ...once, by: "removed" })).toBe(0);
@@ -272,17 +275,24 @@ describe("refundableCents for a club's money", () => {
     expect(refundableCents({ ...ticket, meetingAt: now + DAY })).toBe(3650);
     expect(refundableCents({ ...ticket, by: "canceled", meetingAt: now + DAY })).toBe(3650);
     expect(refundableCents({ ...ticket, meetingAt: now - DAY })).toBe(0);
-    // A meeting already called off, or gone.
+    // A meeting called off never begins: its tickets go back whenever they are found. One that is gone gives nothing.
+    expect(refundableCents({ ...ticket, meetingAt: Infinity })).toBe(3650);
     expect(refundableCents({ ...ticket, meetingAt: null })).toBe(0);
     const give = { ...dues, order: { kind: "give", priceKind: "once", status: "paid" } };
     expect(refundableCents({ ...give, by: "canceled" })).toBe(0);
     expect(refundableCents({ ...give, by: "leader" })).toBe(3650);
   });
 
-  it("gives a gift back in full until someone claims it", () => {
+  it("gives a gift back in full until someone claims it, and then counts its year from the claim", () => {
     const gift = { ...dues, order: { ...dues.order, kind: "gift", forUserId: null } };
     expect(refundableCents(gift)).toBe(3650);
-    expect(refundableCents({ ...gift, order: { ...gift.order, forUserId: "bob" } })).toBe(0);
+    // Paid 100 days ago and claimed today: the year it pays for ends 365 days from now.
+    const claimed = { ...gift.order, forUserId: "bob", periodEnd: new Date(now + 365 * DAY) };
+    // Its buyer cannot take a claimed seat back.
+    expect(refundableCents({ ...gift, order: claimed })).toBe(0);
+    expect(refundableCents({ ...gift, by: "removed", order: claimed })).toBe(3650);
+    const used = { ...claimed, periodEnd: new Date(now + 265 * DAY) };
+    expect(refundableCents({ ...gift, by: "removed", order: used })).toBe(2650);
   });
 });
 

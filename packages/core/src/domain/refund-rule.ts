@@ -1,9 +1,11 @@
-import { SELF_PACED_REFUND_MS, recurs } from "../billing";
+import { SELF_PACED_REFUND_MS, periodDays, recurs } from "../billing";
 import type { Db } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo } from "../repositories";
 import type { Order, OrderPayment, ReadClock } from "../repositories/orders";
 
 // The refund rule (plan, design check finding 9)
+
+const DAY = 24 * 60 * 60_000;
 
 export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
 
@@ -13,8 +15,10 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
  * if no chapter has opened in it. A class's seats were paid for together and are given back together, only when its read is canceled.
  * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
- * closes the club. A ticket or a share of a meeting's cost: in full until the meeting begins. A gift nobody has claimed: in full; a
- * claimed one is its reader's seat. A donation: only when the leader gives it back.
+ * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
+ * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
+ * reader's seat, which its buyer cannot take back, and its month or year began when it was claimed. A donation: only when the leader
+ * gives it back.
  */
 export function refundableCents(a: {
   by: RefundAsk;
@@ -28,7 +32,7 @@ export function refundableCents(a: {
   now: number;
   /** The order is for a club's dues, not a read: a club has no chapters to count. */
   dues?: boolean;
-  /** When the meeting a ticket is for begins. */
+  /** When the meeting a ticket is for begins: never, once it is called off. Null when the meeting is gone. */
   meetingAt?: number | null;
 }): number {
   if (a.order.kind === "plus" || !a.payment) return 0;
@@ -39,13 +43,19 @@ export function refundableCents(a: {
   if (a.by === "leader") return left;
   if (a.order.kind === "give") return 0;
   if (a.order.kind === "ticket") return a.meetingAt && a.now < a.meetingAt ? left : 0;
-  if (a.order.kind === "gift" && !a.order.forUserId) return left;
+  if (a.order.kind === "gift" && (!a.order.forUserId || a.by === "buyer"))
+    return a.order.forUserId ? 0 : left;
   if (a.dues) {
-    if (a.now - paidAt <= SELF_PACED_REFUND_MS) return left;
     const end = a.order.periodEnd?.getTime();
-    if (a.by === "buyer" || !end || end <= paidAt) return 0;
-    const unused = Math.max(0, end - a.now) / (end - paidAt);
-    return Math.max(0, Math.ceil(a.payment.amountCents * unused) - a.payment.refundedCents);
+    const days = periodDays(a.order.priceKind);
+    const start = a.order.kind === "gift" && end ? end - days * DAY : paidAt;
+    if (a.now - start <= SELF_PACED_REFUND_MS) return left;
+    if (a.by === "buyer" || !end) return 0;
+    const unused = Math.min(days, Math.max(0, Math.floor((end - a.now) / DAY)));
+    return Math.max(
+      0,
+      Math.ceil((a.payment.amountCents * unused) / days) - a.payment.refundedCents,
+    );
   }
   if (recurs(a.order.priceKind)) return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
   if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
@@ -86,6 +96,6 @@ export async function refundable(
     finished,
     now: now.getTime(),
     dues: !club.currentBookId && !club.clubId,
-    meetingAt: meeting && !meeting.isCancelled ? meeting.meetingDate.getTime() : null,
+    meetingAt: meeting?.isCancelled ? Infinity : (meeting?.meetingDate.getTime() ?? null),
   });
 }

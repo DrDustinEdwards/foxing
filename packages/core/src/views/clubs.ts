@@ -51,7 +51,7 @@ export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId
         isCancelled: m.isCancelled,
         rsvps: counts,
         myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
-        money: await meetingMoney(db, m, viewerId, rsvps),
+        money: await meetingMoney(db, m, viewerId),
       };
     }),
   );

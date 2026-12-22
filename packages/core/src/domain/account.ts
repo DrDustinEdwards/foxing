@@ -3,7 +3,7 @@
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
-import { and, eq, getTableName, inArray, or } from "drizzle-orm";
+import { and, eq, getTableName, inArray, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -61,6 +61,7 @@ import {
   verification,
   vocabulary,
 } from "../schema";
+import { CANCELED } from "../repositories/orders";
 
 type Entry = {
   key: string;
@@ -317,6 +318,21 @@ async function erasureStatements(
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
     ...handover,
+    // A meeting they started in a club that stays is its leader's from now on: people may hold tickets to it.
+    db
+      .update(clubMeetings)
+      .set({ createdBy: sql`(SELECT creator_id FROM clubs WHERE id = ${clubMeetings.clubId})` })
+      .where(
+        and(
+          eq(clubMeetings.createdBy, userId),
+          sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${clubMeetings.clubId} AND creator_id != ${userId})`,
+        ),
+      ),
+    // A gift they claimed is spent: it does not open again for someone else, and is not its buyer's to take back.
+    db
+      .update(orders)
+      .set({ status: CANCELED })
+      .where(and(eq(orders.forUserId, userId), eq(orders.kind, "gift"), eq(orders.status, "paid"))),
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),

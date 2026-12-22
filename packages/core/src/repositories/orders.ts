@@ -125,7 +125,14 @@ export async function hasOpenInvoice(db: Db, clubId: string, payerEmail: string)
   return rows.length > 0;
 }
 
-/** A person's newest order that still gives a seat in the read. */
+/** The orders that can give this person a seat: their own, or a gift they claimed. */
+export const seatOrderOf = (userId: string) =>
+  or(
+    and(eq(orders.userId, userId), eq(orders.kind, "seat")),
+    and(eq(orders.forUserId, userId), eq(orders.kind, "gift")),
+  );
+
+/** A person's order that still gives a seat in the read: the one Stripe charges again first, then the newest. */
 export async function getSeatOrder(db: Db, clubId: string, userId: string): Promise<Order | null> {
   const [row] = await db
     .select()
@@ -133,15 +140,11 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
     .where(
       and(
         eq(orders.clubId, clubId),
-        // Their own, or a gift they claimed.
-        or(
-          and(eq(orders.userId, userId), eq(orders.kind, "seat")),
-          and(eq(orders.forUserId, userId), eq(orders.kind, "gift")),
-        ),
+        seatOrderOf(userId),
         inArray(orders.status, ["paid", "past_due", "disputed"]),
       ),
     )
-    .orderBy(desc(orders.createdAt))
+    .orderBy(sql`${orders.stripeSubscriptionId} IS NULL`, desc(orders.createdAt))
     .limit(1);
   return row ?? null;
 }
@@ -312,15 +315,14 @@ export function setSeatStmt(
 
 /**
  * Ends the seat one reader's order paid for (never called for a class's order, whose buyer is the leader). A seat the reader has
- * since bought again with another order is that order's, and stays, while that order is paid for or its dispute is undecided. So
+ * since bought again with another order, or been given, is that order's, and stays, while that order is paid for or its dispute is undecided. So
  * does the seat of someone who has since taken the read over: a leader's seat is not one an order pays for.
  */
 export function endSeatStmt(db: Db, order: Order): Stmt {
   const [clubId, userId] = [order.clubId ?? "", order.userId ?? ""];
   const again = and(
     eq(orders.clubId, clubId),
-    eq(orders.userId, userId),
-    eq(orders.kind, "seat"),
+    seatOrderOf(userId),
     ne(orders.id, order.id),
     inArray(orders.status, ["paid", "past_due", "disputed"]),
   );

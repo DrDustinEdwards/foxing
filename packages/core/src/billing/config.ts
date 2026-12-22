@@ -57,6 +57,9 @@ export const INVOICE_DAYS = 30;
 export const recurs = (priceKind: string | null) =>
   priceKind === "monthly" || priceKind === "yearly";
 
+/** The days one payment of a recurring price covers, as a gift of it and a refund of its unused part count them. */
+export const periodDays = (priceKind: string | null) => (priceKind === "yearly" ? 365 : 30);
+
 /** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
 export const sharePercent = (priceKind: string) =>
   priceKind === "share" ? 100 : LEADER_SHARE_PERCENT;

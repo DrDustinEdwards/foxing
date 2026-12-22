@@ -1,6 +1,6 @@
 // A club's money: dues, a meeting's ticket or shared cost, a seat given to someone else, a donation, and who may see the earnings.
 import type * as W from "@foxing/types";
-import { clubMoneyDomain, schema } from "@foxing/core";
+import { clubMoneyDomain, eraseAccountData, paymentsRepo, schema, seatBilling } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -49,6 +49,24 @@ async function joined(userId: string) {
   await member("c1", userId);
 }
 
+/** The club with dues by the year, reading one free read "r1", and Ann, who is not yet in it. */
+async function reading() {
+  const f = await club();
+  await seedRead("r1", { clubId: "c1", priceCents: null, priceKind: null });
+  await seedChapters("r1", 1, 2);
+  await adult("ann");
+  return f;
+}
+
+/** The club with dues paid once, Ann in it, and Bob and Cy, who are not. */
+async function giving() {
+  const f = await club({ priceKind: "once" });
+  await joined("ann");
+  await adult("bob");
+  await adult("cy");
+  return f;
+}
+
 /** Opens a checkout at `path` and has Stripe say it was paid; returns the order id. */
 async function pay(f: Fake, path: string, user: string, body?: unknown) {
   const res = await post(f, path, user, body);
@@ -71,15 +89,22 @@ const rsvpOf = async (userId: string) =>
       )
   )[0]?.status;
 
+const expire = (orderId: string) =>
+  db().update(schema.orders).set({ status: "expired" }).where(eq(schema.orders.id, orderId));
+const erase = (f: Fake, userId: string) =>
+  eraseAccountData(
+    db(),
+    userId,
+    {},
+    seatBilling(f.m, () => false),
+  );
+
 const meetingMoney = async (f: Fake, user: string) =>
   (await json<W.BookClubMemberPage>(await call(f, "GET", "/clubs/c1", user))).meetings[0].money;
 
 describe("a club's dues", () => {
   it("are charged each year, and seat the member in what the club is reading", async () => {
-    const f = await club();
-    await seedRead("r1", { clubId: "c1", priceCents: null, priceKind: null });
-    await seedChapters("r1", 1, 2);
-    await adult("ann");
+    const f = await reading();
     // Joining holds the place until it is paid for, as a read's seat is held.
     const asked = await json<{ seat: W.MySeat }>(await post(f, "/reads/c1/join", "ann"));
     expect(asked.seat.status).toBe("pending_payment");
@@ -129,6 +154,26 @@ describe("a club's dues", () => {
     expect((await call(f, "PATCH", "/reads/c1", "lead", { price: input.price })).status).toBe(422);
   });
 
+  it("seat nobody in the club's reads on a renewal, or when the payment finds its order closed", async () => {
+    const f = await reading();
+    await adult("bob");
+    await post(f, "/reads/c1/join", "ann");
+    const orderId = await pay(f, "/reads/c1/checkout", "ann");
+    // Ann leaves the read but stays in the club: the next year's payment does not put her back.
+    expect((await call(f, "DELETE", "/reads/r1/seats/me", "ann")).status).toBe(200);
+    await paid(f, orderId);
+    expect((await seatOf("r1", "ann"))?.status).toBe("left");
+
+    // Bob's checkout closed before his payment arrived: no seat anywhere, and the job sends the money back.
+    await post(f, "/reads/c1/join", "bob");
+    const late = await json<{ orderId: string }>(await post(f, "/reads/c1/checkout", "bob"));
+    await expire(late.orderId);
+    await paid(f, late.orderId);
+    expect(await seatOf("r1", "bob")).toBeUndefined();
+    await sweep(f);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${late.orderId}` }]);
+  });
+
   it("go back when the leader closes the club", async () => {
     const f = await club({ priceKind: "once" });
     await adult("ann");
@@ -165,6 +210,9 @@ describe("a meeting's ticket", () => {
     });
     expect(await rsvpOf("ann")).toBe("going");
     expect(await meetingMoney(f, "ann")).toMatchObject({ paidBy: ["ann"], myOrderId: orderId });
+    // A ticket holder who answered "maybe" can say going again without paying twice.
+    for (const status of ["maybe", "going"])
+      expect((await post(f, "/meetings/m1/rsvp", "ann", { status })).status).toBe(200);
     // Paid twice is refused; the price cannot move under someone who has paid.
     expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(409);
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 900 })).status).toBe(
@@ -201,21 +249,92 @@ describe("a meeting's ticket", () => {
     expect((await post(f, "/meetings/m1/cancel", "leader")).status).toBe(200);
     expect(f.asked.refunds.map((r) => r.amountCents)).toEqual([800, 800]);
   });
-});
 
-describe("a meeting's shared cost", () => {
-  it("is split over everyone going, shown to all, and passed on with no fee to Foxing", async () => {
+  it("is never the leader's to buy, and the last place is not sold twice", async () => {
     const f = await club();
     await joined("ann");
     await joined("bob");
-    const cost = { costCents: 6000, costNote: "Room and snacks" };
-    expect((await call(f, "PUT", "/meetings/m1/money", "leader", cost)).status).toBe(200);
+    await db().update(schema.clubMeetings).set({ rsvpLimit: 1 });
+    await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 800 });
+    // The money is the leader's own: they say going for free, and are sold nothing, here or as a gift.
+    expect((await post(f, "/meetings/m1/rsvp", "leader", { status: "going" })).status).toBe(200);
+    expect((await post(f, "/meetings/m1/checkout", "leader")).status).toBe(409);
+    expect((await post(f, "/reads/c1/gift", "leader")).status).toBe(409);
+
+    // Ann's open checkout holds the one place, and the price, until it is paid or runs out.
+    expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(200);
+    expect((await post(f, "/meetings/m1/checkout", "bob")).status).toBe(409);
+    expect((await call(f, "PUT", "/meetings/m1/money", "leader", {})).status).toBe(409);
+  });
+
+  it("goes back when its payment finds the order closed, and when its holder leaves or is removed", async () => {
+    const f = await club({ priceKind: null, priceCents: null });
+    await joined("ann");
+    await joined("bob");
+    await joined("cy");
+    await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 800 });
+    // Ann pays a checkout the under-18 signal from her phone's store had already closed.
+    const late = await json<{ orderId: string }>(await post(f, "/meetings/m1/checkout", "ann"));
+    const signal = { source: "apple", lowerBound: 13, upperBound: 17 };
+    expect((await post(f, "/me/age-signal", "ann", signal)).status).toBeLessThan(300);
+    expect(await orderOf(late.orderId)).toMatchObject({ status: "expired" });
+    await paid(f, late.orderId);
+    expect(await rsvpOf("ann")).toBeUndefined();
+    await sweep(f);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${late.orderId}` }]);
+
+    const bob = await pay(f, "/meetings/m1/checkout", "bob");
+    const cy = await pay(f, "/meetings/m1/checkout", "cy");
+    expect((await post(f, "/reads/c1/seats/bob/ban", "leader")).status).toBe(200);
+    expect((await call(f, "DELETE", "/reads/c1/seats/me", "cy")).status).toBe(200);
+    expect(await orderOf(bob)).toMatchObject({ status: "refunded" });
+    expect(await orderOf(cy)).toMatchObject({ status: "refunded" });
+  });
+
+  it("stays good when the member who started the meeting deletes their account", async () => {
+    const f = await club();
+    await joined("ann");
+    await joined("bob");
+    await db().update(schema.clubMeetings).set({ createdBy: "bob" });
+    await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 800 });
+    const orderId = await pay(f, "/meetings/m1/checkout", "ann");
+    await erase(f, "bob");
+    // The meeting is the leader's now, and Ann's ticket is still a ticket to it.
+    expect(await db().select().from(schema.clubMeetings)).toMatchObject([{ createdBy: "leader" }]);
+    expect(await orderOf(orderId)).toMatchObject({ meetingId: "m1", status: "paid" });
+    expect((await post(f, "/meetings/m1/rsvp", "ann", { status: "not_going" })).status).toBe(200);
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded" });
+  });
+
+  it("follows a new leader while its checkout is open", async () => {
+    const f = await club();
+    await joined("ann");
+    await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 800 });
+    const { orderId } = await json<{ orderId: string }>(
+      await post(f, "/meetings/m1/checkout", "ann"),
+    );
+    await paymentsRepo.setReadTransfer(db(), "c1", "none");
+    expect(await orderOf(orderId)).toMatchObject({ transfer: "none" });
+  });
+});
+
+describe("a meeting's shared cost", () => {
+  it("is the same share for each person, shown to all, never more than the cost, with no fee to Foxing", async () => {
+    const f = await club();
+    for (const who of ["ann", "bob", "cy", "dee"]) await joined(who);
+    // The whole cost, and what each person pays toward it.
+    const note = { costNote: "Room and snacks" };
+    const put = (body: object) => call(f, "PUT", "/meetings/m1/money", "leader", body);
+    expect((await put({ costCents: 5000, ...note })).status).toBe(422);
+    expect((await put({ costCents: 5000, priceCents: 6000, ...note })).status).toBe(422);
+    expect((await put({ costCents: 5000, priceCents: 2000, ...note })).status).toBe(200);
     // Saying going is free here; paying comes after.
     for (const who of ["leader", "ann", "bob"])
       expect((await post(f, "/meetings/m1/rsvp", who, { status: "going" })).status).toBe(200);
     expect(await meetingMoney(f, "ann")).toMatchObject({
-      costCents: 6000,
+      costCents: 5000,
       costNote: "Room and snacks",
+      priceCents: 2000,
       dueCents: 2000,
       paidCents: 0,
     });
@@ -230,15 +349,20 @@ describe("a meeting's shared cost", () => {
     await sweep(f);
     // All of it, less only what the card cost.
     expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 1941, feeCents: 0 });
+
+    // The last share is what is left of the cost, and once it is covered nobody is asked for more.
+    await pay(f, "/meetings/m1/checkout", "bob");
+    expect(await orderOf(await pay(f, "/meetings/m1/checkout", "cy"))).toMatchObject({
+      amountCents: 1000,
+    });
+    expect(await meetingMoney(f, "dee")).toMatchObject({ paidCents: 5000, dueCents: 0 });
+    expect((await post(f, "/meetings/m1/checkout", "dee")).status).toBe(409);
   });
 });
 
 describe("a seat given to someone else", () => {
   it("is paid by one person and claimed once by whoever opens its link", async () => {
-    const f = await club({ priceKind: "once" });
-    await joined("ann");
-    await adult("bob");
-    await adult("cy");
+    const f = await giving();
     const orderId = await pay(f, "/reads/c1/gift", "ann");
     const { gifts } = await json<{ gifts: W.Gift[] }>(
       await call(f, "GET", "/reads/c1/gifts", "ann"),
@@ -255,6 +379,10 @@ describe("a seat given to someone else", () => {
     // Claimed, its link is spent.
     const after = await json<{ gifts: W.Gift[] }>(await call(f, "GET", "/reads/c1/gifts", "ann"));
     expect(after.gifts[0].code).toBeNull();
+
+    // Asked again, Bob's claim answers the same; the seat is his, so Ann cannot take it back.
+    expect((await post(f, `/gifts/${code}/claim`, "bob")).status).toBe(200);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
 
     // The leader removes Bob: the gift's money goes back to Ann, who paid.
     expect((await post(f, "/reads/c1/seats/bob/ban", "leader")).status).toBe(200);
@@ -282,6 +410,49 @@ describe("a seat given to someone else", () => {
     expect(await clubMoneyDomain.endGiftedSeats(db(), new Date(end - DAY))).toBe(0);
     expect(await clubMoneyDomain.endGiftedSeats(db(), new Date(end + DAY))).toBe(1);
     expect((await seatOf("c1", "bob"))?.status).toBe("ended");
+  });
+
+  it("is claimed only by someone who could join, and finishes a claim that was cut short", async () => {
+    const f = await giving();
+    const orderId = await pay(f, "/reads/c1/gift", "ann");
+    const code = (await orderOf(orderId)).giftCode;
+    // Someone the leader has blocked finds no gift, as they find no club.
+    await db().insert(schema.blocks).values({ blockerId: "leader", blockedId: "cy" });
+    expect((await post(f, `/gifts/${code}/claim`, "cy")).status).toBe(404);
+
+    // Bob had a checkout of his own open for the same seat: the claim closes it, so nothing is charged beside the gift.
+    await post(f, "/reads/c1/join", "bob");
+    const own = await json<{ orderId: string }>(await post(f, "/reads/c1/checkout", "bob"));
+    // The claim was written but its seat was not, as when the Worker stops between the two: asking again seats him.
+    await db().update(schema.orders).set({ forUserId: "bob" }).where(eq(schema.orders.id, orderId));
+    expect((await post(f, `/gifts/${code}/claim`, "bob")).status).toBe(200);
+    expect((await seatOf("c1", "bob"))?.status).toBe("active");
+    expect(await orderOf(own.orderId)).toMatchObject({ status: "expired" });
+    expect(f.asked.expired).toContain(`cs_${own.orderId}`);
+  });
+
+  it("keeps its seat when an older order of the same reader is refunded, and is spent when its reader's account goes", async () => {
+    const f = await giving();
+    // Bob paid for a seat once, and left.
+    const old = await pay(f, "/reads/c1/checkout", "bob");
+    expect((await call(f, "DELETE", "/reads/c1/seats/me", "bob")).status).toBe(200);
+    const orderId = await pay(f, "/reads/c1/gift", "ann");
+    const code = (await orderOf(orderId)).giftCode;
+    expect((await post(f, `/gifts/${code}/claim`, "bob")).status).toBe(200);
+    expect((await post(f, `/orders/${old}/refund`, "leader")).status).toBe(200);
+    expect(await orderOf(old)).toMatchObject({ status: "refunded" });
+    expect((await seatOf("c1", "bob"))?.status).toBe("active");
+
+    await erase(f, "bob");
+    // The link does not open again for someone else, and Ann cannot take back a gift that was used.
+    expect((await post(f, `/gifts/${code}/claim`, "cy")).status).toBe(404);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
+  });
+
+  it("is not sold for a read that has finished", async () => {
+    const f = await club({ priceKind: "once", finishedAt: new Date() });
+    await joined("ann");
+    expect((await post(f, "/reads/c1/gift", "ann")).status).toBe(409);
   });
 });
 

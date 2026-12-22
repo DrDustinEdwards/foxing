@@ -5,8 +5,12 @@ import type { Db } from "../db";
 import { ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import type { Club } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
+import { chapterSpans } from "../repositories/reads";
+import { blockedWithLeaders } from "../repositories/safety";
+import { isClubMember } from "./book-clubs";
 import { domainErrors } from "./errors";
 import type { Buyer, Money } from "./orders";
+import { readState } from "./reads";
 
 export const checkoutOpen = () =>
   domainErrors.conflict("A checkout is already open. Finish it, or try again in half an hour.");
@@ -31,6 +35,24 @@ export async function sellsFor(
   if (!pays) throw domainErrors.payoutsRequired();
   return pays;
 }
+
+/**
+ * What joining for free refuses, a paid or given seat refuses too: a block between this person and a leader, a club's read for
+ * someone outside the club, and a read that has finished, by its leader or by its dates.
+ */
+export async function requireOpenTo(db: Db, club: Club, userId: string, now: Date): Promise<void> {
+  if (club.creatorId !== userId && (await blockedWithLeaders(db, userId, club.id)))
+    throw domainErrors.notFound("Read not found.");
+  if (club.clubId && club.creatorId !== userId && !(await isClubMember(db, club, userId)))
+    throw domainErrors.forbidden("Join its book club to read with it.");
+  const span = (await chapterSpans(db, [club.id])).get(club.id);
+  if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
+    throw domainErrors.conflict("This read has finished.");
+}
+
+/** The page a read's or a book club's checkout comes back to. */
+export const pageOf = (origin: string, club: Club) =>
+  `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
 
 export type OpenedCheckout = { url: string; orderId: string };
 

@@ -142,9 +142,10 @@ export async function cancelMeeting(
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
   await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
-  // Tickets and shares go back first, while the meeting is still to come.
+  // Called off first, so nothing more is sold for it; then every ticket and share goes back. Asking again finishes what failed.
+  const canceled = (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
   await billing.closeMeetingBilling(meetingId);
-  return (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
+  return canceled;
 }
 
 export async function rsvpMeeting(
@@ -157,7 +158,7 @@ export async function rsvpMeeting(
   const meeting = await clubsRepo.getMeetingById(db, meetingId);
   if (!meeting) throw domainErrors.notFound("Meeting not found.");
   await seatIn(db, actor.userId, meeting.clubId, "post");
-  await requireFreeRsvp(db, meetingId, actor.userId, status);
+  await requireFreeRsvp(db, meeting, actor.userId, status);
   if (status === "not_going") await billing.refundTicket(meetingId, actor.userId);
   await clubsRepo.upsertRsvp(db, meetingId, actor.userId, status);
 }

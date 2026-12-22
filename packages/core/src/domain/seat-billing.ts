@@ -13,8 +13,15 @@ import { each, leaderLeaves } from "./settle";
 
 export function seatBilling(m: Money, isAdmin: (email: string) => boolean): SeatBilling {
   return {
-    refundSeat: (readId, userId) => orders.refundSeat(m, readId, userId),
-    stopSeatBilling: (readId, userId) => stopSeatBilling(m, readId, userId),
+    // Whoever goes, removed or of their own accord, takes their tickets to its coming meetings back with them.
+    async refundSeat(readId, userId) {
+      await clubMoney.refundTickets(m, readId, userId);
+      return orders.refundSeat(m, readId, userId);
+    },
+    async stopSeatBilling(readId, userId) {
+      await clubMoney.refundTickets(m, readId, userId);
+      await stopSeatBilling(m, readId, userId);
+    },
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
     refundOnCancel: (readId) => refundOnCancel(m.db, readId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
