@@ -188,4 +188,4 @@ async function main() {
     throw new Error(`Expected at least ${count.words} words, found ${stored}.`);
 }
 
-if (import.meta.main) await main();
+await main();
