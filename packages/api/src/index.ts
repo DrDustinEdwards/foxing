@@ -29,6 +29,7 @@ import { libraryRoutes } from "./routes/library";
 import { profileRoutes } from "./routes/profiles";
 import { pushRoutes } from "./routes/push";
 import { reactionRoutes } from "./routes/reactions";
+import { releaseRoutes } from "./routes/releases";
 import { shopRoutes } from "./routes/shop";
 import { socialRoutes } from "./routes/social";
 import { syncRoutes } from "./routes/sync";
@@ -77,6 +78,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", profileRoutes);
   app.route("/", libraryRoutes);
   app.route("/", uploadRoutes);
+  app.route("/", releaseRoutes);
   app.route("/", annotationRoutes);
   app.route("/", accountRoutes);
   app.route("/", companionRoutes);
@@ -103,4 +105,5 @@ export function createApi(deps: ApiDeps) {
 export { errors, AppError } from "./error";
 export { readBilling } from "./routes/reads";
 export { rateLimit } from "./middleware/rate-limit";
+export { chapterInput } from "./routes/releases";
 export type { ApiDeps, Bindings, ClubLiveHub, Env, SessionUser, Variables } from "./types";

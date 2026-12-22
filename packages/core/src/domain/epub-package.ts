@@ -52,7 +52,7 @@ function textNode(v: unknown): string | undefined {
 }
 
 /** A relative path as an archive path. Not node:path: the web app's client loads this module too, and a browser has none. */
-function archivePath(from: string, path: string): string {
+export function archivePath(from: string, path: string): string {
   const parts = path.startsWith("/") ? [] : from.split("/").slice(0, -1);
   for (const part of path.split("/")) {
     if (part === "..") parts.pop();
