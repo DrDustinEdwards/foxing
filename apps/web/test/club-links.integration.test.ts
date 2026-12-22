@@ -1,6 +1,8 @@
 import type * as W from "@foxing/types";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, post, seedChapters, setRead, wipe } from "./reads-seed";
+import { schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
+import { api, db, post, seedChapters, setRead, wipe } from "./reads-seed";
 import { seedUser } from "./test-api";
 
 const page = async (id: string, user?: string) =>
@@ -59,8 +61,17 @@ describe("a book club's links", () => {
   it("gives its leaders a file of members and a file of books, and nobody else", async () => {
     await post(`/clubs/${id}/reads`, "lead", { bookId: "book" });
 
-    expect((await api(`/clubs/${id}/members.csv`, { user: "ann" })).status).toBe(403);
     expect((await api(`/clubs/${id}/books.csv`)).status).toBe(401);
+    for (const file of ["members.csv", "books.csv"]) {
+      for (const user of ["ann", "bob"]) {
+        expect((await api(`/clubs/${id}/${file}`, { user })).status).toBe(403);
+      }
+    }
+    // A name a spreadsheet would run as a formula is written as text.
+    await db()
+      .update(schema.profiles)
+      .set({ displayName: "=1+1" })
+      .where(eq(schema.profiles.id, "ann"));
 
     const members = (await api(`/clubs/${id}/members.csv`, { user: "lead" })).text
       .trim()
@@ -68,7 +79,7 @@ describe("a book club's links", () => {
     expect(members[0]).toBe("name,username,role,joined");
     expect(members).toHaveLength(3);
     expect(members[1]).toMatch(/,leader,\d{4}-\d\d-\d\d$/);
-    expect(members[2]).toMatch(/,member,\d{4}-\d\d-\d\d$/);
+    expect(members[2]).toMatch(/^'=1\+1,.*,member,\d{4}-\d\d-\d\d$/);
     expect(members.join("\n")).not.toContain("@");
 
     const books = (await api(`/clubs/${id}/books.csv`, { user: "lead" })).text
