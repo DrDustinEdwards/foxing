@@ -483,6 +483,11 @@ describe("the compiled EPUB", () => {
     await next.arrayBuffer();
   });
 
+  const openEveryChapter = () =>
+    db()
+      .update(schema.readChapters)
+      .set({ opensAt: new Date(Date.now() - 1000) });
+
   it("goes to a seat only once every chapter of their read has opened", async () => {
     const { book, one, second } = await two();
     await read(book.id, [
@@ -551,9 +556,7 @@ describe("the compiled EPUB", () => {
       .update(schema.bookChapters)
       .set({ title: "One" })
       .where(eq(schema.bookChapters.id, one.id));
-    await db()
-      .update(schema.readChapters)
-      .set({ opensAt: new Date(Date.now() - 1000) });
+    await openEveryChapter();
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     expect((await call(`/releases/${book.id}/epub`, { user: "stranger" })).status).toBe(404);
     // A chapter the writer adds later opens with the last one of the read (the gate's rule); one the read schedules for later closes
@@ -574,9 +577,7 @@ describe("the compiled EPUB", () => {
         opensAt: new Date(Date.now() + 86_400_000),
       });
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
-    await db()
-      .update(schema.readChapters)
-      .set({ opensAt: new Date(Date.now() - 1000) });
+    await openEveryChapter();
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     await db()
       .update(schema.clubMembers)

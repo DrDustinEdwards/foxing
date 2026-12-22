@@ -4,14 +4,14 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "dca6a5a",
+    "measured_at": "0b50e17",
     "knip": {
       "files": 2
     },
     "jscpd": {
-      "clones": 48,
-      "lines": 446,
-      "percentage": 0.4,
+      "clones": 47,
+      "lines": 440,
+      "percentage": 0.39,
       "unread": 0
     },
     "shared copies": {
