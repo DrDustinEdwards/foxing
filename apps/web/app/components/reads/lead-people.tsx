@@ -109,7 +109,7 @@ export function LeadPeople({
           </p>
         ) : (
           <ul className="cap-stack" data-gap="3">
-            {people.map((p) => (
+            {people.map((p, i) => (
               <li
                 key={p.userId}
                 className="cap-spread fx-lead-chapter"
@@ -145,11 +145,17 @@ export function LeadPeople({
                         (p.leading.banReason ?? "")
                       ) : p.leading.requestedAt ? (
                         <>
-                          Asked <Time at={p.leading.requestedAt} format="exact" />
+                          {status === "waitlisted" ? `${i + 1} in line, since ` : "Asked "}
+                          <Time at={p.leading.requestedAt} format="exact" />
                         </>
                       ) : null}
                     </span>
                   ) : null}
+                  {p.leading?.answers.map((a) => (
+                    <p key={a.question} className="cap-text" data-size="small">
+                      <span data-tone="dim">{a.question}</span> {a.answer}
+                    </p>
+                  ))}
                 </div>
                 <div className="cap-cluster" data-gap="2">
                   {actions(p).map((a) => (

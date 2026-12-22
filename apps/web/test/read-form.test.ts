@@ -32,6 +32,8 @@ const paced = {
   visibility: "public",
   seatLimit: "",
   priceKind: "free",
+  joinQuestions: " Why this book? \n\n",
+  rules: "Be kind.",
 };
 
 const read = {
@@ -44,6 +46,9 @@ const read = {
   pace: { chaptersPerOpening: 2, weekdays: [1, 4] },
   visibility: "public",
   memberApproval: false,
+  joinQuestions: ["Why this book?"],
+  rules: "Be kind.",
+  welcome: null,
   adultsOnly: false,
   seatLimit: null,
   price: null,
@@ -66,6 +71,9 @@ describe("the read's form", () => {
       adultsOnly: false,
       seatLimit: null,
       price: { cents: 650, currency: "usd", kind: "monthly" },
+      joinQuestions: ["Why this book?"],
+      rules: "Be kind.",
+      welcome: null,
     });
   });
 
@@ -86,6 +94,12 @@ describe("the read's form", () => {
 
   it("an edit sends only what changed, so an old form does not undo someone else's change", () => {
     expect(changedFields(formFields(form(paced)), read)).toEqual({});
+    expect(
+      changedFields(
+        formFields(form({ ...paced, joinQuestions: "", rules: "", welcome: "Hello." })),
+        read,
+      ),
+    ).toEqual({ joinQuestions: [], rules: null, welcome: "Hello." });
     expect(changedFields(formFields(form({ ...paced, seatLimit: "30", about: "" })), read)).toEqual(
       {
         seatLimit: 30,

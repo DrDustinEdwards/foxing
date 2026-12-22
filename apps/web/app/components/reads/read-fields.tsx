@@ -36,19 +36,70 @@ export function Field({
   );
 }
 
-export function AboutField({ about }: { about?: string | null }) {
+function TextBox({
+  id,
+  label,
+  help,
+  value,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  value?: string | null;
+}) {
   return (
-    <Field id="about" label="About" help="Who it is for and how you will lead it.">
+    <Field id={id} label={label} help={help}>
       <textarea
-        id="about"
-        name="about"
+        id={id}
+        name={id}
         rows={3}
         maxLength={5000}
-        defaultValue={about ?? ""}
-        aria-describedby="about-help"
+        defaultValue={value ?? ""}
+        aria-describedby={`${id}-help`}
         className="cap-input py-2 fx-club-new-input"
       />
     </Field>
+  );
+}
+
+export function AboutField({ about }: { about?: string | null }) {
+  return (
+    <TextBox
+      id="about"
+      label="About"
+      help="Who it is for and how you will lead it."
+      value={about}
+    />
+  );
+}
+
+/** What a person meets on joining: the rules they agree to, the leader's questions, and a welcome once they have a seat. */
+export function JoiningFields({
+  from,
+}: {
+  from?: { rules: string | null; joinQuestions: string[]; welcome: string | null };
+}) {
+  return (
+    <>
+      <TextBox
+        id="rules"
+        label="Rules"
+        help="Shown before joining. Joining agrees to them."
+        value={from?.rules}
+      />
+      <TextBox
+        id="joinQuestions"
+        label="Questions for people who join"
+        help="One question on each line, five at most. Only you and your co-leaders see the answers."
+        value={from?.joinQuestions.join("\n")}
+      />
+      <TextBox
+        id="welcome"
+        label="Welcome message"
+        help="Shown once to each person when they get their seat."
+        value={from?.welcome}
+      />
+    </>
   );
 }
 
@@ -309,6 +360,8 @@ export function ReadFields({
       ) : (
         more
       )}
+      {/* A book club's read is joined through the club, which has its own rules, questions and welcome. */}
+      {clubs ? null : <JoiningFields from={read} />}
     </>
   );
 }

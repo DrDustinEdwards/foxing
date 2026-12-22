@@ -242,6 +242,26 @@ describe("the waiting list", () => {
     });
   });
 
+  it("the leaders see the line in order, each person with what they answered", async () => {
+    await db()
+      .update(schema.clubs)
+      .set({ joinQuestions: ["Why this book?", "Read it before?"] });
+    await db()
+      .update(schema.clubMembers)
+      .set({ joinAnswers: ["It was my mother's.", " "] })
+      .where(eq(schema.clubMembers.userId, "cy"));
+    const res = await callApi(testApi(), "/reads/g1/people?status=waitlisted", { user: "lead" });
+    const { people } = (await res.json()) as {
+      people: { userId: string; leading: { answers: unknown[] } }[];
+    };
+    expect(people.map((p) => p.userId)).toEqual(["cy", "di"]);
+    expect(people[0]?.leading.answers).toEqual([
+      { question: "Why this book?", answer: "It was my mother's." },
+    ]);
+    const asReader = await callApi(testApi(), "/reads/g1/people", { user: "ann" });
+    expect(JSON.stringify(await asReader.json())).not.toContain("mother");
+  });
+
   it("a priced read holds the seat to be paid for, and says so", async () => {
     await db().update(schema.clubs).set({ maxMembers: 4, priceCents: 500 });
     expect(await seatsDomain.seatTheWaiting(db(), new Date(NOW))).toBe(1);

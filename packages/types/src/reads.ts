@@ -169,6 +169,12 @@ export interface ReadsIndex {
 /** The read as its seats see it. */
 export interface ReadInfo extends ReadCard {
   memberApproval: boolean;
+  /** Asked of a person who joins; their answers go to the leaders. */
+  joinQuestions: string[];
+  /** Shown before joining, and agreed to by joining. */
+  rules: string | null;
+  /** Shown once to a person who has just got their seat. */
+  welcome: string | null;
   seatLimit: number | null;
   timezone: string;
   /** HH:MM in the read's timezone. */
@@ -271,12 +277,20 @@ export interface CreateReadInput {
   selfPaced?: boolean;
   adultsOnly?: boolean;
   price?: ReadPrice;
+  joinQuestions?: string[];
+  rules?: string;
+  welcome?: string;
 }
 
 /** Null clears a field. The book cannot change once the read is published. */
 export type UpdateReadInput = Partial<
-  Omit<CreateReadInput, "about" | "coverUrl" | "seatLimit" | "startsOn" | "pace" | "price">
+  Omit<
+    CreateReadInput,
+    "about" | "coverUrl" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome"
+  >
 > & {
+  rules?: string | null;
+  welcome?: string | null;
   about?: string | null;
   coverUrl?: string | null;
   seatLimit?: number | null;
@@ -367,6 +381,8 @@ export interface ReadPerson {
     status: SeatStatus;
     ownCopy: boolean;
     requestedAt: number | null;
+    /** What they wrote to the leader's joining questions, each with its question. */
+    answers: { question: string; answer: string }[];
     mutedUntil: number | null;
     bannedAt: number | null;
     banReason: string | null;
