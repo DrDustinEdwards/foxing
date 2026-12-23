@@ -11,9 +11,14 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.foxing.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["audio"],
+        "NSPhotoLibraryUsageDescription": "Foxing opens your photos when you add a picture to a post."
       },
-      "associatedDomains": ["applinks:foxing.app"]
+      "associatedDomains": ["applinks:foxing.app"],
+      "entitlements": {
+        "com.apple.developer.declared-age-range": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,6 +26,11 @@
         "backgroundColor": "#1a1208"
       },
       "package": "com.foxing.app",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+        "android.permission.CAPTURE_VIDEO_OUTPUT"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -61,7 +71,8 @@
           "android": {
             "minSdkVersion": 24,
             "kotlinVersion": "2.3.20",
-            "enableCoreLibraryDesugaring": true
+            "enableCoreLibraryDesugaring": true,
+            "extraProguardRules": "-keep class realtimekit.org.webrtc.** { *; }\n-dontwarn org.chromium.build.BuildHooksAndroid"
           },
           "ios": {
             "deploymentTarget": "16.4"
@@ -70,11 +81,12 @@
       ],
       "./plugins/with-desugaring",
       "./plugins/with-readium-pods",
+      "./plugins/with-video-rooms",
       "expo-asset",
       [
         "expo-camera",
         {
-          "cameraPermission": "Foxing uses the camera to scan a book's barcode and add it to your shelf.",
+          "cameraPermission": "Foxing uses the camera to scan a book's barcode, and in a video room when you turn it on.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

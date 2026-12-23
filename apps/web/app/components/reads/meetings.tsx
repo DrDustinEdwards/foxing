@@ -10,6 +10,7 @@ import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { MeetingMoney } from "~/components/clubs/club-money";
+import { RoomCard } from "~/components/video/room-card";
 import { FormError } from "~/components/ui";
 import { toField } from "~/lib/read-form";
 
@@ -115,6 +116,9 @@ function Meeting({
               Join the video call
             </a>
           </p>
+        ) : null}
+        {m.videoRoom && !m.isCancelled && !past ? (
+          <RoomCard readSlug={readId} meetingId={m.id} />
         ) : null}
         {m.description ? (
           <p className="cap-text" data-size="small">
@@ -309,6 +313,7 @@ export function MeetingsSection({
   base,
   meetings,
   leads,
+  privateRoom = false,
   ...money
 }: {
   readId: string;
@@ -317,7 +322,10 @@ export function MeetingsSection({
   meetings: ReadMeeting[];
   /** May add a meeting: a read's leaders, and in a book club every member. */
   leads: boolean;
+  /** The read or club is private, so its leaders may hold a meeting in a video room. */
+  privateRoom?: boolean;
 } & Money) {
+  const video = privateRoom && !!money.sets;
   // "Plan a meeting for" under a closed date poll comes here with the winning date.
   const [params] = useSearchParams();
   const asked = Number(params.get("meet"));
@@ -344,7 +352,12 @@ export function MeetingsSection({
       </div>
       {open ? (
         <Suspense fallback={null}>
-          <MeetingForm readId={readId} startsAt={from} onDone={() => setOpen(false)} />
+          <MeetingForm
+            video={video}
+            readId={readId}
+            startsAt={from}
+            onDone={() => setOpen(false)}
+          />
         </Suspense>
       ) : null}
       {upcoming.length === 0 ? (

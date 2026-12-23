@@ -10,7 +10,8 @@ import { HELLO_EMAIL, LEGAL_EMAIL, PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/support";
 
-const UPDATED = "2026-12-22";
+const SAFETY_EMAIL = "safety@foxing.app";
+const UPDATED = "2026-12-23";
 
 function Mail({ to }: { to: string }) {
   return (
@@ -31,6 +32,30 @@ const SECTIONS: LegalSection[] = [
         hides everything that person writes. If you cannot sign in, email <Mail to={HELLO_EMAIL} />{" "}
         with a link to what you saw.
       </p>
+    ),
+  },
+  {
+    id: "intimate-pictures",
+    title: "Remove an intimate picture",
+    body: (
+      <>
+        <p>
+          If an intimate picture or video of you, real or made with AI, is on Foxing without your
+          consent, email <Mail to={SAFETY_EMAIL} />. You do not need an account. Tell us:
+        </p>
+        <ul>
+          <li>where it is on Foxing;</li>
+          <li>that you did not agree to it being posted;</li>
+          <li>how to reach you;</li>
+          <li>
+            your name, typed as your signature. Someone you have authorized can write for you.
+          </li>
+        </ul>
+        <p>
+          Please do not attach the picture. We remove it within 48 hours of a complete request,
+          along with any copies we know of.
+        </p>
+      </>
     ),
   },
   {

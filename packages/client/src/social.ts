@@ -225,6 +225,7 @@ export const REPORT_REASONS: { value: W.ReportReason; label: string }[] = [
   { value: "harassment", label: "Harassment" },
   { value: "hate", label: "Hate" },
   { value: "sexual", label: "Sexual content" },
+  { value: "child_safety", label: "A child is at risk" },
   { value: "other", label: "Something else" },
 ];
 

@@ -9,7 +9,7 @@ import type { ClubMemberRole } from "../enums";
 import { clubsRepo, ordersRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
-import { clubMeetings, clubMembers, orders } from "../schema";
+import { clubMeetings, orders } from "../schema";
 import {
   type OpenedCheckout,
   checkoutOpen,
@@ -20,9 +20,10 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { requireActive, requireClub, requireLeader } from "./club-guards";
+import { requireActive, requireClub } from "./club-guards";
+export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
-import { canModerate, isActiveMember } from "./membership";
+import { canModerate } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
 
 export * from "./club-gifts";
@@ -362,31 +363,6 @@ export async function listGifts(db: Db, userId: string, clubId: string): Promise
     );
   const seen = await orderViews(db, rows, "buyer");
   return rows.map((o, i) => ({ order: seen[i], code: o.forUserId ? null : o.giftCode }));
-}
-
-// The money helper
-
-/** PUT /reads/:id/members/:userId/sees-money: the leader lets a member see the earnings screen, or stops it. */
-export async function setSeesMoney(
-  db: Db,
-  leaderId: string,
-  clubId: string,
-  userId: string,
-  seesMoney: boolean,
-): Promise<void> {
-  await requireLeader(db, clubId, leaderId);
-  await requireActive(db, clubId, userId);
-  await db
-    .update(clubMembers)
-    .set({ seesMoney })
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)));
-}
-
-/** Whether this person may see a read's or club's earnings: its leader, or a member the leader has let. */
-export async function seesMoney(db: Db, club: clubsRepo.Club, userId: string): Promise<boolean> {
-  if (club.creatorId === userId) return true;
-  const seat = await clubsRepo.getMembership(db, club.id, userId);
-  return !!seat?.seesMoney && isActiveMember(seat.status);
 }
 
 /**

@@ -7,6 +7,7 @@ import { clubMembers, orders } from "../schema";
 import type { JoinReadInput } from "../validators/reads";
 import { clubPage, requireOpenTo } from "./checkout";
 import { requireClub } from "./club-guards";
+import { tellGiver } from "../repositories/money-notices";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
 import { type Money, closeCheckout } from "./orders";
@@ -35,7 +36,11 @@ export async function claimGift(
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) return { readId: club.id };
+    if (order.forUserId) {
+      // In case the first try claimed the gift and stopped before saying so.
+      await tellGiver(m.db, order, userId);
+      return { readId: club.id };
+    }
     throw domainErrors.conflict("You already have a seat here.");
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
@@ -90,6 +95,7 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
+  await tellGiver(m.db, order, userId);
   return { readId: club.id };
 }
 

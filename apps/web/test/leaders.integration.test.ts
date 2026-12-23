@@ -144,6 +144,10 @@ describe("a leader", () => {
     f.set.leaderReady = false;
     await f.send("account.updated", { id: "acct_new" }, "acct_new");
     expect(await leaderOf("new")).toMatchObject({ status: "restricted", payoutsEnabled: false });
+    // Told when it stops, not on every event about an account that is still stopped.
+    await f.send("account.updated", { id: "acct_new" }, "acct_new");
+    const told = await db().select().from(schema.notifications);
+    expect(told.map((n) => [n.userId, n.type])).toEqual([["new", "payout_problem"]]);
     expect(await json(await post(f, "/me/leader/dashboard", "new"))).toEqual({
       url: "https://stub.stripe/dashboard",
     });

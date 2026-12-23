@@ -35,6 +35,10 @@ export function notificationRoute(n: {
       return str("targetType") === "reading_list" && target ? `/lists/${target}` : null;
     }
     default: {
+      // Admins have no reports screen on the phone, so the web's opens.
+      const page = str("page");
+      if (page === "payouts") return "/payouts";
+      if (page === "admin/reports") return "https://foxing.app/admin/reports";
       // The read's own kinds (a chapter opening, a leader's note, a seat): the read is the club.
       const readId = str("readId");
       const chapterId = str("chapterId");
