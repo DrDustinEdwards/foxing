@@ -13,6 +13,7 @@
 //   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
@@ -88,7 +89,12 @@ const NOTE_CHANGES = ["body", "color", "visibility", "readId", "containsSpoilers
  * One queued note, through the same door as an online one (read-notes.ts), so the gate and the word filter decide who sees it. A
  * note the gate will not share is kept, private, and the answer says why. A payload the note rules refuse is final, not retried.
  */
-async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpResult> {
+async function applyNoteOp(
+  db: Db,
+  userId: string,
+  op: SyncOp,
+  screen: StructuredCaller | null | undefined,
+): Promise<SyncOpResult> {
   const adapter = syncAdapters.annotation;
   const decision = resolveSyncOp(await adapter.probe(db, userId, op), op);
   const invalid: SyncOpResult = {
@@ -113,7 +119,7 @@ async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpRe
       const input = queuedNoteInput.safeParse({ ...p, id: op.id });
       const profile = input.success ? await getProfileById(db, userId) : null;
       if (!input.success || !profile) return invalid;
-      ({ keptPrivate } = await saveNote(db, profile, input.data, { queued: true, now }));
+      ({ keptPrivate } = await saveNote(db, profile, input.data, { queued: true, now, screen }));
     }
     if (decision.action === "update") {
       // A visibility this server no longer knows is kept as private, like a new note's.
@@ -123,7 +129,7 @@ async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpRe
         known ? fields : { ...fields, visibility: "private", readId: undefined },
       );
       if (!input.success) return invalid;
-      const saved = await updateNote(db, userId, op.id, input.data, { queued: true, now });
+      const saved = await updateNote(db, userId, op.id, input.data, { queued: true, now, screen });
       keptPrivate = known ? (saved?.keptPrivate ?? null) : "unknown_visibility";
     }
   } catch (err) {
@@ -134,7 +140,12 @@ async function applyNoteOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpRe
   return { id: op.id, status: "applied", action: decision.action, keptPrivate };
 }
 
-export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<SyncOpResult[]> {
+export async function applySync(
+  db: Db,
+  userId: string,
+  ops: SyncOp[],
+  screen?: StructuredCaller | null,
+): Promise<SyncOpResult[]> {
   const results: SyncOpResult[] = [];
   const latest = Date.now() + MAX_CLOCK_SKEW_MS;
   for (const op of ops) {
@@ -161,7 +172,7 @@ export async function applySync(db: Db, userId: string, ops: SyncOp[]): Promise<
       }
 
       if (op.resource === "annotation") {
-        results.push(await applyNoteOp(db, userId, op));
+        results.push(await applyNoteOp(db, userId, op, screen));
         continue;
       }
 

@@ -32,6 +32,8 @@ export interface ReadNote {
   replyCount: number;
   createdAt: number;
   updatedAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 /** The one shape a note is saved with: POST /annotations, and the `annotation` payload of POST /sync. */
@@ -127,6 +129,8 @@ export interface ReadThreadItem {
   /** Someone else has written here since the viewer last opened it. Always false without a seat. */
   unread: boolean;
   createdAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 /** The reactions a post takes from anyone who can read it. */
@@ -155,6 +159,8 @@ export interface ReadPostItem {
   likeCount: number;
   likedByMe: boolean;
   createdAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 /** General threads only; a chapter's thread is on its chapter page. */

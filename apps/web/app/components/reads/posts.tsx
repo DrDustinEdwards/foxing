@@ -10,7 +10,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
-import { FormError } from "~/components/ui";
+import { FormError, Waiting } from "~/components/ui";
 
 type At = { readId: string; threadId: string };
 
@@ -220,6 +220,7 @@ function Post({
         {shown ? (
           <>
             <p className="fx-club-thread-text">{p.content}</p>
+            <Waiting held={p.held} />
             {p.hasPhoto ? (
               <img
                 src={`/api/v1/posts/${p.id}/photo`}

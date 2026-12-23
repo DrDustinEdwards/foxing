@@ -177,11 +177,11 @@ readTalkRoutes.get("/posts/:id/photo", async (c) => {
 });
 
 readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
+  const { actor } = actorOf(c);
   const input = await parseJson(c, editPostInput);
   const { post, readId, live } = await readPosts.editPost(
     c.get("db"),
-    session.id,
+    actor,
     c.req.param("id"),
     input,
   );

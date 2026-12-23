@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import type { ClubPost, ClubThread } from "./clubs";
 import { clubPosts, clubThreads } from "../schema";
 import { and, eq } from "drizzle-orm";
-import { notBlocked } from "./safety";
+import { notBlocked, notHeld } from "./safety";
 
 export async function createThread(
   db: Db,
@@ -16,6 +16,7 @@ export async function createThread(
     hasSpoilers?: boolean;
     expiresAt?: number;
     isAiStarter?: boolean;
+    heldAt?: Date | null;
   },
 ): Promise<ClubThread> {
   const [row] = await db
@@ -29,6 +30,7 @@ export async function createThread(
       hasSpoilers: input.hasSpoilers ?? false,
       isAiStarter: input.isAiStarter ?? false,
       expiresAt: toDate(input.expiresAt),
+      heldAt: input.heldAt ?? null,
     })
     .returning();
   return row;
@@ -56,7 +58,13 @@ export async function createPost(
   db: Db,
   threadId: string,
   authorId: string,
-  input: { content: string; parentPostId?: string; hasSpoiler?: boolean; imageKey?: string },
+  input: {
+    content: string;
+    parentPostId?: string;
+    hasSpoiler?: boolean;
+    imageKey?: string;
+    heldAt?: Date | null;
+  },
 ): Promise<ClubPost> {
   const [row] = await db
     .insert(clubPosts)
@@ -67,6 +75,7 @@ export async function createPost(
       parentPostId: input.parentPostId ?? null,
       hasSpoiler: input.hasSpoiler ?? false,
       imageKey: input.imageKey ?? null,
+      heldAt: input.heldAt ?? null,
     })
     .returning();
   return row;
@@ -90,6 +99,7 @@ export async function listPosts(
       and(
         eq(clubPosts.threadId, threadId),
         eq(clubPosts.isRemoved, false),
+        notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
         notBlocked(db, viewerId, clubPosts.authorId),
       ),
     )

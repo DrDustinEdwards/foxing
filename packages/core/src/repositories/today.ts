@@ -178,6 +178,7 @@ export async function leaderNoteCounts(
         inList(annotations.clubId, readIds),
         eq(annotations.visibility, "read"),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         lte(readChapters.opensAt, new Date(nowMs)),
       ),
     )

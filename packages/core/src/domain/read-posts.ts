@@ -4,11 +4,13 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
+import { forgetHeld } from "../repositories/safety";
 import { clubPosts } from "../schema";
 import { domainErrors } from "./errors";
 import { assertOwnPhoto } from "./post-photos";
 import { readGate } from "./read-gate";
 import { chapterThread, openThread, postItems, threadAccess, type Told } from "./read-talk";
+import { queueHeld, screen } from "./screen";
 import { namedIn } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
@@ -29,7 +31,17 @@ export async function createPost(
     if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
     await assertOwnPhoto(db, actor.userId, input.imageKey);
   }
-  const post = await clubsRepo.createPost(db, thread.id, actor.userId, input);
+  const hold = await screen(actor.screen, input.content);
+  const post = await clubsRepo.createPost(db, thread.id, actor.userId, {
+    ...input,
+    heldAt: hold?.at,
+  });
+  await queueHeld(db, actor.userId, hold, {
+    type: "club_post",
+    id: post.id,
+    readId: thread.clubId,
+    text: input.content,
+  });
 
   // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
   const notify: { userId: string; type: "thread_reply" | "post_reply" | "mention" }[] = [];
@@ -54,7 +66,8 @@ export async function createPost(
   });
   for (const userId of named)
     if (!notify.some((n) => n.userId === userId)) notify.push({ userId, type: "mention" });
-  if (notify.length > 0)
+  // Nobody is told of a post they cannot see yet.
+  if (notify.length > 0 && !hold)
     await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
   return {
     post: (await postItems(db, actor.userId, [post]))[0],
@@ -86,14 +99,20 @@ async function openPost(db: Db, viewerId: string, postId: string) {
 /** Its writer changes what a post says, while they may still write there. It is marked as edited, and nobody is told again. */
 export async function editPost(
   db: Db,
-  userId: string,
+  actor: EventActor,
   postId: string,
   input: W.EditPostInput,
 ): Promise<{ post: W.ReadPostItem } & Told> {
+  const { userId } = actor;
   const { post, thread, write } = await openPost(db, userId, postId);
   if (post.authorId !== userId) throw domainErrors.notFound("Post not found.");
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
   assertAllowed(input.content);
+  // The screen reads changed words as it read the first ones. A post it already holds stays held.
+  const hold =
+    post.heldAt || input.content === post.content
+      ? null
+      : await screen(actor.screen, input.content);
   const [row] = await db
     .update(clubPosts)
     .set({
@@ -101,9 +120,16 @@ export async function editPost(
       hasSpoiler: input.hasSpoiler ?? post.hasSpoiler,
       isEdited: true,
       updatedAt: new Date(),
+      ...(hold && { heldAt: hold.at }),
     })
     .where(eq(clubPosts.id, post.id))
     .returning();
+  await queueHeld(db, userId, hold, {
+    type: "club_post",
+    id: post.id,
+    readId: thread.clubId,
+    text: input.content,
+  });
   return {
     post: (await postItems(db, userId, [row]))[0],
     readId: thread.clubId,
@@ -120,6 +146,7 @@ export async function removePost(
   const { post, thread, gate } = await openPost(db, userId, postId);
   if (post.authorId !== userId && !gate.leads) throw domainErrors.notFound("Post not found.");
   await clubsRepo.removePost(db, post.id, userId, reason);
+  await forgetHeld(db, "club_post", post);
   return {
     readId: thread.clubId,
     live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },

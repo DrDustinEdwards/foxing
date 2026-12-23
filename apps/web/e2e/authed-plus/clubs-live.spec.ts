@@ -81,6 +81,17 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(page.getByText(postText)).toBeVisible();
     await expect(pageB.getByText(postText)).toBeVisible();
 
+    // THE SCREEN, LIVE. An advertisement no reader would mistake for book talk is held: its writer sees it marked as waiting.
+    // This is the one place the real model answers; if its call fails the post shows unmarked and this fails. Deleting it
+    // answers the question, so the live reports list keeps nothing of the test.
+    const ad = `BUY 10,000 FOLLOWERS for $5!!! Limited offer, message me on Telegram @deals-${suffix} and send payment in crypto today`;
+    await page.getByLabel("Add a reply").fill(ad);
+    await page.getByRole("button", { name: /^post reply$/i }).click();
+    const held = page.getByRole("listitem").filter({ hasText: ad });
+    await expect(held.getByText(/only you can see this for now/i)).toBeVisible();
+    await held.getByRole("button", { name: /^delete$/i }).click();
+    await expect(page.getByText(ad)).toHaveCount(0);
+
     // Create the poll first so B's page loads it, THEN vote so B sees the live tally.
     // The live socket opens once the page has hydrated, so "New poll" is a working button
     // by then; a click on the server-rendered page before that opens no form.

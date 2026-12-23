@@ -272,7 +272,13 @@ export async function postCounts(db: Db, threadIds: string[]): Promise<Map<strin
     const rows = await db
       .select({ threadId: clubPosts.threadId, n: count() })
       .from(clubPosts)
-      .where(and(inArray(clubPosts.threadId, chunk), eq(clubPosts.isRemoved, false)))
+      .where(
+        and(
+          inArray(clubPosts.threadId, chunk),
+          eq(clubPosts.isRemoved, false),
+          isNull(clubPosts.heldAt),
+        ),
+      )
       .groupBy(clubPosts.threadId);
     for (const r of rows) out.set(r.threadId, r.n);
   }

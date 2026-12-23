@@ -120,6 +120,8 @@ export async function closeReadReport(
   const report = await safetyRepo.getReadReport(db, readId, reportId);
   if (!report) throw domainErrors.notFound("Report not found.");
   const live = action === "remove" ? await takeDown(db, actor.userId, report) : null;
+  // Letting a piece stand also lets it through, if the screen was holding it.
+  if (action === "dismiss") await safetyRepo.release(db, report);
   await safetyRepo.closeReportsOn(db, report, action === "remove" ? "actioned" : "dismissed");
   return live;
 }
