@@ -11,6 +11,7 @@ import { bookKind } from "../domain/chapters";
 import { isBookClub, isClubMember } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { type ReadGate, readGate } from "../domain/read-gate";
+import { dayOf } from "../domain/read-schedule";
 import { readThreads } from "../domain/read-talk";
 import { talkCounts } from "./read-progress";
 import { FINISHES_AFTER_MS, isJoinable, publishNeeds, readState } from "../domain/reads";
@@ -84,7 +85,8 @@ export async function readCards(
   ]);
   return reads.map((r) => {
     const book = r.currentBookId ? bookRows.get(r.currentBookId) : undefined;
-    const state = readState(r, spans.get(r.id), nowMs);
+    const span = spans.get(r.id);
+    const state = readState(r, span, nowMs);
     const seatsTaken = seats.get(r.id) ?? 0;
     // A class's seats are paid for by one payer, so a reader sees no price.
     const priced = r.priceCents && r.currency && r.priceKind && r.priceKind !== "group";
@@ -111,6 +113,7 @@ export async function readCards(
       selfPaced: r.selfPaced,
       adultsOnly: r.adultsOnly,
       startsOn: r.startsOn,
+      opensOn: span?.first ? dayOf(span.first, r.timezone) : r.startsOn,
       price: priced
         ? {
             cents: r.priceCents as number,

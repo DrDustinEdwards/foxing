@@ -349,6 +349,8 @@ export async function reportPhotoKey(db: Db, id: string): Promise<string | null>
   return row?.key ?? null;
 }
 
+export const countOpenReports = (db: Db) => db.$count(reports, eq(reports.status, "open"));
+
 /** Open reports, a child at risk first and then the oldest, each with what was written, as it read when it was reported. */
 export async function listOpenReports(db: Db, limit = 50, offset = 0) {
   const reporter = alias(profiles, "reporter");

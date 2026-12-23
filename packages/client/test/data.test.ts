@@ -34,6 +34,21 @@ test("an answer that is not JSON is never taken for a saved write", async () => 
   await expect(client('{"ok":tr').post("/x")).rejects.toBeInstanceOf(ApiError);
 });
 
+test("a small write outlives its page; a read, a file or a long write does not", async () => {
+  const kept: unknown[] = [];
+  const api = createApiClient({
+    fetch: async (_url, init) => {
+      kept.push(init?.keepalive);
+      return new Response("{}");
+    },
+  });
+  await api.get("/x");
+  await api.post("/x", { a: 1 });
+  await api.post("/x", { a: "b".repeat(9000) });
+  await api.post("/x", new Blob(["b"]));
+  expect(kept).toEqual([false, true, false, false]);
+});
+
 test("an address keeps what it is given in one segment, and leaves out what is empty", () => {
   expect(path`/reads/${"a/b?c"}/join`).toBe("/reads/a%2Fb%3Fc/join");
   expect(qs({ q: "", on: false, page: 0, tag: "a b" })).toBe("?page=0&tag=a%20b");

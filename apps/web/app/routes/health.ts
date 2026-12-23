@@ -9,8 +9,8 @@ import {
   r2Check,
   siteHealthResponse,
 } from "@dustinedwards/site-runtime/health";
-import { adminRepo, type catalogHealthDomain, createDb } from "@foxing/core";
-import { cloudflareContext } from "~/context";
+import { adminRepo, type catalogHealthDomain } from "@foxing/core";
+import { loaderBase } from "~/lib/loader.server";
 import { backupStatus } from "~/lib/backup.server";
 import { CRON_WATCHED } from "~/lib/cron-jobs";
 import { COVER_ORIGIN } from "~/lib/origins";
@@ -29,8 +29,8 @@ const WATCHED = new Set<catalogHealthDomain.CatalogCheck>([
 // GET /health: site-runtime's siteHealthResponse. FAIL LEVEL IS D1 ALONE (without it no page, sign-in or API answer works);
 // everything else only warns because the catalog still renders. durableObjectCheck, queueCheck and emailCheck send
 // nothing, so none is billed. `sha` is the deployed commit from CI's DEPLOY_SHA (a manual deploy has none).
-export function loader({ context }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
+export function loader({ context, request }: Route.LoaderArgs) {
+  const { env, db } = loaderBase(context, request);
   return siteHealthResponse(env, {
     backup: () => backupStatus(env),
     jobs: [...CRON_WATCHED],
@@ -53,7 +53,7 @@ export function loader({ context }: Route.LoaderArgs) {
           const cached = await env.APP_KV.get(CATALOG_DATA_KEY);
           if (cached === OK) return;
           if (cached) throw new Error(cached);
-          const { checks } = await adminRepo.getCatalogHealth(createDb(env.DB), {
+          const { checks } = await adminRepo.getCatalogHealth(db, {
             coverOrigin: COVER_ORIGIN,
             skipAiText: true,
           });

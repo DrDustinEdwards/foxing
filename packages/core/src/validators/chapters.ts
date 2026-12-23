@@ -14,6 +14,7 @@ export const setBookChaptersInput = z.object({
       }),
     )
     .max(FILE_CHAPTER_LIMIT),
+  remove: z.string().min(1).optional(),
 });
 
 export const mergeChapterInput = z.object({ intoChapterId: z.string().min(1) });

@@ -34,9 +34,11 @@ export interface BookChapters {
   canEdit: boolean;
 }
 
-/** The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. */
+/** The whole list in order: a row with an id is renamed or moved, one without is new, and `remove` is the one deleted. */
 export interface SetBookChaptersInput {
   chapters: { id?: string; title: string; isBody?: boolean }[];
+  /** The one stored chapter the list may leave out. A list that leaves out any other is out of date, and refused. */
+  remove?: string;
 }
 
 /** The viewer's record of a chapter on their current trip through the book. */
@@ -120,6 +122,8 @@ export interface ReadCard extends ReadRef {
   /** The leader marked the read for adults: joining it needs the 18-or-older confirm (`adult_required` without it). */
   adultsOnly: boolean;
   startsOn: string | null;
+  /** The day its first chapter opens, in the read's time zone: later than `startsOn` when the pace opens none that day. */
+  opensOn: string | null;
   /** Null for a free read. */
   price: ReadPrice | null;
   seatsTaken: number;

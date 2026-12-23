@@ -184,6 +184,8 @@ export interface ReadThreadPage {
   read: ReadRef;
   thread: ReadThreadItem;
   canWrite: boolean;
+  /** When the leaders' mute on the viewer ends; null when they are not muted. */
+  mutedUntil: number | null;
   posts: ReadPostItem[];
   nextCursor: NextCursor;
 }

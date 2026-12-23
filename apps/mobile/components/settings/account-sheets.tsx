@@ -145,7 +145,7 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     );
     if (!(await del.run({ successors }))) return;
     // The account is already deleted on the server, so a sign-out that fails here still clears this device.
-    await signOutAndClear().catch(clearDevice);
+    await signOutAndClear().catch(() => clearDevice());
   };
 
   return (

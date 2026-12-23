@@ -140,14 +140,17 @@ test("a first download that hangs fails instead of waiting for ever", async () =
   expect(await opening).toContain("too long");
 });
 
-test("a book the reader may no longer open stays while it is open and is deleted at the next open", async () => {
-  files.set(file, "old book").set(`${file}.etag`, '"v1"');
-  answer = { status: 404, headers: {} };
-  await open();
-  expect(files.get(file)).toBe("old book");
-  await expect(open()).rejects.toThrow("not on your shelf");
-  expect(files.size).toBe(0);
-});
+test.each([403, 404])(
+  "a book the reader may no longer open (%i) stays while it is open and is deleted at the next open",
+  async (status) => {
+    files.set(file, "old book").set(`${file}.etag`, '"v1"');
+    answer = { status, headers: {} };
+    await open();
+    expect(files.get(file)).toBe("old book");
+    await expect(open()).rejects.toThrow("not on your shelf");
+    expect(files.size).toBe(0);
+  },
+);
 
 test("sign-out deletes every reader's files, and a download still running keeps nothing", async () => {
   answer = "hang";

@@ -2,9 +2,9 @@ import { useOnboard, useSetBookStatus } from "@foxing/client";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { Link } from "capsomer/react/link";
-import { createDb, profilesRepo, views } from "@foxing/core";
+import { profilesRepo, views } from "@foxing/core";
 import { CoverImage } from "~/components/cover-image";
-import { cloudflareContext } from "~/context";
+import { loaderBase } from "~/lib/loader.server";
 import { sessionLookup } from "@dustinedwards/site-runtime/sign-in";
 import { getAuth } from "~/lib/auth.server";
 import type { Route } from "./+types/onboarding";
@@ -18,10 +18,9 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
+  const { env, db } = loaderBase(context, request);
   const session = await (await getAuth(env)).api.getSession(sessionLookup(request));
   if (!session?.user) throw redirect(signInFrom(request));
-  const db = createDb(env.DB);
   const existing = await profilesRepo.getProfileById(db, session.user.id);
   // Where the reader was going when they turned out to be new: an invitation, a gift. /me is only the sign-in's own default.
   const asked = nextFrom(request);

@@ -1,8 +1,35 @@
-import { useCreateList, useUpdateList } from "@foxing/client";
+import { useCreateList, useDeleteList, useUpdateList } from "@foxing/client";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { RemoveButton } from "~/components/remove-button";
 import { FormError } from "~/components/ui";
 import { useHydrated } from "capsomer/react/hooks";
+
+export function RemoveList({ id, title }: { id: string; title: string }) {
+  const navigate = useNavigate();
+  const { run, pending, error } = useDeleteList();
+
+  async function remove() {
+    const removed = await run({ id });
+    if (removed) void navigate("/lists", { replace: true });
+    return removed;
+  }
+
+  return (
+    <div className="cap-stack" data-gap="3" data-align="start">
+      <RemoveButton
+        title={`Remove the list ${title}?`}
+        body="Its books stay in your library. This cannot be undone."
+        className="cap-btn"
+        disabled={pending}
+        remove={remove}
+      >
+        Remove this list
+      </RemoveButton>
+      <FormError error={error} />
+    </div>
+  );
+}
 
 export function ListForm({
   mode,

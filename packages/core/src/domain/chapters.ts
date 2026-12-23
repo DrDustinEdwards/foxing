@@ -53,9 +53,11 @@ export function toBookChapter(row: BookChapterRow): BookChapter {
   };
 }
 
+export const fileKey = (slug: string, path: string) => `reader/${slug}/${path}`;
+
 /** A stored book's files, as text. */
 export function storedBookReader(bucket: R2Bucket, slug: string): ReadBookFile {
-  return async (path) => (await (await bucket.get(`reader/${slug}/${path}`))?.text()) ?? null;
+  return async (path) => (await (await bucket.get(fileKey(slug, path)))?.text()) ?? null;
 }
 
 const placeKey = (c: { href: string | null; fragment: string | null }) =>
@@ -198,9 +200,13 @@ export function bookKind(book: Pick<BookRow, "sourceType">): BookKind {
   return book.sourceType === "upload" ? "upload" : "release";
 }
 
-/** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list. */
-function mayEdit(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
-  return bookKind(book) !== "classic" && !!viewerId && book.addedBy === viewerId;
+/** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list, or that of a book an admin withdrew. */
+function mayEdit(
+  book: Pick<BookRow, "sourceType" | "addedBy" | "withdrawnBy">,
+  viewerId: string | null,
+): boolean {
+  if (bookKind(book) === "classic" || book.withdrawnBy === "admin") return false;
+  return !!viewerId && book.addedBy === viewerId;
 }
 
 export async function bookChapterList(
@@ -221,10 +227,12 @@ export async function bookChapterList(
   };
 }
 
-const chapterInUse = () =>
+const chapterInUse = (kind: BookKind) =>
   new DomainError(
     "chapter_in_use",
-    "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
+    kind === "release"
+      ? "That chapter has notes, talk, meetings, reading records, or a place in a read, so it stays."
+      : "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
     409,
   );
 
@@ -246,7 +254,7 @@ async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
 }
 
 /**
- * The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. A new chapter has no
+ * The whole list in order: a row with an id is renamed or moved, one without is new, and `remove` is deleted. A new chapter has no
  * text, so only a listing or a release takes one (a release's stays a draft until its text arrives).
  */
 export async function setChapters(
@@ -256,8 +264,7 @@ export async function setChapters(
   book: BookRow,
   input: SetBookChaptersInput,
 ): Promise<BookChapters> {
-  if (!mayEdit(book, viewerId))
-    throw domainErrors.forbidden("Only its owner can change this list.");
+  if (!mayEdit(book, viewerId)) throw domainErrors.forbidden("You can't change this list.");
   const kind = bookKind(book);
   const existing = await listChapters(db, book.id);
   const byId = new Map(existing.map((c) => [c.id, c]));
@@ -279,16 +286,21 @@ export async function setChapters(
     } else kept.add(c.id);
   }
   const dropped = existing.filter((c) => !kept.has(c.id)).map((c) => c.id);
-  if (await inUse(db, dropped)) throw chapterInUse();
+  if (dropped.some((id) => id !== input.remove))
+    throw domainErrors.conflict(
+      "This book has a chapter your page does not show yet. Reload the page and try again.",
+    );
+  if (await inUse(db, dropped)) throw chapterInUse(kind);
   if (kind === "release" && dropped.length && (await bookOrders(db, book.id)).length)
     throw boughtText();
 
-  // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does.
+  // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does. A release's
+  // chapter is a file of its own, and goes with it.
   const pieces = new Map<string, ChapterSpan[]>();
   let before: BookChapterRow | null = null;
   for (const c of existing) {
     if (kept.has(c.id)) before = c;
-    else if (before && c.spans?.length)
+    else if (kind !== "release" && before && c.spans?.length)
       pieces.set(before.id, joinSpans(pieces.get(before.id) ?? before.spans ?? [], c.spans));
   }
 
@@ -320,6 +332,9 @@ export async function setChapters(
     : [];
   const all = [...deletes, ...writes];
   if (all.length > 0) await db.batch(all as [(typeof all)[number], ...typeof all]);
+  const files = existing.flatMap((c) => (!kept.has(c.id) && c.href ? [c.href] : []));
+  if (kind === "release" && files.length)
+    await bucket?.delete(files.map((href) => fileKey(book.slug, href)));
   return bookChapterList(db, bucket, viewerId, book);
 }
 
@@ -335,8 +350,7 @@ export async function mergeChapter(
   chapterId: string,
   intoChapterId: string,
 ): Promise<BookChapters> {
-  if (!mayEdit(book, viewerId))
-    throw domainErrors.forbidden("Only its owner can change this list.");
+  if (!mayEdit(book, viewerId)) throw domainErrors.forbidden("You can't change this list.");
   const chapters = await listChapters(db, book.id);
   const from = chapters.findIndex((c) => c.id === chapterId);
   const into = chapters.findIndex((c) => c.id === intoChapterId);

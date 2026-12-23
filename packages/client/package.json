@@ -21,6 +21,7 @@
     "./post-edits": "./src/post-edits.ts",
     "./book-links": "./src/book-links.ts",
     "./read-words": "./src/read-words.ts",
+    "./reading-tally": "./src/reading-tally.ts",
     "./read-form": "./src/read-form.ts",
     "./shelf-file": "./src/shelf-file.ts",
     "./talk-forms": "./src/talk-forms.ts",

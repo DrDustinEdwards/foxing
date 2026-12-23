@@ -2,21 +2,17 @@ import { plural } from "@drdustinedwards/site-helpers/text";
 import { PageShell } from "~/components/page-shell";
 import { TopBooks, YearNumbers } from "~/components/reading/recap-parts";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { yearParam } from "~/lib/loader.server";
-import { sessionUserFromRequest } from "~/lib/auth.server";
-import { createDb, views } from "@foxing/core";
+import { openPage } from "~/lib/profile.server";
+import { views } from "@foxing/core";
 import type { Route } from "./+types/recap";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { SITE_NAME, buildMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
   const year = yearParam(params.year);
-  const user = await sessionUserFromRequest(request, env);
-  const data =
-    year &&
-    (await views.recap(createDb(env.DB), { username: params.username }, year, user?.id ?? null));
+  const { db, userId } = await openPage(context, request);
+  const data = year && (await views.recap(db, { username: params.username }, year, userId));
   if (!data) throw new Response("Not found", { status: 404 });
   return { ...data, year, username: params.username };
 }

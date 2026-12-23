@@ -96,3 +96,11 @@ describe("paths and addresses", () => {
     expect(memberCount(0)).toBe("0 members");
   });
 });
+
+describe("a read that has not started", () => {
+  it("says the day its first chapter opens, in words", () => {
+    expect(readRow(read({ state: "open", opensOn: "2026-12-24" }), null).line).toContain(
+      "Starts December 24, 2026",
+    );
+  });
+});

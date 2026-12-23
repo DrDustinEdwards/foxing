@@ -1,4 +1,5 @@
 import { REPORTED, reportReason } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { reportCopiesRepo, safetyRepo } from "@foxing/core";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
@@ -21,11 +22,12 @@ import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
-  const [reports, copies] = await Promise.all([
+  const [reports, open, copies] = await Promise.all([
     adminPage(request, ({ limit, offset }) => safetyRepo.listOpenReports(db, limit, offset)),
+    safetyRepo.countOpenReports(db),
     reportCopiesRepo.listCopies(db),
   ]);
-  return { reports, copies };
+  return { reports, open, copies };
 }
 
 export function meta() {
@@ -35,13 +37,17 @@ export function meta() {
 export const handle = { hydrate: true };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {
-  const { reports, copies } = loaderData;
+  const { reports, open, copies } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => void revalidator.revalidate();
 
   return (
     <AdminShell title="Reports">
-      <AdminList list={reports} empty="No open reports.">
+      <AdminList
+        list={reports}
+        title={open > 0 ? count(open, "open report") : undefined}
+        empty="No open reports."
+      >
         {(r) => <ReportRow key={r.id} report={r} onDone={reload} />}
       </AdminList>
       {copies.length > 0 ? (

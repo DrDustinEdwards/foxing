@@ -188,6 +188,37 @@ export function useLikeAnnotation() {
   });
 }
 
+/** A stretch of reading. The id is made where it was read, so one sent twice is one session. */
+export type ReadingSession = {
+  id: string;
+  bookId: string;
+  startedAt: number;
+  endedAt: number;
+  pagesRead: number;
+  avgWpm: number | null;
+  lastWpm: number | null;
+};
+
+/** Sends stretches of reading as the phone's queue does, and answers with the ids the server is done with: any other is sent again. */
+export function useLogSessions() {
+  const api = useApi();
+  return useWrite<ReadingSession[], string[]>({
+    write: async (sessions) => {
+      const { results } = await api.post<{ results: { id: string; retry?: boolean }[] }>("/sync", {
+        ops: sessions.map(({ id, ...payload }) => ({
+          id,
+          resource: "session",
+          verb: "create",
+          payload,
+          clientTs: payload.endedAt,
+        })),
+      });
+      return results.filter((r) => !r.retry).map((r) => r.id);
+    },
+    invalidates: () => [keys.today, keys.stats, keys.streak, keys.goals],
+  });
+}
+
 /**
  * Called on every settled page turn, so it patches the cached progress instead of refetching. `talk` is the read's chapters already
  * open to the reader: finishing another opens its notes, so the layers are read again.

@@ -9,6 +9,7 @@ import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { Line, dayText } from "@/components/ui/form-parts";
 import { Bell, Leave, Members } from "@/components/reads/members";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
+import { Muted } from "@/components/reads/posts";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { Ratings } from "@/components/reads/ratings";
@@ -18,7 +19,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { isNotFound } from "@/components/ui/error-state";
 import { clubPath } from "@/lib/club-words";
-import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMutedUntil } from "@foxing/client/book-clubs";
 import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/book-path";
@@ -199,13 +200,14 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const router = useRouter();
   const { read, seat, chapters } = page;
   const leads = page.leading !== null;
-  const mayWrite = useMayWrite(seat);
-  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
+  const mutedUntil = useMutedUntil(seat);
+  const canWrite = read.state !== "cancelled" && mutedUntil === null; // codespell:ignore
   const { others, connected } = useReadLive(read.id);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   return (
     <View style={{ marginTop: 4 }}>
       <Welcome id={read.id} joinedAt={seat.joinedAt} />
+      <Muted until={mutedUntil} />
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
           <Button label="Open the book" onPress={() => router.push(`/reader/${read.book!.id}`)} />

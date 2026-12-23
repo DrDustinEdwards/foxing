@@ -3,10 +3,10 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
-import { enrichSelectionLocator, type Locator, samePosition } from "~/lib/reader/locator";
+import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
 import {
   LAYERS_KEY,
   layerCounts,
@@ -22,7 +22,7 @@ import {
 } from "~/lib/reader/settings";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
-import { usePageKeys, useReaderLayers, useReaderWrites, useSavedPlace } from "./reader-writes";
+import { usePageKeys, useReaderLayers, useReaderWrites, useReadingProgress } from "./reader-writes";
 import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import {
   AttributionPopover,
@@ -72,12 +72,15 @@ export function ReaderView(props: ReaderViewProps) {
   const canShare = !!read;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // Set while a jump to a mark lands: the position it reports must not close that mark's popover.
-  const jumping = useRef(false);
   const [place, setPlace] = useState(initialLocator);
+  const [pageEnd, setPageEnd] = useState(0);
   const [pct, setPct] = useState(annotationPct(initialLocator) ?? 0);
   const [chapterEnd, setChapterEnd] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
+  const openNow = useRef(open);
+  useLayoutEffect(() => {
+    openNow.current = open;
+  });
   const [panel, setPanel] = useState<"toc" | "type" | "signIn" | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
 
@@ -89,7 +92,7 @@ export function ReaderView(props: ReaderViewProps) {
   const marks = useReaderLayers(bookId, readId, props.layers);
   const { annotations, others, replies, talk, popular } = marks;
   const bookmarks = annotations.filter((a) => a.type === "bookmark");
-  const bookmark = bookmarks.find((b) => samePosition(b.locator, place));
+  const bookmark = bookmarks.find((b) => onPage(b.locator, place, pageEnd));
   // From the cache, so a change to an open mark shows, and one that is gone closes.
   const mark = open?.kind === "mark" ? open : null;
   const editing = mark && annotations.find((a) => a.id === mark.id);
@@ -103,7 +106,7 @@ export function ReaderView(props: ReaderViewProps) {
   }, [signedIn]);
   const writes = useReaderWrites({ bookId, readId, talk, requireSignIn });
   const { persistAnnotation, patchAnnotation, removeAnnotation } = writes;
-  const savePlace = useSavedPlace(bookId, initialLocator, writes.saveProgress);
+  const { onPlace, jump } = useReadingProgress(bookId, initialLocator, writes.saveProgress);
 
   const { engine, failed, retry } = useReaderEngine(
     containerRef,
@@ -112,17 +115,19 @@ export function ReaderView(props: ReaderViewProps) {
     layers,
     settings.theme,
     {
-      onPosition: (at) => {
+      onPosition: (at, end) => {
         // The container's position, which a browser test waits on for a page turn or Contents jump.
         containerRef.current?.setAttribute(
           "data-position",
           `${at.href}@${String(at.locations?.progression ?? 0)}`,
         );
         setPlace(at);
+        setPageEnd(end);
         setPct(annotationPct(at) ?? 0);
-        // The page moved from under what was open on it. A note being written stays, with its own passage.
-        setOpen((o) => (o?.kind === "draft" || (o?.kind === "mark" && jumping.current) ? o : null));
-        if (signedIn) savePlace(at);
+        // The page moved from under what was open on it. A note being written stays, with its own passage, and so does a mark opened
+        // from the Contents, whose page has yet to land.
+        setOpen((o) => (o?.kind === "draft" || (o?.kind === "mark" && !o.anchor) ? o : null));
+        if (signedIn) onPlace(at);
       },
       onSelection: ({ text, locator, context }) =>
         setOpen((o) =>
@@ -151,6 +156,7 @@ export function ReaderView(props: ReaderViewProps) {
   const updateSettings = (patch: Partial<ReaderSettings>) => {
     const next = { ...settings, ...patch };
     rememberSettings(JSON.stringify(next));
+    jump();
     engine
       ?.applySettings(next)
       .catch((error: unknown) => console.warn("[reader] settings not applied", error));
@@ -165,12 +171,19 @@ export function ReaderView(props: ReaderViewProps) {
     }
   };
 
+  /** For a write that has just finished: closes what it was about, and leaves anything the reader has opened since. */
+  const closeIfOpen = (what: "passage" | "mark", id: string) => {
+    const now = openNow.current;
+    if (now?.id === id && (now.kind === "mark") === (what === "mark")) close();
+  };
+
   const saveMark = async ({ id, quote, locator }: Picked, { color, text, share }: NoteDraft) => {
     if (!requireSignIn()) return;
     const body = text.trim() || undefined;
     const type = body ? ("note" as const) : ("highlight" as const);
     // On a failure what was picked and typed stays, to try again.
-    if (await persistAnnotation({ id, type, locator, color, body, quote, share })) close();
+    if (await persistAnnotation({ id, type, locator, color, body, quote, share }))
+      closeIfOpen("passage", id);
   };
 
   const toggleBookmark = () => {
@@ -179,13 +192,17 @@ export function ReaderView(props: ReaderViewProps) {
     else void persistAnnotation({ id: newId(), type: "bookmark", locator: place });
   };
 
-  const openMark = async (a: ReaderNote) => {
+  const leavePage = () => setOpen((o) => (o?.kind === "draft" ? o : null));
+  const goTo = (locator: Locator | null) => {
     setPanel(null);
+    leavePage();
+    if (!locator) return;
+    jump();
+    engine?.goToLocator(locator);
+  };
+  const openMark = (a: ReaderNote) => {
+    goTo(a.locator);
     setOpen({ kind: "mark", id: a.id, anchor: null });
-    if (!a.locator) return;
-    jumping.current = true;
-    await engine?.goToLocator(a.locator);
-    jumping.current = false;
   };
 
   return (
@@ -221,7 +238,7 @@ export function ReaderView(props: ReaderViewProps) {
           </div>
         )}
 
-        <PageEdges engine={engine} />
+        <PageEdges engine={engine} onTurn={leavePage} />
 
         {/* The engine iframe fills this box (see .readium-navigator-iframe in styles/reader-view.css),
             so it defines the reading column: centered, capped at a comfortable measure
@@ -243,6 +260,8 @@ export function ReaderView(props: ReaderViewProps) {
         background={canvas.bg}
         onSeek={(v) => {
           setPct(v);
+          leavePage();
+          jump();
           engine?.goToTotalProgression(v / 100);
         }}
       />
@@ -311,7 +330,8 @@ export function ReaderView(props: ReaderViewProps) {
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => writes.toggleLike(attribution)}
           onReply={(body) => writes.postReply(attribution, body)}
-          onClose={close}
+          // Also called once a block of its writer is saved.
+          onClose={() => closeIfOpen("mark", attribution.id)}
         />
       ) : null}
 
@@ -324,15 +344,14 @@ export function ReaderView(props: ReaderViewProps) {
             bookmarks={bookmarks}
             marks={annotations.filter((a) => a.type !== "bookmark" && a.locator)}
             onGoToHref={(href) => {
+              leavePage();
+              jump();
               engine?.goToHref(href);
               setPanel(null);
             }}
-            onGoToLocator={(locator) => {
-              if (locator) void engine?.goToLocator(locator);
-              setPanel(null);
-            }}
+            onGoToLocator={goTo}
             onDelete={removeAnnotation}
-            onOpenMark={(a) => void openMark(a)}
+            onOpenMark={openMark}
           />
         </SidePanel>
       ) : null}

@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook, db, wipe } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db, DAY, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 
@@ -81,6 +81,48 @@ describe("sync API (web -> api -> core -> D1)", () => {
       .where(eq(schema.annotations.id, "ann-1"));
     expect(rows).toHaveLength(1);
     expect(rows[0].normalizedText).toBe("hello world");
+  });
+
+  it("saves a passage from outside Foxing, whose book is null", async () => {
+    await seedUser("alice");
+    const pushed = await push("alice", [
+      {
+        id: "cp-1",
+        resource: "annotation",
+        verb: "create",
+        clientTs: 1000,
+        payload: {
+          type: "commonplace",
+          bookId: null,
+          quote: "Only connect.",
+          sourceTitle: "Howards End",
+          visibility: "private",
+        },
+      },
+    ]);
+    expect(pushed.results[0]).toMatchObject({ status: "applied", action: "insert" });
+    expect(await db().select().from(schema.annotations)).toMatchObject([
+      { id: "cp-1", bookId: null, sourceTitle: "Howards End" },
+    ]);
+    // Any other note is about a book here.
+    const bookless = { type: "comment", bookId: null, body: "Lost.", visibility: "private" };
+    const refused = await push("alice", [
+      { id: "c-1", resource: "annotation", verb: "create", clientTs: 1000, payload: bookless },
+    ]);
+    expect(refused.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+  });
+
+  it("takes a mistaken Finished back whatever status follows it soon after, and keeps one that stood", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const trips = () => db().select().from(schema.readThroughs);
+    const at = Date.now() - DAY;
+    await push("alice", [shelfOp("s1", at, "finished")]);
+    await push("alice", [shelfOp("s2", at + 60_000, "paused")]);
+    expect(await trips()).toMatchObject([{ finishedAt: null }]);
+    await push("alice", [shelfOp("s3", at + 120_000, "finished")]);
+    await push("alice", [shelfOp("s4", at + 3_600_000, "abandoned")]);
+    expect(await trips()).toMatchObject([{ finishedAt: new Date(at + 120_000) }]);
   });
 
   it("update obeys row-level LWW: older op skipped, newer op applied", async () => {

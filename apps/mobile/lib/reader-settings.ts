@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 
+import { readerKey } from "@/lib/api";
+
 export type CanvasTheme = "default" | "sepia" | "dark" | "oled";
 export type FontSizeStep = "xs" | "s" | "m" | "l" | "xl" | "2xl" | "3xl";
 
@@ -28,15 +30,13 @@ export const FONT_SIZE_PX: Record<FontSizeStep, number> = {
   "3xl": 30,
 };
 
-const key = (kind: "prefs" | "themes", userId: string | null) => `reader.${userId}.${kind}`;
-
-async function save(at: string, value: unknown): Promise<void> {
-  await AsyncStorage.setItem(at, JSON.stringify(value)).catch(Sentry.captureException);
+async function save(name: string, value: unknown): Promise<void> {
+  await AsyncStorage.setItem(readerKey(name), JSON.stringify(value)).catch(Sentry.captureException);
 }
 
-export async function loadPrefs(userId: string | null): Promise<ReaderPrefs> {
+export async function loadPrefs(): Promise<ReaderPrefs> {
   try {
-    const raw = await AsyncStorage.getItem(key("prefs", userId));
+    const raw = await AsyncStorage.getItem(readerKey("prefs"));
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
     // Merge so newly added prefs default rather than undefined for existing users.
@@ -46,8 +46,7 @@ export async function loadPrefs(userId: string | null): Promise<ReaderPrefs> {
   }
 }
 
-export const savePrefs = (userId: string | null, prefs: ReaderPrefs) =>
-  save(key("prefs", userId), prefs);
+export const savePrefs = (prefs: ReaderPrefs) => save("prefs", prefs);
 
 export interface SavedTheme {
   id: string;
@@ -86,9 +85,9 @@ export const PRESET_THEMES: SavedTheme[] = [
   },
 ];
 
-export async function loadSavedThemes(userId: string | null): Promise<SavedTheme[]> {
+export async function loadSavedThemes(): Promise<SavedTheme[]> {
   try {
-    const raw = await AsyncStorage.getItem(key("themes", userId));
+    const raw = await AsyncStorage.getItem(readerKey("themes"));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SavedTheme[];
     return Array.isArray(parsed) ? parsed : [];
@@ -97,5 +96,4 @@ export async function loadSavedThemes(userId: string | null): Promise<SavedTheme
   }
 }
 
-export const saveThemes = (userId: string | null, themes: SavedTheme[]): Promise<void> =>
-  save(key("themes", userId), themes);
+export const saveThemes = (themes: SavedTheme[]): Promise<void> => save("themes", themes);

@@ -30,9 +30,12 @@ export async function sessionHeaders(): Promise<Record<string, string>> {
 // A socket opens without waiting, so it takes the headers last read: they are read again whenever the reader changes.
 session.listen(() => void sessionHeaders());
 
+export const readerId = (): string | null =>
+  (session.get() as { data: { user: { id: string } } | null }).data?.user.id ?? null;
+
 /** Where something of the signed-in reader's is kept on the phone (AsyncStorage), so the next reader on it never meets it. */
 export function readerKey(name: string): string {
-  const userId = (session.get() as { data: { user: { id: string } } | null }).data?.user.id;
+  const userId = readerId();
   if (!userId) throw new Error("Nobody is signed in.");
   return `reader.${userId}.${name}`;
 }
@@ -76,9 +79,10 @@ const KEPT_PRIVATE: Record<string, string> = {
   unknown_visibility: "Only notes on a classic can be public, so the note was kept for you alone.",
 };
 
-const QUEUE = "sync_queue";
+export const QUEUE = "sync_queue";
 
 async function sendQueue(): Promise<void> {
+  if (!readerId()) return;
   try {
     const { answered, keptPrivate, notDeleted } = await flush(readerKey(QUEUE), syncTransport);
     // A shared note the server kept private is said, never passed over in silence.
@@ -128,8 +132,12 @@ onlineManager.subscribe((online) => {
   if (online) void syncNow();
 });
 
-/** Keeps a write on the phone until it is sent. False, and the reader is told, when the phone could not keep it. */
+/** Keeps a write on the phone until it is sent. False, and the reader is told, when it could not be kept. */
 export async function queueWrite(input: Parameters<typeof enqueue>[1]): Promise<boolean> {
+  if (!readerId()) {
+    Alert.alert("Not saved", "You are signed out. Sign in again to keep your changes.");
+    return false;
+  }
   try {
     await enqueue(readerKey(QUEUE), input);
   } catch (error) {

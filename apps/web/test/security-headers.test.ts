@@ -4,6 +4,8 @@
 // the shared check.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
+import { buildSecurityHeaders } from "@dustinedwards/site-runtime/headers";
+import { foxing } from "@dustinedwards/site-runtime/sites";
 import { describe, expect, it } from "vitest";
 import { ROOM_PAGE_HEADERS } from "../app/lib/video-room.server";
 import worker from "../workers/app";
@@ -20,9 +22,19 @@ async function fetchPath(path: string, init?: RequestInit) {
   return { response, body };
 }
 
+// The registry's set, but for the one feature the Worker opens until the registry does too (header-set.ts).
+const registry = buildSecurityHeaders({ site: foxing });
+const standard = {
+  ...registry,
+  "Permissions-Policy": registry["Permissions-Policy"]!.replace(
+    "clipboard-write=()",
+    "clipboard-write=(self)",
+  ),
+};
+
 /** The check's failures for these headers, by name. Empty is a pass. */
 function failed(headers: Headers, options: { inlineStyles?: boolean } = {}): string[] {
-  return failures(checkSecurityHeaders(headers, { site: "foxing", ...options })).map(
+  return failures(checkSecurityHeaders(headers, { site: "foxing", standard, ...options })).map(
     (r) => `${r.name}: ${r.detail}`,
   );
 }
@@ -66,6 +78,8 @@ describe("security headers the live check cannot reach", () => {
     expect(directive(other, "worker-src ")).toBeUndefined();
     expect(other.get("Permissions-Policy")).toMatch(/camera=\(\)/);
     expect(other.get("Permissions-Policy")).toMatch(/microphone=\(\)/);
+    expect(other.get("Permissions-Policy")).toMatch(/clipboard-write=\(self\)/);
+    expect(failed(other)).toEqual([]);
   });
 
   it("the reader passes the check: blob: frames and base-uri 'self', scripts still nonce-only", async () => {

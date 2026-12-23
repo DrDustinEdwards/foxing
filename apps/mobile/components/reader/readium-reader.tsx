@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import {
   forwardRef,
   useCallback,
@@ -242,9 +243,8 @@ export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
           if (!canceled) setLocalUri(uri);
         } catch (e) {
           if (canceled) return;
-          const message = e instanceof Error ? e.message : "EPUB download failed";
-          console.warn("[readium-reader] local download failed:", message);
-          host.current.onError(message);
+          Sentry.captureException(e);
+          host.current.onError(e instanceof Error ? e.message : "EPUB download failed");
         }
       })();
       return () => {

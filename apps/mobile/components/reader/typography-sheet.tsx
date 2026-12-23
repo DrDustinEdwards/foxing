@@ -21,13 +21,11 @@ const TABS = [
 /** Half the screen, so the page behind it shows each change. Mount it only while it is open. */
 export function TypographySheet({
   prefs,
-  userId,
   bookId,
   onChangePrefs,
   onClose,
 }: {
   prefs: ReaderPrefs;
-  userId: string | null;
   bookId: string;
   onChangePrefs: (next: ReaderPrefs) => void;
   onClose: () => void;
@@ -35,13 +33,13 @@ export function TypographySheet({
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("font");
   const [themes, setThemes] = useState<SavedTheme[]>([]);
   useEffect(() => {
-    void loadSavedThemes(userId).then(setThemes);
-  }, [userId]);
+    void loadSavedThemes().then(setThemes);
+  }, []);
 
   const change = (some: Partial<ReaderPrefs>) => onChangePrefs({ ...prefs, ...some });
   function keepThemes(next: SavedTheme[]) {
     setThemes(next);
-    void saveThemes(userId, next);
+    void saveThemes(next);
   }
 
   return (

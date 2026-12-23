@@ -17,11 +17,9 @@
     "**/node_modules/**"
   ],
   "baseline": {
-    "measured_at": "c0072a1f",
-    "calls": 9,
+    "measured_at": "111abeab",
+    "calls": 7,
     "files": {
-      "apps/mobile/app/reader/[id].tsx": 1,
-      "apps/mobile/components/reader/readium-reader.tsx": 1,
       "apps/web/app/components/reader/reader-view.tsx": 1,
       "apps/web/app/components/reader/use-reader-engine.ts": 1,
       "apps/web/app/components/settings/account-sections.tsx": 1,

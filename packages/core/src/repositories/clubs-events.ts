@@ -22,6 +22,7 @@ import {
   and,
   desc,
   eq,
+  exists,
   getTableColumns,
   gt,
   gte,
@@ -309,6 +310,47 @@ export async function seatNextWaiting(
     )
     .returning({ userId: clubMeetingRsvps.userId });
   return row?.userId ?? null;
+}
+
+const toCome = (now: Date) =>
+  and(gt(clubMeetings.meetingDate, now), eq(clubMeetings.isCancelled, false));
+
+/** Whoever said they would or might come to a meeting ahead, or waits for a place, and has no seat in its club, is no longer coming. */
+export async function endRsvpsWithoutSeat(db: Db, now: Date): Promise<void> {
+  const seated = db
+    .select({ userId: clubMembers.userId })
+    .from(clubMembers)
+    .where(
+      and(
+        eq(clubMembers.clubId, clubMeetings.clubId),
+        eq(clubMembers.userId, clubMeetingRsvps.userId),
+        inArray(clubMembers.status, SEATED),
+      ),
+    );
+  const theirs = db
+    .select({ id: clubMeetings.id })
+    .from(clubMeetings)
+    .where(and(eq(clubMeetings.id, clubMeetingRsvps.meetingId), toCome(now), notExists(seated)));
+  await db
+    .update(clubMeetingRsvps)
+    .set({ status: "not_going", updatedAt: now })
+    .where(and(inArray(clubMeetingRsvps.status, ["going", "maybe", "waitlisted"]), exists(theirs)));
+}
+
+/** The meetings ahead that people wait for a place in. */
+export async function listMeetingsWithLine(db: Db, now: Date): Promise<ClubMeeting[]> {
+  return db
+    .selectDistinct(getTableColumns(clubMeetings))
+    .from(clubMeetings)
+    .innerJoin(
+      clubMeetingRsvps,
+      and(
+        eq(clubMeetingRsvps.meetingId, clubMeetings.id),
+        eq(clubMeetingRsvps.status, "waitlisted"),
+      ),
+    )
+    .innerJoin(clubs, and(eq(clubs.id, clubMeetings.clubId), live))
+    .where(toCome(now));
 }
 
 /** A meeting's answers, the longest-standing first. */

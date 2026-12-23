@@ -86,9 +86,13 @@ describe("a bought book", () => {
 
   it("keeps the chapters it was sold with", async () => {
     const { book } = await bought();
-    const kept = [{ id: book.ids[0], title: "Chapter 1" }];
-    const dropped = await as("ada", `/books/${book.id}/chapters`, "PUT", { chapters: kept });
+    const kept = book.ids.slice(0, 2).map((id) => ({ id, title: "Kept" }));
+    const dropped = await as("ada", `/books/${book.id}/chapters`, "PUT", {
+      chapters: kept,
+      remove: book.ids[2],
+    });
     expect(dropped.status).toBe(409);
+    expect(await dropped.json()).toMatchObject({ code: "chapter_in_use" });
     const merged = await as("ada", `/books/${book.id}/chapters/${book.ids[2]}/merge`, "POST", {
       intoChapterId: book.ids[1],
     });

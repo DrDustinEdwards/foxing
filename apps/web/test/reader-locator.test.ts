@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { enrichSelectionLocator, type Locator } from "../app/lib/reader/locator";
+import {
+  enrichSelectionLocator,
+  type Locator,
+  onPage,
+  samePosition,
+} from "../app/lib/reader/locator";
 import {
   DEFAULT_SETTINGS,
   FONT_SIZE_RANGE,
@@ -50,6 +55,27 @@ describe("enrichSelectionLocator", () => {
     const out = enrichSelectionLocator(base, {}, undefined);
     expect(out.text?.highlight).toBe("the sea");
     expect(out.text?.before).toBeUndefined();
+  });
+});
+
+describe("which page a place is on", () => {
+  // Three pages of one chapter to which Readium gives the same position in the whole book.
+  const at = (progression: number): Locator => ({
+    href: "c1.xhtml",
+    type: "application/xhtml+xml",
+    locations: { progression, totalProgression: 0.1 },
+  });
+
+  it("tells neighboring pages apart", () => {
+    expect(samePosition(at(0.2), at(0.2))).toBe(true);
+    expect(samePosition(at(0.2), at(0.21))).toBe(false);
+  });
+
+  it("finds a bookmark on the page that holds it, whatever size of page it was made on", () => {
+    expect(onPage(at(0.2), at(0.2), 0.21)).toBe(true);
+    expect(onPage(at(0.205), at(0.2), 0.21)).toBe(true);
+    expect(onPage(at(0.21), at(0.2), 0.21)).toBe(false);
+    expect(onPage(at(0.2), { ...at(0.2), href: "c2.xhtml" }, 0.21)).toBe(false);
   });
 });
 

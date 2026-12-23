@@ -2,10 +2,13 @@ import {
   useBookNotes,
   useDeleteAnnotation,
   useLikeAnnotation,
+  useLogSessions,
+  type ReadingSession,
   useSaveNote,
   useSaveProgress,
   useUpdateAnnotation,
 } from "@foxing/client";
+import { closeStretch, resume, startTally, turnPage } from "@foxing/client/reading-tally";
 import { newId } from "capsomer/behavior/state-hooks";
 import { annotationPct, type HighlightColor } from "@foxing/core";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -167,15 +170,26 @@ export function usePageKeys(engine: ReaderEngine | null, blocked: boolean) {
   }, [blocked, engine]);
 }
 
-/** Saves where the reader is once they rest there, and at once when they leave: closing the tab unmounts nothing. */
-export function useSavedPlace(
+/**
+ * Where the reader is, and how much they read. The place is saved once they rest on it; a stretch of reading every five minutes; both
+ * at once when they leave, since closing the tab unmounts nothing. The count is the phone's (reading-tally). `jump` is said before a
+ * move that is no page turn: the page left was not read to its end.
+ */
+export function useReadingProgress(
   bookId: string,
   initial: Locator | null,
   save: ReturnType<typeof useReaderWrites>["saveProgress"],
 ) {
+  const { run: log } = useLogSessions();
   const waiting = useRef<Locator | null>(null);
   const saved = useRef(initial);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settled = useRef<Locator | null>(null);
+  // The page the book opens at was not turned to.
+  const jumped = useRef(true);
+  const tally = useRef(startTally(0));
+  const unsent = useRef<ReadingSession[]>([]);
+
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     const at = waiting.current;
@@ -186,24 +200,55 @@ export function useSavedPlace(
       if (ok) saved.current = at;
     });
   }, [bookId, save]);
+
+  const closeTally = useCallback(() => {
+    const { session, tally: next } = closeStretch(tally.current, Date.now());
+    tally.current = next;
+    if (session) unsent.current.push({ id: newId(), bookId, ...session });
+    if (unsent.current.length === 0) return;
+    void log([...unsent.current]).then((done) => {
+      if (done) unsent.current = unsent.current.filter((s) => !done.includes(s.id));
+    });
+  }, [bookId, log]);
+
   useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", flush);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", flush);
+    tally.current = startTally(Date.now());
+    const leave = () => {
       flush();
+      closeTally();
     };
-  }, [flush]);
-  return useCallback(
+    const onShown = () => {
+      if (document.visibilityState === "hidden") leave();
+      else tally.current = resume(tally.current, Date.now());
+    };
+    const every = setInterval(closeTally, 5 * 60_000);
+    document.addEventListener("visibilitychange", onShown);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", onShown);
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, [flush, closeTally]);
+
+  const onPlace = useCallback(
     (at: Locator) => {
       waiting.current = at;
       clearTimeout(timer.current);
-      timer.current = setTimeout(flush, PROGRESS_DEBOUNCE);
+      timer.current = setTimeout(() => {
+        // The words on a page are not known here, so no speed is worked out.
+        if (!samePosition(at, settled.current))
+          tally.current = turnPage(tally.current, Date.now(), 0, jumped.current);
+        settled.current = at;
+        jumped.current = false;
+        flush();
+      }, PROGRESS_DEBOUNCE);
     },
     [flush],
   );
+  const jump = useCallback(() => {
+    jumped.current = true;
+  }, []);
+  return { onPlace, jump };
 }

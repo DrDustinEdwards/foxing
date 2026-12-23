@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { useCallback, useRef, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -74,7 +75,7 @@ export default function Reader() {
   const [readerError, setReaderError] = useState<string | null>(null);
   const { chrome, toggleChrome, barTouches } = useReaderChrome(readerState === "ready");
 
-  const { prefs, prefsLoaded, changePrefs } = useReaderPrefs(userId, session.isPending, readerRef);
+  const { prefs, prefsLoaded, changePrefs } = useReaderPrefs(session.isPending, readerRef);
   // Unknown tier (still loading) does not block; the server is the authoritative gate.
   const locked = me.data?.profile?.subscriptionTier === "free";
   const [upgradeFeature, setUpgradeFeature] = useState<string | null>(null);
@@ -156,7 +157,7 @@ export default function Reader() {
 
   async function listen() {
     const chapterText = await readerRef.current?.getChapterText().catch((e: unknown) => {
-      console.warn("[reader] getChapterText failed:", e);
+      Sentry.captureException(e);
     });
     if (chapterText?.text) setListening(chapterText);
     else setToast("Couldn't load this chapter's text for Listen.");
@@ -308,7 +309,6 @@ export default function Reader() {
       {sheet === "settings" ? (
         <TypographySheet
           prefs={prefs}
-          userId={userId}
           bookId={book.id}
           onChangePrefs={changePrefs}
           onClose={closeSheet}
