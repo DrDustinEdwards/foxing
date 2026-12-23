@@ -238,7 +238,6 @@ function Post({
             </button>
           </p>
         )}
-        <Waiting held={p.held} />
         <p className="fx-club-thread-caps">
           {p.isPinned ? "Pinned · " : ""}
           {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />
