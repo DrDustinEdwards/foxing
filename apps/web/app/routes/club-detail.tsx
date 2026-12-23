@@ -131,6 +131,9 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   return (
     <>
       <Welcome id={club.id} joinedAt={seat.joinedAt} />
+      <p className="cap-text" data-size="small" data-face="ui">
+        <Link to={`/clubs/${slug}/year`}>Our year</Link>
+      </p>
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">
           <section className="cap-stack" data-gap="4">

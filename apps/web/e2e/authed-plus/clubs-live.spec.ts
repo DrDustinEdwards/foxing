@@ -59,6 +59,12 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(page).toHaveURL(/\/clubs\/(?!new$)[a-z0-9-]+$/);
     clubSlug = page.url().split("/").at(-1) ?? "";
     const clubUrl = page.url();
+    // The club's year page opens for its members: nothing in it on the club's first day.
+    await page.getByRole("link", { name: /^our year$/i }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: new RegExp(`^Live Club ${suffix} in \\d{4}$`) }),
+    ).toBeVisible();
+    await expect(page.getByText("Nothing from this year yet.")).toBeVisible();
     await gotoLive(page, clubUrl);
 
     // Start a thread and open it.

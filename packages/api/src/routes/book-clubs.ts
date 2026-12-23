@@ -64,6 +64,27 @@ bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   return c.json(page);
 });
 
+/** A book club's year, for its members. */
+bookClubRoutes.get("/clubs/:idOrSlug/year/:year{[0-9]{4}}", async (c) => {
+  const session = requireSession(c);
+  const page = await views.clubYear(
+    c.get("db"),
+    session.id,
+    c.req.param("idOrSlug"),
+    Number(c.req.param("year")),
+  );
+  if (!page) throw errors.notFound("Book club not found.");
+  return c.json(page);
+});
+
+/** A read's own copy of its book: everyone's shared notes as far as this reader has read. */
+bookClubRoutes.get("/reads/:idOrSlug/keepsake", async (c) => {
+  const session = requireSession(c);
+  const page = await views.readKeepsake(c.get("db"), session.id, c.req.param("idOrSlug"));
+  if (!page) throw errors.notFound("Read not found.");
+  return c.json(page);
+});
+
 bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createBookClubInput);

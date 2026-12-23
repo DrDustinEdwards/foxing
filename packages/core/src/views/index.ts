@@ -4,6 +4,7 @@ export * from "./reads";
 export * from "./book-clubs";
 export { readTogether as readTogetherView } from "./finding";
 export * from "./chapter-page";
+export * from "./keepsake";
 export * from "./seats";
 export { readRatings } from "./read-progress";
 export * from "./social";
