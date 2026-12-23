@@ -18,7 +18,9 @@ test("a book club is started, talked and voted in, and closed", async ({ page, b
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(page).toHaveURL(/\/clubs\/[a-z0-9-]+$/);
     await expect(page.getByText("The club is between books.")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Pick our next book", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("combobox", { name: "Pick our next book", exact: true }),
+    ).toBeVisible();
     // The invitation is the join link.
     await expect(page.getByRole("main").getByText(/\/join\/[A-Za-z0-9]+/)).toBeVisible();
 
