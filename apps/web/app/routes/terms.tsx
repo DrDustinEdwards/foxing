@@ -8,7 +8,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-23";
 
 const SECTIONS: LegalSection[] = [
   {

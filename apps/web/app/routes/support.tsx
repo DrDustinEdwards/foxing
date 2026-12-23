@@ -10,7 +10,7 @@ import { HELLO_EMAIL, LEGAL_EMAIL, PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/support";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-23";
 
 function Mail({ to }: { to: string }) {
   return (
