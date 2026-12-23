@@ -36,7 +36,7 @@ type Book = typeof books.$inferSelect;
 const LISTED = 24;
 const RISING_DAYS = 14;
 
-const priceOf = (cents: number | null, kind: W.ReadPrice["kind"]): W.ReadPrice | null =>
+const seatPrice = (cents: number | null, kind: W.ReadPrice["kind"]): W.ReadPrice | null =>
   cents ? { cents, currency: "usd", kind } : null;
 
 async function recommendsOf(db: Db, writerId: string, viewerId: string | null) {
@@ -141,7 +141,7 @@ export async function writerPage(
     about: page.description,
     adultsOnly: page.adultsOnly,
     isOpen: page.visibility === "public",
-    price: priceOf(page.priceCents, "monthly"),
+    price: seatPrice(page.priceCents, "monthly"),
     takesSupport: !!pays && seat?.status !== "banned",
     books: onPage.map((b) => ({
       book: bookRef(b),
@@ -149,7 +149,7 @@ export async function writerPage(
       freeChapters: b.freeChapters ?? 0,
       freeAfterDays: b.freeAfterDays,
       openToClubs: b.openToClubs,
-      price: pays ? priceOf(b.priceCents, "once") : null,
+      price: pays ? seatPrice(b.priceCents, "once") : null,
       isBought: bought.has(b.id),
       chapters: (chapters.get(b.id) ?? [])
         .filter((c) => c.opensAt)
@@ -254,7 +254,7 @@ export async function myWriterPage(db: Db, userId: string): Promise<W.MyWriterPa
       about: page.description,
       adultsOnly: page.adultsOnly,
       isOpen: page.visibility === "public",
-      price: priceOf(page.priceCents, "monthly"),
+      price: seatPrice(page.priceCents, "monthly"),
       members: Math.max(0, seated - 1), // the writer's own seat is not a member's
       followers,
     },
