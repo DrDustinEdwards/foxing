@@ -351,8 +351,20 @@ export async function claimGift(
   if (order.forUserId && order.forUserId !== userId) throw taken;
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
+  // Said again on a retry, in case the first try claimed the gift and stopped there; its key keeps it to one.
+  const tellGiver = async () => {
+    if (order.userId && order.userId !== userId)
+      await giftClaimedNotice(
+        m.db,
+        { id: order.id, clubId: club.id, userId: order.userId },
+        userId,
+      );
+  };
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) return { readId: club.id };
+    if (order.forUserId) {
+      await tellGiver();
+      return { readId: club.id };
+    }
     throw domainErrors.conflict("You already have a seat here.");
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
@@ -405,8 +417,7 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
-  if (order.userId && order.userId !== userId)
-    await giftClaimedNotice(m.db, { id: order.id, clubId: club.id, userId: order.userId }, userId);
+  await tellGiver();
   return { readId: club.id };
 }
 

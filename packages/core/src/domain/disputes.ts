@@ -61,8 +61,21 @@ export async function disputeStmts(
       });
     const opened = disputesRepo.openedStmts(db, order, payment.id, disputeId, asked);
     const { clubId, transfer } = order;
-    if (clubId && transfer === "leader")
-      opened.push(saleDisputedNotice(db, { leaderId: payment.leaderId, clubId, disputeId }));
+    // Not for a dispute heard of already, and not to a new leader about the share of one who has left.
+    if (
+      clubId &&
+      transfer === "leader" &&
+      payment.disputeId !== disputeId &&
+      !payment.leaderAccount
+    )
+      opened.push(
+        saleDisputedNotice(db, {
+          leaderId: payment.leaderId,
+          clubId,
+          disputeId,
+          isAccepted: small,
+        }),
+      );
     return opened;
   }
   // Its end, heard already: Stripe may send it again under another event, even after a later dispute of the same payment. Written

@@ -18,16 +18,16 @@ export const noticeStmt = (db: Db, notice: Notice) =>
   db.insert(notifications).values(notice).onConflictDoNothing();
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-/** The read or club an order was for, by name. */
-const clubName = (clubId: string | null) =>
-  sql`coalesce((SELECT name FROM clubs WHERE id = ${clubId}), 'Foxing Plus')`;
+/** The read or club an order was for, by name; one since cleared away has none left to give. */
+const clubName = (clubId: string | null, gone = "a read or club") =>
+  sql`coalesce((SELECT name FROM clubs WHERE id = ${clubId}), ${gone})`;
 const personName = (userId: string | null) =>
   sql`coalesce((SELECT coalesce(display_name, username) FROM profiles WHERE id = ${userId}), 'Someone')`;
 
 /** `cents` null: a phone store gave it back, and Foxing keeps no figure for what the buyer was charged there. */
 export function moneyBackNotice(
   db: Db,
-  to: { userId: string; clubId: string | null; paymentId: string },
+  to: { userId: string; clubId: string | null; kind: string; paymentId: string },
   cents: number | null,
   refundedCents: number,
 ) {
@@ -36,7 +36,7 @@ export function moneyBackNotice(
     userId: to.userId,
     type: "money_back",
     title: "Money returned",
-    body: sql`${`${amount} for `} || ${clubName(to.clubId)} || ' has been returned to you.'`,
+    body: sql`${`${amount} for `} || ${clubName(to.clubId, to.kind === "plus" ? "Foxing Plus" : undefined)} || ' has been returned to you.'`,
     data: to.clubId ? { readId: to.clubId } : {},
     dedupeKey: `money_back:${to.paymentId}:${refundedCents}`,
   });
@@ -86,16 +86,22 @@ export function payoutsPausedNotice(db: Db, userId: string, accountId: string, d
   });
 }
 
-/** A bank is taking back a payment a leader has a share in. */
+/**
+ * A bank is taking back a payment a leader has a share in. `leaderId` null: no share has been written yet, so it is whoever
+ * leads. `isAccepted`: too small to contest, so it has already gone back.
+ */
 export function saleDisputedNotice(
   db: Db,
-  sale: { leaderId: string | null; clubId: string; disputeId: string },
+  sale: { leaderId: string | null; clubId: string; disputeId: string; isAccepted: boolean },
 ) {
+  const rest = sale.isAccepted
+    ? ". It is too small to contest, so it has gone back."
+    : ". Your share of it waits until the bank decides.";
   return noticeStmt(db, {
     userId: sale.leaderId ?? sql`(SELECT creator_id FROM clubs WHERE id = ${sale.clubId})`,
     type: "payout_problem",
     title: "A payment is disputed",
-    body: sql`'A bank is disputing a payment for ' || ${clubName(sale.clubId)} || '. Your share of it waits until the bank decides.'`,
+    body: sql`'A bank is disputing a payment for ' || ${clubName(sale.clubId)} || ${rest}`,
     data: { page: "payouts" },
     dedupeKey: `disputed:${sale.disputeId}`,
   });

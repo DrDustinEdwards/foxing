@@ -14,7 +14,7 @@ import {
 } from "../billing";
 import { boughtRepo, ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
-import { noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
+import { moneyBackNotice, noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
 
 import { disputeStmts, fraudWarningStmts } from "./disputes";
 import type { Money } from "./orders";
@@ -273,7 +273,18 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           amountCents: intent.amountCents,
           idempotencyKey: `refund:late:${paymentIntentId}`,
         });
-        return [];
+        const { userId } = order;
+        // No payment is written for it, so the refund's own event finds nothing to say this.
+        return userId
+          ? [
+              moneyBackNotice(
+                db,
+                { ...order, userId, paymentId: paymentIntentId },
+                intent.amountCents,
+                intent.amountCents,
+              ),
+            ]
+          : [];
       }
       const payment = ordersRepo.insertPaymentStmt(db, order, {
         stripeInvoiceId: intent.invoiceId,
