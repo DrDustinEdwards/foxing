@@ -1,7 +1,7 @@
 // Static, edge-cached. The contact page both app stores ask for: who runs Foxing and how to reach them.
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
-import { Link } from "react-router";
+import { Link } from "capsomer/react/link";
 import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";

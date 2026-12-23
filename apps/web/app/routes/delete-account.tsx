@@ -1,7 +1,7 @@
 // Static, edge-cached. The public page Google Play requires: how to delete a Foxing account without the app.
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
 import "capsomer/legal-doc.css";
-import { Link } from "react-router";
+import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";

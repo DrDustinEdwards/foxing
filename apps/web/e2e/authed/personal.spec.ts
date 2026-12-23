@@ -30,6 +30,7 @@ test.describe("reading goals (signed in)", () => {
         .first()
         .getByRole("button", { name: /^remove$/i })
         .click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
       await expect(rows).toHaveCount(left - 1);
     }
   });

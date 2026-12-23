@@ -64,6 +64,7 @@ test.describe("library writes (signed in)", () => {
       .locator("li", { hasText: name })
       .getByRole("button", { name: /^remove$/i })
       .click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
     await expect(shelfLink).toHaveCount(0);
   });
 });

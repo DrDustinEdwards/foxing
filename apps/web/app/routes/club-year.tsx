@@ -118,7 +118,10 @@ export default function ClubYear({ loaderData: page }: Route.ComponentProps) {
               Our longest thread
             </h2>
             <p className="cap-text" data-face="ui">
-              <Link to={`${home}/t/${page.longestThread.id}`} className="fx-club-thread-link">
+              <Link
+                to={`/reads/${page.club.slug ?? page.club.id}/t/${page.longestThread.id}`}
+                className="fx-club-thread-link"
+              >
                 {page.longestThread.title}
               </Link>{" "}
               · {plural(page.longestThread.posts, "post")}

@@ -41,7 +41,7 @@ export function goalIsCurrent(goal: GoalPeriod, now: Date): boolean {
   );
 }
 
-export function goalPeriodLabel(goal: {
+function goalPeriodLabel(goal: {
   periodType: string;
   year: number;
   month: number | null;

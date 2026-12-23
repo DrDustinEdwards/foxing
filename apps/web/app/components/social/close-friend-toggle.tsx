@@ -15,7 +15,7 @@ export function CloseFriendToggle({
     <span className="items-end fx-close-friend-toggle-label">
       <button
         type="button"
-        onClick={() => run({ userId, on: !isClose }).then((done) => done && onChange?.())}
+        onClick={() => void run({ userId, on: !isClose }).then((done) => done && onChange?.())}
         disabled={pending}
         aria-pressed={isClose}
         className="cap-chip"
