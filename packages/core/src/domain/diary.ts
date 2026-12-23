@@ -4,9 +4,11 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as diaryRepo from "../repositories/diary";
+import { forgetHeld } from "../repositories/safety";
 import { books } from "../schema";
 import type { CreateDiaryInput, UpdateDiaryInput } from "../validators/social";
 import { domainErrors } from "./errors";
+import { changeHeld, queueHeld, screen } from "./screen";
 import { assertAllowed } from "./word-filter";
 
 async function bookTitle(db: Db, bookId: string): Promise<string | null> {
@@ -32,7 +34,9 @@ export async function createEntry(
 
   const visibility = input.visibility ?? "private";
   if (visibility !== "private") assertAllowed(input.review);
+  const hold = visibility === "private" ? null : await screen(actor.screen, input.review);
   const entry = await diaryRepo.createEntry(db, actor.userId, {
+    heldAt: hold?.at,
     bookId: input.bookId,
     logDate: input.logDate,
     ratingHalf: input.ratingHalf ?? null,
@@ -42,9 +46,16 @@ export async function createEntry(
     bookTitle: title,
   });
 
+  await queueHeld(db, actor.userId, hold, {
+    type: "book_review",
+    id: entry.id,
+    readId: null,
+    text: entry.review ?? "",
+  });
   await diaryRepo.recomputeBookRating(db, input.bookId);
 
-  if (visibility !== "private") {
+  // A held review reaches no feed.
+  if (visibility !== "private" && !hold) {
     const payload = {
       bookId: input.bookId,
       title,
@@ -83,11 +94,23 @@ export async function updateEntry(
   const entry = await requireOwnedEntry(db, actor, entryId);
   // Text already stored is checked only on its way out of private.
   const shared = (patch.visibility ?? entry.visibility) !== "private";
-  if (shared && (patch.review !== undefined || entry.visibility === "private")) {
-    assertAllowed(patch.review === undefined ? entry.review : patch.review);
-  }
-  const updated = await diaryRepo.updateEntry(db, entryId, patch);
+  const review = patch.review === undefined ? entry.review : patch.review;
+  const checked = shared && (patch.review !== undefined || entry.visibility === "private");
+  if (checked) assertAllowed(review);
+  // A review the screen already holds stays held; one made private again is nobody's to hold.
+  const hold = checked && !entry.heldAt ? await screen(actor.screen, review) : null;
+  const updated = await diaryRepo.updateEntry(db, entryId, {
+    ...patch,
+    heldAt: shared ? (hold?.at ?? entry.heldAt) : null,
+  });
   if (!updated) throw domainErrors.notFound("Diary entry not found.");
+  await queueHeld(db, actor.userId, hold, {
+    type: "book_review",
+    id: entryId,
+    readId: null,
+    text: review ?? "",
+  });
+  await changeHeld(db, actor.userId, "book_review", entry, { shared, text: review ?? "" });
   await diaryRepo.recomputeBookRating(db, entry.bookId);
   return updated;
 }
@@ -95,5 +118,6 @@ export async function updateEntry(
 export async function deleteEntry(db: Db, actor: EventActor, entryId: string): Promise<void> {
   const entry = await requireOwnedEntry(db, actor, entryId);
   await diaryRepo.deleteEntry(db, entryId);
+  await forgetHeld(db, "book_review", entry);
   await diaryRepo.recomputeBookRating(db, entry.bookId);
 }

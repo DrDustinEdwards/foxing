@@ -67,6 +67,7 @@ async function diaryEntries(db: Db, entries: diaryRepo.DiaryEntry[]): Promise<W.
     containsSpoilers: d.containsSpoilers,
     visibility: d.visibility as W.Visibility,
     logDate: ms(d.logDate),
+    ...(d.heldAt ? { held: true } : {}),
   }));
 }
 
@@ -111,7 +112,7 @@ export async function profilePage(
     finishedBooks,
     publicHighlights,
   ] = await Promise.all([
-    diaryRepo.listEntriesForUser(db, profile.id, allowed, { limit: 30 }),
+    diaryRepo.listEntriesForUser(db, profile.id, allowed, { limit: 30, own: isOwner }),
     socialRepo.listListsForUser(db, profile.id, { publicOnly: !isOwner }),
     socialRepo.listActivityForUser(db, profile.id, allowed, { limit: 30 }),
     socialRepo.countFollowers(db, profile.id),
@@ -184,6 +185,7 @@ export async function profilePage(
 export async function diary(db: Db, userId: string): Promise<W.DiaryEntry[]> {
   const entries = await diaryRepo.listEntriesForUser(db, userId, ["private", "friends", "public"], {
     limit: 100,
+    own: true,
   });
   return diaryEntries(db, entries);
 }

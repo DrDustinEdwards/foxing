@@ -5,7 +5,7 @@ import type { ReadThreadPage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { SafetyActions } from "~/components/social/safety-actions";
-import { FormError } from "~/components/ui";
+import { FormError, Waiting } from "~/components/ui";
 import { personName } from "@foxing/client/read-words";
 
 export function Posts({
@@ -48,6 +48,7 @@ export function Posts({
             return (
               <li key={p.id} className="cap-card">
                 <p className="fx-club-thread-text">{p.content}</p>
+                <Waiting held={p.held} />
                 <p className="fx-club-thread-caps">
                   {p.isPinned ? "Pinned · " : ""}
                   {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />

@@ -14,6 +14,10 @@ export type CompanionCallArgs = {
   feature?: string;
   /** Prompt caching: true caches the prompt up to its last message for a conversation whose next turn repeats it; unset caches only a system prompt long enough alone. */
   cache?: boolean;
+  /** false turns thinking off, for a one-word answer on the fast model. */
+  thinking?: false;
+  /** The deadline for the whole call, retries included, when it must be shorter than the caller's own. */
+  timeoutMs?: number;
 };
 
 /** A streamed reply: text deltas, then one `done`. Throws when the reply did not finish, so nothing stores or caches cut-off text as complete. */
