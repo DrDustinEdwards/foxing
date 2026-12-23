@@ -24,9 +24,8 @@ import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env, db, reader, userId, url } = await openPage(context, request);
   // A link-only read opens to a person without a seat only with its code.
-  const code = url.searchParams.get("code") ?? undefined;
+  const { env, db, reader, userId, url, code } = await openPage(context, request);
   const page = await views.readPage(db, params.slug, userId, {
     code,
     billing: pageBilling(env, db),

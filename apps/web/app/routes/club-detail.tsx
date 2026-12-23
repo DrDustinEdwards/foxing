@@ -28,9 +28,8 @@ import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env, db, reader, userId, url } = await openPage(context, request);
   // A link-only club opens to a person who is not in it only with its code.
-  const code = url.searchParams.get("code") ?? undefined;
+  const { env, db, reader, userId, url, code } = await openPage(context, request);
   const page = await views.bookClubPage(db, params.slug, userId, {
     code,
     affiliate: affiliateConfig(env),

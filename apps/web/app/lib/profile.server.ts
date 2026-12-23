@@ -42,11 +42,14 @@ async function optionalProfile(env: Env, request: Request): Promise<ProfileConte
 export async function openPage(context: Readonly<RouterContextProvider>, request: Request) {
   const { env } = context.get(cloudflareContext);
   const reader = await optionalProfile(env, request);
+  const url = new URL(request.url);
   return {
     env,
     db: createDb(env.DB),
     reader,
     userId: reader?.user.id ?? null,
-    url: new URL(request.url),
+    url,
+    // What a link-only page is opened with by a person who is not in it.
+    code: url.searchParams.get("code") ?? undefined,
   };
 }
