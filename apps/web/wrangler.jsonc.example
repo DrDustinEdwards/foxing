@@ -94,9 +94,9 @@
   "vars": {
     "BETTER_AUTH_URL": "https://<your-worker>.workers.dev",
     "EMAIL_FROM": "hello@foxing.app",
-    // "on" once Stripe Tax has a head office and a Texas registration in the live account. Stripe refuses every checkout
-    // that asks it for tax before that, so the settings come first.
-    "STRIPE_TAX": "off",
+    // Stripe Tax: the live account has its head office and Texas registration. Stripe refuses every checkout that asks for
+    // tax without a head office, so "off" for an account that has none.
+    "STRIPE_TAX": "on",
     // Affiliate tags applied to buy links at render (public, not secret). Blank = no tag.
     "AMAZON_ASSOC_TAG": "",
     "BOOKSHOP_AFFILIATE_ID": "",
