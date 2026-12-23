@@ -103,7 +103,9 @@ describe("catalog search", () => {
     await replace.run();
     await replace.run();
     expect((await catalogRepo.searchCatalog(db(), "prejudice")).total).toBe(1);
-    await env.DB.prepare("UPDATE books SET title = 'Persuasion' WHERE slug = 'pride-and-prejudice-austen'").run();
+    await env.DB.prepare(
+      "UPDATE books SET title = 'Persuasion' WHERE slug = 'pride-and-prejudice-austen'",
+    ).run();
     expect((await catalogRepo.searchCatalog(db(), "persuasion")).total).toBe(1);
     await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
     const rows = await env.DB.prepare("SELECT book_id FROM books_search").all();
