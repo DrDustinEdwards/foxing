@@ -341,7 +341,7 @@ describe("a meeting's ticket", () => {
     // Ann pays a checkout the under-18 signal from her phone's store had already closed.
     const late = await json<{ orderId: string }>(await post(f, "/meetings/m1/checkout", "ann"));
     const signal = { source: "apple", lowerBound: 13, upperBound: 17 };
-    expect((await post(f, "/me/age-signal", "ann", signal)).status).toBeLessThan(300);
+    expect((await post(f, "/me/age-signal", "ann", signal)).status).toBe(200);
     expect(await orderOf(late.orderId)).toMatchObject({ status: "expired" });
     await paid(f, late.orderId);
     expect(await rsvpOf("ann")).toBeUndefined();
@@ -664,8 +664,8 @@ describe("a seat nobody joined for", () => {
     expect((await post(f, "/reads/c1/checkout", "ann")).status).toBe(422);
     expect(f.asked.sessions).toHaveLength(0);
     const said = { agreeRules: true, answers: ["The books"] };
-    expect((await post(f, "/reads/c1/join", "ann", said)).status).toBeLessThan(300);
-    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBeLessThan(300);
+    expect((await post(f, "/reads/c1/join", "ann", said)).status).toBe(201);
+    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBe(200);
   });
 
   it("is not given past them, nor past a waiting list", async () => {
@@ -707,8 +707,8 @@ describe("what goes with a seat, and who may call a meeting off", () => {
     expect(
       (await call(f, "PUT", "/reads/c1/members/ann/sees-money", "leader", { seesMoney: true }))
         .status,
-    ).toBeLessThan(300);
-    expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBeLessThan(300);
+    ).toBe(200);
+    expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBe(200);
     expect((await seatOf("c1", "ann"))?.seesMoney).toBe(false);
   });
 

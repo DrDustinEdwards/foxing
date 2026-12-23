@@ -115,9 +115,7 @@ const objectBytes = async (bucket: R2Bucket, key: string) => {
 /** A media id as one path segment: its slashes encoded, as Carrel sends it. */
 const enc = encodeURIComponent;
 
-beforeEach(async () => {
-  await wipe();
-});
+beforeEach(wipe);
 
 describe("Journal media: upload, serve, use and delete", () => {
   it("serves an upload at its address, takes it as a cover, and refuses its delete while a post uses it", async () => {

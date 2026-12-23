@@ -1,12 +1,11 @@
 import { ACCOUNT_EXPORT_KEYS, deleteAccount, exportAccount, schema } from "@foxing/core";
-import { describe, expect, it } from "vitest";
-import { noMoney, seedBook, seedUser, db } from "./test-api";
+import { beforeEach, describe, expect, it } from "vitest";
+import { noMoney, seedBook, seedUser, db, wipe } from "./test-api";
 
-// Structural check on the export payload, run against the real (local) D1 schema.
-// It calls the core export function directly with a user id: no forged session, no
-// HTTP, no UI claim. It proves the archive has an array key for every registered
-// user-owned table even when the user has no rows, so a table cannot silently drop
-// out of the export. Row-level GDPR correctness is Fable's independent verification.
+// Every one of the export's reads runs on the real schema, for the caller's rows only. That no table is left out is
+// packages/core/test/account-export.test.ts.
+beforeEach(wipe);
+
 describe("account export payload", () => {
   it("returns an array key for every user-owned table", async () => {
     const data = await exportAccount(db(), "no-such-user-id");
@@ -17,28 +16,38 @@ describe("account export payload", () => {
     }
   });
 
-  it("exports a person's orders, and keeps them without the person on deletion", async () => {
-    const now = new Date();
-    await db().insert(schema.user).values({
-      id: "buyer",
-      name: "Buyer",
-      email: "buyer@example.com",
-      createdAt: now,
-      updatedAt: now,
-    });
-    await db().insert(schema.orders).values({
-      id: "order-1",
-      userId: "buyer",
-      kind: "plus",
-      priceKind: "monthly",
-      amountCents: 799,
-      currency: "usd",
-    });
-    expect((await exportAccount(db(), "buyer")).orders).toHaveLength(1);
+  it("exports a person's own rows, and keeps their orders without them on deletion", async () => {
+    await seedBook("b0");
+    for (const userId of ["buyer", "other"]) {
+      await seedUser(userId);
+      await db()
+        .insert(schema.orders)
+        .values({
+          id: `order-${userId}`,
+          userId,
+          kind: "plus",
+          priceKind: "monthly",
+          amountCents: 799,
+          currency: "usd",
+        });
+      await db().insert(schema.userBooks).values({ userId, bookId: "b0", status: "want" });
+      await db()
+        .insert(schema.annotations)
+        .values({ userId, bookId: "b0", type: "note", body: userId });
+      await db()
+        .insert(schema.readingGoals)
+        .values({ userId, type: "books", target: 5, periodType: "year", year: 2026 });
+    }
+    const data = await exportAccount(db(), "buyer");
+    for (const key of ["orders", "userBooks", "annotations", "readingGoals"] as const)
+      expect(data[key], key).toEqual([expect.objectContaining({ userId: "buyer" })]);
 
     await deleteAccount(db(), "buyer", {}, noMoney());
     const kept = await db().select().from(schema.orders);
-    expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([["order-1", null, 799]]);
+    expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([
+      ["order-buyer", null, 799],
+      ["order-other", "other", 799],
+    ]);
   });
 
   it("leaves what others took part in when a member's account goes, and nothing of the member", async () => {

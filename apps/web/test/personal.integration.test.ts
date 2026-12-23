@@ -3,10 +3,6 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
-// Personal surfaces. The goal-edit contract drives the API directly (x-test-user stands
-// in for the Better Auth session the Worker injects). The visible /diary, /goals, and
-// /year UI are covered by the Playwright authed spec with the real login fixture.
-
 const api = testApi();
 
 const call = (
@@ -15,12 +11,12 @@ const call = (
   req?: Omit<NonNullable<Parameters<typeof callApi>[2]>, "user">,
 ) => callApi(api, path, { ...req, user });
 
-describe("reading goal edit", () => {
-  beforeEach(async () => {
-    await wipe();
-    await seedUser("reader");
-  });
+beforeEach(async () => {
+  await wipe();
+  await seedUser("reader");
+});
 
+describe("reading goal edit", () => {
   it("retargets a goal the caller owns and reflects it", async () => {
     const created = await call("/goals", "reader", {
       method: "POST",
@@ -54,13 +50,12 @@ describe("reading goal edit", () => {
       body: { target: 99 },
     });
     expect(res.status).toBe(404);
+    const [row] = await db().select().from(schema.readingGoals);
+    expect(row.target).toBe(5);
   });
 });
 
 it("a reader's year names their most highlighted book to them alone, and a saved word names its book", async () => {
-  for (const t of [schema.annotations, schema.vocabulary, schema.books, schema.user])
-    await db().delete(t);
-  await seedUser("reader");
   await seedBook("emma", { title: "Emma" });
   await seedBook("persuasion", { title: "Persuasion" });
   const at = new Date(Date.UTC(2026, 5, 1));
@@ -96,8 +91,6 @@ it("a reader's year names their most highlighted book to them alone, and a saved
 });
 
 it("a shelf says which of its books Foxing has the text of", async () => {
-  for (const t of [schema.books, schema.user]) await db().delete(t);
-  await seedUser("reader");
   await seedBook("here", { epubUrl: "books/here.epub" });
   await seedBook("listed");
   for (const id of ["here", "listed"])

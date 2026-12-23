@@ -15,9 +15,9 @@ const key = (
 });
 
 // No DOM in workerd: a target answers `closest` for the selectors it matches.
-const target = (matches: string[]) =>
+const target = (matches: string[], isContentEditable = false) =>
   ({
-    isContentEditable: false,
+    isContentEditable,
     closest: (selector: string) => (matches.some((m) => selector.includes(m)) ? {} : null),
   }) as unknown as Element;
 
@@ -35,13 +35,15 @@ describe("pageKeyAction", () => {
     expect(pageKeyAction(key("ArrowRight", { ctrlKey: true }), null)).toBeNull();
     expect(pageKeyAction(key("ArrowRight", { shiftKey: true }), null)).toBeNull();
   });
-  it("does not take Space from a focused button or link, which it activates", () => {
-    expect(pageKeyAction(key(" "), target(["button"]))).toBeNull();
-    expect(pageKeyAction(key(" "), target(["a[href]"]))).toBeNull();
+  it("does not take Space from a focused button, link, tab, menu item or summary, which it activates", () => {
+    for (const el of ["button", "a[href]", "summary", "[role=tab]", "[role=menuitem]"])
+      expect(pageKeyAction(key(" "), target([el])), el).toBeNull();
     expect(pageKeyAction(key("ArrowRight"), target(["button"]))).toBe("next");
   });
-  it("leaves keys typed into a field, select or slider alone", () => {
+  it("leaves keys typed into a field, select, slider or editable text alone", () => {
     expect(pageKeyAction(key("ArrowRight"), target(["input"]))).toBeNull();
+    expect(pageKeyAction(key(" "), target(["textarea"]))).toBeNull();
+    expect(pageKeyAction(key("ArrowRight"), target([], true))).toBeNull();
     expect(pageKeyAction(key(" "), target(["select"]))).toBeNull();
     expect(pageKeyAction(key("ArrowLeft"), target(["[role=slider]"]))).toBeNull();
   });

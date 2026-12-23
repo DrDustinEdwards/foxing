@@ -7,22 +7,10 @@ import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
 // The admin surface is gated on ADMIN_EMAIL and CO_OWNER_EMAILS (vitest.config.ts) and every mutation is audited.
 // The x-test-user stub stands in for the Better Auth session.
-const api = testApi({
-  checkAdminAccess: async (req) => req.headers.get("x-test-no-access") === null,
-});
+const api = testApi({ checkAdminAccess: async () => true });
 
-const call = (pathname: string, init?: RequestInit) =>
-  api.fetch(new Request(`https://test.local${pathname}`, init), env as never);
-
-const post = (pathname: string, user: string | null, body: unknown) =>
-  call(pathname, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(user ? { "x-test-user": user } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+const post = (path: string, user: string, body: unknown) =>
+  callApi(api, path, { method: "POST", user, body });
 
 describe("admin write surface gate + audit log", () => {
   beforeEach(async () => {
@@ -45,13 +33,13 @@ describe("admin write surface gate + audit log", () => {
   });
 
   it("refuses anonymous (401), an admin Access did not sign for (403) and a non-admin (403), writing nothing", async () => {
-    const body = JSON.stringify({ title: "Hi", body: "There" });
-    const headers = { "Content-Type": "application/json" };
-    const send = (extra: Record<string, string>) =>
-      call("/admin/announcements", { method: "POST", headers: { ...headers, ...extra }, body });
-    expect((await send({})).status).toBe(401);
-    expect((await send({ "x-test-user": "admin", "x-test-no-access": "1" })).status).toBe(403);
-    expect((await send({ "x-test-user": "reader" })).status).toBe(403);
+    const body = { title: "Hi", body: "There" };
+    const send = (user?: string, through = api) =>
+      callApi(through, "/admin/announcements", { method: "POST", user, body });
+    expect((await send()).status).toBe(401);
+    const noAccess = testApi({ checkAdminAccess: async () => false });
+    expect((await send("admin", noAccess)).status).toBe(403);
+    expect((await send("reader")).status).toBe(403);
     expect(await db().select().from(schema.announcements)).toHaveLength(0);
 
     const suspend = await post("/admin/users/reader/suspend", "reader", { suspended: true });
@@ -61,19 +49,17 @@ describe("admin write surface gate + audit log", () => {
   });
 
   it("serves an admin read and refuses a reader and an anonymous caller on it", async () => {
-    const get = (user: string | null) =>
-      call("/admin/users/reader", { headers: user ? { "x-test-user": user } : {} });
+    const get = (user?: string) => callApi(api, "/admin/users/reader", { user });
     const asAdmin = await get("admin");
     expect(asAdmin.status).toBe(200);
     const body = (await asAdmin.json()) as { user: { id: string }; activity: unknown };
     expect(body.user.id).toBe("reader");
     expect(body.activity).toBeTruthy();
     expect((await get("reader")).status).toBe(403);
-    expect((await get(null)).status).toBe(401);
+    expect((await get()).status).toBe(401);
   });
 
   it("lets only an admin withdraw a release, closing it for everyone, and records it", async () => {
-    await db().delete(schema.books);
     await db().insert(schema.books).values({
       id: "rel",
       slug: "r_abcdefghijklmn",
@@ -103,7 +89,6 @@ describe("admin write surface gate + audit log", () => {
       .limit(1);
     expect(audit.action).toBe("release.withdraw");
     expect(audit.actor).toBe("admin");
-    await db().delete(schema.books);
   });
 
   it("lets an admin create an announcement and records the audit log", async () => {
@@ -225,16 +210,48 @@ async function previewPlus(target: string, actor = "admin"): Promise<string> {
 const performPlus = (target: string, token: string, actor = "admin") =>
   post(`/admin/users/${target}/tier`, actor, { tier: "plus", confirm: token });
 
-describe("admin 404 report and catalog health", () => {
+describe("an admin's note to a reader, and deleting one", () => {
   beforeEach(async () => {
     await wipe();
-    await env.DB.prepare("DELETE FROM page_404_daily").run();
     await seedUser("admin");
     await seedUser("reader");
   });
 
-  const get = (pathname: string, user: string | null = "admin") =>
-    call(pathname, { headers: user ? { "x-test-user": user } : {} });
+  it("sends a single-user notification", async () => {
+    const note = { title: "Heads up", body: "A note." };
+    expect((await post("/admin/users/reader/notify", "admin", note)).status).toBe(200);
+    const notes = await db().select().from(schema.notifications);
+    expect(notes.map((n) => [n.userId, n.title])).toEqual([["reader", "Heads up"]]);
+  });
+
+  it("deletes a user, account and email with them, but not the acting admin", async () => {
+    const remove = (id: string) =>
+      callApi(api, `/admin/users/${id}`, { method: "DELETE", user: "admin" });
+    expect((await remove("admin")).status).toBe(403);
+    expect((await remove("reader")).status).toBe(200);
+    expect((await db().select().from(schema.user)).map((u) => u.id)).toEqual(["admin"]);
+    expect((await db().select().from(schema.profiles)).map((p) => p.id)).toEqual(["admin"]);
+  });
+
+  it("refuses each to a reader", async () => {
+    for (const [method, path, body] of [
+      ["POST", "/admin/users/admin/notify", { title: "Hi", body: "There" }],
+      ["POST", "/admin/users/admin/tier", { tier: "plus" }],
+      ["DELETE", "/admin/users/admin", undefined],
+    ] as const)
+      expect((await callApi(api, path, { method, user: "reader", body })).status).toBe(403);
+    expect(await profileOf("admin")).toMatchObject({ subscriptionTier: "free" });
+  });
+});
+
+describe("admin 404 report and catalog health", () => {
+  beforeEach(async () => {
+    await wipe();
+    await seedUser("admin");
+    await seedUser("reader");
+  });
+
+  const get = (pathname: string, user = "admin") => callApi(api, pathname, { user });
 
   it("reports the counted 404s, most-hit first, with probes left out; admin only", async () => {
     const day = Math.floor(Date.now() / 86_400_000) * 86_400_000;

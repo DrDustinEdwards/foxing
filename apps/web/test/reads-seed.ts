@@ -1,8 +1,8 @@
 import { schema } from "@foxing/core";
-import { eq } from "drizzle-orm";
-import type { BookClubCard, BookClubMemberPage } from "@foxing/types";
+import { desc, eq } from "drizzle-orm";
+import type { BookClubCard, BookClubMemberPage, ReadInfo, ReadPage } from "@foxing/types";
 import { expect } from "vitest";
-import { callApi, DAY, db, type Req, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, DAY, db, type Req, seatOf, seedBook, seedUser, testApi, wipe } from "./test-api";
 
 /** One API call and its JSON body. */
 export async function api<T = Record<string, never>>(path: string, req: Req = {}) {
@@ -14,7 +14,7 @@ export async function api<T = Record<string, never>>(path: string, req: Req = {}
   } catch {
     // not JSON: a CSV, or no body
   }
-  return { status: res.status, body, text };
+  return { status: res.status, headers: res.headers, body, text };
 }
 
 export const post = <T = Record<string, never>>(path: string, user: string, body?: unknown) =>
@@ -106,3 +106,33 @@ export async function setSeat(
 
 export const setRead = (readId: string, values: Partial<typeof schema.clubs.$inferInsert>) =>
   db().update(schema.clubs).set(values).where(eq(schema.clubs.id, readId));
+
+export const readPage = (readId: string, user?: string, code?: string) =>
+  api<ReadPage>(`/reads/${readId}${code ? `?code=${code}` : ""}`, { user });
+export const patchRead = (readId: string, user: string, body: unknown) =>
+  api<{ read: ReadInfo }>(`/reads/${readId}`, { method: "PATCH", user, body });
+export const leaveRead = (readId: string, user: string) =>
+  api(`/reads/${readId}/seats/me`, { method: "DELETE", user });
+export const seatStatus = async (readId: string, userId: string) =>
+  (await seatOf(readId, userId))?.status;
+
+/** What a person was told, newest first. */
+export const notes = (userId: string) =>
+  db()
+    .select()
+    .from(schema.notifications)
+    .where(eq(schema.notifications.userId, userId))
+    .orderBy(desc(schema.notifications.createdAt), desc(schema.notifications.id));
+
+export const confirmAdult = (userId: string) =>
+  db()
+    .update(schema.profiles)
+    .set({ adultConfirmedAt: new Date() })
+    .where(eq(schema.profiles.id, userId));
+
+/** Only a leader, four other people, and a book of three chapters. */
+export async function freshReads() {
+  await wipe();
+  for (const id of ["lead", "co", "ann", "bob", "cy"]) await seedUser(id);
+  await seedChapters("book", 3);
+}

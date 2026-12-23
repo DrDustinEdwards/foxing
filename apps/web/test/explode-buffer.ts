@@ -1,5 +1,4 @@
-import { explodeEpub } from "../../../packages/core/src/domain/epub-explode";
-import { openZip } from "../../../packages/core/src/domain/zip";
+import { explodeEpub, openZip } from "@foxing/core";
 
 /** Unpacks an EPUB held in memory, keeping each file as it would be stored. */
 export async function explodeBuffer(book: ArrayBuffer | Uint8Array) {

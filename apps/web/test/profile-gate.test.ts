@@ -1,18 +1,11 @@
 import { env } from "cloudflare:test";
-import { schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { requireProfileForUser } from "../app/lib/profile.server";
-import { seedAuthUser, db, wipe } from "./test-api";
+import { seedAuthUser, seedUser, wipe } from "./test-api";
 
-// Regression: a signed-in user with NO profile row (account predates onboarding, or
-// signed up but never chose a username) must be redirected to /onboarding. The /me
-// loader used to fetch its own API and crash on the response, throwing a raw 500.
-// Every profile-gated loader (/me, /library) now routes through requireProfile.
-
+// Every page for a signed-in reader goes through requireProfile: with no profile row yet, they go to /onboarding.
 describe("profile gate", () => {
-  beforeEach(async () => {
-    await wipe();
-  });
+  beforeEach(wipe);
 
   it("redirects a signed-in user with no profile to /onboarding", async () => {
     await seedAuthUser("u_noprofile");
@@ -32,13 +25,7 @@ describe("profile gate", () => {
   });
 
   it("returns the profile when one exists (no redirect)", async () => {
-    await seedAuthUser("u_hasprofile");
-    await db().insert(schema.profiles).values({
-      id: "u_hasprofile",
-      username: "haver",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await seedUser("u_hasprofile", "free", { username: "haver" });
     const ctx = await requireProfileForUser(env as never, {
       id: "u_hasprofile",
       email: "u_hasprofile@example.com",

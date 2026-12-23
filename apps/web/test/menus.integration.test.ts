@@ -5,7 +5,7 @@ import { seedUser, db, wipe } from "./test-api";
 // The nav menus federate people + clubs into the command palette and show a live
 // "N words to master" count in the account menu. These drive the core reads directly
 // against D1 (the same reads the /api/v1/search/suggest endpoint and the root nav loader
-// call). The visible menu behavior is covered by the Playwright authed nav spec.
+// call).
 
 describe("command-palette federated search (public only)", () => {
   beforeEach(async () => {

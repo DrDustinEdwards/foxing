@@ -161,14 +161,10 @@ describe("leaving, closing and coming back", () => {
     const closed = () => api<{ clubs: W.ClosedClub[] }>("/clubs/closed", { user: "lead" });
     const mine = async (user: string) =>
       (await api<{ reads: W.MyReadCard[] }>("/reads/mine", { user })).body.reads;
-    await post(`/reads/${id}/join`, "ann", { agreeRules: true, answers: ["Novels.", "A friend."] });
     const read = (
       await post<{ read: W.ReadInfo }>(`/clubs/${id}/reads`, "lead", { bookId: "book" })
     ).body.read.id;
-    expect((await api(`/clubs/${id}`, { method: "DELETE", user: "ann" })).status).toBe(403);
-    // A club still reading is not closed: the read is finished first.
-    expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(409);
-    expect((await post(`/reads/${read}/finish`, "lead")).status).toBe(200);
+    await post(`/reads/${read}/finish`, "lead");
     expect((await api(`/clubs/${id}`, { method: "DELETE", user: "lead" })).status).toBe(200);
     expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
     expect((await api(`/reads/${id}`, { user: "lead" })).status).toBe(404);

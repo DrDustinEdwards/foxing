@@ -86,6 +86,8 @@ export * from "./chapter-position";
 export { extractChapters, bookFileText } from "./epub-chapters";
 export type { ExtractedChapter, ExtractedChapters } from "./epub-chapters";
 export type { ReadBookFile } from "./epub-package";
+export { explodeEpub } from "./epub-explode";
+export { openZip } from "./zip";
 export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";

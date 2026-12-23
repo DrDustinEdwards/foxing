@@ -79,7 +79,7 @@ describe("the one poll form", () => {
     expect((await shown(id)).result).toBeNull();
     expect((await close(id)).status).toBe(200);
     const closed = await shown(id, "ann");
-    expect(closed.result?.rounds.length).toBeGreaterThan(1);
+    expect(closed.result?.rounds).toHaveLength(2);
     expect(closed.result?.rounds[0].eliminatedId).toBe("c");
     expect(closed.result).toMatchObject({ winnerId: "a", isTie: true });
     // Who voted for what is never sent: a member gets their own ballot and the counts.
@@ -127,7 +127,10 @@ describe("the one poll form", () => {
         { id: "b", label: "Friday", startsAt: startsAt + 86_400_000 },
       ],
     });
-    expect(body.poll.options[0].startsAt).toBe(startsAt);
+    await vote(body.poll.id, "ann", "a");
+    await close(body.poll.id);
+    const { options: choices, result } = await shown(body.poll.id);
+    expect(choices.find((o) => o.id === result?.winnerId)?.startsAt).toBe(startsAt);
   });
 });
 
@@ -138,12 +141,12 @@ describe("the winner starts the book", () => {
   ];
 
   it("starts the club reading the winning book when the poll closes, every member seated", async () => {
-    const { body } = await poll({ options: books });
+    const { body } = await poll({ options: books }, "ann");
     await vote(body.poll.id, "ann", "b");
     await vote(body.poll.id, "bob", "b");
     await vote(body.poll.id, "cy", "a");
     // Any member may start a poll and close their own; the read is still led by the club's leader.
-    await close(body.poll.id);
+    expect((await close(body.poll.id, "ann")).status).toBe(200);
     const after = await page("ann");
     expect(after.polls[0].started).toMatchObject({ title: expect.any(String) });
     expect(after.club.reading).toHaveLength(1);

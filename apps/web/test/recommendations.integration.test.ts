@@ -1,66 +1,39 @@
 import { env } from "cloudflare:test";
-import { getRecommendations, schema } from "@foxing/core";
+import { companion, getRecommendations, schema } from "@foxing/core";
 import type { StructuredCaller } from "@foxing/core";
 import { inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { suggestedBooks } from "../app/lib/recommendations.server";
-import { seedUser, db, wipe } from "./test-api";
+import { seedBook, seedUser, db, wipe } from "./test-api";
 
-function stubCaller(value: unknown): StructuredCaller {
-  const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
-  return async () => ({ value, usage: { ...none, input: 20, output: 40, long: { ...none } } });
-}
+const stubCaller =
+  (value: unknown): StructuredCaller =>
+  async () => ({ value, usage: { ...companion.emptyUsage(), input: 20, output: 40 } });
 
-interface BookSeed {
-  id: string;
-  author?: string;
-  subjects?: string[];
-  rating?: number;
-  ratingCount?: number;
-  epub?: boolean;
-  cover?: boolean;
-  sourceType?: string;
-}
-
-async function seedBook(b: BookSeed) {
-  await db()
-    .insert(schema.books)
-    .values({
-      id: b.id,
-      title: `Title ${b.id}`,
-      author: b.author ?? "Anon",
-      slug: b.id,
-      source: "test",
-      sourceType: b.sourceType ?? "catalog",
-      language: "en",
-      epubUrl: b.epub === false ? null : `https://epub/${b.id}`,
-      coverUrl: b.cover === false ? null : `https://cover/${b.id}`,
-      subjects: b.subjects ?? [],
-      weightedRating: b.rating ?? 3,
-      ratingCount: b.ratingCount ?? 10,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-}
-
-async function clearAll() {
-  await wipe();
-}
+/** A readable book with a cover, whose place in the ranking its rating decides. */
+const seedRated = (
+  id: string,
+  weightedRating: number,
+  ratingCount: number,
+  extra: Parameters<typeof seedBook>[1] = {},
+) =>
+  seedBook(id, {
+    epubUrl: `https://epub/${id}`,
+    coverUrl: `https://cover/${id}`,
+    weightedRating,
+    ratingCount,
+    ...extra,
+  });
 
 describe("getRecommendations - data tiers (no AI)", () => {
   beforeEach(async () => {
-    await clearAll();
+    await wipe();
     for (let i = 0; i < 12; i++) {
-      await seedBook({ id: `b${i}`, rating: 2 + (i % 4), ratingCount: 5 + i });
+      await seedRated(`b${i}`, 2 + (i % 4), 5 + i);
     }
-    await seedBook({
-      id: "shelley-extra",
-      author: "Mary Shelley",
-      subjects: ["Gothic"],
-      rating: 3,
-    });
-    await seedBook({ id: "no-epub", epub: false });
-    await seedBook({ id: "community", sourceType: "community" });
+    await seedRated("shelley-extra", 3, 10, { author: "Mary Shelley", subjects: ["Gothic"] });
+    await seedRated("no-epub", 3, 10, { epubUrl: null });
+    await seedRated("community", 3, 10, { sourceType: "community" });
   });
 
   it("returns a full data page for a zero-history free reader (no AI, no crash)", async () => {
@@ -69,10 +42,9 @@ describe("getRecommendations - data tiers (no AI)", () => {
 
     expect(set.isPlus).toBe(false);
     expect(set.aiPersonalized).toBe(false);
-    expect(set.recommendations.length).toBeGreaterThan(0);
-    const ids = set.recommendations.map((r) => r.bookId);
-    expect(ids).not.toContain("no-epub");
-    expect(ids).not.toContain("community");
+    // Every book that can be read, once: not the one with no file, nor a reader's own listing.
+    const readable = [...Array.from({ length: 12 }, (_, i) => `b${i}`), "shelley-extra"];
+    expect(set.recommendations.map((r) => r.bookId).sort()).toEqual(readable.sort());
     expect(set.recommendations.every((r) => r.reason.length > 0)).toBe(true);
   });
 
@@ -101,24 +73,20 @@ describe("getRecommendations - data tiers (no AI)", () => {
       .where(inArray(schema.books.id, ["b0", "b1"]));
 
     const set = await getRecommendations(db(), "hist", { caller: null, kv: env.APP_KV });
-    const shelley = set.recommendations.find((r) => r.bookId === "shelley-extra");
-    expect(shelley).toBeDefined();
-    expect(shelley?.reason).toContain("Mary Shelley");
+    // Ahead of the books rated above it.
+    const [first] = set.recommendations;
+    expect(first.bookId).toBe("shelley-extra");
+    expect(first.reason).toContain("Mary Shelley");
     expect(set.recommendations.map((r) => r.bookId)).not.toContain("b0");
   });
 });
 
 describe("getRecommendations - null genres + large pool (D1 param-cap regression)", () => {
-  // Local D1 does not enforce the 100-bound-variable cap, so this cannot reproduce the original
-  // "too many SQL variables" throw; it drives the multi-chunk award lookup and checks the chunks dedupe.
+  // Local D1 refuses more than 100 bound parameters, as production does, so an award lookup that is not cut into chunks fails here.
   beforeEach(async () => {
-    await clearAll();
+    await wipe();
     for (let i = 0; i < 250; i++) {
-      await seedBook({
-        id: `p${String(i).padStart(3, "0")}`,
-        rating: 2 + (i % 4),
-        ratingCount: 1 + i,
-      });
+      await seedRated(`p${String(i).padStart(3, "0")}`, 2 + (i % 4), 1 + i);
     }
     for (const i of [5, 95, 140, 205, 245]) {
       await db()
@@ -149,9 +117,9 @@ describe("getRecommendations - null genres + large pool (D1 param-cap regression
 
 describe("getRecommendations - AI tier (Plus, stubbed)", () => {
   beforeEach(async () => {
-    await clearAll();
+    await wipe();
     for (let i = 0; i < 10; i++) {
-      await seedBook({ id: `b${i}`, rating: 3 + (i % 2), ratingCount: 10 + i });
+      await seedRated(`b${i}`, 3 + (i % 2), 10 + i);
     }
     await env.APP_KV.delete("recs:plus-ok");
     await env.APP_KV.delete("recs:plus-bad");
@@ -191,6 +159,13 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
     expect(set.isPlus).toBe(true);
     expect(set.aiPersonalized).toBe(false);
     expect(set.recommendations.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Today's suggestions", () => {
+  beforeEach(async () => {
+    await wipe();
+    for (let i = 0; i < 3; i++) await seedRated(`b${i}`, 3, 10);
   });
 
   it("keeps Today's suggestions for a reader and gives none when the lookup fails", async () => {

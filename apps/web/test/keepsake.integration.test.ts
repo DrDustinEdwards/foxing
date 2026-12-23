@@ -1,13 +1,14 @@
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, post, seedChapters, seedClub } from "./reads-seed";
 import { seedUser, db, wipe } from "./test-api";
 
 let clubId = "";
 let readId = "";
-const YEAR = new Date().getUTCFullYear();
+// The clock stands in mid-year, so nothing here falls into the year before or after.
+const YEAR = 2026;
 
 const finish = (user: string, chapter: number) =>
   api(`/books/book/chapters/book-${chapter}/finished`, { method: "PUT", user });
@@ -31,7 +32,7 @@ const copy = (user: string) => api<W.ReadKeepsake>(`/reads/${readId}/keepsake`, 
 const year = (user: string, of = YEAR) => api<W.ClubYear>(`/clubs/${clubId}/year/${of}`, { user });
 
 beforeEach(async () => {
-  await wipe();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(YEAR, 5, 15, 12) });
   await wipe();
   await seedChapters("book", 3);
   clubId = await seedClub("ann", "bob");
@@ -40,6 +41,8 @@ beforeEach(async () => {
   });
   readId = made.body.read.id;
 });
+
+afterEach(() => void vi.useRealTimers());
 
 describe("a read's own copy", () => {
   it("holds everyone's shared notes in book order, only for the chapters this reader has finished", async () => {

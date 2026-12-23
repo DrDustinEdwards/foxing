@@ -206,12 +206,14 @@ describe("the screen on shared writing", () => {
       .select({ id: schema.clubPosts.id })
       .from(schema.clubPosts)
       .where(eq(schema.clubPosts.threadId, thread.id));
-    const report = await call("/reports", {
-      method: "POST",
-      user: "cy",
-      body: { targetType: "club_post", targetId: first?.id, reason: "spam" },
-    });
-    expect(report.status).toBe(404);
+    const target = { targetType: "club_post", targetId: first?.id };
+    for (const [path, method, extra] of [
+      ["/reactions", "PUT", { kind: "like" }],
+      ["/reports", "POST", { reason: "spam" }],
+    ] as const) {
+      const res = await call(path, { method, user: "cy", body: { ...target, ...extra } });
+      expect(res.status, path).toBe(404);
+    }
   });
 
   it("shows the person answering a held review as it now reads, and closes the question when it goes private", async () => {

@@ -30,7 +30,6 @@ async function reach(userId: string, n: number) {
 // "admin" is admin@example.com, the suite's ADMIN_EMAIL: Foxing's own account, which every forum row belongs to.
 beforeEach(async () => {
   await wipe();
-  await wipe();
   for (const id of ["admin", "ann", "bob"]) await seedUser(id);
   await seedChapters("book", 3);
 });
@@ -55,7 +54,8 @@ describe("a book's forum", () => {
     expect((await api(`/reads/${id}`, { user: "ann" })).status).toBe(404);
     expect((await api(`/clubs/${id}`, { user: "ann" })).status).toBe(404);
     expect(await views.pageKind(db(), id, "ann")).toBeNull();
-    expect((await post(`/reads/${id}/join`, "ann")).status).not.toBe(200);
+    expect((await post(`/reads/${id}/join`, "ann")).status).toBe(404);
+    expect(await db().select().from(schema.clubMembers)).toHaveLength(0);
     // Nobody leads it: no announcement, no poll, no pin.
     expect(
       (await post(`/reads/${id}/threads`, "ann", { title: "News", type: "announcement" })).status,
@@ -103,19 +103,16 @@ describe("a book's forum", () => {
       ).status,
     ).toBe(403);
     // The word filter stands here as everywhere.
-    expect(
-      (
-        await post(`/threads/${threadId}/posts`, "bob", {
-          content: "buy followers at spam.example",
-        })
-      ).status,
-    ).toBeLessThan(500);
+    expect(await post(`/threads/${threadId}/posts`, "bob", { content: "kys" })).toMatchObject({
+      status: 422,
+      body: { code: "not_allowed" },
+    });
     const report = await post("/reports", "bob", {
       targetType: "club_thread",
       targetId: threadId,
       reason: "spam",
     });
-    expect(report.status).toBeLessThan(300);
+    expect(report.status).toBe(201);
     const [row] = await db().select().from(schema.reports);
     expect(row).toMatchObject({ clubId: id, reportedUserId: "ann", status: "open" });
 

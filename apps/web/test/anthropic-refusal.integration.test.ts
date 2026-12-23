@@ -10,6 +10,7 @@ const sse = (events: [string, unknown][]) =>
     headers: { "content-type": "text/event-stream" },
   });
 
+const keyed = { ...env, ANTHROPIC_API_KEY: "sk-test" } as unknown as Env;
 const usage = { input_tokens: 5, output_tokens: 1 };
 const args = {
   model: companion.resolveModel("fast"),
@@ -20,7 +21,6 @@ const args = {
 };
 
 it("a request the model declines throws CompanionFailed with its kind, streamed or structured", async () => {
-  const keyed = { ...env, ANTHROPIC_API_KEY: "sk-test" } as unknown as Env;
   vi.stubGlobal("fetch", async () =>
     sse([
       ["message_start", { type: "message_start", message: { id: "m", usage } }],
@@ -43,4 +43,14 @@ it("a request the model declines throws CompanionFailed with its kind, streamed 
   await expect(
     anthropicStructured(keyed)!(args, { type: "object", properties: {} }),
   ).rejects.toSatisfy((err) => companion.failedAs(err, "refusal"));
+});
+
+it("holds a piece the model will not read", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ id: "m", type: "message", content: [], stop_reason: "refusal", usage }),
+  );
+  expect(await companion.screenWriting(anthropicStructured(keyed), ["anything"])).toEqual({
+    hold: true,
+    reason: "other",
+  });
 });

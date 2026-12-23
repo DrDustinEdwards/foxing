@@ -1,9 +1,8 @@
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { schema } from "@foxing/core";
 import { api, post, seedChapters, seedClub, setRead } from "./reads-seed";
-import { deleteAccount } from "@foxing/core";
+import { deleteAccount, schema } from "@foxing/core";
 import { noMoney, seedUser, DAY, db, wipe } from "./test-api";
 
 type Made = { meeting: W.ReadMeeting };
@@ -160,6 +159,29 @@ describe("the meeting page", () => {
     expect((await page()).meetings.map((m) => m.isCancelled)).toEqual([false, false, true, true]);
   });
 
+  it("repeats at the same time of day for whoever set it, across a clock change and a short month", async () => {
+    await db()
+      .update(schema.profiles)
+      .set({ timezone: "America/Chicago" })
+      .where(eq(schema.profiles.id, "lead"));
+    // 7 pm in Chicago, whose clocks go forward on 13 March 2033.
+    for (const [repeat, first, ...next] of [
+      ["weekly", "2033-03-08T01", "2033-03-15T00", "2033-03-22T00", "2033-03-29T00"],
+      ["biweekly", "2033-03-08T01", "2033-03-22T00", "2033-04-05T00", "2033-04-19T00"],
+      // The 31st of January, then the last evening of each shorter month.
+      ["monthly", "2033-02-01T01", "2033-03-01T01", "2033-04-01T00", "2033-05-01T00"],
+    ] as const) {
+      const { meeting } = (await meet({ repeat, meetingDate: Date.parse(`${first}:00Z`) })).body;
+      const rows = await db().select().from(schema.clubMeetings);
+      const { seriesId } = rows.find((m) => m.id === meeting.id)!;
+      const series = rows.filter((m) => m.seriesId === seriesId);
+      expect(series.map((m) => m.meetingDate.toISOString().slice(0, 13)).sort()).toEqual([
+        first,
+        ...next,
+      ]);
+    }
+  });
+
   it("says which chapters a meeting discusses, from a read of the club only", async () => {
     await seedChapters("book", 3);
     await seedChapters("other", 2);
@@ -239,6 +261,10 @@ describe("the meeting page", () => {
     const file = () => api(`/meetings/${id}.ics`, { user: "ann" });
     const first = await file();
     expect(first.status).toBe(200);
+    expect(first.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(first.headers.get("content-disposition")).toMatch(
+      /^attachment; filename=".+-meeting\.ics"$/,
+    );
     expect(first.text).toContain(`UID:meeting-${id}@foxing.app`);
     expect(first.text).toContain("SUMMARY:Chapter night (Thursday readers)");
     expect(first.text).toContain("SEQUENCE:0");

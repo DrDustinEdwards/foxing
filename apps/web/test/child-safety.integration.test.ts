@@ -179,8 +179,9 @@ describe("child safety reports", () => {
       },
     });
     expect(copy.record.reported?.email).toContain("bob");
-    const sent = copy.sentAt as Date;
-    expect(copy.keepUntil?.getUTCFullYear()).toBe(sent.getUTCFullYear() + 1);
+    const yearOn = new Date(copy.sentAt as Date);
+    yearOn.setUTCFullYear(yearOn.getUTCFullYear() + 1);
+    expect(copy.keepUntil).toEqual(yearOn);
 
     const later = Date.now() + 48 * 3_600_000;
     expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, later)).toBe(0);

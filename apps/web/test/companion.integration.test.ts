@@ -2,13 +2,12 @@ import { env } from "cloudflare:test";
 import { COMPANION_QUOTA, companion, companionRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, db, wipe } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 function stubCaller(text = "Hello, reader."): companion.CompanionCaller {
   return async function* stub() {
     yield { type: "text", delta: text };
-    const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
-    yield { type: "done", usage: { ...none, input: 42, output: 7, long: { ...none } } };
+    yield { type: "done", usage: { ...companion.emptyUsage(), input: 42, output: 7 } };
   };
 }
 
@@ -19,27 +18,20 @@ function throwingCaller(error = new Error("model call failed")): companion.Compa
   };
 }
 
-async function seedBook(): Promise<string> {
-  const d = db();
-  const [row] = await d
-    .insert(schema.books)
-    .values({
-      slug: `companion-test-${crypto.randomUUID()}`,
-      title: "Pride and Prejudice",
-      author: "Jane Austen",
-      source: "gutenberg",
-      sourceType: "catalog",
-      language: "en",
-      description: "A comedy of manners.",
-      publicationYear: 1813,
-    })
-    .returning({ id: schema.books.id });
-  return row.id;
+async function pride() {
+  const id = crypto.randomUUID();
+  await seedBook(id, {
+    title: "Pride and Prejudice",
+    author: "Jane Austen",
+    description: "A comedy of manners.",
+    publicationYear: 1813,
+  });
+  return id;
 }
 
 describe("companion repository (direct core calls, local D1)", () => {
   it("creates one thread per (user, book) and appends messages in order", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedUser("u_thread", "plus");
 
     const first = await companionRepo.getOrCreateThread(db(), "u_thread", bookId);
@@ -53,7 +45,7 @@ describe("companion repository (direct core calls, local D1)", () => {
   });
 
   it("upserts a cached action and reads it back", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await companionRepo.upsertCachedAction(
       db(),
       bookId,
@@ -78,7 +70,7 @@ describe("fact-check selection (local D1)", () => {
     (await companionRepo.findBooksNeedingFactCheck(db(), 1500, [id])).length === 1;
 
   it("stops re-selecting a book the check gave up on, until the retry window passes", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await companionRepo.upsertCachedAction(db(), bookId, "book_description", "Text.", "m");
     expect(await selected(bookId)).toBe(true);
 
@@ -93,7 +85,7 @@ describe("fact-check selection (local D1)", () => {
   });
 
   it("selects a regenerated text again, and never a text that was checked", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await companionRepo.upsertCachedAction(db(), bookId, "book_description", "Text.", "m");
     await companionRepo.markFactCheckFailed(db(), bookId);
     await companionRepo.upsertCachedAction(db(), bookId, "book_description", "New text.", "m");
@@ -115,7 +107,6 @@ describe("fact-check selection (local D1)", () => {
 
 describe("companion route (forged x-test-user session, API-contract layer)", () => {
   beforeEach(async () => {
-    const d = db();
     await wipe();
     queued.length = 0;
   });
@@ -140,13 +131,12 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
       resolveStructuredCaller: () => async (args) => {
         const text = String(args.messages[0]?.content);
         digested.push(text);
-        const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
         return {
           value: {
             summary: `SUMMARY OF ${/Chapter: [^\n]*?(One|Two|Three)/.exec(text)?.[1]}`,
             characters: [{ name: "Elizabeth", description: "second daughter" }],
           },
-          usage: { ...none, long: { ...none } },
+          usage: companion.emptyUsage(),
         };
       },
     });
@@ -229,7 +219,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   }
 
   it("sends the model summaries of finished chapters and the open chapter up to the reader's place, and nothing later", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_reader", "plus");
     const chapters = await seedChapters(bookId);
     await seedPlace("u_reader", bookId, chapters, 1);
@@ -258,7 +248,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("reads a selection just past the saved place as read, and never takes a chapter from the app", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_sel", "plus");
     const chapters = await seedChapters(bookId);
     await seedPlace("u_sel", bookId, chapters, 0);
@@ -337,7 +327,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("queues the digests when too many are missing, answers 409 preparing and spends none of the reader's quota", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_far", "plus");
     const chapters = await seedChapters(bookId, companion.DIGESTS_PER_REQUEST + 2);
     await seedPlace("u_far", bookId, chapters, companion.DIGESTS_PER_REQUEST + 1);
@@ -355,7 +345,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("answers without a chapter the model will not summarize, and asks for it only once", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     const [one] = await seedChapters(bookId);
     let asked = 0;
     const deps = (kind: string) => ({
@@ -379,7 +369,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("makes only the catalog texts a book is missing", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await companionRepo.upsertCachedAction(db(), bookId, "author_bio", "Checked.", "m");
     const made: string[] = [];
     const caller: companion.CompanionCaller = async function* (args) {
@@ -428,7 +418,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("sends nothing to the model until the reader agrees once, and takes a report on an answer from its own reader only", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedUser("u_new", "plus");
     await seedReader("u_nosy", "plus");
     const ask = () =>
@@ -448,7 +438,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     const done = /event: done\ndata: (.*)/.exec(await after.text())?.[1] ?? "{}";
     const { messageId, threadId } = JSON.parse(done) as { messageId: string; threadId: string };
     // The conversation is this book's: another book cannot carry it on.
-    const elsewhere = { action: "chat", bookId: await seedBook(), threadId, message: "And here?" };
+    const elsewhere = { action: "chat", bookId: await pride(), threadId, message: "And here?" };
     const crossed = await call(api, "u_new", elsewhere);
     expect(crossed.status).toBe(404);
 
@@ -470,7 +460,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("lets only the people leading a read draft its questions, with no Plus needed", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_lead", "free");
     await seedReader("u_seat", "plus");
     const chapters = await seedChapters(bookId);
@@ -527,7 +517,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("rejects a free-tier user with 403 plus_required", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_free", "free");
     const res = await call(apiWith(stubCaller()), "u_free", {
       action: "chat",
@@ -540,7 +530,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("streams a response for a plus-tier user under quota, keyed by month, with nearLimit from 80%", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_plus", "plus");
     const res = await call(apiWith(stubCaller("The companion's answer.")), "u_plus", {
       action: "chat",
@@ -570,7 +560,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("reserves quota before the model call: parallel requests cannot all pass the cap, and a failed reply still counts and surfaces as an SSE error event", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_over", "plus");
     const usage = () =>
       db()
@@ -629,7 +619,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
   });
 
   it("rejects a cached-only action name at the validation boundary", async () => {
-    const bookId = await seedBook();
+    const bookId = await pride();
     await seedReader("u_val", "plus");
     const res = await call(apiWith(stubCaller()), "u_val", {
       action: "book_description",

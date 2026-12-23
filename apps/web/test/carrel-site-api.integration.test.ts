@@ -34,10 +34,6 @@ const allowAll = memoryLimiter();
 function testEnv(overrides: Record<string, unknown> = {}): Env {
   return {
     ...env,
-    BETTER_AUTH_URL: ORIGIN,
-    BETTER_AUTH_SECRET: "test-secret-value-for-carrel-suite",
-    GOOGLE_CLIENT_ID: "test-google-client-id",
-    GOOGLE_CLIENT_SECRET: "test-google-client-secret",
     CARREL_SITE_KEY: KEY,
     RATE_LIMITER: allowAll,
     ...overrides,
@@ -154,9 +150,7 @@ async function auditRows() {
   return db().select().from(schema.adminAuditLog);
 }
 
-beforeEach(async () => {
-  await wipe();
-});
+beforeEach(wipe);
 
 describe("Carrel site API: conformance", () => {
   it("passes site-api's own conformance suite", async () => {
@@ -172,7 +166,7 @@ describe("Carrel site API: conformance", () => {
     expect(report.checks.some((c) => c.name.startsWith("media"))).toBe(true);
     expect(report.ok).toBe(true);
     expect(await auditRows()).toEqual([]);
-  }, 30_000);
+  });
 });
 
 describe("PLANT: the key off its prefix", () => {
@@ -214,15 +208,30 @@ describe("PLANT: the wrong key", () => {
   ];
 
   it("refuses each, and leaves the post alone", async () => {
-    await seedPost("wrong-key-target");
-    for (const [name, init] of cases) {
-      const res = await call(`${PREFIX}/content`, init);
-      expect(res.status, name).toBe(401);
-      expect(await res.json(), name).toMatchObject({
-        error: "unauthorized",
-        message: "Unauthorized.",
-      });
-    }
+    const post = await seedPost("wrong-key-target");
+    const at = `${PREFIX}/content/wrong-key-target`;
+    const expectedVersion = String(post.updatedAt.getTime());
+    const draft = JSON.stringify({ source: source("Taken"), expectedVersion, changeId: "w1" });
+    const live = JSON.stringify({ expectedVersion, changeId: "w2" });
+    for (const [name, { headers }] of cases)
+      for (const [path, init] of [
+        [`${PREFIX}/content`, {}],
+        [`${at}/draft`, { method: "PUT", body: draft }],
+        [`${at}/publish`, { method: "POST", body: live }],
+      ] as const) {
+        const res = await call(path, {
+          ...init,
+          headers: { "content-type": "application/json", ...(headers as Record<string, string>) },
+        });
+        expect(res.status, `${name}: ${path}`).toBe(401);
+        expect(await res.json(), name).toMatchObject({
+          error: "unauthorized",
+          message: "Unauthorized.",
+        });
+      }
+    expect(await adminRepo.getJournalById(db(), post.id)).toEqual(post);
+    expect(await db().select().from(schema.journalPostVersions)).toEqual([]);
+    expect(await auditRows()).toEqual([]);
   });
 
   it("refuses everything while the site key is unset", async () => {
@@ -441,8 +450,7 @@ describe("Carrel site API: the Journal adapter", () => {
         publishAt: "2030-01-01T15:00:00.000Z",
       }),
     );
-    // 422 while site-api keeps the schedule route (0.53); 404 once the route is gone.
-    expect([404, 422]).toContain(refused.status);
+    expect(refused.status).toBe(404);
     expect(await catalogRepo.getPostBySlug(db(), "dated")).toBeNull();
     const doc = await body<ContentDoc>(call(`${PREFIX}/content/dated`, withKey()));
     expect([doc.status, doc.version]).toEqual(["draft", String(draft.updatedAt.getTime())]);

@@ -143,14 +143,13 @@ describe("nightly backup", () => {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(false);
     }
 
-    let read = 0;
+    expect(written.length).toBeGreaterThan(10);
     for (const k of written) {
-      const text = (await (await env.BACKUPS.get(k))?.text()) ?? "";
-      read += 1;
+      const file = await env.BACKUPS.get(k);
+      expect(file, k).not.toBeNull();
+      const text = await file!.text();
       for (const secret of SECRETS) expect(text).not.toContain(secret);
     }
-    expect(read).toBe(written.length);
-    expect(read).toBeGreaterThan(10);
     const journalKey = written.find((k) => k.endsWith("/journal_posts.json")) ?? "";
     expect(await (await env.BACKUPS.get(journalKey))?.text()).toContain(
       "Prose that exists nowhere else.",

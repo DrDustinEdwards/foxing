@@ -2,7 +2,7 @@ import type * as W from "@foxing/types";
 import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, clear the rest.
 const screening: companion.StructuredCaller = async (args) => ({
@@ -37,20 +37,7 @@ const adult = { adultConfirmedAt: new Date(), messagesOnAt: new Date() };
 describe("one-to-one messages", () => {
   beforeEach(async () => {
     const d = db();
-    for (const t of [
-      schema.reports,
-      schema.notifications,
-      schema.activityEvents,
-      schema.blocks,
-      schema.messages,
-      schema.conversations,
-      schema.clubMembers,
-      schema.clubs,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ])
-      await d.delete(t);
+    await wipe();
     await seedBook("b1");
     // Ana, Bob and Cy are adults with messages on, in one read. Dee is in it too, with messages off. Eve shares nothing.
     for (const id of ["ana", "bob", "cy", "eve", "admin"]) await seedUser(id, "free", adult);
@@ -106,14 +93,14 @@ describe("one-to-one messages", () => {
 
   it("a block hides a waiting request and an open conversation from both, and ends the writing", async () => {
     const asked = (await send("ana", "bob", "Hello")).body.conversationId;
-    const open = (await send("ana", "cy", "Hello")).body.conversationId;
-    expect((await call(`/messages/${open}/accept`, "cy", "POST")).status).toBe(200);
+    const answered = (await send("ana", "cy", "Hello")).body.conversationId;
+    expect((await call(`/messages/${answered}/accept`, "cy", "POST")).status).toBe(200);
     await db()
       .insert(schema.blocks)
       .values(["bob", "cy"].map((blockerId) => ({ blockerId, blockedId: "ana" })));
     for (const [id, other] of [
       [asked, "bob"],
-      [open, "cy"],
+      [answered, "cy"],
     ]) {
       for (const reader of ["ana", other]) {
         expect((await list(reader)).conversations).toEqual([]);
@@ -181,6 +168,11 @@ describe("one-to-one messages", () => {
   it("takes words the filter allows, and holds what the check doubts for a person", async () => {
     expect((await send("ana", "bob", "   ")).status).toBe(422);
     expect((await send("ana", "bob", "x".repeat(2001))).status).toBe(422);
+    expect(await send("ana", "bob", "kys")).toMatchObject({
+      status: 422,
+      body: { code: "not_allowed" },
+    });
+    expect(await db().select().from(schema.conversations)).toEqual([]);
     const held = await send("ana", "bob", "SELL your books to me");
     expect(held.body.message.held).toBe(true);
     const id = held.body.conversationId;
@@ -213,7 +205,7 @@ describe("one-to-one messages", () => {
       });
     expect((await report("cy")).status).toBe(404);
     expect((await report("ana")).status).toBe(422);
-    expect((await report("bob")).status).toBeLessThan(300);
+    expect((await report("bob")).status).toBe(201);
     const [kept] = await db().select().from(schema.reports);
     expect(kept).toMatchObject({ reporterId: "bob", reportedUserId: "ana", targetType: "message" });
     expect(kept.reportedText).toBe(
@@ -231,11 +223,11 @@ describe("one-to-one messages", () => {
       targetId: again.id,
       reason: "harassment",
     });
-    const [open2] = await db()
+    const [second] = await db()
       .select()
       .from(schema.reports)
       .where(eq(schema.reports.targetId, again.id));
-    await call(`/admin/reports/${open2.id}`, "admin", "POST", { status: "actioned" });
+    await call(`/admin/reports/${second.id}`, "admin", "POST", { status: "actioned" });
     expect((await open("ana", id)).messages.map((m) => m.body)).toEqual(["Hello back", "Hello"]);
   });
 

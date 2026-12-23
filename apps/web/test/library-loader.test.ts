@@ -4,28 +4,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { loadLibraryData } from "../app/lib/library.server";
 import { seedAuthUser, seedBook, db, wipe } from "./test-api";
 
-// Regression: the /library loader used to self-fetch its own /api/v1 and swallow the
-// failure (`if (!res.ok) return {}`), so a reader with tracked books saw an EMPTY
-// library and the dogfood would have lied. The loader now reads core in-process;
-// this proves tracked books actually come back.
+// The loader reads core in-process, so tracked books must come back.
+beforeEach(wipe);
 
 describe("library loader data", () => {
-  beforeEach(async () => {
-    await wipe();
-  });
-
   it("returns a reader's tracked books (never silently empty)", async () => {
     await seedAuthUser("u_lib");
     await seedBook("bk_lib", { slug: "the-tracked-book", title: "Middlemarch" });
-    await db().insert(schema.userBooks).values({
-      id: "ub_1",
-      userId: "u_lib",
-      bookId: "bk_lib",
-      status: "reading",
-      progressPct: 42,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await db()
+      .insert(schema.userBooks)
+      .values({ userId: "u_lib", bookId: "bk_lib", status: "reading", progressPct: 42 });
 
     const data = await loadLibraryData(env as never, "u_lib");
     expect(data.library).toHaveLength(1);
@@ -45,8 +33,10 @@ describe("library loader data", () => {
     expect(data.goals).toEqual([]);
     expect(data.streak.currentStreak).toBe(0);
   });
+});
 
-  it("shelf detail returns the shelf and its books for the owner", async () => {
+describe("shelf detail", () => {
+  it("returns the shelf and its books for the owner", async () => {
     await seedAuthUser("u_shelf");
     await seedBook("bk_s1", { slug: "shelf-book-one" });
     const shelf = await libraryRepo.createShelf(db(), "u_shelf", { name: "Winter reads" });
@@ -61,7 +51,7 @@ describe("library loader data", () => {
     expect(ids).toContain(shelf.id);
   });
 
-  it("shelf detail is null for a shelf the caller does not own", async () => {
+  it("is null for a shelf the caller does not own", async () => {
     await seedAuthUser("u_owner");
     await seedAuthUser("u_other");
     const shelf = await libraryRepo.createShelf(db(), "u_owner", { name: "Private" });
