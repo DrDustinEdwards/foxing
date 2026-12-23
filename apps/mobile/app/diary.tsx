@@ -1,5 +1,5 @@
 import { useDeleteDiaryEntry, useDiary } from "@foxing/client";
-import { opensInReader } from "@foxing/client/read-words";
+import { opensInReader } from "@foxing/client/book-links";
 import { useRouter } from "expo-router";
 import { Alert, Text } from "react-native";
 import { PickRow } from "@/components/book/pick-row";

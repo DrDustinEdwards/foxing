@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "capsomer/react/dialog";
-import { opensInReader } from "@foxing/client/read-words";
+import { opensInReader } from "@foxing/client/book-links";
 import { useCallback } from "react";
 import { Link } from "capsomer/react/link";
 import type { TocEntry } from "~/lib/reader/engine.client";
