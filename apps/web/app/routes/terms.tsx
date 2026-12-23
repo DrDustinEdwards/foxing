@@ -258,6 +258,55 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "club-money",
+    title: "Club dues, meetings, gifts, and donations",
+    body: (
+      <>
+        <p>You must be 18 or older to pay. Prices are what you pay, plus any tax the law adds.</p>
+        <ul>
+          <li>
+            <strong>Dues.</strong> A club may charge dues by the month or by the year. They renew
+            until you cancel. You can have them back in full for seven days. After that, you get
+            back the unused days only if the leader removes you or closes the club. If you leave the
+            club yourself, your dues stop and the rest is not refunded.
+          </li>
+          <li>
+            <strong>Meeting tickets.</strong> Buying the ticket says you are going. You get it back
+            in full if you say you are not going, or leave the club, before the meeting begins, and
+            whenever the meeting is called off.
+          </li>
+          <li>
+            <strong>Shared costs.</strong> A leader or host may ask the people coming to share a
+            real cost, such as a room, and must state the whole cost and what it is for. Together
+            the shares never come to more than the cost. A share is returned in full on the same
+            terms as a ticket.
+          </li>
+          <li>
+            <strong>Gifts.</strong> You can pay for someone else's seat in a read, or for a month or
+            a year of a club's dues. They take it by opening the gift's link. A gift never renews.
+            You can have your money back until it is taken, and not after. Gifted dues start the day
+            the gift is taken.
+          </li>
+          <li>
+            <strong>Donations.</strong> You can give a club or read from $1 to $500. A donation buys
+            nothing, and only the leader can return it. It is not a charitable gift and is not
+            tax-deductible.
+          </li>
+        </ul>
+        <p>
+          What you pay goes to the leader. The payment company's fee comes out first. The leader
+          then gets 90% of dues, tickets, gifts, and donations, and Foxing keeps 10%. Foxing keeps
+          nothing of a shared cost.
+        </p>
+        <p>
+          A leader needs payouts set up before a club or meeting can take money. A ticket price or
+          shared cost cannot change once someone has paid for it. Refunds, disputes, and payouts
+          work as in "Leading a paid read".
+        </p>
+      </>
+    ),
+  },
+  {
     id: "termination",
     title: "Termination",
     body: (
