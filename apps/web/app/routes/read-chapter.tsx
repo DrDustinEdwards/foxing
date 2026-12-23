@@ -155,5 +155,3 @@ export default function ReadChapter({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

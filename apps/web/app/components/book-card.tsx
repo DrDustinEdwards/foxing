@@ -1,3 +1,4 @@
+import { yearText } from "@foxing/client";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "./cover-image";
 import { bookHref } from "~/lib/book-href";
@@ -45,7 +46,7 @@ export function BookCard({
           {book.publicationYear ? (
             <span className="cap-text" data-tone="dim">
               {" "}
-              &middot; {book.publicationYear}
+              &middot; {yearText(book.publicationYear)}
             </span>
           ) : null}
         </p>

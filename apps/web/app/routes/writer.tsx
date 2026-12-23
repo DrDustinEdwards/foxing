@@ -221,5 +221,3 @@ export default function Writer({ loaderData, params }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

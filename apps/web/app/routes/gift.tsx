@@ -39,5 +39,3 @@ export default function Gift({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

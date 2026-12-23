@@ -57,5 +57,3 @@ export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

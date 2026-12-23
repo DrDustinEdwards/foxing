@@ -1,6 +1,9 @@
 // The table behind /compare. A cell about another company comes from that company's own page, linked in SOURCES, or is
 // null: null draws as a dash, "not found on their pages", never "no". Re-open every source and move CHECKED when editing.
 
+import { money } from "@foxing/client/read-words";
+import { PLUS_PRICING } from "@foxing/core/billing/config";
+
 export const CHECKED = "December 22, 2026";
 
 export const APPS = [
@@ -70,7 +73,7 @@ export const ROWS: { label: string; cells: (string | null)[] }[] = [
   {
     label: "What costs money",
     cells: [
-      "Plus, $7.99 a month: AI that helps you through a book",
+      `Plus, ${money(PLUS_PRICING.monthlyCents, "usd")} a month: AI that helps you through a book`,
       null,
       "Plus, $4.99 a month: deeper stats",
       "Ebooks",

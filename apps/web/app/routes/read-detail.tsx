@@ -33,7 +33,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
-  // Signed out, only a listed read opens; anything else asks for the sign-in first, as every read page once did.
+  // Signed out, only a listed read opens; anything else asks for the sign-in first.
   if (!reader) {
     if (page?.read.visibility !== "public") throw redirect(signInFrom(request));
     return { page, code, adult: false, signIn: signInFrom(request), viewerId: "" };
@@ -303,5 +303,3 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

@@ -1,17 +1,12 @@
-import { MONTH_ABBR } from "@foxing/client";
+import { MONTH_ABBR, monthText } from "@foxing/client";
 import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
+import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/pick-club";
-
-function pickDate(year: number | null, month: number | null): string | null {
-  if (!year) return null;
-  return month && month >= 1 && month <= 12 ? `${MONTH_ABBR[month - 1]} ${year}` : String(year);
-}
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -27,7 +22,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   const { club } = data;
   return buildMeta({
     title: `${club.name} picks`,
-    description: club.description ?? `Every ${club.name} book club pick, tracked on Foxing.`,
+    description: club.description ?? `${club.name} book club picks on Foxing.`,
     pathname: location.pathname,
     pageType: "CollectionPage",
   });
@@ -35,7 +30,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 
 export default function PickClub({ loaderData }: Route.ComponentProps) {
   const { club } = loaderData;
-  const withBooks = club.picks.filter((p) => p.book);
+  const picks = club.picks.flatMap(({ book, ...p }) => (book ? [{ ...p, book }] : []));
 
   return (
     <PageShell>
@@ -48,11 +43,13 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
           ]}
         />
         <PageHeader title={club.name} lede={club.description ?? club.curator ?? undefined} />
+        {picks.length === 0 ? <EmptyState title="No picks yet" /> : null}
         <ul className="fx-pick-club-grid">
-          {withBooks.map((p) => {
-            const b = p.book;
-            if (!b) return null;
-            const date = pickDate(p.pickYear, p.pickMonth);
+          {picks.map(({ book: b, ...p }) => {
+            const line = [
+              p.pickYear && monthText(p.pickYear, p.pickMonth, MONTH_ABBR),
+              p.category,
+            ].filter(Boolean);
             return (
               <li key={p.id} className="cap-card fx-pick-club-card">
                 <Link to={`/books/${b.slug}`} className="cap-keep fx-pick-club-link">
@@ -66,11 +63,8 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
                 </Link>
                 <div className="cap-stack cap-shrink" data-gap="3">
                   <div className="cap-stack" data-gap="2">
-                    {date ? (
-                      <p className="fx-pick-club-caps">
-                        {date}
-                        {p.category ? ` · ${p.category}` : ""}
-                      </p>
+                    {line.length > 0 ? (
+                      <p className="fx-pick-club-caps">{line.join(" · ")}</p>
                     ) : null}
                     <Link to={`/books/${b.slug}`} className="block">
                       <h2 className="fx-pick-club-title">{b.title}</h2>
@@ -91,5 +85,3 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

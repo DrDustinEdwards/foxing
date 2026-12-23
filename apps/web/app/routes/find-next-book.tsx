@@ -1,5 +1,6 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
+import { yearText } from "@foxing/client";
 import { useState } from "react";
 import { Link } from "capsomer/react/link";
 import { Form, redirect } from "react-router";
@@ -56,14 +57,14 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
         {canUpgrade ? (
           <div className="py-3 fx-find-next-book-card">
             <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-              Plus tunes these to you with AI-personalized reasons.
+              Plus explains why each book suits you.
             </p>
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
               className="cap-keep fx-find-next-book-btn"
             >
-              Upgrade for AI-personalized picks
+              See Plus
             </button>
           </div>
         ) : null}
@@ -97,11 +98,11 @@ function RecCard({ rec }: { rec: Recommendation }) {
       <div className="cap-stack fx-find-next-book-stack" data-gap="3">
         <div className="cap-stack" data-gap="2">
           <Link to={`/books/${rec.slug}`} className="group">
-            <h3 className="fx-find-next-book-title">{rec.title}</h3>
+            <h2 className="fx-find-next-book-title">{rec.title}</h2>
           </Link>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {rec.author}
-            {rec.publicationYear ? <span> &middot; {rec.publicationYear}</span> : null}
+            {rec.publicationYear ? <span> &middot; {yearText(rec.publicationYear)}</span> : null}
           </p>
         </div>
         <p className="fx-find-next-book-text" data-testid="rec-reason">

@@ -1,5 +1,5 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
-import { catalogRepo } from "@foxing/core";
+import { catalogRepo, views } from "@foxing/core";
 import { redirect } from "react-router";
 import { CtaBand } from "capsomer/react/cta-band";
 import { Hero } from "capsomer/react/hero";
@@ -21,12 +21,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
   if (user) throw redirect("/today");
-  const [pick, browse, journal] = await Promise.all([
-    catalogRepo.getTodaysPick(db),
-    catalogRepo.listBooks(db, { sort: "title", pageSize: 10 }),
+  const [home, journal] = await Promise.all([
+    views.home(db),
     catalogRepo.listPublishedPosts(db, { pageSize: 3 }),
   ]);
-  return { pick, books: browse.books, total: browse.total, posts: journal.posts };
+  return { ...home, posts: journal.posts };
 }
 
 export const headers = listingPageHeaders;
@@ -34,7 +33,7 @@ export const headers = listingPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return [
     ...buildMeta({
-      title: "Foxing: find, read and keep track of books",
+      title: "Foxing: find, read, and keep track of books",
       description:
         "Foxing is a home for readers: find your next book, read the classics free in your browser, track what you finish, and follow friends.",
       pathname: location.pathname,
@@ -130,7 +129,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
           <BookGrid>
             {/* Below the fold at every width, so none of these covers is fetched first. */}
-            {books.slice(0, 10).map((b) => (
+            {books.map((b) => (
               <BookCard key={b.slug} book={b} />
             ))}
           </BookGrid>

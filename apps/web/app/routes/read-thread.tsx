@@ -89,5 +89,3 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

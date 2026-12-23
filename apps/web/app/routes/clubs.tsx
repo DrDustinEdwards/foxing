@@ -35,7 +35,7 @@ export function meta({ location }: Route.MetaArgs) {
   return location.search
     ? noindexPageMeta("Book clubs | Foxing")
     : buildMeta({
-        title: "Book clubs | Foxing",
+        title: "Book clubs",
         description:
           "Book clubs on Foxing: find one by what it reads, see what it is reading now, and join.",
         pathname: "/clubs",
@@ -145,5 +145,3 @@ export default function Clubs({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

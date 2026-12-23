@@ -65,5 +65,3 @@ export default function ClubNew() {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";
