@@ -1,4 +1,4 @@
-import { dailyMessage, releasesDomain, schema } from "@foxing/core";
+import { dailyMessage, releasesDomain, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser } from "./test-api";
@@ -123,6 +123,16 @@ describe("a membership", () => {
     await buySeat(f, id, "mem");
     await db().insert(schema.blocks).values({ blockerId: "ada", blockedId: "mem" });
     expect((await pageOf("mem"))?.viewer.seat).toBeTruthy();
+  });
+
+  it("offers nothing at a chapter's end across a block", async () => {
+    await writer();
+    const book = await release();
+    await putOn(book);
+    await adult("ann");
+    await db().insert(schema.blocks).values({ blockerId: "ada", blockedId: "ann" });
+    const [row] = await db().select().from(schema.books).where(eq(schema.books.id, book.id));
+    expect(await views.afterChapter(db(), "ann", row, () => false)).toBeNull();
   });
 
   it("introduces its members to the writer and never to each other", async () => {

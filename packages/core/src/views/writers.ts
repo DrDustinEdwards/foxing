@@ -279,6 +279,7 @@ export async function afterChapter(
   if (!book.addedBy || !isOnPage(book) || viewerId === book.addedBy) return null;
   const viewer = await pageFor(db, book.addedBy, viewerId);
   if (viewer?.page.visibility !== "public") return null;
+  if (viewerId && !viewer.member && (await blockedPair(db, viewerId, book.addedBy))) return null;
   const [people, follow, owned, recommends] = await Promise.all([
     getProfileSummaries(db, [book.addedBy]),
     followOf(db, viewerId, book.addedBy),
