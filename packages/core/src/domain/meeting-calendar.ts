@@ -1,5 +1,5 @@
 // A meeting as a calendar file (iCalendar, RFC 5545): what "Add to calendar" downloads and what the meeting's emails carry. The
-// same meeting always has the same UID, and each edit raises SEQUENCE, so a calendar that already holds it updates its copy. It
+// same meeting always has the same UID, and each change raises SEQUENCE, so a calendar that already holds it updates its copy. It
 // is a plain file to import, with no METHOD: an invitation or a cancellation would need an organizer's address (RFC 5546).
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
@@ -63,7 +63,7 @@ export type MeetingCalendar = {
   groupName: string;
   /** The meeting's group on Foxing, a full address. */
   url: string;
-  /** How many times the meeting has been edited. */
+  /** How many times the meeting has been changed; calling it off is a change. */
   revision: number;
   /** What to have read by then: "Read to the end of Chapter 12", with that chapter's address. */
   reading?: { chapterTitle: string; url: string } | null;
@@ -99,7 +99,7 @@ export function calendarText({
     "BEGIN:VEVENT",
     `UID:meeting-${meeting.id}@foxing.app`,
     `DTSTAMP:${stamp(new Date(nowMs))}`,
-    `SEQUENCE:${revision + (meeting.isCancelled ? 1 : 0)}`,
+    `SEQUENCE:${revision}`,
     `DTSTART:${stamp(meeting.meetingDate)}`,
     `DTEND:${stamp(end)}`,
     `SUMMARY:${text(`${meeting.title} (${groupName})`)}`,

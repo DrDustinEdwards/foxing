@@ -208,8 +208,7 @@ describe("the meeting page", () => {
     await change(id, "lead", { locationName: "Upstairs" });
     await post(`/meetings/${id}/cancel`, "lead");
     const off = (await file()).text;
-    // The edit and the calling off each raise the revision, and a called-off file is one more.
-    expect(off).toContain("SEQUENCE:3");
+    expect(off).toContain("SEQUENCE:2");
     expect(off).toContain("STATUS:CANCELLED");
     expect((await api(`/meetings/${id}.ics`, { user: "out" })).status).toBe(404);
     expect((await api("/meetings/nope.ics", { user: "ann" })).status).toBe(404);

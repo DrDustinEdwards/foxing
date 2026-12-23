@@ -467,7 +467,8 @@ describe("a meeting as a calendar file", () => {
 
   it("an edit raises the sequence, and calling it off cancels it in the calendar", () => {
     expect(file({}, 3)).toContain("\r\nSEQUENCE:3\r\n");
-    const off = file({ isCancelled: true }, 3);
+    // Calling it off is itself a change, so the meeting comes with its revision already raised.
+    const off = file({ isCancelled: true }, 4);
     expect(off).toContain("\r\nSEQUENCE:4\r\n");
     expect(off).toContain("\r\nSTATUS:CANCELLED\r\n");
   });
