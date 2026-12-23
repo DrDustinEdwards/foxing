@@ -16,6 +16,7 @@ import { createHmac, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
+const { writers } = await import("./stripe-sandbox-writers.mjs");
 const BASE = "http://localhost:5173";
 const vars = Object.fromEntries(
   readFileSync(new URL("../.dev.vars", import.meta.url), "utf8")
@@ -36,7 +37,7 @@ process.env.E2E_PASSKEY_PRIVATE_KEY ??= generateKeyPairSync("ec", { namedCurve: 
   .toString("base64");
 const { d1, seedAccount } = await import("./e2e-account.mjs");
 const { signInWithPasskey } = await import("../e2e/passkey.ts");
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { pay } = await import("./stripe-sandbox-pay.mjs");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let asked = 0;
@@ -149,52 +150,6 @@ async function sweep() {
   );
   if (!res.ok) throw new Error(`The five-minute job answered ${res.status}.`);
   await sleep(1500);
-}
-
-/** Pays one of Stripe's hosted pages with a test card, as a person would. The form sits in a frame of js.stripe.com. */
-async function pay(url, card = "4242424242424242") {
-  const proxy = process.env.HTTPS_PROXY;
-  const browser = await chromium.launch({
-    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
-    ...(proxy ? { proxy: { server: proxy, bypass: "localhost,127.0.0.1" } } : {}),
-  });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
-  try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90_000 });
-    let form;
-    for (let i = 0; i < 60 && !form; i++) {
-      for (const frame of page.frames())
-        if (
-          frame !== page.mainFrame() &&
-          (await frame
-            .getByText("Payment method")
-            .count()
-            .catch(() => 0))
-        )
-          form = frame;
-      if (!form) await page.waitForTimeout(1000);
-    }
-    if (!form) throw new Error("Stripe's payment form did not load.");
-    const number = form.locator('input[name="number"]');
-    if (!(await number.isVisible().catch(() => false)))
-      await form.getByText("Card", { exact: true }).first().click();
-    await number.fill(card);
-    await form.locator('input[name="expiry"]').fill("12 / 34");
-    await form.locator('input[name="cvc"]').fill("123");
-    await form.locator('input[name="name"]').fill("Sandbox Buyer");
-    const zip = form.locator('input[name="postalCode"]');
-    if (await zip.isVisible().catch(() => false)) await zip.fill("78731");
-    const link = form.locator('input[name="linkOptIn"]');
-    if (await link.isChecked().catch(() => false)) await link.uncheck({ force: true });
-    await form
-      .getByRole("button", { name: /^(pay|subscribe|start trial)/i })
-      .last()
-      .click();
-    await page.waitForURL((u) => !u.hostname.endsWith("stripe.com"), { timeout: 90_000 });
-    return page.url();
-  } finally {
-    await browser.close();
-  }
 }
 
 // What the app wrote down, read through its own API, and through D1 where no route shows it.
@@ -461,6 +416,23 @@ const scenarios = {
     check("the account deletes", gone.status < 300, `${gone.status}`);
     const at = await stripe("GET", `customers/${customer}`);
     check("deleting the account deletes the Stripe customer", at.deleted === true);
+  },
+
+  async writers() {
+    await writers({
+      must,
+      person,
+      api,
+      pay,
+      eventsUntil,
+      check,
+      orderOf,
+      sql,
+      d1,
+      sweep,
+      emailOf,
+      run,
+    });
   },
 
   /** A leader's own account, the transfer of their share, its reversal on a refund, and a payout. Needs Connect. */

@@ -163,7 +163,7 @@ export const NOT_OPEN: (Feature & { needs: string })[] = [
   },
   {
     text: "Writers' pages: followers, memberships, support, and selling the finished ebook",
-    needs: "A walk through it on the live site, and a proven run with real Stripe",
+    needs: "A walk through it on the live site, and a writer's payout proven with Stripe Connect",
     pages: ["writers", "writers/:username", "write/page"],
   },
   {
