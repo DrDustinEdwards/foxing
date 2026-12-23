@@ -186,6 +186,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             readId={club.id}
             meetings={page.meetings}
             leads
+            privateRoom={club.visibility === "private"}
             viewerId={viewerId}
             sets={leads}
             owner={seat.role === "owner"}

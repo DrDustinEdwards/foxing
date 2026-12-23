@@ -3,6 +3,7 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { type BillingIntent, DISPUTE_FEE_CENTS, beforeTax } from "../billing";
 import { boughtRepo, disputesRepo, leftLeadersRepo, ordersRepo } from "../repositories";
+import { saleDisputedNotice } from "../repositories/money-notices";
 import type { Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 import { moneyBackStmts, refundAtStripe, refundStmts } from "./settle";
@@ -58,7 +59,24 @@ export async function disputeStmts(
           { level: "error" },
         );
       });
-    return disputesRepo.openedStmts(db, order, payment.id, disputeId, asked);
+    const opened = disputesRepo.openedStmts(db, order, payment.id, disputeId, asked);
+    const { clubId, transfer } = order;
+    // Not for a dispute heard of already, and not to a new leader about the share of one who has left.
+    if (
+      clubId &&
+      transfer === "leader" &&
+      payment.disputeId !== disputeId &&
+      !payment.leaderAccount
+    )
+      opened.push(
+        saleDisputedNotice(db, {
+          leaderId: payment.leaderId,
+          clubId,
+          disputeId,
+          isAccepted: small,
+        }),
+      );
+    return opened;
   }
   // Its end, heard already: Stripe may send it again under another event, even after a later dispute of the same payment. Written
   // as an event of its own, so that two deliveries at once cannot both be taken.
