@@ -1,6 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
+import { API_URL, sessionHeaders } from "@/lib/api";
 
 /**
  * Opens the share sheet on private text as a file. The file is deleted: at once on iOS (shareAsync resolves when the sheet is
@@ -26,3 +27,19 @@ export async function sharePrivateFile(
     else setTimeout(remove, 60_000);
   }
 }
+
+/** Opens the share sheet on a file the API makes for the signed-in reader; `path` ends in its name. */
+export const shareFromApi = (path: string, mimeType: string, dialogTitle: string) =>
+  sharePrivateFile(
+    `foxing-${path.split("/").slice(-2).join("-")}`,
+    mimeType,
+    dialogTitle,
+    async () => {
+      const res = await fetch(`${API_URL}/api/v1${path}`, {
+        credentials: "omit",
+        headers: await sessionHeaders(),
+      });
+      if (!res.ok) throw new Error(`${path} ${res.status}`);
+      return res.text();
+    },
+  );

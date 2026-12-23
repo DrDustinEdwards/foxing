@@ -1,31 +1,25 @@
-import {
-  useJoinByCode,
-  useJoinRead,
-  useLeaveRead,
-  useMe,
-  useReadLive,
-  useReadPage,
-} from "@foxing/client";
+import { keys, useReadLive, useReadPage } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
+import { chapterLine } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Alert, Linking, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { BuyLinks, Join, Welcome } from "@/components/reads/join";
+import { Line } from "@/components/reads/lead-ui";
+import { Bell, Leave, Members } from "@/components/reads/members";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
-import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
-import { ThreadRow } from "@/components/reads/thread-row";
+import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
+import { Ratings } from "@/components/reads/ratings";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { keys } from "@foxing/client";
 import { isNotFound } from "@/components/ui/error-state";
 import { clubPath } from "@/lib/club-words";
-import { useBookClubPage } from "@foxing/client/book-clubs";
-import { useSeatLink } from "@/lib/store";
-import { useConfirmAdultHere } from "@/lib/store-age";
-import { webUrlOrNull } from "@/lib/web-url";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
+import { usePriceLine } from "@/lib/store";
+import { bookPath } from "@/lib/forum-words";
 
 const ROW =
   "flex-row items-center justify-between p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
@@ -39,7 +33,7 @@ export default function ReadScreen() {
   const router = useRouter();
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
-  const seatLink = useSeatLink();
+  const linePrice = usePriceLine();
   const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
@@ -63,7 +57,7 @@ export default function ReadScreen() {
             {read.book ? (
               <Text
                 accessibilityRole="link"
-                onPress={() => router.push(`/book/${read.book!.slug}` as never)}
+                onPress={() => router.push(bookPath(read.book!) as never)}
                 style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary }}
               >
                 {read.book.title}
@@ -83,7 +77,7 @@ export default function ReadScreen() {
                 {read.about}
               </Text>
             ) : null}
-            <Text style={[small, { marginTop: 8 }]}>{readLine(read, seatLink)}</Text>
+            <Text style={[small, { marginTop: 8 }]}>{readLine(read, linePrice(read.price))}</Text>
             {read.leader ? (
               <Text
                 accessibilityRole="link"
@@ -119,101 +113,20 @@ function ClubLink({ club, words }: { club: W.BookClubRef; words: string }) {
   );
 }
 
-const WAITING: Partial<Record<W.SeatStatus, string>> = {
-  requested: "You asked to join. The leader has not answered yet.",
-  waitlisted: "You are on the waiting list.",
-  banned: "You cannot join this read.",
-};
-
-/** Joining a free read, straight in or by way of the leader. A seat with a price is sold on the website, never here. */
-function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
-  const colors = useColors();
-  const { read, seat } = page;
-  const join = useJoinRead();
-  const byCode = useJoinByCode();
-  const seatLink = useSeatLink();
-  const adult = !!useMe().data?.profile?.adultConfirmedAt;
-  const confirmAdult = useConfirmAdultHere();
-  const line = { fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary };
-
-  const waiting = seat ? WAITING[seat.status] : undefined;
-  if (waiting) return <Text style={line}>{waiting}</Text>;
-  const invited = seat?.status === "invited";
-  if (!read.canJoin && !invited && seat?.status !== "pending_payment")
-    return <Text style={line}>This read is not taking new readers.</Text>;
-  if (read.price && read.price.kind !== "group") {
-    // Where the store allows it, the read's own page on the website; anywhere else, nothing about buying at all.
-    return seatLink ? (
-      <Button
-        label="See this read on foxing.app"
-        onPress={() => void Linking.openURL(`https://foxing.app/reads/${read.slug ?? read.id}`)}
-      />
-    ) : (
-      <Text style={line}>This read cannot be joined in the app.</Text>
-    );
-  }
-  // A read for adults is joined only after the one-time confirm; the server refuses it where the app store says under 18.
-  if (read.adultsOnly && !adult)
-    return (
-      <View style={{ gap: 8 }}>
-        <Text style={line}>This read is for adults. Joining it needs you to be 18 or over.</Text>
-        <Button
-          label="I am 18 or over"
-          disabled={confirmAdult.pending}
-          onPress={() => void confirmAdult.run()}
-        />
-        {confirmAdult.error ? (
-          <Text style={[line, { color: colors.error }]}>{confirmAdult.error}</Text>
-        ) : null}
-      </View>
-    );
-  return (
-    <View style={{ gap: 8 }}>
-      <Button
-        label={
-          invited ? "Accept the invitation" : page.memberApproval ? "Ask to join" : "Join this read"
-        }
-        disabled={join.pending || byCode.pending}
-        onPress={() => (code ? byCode.fire({ code }) : join.fire({ readId: read.id }))}
-      />
-      {(join.error ?? byCode.error) ? (
-        <Text style={[line, { color: colors.error }]}>{join.error ?? byCode.error}</Text>
-      ) : null}
-      {/* A club's read is joined by joining its club. */}
-      {read.club && (join.error ?? byCode.error) ? (
-        <ClubLink club={read.club} words={`Go to ${read.club.name}`} />
-      ) : null}
-    </View>
-  );
-}
-
 function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
   const colors = useColors();
+  const { read } = page;
   return (
     <View style={{ marginTop: 12 }}>
-      <Join page={page} code={code} />
-      {page.buys.length > 0 ? (
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary, marginTop: 12 }}
-        >
-          Get the book:{" "}
-          {page.buys.map((b, i) => (
-            <Text key={b.url}>
-              {i > 0 ? " · " : ""}
-              <Text
-                accessibilityRole="link"
-                style={{ color: colors.brandText }}
-                onPress={() => {
-                  const url = webUrlOrNull(b.url);
-                  if (url) void Linking.openURL(url);
-                }}
-              >
-                {b.label}
-              </Text>
-            </Text>
-          ))}
-        </Text>
-      ) : null}
+      <Join
+        {...read}
+        what="read"
+        url={`https://foxing.app/reads/${read.slug ?? read.id}`}
+        memberApproval={page.memberApproval}
+        seat={page.seat}
+        code={code}
+      />
+      <BuyLinks label="Get the book" links={page.buys} />
       <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapters</SectionLabel>
       {page.chapters.map((c) => (
         <View key={c.chapterId} className={ROW}>
@@ -233,7 +146,15 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
   );
 }
 
-function ChapterRow({ chapter: c, onOpen }: { chapter: W.ReadChapterItem; onOpen: () => void }) {
+function ChapterRow({
+  chapter: c,
+  seats,
+  onOpen,
+}: {
+  chapter: W.ReadPageChapter;
+  seats: number;
+  onOpen: () => void;
+}) {
   const colors = useColors();
   const state = c.finishedAt
     ? "Finished"
@@ -242,25 +163,28 @@ function ChapterRow({ chapter: c, onOpen }: { chapter: W.ReadChapterItem; onOpen
       : c.opensAt
         ? day(c.opensAt)
         : "No date yet";
+  const group = chapterLine(c, seats);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !c.isOpen }}
-      accessibilityLabel={`${c.title}, ${state}`}
+      accessibilityLabel={[c.title, state, group].filter(Boolean).join(", ")}
       disabled={!c.isOpen}
       onPress={onOpen}
       className={ROW}
     >
-      <Text
-        style={{
-          flex: 1,
-          fontFamily: Fonts.body,
-          fontSize: 15,
-          color: c.isOpen ? colors.textPrimary : colors.textTertiary,
-        }}
-      >
-        {c.title}
-      </Text>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text
+          style={{
+            fontFamily: Fonts.body,
+            fontSize: 15,
+            color: c.isOpen ? colors.textPrimary : colors.textTertiary,
+          }}
+        >
+          {c.title}
+        </Text>
+        {group ? <Line tone="dim">{group}</Line> : null}
+      </View>
       <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
         {state}
       </Text>
@@ -273,25 +197,26 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const router = useRouter();
   const { read, seat, chapters } = page;
   const leads = page.leading !== null;
-  const [now] = useState(() => Date.now());
-  const muted = seat.mutedUntil !== null && seat.mutedUntil > now;
-  const canWrite = read.state !== "cancelled" && !muted; // codespell:ignore
-  const leave = useLeaveRead();
+  const mayWrite = useMayWrite(seat);
+  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
   const { presence, connected } = useReadLive(read.id);
-  const [sheet, setSheet] = useState<"thread" | null>(null);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
-  const openThread = (threadId: string) => {
-    setSheet(null);
-    router.push(`/reads/thread/${threadId}` as never);
-  };
-
   return (
     <View style={{ marginTop: 4 }}>
+      <Welcome id={read.id} joinedAt={seat.joinedAt} />
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
           <Button
             label="Open the book"
             onPress={() => router.push(`/reader/${read.book!.id}` as never)}
+          />
+        ) : null}
+        {read.book ? (
+          <Button
+            label="Our copy"
+            quiet
+            accessibilityLabel="Our copy, with everyone's notes"
+            onPress={() => router.push(`/reads/${read.id}/keepsake` as never)}
           />
         ) : null}
         {leads ? (
@@ -326,55 +251,29 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         <ChapterRow
           key={c.chapterId}
           chapter={c}
+          seats={read.seatsTaken}
           onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}` as never)}
         />
       ))}
 
-      <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Talk</SectionLabel>
-      {page.threads.length === 0 ? <Text style={small}>No threads yet.</Text> : null}
-      {page.threads.map((t) => (
-        <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
-      ))}
-      {canWrite ? (
-        <View className="flex-row" style={{ marginTop: 8 }}>
-          <Button label="New thread" quiet onPress={() => setSheet("thread")} />
-        </View>
-      ) : null}
+      <ThreadsSection readId={read.id} threads={page.threads} canWrite={canWrite} leads={leads} />
 
       <MeetingsPollsSection
         readId={read.id}
         meetings={page.meetings}
         polls={page.polls}
         leads={leads}
+        owner={seat.role === "owner"}
+        canMeet={leads && canWrite}
+        canPoll={leads && canWrite}
       />
 
+      <Members readId={read.id} title="Readers" />
+      <Ratings readId={read.id} />
+      <Bell readId={read.id} notify={seat.notify} />
       {seat.role === "owner" ? null : (
-        <View style={{ marginTop: 24, gap: 8 }}>
-          <Button
-            label="Leave this read"
-            quiet
-            disabled={leave.pending}
-            onPress={() =>
-              Alert.alert("Leave this read?", undefined, [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Leave",
-                  style: "destructive",
-                  onPress: () => leave.fire({ readId: read.id }),
-                },
-              ])
-            }
-          />
-          {leave.error ? <Text style={[small, { color: colors.error }]}>{leave.error}</Text> : null}
-        </View>
+        <Leave readId={read.id} label="Leave this read" order={seat.order} price={read.price} />
       )}
-
-      <NewThreadSheet
-        visible={sheet === "thread"}
-        clubId={read.id}
-        onClose={() => setSheet(null)}
-        onPosted={openThread}
-      />
     </View>
   );
 }

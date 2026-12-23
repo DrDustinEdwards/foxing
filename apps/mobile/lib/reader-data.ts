@@ -14,20 +14,6 @@ export type NewMine = Pick<
   locator: W.Locator | null;
 };
 
-/** The notes people in the read can talk about at a passage: the leaders', the group's and the reader's own shared with this read (their notes for the book come from every read). A bare shared highlight has nothing to answer. */
-export function passageNotes(layers: W.BookNotes | undefined, readId: string | null): W.ReadNote[] {
-  if (!layers || !readId) return [];
-  const shared = [
-    ...layers.leader,
-    ...layers.group,
-    ...layers.mine.filter((m) => m.readId === readId),
-  ];
-  const byId = new Map(
-    shared.filter((n) => !n.parentId && n.locator && n.body).map((n) => [n.id, n]),
-  );
-  return [...byId.values()];
-}
-
 /** How a note written on this phone looks until the server's copy arrives. */
 export function queuedNote(id: string, a: Omit<W.SaveNoteInput, "id">): W.ReadNote {
   const now = Date.now();

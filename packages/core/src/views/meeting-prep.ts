@@ -111,6 +111,7 @@ export async function meetingPrep(
   ]);
   return {
     meeting,
+    owner: club.creatorId === viewerId,
     place: {
       kind: isBookClub(club) ? "club" : "read",
       slug: club.slug ?? club.id,

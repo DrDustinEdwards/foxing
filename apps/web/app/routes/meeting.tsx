@@ -1,10 +1,12 @@
 import { useReadLive, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
+import { meetingAnswers, meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
+import { MeetingMoney } from "~/components/clubs/club-money";
 import { PageShell } from "~/components/page-shell";
 import { NoteList, type NotePlace } from "~/components/reads/chapter-notes";
 import { HeldBack } from "~/components/reads/held-back";
@@ -35,9 +37,7 @@ function Ready({ page }: { page: MeetingPrep & { ready: NonNullable<MeetingPrep[
   const ahead = !meeting.isCancelled && meeting.meetingDate > now;
   return (
     <section className="cap-stack" data-gap="3" aria-label="Are we ready">
-      <p className="cap-text">
-        {ready.finished} of {ready.of} have finished {ready.chapterTitle}.
-      </p>
+      <p className="cap-text">{readyWords(ready)}</p>
       {ahead && meeting.canChange && ready.finished < ready.of ? (
         <div className="cap-cluster" data-gap="4" data-align="center">
           <button
@@ -73,12 +73,7 @@ function HostTurn({ page, viewerId }: { page: MeetingPrep; viewerId: string }) {
   const mine = nextHost.id === viewerId;
   return (
     <section className="cap-stack" data-gap="3" aria-label="Host">
-      <p className="cap-text">
-        {mine ? "It is your turn to host" : `${nextHost.name} is next to host`}
-        {nextHost.hosted === 0
-          ? ": no meeting hosted yet."
-          : `: ${nextHost.hosted} hosted, and the longest since a turn.`}
-      </p>
+      <p className="cap-text">{turnWords(nextHost, mine)}</p>
       <div className="cap-cluster" data-gap="4">
         {meeting.canChange && !mine ? (
           <button
@@ -190,9 +185,9 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
   const page = useMeetingPrep(params.id, loaderData.page).data;
   const { meeting, place, read } = page;
   const rsvp = useRsvp();
+  const [now] = useState(() => Date.now());
   const home = `/${place.kind === "club" ? "clubs" : "reads"}/${place.slug}`;
-  const where = [meeting.locationName, meeting.locationAddress].filter(Boolean).join(", ");
-  const answer = meeting.myRsvp === "waitlisted" ? "going" : meeting.myRsvp;
+  const where = meetingPlace(meeting);
   useReadLive(read?.id ?? "");
 
   return (
@@ -217,18 +212,18 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
           ) : null}
           {meeting.isCancelled ? null : (
             <div className="cap-cluster" data-gap="3" role="group" aria-label="Are you coming">
-              {(["going", "maybe", "not_going"] as const).map((status) => (
+              {meetingAnswers(meeting, page.owner).map(({ status, label, mine }) => (
                 <button
                   key={status}
                   type="button"
                   className="cap-chip"
-                  aria-pressed={answer === status}
+                  aria-pressed={mine}
                   disabled={rsvp.pending}
                   onClick={() =>
                     rsvp.fire({ readId: read?.id ?? "", meetingId: meeting.id, status })
                   }
                 >
-                  {status === "going" ? "Going" : status === "maybe" ? "Maybe" : "Can't go"}
+                  {label}
                 </button>
               ))}
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -238,6 +233,13 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
             </div>
           )}
           <FormError error={rsvp.error} />
+          <MeetingMoney
+            meeting={meeting}
+            leads={page.owner}
+            owner={page.owner}
+            viewerId={viewerId}
+            mayPay={!meeting.isCancelled && meeting.meetingDate > now}
+          />
         </BackHead>
 
         {page.ready ? <Ready page={{ ...page, ready: page.ready }} /> : null}

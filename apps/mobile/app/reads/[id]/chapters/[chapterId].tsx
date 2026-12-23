@@ -1,18 +1,11 @@
-import {
-  keys,
-  useChapterNotes,
-  useChapterPage,
-  useFinishChapter,
-  useReadLive,
-  useReadPage,
-  useRevealChapter,
-} from "@foxing/client";
+import { keys, useChapterNotes, useChapterPage, useReadLive, useReadPage } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { readerPath } from "@/lib/chapter-start";
 import { type ScrollViewInstance, Text, View } from "react-native";
 import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
+import { HeldBack } from "@/components/reads/held-back";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
 import { usePosts } from "@/components/reads/posts";
 import { Button } from "@/components/ui/button";
@@ -183,36 +176,10 @@ function GroupTalk({
   const colors = useColors();
   const first = page.groupNotes;
   const more = useChapterNotes(place.readId, place.chapterId, first?.nextCursor ?? null);
-  const finish = useFinishChapter();
-  const reveal = useRevealChapter();
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   const heading = { marginTop: 24, marginBottom: 10 };
 
-  if (!first || !page.thread) {
-    const pending = finish.pending || reveal.pending;
-    const error = finish.error ?? reveal.error;
-    return (
-      <View style={{ marginTop: 24, gap: 10 }}>
-        <Text style={{ fontFamily: Fonts.display, fontSize: 17, color: colors.textPrimary }}>
-          The group's notes and talk open when you finish this chapter.
-        </Text>
-        <View className="flex-row flex-wrap" style={{ gap: 8 }}>
-          <Button
-            label="I have finished it"
-            disabled={pending}
-            onPress={() => finish.fire({ bookId: place.bookId, chapterId: place.chapterId })}
-          />
-          <Button
-            label="Show me anyway"
-            quiet
-            disabled={pending}
-            onPress={() => reveal.fire({ readId: place.readId, chapterId: place.chapterId })}
-          />
-        </View>
-        {error ? <Text style={[small, { color: colors.error }]}>{error}</Text> : null}
-      </View>
-    );
-  }
+  if (!first || !page.thread) return <HeldBack place={place} />;
   const notes = [...first.notes, ...(more.data?.pages.flatMap((p) => p.notes) ?? [])];
   return (
     <>

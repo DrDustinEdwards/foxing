@@ -1,3 +1,4 @@
+import { HELD_WORDS } from "@foxing/client/held-words";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { cn } from "capsomer/react/hooks";
 
@@ -237,7 +238,7 @@ export function FormError({
 export function Waiting({ held }: { held?: boolean }) {
   return held ? (
     <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-      Only you can see this for now. A person looks at it before anyone else does.
+      {HELD_WORDS}
     </p>
   ) : null;
 }

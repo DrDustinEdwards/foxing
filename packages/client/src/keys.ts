@@ -25,6 +25,8 @@ export const keys = {
   readsIndex: ["reads", "index"] as const,
   readsList: (query: object) => ["reads", "list", query] as const,
   readPages: ["reads", "page"] as const,
+  /** Under the read pages: an answer, a finished chapter or "Show me anyway" rereads a meeting's page too. */
+  meetings: ["reads", "page", "meeting"] as const,
   /** Every chapter page of every read: a note or a finished chapter changes what they show. */
   readChapters: ["reads", "chapter"] as const,
   readPage: (idOrSlug: string, code?: string) => ["reads", "page", idOrSlug, code ?? ""] as const,

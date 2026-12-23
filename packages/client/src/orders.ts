@@ -41,14 +41,23 @@ export function useOrders() {
   });
 }
 
-/** Polled after Stripe sends the buyer back, until Stripe's event has said whether the order is paid. */
+/**
+ * Polled after Stripe sends the buyer back, until Stripe's event has said whether the order is paid. A phone app's order can still be
+ * paid once it has expired, when a parent approves it days later, so it is asked for less often and not given up.
+ */
 export function useOrder(orderId: string | null) {
   const api = useApi();
   return useQuery({
     queryKey: keys.order(orderId ?? ""),
     enabled: orderId !== null,
     queryFn: () => api.get<{ order: W.Order }>(`/orders/${orderId}`).then((r) => r.order),
-    refetchInterval: (query) => (query.state.data?.status === "pending" ? 2000 : false),
+    refetchInterval: (query) => {
+      const order = query.state.data;
+      if (order?.status === "pending") return 2000;
+      return order?.status === "expired" && order.provider !== "stripe" && !order.storeOwesRefund
+        ? 30_000
+        : false;
+    },
   });
 }
 

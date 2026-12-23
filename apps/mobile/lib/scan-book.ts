@@ -1,5 +1,5 @@
 import type * as W from "@foxing/types";
-import { findCatalogBook } from "./import";
+import { findCatalogBook } from "./find-book";
 
 export interface ResolvedMeta {
   title: string;

@@ -37,64 +37,16 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { bookRefs } from "./release-books";
+import { orderViews } from "./order-views";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
 export type { Buyer };
 
-export { APPROVED_PAY_MS };
+export { APPROVED_PAY_MS, orderViews };
 
 const { adultRequired, readFull } = domainErrors;
-
-// What the apps see
-
-function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order {
-  return {
-    id: order.id,
-    kind: order.kind as W.Order["kind"],
-    readId: order.clubId,
-    meetingId: order.meetingId,
-    book: books.find((b) => b.id === order.bookId) ?? null,
-    price: {
-      cents: Math.round(order.amountCents / order.seatCount),
-      currency: order.currency,
-      kind: order.priceKind as W.Order["price"]["kind"],
-    },
-    seatCount: order.seatCount,
-    status: order.status as W.OrderStatus,
-    refundedCents: order.refundedCents,
-    refundableCents: refundableNow,
-    periodEnd: order.periodEnd?.getTime() ?? null,
-    endsAtPeriodEnd: order.endsAtPeriodEnd,
-    createdAt: order.createdAt.getTime(),
-  };
-}
-
-/** Orders as the apps see them, with what `by` could have refunded now. */
-export async function orderViews(
-  db: Db,
-  rows: Order[],
-  by: RefundAsk,
-  now = new Date(),
-): Promise<W.Order[]> {
-  const payments = await ordersRepo.listPayments(
-    db,
-    rows.map((o) => o.id),
-  );
-  const refs = await bookRefs(db, rows);
-  // Newest first, so the first payment found for an order is its newest.
-  return Promise.all(
-    rows.map(async (order) => {
-      const payment = payments.find((p) => p.orderId === order.id) ?? null;
-      // A store's sale is the store's to give back.
-      const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
-      // With its tax: what goes back to the card.
-      return view(order, payment ? withTax(payment, cents) : cents, refs);
-    }),
-  );
-}
 
 export async function listOrders(db: Db, userId: string): Promise<W.Order[]> {
   return orderViews(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");
@@ -305,6 +257,12 @@ export async function startSeatCheckout(
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
+  // The buyer closed the store's sheet, and may now pay another way. A sale that still comes opens the newest asked for again.
+  if (order.provider !== "stripe" && order.status === "pending") {
+    const letGo = { status: "expired", updatedAt: order.updatedAt } as const;
+    await ordersRepo.setOrder(m.db, order.id, letGo, "pending");
+    return getOrder(m.db, userId, orderId);
+  }
   if (order.kind !== "seat" || !recurs(order.priceKind) || !order.stripeSubscriptionId)
     throw domainErrors.conflict("Only a seat paid each month or year can be canceled.");
   if (order.status !== "paid" && order.status !== "past_due")

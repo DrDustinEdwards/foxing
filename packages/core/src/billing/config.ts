@@ -33,8 +33,8 @@ export const SEAT_HOLD_MS = 35 * 60_000;
 export const PLUS_ENTITLEMENT = "plus";
 
 /**
- * What the phone may show about buying, by its app store and the store's country. Every code is three letters, as StoreKit gives
- * them; Google Play gives two, which the phone turns into three before it compares. It is here and not in the app so a store's
+ * What the phone may show about buying, by its app store and the store's country. A code is as its store gives
+ * it: three letters from Apple, two from Google Play. It is here and not in the app so a store's
  * ruling is answered by a deploy, with no app release.
  * - `plusInAppRegions`: where the app sells Plus as an in-app purchase.
  * - `seatLinkRegions`: where the app may show a seat's price and a link to the read's page on the website, which is where seats
@@ -42,7 +42,7 @@ export const PLUS_ENTITLEMENT = "plus";
  * - `plusProducts`: the stores' product ids for Plus, the names RevenueCat reports them by.
  */
 export const PHONE_BUYING = {
-  plusInAppRegions: ["USA"],
+  plusInAppRegions: ["USA", "US"],
   seatLinkRegions: { ios: ["USA"], android: [] },
   plusProducts: {
     ios: { monthly: "app.foxing.plus.monthly", yearly: "app.foxing.plus.yearly" },

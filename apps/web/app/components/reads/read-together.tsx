@@ -1,4 +1,5 @@
 import { useReadTogether, useStartTogether } from "@foxing/client/book-clubs";
+import { togetherWords } from "@foxing/client/talk-words";
 import { Link } from "capsomer/react/link";
 import { useNavigate } from "react-router";
 import { FormError } from "~/components/ui";
@@ -12,7 +13,7 @@ export default function ReadTogether({ bookId }: { bookId: string }) {
   const start = useStartTogether();
   const navigate = useNavigate();
   if (!week || (week.started < 2 && !week.read)) return null;
-  const { read, started } = week;
+  const { read } = week;
 
   if (read && week.mine) {
     return (
@@ -25,14 +26,7 @@ export default function ReadTogether({ bookId }: { bookId: string }) {
   return (
     <div className="cap-stack" data-gap="3">
       <p className="cap-text" data-size="small" data-face="ui">
-        {started === 0
-          ? "Readers are going through this book together this week."
-          : started === 1
-            ? "1 other reader started this book this week."
-            : `${started} other readers started this book this week.`}{" "}
-        {read
-          ? "You get a seat beside them, free, at your own speed."
-          : "Open a free read they can join, at your own speed. You lead it."}
+        {togetherWords(week)}
       </p>
       <button
         type="button"

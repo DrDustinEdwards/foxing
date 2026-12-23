@@ -1,8 +1,9 @@
-import type { ReadPrice } from "@foxing/types";
 import { useCreateBookClub } from "@foxing/client/book-clubs";
+import { newClubFrom } from "@foxing/client/club-form";
 import { useHydrated } from "capsomer/react/hooks";
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { ClubFields, clubFieldsFrom } from "~/components/clubs/club-fields";
+import { ClubFields, clubDraftFrom } from "~/components/clubs/club-fields";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -23,20 +24,14 @@ export default function ClubNew() {
   const navigate = useNavigate();
   const hydrated = useHydrated();
   const { run, pending, error } = useCreateBookClub();
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // Making a club leaves an empty box out; only a change clears one.
-    const fields = clubFieldsFrom(new FormData(e.currentTarget));
-    const made = await run(
-      Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)) as typeof fields & {
-        about?: string;
-        goalBooks?: number;
-        rules?: string;
-        welcome?: string;
-        price?: ReadPrice;
-      },
-    );
+    const input = newClubFrom(clubDraftFrom(new FormData(e.currentTarget)));
+    setProblem(typeof input === "string" ? input : null);
+    if (typeof input === "string") return;
+    const made = await run(input);
     if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);
   }
 
@@ -54,7 +49,7 @@ export default function ClubNew() {
         </div>
         <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
           <ClubFields />
-          <FormError error={error} />
+          <FormError error={problem ?? error} />
           <button
             type="submit"
             disabled={pending || !hydrated}

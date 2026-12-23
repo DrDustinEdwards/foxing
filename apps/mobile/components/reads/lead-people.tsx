@@ -2,7 +2,8 @@
 // the read over and sees the emails readers chose to share. A book club's members are the same list, with the club's id.
 import { personName } from "@foxing/client/read-words";
 import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
-import type { ReadPerson, SeatStatus } from "@foxing/types";
+import { progressWords } from "@foxing/client/talk-words";
+import type { ReadPerson } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
 import { LeadEmails } from "@/components/lead/lead-emails";
@@ -21,9 +22,6 @@ import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 
 const nameOf = (p: ReadPerson) => personName(p.profile);
-
-/** A club's seats are never sold, limited or invited one by one. */
-const CLUB_LISTS: SeatStatus[] = ["active", "requested", "banned"];
 
 /** Removing asks why, which an alert cannot: the reason is kept with the read. */
 function RemoveSheet({
@@ -127,24 +125,26 @@ export function LeadPeople({
     },
   );
 
-  function facts(p: ReadPerson): string {
+  function facts(p: ReadPerson, at: number): string {
     if (!p.leading) return "";
-    if (club && status === "active") return "";
     if (status === "active" || status === "past_due") {
       const last = p.leading.lastFinishedAt
         ? `, the last ${whenText(p.leading.lastFinishedAt)}`
         : "";
       const muted = p.leading.mutedUntil && p.leading.mutedUntil > now ? " · muted" : "";
+      if (club) return [progressWords(p), muted && "muted"].filter(Boolean).join(" · ");
       return `${p.leading.chaptersFinished} of ${total} chapters finished${last}${muted}`;
     }
     if (status === "banned") return p.leading.banReason ?? "";
-    return p.leading.requestedAt ? `Asked ${whenText(p.leading.requestedAt)}` : "";
+    if (!p.leading.requestedAt) return "";
+    const asked = whenText(p.leading.requestedAt);
+    return status === "waitlisted" ? `${at + 1} in line, since ${asked}` : `Asked ${asked}`;
   }
 
   return (
     <View style={{ gap: 14 }}>
       <View accessibilityLabel="Show" className="flex-row flex-wrap" style={{ gap: 8 }}>
-        {SEAT_LISTS.filter((l) => !club || CLUB_LISTS.includes(l.value)).map((l) => (
+        {SEAT_LISTS.map((l) => (
           <Pill
             key={l.value}
             label={l.label}
@@ -162,8 +162,8 @@ export function LeadPeople({
               : "Nobody."}
         </Line>
       ) : (
-        people.map((p) => {
-          const line = facts(p);
+        people.map((p, i) => {
+          const line = facts(p, i);
           return (
             <View
               key={p.userId}
@@ -180,6 +180,11 @@ export function LeadPeople({
                     ) : null}
                   </Line>
                   {line ? <Line tone="dim">{line}</Line> : null}
+                  {p.leading?.answers.map((a) => (
+                    <Line key={a.question}>
+                      <Line tone="dim">{a.question}</Line> {a.answer}
+                    </Line>
+                  ))}
                 </View>
               </View>
               <View className="flex-row flex-wrap" style={{ gap: 8 }}>

@@ -5,6 +5,7 @@ import {
   useRemoveThread,
   useThreadPage,
 } from "@foxing/client";
+import { useBookClubPage } from "@foxing/client/book-clubs";
 import type * as W from "@foxing/types";
 import { useRef } from "react";
 import {
@@ -50,10 +51,16 @@ export default function ThreadScreen() {
   );
 }
 
-/** A read's thread: the people leading the read pin and take down. */
+/** A read's or a book club's thread: the people leading it pin and take down. */
 function SeatThread({ page }: { page: W.ReadThreadPage }) {
-  const readPage = useReadPage(page.read.id).data;
-  return <Thread page={page} leads={readPage?.view === "seat" && readPage.leading !== null} />;
+  const read = useReadPage(page.read.id);
+  // A book club's page is not a read's: asked for only once the read is not found.
+  const club = useBookClubPage(page.read.id, undefined, undefined, read.isError).data;
+  const leads =
+    read.data?.view === "seat"
+      ? read.data.leading !== null
+      : club?.view === "member" && club.leading !== null;
+  return <Thread page={page} leads={leads} />;
 }
 
 function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {

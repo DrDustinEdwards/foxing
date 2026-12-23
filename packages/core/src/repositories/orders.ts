@@ -212,7 +212,7 @@ export async function setOrder(
 ): Promise<boolean> {
   const rows = await db
     .update(orders)
-    .set({ ...values, updatedAt: new Date() })
+    .set({ updatedAt: new Date(), ...values })
     .where(and(eq(orders.id, id), whereStatus ? eq(orders.status, whereStatus) : undefined))
     .returning({ id: orders.id });
   return rows.length > 0;

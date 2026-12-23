@@ -1,6 +1,6 @@
 // The read's form, for the web and the phone: its fields as they are typed, checked, turned into what the API takes, and cut down
 // to what its leader changed. Each app only gathers the fields (the web from a FormData, the phone from its state).
-import type { CreateReadInput, ReadInfo, UpdateReadInput } from "@foxing/types";
+import type { CreateReadInput, ReadInfo, ReadPrice, UpdateReadInput } from "@foxing/types";
 
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
@@ -114,11 +114,34 @@ const lines = (text: string) =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
-const within = (n: number, least: number, most: number) => n >= least && n <= most;
+/** A whole number as typed; NaN for anything else. */
+export const whole = (text: string) =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN;
+export const within = (n: number, least: number, most: number) => n >= least && n <= most;
 /** Dollars typed as 5, 5.5 or 5.50, in cents; NaN for anything else. */
 export const cents = (text: string) =>
   /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim()) * 100) : Number.NaN;
+
+/** What a seat costs, from the dollars typed, or why that is not a price. */
+export const priceFrom = <K extends ReadPrice["kind"]>(kind: K, dollars: string) =>
+  within(cents(dollars), 100, 1_000_000)
+    ? { cents: cents(dollars), currency: "usd", kind }
+    : "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
+
+export const JOINING_HELP = {
+  rules: "Shown before joining. Joining agrees to them.",
+  joinQuestions:
+    "One question on each line, five at most. Only you and your co-leaders see the answers.",
+  welcome: "Shown once to each person when they get their seat.",
+};
+
+/** The questions asked of a person who joins, one from each line, or why they may not be asked. */
+export function questionsFrom(text: string): string[] | string {
+  const questions = lines(text);
+  if (questions.length > 5) return "Ask five questions at most, one on each line.";
+  if (questions.some((q) => q.length > 200)) return "Keep each question to 200 characters.";
+  return questions;
+}
 
 /** What the form may not send, in words for its leader; null when it may. */
 export function fieldsProblem(f: ReadFields): string | null {
@@ -132,12 +155,10 @@ export function fieldsProblem(f: ReadFields): string | null {
     return "Chapters each time is a number from 1 to 50.";
   if (f.seatLimit.trim() && !within(whole(f.seatLimit), 1, 2000))
     return "The seat limit is a number from 1 to 2000, or empty for no limit.";
-  if (f.priceKind !== "free" && !within(cents(f.priceDollars), 100, 1_000_000))
-    return "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
-  const questions = lines(f.joinQuestions);
-  if (questions.length > 5) return "Ask five questions at most, one on each line.";
-  if (questions.some((q) => q.length > 200)) return "Keep each question to 200 characters.";
-  return null;
+  const price = f.priceKind === "free" ? null : priceFrom(f.priceKind, f.priceDollars);
+  if (typeof price === "string") return price;
+  const questions = questionsFrom(f.joinQuestions);
+  return typeof questions === "string" ? questions : null;
 }
 
 type Sent = UpdateReadInput & { title: string };
