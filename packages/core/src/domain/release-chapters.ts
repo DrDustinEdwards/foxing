@@ -6,7 +6,7 @@ import { nanoid } from "nanoid";
 import { insertChunks, type Db } from "../db";
 import { bookOrders } from "../repositories/bought";
 import { annotations, bookChapters, books, chapterDigests, clubs, readChapters } from "../schema";
-import { CHAPTER_LIMIT, toBookChapter } from "./chapters";
+import { CHAPTER_LIMIT, fileKey, toBookChapter } from "./chapters";
 import { bookFileText } from "./epub-chapters";
 import { DomainError, domainErrors } from "./errors";
 import { bookAccess } from "./read-gate";
@@ -16,7 +16,7 @@ import { chapterBody, chapterBodyOf, chapterDocument, type ChapterSource } from 
 import { assertAllowed } from "./word-filter";
 import { BookFileError, UNREADABLE } from "./zip";
 
-import { editableRelease, fileKey, getRelease, type ReleaseIndex } from "./release-books";
+import { editableRelease, getRelease, type ReleaseIndex } from "./release-books";
 
 const IMPORT_UNPACKED_MAX_BYTES = 40 * 1024 * 1024;
 const IMPORT_RESOURCE_LIMIT = 500;

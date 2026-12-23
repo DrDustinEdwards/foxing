@@ -44,6 +44,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: accept };
     const raw = isBlob(body);
+    const sent = raw ? body : JSON.stringify(body);
     if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
     Object.assign(headers, await opts.headers?.());
 
@@ -51,7 +52,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       return await doFetch(`${base}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+        body: sent,
+        // A small write outlives the page it was made on: the last one is sent as the tab closes. Browsers cap what they keep at 64 KB.
+        keepalive: typeof sent === "string" && sent.length < 8000,
         credentials: opts.credentials,
         signal,
       });

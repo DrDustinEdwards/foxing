@@ -1,3 +1,5 @@
+// How much a reader read while a book was open, counted page by page the same way on the phone and the web.
+
 /** What a stretch of reading has come to. */
 export interface Tally {
   startedAt: number;

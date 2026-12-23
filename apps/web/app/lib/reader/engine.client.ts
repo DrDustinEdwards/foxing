@@ -57,7 +57,8 @@ interface SelectionPayload {
 }
 
 interface EngineListeners {
-  onPosition: (locator: Locator) => void;
+  /** `end` is how far through the file the page in view ends, from 0 to 1. */
+  onPosition: (locator: Locator, end: number) => void;
   onSelection: (payload: SelectionPayload) => void;
   /** `rect` is the tapped passage in this window's pixels. */
   onDecorationActivated: (id: string, rect: DecorationRect | null) => void;
@@ -85,8 +86,7 @@ export interface ReaderEngine {
   next: () => void;
   prev: () => void;
   goToHref: (href: string) => void;
-  /** Resolves once the jump has landed and its position has been reported. */
-  goToLocator: (locator: Locator) => Promise<void>;
+  goToLocator: (locator: Locator) => void;
   goToTotalProgression: (fraction: number) => void;
   applyHighlights: (specs: HighlightSpec[], theme: ReaderTheme) => void;
   applyPopular: (specs: PopularSpec[], theme: ReaderTheme) => void;
@@ -273,14 +273,17 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
 
   const navListeners: EpubNavigatorListeners = {
     frameLoaded: () => {},
-    positionChanged: (loc) => listeners.onPosition(serialize(loc)),
+    positionChanged: (loc) =>
+      listeners.onPosition(serialize(loc), nav.viewport.progressions.get(loc.href)?.end ?? 0),
     viewportChanged: ({ readingOrder, progressions }) => {
       const last = readingOrder.at(-1);
       listeners.onChapterEnd(!!last && (progressions.get(last)?.end ?? 0) > 0.999);
     },
     timelineItemChanged: () => {},
     tap: () => false,
-    click: () => false,
+    // Handled: a mouse turns pages by the edge buttons (PageEdges) and the keys. Left to Readium, a double click that picks a word
+    // near an edge would turn the page too.
+    click: () => true,
     zoom: () => {},
     miscPointer: () => {},
     scroll: () => {},
@@ -395,12 +398,10 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
       });
       if (to) nav.go(to, false, () => {});
     },
-    goToLocator: (locator: Locator) =>
-      new Promise((landed) => {
-        const loc = ReadiumLocator.deserialize(locator);
-        if (loc) nav.go(loc, false, () => landed());
-        else landed();
-      }),
+    goToLocator: (locator: Locator) => {
+      const loc = ReadiumLocator.deserialize(locator);
+      if (loc) nav.go(loc, false, () => {});
+    },
     goToTotalProgression: (fraction: number) =>
       nav.go(findByProgression(fraction), false, () => {}),
     applyHighlights: (specs: HighlightSpec[], theme: ReaderTheme) => {

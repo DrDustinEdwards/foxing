@@ -1,6 +1,6 @@
 import { useListPage, useReaction } from "@foxing/client";
 import { count, personName } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { LikeButton } from "capsomer/react/like-button";
 import likeButtonCss from "capsomer/like-button.css?url";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -9,19 +9,16 @@ import { AddBookToList } from "~/components/social/add-book-to-list";
 import { RemoveBookButton } from "~/components/social/remove-book-button";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { Avatar, Container, EmptyState } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { sessionUserFromRequest } from "~/lib/auth.server";
+import { openPage } from "~/lib/profile.server";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/list-detail";
 import { listText } from "capsomer/behavior/hooks";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const user = await sessionUserFromRequest(request, env);
-  const viewerId = user?.id ?? null;
-  const page = await views.listPage(createDb(env.DB), params.id, viewerId);
+  const { db, userId } = await openPage(context, request);
+  const page = await views.listPage(db, params.id, userId);
   if (!page) throw new Response("Not found", { status: 404 });
-  return { page, signedIn: !!viewerId };
+  return { page, signedIn: !!userId };
 }
 
 export function meta({ loaderData: data, location }: Route.MetaArgs) {

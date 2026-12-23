@@ -1,10 +1,10 @@
 // Where a notification email's unsubscribe link opens. A mail scanner may follow the link, so the GET only shows a button; its POST
 // (or the same button pressed again to undo) changes the one category named in the signed token. No sign-in is needed.
 import { NOTIFICATION_LABELS } from "@foxing/client";
-import { createDb, push } from "@foxing/core";
+import { push } from "@foxing/core";
 import { ButtonLink } from "capsomer/react/link";
 import { AuthShell, ConfirmButtonForm } from "~/components/auth-shell";
-import { cloudflareContext } from "~/context";
+import { loaderBase } from "~/lib/loader.server";
 import { linkPageHeaders } from "~/lib/link-confirm.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/email-unsubscribe";
@@ -21,22 +21,17 @@ async function linked(env: Env, request: Request) {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const found = await linked(context.get(cloudflareContext).env, request);
+  const found = await linked(loaderBase(context, request).env, request);
   return { category: found?.category ?? null };
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
+  const { env, db } = loaderBase(context, request);
   const found = await linked(env, request);
   if (!found) return { stopped: null };
   // The second press, on the page that says they stopped, turns them back on.
   const stopped = (await request.formData()).get("undo") !== "1";
-  const changed = await push.setEmailCategory(
-    createDb(env.DB),
-    found.userId,
-    found.category,
-    !stopped,
-  );
+  const changed = await push.setEmailCategory(db, found.userId, found.category, !stopped);
   return { stopped: changed ? stopped : null };
 }
 

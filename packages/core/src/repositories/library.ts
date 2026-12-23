@@ -60,15 +60,15 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
-/** Reading again this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
+/** Another status this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
 const SLIP_MS = 10 * 60_000;
 
-/** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none. */
+/** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none; the rest only take back a slip. */
 export async function recordReadThrough(
   db: Db,
   userId: string,
   bookId: string,
-  status: "reading" | "finished",
+  status: UserBookStatus,
   now: Date,
   progressPct?: number,
 ): Promise<void> {
@@ -91,7 +91,7 @@ export async function recordReadThrough(
         .set({ progressPct: pct, finishedAt })
         .where(eq(readThroughs.id, last.id));
     }
-  } else if (!done || !last) {
+  } else if (status === "reading" || (done && !last)) {
     await db.insert(readThroughs).values({
       userId,
       bookId,
@@ -161,7 +161,7 @@ export async function upsertStatus(
       },
     })
     .returning();
-  if (startsReading) await recordReadThrough(db, userId, bookId, status, now);
+  await recordReadThrough(db, userId, bookId, status, now);
   return { row, before: existing?.status ?? null };
 }
 

@@ -51,8 +51,14 @@ export default function WriteRelease({ loaderData, params }: Route.ComponentProp
             </p>
           ) : (
             <ol className="divided">
-              {release.chapters.map((c) => (
-                <ChapterRow key={c.id} releaseId={release.book.id} chapter={c} locked={withdrawn} />
+              {release.chapters.map((c, i) => (
+                <ChapterRow
+                  key={c.id}
+                  releaseId={release.book.id}
+                  chapters={release.chapters}
+                  at={i}
+                  locked={withdrawn}
+                />
               ))}
             </ol>
           )}

@@ -61,7 +61,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         {/* Nothing else opens until there is a profile, so the wrong account is left from here. */}
         <Line
           accessibilityRole="button"
-          onPress={() => void signOutAndClear().catch(clearDevice)}
+          onPress={() => void signOutAndClear().catch(() => clearDevice())}
           style={{ color: C.textSecondary, marginTop: 24, paddingVertical: 8 }}
         >
           Sign out

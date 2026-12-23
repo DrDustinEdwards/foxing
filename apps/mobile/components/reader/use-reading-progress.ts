@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { decodeLocator } from "@/components/reader/readium-helpers";
 import {
   averageSpeed,
   closeStretch,
   resume,
   startTally,
   turnPage,
-} from "@/components/reader/reading-tally";
+} from "@foxing/client/reading-tally";
+import { decodeLocator } from "@/components/reader/readium-helpers";
 import type { useReaderWrites } from "@/lib/reader-data";
 import { setUserPrefs } from "@/lib/user-prefs";
 

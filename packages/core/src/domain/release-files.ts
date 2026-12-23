@@ -6,7 +6,7 @@ import { ownsBook } from "../repositories/bought";
 import { type Db } from "../db";
 import { bookRights, books, clubMembers, clubs } from "../schema";
 import { epubStream } from "./book-file";
-import { listChapters } from "./chapters";
+import { fileKey, listChapters } from "./chapters";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
 import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter } from "./read-gate";
@@ -18,7 +18,7 @@ import {
 } from "./release-epub";
 
 import { withChapterTitle } from "./chapter-title-style";
-import { fileKey, ownRelease, readIndex, type Book } from "./release-books";
+import { ownRelease, readIndex, type Book } from "./release-books";
 import { chapterBodyOf } from "./release-text";
 
 const metaOf = (book: Book, rights: string | null): ReleaseBookMeta => ({

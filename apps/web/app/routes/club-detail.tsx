@@ -1,6 +1,6 @@
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { useReadLive } from "@foxing/client";
-import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMutedUntil } from "@foxing/client/book-clubs";
 import { personName, priceWords } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
@@ -20,6 +20,7 @@ import { Bell, Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
+import { Muted } from "~/components/reads/posts";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
 import { UpdateCard } from "~/components/update-card";
@@ -133,7 +134,8 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   const { club, seat } = page;
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
-  const canWrite = useMayWrite(seat);
+  const mutedUntil = useMutedUntil(seat);
+  const canWrite = mutedUntil === null;
   // What the leader lets members do, while they are not muted; the leaders do all of it.
   const may = (what: ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));
   const navigate = useNavigate();
@@ -142,6 +144,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   return (
     <>
       <Welcome id={club.id} joinedAt={seat.joinedAt} />
+      <Muted until={mutedUntil} />
       {seat.status === "past_due" ? <UpdateCard what="your dues" /> : null}
       <p className="cap-text" data-size="small" data-face="ui">
         <Link to={`/clubs/${slug}/year`}>Our year</Link>

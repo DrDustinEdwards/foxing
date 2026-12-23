@@ -82,6 +82,7 @@ export interface ReadGate {
   talk: boolean;
   /** And writes there (a post, a vote, an RSVP) unless the read is canceled or a leader muted them. */
   post: boolean;
+  mutedUntil: Date | null;
   /** The read's chapters in order, opening times and intros included: show one only as `answers` allows. */
   chapters: ReadChapterRow[];
   isOpen(chapterId: string): boolean;
@@ -180,24 +181,23 @@ async function forumGate(
   viewerId: string | null,
   forum: { id: string; currentBookId: string | null },
   ids: string[],
-  muted: boolean,
+  mutedUntil: Date | null,
 ): Promise<ReadGate> {
   const bookId = forum.currentBookId;
-  const [reached, [shelf]] = await Promise.all([
+  const [reached, [shelf]] =
     viewerId && bookId
-      ? db
-          .selectDistinct({ chapterId: readerChapters.chapterId })
-          .from(readerChapters)
-          .where(and(eq(readerChapters.userId, viewerId), eq(readerChapters.bookId, bookId)))
-      : [],
-    viewerId && bookId
-      ? db
-          .select({ status: userBooks.status })
-          .from(userBooks)
-          .where(and(eq(userBooks.userId, viewerId), eq(userBooks.bookId, bookId)))
-      : [],
-  ]);
-  const got = new Set<string>(reached.map((r: { chapterId: string }) => r.chapterId));
+      ? await Promise.all([
+          db
+            .selectDistinct({ chapterId: readerChapters.chapterId })
+            .from(readerChapters)
+            .where(and(eq(readerChapters.userId, viewerId), eq(readerChapters.bookId, bookId))),
+          db
+            .select({ status: userBooks.status })
+            .from(userBooks)
+            .where(and(eq(userBooks.userId, viewerId), eq(userBooks.bookId, bookId))),
+        ])
+      : [[], []];
+  const got = new Set(reached.map((r) => r.chapterId));
   const far =
     shelf?.status === "finished"
       ? ids.length
@@ -212,14 +212,14 @@ async function forumGate(
     leads: false,
     seat: false,
     talk: !!viewerId,
-    post: !!viewerId && !muted,
+    post: !!viewerId && !mutedUntil,
+    mutedUntil,
     chapters: [],
     isOpen,
     answers: (chapterId) => ({
-      text: false,
-      guidance: false,
+      ...NOTHING,
       group: isOpen(chapterId),
-      write: isOpen(chapterId) && !muted,
+      write: isOpen(chapterId) && !mutedUntil,
     }),
   };
 }
@@ -258,13 +258,13 @@ export async function readGates(
   const gates = await Promise.all(
     reads.map((read) => {
       const member = members.find((m) => m.clubId === read.id);
-      const muted = !!member?.mutedUntil && member.mutedUntil > now;
+      const mutedUntil = member?.mutedUntil && member.mutedUntil > now ? member.mutedUntil : null;
       const ids = order.filter((c) => c.bookId === read.currentBookId).map((c) => c.id);
-      if (read.isForum) return forumGate(db, viewerId, read, ids, muted);
+      if (read.isForum) return forumGate(db, viewerId, read, ids, mutedUntil);
       return groupGate(db, viewerId, now, {
         read,
         member,
-        muted,
+        mutedUntil,
         book: bookRows.find((b) => b.id === read.currentBookId),
         chapters: chapters.filter((c) => c.readId === read.id),
         order: ids,
@@ -283,7 +283,7 @@ async function groupGate(
   {
     read,
     member,
-    muted,
+    mutedUntil,
     book,
     chapters,
     order,
@@ -291,7 +291,7 @@ async function groupGate(
   }: {
     read: typeof clubs.$inferSelect;
     member: SeatRow;
-    muted: boolean;
+    mutedUntil: Date | null;
     book: Book | undefined;
     chapters: ReadChapterRow[];
     order: string[];
@@ -304,13 +304,11 @@ async function groupGate(
     book && bookKind(book) === "release" && book.addedBy !== read.creatorId
       ? { access: await bookAccess(db, viewerId, book, now) }
       : null;
-  // An admin's withdrawal closes the text to everyone, the people leading the read included.
-  const withdrawn = book?.withdrawnBy === "admin";
   const openIds = new Set(
     chapters.filter((c) => chapterIsOpen(read, c, now)).map((c) => c.chapterId),
   );
   const followed = followedChapters(order, new Set(chapters.map((c) => c.chapterId)));
-  const closed = (!!read.cancelledAt && read.cancelledAt <= now) || muted;
+  const closed = (!!read.cancelledAt && read.cancelledAt <= now) || !!mutedUntil;
   return {
     readId: read.id,
     bookId: read.currentBookId,
@@ -318,6 +316,7 @@ async function groupGate(
     seat,
     talk: seat,
     post: seat && !closed,
+    mutedUntil,
     chapters,
     isOpen: (chapterId) => openIds.has(followed(chapterId)),
     answers(chapterId) {
@@ -332,7 +331,8 @@ async function groupGate(
         closed,
       });
       if (elsewhere) return { ...a, text: mayOpenChapter(elsewhere.access, chapterId) };
-      return withdrawn ? { ...a, text: false } : a;
+      // An admin's withdrawal closes the text to everyone, the people leading the read included.
+      return book?.withdrawnBy === "admin" ? { ...a, text: false } : a;
     },
   };
 }

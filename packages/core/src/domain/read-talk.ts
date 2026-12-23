@@ -244,7 +244,7 @@ export async function threadPage(
   threadId: string,
   cursor?: string,
 ): Promise<W.ReadThreadPage> {
-  const { thread, write } = await openThread(db, viewerId, threadId);
+  const { thread, gate, write } = await openThread(db, viewerId, threadId);
   const after = decodeCursor(cursor);
   const written = (which: SQL | undefined) =>
     db
@@ -281,6 +281,7 @@ export async function threadPage(
     read: await readRef(db, thread.clubId),
     thread: (await threadItems(db, [thread], viewerId))[0],
     canWrite: write,
+    mutedUntil: gate.mutedUntil?.getTime() ?? null,
     posts: await postItems(db, viewerId, [...pinned, ...page]),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };

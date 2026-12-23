@@ -1,6 +1,6 @@
 import { socialRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
-import { ListForm } from "~/components/social/list-form";
+import { ListForm, RemoveList } from "~/components/social/list-form";
 import { Container, PageHeader } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/list-edit";
@@ -28,7 +28,7 @@ export default function ListEdit({ loaderData }: Route.ComponentProps) {
   const { list } = loaderData;
   return (
     <PageShell>
-      <Container>
+      <Container className="cap-stack" data-gap="7">
         <PageHeader title="Edit list" />
         <ListForm
           mode="edit"
@@ -36,6 +36,7 @@ export default function ListEdit({ loaderData }: Route.ComponentProps) {
           redirectTo={`/lists/${list.id}`}
           initial={{ title: list.title, description: list.description, isPublic: list.isPublic }}
         />
+        <RemoveList id={list.id} title={list.title} />
       </Container>
     </PageShell>
   );

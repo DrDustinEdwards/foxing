@@ -14,6 +14,7 @@ import { isActiveMember } from "./membership";
 import { tellHost } from "./meeting-host";
 import { knownZone } from "./push";
 import { zonedInstant } from "./read-schedule";
+import { each } from "./settle";
 import { assertMayHost } from "./video-rooms";
 import { assertAllowed } from "./word-filter";
 
@@ -290,14 +291,15 @@ export async function updateMeeting(
   return changed;
 }
 
-async function seatWaiting(db: Db, actor: EventActor, club: Club, meeting: Meeting) {
+/** `actor` is whoever gave the place up or made more of them, and is never told so; null when the five-minute job moves the line. */
+async function seatWaiting(db: Db, actor: EventActor | null, club: Club, meeting: Meeting) {
   // A ticket is what says "going" where there is one, so nobody is moved up into a place they have not paid for.
   if (meeting.priceCents && !meeting.costCents) return;
   for (;;) {
     const userId = await clubsRepo.seatNextWaiting(db, meeting);
     if (!userId) return;
-    if (userId === actor.userId) continue;
-    await emit(db, "club.meeting.created", actor, {
+    if (userId === actor?.userId) continue;
+    await emit(db, "club.meeting.created", actor ?? { userId }, {
       recipientIds: [userId],
       clubId: club.id,
       clubName: club.name,
@@ -306,6 +308,20 @@ async function seatWaiting(db: Db, actor: EventActor, club: Club, meeting: Meeti
       news: "A place opened: you are going",
     });
   }
+}
+
+/**
+ * Someone with no seat in the club any more keeps no place in its meetings, and each line moves up. Run by the five-minute job, so
+ * it follows a seat that ended any way: left, removed, unpaid, or an account deleted.
+ */
+export async function freeMeetingPlaces(db: Db, now = new Date()): Promise<void> {
+  await clubsRepo.endRsvpsWithoutSeat(db, now);
+  await each(
+    "meeting_place",
+    await clubsRepo.listMeetingsWithLine(db, now),
+    (meeting) => meeting.id,
+    async (meeting) => seatWaiting(db, null, await requireClub(db, meeting.clubId), meeting),
+  );
 }
 
 /** Calls a meeting off, or with scope `following` it and each later meeting of its repeat, and tells the people who might come. */

@@ -121,10 +121,12 @@ async function applyNoteOp(
     error: "invalid_payload",
   };
   const now = new Date(op.clientTs);
-  // An older app sends null for a field it leaves out. Only a note's body may be null, and only in a change, where it clears it.
+  // An older app sends null for a field it leaves out. Two may be null: the book of a passage from outside Foxing, and a note's body
+  // in a change, which clears it.
   const p = Object.fromEntries(
     Object.entries((op.payload ?? {}) as Record<string, unknown>).filter(
-      ([key, value]) => value !== null || (key === "body" && decision.action === "update"),
+      ([key, value]) =>
+        value !== null || key === "bookId" || (key === "body" && decision.action === "update"),
     ),
   );
   const opts = { queued: true, now, screen, bucket };

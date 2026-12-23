@@ -47,7 +47,9 @@ const STATE: Record<ReadCard["state"], string> = {
 export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
   const readers = count(read.seatsTaken, "reader");
   const state =
-    read.state === "open" && read.startsOn ? `Starts ${read.startsOn}` : STATE[read.state];
+    read.state === "open" && read.opensOn
+      ? `Starts ${new Date(read.opensOn).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}`
+      : STATE[read.state];
   return [
     `Led by ${personName(read.leader)}`,
     state,

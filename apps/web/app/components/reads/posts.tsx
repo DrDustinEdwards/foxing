@@ -3,6 +3,7 @@
 import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/client";
 import "~/styles/club-talk.css";
 import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
+import { MUTED } from "@foxing/client/book-clubs";
 import { personName, REACTION_WORDS } from "@foxing/client/read-words";
 import { threaded } from "@foxing/client/talk-words";
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
@@ -359,6 +360,16 @@ function Post({
   );
 }
 
+/** Said where a muted person would write. */
+export function Muted({ until }: { until: number | null }) {
+  if (until === null) return null;
+  return (
+    <p className="cap-text" data-size="small" data-face="ui" role="status">
+      {MUTED} <Time at={until} format="exact" />.
+    </p>
+  );
+}
+
 export function Posts({
   page,
   viewerId,
@@ -410,6 +421,7 @@ export function Posts({
           Posted. The newest posts are at the end: show more to reach yours.
         </p>
       ) : null}
+      <Muted until={page.mutedUntil} />
       {page.canWrite ? <PostForm at={at} photos={photos} onSent={() => setSent(true)} /> : null}
     </div>
   );

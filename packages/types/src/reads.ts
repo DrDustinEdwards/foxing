@@ -120,6 +120,8 @@ export interface ReadCard extends ReadRef {
   /** The leader marked the read for adults: joining it needs the 18-or-older confirm (`adult_required` without it). */
   adultsOnly: boolean;
   startsOn: string | null;
+  /** The day its first chapter opens, in the read's time zone: later than `startsOn` when the pace opens none that day. */
+  opensOn: string | null;
   /** Null for a free read. */
   price: ReadPrice | null;
   seatsTaken: number;

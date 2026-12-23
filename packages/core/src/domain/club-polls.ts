@@ -42,8 +42,8 @@ export async function createPoll(
   assertAllowed(input.title, input.description, ...input.options.map((o) => o.label));
   if (input.closesAt && input.closesAt <= Date.now())
     throw domainErrors.validation("Choose a closing time that has not passed.");
-  if (input.maxChoices && input.maxChoices >= input.options.length)
-    throw domainErrors.validation("Let a ballot choose fewer options than there are.");
+  if (input.maxChoices && input.maxChoices > input.options.length)
+    throw domainErrors.validation("Let a ballot choose no more options than there are.");
   // A book choice is one the club's leader could start a read with, under its own title, once.
   const bookIds = input.options.flatMap((o) => o.bookId ?? []);
   if (new Set(bookIds).size !== bookIds.length)

@@ -32,7 +32,7 @@ import {
   orders,
   readChapters,
 } from "../schema";
-import { listChapters, toBookChapter } from "./chapters";
+import { fileKey, listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
 import { SEATED } from "./membership";
 import { bookSlug } from "./text";
@@ -56,7 +56,6 @@ export interface ReleaseIndex {
   coverPath: string | null;
 }
 
-export const fileKey = (slug: string, path: string) => `reader/${slug}/${path}`;
 const ms = (d: Date | null | undefined) => (d ? d.getTime() : null);
 
 export const bookRef = (b: Book): W.BookRef => ({

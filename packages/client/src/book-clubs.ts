@@ -300,8 +300,11 @@ export function useReopenRead() {
   });
 }
 
-/** Whether a person may write in the read or the club: not while its leaders have muted them. A mute that has run out still comes with its past time. */
-export function useMayWrite(seat: W.MySeat): boolean {
+/** What a person the leaders muted is told; the moment it ends follows. */
+export const MUTED = "The leaders muted you. You can read here, but not write, until";
+
+/** Until when the leaders of the read or the club have muted this person; null when they may write. A mute that has run out still comes with its past time. */
+export function useMutedUntil(seat: W.MySeat): number | null {
   const until = seat.mutedUntil ?? 0;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -310,7 +313,7 @@ export function useMayWrite(seat: W.MySeat): boolean {
     const timer = setTimeout(() => setNow(Date.now()), Math.min(left, 2 ** 31 - 1));
     return () => clearTimeout(timer);
   }, [until, now]);
-  return until <= now;
+  return until > now ? until : null;
 }
 
 /** Everyone in a read or a club; `first` is the page that came with the club's own. */

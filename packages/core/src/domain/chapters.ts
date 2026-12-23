@@ -53,9 +53,11 @@ export function toBookChapter(row: BookChapterRow): BookChapter {
   };
 }
 
+export const fileKey = (slug: string, path: string) => `reader/${slug}/${path}`;
+
 /** A stored book's files, as text. */
 export function storedBookReader(bucket: R2Bucket, slug: string): ReadBookFile {
-  return async (path) => (await (await bucket.get(`reader/${slug}/${path}`))?.text()) ?? null;
+  return async (path) => (await (await bucket.get(fileKey(slug, path)))?.text()) ?? null;
 }
 
 const placeKey = (c: { href: string | null; fragment: string | null }) =>
@@ -221,10 +223,12 @@ export async function bookChapterList(
   };
 }
 
-const chapterInUse = () =>
+const chapterInUse = (kind: BookKind) =>
   new DomainError(
     "chapter_in_use",
-    "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
+    kind === "release"
+      ? "That chapter has notes, talk, meetings, reading records, or a place in a read, so it stays."
+      : "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
     409,
   );
 
@@ -279,16 +283,17 @@ export async function setChapters(
     } else kept.add(c.id);
   }
   const dropped = existing.filter((c) => !kept.has(c.id)).map((c) => c.id);
-  if (await inUse(db, dropped)) throw chapterInUse();
+  if (await inUse(db, dropped)) throw chapterInUse(kind);
   if (kind === "release" && dropped.length && (await bookOrders(db, book.id)).length)
     throw boughtText();
 
-  // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does.
+  // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does. A release's
+  // chapter is a file of its own, and goes with it.
   const pieces = new Map<string, ChapterSpan[]>();
   let before: BookChapterRow | null = null;
   for (const c of existing) {
     if (kept.has(c.id)) before = c;
-    else if (before && c.spans?.length)
+    else if (kind !== "release" && before && c.spans?.length)
       pieces.set(before.id, joinSpans(pieces.get(before.id) ?? before.spans ?? [], c.spans));
   }
 
@@ -320,6 +325,9 @@ export async function setChapters(
     : [];
   const all = [...deletes, ...writes];
   if (all.length > 0) await db.batch(all as [(typeof all)[number], ...typeof all]);
+  const files = existing.flatMap((c) => (!kept.has(c.id) && c.href ? [c.href] : []));
+  if (kind === "release" && files.length)
+    await bucket?.delete(files.map((href) => fileKey(book.slug, href)));
   return bookChapterList(db, bucket, viewerId, book);
 }
 

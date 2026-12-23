@@ -2,7 +2,7 @@ import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, post, seedChapters, seedClub, setRead } from "./reads-seed";
-import { deleteAccount, schema } from "@foxing/core";
+import { clubMeetingsDomain, deleteAccount, schema } from "@foxing/core";
 import { noMoney, seedUser, DAY, db, wipe } from "./test-api";
 
 type Made = { meeting: W.ReadMeeting };
@@ -120,6 +120,23 @@ describe("the meeting page", () => {
     // A bigger limit seats the rest.
     await change(id, "lead", { rsvpLimit: 2 });
     expect((await shown(id, "cy")).myRsvp).toBe("going");
+  });
+
+  it("gives up the place of someone who left the club, and the line moves", async () => {
+    const id = (await meet({ rsvpLimit: 1 })).body.meeting.id;
+    for (const who of ["ann", "bob", "cy"]) await answer(id, who, "going");
+    await clubMeetingsDomain.freeMeetingPlaces(db());
+    expect((await shown(id, "ann")).myRsvp).toBe("going");
+    expect((await api(`/reads/${clubId}/seats/me`, { method: "DELETE", user: "ann" })).status).toBe(
+      200,
+    );
+    await clubMeetingsDomain.freeMeetingPlaces(db());
+    expect(await shown(id, "bob")).toMatchObject({
+      rsvps: { going: 1, waitlisted: 1 },
+      myRsvp: "going",
+    });
+    expect(await told("bob")).toContain("A place opened: you are going");
+    expect((await shown(id, "cy")).myRsvp).toBe("waitlisted");
   });
 
   it("repeats: the meeting and the next three, changed or called off one at a time or from one on", async () => {

@@ -98,10 +98,11 @@ describe("the one poll form", () => {
     await close(id);
     expect((await shown(id)).result).toMatchObject({ winnerId: "b", isTie: false });
 
-    // Pick several is not a ranked poll, and must leave something unpicked.
+    // Pick several is not a ranked poll, and never allows more picks than there are choices.
     const ranked = await poll({ pollType: "irv", maxChoices: 2, options: options("a", "b", "c") });
     expect(ranked.status).toBe(422);
-    expect((await poll({ maxChoices: 2, options: options("a", "b") })).status).toBe(422);
+    expect((await poll({ maxChoices: 3, options: options("a", "b") })).status).toBe(422);
+    expect((await poll({ maxChoices: 2, options: options("a", "b") })).status).toBe(201);
   });
 
   it("stops taking votes at its closing time and refuses a time already past", async () => {

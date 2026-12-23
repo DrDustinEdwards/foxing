@@ -181,7 +181,7 @@ describe("seat moves", () => {
     expect((await post(`/reads/${id}/pause`, "co", { days: 1 })).status).toBe(200);
   });
 
-  it("the people list: seats for a reader, every status and progress for the leaders, no one blocked", async () => {
+  it("the people list: seats for a reader, with progress for the leaders and each status when they ask, no one blocked", async () => {
     const id = await seedRead("lead", "book", [-1], { memberApproval: true });
     for (const who of ["ann", "bob", "cy"]) await post(`/reads/${id}/join`, who);
     for (const who of ["ann", "bob"]) await post(`/reads/${id}/seats/${who}/approve`, "lead");
@@ -197,10 +197,10 @@ describe("seat moves", () => {
     ]);
     const waiting = await people("lead", "?status=requested");
     expect(waiting.map((p) => [p.userId, p.leading?.status])).toEqual([["cy", "requested"]]);
-    expect(await people("lead")).toHaveLength(4);
+    expect((await people("lead")).map((p) => p.userId).sort()).toEqual(["ann", "bob", "lead"]);
     await db().insert(schema.blocks).values({ blockerId: "ann", blockedId: "bob" });
     expect((await people("ann")).map((p) => p.userId).sort()).toEqual(["ann", "lead"]);
-    expect(await people("lead")).toHaveLength(4); // a leader still sees a blocked reader
+    expect(await people("lead")).toHaveLength(3); // a leader still sees a blocked reader
   });
 
   it("an email goes to the leader alone, for a current seat whose reader ticked the box at 18 or over", async () => {

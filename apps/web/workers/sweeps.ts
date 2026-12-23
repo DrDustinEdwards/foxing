@@ -1,7 +1,15 @@
 // The jobs made of several steps, and the sweep that writes and sends readers' notices.
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import { clubSweeps, createDb, dailyMessage, push, reportNotices, seatsDomain } from "@foxing/core";
+import {
+  clubMeetingsDomain,
+  clubSweeps,
+  createDb,
+  dailyMessage,
+  push,
+  reportNotices,
+  seatsDomain,
+} from "@foxing/core";
 import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
 /**
@@ -33,6 +41,7 @@ export async function runPushSweep(env: Env): Promise<void> {
     "due polls": () => clubSweeps.closeDuePolls(db, deps.nowUtcMs, env.MEDIA),
     "meeting reminders": () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
     "waiting list": () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
+    "meeting places": () => clubMeetingsDomain.freeMeetingPlaces(db, new Date(deps.nowUtcMs)),
     "report notices": () => reportNotices.writeReportNotices(db, adminEmails(env), deps.nowUtcMs),
     deliveries: () =>
       push.sweepPushDeliveries(db, {

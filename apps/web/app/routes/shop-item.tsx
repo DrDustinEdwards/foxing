@@ -18,7 +18,13 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const id = Number(params.id);
   const product = Number.isInteger(id) && id > 0 ? await shop.getProduct(printfulToken, id) : null;
   if (!product) throw new Response("Not found", { status: 404 });
-  return { product, shippingCents: shop.SHOP_SHIPPING_CENTS, max: shop.SHOP_MAX_QUANTITY };
+  // Prices in words are made here, so the page loads no code for them.
+  const variants = product.variants.map((v) => ({ ...v, price: money(v.priceCents, "usd") }));
+  return {
+    product: { ...product, variants },
+    shipping: money(shop.SHOP_SHIPPING_CENTS, "usd"),
+    max: shop.SHOP_MAX_QUANTITY,
+  };
 }
 
 export const headers = listingPageHeaders;
@@ -58,7 +64,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
 }
 
 export default function ShopItem({ loaderData }: Route.ComponentProps) {
-  const { product, shippingCents, max } = loaderData;
+  const { product, shipping, max } = loaderData;
   const [variantId, setVariantId] = useState(product.variants[0]?.id);
   const checkout = useShopCheckout();
   const variant = product.variants.find((v) => v.id === variantId);
@@ -80,8 +86,8 @@ export default function ShopItem({ loaderData }: Route.ComponentProps) {
         {variant ? (
           <form onSubmit={(event) => void buy(event)} className="cap-stack" data-gap="5">
             <p className="cap-text" data-size="lead">
-              {money(variant.priceCents, "usd")} plus {money(shippingCents, "usd")} shipping. Sales
-              tax is added where it applies. Ships within the United States.
+              {variant.price} plus {shipping} shipping. Sales tax is added where it applies. Ships
+              within the United States.
             </p>
             <label className="cap-stack" data-gap="2">
               Style

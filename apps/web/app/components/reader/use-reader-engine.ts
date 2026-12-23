@@ -43,7 +43,7 @@ export function useReaderEngine(
           // From the browser's store: a render holds the defaults until the page has hydrated.
           settings: parseSettings(readStored(SETTINGS_KEY)),
           listeners: {
-            onPosition: (at) => latest.current.onPosition(at),
+            onPosition: (at, end) => latest.current.onPosition(at, end),
             onSelection: (picked) => latest.current.onSelection(picked),
             onDecorationActivated: (id, rect) => latest.current.onDecorationActivated(id, rect),
             onChapterEnd: (at) => latest.current.onChapterEnd(at),

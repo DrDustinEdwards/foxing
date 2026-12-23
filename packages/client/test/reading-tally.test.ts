@@ -1,11 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  averageSpeed,
-  closeStretch,
-  resume,
-  startTally,
-  turnPage,
-} from "../components/reader/reading-tally";
+import { averageSpeed, closeStretch, resume, startTally, turnPage } from "../src/reading-tally";
 
 const MIN = 60_000;
 

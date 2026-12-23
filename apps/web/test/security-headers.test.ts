@@ -4,9 +4,12 @@
 // the shared check.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
+import { buildSecurityHeaders } from "@dustinedwards/site-runtime/headers";
+import { foxing } from "@dustinedwards/site-runtime/sites";
 import { describe, expect, it } from "vitest";
 import { ROOM_PAGE_HEADERS } from "../app/lib/video-room.server";
 import worker from "../workers/app";
+import { securityHeaders } from "../workers/header-set";
 import { withSecurityHeaders } from "../workers/security-headers";
 import { seedBook } from "./test-api";
 
@@ -20,9 +23,15 @@ async function fetchPath(path: string, init?: RequestInit) {
   return { response, body };
 }
 
+// The registry's set, with the one header the Worker sends otherwise until the registry says the same (header-set.ts).
+const standard = {
+  ...buildSecurityHeaders({ site: foxing }),
+  "Permissions-Policy": securityHeaders["Permissions-Policy"]!,
+};
+
 /** The check's failures for these headers, by name. Empty is a pass. */
 function failed(headers: Headers, options: { inlineStyles?: boolean } = {}): string[] {
-  return failures(checkSecurityHeaders(headers, { site: "foxing", ...options })).map(
+  return failures(checkSecurityHeaders(headers, { site: "foxing", standard, ...options })).map(
     (r) => `${r.name}: ${r.detail}`,
   );
 }

@@ -4,18 +4,22 @@ import type { ReaderEngine } from "~/lib/reader/engine.client";
 const SEEK_INTERVAL_MS = 100;
 
 /** The page's left and right edges, which turn it. */
-export function PageEdges({ engine }: { engine: ReaderEngine | null }) {
+export function PageEdges({ engine, onTurn }: { engine: ReaderEngine | null; onTurn: () => void }) {
+  const turn = (to: "prev" | "next") => () => {
+    onTurn();
+    engine?.[to]();
+  };
   return (
     <>
       <button
         type="button"
-        onClick={() => engine?.prev()}
+        onClick={turn("prev")}
         aria-label="Previous page"
         className="fx-reader-view-btn"
       />
       <button
         type="button"
-        onClick={() => engine?.next()}
+        onClick={turn("next")}
         aria-label="Next page"
         className="fx-reader-view-btn-2"
       />

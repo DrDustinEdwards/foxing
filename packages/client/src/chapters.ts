@@ -18,6 +18,15 @@ export function useBookChapters(bookId: string) {
   });
 }
 
+/** The whole list as it should be: a chapter moved, renamed or left out. */
+export function useSetBookChapters() {
+  const api = useApi();
+  return useWrite<{ bookId: string } & W.SetBookChaptersInput, W.BookChapters>({
+    write: ({ bookId, chapters }) => api.put(path`/books/${bookId}/chapters`, { chapters }),
+    invalidates: ({ bookId }) => [keys.chapters(bookId), keys.releases],
+  });
+}
+
 /** "Done with this chapter", and with `includeEarlier` every chapter before it. */
 export function useFinishChapter() {
   const api = useApi();

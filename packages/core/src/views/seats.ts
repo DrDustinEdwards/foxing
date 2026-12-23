@@ -83,8 +83,8 @@ export async function readPerson(db: Db, seat: Seat): Promise<W.ReadPerson> {
 }
 
 /**
- * GET /reads/:id/people, for a seat. Readers get the current seats, without anyone they blocked; leaders get every status, or the
- * one they ask for.
+ * GET /reads/:id/people, for a seat. Readers get the current seats, without anyone they blocked; leaders get
+ * them all, or the status they ask for.
  */
 export async function readPeople(
   db: Db,
@@ -104,10 +104,8 @@ export async function readPeople(
     .where(
       and(
         eq(clubMembers.clubId, viewer.clubId),
-        leads
-          ? query.status
-            ? eq(clubMembers.status, query.status)
-            : undefined
+        leads && query.status
+          ? eq(clubMembers.status, query.status)
           : inArray(clubMembers.status, SEATED),
         leads ? undefined : notBlocked(db, viewer.userId, clubMembers.userId),
         after

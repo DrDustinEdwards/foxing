@@ -1,4 +1,4 @@
-import { useDiary, VISIBILITY_LABELS } from "@foxing/client";
+import { useDeleteDiaryEntry, useDiary, VISIBILITY_LABELS } from "@foxing/client";
 import { views } from "@foxing/core";
 import type { DiaryEntry as OwnDiaryEntry } from "@foxing/types";
 import { useState } from "react";
@@ -9,7 +9,8 @@ import "capsomer/rating.css";
 import { formatDate } from "capsomer/behavior/time";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader, Waiting } from "~/components/ui";
+import { RemoveButton } from "~/components/remove-button";
+import { Container, EmptyState, FormError, PageHeader, Waiting } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary";
 import { noindexPageMeta } from "~/lib/seo";
@@ -174,6 +175,7 @@ function RereadBadge() {
 }
 
 function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean }) {
+  const remove = useDeleteDiaryEntry();
   return (
     <li className="cap-card fx-diary-card">
       <div className="cap-keep fx-diary-box">
@@ -217,9 +219,18 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
         </div>
         {e.review?.trim() ? <p className="fx-clamp-3 fx-diary-text">{e.review}</p> : null}
         <Waiting held={e.held} />
-        <Link to={`/diary/${e.id}/edit`} className="fx-small-dim fx-diary-link-2">
-          Edit
-        </Link>
+        <div className="cap-cluster" data-gap="4">
+          <Link to={`/diary/${e.id}/edit`} className="fx-small-dim fx-diary-link-2">
+            Edit
+          </Link>
+          <RemoveButton
+            title={`Remove your entry for ${e.book?.title ?? "this book"}?`}
+            className="fx-small-dim fx-diary-link-2"
+            disabled={remove.pending}
+            remove={() => remove.run({ id: e.id })}
+          />
+        </div>
+        <FormError error={remove.error} />
       </div>
     </li>
   );

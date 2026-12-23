@@ -1,4 +1,4 @@
-import { useMayWrite } from "@foxing/client/book-clubs";
+import { useMutedUntil } from "@foxing/client/book-clubs";
 import { useReadLive, useReadPage } from "@foxing/client";
 import { views } from "@foxing/core";
 import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
@@ -14,6 +14,7 @@ import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
 import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
 import { Ratings } from "~/components/reads/ratings";
+import { Muted } from "~/components/reads/posts";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
 import { affiliateConfig } from "~/lib/loader.server";
@@ -149,13 +150,14 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
   const { read, seat, chapters } = page;
   const slug = read.slug ?? read.id;
   const leads = page.leading !== null;
-  const mayWrite = useMayWrite(seat);
-  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
+  const mutedUntil = useMutedUntil(seat);
+  const canWrite = read.state !== "cancelled" && mutedUntil === null; // codespell:ignore
   const { others, connected } = useReadLive(read.id);
 
   return (
     <>
       <Welcome id={read.id} joinedAt={seat.joinedAt} />
+      <Muted until={mutedUntil} />
       <p className="cap-text" data-size="small" data-face="ui">
         {read.book ? (
           <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>

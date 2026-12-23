@@ -3,7 +3,7 @@
 import { jsonLd, thing } from "@drdustinedwards/site-helpers/schema";
 import { useProfilePage } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type * as W from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
@@ -20,19 +20,16 @@ import {
 } from "~/components/social/profile-parts";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { Avatar, Container, EmptyState, TagPill } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { sessionUserFromRequest } from "~/lib/auth.server";
+import { openPage } from "~/lib/profile.server";
 import { absoluteUrl, buildMeta, noindexPageMeta } from "~/lib/seo";
 import { useNavigate } from "react-router";
 import type { Route } from "./+types/u-profile";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const user = await sessionUserFromRequest(request, env);
-  const viewerId = user?.id ?? null;
-  const page = await views.profilePage(createDb(env.DB), params.username, viewerId);
+  const { db, userId } = await openPage(context, request);
+  const page = await views.profilePage(db, params.username, userId);
   if (!page) throw new Response("Not found", { status: 404 });
-  return { page, signedIn: !!viewerId };
+  return { page, signedIn: !!userId };
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {

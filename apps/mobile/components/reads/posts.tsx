@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react-native";
 import { useCreatePost, usePinPost, useRemovePost } from "@foxing/client";
 import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
+import { MUTED } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { threaded } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
@@ -25,6 +26,7 @@ import {
   Problem,
   ShowMore,
   confirmRemove,
+  whenText,
 } from "@/components/ui/form-parts";
 import { PostCard } from "@/components/reads/post-card";
 import { Button } from "@/components/ui/button";
@@ -141,8 +143,16 @@ export function usePosts(
         <Composer {...box} writing={editing ? null : writing} />
       </View>
     </>
-  ) : null;
+  ) : (
+    <Muted until={page.mutedUntil} />
+  );
   return { list, composer };
+}
+
+/** Said where a muted person would write. */
+export function Muted({ until }: { until: number | null }) {
+  if (until === null) return null;
+  return <Line>{`${MUTED} ${whenText(until)}.`}</Line>;
 }
 
 function Composer({

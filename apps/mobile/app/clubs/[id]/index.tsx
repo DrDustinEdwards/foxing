@@ -1,5 +1,5 @@
 import { keys, useReadLive } from "@foxing/client";
-import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMutedUntil } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { GENRES } from "@foxing/types";
@@ -16,6 +16,7 @@ import { ListCard } from "@/components/reads/list-card";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { Bell, Leave, Members } from "@/components/reads/members";
 import { ReadFrame } from "@/components/reads/read-frame";
+import { Muted } from "@/components/reads/posts";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -140,7 +141,8 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
   const { club, seat, leading } = page;
   const router = useRouter();
   const viewerId = authClient.useSession().data?.user.id ?? null;
-  const canWrite = useMayWrite(seat);
+  const mutedUntil = useMutedUntil(seat);
+  const canWrite = mutedUntil === null;
   const leads = leading !== null;
   /** What the club lets every member do, and its leaders always. */
   const may = (what: W.ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));
@@ -149,6 +151,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
   return (
     <View>
       <Welcome id={club.id} joinedAt={seat.joinedAt} />
+      <Muted until={mutedUntil} />
       {leading ? <ClubLeading page={page as ClubLeaderPage} viewerId={viewerId} /> : null}
       <View className="flex-row flex-wrap" style={{ gap: 10, marginTop: 12 }}>
         {!leads && club.visibility === "public" ? (

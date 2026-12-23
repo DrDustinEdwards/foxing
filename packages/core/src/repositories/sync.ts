@@ -106,8 +106,9 @@ const userBookAdapter: SyncAdapter = {
         target: [userBooks.userId, userBooks.bookId],
         set: values,
       });
-    if (p.status === "reading" || p.status === "finished") {
-      await recordReadThrough(db, userId, bookId, p.status, new Date(op.clientTs));
+    if (typeof p.status === "string") {
+      const status = p.status as UserBookStatus;
+      await recordReadThrough(db, userId, bookId, status, new Date(op.clientTs));
     }
   },
   async remove(db, userId, op) {

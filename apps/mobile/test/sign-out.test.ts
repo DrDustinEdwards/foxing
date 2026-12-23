@@ -29,6 +29,8 @@ vi.mock("@/lib/api", () => ({
     },
   },
   authClient: { signOut },
+  QUEUE: "sync_queue",
+  readerId: () => (done.includes("signed out") ? null : "u1"),
   queryClient: { clear: () => void done.push("pages") },
 }));
 let clearBooks = async () => void done.push("books");
@@ -51,7 +53,10 @@ beforeEach(() => {
   signOut.mockClear();
   reported.mockClear();
   kept.clear();
-  kept.set("reader.u1.sync_queue", "[]").set("haptics_enabled", "false");
+  kept
+    .set("reader.u1.sync_queue", "[]")
+    .set("reader.u1.settings", "{}")
+    .set("haptics_enabled", "false");
 });
 
 test("with no connection it refuses, and nothing the reader wrote is dropped", async () => {
@@ -70,6 +75,12 @@ test("signs out, then clears all of the reader's and leaves what is the phone's"
   expect(done[1]).toBe("pages");
   expect(done.slice(1).toSorted()).toEqual(CLEARED);
   expect(Array.from(kept.keys())).toEqual(["haptics_enabled"]);
+});
+
+test("what another reader on this phone has not sent yet waits for them", async () => {
+  kept.set("reader.u2.sync_queue", "[1]").set("reader.u2.settings", "{}");
+  await signOutAndClear();
+  expect(Array.from(kept.keys())).toEqual(["haptics_enabled", "reader.u2.sync_queue"]);
 });
 
 test("the phone is cleared even when the server could not be told, or one step fails", async () => {

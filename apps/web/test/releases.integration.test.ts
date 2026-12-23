@@ -350,6 +350,35 @@ describe("chapter intake", () => {
     expect(((await res.json()) as { code: string }).code).toBe("chapter_in_use");
   });
 
+  it("moves and removes a chapter nobody holds yet, its text with it; one in a read stays", async () => {
+    const book = await release();
+    const ids: string[] = [];
+    for (const title of ["One", "Two", "Three"])
+      ids.push(
+        (await chapter(book.id, { title, format: "markdown", content: title, status: "ready" }))
+          .chapter!.id,
+      );
+    const set = (...list: string[]) =>
+      call(`/books/${book.id}/chapters`, {
+        method: "PUT",
+        user: "writer",
+        body: { chapters: list.map((id) => ({ id, title: id })) },
+      });
+    expect((await set(ids[2], ids[0])).status).toBe(200);
+    const rows = await db()
+      .select()
+      .from(schema.bookChapters)
+      .orderBy(schema.bookChapters.position);
+    expect(rows.map((r) => [r.id, r.spans?.length])).toEqual([
+      [ids[2], 1],
+      [ids[0], 1],
+    ]);
+    const { objects } = await env.MEDIA.list({ prefix: `reader/${book.slug}/` });
+    expect(objects.some((o) => o.key.includes(ids[1]))).toBe(false);
+    await read(book.id, [{ id: ids[0], opensAt: null }]);
+    expect((await set(ids[2])).status).toBe(409);
+  });
+
   it("shows unopened text to the writer and a co-leader, never to a reader", async () => {
     const book = await release();
     const { chapter: made } = await chapter(book.id, {

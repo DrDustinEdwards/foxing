@@ -5,11 +5,11 @@ import {
   emailLinkResult,
 } from "@dustinedwards/site-runtime/sign-in";
 import { signalCurrentUserDetails } from "@dustinedwards/site-runtime/sign-in-client";
-import { createDb, profilesRepo } from "@foxing/core";
+import { profilesRepo } from "@foxing/core";
 import { ButtonLink } from "capsomer/react/link";
 import { useEffect } from "react";
 import { AuthShell, ConfirmButtonForm } from "~/components/auth-shell";
-import { cloudflareContext } from "~/context";
+import { loaderBase } from "~/lib/loader.server";
 import { getAuth, sessionUserFromRequest } from "~/lib/auth.server";
 import { linkPageHeaders, redirectOrLimited } from "~/lib/link-confirm.server";
 import type { Route } from "./+types/email-confirm";
@@ -24,10 +24,10 @@ export const headers = linkPageHeaders;
 export async function loader({ context, request }: Route.LoaderArgs) {
   const result = emailLinkResult(request.url);
   if (result.done !== "changed") return { ...result, userId: null, email: null, displayName: null };
-  const { env } = context.get(cloudflareContext);
+  const { env, db } = loaderBase(context, request);
   const user = await sessionUserFromRequest(request, env);
   if (!user) return { ...result, userId: null, email: null, displayName: null };
-  const profile = await profilesRepo.getProfileById(createDb(env.DB), user.id);
+  const profile = await profilesRepo.getProfileById(db, user.id);
   return {
     ...result,
     userId: user.id,
@@ -37,7 +37,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
+  const { env } = loaderBase(context, request);
   return redirectOrLimited(await confirmEmailLink(await getAuth(env), request));
 }
 

@@ -1,23 +1,51 @@
 // A writer's chapters on the book's own screen: each one's row and editor, and the EPUB a finished book comes in from.
-import { useImportRelease, usePutReleaseChapter, useReleaseChapter } from "@foxing/client";
+import {
+  useImportRelease,
+  usePutReleaseChapter,
+  useReleaseChapter,
+  useSetBookChapters,
+} from "@foxing/client";
 import type { BookChapter, ReleasePage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { useRef, useState } from "react";
 import { ChapterText, chapterTextHtml } from "~/components/chapter-text";
 import { FileButton } from "~/components/file-button";
 import { Check, Field } from "~/components/form-fields";
+import { RemoveButton } from "~/components/remove-button";
 import { FormError } from "~/components/ui";
 
 export function ChapterRow({
   releaseId,
-  chapter,
+  chapters,
+  at,
   locked,
 }: {
   releaseId: string;
-  chapter: BookChapter;
+  /** The book's whole list, and which of it this row is. */
+  chapters: BookChapter[];
+  at: number;
   locked: boolean;
 }) {
+  const chapter = chapters[at];
   const [open, setOpen] = useState(false);
+  const { run, pending, error } = useSetBookChapters();
+  const others = chapters.filter((c) => c.id !== chapter.id);
+  const keep = (list: BookChapter[]) =>
+    run({ bookId: releaseId, chapters: list.map(({ id, title }) => ({ id, title })) });
+  const move = (step: 1 | -1) => (
+    <button
+      type="button"
+      className="cap-btn"
+      data-size="sm"
+      disabled={pending}
+      onClick={() =>
+        void keep([...others.slice(0, at + step), chapter, ...others.slice(at + step)])
+      }
+    >
+      {step < 0 ? "Move up" : "Move down"}
+      <span className="cap-sr-only"> {chapter.title}</span>
+    </button>
+  );
   return (
     <li className="cap-stack py-2" data-gap="3">
       <div className="cap-cluster" data-gap="3">
@@ -34,11 +62,24 @@ export function ChapterRow({
         ) : null}
         {/* Open, only the editor's own Save and Cancel close it, so typing is not lost by a stray press here. */}
         {locked || open ? null : (
-          <button type="button" className="cap-btn" data-size="sm" onClick={() => setOpen(true)}>
-            Edit
-          </button>
+          <>
+            <button type="button" className="cap-btn" data-size="sm" onClick={() => setOpen(true)}>
+              Edit
+            </button>
+            {at > 0 ? move(-1) : null}
+            {at < others.length ? move(1) : null}
+            <RemoveButton
+              title={`Remove ${chapter.title}?`}
+              body="Its text is deleted. This cannot be undone."
+              className="cap-btn"
+              data-size="sm"
+              disabled={pending}
+              remove={() => keep(others)}
+            />
+          </>
         )}
       </div>
+      <FormError error={error} />
       {open ? (
         <ChapterEditor releaseId={releaseId} chapter={chapter} onDone={() => setOpen(false)} />
       ) : null}

@@ -98,13 +98,23 @@ export function enrichSelectionLocator(
   return { ...base, text, locations };
 }
 
+const CLOSE = 1e-4;
+
 export function samePosition(a: Locator | null, b: Locator | null): boolean {
   if (!a || !b || a.href !== b.href) return false;
-  return Math.abs(progressionOf(a) - progressionOf(b)) < 1e-4;
+  return Math.abs(progressionOf(a) - progressionOf(b)) < CLOSE;
 }
 
+/** Whether a mark is on the page that starts at `page` and ends `end` of the way through its file, whatever screen it was made on. */
+export function onPage(mark: Locator | null, page: Locator | null, end: number): boolean {
+  if (!mark || !page || mark.href !== page.href) return false;
+  const at = progressionOf(mark);
+  return samePosition(mark, page) || (at > progressionOf(page) && at < end - CLOSE);
+}
+
+/** How far through its file a place is. The book's total is Readium's nearest position, which several pages share. */
 function progressionOf(loc: Locator): number {
   const l = loc.locations ?? {};
-  const v = typeof l.totalProgression === "number" ? l.totalProgression : l.progression;
+  const v = typeof l.progression === "number" ? l.progression : l.totalProgression;
   return typeof v === "number" ? v : 0;
 }
