@@ -104,7 +104,10 @@ export const SOURCES: { app: string; links: [string, string][] }[] = [
         "Android app",
         "https://play.google.com/store/apps/details?id=com.thestorygraph.thestorygraph",
       ],
-      ["iPhone app", "https://apps.apple.com/us/app/storygraph-reading-tracker/id1570489264"],
+      [
+        "iPhone app and Plus price",
+        "https://apps.apple.com/us/app/storygraph-reading-tracker/id1570489264",
+      ],
     ],
   },
   {
@@ -127,8 +130,15 @@ export const SOURCES: { app: string; links: [string, string][] }[] = [
     app: "Kindle",
     links: [
       ["Book clubs notice", "https://www.amazon.com/b?ie=UTF8&node=67557661011"],
-      ["Android app", "https://play.google.com/store/apps/details?id=com.amazon.kindle"],
+      [
+        "Android app: ebooks and highlights",
+        "https://play.google.com/store/apps/details?id=com.amazon.kindle",
+      ],
       ["iPhone app", "https://apps.apple.com/us/app/amazon-kindle/id302584613"],
+      [
+        "Highlights on Goodreads",
+        "https://www.goodreads.com/blog/show/1084-take-note-it-s-now-even-easier-to-share-your-kindle-notes-and-highlight/",
+      ],
     ],
   },
   { app: "Substack", links: [["Features", "https://substack.com/features"]] },
