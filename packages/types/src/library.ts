@@ -134,4 +134,6 @@ export interface ImportShelfResult {
   already: number;
   /** Not taken: the title or author is not allowed. */
   skipped: number;
+  /** Want-to-read books put on the club's want list, when the import named a club. */
+  club: number;
 }
