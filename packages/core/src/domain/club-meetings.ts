@@ -1,7 +1,7 @@
 // A read's or a book club's meetings, by the gate: a seat sees them and answers; the people leading, the member who started one in
 // a book club, and its host change it or call it off. Each change raises the meeting's revision and tells the people it touches.
 import type { MeetingRepeat } from "@foxing/types";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
@@ -228,6 +228,8 @@ export async function updateMeeting(
       : set.endDate && set.endDate.getTime() - (set.meetingDate ?? meeting.meetingDate).getTime();
 
   const changed = await clubsRepo.updateMeeting(db, meeting.id, set);
+  // More places: the people waiting take them, longest-waiting first.
+  if (set.rsvpLimit !== undefined) await seatWaiting(db, actor, club, changed);
   if (input.scope === "following") {
     const {
       readId: _r,
@@ -246,15 +248,14 @@ export async function updateMeeting(
           : length === null
             ? null
             : new Date(starts.getTime() + length);
-      await clubsRepo.updateMeeting(db, later.id, {
+      const next = await clubsRepo.updateMeeting(db, later.id, {
         ...shared,
         meetingDate: starts,
         endDate: ends,
       });
+      if (set.rsvpLimit !== undefined) await seatWaiting(db, actor, club, next);
     }
   }
-  // More places: the people waiting take them, longest-waiting first.
-  if (set.rsvpLimit !== undefined) await seatWaiting(db, actor, club, changed);
   const upcoming = changed.meetingDate.getTime() > Date.now();
   if (
     upcoming &&
@@ -361,7 +362,7 @@ export async function markAttended(
   return meeting;
 }
 
-/** A meeting's own thread, made the first time someone opens it. */
+/** A meeting's own thread, made the first time someone opens it. It is the meeting's, so whoever called the meeting is its author. */
 export async function meetingThread(
   db: Db,
   actor: EventActor,
@@ -371,25 +372,33 @@ export async function meetingThread(
   await seatIn(db, actor.userId, meeting.clubId, "post");
   const made = await db
     .insert(clubThreads)
-    .values({ clubId: meeting.clubId, authorId: actor.userId, title: meeting.title, meetingId })
+    .values({
+      clubId: meeting.clubId,
+      authorId: meeting.createdBy,
+      title: meeting.title,
+      meetingId,
+    })
     .onConflictDoNothing({ target: clubThreads.meetingId })
-    .returning({ id: clubThreads.id });
+    .returning({ id: clubThreads.id, isRemoved: clubThreads.isRemoved });
   const [thread] = made.length
     ? made
     : await db
-        .select({ id: clubThreads.id })
+        .select({ id: clubThreads.id, isRemoved: clubThreads.isRemoved })
         .from(clubThreads)
         .where(eq(clubThreads.meetingId, meetingId));
+  if (thread.isRemoved) throw domainErrors.conflict("The leaders took this meeting's thread down.");
   return { threadId: thread.id };
 }
 
-/** The reads a book club's meeting can discuss, and a read's own chapters, for the form. */
+/** The reads a book club's meeting can discuss (never a draft or a canceled one), and a read's own chapters, for the form. */
 export async function discussable(db: Db, club: Club) {
   const reads = isBookClub(club)
     ? await db
         .select({ id: clubs.id, title: clubs.name, bookId: clubs.currentBookId })
         .from(clubs)
-        .where(eq(clubs.clubId, club.id))
+        .where(
+          and(eq(clubs.clubId, club.id), isNotNull(clubs.publishedAt), isNull(clubs.cancelledAt)),
+        )
     : [{ id: club.id, title: club.name, bookId: club.currentBookId }];
   const bookIds = reads.flatMap((r) => (r.bookId ? [r.bookId] : []));
   const chapters = bookIds.length

@@ -1,13 +1,18 @@
 // What a read or a club asks of a person before they join: its rules, agreed to with a tick, and an answer to each of the leader's
 // questions. And what it says to them once they are in: the leader's welcome, shown until they close it.
-import { useJoinAnswers, useWelcome } from "@foxing/client/book-clubs";
+import { type Asked, useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 
-/** The asks as form fields, with what was entered (`useJoinAnswers`). */
+/** The asks as form fields, with what was entered (`useAnswers`). */
 export function useJoinAsksForm(idOrSlug: string, code?: string) {
-  const asks = useJoinAnswers(idOrSlug, code);
+  return useAsksForm(useJoinAsks(idOrSlug, code));
+}
+
+/** The same form for asks that came with the page (a gift's link). */
+export function useAsksForm(asked: Asked) {
+  const asks = useAnswers(asked);
   const { rules, questions } = asks;
   const fields =
     rules || questions.length > 0 ? (

@@ -14,6 +14,7 @@ import {
 } from "@foxing/client/talk-words";
 import type { ReadMeeting } from "@foxing/types";
 import { useNow } from "capsomer/react/hooks";
+import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -203,6 +204,9 @@ function Meeting({
                 Add to calendar
               </a>
             )}
+            <Link to={`/meetings/${m.id}`} className="fx-club-schedule-btn">
+              Get ready for it
+            </Link>
             <button type="button" onClick={() => void talk()} className="fx-club-schedule-btn">
               {m.threadId ? "Open its thread" : "Start its thread"}
             </button>
@@ -291,10 +295,22 @@ export function MeetingsSection({
 } & Money) {
   const video = privateRoom && !!money.sets;
   // "Plan a meeting for" under a closed date poll comes here with the winning date.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = Number(params.get("meet"));
   const from = leads && Number.isFinite(asked) && asked > 0 ? toField(asked) : undefined;
-  const [open, setOpen] = useState(!!from);
+  const [adding, setAdding] = useState(false);
+  const open = adding || !!from;
+  const close = () => {
+    setAdding(false);
+    if (from)
+      setParams(
+        (now) => {
+          now.delete("meet");
+          return now;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+  };
   const [now] = useState(() => Date.now());
   const { upcoming, past } = splitMeetings(meetings, now);
 
@@ -305,19 +321,18 @@ export function MeetingsSection({
           Meetings
         </h2>
         {leads ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
+          <button
+            type="button"
+            onClick={open ? close : () => setAdding(true)}
+            className="fx-club-schedule-btn"
+          >
             {open ? "Cancel" : "Add"}
           </button>
         ) : null}
       </div>
       {open ? (
         <Suspense fallback={null}>
-          <MeetingForm
-            video={video}
-            readId={readId}
-            startsAt={from}
-            onDone={() => setOpen(false)}
-          />
+          <MeetingForm key={from} video={video} readId={readId} startsAt={from} onDone={close} />
         </Suspense>
       ) : null}
       {upcoming.length === 0 ? (

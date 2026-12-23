@@ -2,8 +2,9 @@ import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@foxing/core/schema";
-import { api, DAY, db, post, seedChapters, seedClub, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, DAY, db, post, seedChapters, seedClub, setRead, wipe } from "./reads-seed";
+import { deleteAccount } from "@foxing/core";
+import { noMoney, seedUser } from "./test-api";
 
 type Made = { meeting: W.ReadMeeting };
 let clubId = "";
@@ -131,6 +132,16 @@ describe("the meeting page", () => {
       (await page()).meetings.map((m) => m.title).filter((t) => t === "The last one"),
     ).toHaveLength(1);
 
+    // Raising the limit from one meeting on gives each of them its waiting person a place.
+    const [, two, three] = after;
+    await change(two.id, "lead", { rsvpLimit: 1, scope: "following" });
+    for (const m of [two, three]) {
+      await answer(m.id, "ann", "going");
+      expect((await answer(m.id, "bob", "going")).body.status).toBe("waitlisted");
+    }
+    await change(two.id, "lead", { rsvpLimit: 2, scope: "following" });
+    for (const m of [two, three]) expect((await shown(m.id, "bob")).myRsvp).toBe("going");
+
     await post(`/meetings/${after[2].id}/cancel`, "lead", { scope: "following" });
     expect((await page()).meetings.map((m) => m.isCancelled)).toEqual([false, false, true, true]);
   });
@@ -174,6 +185,13 @@ describe("the meeting page", () => {
       422,
     );
     expect((await meet({ discussesReadId: "nope", fromChapterId: one.id })).status).toBe(422);
+
+    // A read that was called off is no longer offered.
+    await setRead(reads[0].id, { cancelledAt: new Date() });
+    const left = await api<{ reads: W.MeetingRead[] }>(`/reads/${clubId}/meeting-reads`, {
+      user: "ann",
+    });
+    expect(left.body.reads).toEqual([]);
   });
 
   it("records a meeting that already happened, quietly, and who came", async () => {
@@ -221,5 +239,20 @@ describe("the meeting page", () => {
     const again = await post<{ threadId: string }>(`/meetings/${id}/thread`, "bob");
     expect(again.body.threadId).toBe(first.body.threadId);
     expect((await shown(id)).threadId).toBe(first.body.threadId);
+
+    // It is the meeting's: opening it first does not make it Ann's to delete, and it outlives whoever called the meeting.
+    const thread = `/threads/${first.body.threadId}`;
+    expect((await api<W.ReadThreadPage>(thread, { user: "ann" })).body.thread.ofMeeting).toBe(true);
+    expect((await api(thread, { method: "DELETE", user: "ann" })).status).toBe(404);
+    const own = (await meet({}, "bob")).body.meeting.id;
+    const { threadId } = (await post<{ threadId: string }>(`/meetings/${own}/thread`, "cy")).body;
+    await post(`/threads/${threadId}/posts`, "cy", { content: "See you there." });
+    expect((await api(`/threads/${threadId}`, { method: "DELETE", user: "bob" })).status).toBe(404);
+    await deleteAccount(db(), "bob", {}, noMoney());
+    const talk = await api<W.ReadThreadPage>(`/threads/${threadId}`, { user: "cy" });
+    expect(talk.body.posts).toHaveLength(1);
+
+    expect((await api(thread, { method: "DELETE", user: "lead" })).status).toBe(200);
+    expect((await post(`/meetings/${id}/thread`, "ann")).status).toBe(409);
   });
 });

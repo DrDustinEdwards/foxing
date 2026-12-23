@@ -133,7 +133,7 @@ export async function joinRead(
  * What a read or club asks of a person who joins: its rules agreed to, and an answer to each of the leader's questions. A person who
  * agreed before (they left and came back) is not asked to agree again.
  */
-function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
+export function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
   if (read.rules && !input.agreeRules && !existing?.rulesAgreedAt)
     throw domainErrors.validation("Agree to the rules to join.");
   const questions = read.joinQuestions ?? [];
@@ -145,6 +145,14 @@ function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
     ...(questions.length > 0 && { joinAnswers: answers }),
     ...(read.rules && input.agreeRules && { rulesAgreedAt: new Date() }),
   };
+}
+
+/** Whether a seat still owes the rules or an answer: what stops a person paying their way past them. */
+export function owesAsks(read: Read, seat: Seat | null) {
+  return (
+    (!!read.rules && !seat?.rulesAgreedAt) ||
+    (read.joinQuestions?.length ?? 0) > (seat?.joinAnswers?.length ?? 0)
+  );
 }
 
 /** GET /reads/:id/joining: the rules and questions, for anyone who could join, and the welcome for a person with a seat. */

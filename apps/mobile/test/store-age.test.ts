@@ -48,6 +48,8 @@ test("a reader who said 18 before is asked of the store again, and not for their
   expect(await tap({ range: { lowerBound: 18, upperBound: null } }, true)).toBe(true);
   expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 18, upperBound: null });
   expect(store.fire).not.toHaveBeenCalled();
+  // With no answer from the store their earlier word still stands.
+  expect(await tap({ status: "NOT_SHARED" }, true)).toBe(true);
   // An under-18 answer that cannot be sent stops the step for them too.
   expect(await tap({ sent: false }, true)).toBe(false);
 });
@@ -141,4 +143,10 @@ test("Apple's range that starts at 18 is an adult's, whatever its upper gate", (
     lowerBound: 18,
     upperBound: null,
   });
+});
+
+test("the step stops when the server refuses the reader's word", async () => {
+  Object.assign(store, { status: "NOT_SHARED" });
+  store.fire.mockReset().mockImplementation(async () => undefined);
+  expect(await confirmHere().run()).toBe(false);
 });

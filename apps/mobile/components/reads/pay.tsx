@@ -81,9 +81,11 @@ export function Pay({
   async function start() {
     if (!product) return;
     setStarting(true);
-    const ready = !before || (await before());
-    if (ready) await pay.buy(product, input);
-    setStarting(false);
+    try {
+      if (!before || (await before())) await pay.buy(product, input);
+    } finally {
+      setStarting(false);
+    }
   }
 
   return (

@@ -51,6 +51,8 @@ export const profiles = sqliteTable("profiles", {
   adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
   videoRemovedAt: ts("video_removed_at"), // removed from video for abuse: no room anywhere on Foxing
   storeUnder18At: ts("store_under_18_at"), // the phone's app store said under 18; while set, nobody can confirm 18 or older
+  // When the reader turned one-to-one messages on, which is also their yes to the screen reading what they send; null is off.
+  messagesOnAt: ts("messages_on_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

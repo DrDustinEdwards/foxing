@@ -233,12 +233,17 @@ export function useJoinAsks(idOrSlug: string, code?: string) {
   });
 }
 
+/** The asks as they load, or those that came with something else. */
+export interface Asked {
+  data: Pick<W.JoinAsks, "rules" | "questions"> | undefined;
+  isError?: boolean;
+}
+
 /**
  * What was entered for the asks. `ready` is false until every question has an answer and the rules are agreed to, and while the asks
  * are still loading: the join button waits on it.
  */
-export function useJoinAnswers(idOrSlug: string, code?: string) {
-  const loaded = useJoinAsks(idOrSlug, code);
+export function useAnswers(loaded: Asked) {
   const asks = loaded.data;
   const [agree, setAgree] = useState(false);
   const [typed, setTyped] = useState<string[]>([]);
@@ -376,5 +381,30 @@ export function useStartTogether() {
   return useWrite<{ bookId: string; timezone: string }, { id: string; slug: string | null }>({
     write: ({ bookId, timezone }) => api.post(`/books/${enc(bookId)}/together`, { timezone }),
     invalidates: reads,
+  });
+}
+
+/** A meeting's own page: what the members shared on the chapters it discusses, how many are ready, whose turn it is to host. */
+export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
+  meetingId: string,
+  seed?: S,
+) {
+  const api = useApi();
+  return useSeededQuery(
+    {
+      // Under the read pages, so an answer, a finished chapter or "Show me anyway" rereads it.
+      queryKey: [...keys.readPages, "meeting", meetingId],
+      queryFn: () => api.get<W.MeetingPrep>(`/meetings/${enc(meetingId)}/prep`),
+    },
+    seed,
+  );
+}
+
+/** "I'll host", or with `userId` the turn given to that member by someone who may change the meeting. */
+export function useSetHost() {
+  const api = useApi();
+  return useWrite<{ meetingId: string; userId?: string }, { meeting: W.ReadMeeting }>({
+    write: ({ meetingId, userId }) => api.post(`/meetings/${enc(meetingId)}/host`, { userId }),
+    invalidates: () => [keys.readPages],
   });
 }

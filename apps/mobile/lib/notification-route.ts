@@ -23,6 +23,11 @@ export function notificationRoute(n: {
       const clubId = str("clubId");
       return clubId ? `/reads/${clubId}` : "/(tabs)/reads";
     }
+    case "message":
+    case "message_request": {
+      const conversationId = str("conversationId");
+      return conversationId ? `/messages/${conversationId}` : "/messages";
+    }
     case "new_follower":
       return "/follows";
     case "goal_met":

@@ -1,3 +1,4 @@
+import { useAsksForm } from "../reads/join-asks";
 // A club's money on its pages: a meeting's ticket or shared cost, a seat given to someone else, and a donation. Every payment
 // leaves for Stripe's checkout and comes back to the page it started from.
 import {
@@ -225,20 +226,27 @@ export function GiveSection({
 /** The page a gift's link opens: one button takes the seat. */
 export function ClaimGift({
   code,
+  asked,
   onClaimed,
 }: {
   code: string;
+  /** The rules and questions the place comes with. */
+  asked: { rules: string | null; questions: string[] };
   onClaimed: (readId: string) => void;
 }) {
   const claim = useClaimGift();
+  const asks = useAsksForm({ data: asked });
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
+      {asks.fields}
       <button
         type="button"
         className="cap-btn"
         data-variant="primary"
-        disabled={claim.pending}
-        onClick={() => void claim.run({ code }).then((done) => done && onClaimed(done.readId))}
+        disabled={claim.pending || !asks.ready}
+        onClick={() =>
+          void claim.run({ code, ...asks.input }).then((done) => done && onClaimed(done.readId))
+        }
       >
         Take your place
       </button>

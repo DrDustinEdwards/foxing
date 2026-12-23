@@ -1,7 +1,7 @@
 // Joining a read or a book club, straight in or by way of its leader; the leader's welcome once in; and where to get the book.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useJoinByCode, useJoinRead, useMe } from "@foxing/client";
-import { useJoinAnswers, useWelcome } from "@foxing/client/book-clubs";
+import { useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
 import { priceWords } from "@foxing/client/read-words";
 import type { BuyLink, MySeat, ReadPrice } from "@foxing/types";
 import { useEffect, useState } from "react";
@@ -44,7 +44,7 @@ export function Join({
   const seatLink = useSeatLink();
   const linePrice = usePriceLine();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
-  const asks = useJoinAnswers(id, code);
+  const asks = useAnswers(useJoinAsks(id, code));
   const status = seat?.status;
 
   if (status === "requested")
