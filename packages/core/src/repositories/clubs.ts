@@ -2,7 +2,7 @@ import { likeContains } from "@dustinedwards/site-runtime/d1";
 // Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
 // and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { customAlphabet, nanoid } from "nanoid";
 import { chunked, type Db } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
@@ -41,6 +41,7 @@ const listed = and(
   isNotNull(clubs.publishedAt),
   isNull(clubs.cancelledAt),
   eq(clubs.isWriter, false),
+  isNull(clubs.deletedAt),
 );
 
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
@@ -107,18 +108,33 @@ export async function createClub(
   return club;
 }
 
+/** A club its leader closed is gone to every lookup here; only book-clubs.ts, which restores it, reads past this. */
+const open = isNull(clubs.deletedAt);
+
 export async function getClubById(db: Db, id: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.id, id)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.id, id), open))
+    .limit(1);
   return row ?? null;
 }
 
 export async function getClubBySlug(db: Db, slug: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.slug, slug)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.slug, slug), open))
+    .limit(1);
   return row ?? null;
 }
 
 export async function getClubByJoinCode(db: Db, code: string): Promise<Club | null> {
-  const [row] = await db.select().from(clubs).where(eq(clubs.joinCode, code)).limit(1);
+  const [row] = await db
+    .select()
+    .from(clubs)
+    .where(and(eq(clubs.joinCode, code), open))
+    .limit(1);
   return row ?? null;
 }
 
@@ -182,13 +198,23 @@ export async function getMembership(
   return row ?? null;
 }
 
-export async function countActiveMembers(db: Db, clubId: string): Promise<number> {
+async function countSeats(db: Db, clubId: string, ...which: SQL[]): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)` })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED)));
+    .where(and(eq(clubMembers.clubId, clubId), ...which));
   return row?.n ?? 0;
 }
+
+export const countActiveMembers = (db: Db, clubId: string) =>
+  countSeats(db, clubId, inArray(clubMembers.status, SEATED));
+
+/** Seats held for people who have been let in and still have time to pay. */
+export const countHeldSeats = (db: Db, clubId: string, now: Date) =>
+  countSeats(db, clubId, eq(clubMembers.status, "pending_payment"), gt(clubMembers.payBy, now));
+
+export const countWaitlisted = (db: Db, clubId: string) =>
+  countSeats(db, clubId, eq(clubMembers.status, "waitlisted"));
 
 export async function countActiveMembersFor(
   db: Db,
@@ -236,23 +262,33 @@ export async function upsertMembership(
         status: values.status,
         ...(values.role ? { role: values.role } : {}),
         joinedAt: values.joinedAt ?? null,
+        // A person who comes back goes to the end of the line, not to the place they once held.
+        requestedAt: values.requestedAt ?? null,
       },
     })
     .returning();
   return row;
 }
 
+/** `from` makes the change only while the seat is still in one of those states: a ban, a decline or a leave in the meantime stands. */
 export async function setMemberStatus(
   db: Db,
   clubId: string,
   userId: string,
   status: ClubMemberStatus,
   extra: Partial<typeof clubMembers.$inferInsert> = {},
+  from?: ClubMemberStatus[],
 ): Promise<ClubMember | null> {
   const [row] = await db
     .update(clubMembers)
     .set({ status, ...extra })
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)))
+    .where(
+      and(
+        eq(clubMembers.clubId, clubId),
+        eq(clubMembers.userId, userId),
+        from && inArray(clubMembers.status, from),
+      ),
+    )
     .returning();
   return row ?? null;
 }
@@ -284,6 +320,23 @@ export async function setMemberMute(
     .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)))
     .returning();
   return row ?? null;
+}
+
+/** Everyone on a waiting list of a running read, longest wait first. */
+export async function listWaitlisted(db: Db): Promise<{ readId: string; userId: string }[]> {
+  return db
+    .select({ readId: clubMembers.clubId, userId: clubMembers.userId })
+    .from(clubMembers)
+    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
+    .where(
+      and(
+        eq(clubMembers.status, "waitlisted"),
+        isNotNull(clubs.publishedAt),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt), // codespell:ignore
+      ),
+    )
+    .orderBy(asc(clubMembers.requestedAt));
 }
 
 export async function listActiveMemberIds(

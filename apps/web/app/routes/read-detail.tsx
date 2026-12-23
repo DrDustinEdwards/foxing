@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { useReadLive, useReadPage } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
-import type { ReadChapterItem, ReadPublicPage, ReadSeatPage } from "@foxing/types";
+import { views } from "@foxing/core";
+import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
-import { Leave, Members } from "~/components/reads/members";
-import { MeetingsSection, PollsSection, ThreadsSection } from "~/components/reads/read-talk";
+import { Bell, Leave, Members } from "~/components/reads/members";
+import { PollsSection } from "~/components/reads/polls";
+import { MeetingsSection } from "~/components/reads/meetings";
+import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
+import { Ratings } from "~/components/reads/ratings";
+import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { affiliateConfig } from "~/lib/loader.server";
-import { requireProfile } from "~/lib/profile.server";
+import { openPage } from "~/lib/profile.server";
+import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { personName, readLine } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
@@ -21,46 +25,60 @@ import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
   // A link-only read opens to a person without a seat only with its code.
-  const code = new URL(request.url).searchParams.get("code") ?? undefined;
-  const db = createDb(env.DB);
-  const page = await views.readPage(db, params.slug, user.id, {
+  const { env, db, reader, userId, url, code } = await openPage(context, request);
+  const page = await views.readPage(db, params.slug, userId, {
     code,
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
+  // Signed out, only a listed read opens; anything else asks for the sign-in first, as every read page once did.
+  if (!reader) {
+    if (page?.read.visibility !== "public") throw redirect(signInFrom(request));
+    return { page, code, adult: false, signIn: signInFrom(request), viewerId: "" };
+  }
   if (!page) {
     // A book club's page is at its own address.
-    const at = await views.pageKind(db, params.slug, user.id);
-    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${new URL(request.url).search}`);
+    const at = await views.pageKind(db, params.slug, reader.user.id);
+    if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${url.search}`);
     if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
-  return { page, code, adult: !!profile.adultConfirmedAt, viewerId: user.id };
+  return {
+    page,
+    code,
+    adult: !!reader.profile.adultConfirmedAt,
+    signIn: null,
+    viewerId: reader.user.id,
+  };
 }
 
+// Anyone may open a listed read; search engines are let into book clubs only.
 export function meta({ loaderData }: Route.MetaArgs) {
   return noindexPageMeta(`${loaderData?.page.read.title ?? "Read"} | Foxing`);
 }
 
 type PublicProps = { page: ReadPublicPage; code?: string; adult: boolean };
 
-function PublicRead({ page, code, adult }: PublicProps) {
+function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: string | null }) {
   return (
     <>
-      <Join
-        id={page.read.id}
-        what="read"
-        price={page.read.price}
-        adultsOnly={page.read.adultsOnly}
-        canJoin={page.read.canJoin}
-        memberApproval={page.memberApproval}
-        seat={page.seat}
-        code={code}
-        adult={adult}
-      />
+      {signIn ? (
+        <SignInToJoin href={signIn} />
+      ) : (
+        <Join
+          id={page.read.id}
+          what="read"
+          price={page.read.price}
+          adultsOnly={page.read.adultsOnly}
+          canJoin={page.read.canJoin}
+          full={page.read.full}
+          memberApproval={page.memberApproval}
+          seat={page.seat}
+          code={code}
+          adult={adult}
+        />
+      )}
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
           Get the book:{" "}
@@ -95,7 +113,15 @@ function PublicRead({ page, code, adult }: PublicProps) {
   );
 }
 
-function ChapterRow({ slug, chapter }: { slug: string; chapter: ReadChapterItem }) {
+function ChapterRow({
+  slug,
+  chapter,
+  seats,
+}: {
+  slug: string;
+  chapter: ReadPageChapter;
+  seats: number;
+}) {
   const state = chapter.finishedAt ? (
     "Finished"
   ) : chapter.isOpen ? (
@@ -114,7 +140,13 @@ function ChapterRow({ slug, chapter }: { slug: string; chapter: ReadChapterItem 
           {chapter.title}
         </span>
       )}
-      <span className="fx-club-schedule-caps">{state}</span>
+      <span className="fx-club-schedule-caps">
+        {state}
+        {chapter.isOpen ? ` · ${chapter.finishedCount} of ${seats} finished` : ""}
+        {chapter.waiting > 0
+          ? ` · ${chapter.waiting} ${chapter.waiting === 1 ? "comment" : "comments"} waiting`
+          : ""}
+      </span>
     </li>
   );
 }
@@ -130,9 +162,16 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
 
   return (
     <>
+      <Welcome id={read.id} joinedAt={seat.joinedAt} />
       <p className="cap-text" data-size="small" data-face="ui">
         {read.book ? (
           <Link to={`/read/${read.book.slug}?read=${read.id}`}>Open the book</Link>
+        ) : null}
+        {read.book ? (
+          <>
+            {" · "}
+            <Link to={`/reads/${slug}/keepsake`}>Our copy, with everyone's notes</Link>
+          </>
         ) : null}
         {leads ? (
           <>
@@ -167,16 +206,23 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             ) : (
               <ol className="cap-stack" data-gap="2" data-testid="read-chapters">
                 {chapters.map((c) => (
-                  <ChapterRow key={c.chapterId} slug={slug} chapter={c} />
+                  <ChapterRow key={c.chapterId} slug={slug} chapter={c} seats={read.seatsTaken} />
                 ))}
               </ol>
             )}
           </section>
-          <ThreadsSection readId={read.id} slug={slug} threads={page.threads} canWrite={canWrite} />
+          <ThreadsSection
+            readId={read.id}
+            base={`/reads/${slug}`}
+            threads={page.threads}
+            canWrite={canWrite}
+            leads={leads}
+          />
           <PollsSection readId={read.id} polls={page.polls} leads={leads} />
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection
+            base={`/reads/${slug}`}
             readId={read.id}
             meetings={page.meetings}
             leads={leads}
@@ -185,6 +231,8 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             owner={seat.role === "owner"}
           />
           <Members readId={read.id} title="Readers" />
+          <Ratings readId={read.id} />
+          <Bell readId={read.id} notify={seat.notify} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={read.id}
@@ -246,7 +294,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
         {page.view === "seat" ? (
           <SeatRead page={page} viewerId={loaderData.viewerId} />
         ) : (
-          <PublicRead page={page} code={loaderData.code} adult={loaderData.adult} />
+          <PublicRead {...loaderData} page={page} />
         )}
       </Container>
     </PageShell>

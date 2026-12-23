@@ -1,7 +1,8 @@
 import { env } from "cloudflare:test";
 import { createDb, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
-import { seedBook, testApi } from "./test-api";
+import type { BookClubCard, BookClubMemberPage } from "@foxing/types";
+import { seedBook, seedUser, testApi } from "./test-api";
 
 export const db = () => createDb(env.DB);
 export const DAY = 86_400_000;
@@ -32,6 +33,16 @@ export async function api<T = Record<string, never>>(path: string, req: Req = {}
 
 export const post = <T = Record<string, never>>(path: string, user: string, body?: unknown) =>
   api<T>(path, { method: "POST", user, body });
+
+/** A book club that "lead" started and these people joined by its link. */
+export async function seedClub(...members: string[]): Promise<string> {
+  for (const id of ["lead", ...members]) await seedUser(id);
+  const made = await post<{ club: BookClubCard }>("/clubs", "lead", { name: "Thursday readers" });
+  const { id } = made.body.club;
+  const page = await api<BookClubMemberPage>(`/clubs/${id}`, { user: "lead" });
+  for (const user of members) await post(`/join/${page.body.leading?.joinCode}`, user);
+  return id;
+}
 
 /** A book with `n` chapters, ids `<bookId>-1` onward. */
 export async function seedChapters(

@@ -204,8 +204,9 @@ export function useUpdateSeat() {
 /** Leaves the read, or declines an invitation to it. */
 export function useLeaveRead() {
   const api = useApi();
-  return useWrite<OfRead, { ok: true }>({
-    write: ({ readId }) => api.delete(`/reads/${readId}/seats/me`),
+  return useWrite<OfRead & { keepWriting?: boolean }, { ok: true }>({
+    write: ({ readId, keepWriting = true }) =>
+      api.delete(`/reads/${readId}/seats/me${keepWriting ? "" : "?keepWriting=0"}`),
     invalidates: all,
   });
 }

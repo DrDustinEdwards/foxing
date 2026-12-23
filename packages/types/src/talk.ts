@@ -1,5 +1,5 @@
 // The chapter page, notes, threads, polls and meetings of a read (CONTRACT.md).
-import type { ClubMeetingItem, ClubPollItem } from "./clubs";
+import type { ClubMeetingItem, ClubPollItem, MeetingKind, MeetingRepeat } from "./clubs";
 import type { BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Locator, PopularHighlight } from "./reader";
 import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
@@ -32,6 +32,8 @@ export interface ReadNote {
   replyCount: number;
   createdAt: number;
   updatedAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 /** The one shape a note is saved with: POST /annotations, and the `annotation` payload of POST /sync. */
@@ -124,7 +126,22 @@ export interface ReadThreadItem {
   hasSpoilers: boolean;
   author: ProfileSummary | null;
   postCount: number;
+  /** Someone else has written here since the viewer last opened it. Always false without a seat. */
+  unread: boolean;
   createdAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
+}
+
+/** The reactions a post takes from anyone who can read it. */
+export const POST_REACTIONS = ["like", "love", "laugh", "wow", "sad"] as const;
+/** And the one the people leading its read give: "Good point". */
+export const LEADER_REACTION = "good_point";
+export type PostReaction = (typeof POST_REACTIONS)[number] | typeof LEADER_REACTION;
+export interface PostReactionCount {
+  kind: PostReaction;
+  count: number;
+  mine: boolean;
 }
 
 export interface ReadPostItem {
@@ -133,10 +150,17 @@ export interface ReadPostItem {
   content: string;
   hasSpoiler: boolean;
   isPinned: boolean;
+  isEdited: boolean;
+  /** It carries a picture: GET /posts/:id/photo, through the gate like the post. */
+  hasPhoto: boolean;
   author: ProfileSummary | null;
+  /** Every kind given, the viewer's own marked. `likeCount` and `likedByMe` are its "like" alone. */
+  reactions: PostReactionCount[];
   likeCount: number;
   likedByMe: boolean;
   createdAt: number;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 /** General threads only; a chapter's thread is on its chapter page. */
@@ -161,10 +185,17 @@ export interface CreateReadThreadInput {
   hasSpoilers?: boolean;
 }
 
+export interface EditPostInput {
+  content: string;
+  hasSpoiler?: boolean;
+}
+
 export interface CreatePostInput {
   content: string;
   parentPostId?: string;
   hasSpoiler?: boolean;
+  /** From POST /posts/photos. Refused in a book's forum. */
+  imageKey?: string;
 }
 
 /** DELETE of another person's note, post or thread by a leader. */
@@ -179,18 +210,43 @@ export interface CreatePollInput {
   title: string;
   description?: string;
   pollType: ReadPoll["pollType"];
-  options: ReadPoll["options"];
+  /** Pick several: 2 or more, on a `single` poll only. */
+  maxChoices?: number;
+  options: Pick<ReadPoll["options"][number], "id" | "label" | "bookId" | "startsAt">[];
   closesAt?: number;
 }
 
-export interface CreateMeetingInput {
+export interface MeetingFields {
   title: string;
-  description?: string;
+  description: string | null;
   meetingDate: number;
-  endDate?: number;
-  meetingType?: "virtual" | "in_person" | "hybrid";
-  locationName?: string;
-  locationUrl?: string;
+  endDate: number | null;
+  meetingType: "virtual" | "in_person" | "hybrid";
+  locationName: string | null;
+  locationAddress: string | null;
+  locationUrl: string | null;
+  rsvpLimit: number | null;
+  hostId: string | null;
+  /** The read whose chapters it discusses; a read's own meeting needs none. */
+  discussesReadId: string | null;
+  fromChapterId: string | null;
+  toChapterId: string | null;
+}
+export type CreateMeetingInput = Pick<MeetingFields, "title" | "meetingDate"> &
+  Partial<MeetingFields> & {
+    repeat?: MeetingRepeat;
+    kind?: MeetingKind;
+    /** Hold it in a Foxing video room: private clubs only, and the person making it needs Plus. */
+    videoRoom?: boolean;
+  };
+/** `following` also changes each later meeting of the same repeat. */
+export type MeetingScope = "one" | "following";
+export type UpdateMeetingInput = Partial<MeetingFields> & { scope?: MeetingScope };
+/** What a meeting can discuss: a read and its chapters. */
+export interface MeetingRead {
+  id: string;
+  title: string;
+  chapters: { id: string; title: string }[];
 }
 
 /** What the server sends down a read's socket: ids only. Screens refetch through the gated API. */

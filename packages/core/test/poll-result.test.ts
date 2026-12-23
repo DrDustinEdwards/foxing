@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   computeIrv,
   computePlurality,
-  computePollResult,
   firstPreferenceTallies,
+  resultOf,
+  talliesOf,
 } from "../src/domain/poll-result";
 
 const OPTS = ["a", "b", "c"];
@@ -59,14 +60,21 @@ describe("computeIrv", () => {
   });
 
   it("breaks an elimination tie by removing the later-listed option first", () => {
-    // a=1, b=1, c=1 all tied for last; the later-listed (c) is eliminated first.
-    const r = computeIrv(OPTS, [["a"], ["b"], ["c"]]);
+    // a=2, b=1, c=1: b and c are tied for last; the later-listed (c) is eliminated first.
+    const r = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c"]]);
     expect(r.rounds[0].eliminatedId).toBe("c");
   });
 
+  it("calls it a tie when everything left stands level, rather than crowning the first listed", () => {
+    expect(computeIrv(OPTS, [["a"], ["b"], ["c"]])).toMatchObject({ isTie: true, winnerId: "a" });
+    const two = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c", "b"]]);
+    expect(two.rounds).toHaveLength(2);
+    expect(two.isTie).toBe(true);
+  });
+
   it("counts exhausted ballots when a ballot has no surviving preference", () => {
-    // Round 1: a=1, b=1, c=1 -> eliminate c. c had no next pick -> exhausts.
-    const r = computeIrv(OPTS, [["a"], ["b"], ["c"]]);
+    // Round 1: a=2, b=1, c=1 -> eliminate c. c had no next pick -> exhausts.
+    const r = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c"]]);
     const last = r.rounds[r.rounds.length - 1];
     expect(last.exhausted).toBeGreaterThanOrEqual(1);
   });
@@ -76,10 +84,24 @@ describe("computeIrv", () => {
   });
 });
 
-describe("computePollResult routing", () => {
-  it("routes single to plurality and irv to instant-runoff", () => {
+describe("a poll counted by its own kind", () => {
+  const options = OPTS.map((id) => ({ id }));
+  it("counts one choice by plurality and a ranked poll by rounds", () => {
     const ballots = [["a", "b"], ["b", "a"], ["b"]];
-    expect(computePollResult("single", OPTS, ballots).winnerId).toBe("b");
-    expect(computePollResult("irv", OPTS, ballots).winnerId).toBe("b");
+    expect(resultOf({ pollType: "single", maxChoices: null, options }, ballots).winnerId).toBe("b");
+    expect(resultOf({ pollType: "irv", maxChoices: null, options }, ballots).winnerId).toBe("b");
+  });
+
+  it("gives every choice of a pick-several ballot a vote, once", () => {
+    const several = { pollType: "single", maxChoices: 2, options };
+    const ballots = [
+      ["a", "c"],
+      ["c", "b"],
+      ["c", "c"],
+    ];
+    expect(talliesOf(several, ballots)).toEqual({ a: 1, b: 1, c: 3 });
+    expect(resultOf(several, ballots)).toMatchObject({ winnerId: "c", isTie: false });
+    // With one choice a ballot, only the first counts.
+    expect(talliesOf({ ...several, maxChoices: null }, ballots)).toEqual({ a: 1, b: 0, c: 2 });
   });
 });

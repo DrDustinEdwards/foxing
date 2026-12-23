@@ -141,6 +141,8 @@ export interface ReadCard extends ReadRef {
   price: ReadPrice | null;
   seatsTaken: number;
   canJoin: boolean;
+  /** It takes readers but every seat is taken: joining puts the person on the waiting list. */
+  full: boolean;
   /** The book club the read belongs to: its members get a seat, and nobody else joins. Null for a read on its own. */
   club: BookClubRef | null;
 }
@@ -149,7 +151,10 @@ export type MyReadCard = ReadCard & { seat: Pick<MySeat, "role" | "status"> };
 
 /** GET /reads: the one search over listed reads. */
 export interface ReadsQuery {
+  /** Words in the read's title, or in its book's title or author. */
   q?: string;
+  /** A genre slug: reads whose book is of that genre. */
+  genre?: string;
   state?: "open" | "running" | "finished";
   bookId?: string;
   /** Leaves out paid reads, for a phone whose store country may not show a price. */
@@ -170,6 +175,12 @@ export interface ReadsIndex {
 /** The read as its seats see it. */
 export interface ReadInfo extends ReadCard {
   memberApproval: boolean;
+  /** Asked of a person who joins; their answers go to the leaders. */
+  joinQuestions: string[];
+  /** Shown before joining, and agreed to by joining. */
+  rules: string | null;
+  /** Shown once to a person who has just got their seat. */
+  welcome: string | null;
   seatLimit: number | null;
   timezone: string;
   /** HH:MM in the read's timezone. */
@@ -208,6 +219,14 @@ export interface ReadChapterItem extends PublicReadChapter, ReaderChapter {
   gate: GateAnswers;
 }
 
+/** A chapter on the read's own page, with what the group has done in it. */
+export interface ReadPageChapter extends ReadChapterItem {
+  /** Seats that have finished it: "6 of 9 have finished". */
+  finishedCount: number;
+  /** Posts and shared notes in its talk that the viewer cannot see yet ("7 comments waiting"); 0 once its talk is open to them. */
+  waiting: number;
+}
+
 /** GET /join/:code, and all that GET /reads/:idOrSlug says of a read to a person without a seat. */
 export interface JoinPreview {
   read: ReadCard;
@@ -228,7 +247,7 @@ export interface ReadPublicPage extends JoinPreview {
 export interface ReadSeatPage {
   view: "seat";
   read: ReadInfo;
-  chapters: ReadChapterItem[];
+  chapters: ReadPageChapter[];
   seat: MySeat;
   /** Chapters in a row finished within 48 hours of opening; null when self-paced. */
   streak: number | null;
@@ -272,12 +291,20 @@ export interface CreateReadInput {
   selfPaced?: boolean;
   adultsOnly?: boolean;
   price?: ReadPrice;
+  joinQuestions?: string[];
+  rules?: string;
+  welcome?: string;
 }
 
 /** Null clears a field. The book cannot change once the read is published. */
 export type UpdateReadInput = Partial<
-  Omit<CreateReadInput, "about" | "coverUrl" | "seatLimit" | "startsOn" | "pace" | "price">
+  Omit<
+    CreateReadInput,
+    "about" | "coverUrl" | "seatLimit" | "startsOn" | "pace" | "price" | "rules" | "welcome"
+  >
 > & {
+  rules?: string | null;
+  welcome?: string | null;
   about?: string | null;
   coverUrl?: string | null;
   seatLimit?: number | null;
@@ -335,6 +362,8 @@ export interface MySeat {
   shareEmail: boolean;
   shareEmailAt: number | null;
   mutedUntil: number | null;
+  /** The bell: what this group may tell the reader about. */
+  notify: GroupBell;
   /** Until when an unpaid seat is held. */
   payBy: number | null;
   /** The order the reader pays for this seat with; null for a free seat and for one given to them. */
@@ -343,10 +372,26 @@ export interface MySeat {
   seesMoney: boolean;
 }
 
+/** Everything; only replies to the reader; or nothing but what touches their own seat and money. */
+export type GroupBell = "all" | "replies" | "off";
+
 export interface JoinReadInput {
   ownCopy?: boolean;
+  notify?: GroupBell;
   /** Unticked unless the reader ticks it; refused without the 18 or older confirmation. */
   shareEmail?: boolean;
+  /** To the leader's joining questions, in their order. */
+  answers?: string[];
+  /** Ticked on the join page when the read or club has rules. */
+  agreeRules?: boolean;
+}
+
+/** GET /reads/:id/joining: what joining asks of a person, and, to a person with a seat, the leader's welcome. */
+export interface JoinAsks {
+  rules: string | null;
+  questions: string[];
+  /** Null to anyone without a seat. */
+  welcome: string | null;
 }
 
 /** A `pending_payment` seat goes on to POST /reads/:id/checkout. */
@@ -355,16 +400,54 @@ export interface JoinResult {
   seat: MySeat;
 }
 
+/** A reader's place in a read, as another reader may see it. */
+export interface SharedProgress {
+  /** Chapters of the read finished, of how many. */
+  finished: number;
+  of: number;
+  /** They put the book down. */
+  stopped: boolean;
+  /** This is not their first time through it. */
+  again: boolean;
+}
+
+/** GET /reads/:id/ratings. */
+export interface ReadRatings {
+  /** The viewer's own latest rating of the book, in halves (1 to 10), and whether they shared it with this read. */
+  mine: number | null;
+  shared: boolean;
+  /** The viewer has finished the book. */
+  finished: boolean;
+  /** How many readers shared a rating. */
+  count: number;
+  /** Null until the viewer has finished the book or asks to see. */
+  open: {
+    averageHalf: number | null;
+    ratings: { person: ProfileSummary | null; ratingHalf: number }[];
+  } | null;
+}
+
+export interface ShareRatingInput {
+  /** In halves, 1 to 10. */
+  ratingHalf: number;
+  /** Let the read see it. */
+  share: boolean;
+}
+
 export interface ReadPerson {
   userId: string;
   profile: ProfileSummary | null;
   role: SeatRole;
   joinedAt: number | null;
+  /** Their place in the read: only of a person who shares their progress, and of the viewer. */
+  progress?: SharedProgress;
   /** The leader and co-leaders only. */
   leading?: {
     status: SeatStatus;
     ownCopy: boolean;
     requestedAt: number | null;
+    /** What they wrote to the leader's joining questions, each with its question. */
+    answers: { question: string; answer: string }[];
     mutedUntil: number | null;
     bannedAt: number | null;
     banReason: string | null;
@@ -395,5 +478,11 @@ export interface SetSeatRoleInput {
 
 /** Current seats whose reader ticked the box. The leader only, never a co-leader. */
 export interface ReadEmails {
-  emails: { userId: string; name: string; email: string; sharedAt: number }[];
+  emails: {
+    userId: string;
+    name: string;
+    email: string;
+    sharedAt: number;
+    joinedAt: number | null;
+  }[];
 }

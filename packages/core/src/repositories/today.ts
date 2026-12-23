@@ -47,6 +47,7 @@ export type SeatRead = {
   selfPaced: boolean;
   status: string;
   joinedAt: Date | null;
+  notify: string;
 };
 
 /** The running reads each of these people holds a seat in. */
@@ -62,6 +63,7 @@ export async function seatedReads(db: Db, userIds: string[]): Promise<SeatRead[]
       selfPaced: clubs.selfPaced,
       status: clubMembers.status,
       joinedAt: clubMembers.joinedAt,
+      notify: clubMembers.notify,
     })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
@@ -187,6 +189,7 @@ export async function leaderNoteCounts(
         inList(annotations.clubId, readIds),
         eq(annotations.visibility, "read"),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         lte(readChapters.opensAt, new Date(nowMs)),
       ),
     )
@@ -299,6 +302,8 @@ export async function followedChapters(
         bookId: null,
         selfPaced: false,
         status: "active",
+        // A follower holds no seat, so there is no per-read bell to honor.
+        notify: "all",
         joinedAt: r.followedAt,
       },
       chapter: {

@@ -368,6 +368,65 @@ function normalizeGenres(value: unknown): string[] {
   return value.filter((g): g is string => typeof g === "string" && g.trim().length > 0);
 }
 
+type Finished = Parameters<typeof buildSignals>[1];
+type Rated = Parameters<typeof buildSignals>[2];
+
+/** The data ranking for one reader's signals, or several readers' put together, without the books in `exclude`. */
+async function rankFor(
+  db: Db,
+  favoriteGenres: string[],
+  finished: Finished,
+  rated: Rated,
+  exclude: Set<string>,
+) {
+  const signals = buildSignals(favoriteGenres, finished, rated);
+  const genrePool = [...new Set([...favoriteGenres, ...signals.behaviorGenres])];
+  const [byRating, byAuthors, bySubjects] = await Promise.all([
+    catalogRepo.listRecCandidatesByRating(db, 400),
+    catalogRepo.listRecCandidatesByAuthors(db, signals.favoriteAuthors),
+    catalogRepo.listRecCandidatesBySubjects(db, genrePool),
+  ]);
+  const pool = new Map<string, RecCandidate>();
+  for (const row of [...byRating, ...byAuthors, ...bySubjects]) {
+    if (!exclude.has(row.id)) pool.set(row.id, row);
+  }
+  const candidates = [...pool.values()];
+  const awardIds = new Set(
+    candidates.length === 0
+      ? []
+      : await catalogRepo.listAwardWinnerIds(
+          db,
+          candidates.map((c) => c.id),
+        ),
+  );
+  return { signals, ranked: rankCandidates(candidates, signals, awardIds) };
+}
+
+/**
+ * Books for a group: the same ranking run over what several readers finished and rated, without the books in `exclude`. No AI.
+ */
+export async function groupRecommendations(
+  db: Db,
+  userIds: string[],
+  exclude: Set<string>,
+  limit: number,
+): Promise<Recommendation[]> {
+  const [profiles, finished, rated] = await Promise.all([
+    Promise.all(userIds.map((id) => profilesRepo.getProfileById(db, id))),
+    Promise.all(userIds.map((id) => libraryRepo.listFinishedForSignals(db, id))),
+    Promise.all(userIds.map((id) => diaryRepo.listRatedForSignals(db, id))),
+  ]);
+  const read = [...finished.flat(), ...rated.flat()];
+  const { ranked } = await rankFor(
+    db,
+    [...new Set(profiles.flatMap((p) => normalizeGenres(p?.favoriteGenres)))],
+    finished.flat(),
+    rated.flat(),
+    new Set([...exclude, ...read.map((b) => b.bookId)]),
+  );
+  return ranked.slice(0, limit).map(toRec);
+}
+
 export async function getRecommendations(
   db: Db,
   userId: string,
@@ -382,32 +441,16 @@ export async function getRecommendations(
 
   const favoriteGenres = normalizeGenres(profile?.favoriteGenres);
   const isPlus = profile?.subscriptionTier === "plus";
-  const signals = buildSignals(favoriteGenres, finished, rated);
-
-  const genrePool = [...new Set([...favoriteGenres, ...signals.behaviorGenres])];
-  const [byRating, byAuthors, bySubjects] = await Promise.all([
-    catalogRepo.listRecCandidatesByRating(db, 400),
-    catalogRepo.listRecCandidatesByAuthors(db, signals.favoriteAuthors),
-    catalogRepo.listRecCandidatesBySubjects(db, genrePool),
-  ]);
-
-  const owned = new Set(ownedIds);
-  const pool = new Map<string, RecCandidate>();
-  for (const row of [...byRating, ...byAuthors, ...bySubjects]) {
-    if (!owned.has(row.id)) pool.set(row.id, row);
-  }
-  const candidates = [...pool.values()];
-  if (candidates.length === 0) {
+  const { signals, ranked: dataRanked } = await rankFor(
+    db,
+    favoriteGenres,
+    finished,
+    rated,
+    new Set(ownedIds),
+  );
+  if (dataRanked.length === 0) {
     return { recommendations: [], aiPersonalized: false, isPlus };
   }
-
-  const awardIds = new Set(
-    await catalogRepo.listAwardWinnerIds(
-      db,
-      candidates.map((c) => c.id),
-    ),
-  );
-  const dataRanked = rankCandidates(candidates, signals, awardIds);
   const dataTop = dataRanked.slice(0, TARGET).map(toRec);
 
   if (isPlus && deps.caller) {

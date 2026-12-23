@@ -9,6 +9,25 @@ export interface SearchSuggest {
   clubs: { id: string; slug: string | null; name: string }[];
 }
 
+/** The fixed genre list readers see: books.subjects holds these slugs; a raw Library of Congress heading is mapped onto one by HEADING_GENRES or left out, never shown as a genre. */
+export const GENRES = [
+  { slug: "literary-fiction", label: "Literary fiction" },
+  { slug: "mystery", label: "Mystery" },
+  { slug: "adventure", label: "Adventure" },
+  { slug: "fantasy", label: "Fantasy" },
+  { slug: "drama", label: "Drama" },
+  { slug: "romance", label: "Romance" },
+  { slug: "science-fiction", label: "Science fiction" },
+  { slug: "children", label: "Children's" },
+  { slug: "biography", label: "Biography" },
+  { slug: "historical-fiction", label: "Historical fiction" },
+  { slug: "philosophy", label: "Philosophy" },
+  { slug: "poetry", label: "Poetry" },
+  { slug: "short-stories", label: "Short stories" },
+  { slug: "humor", label: "Humor" },
+  { slug: "horror", label: "Horror" },
+] as const;
+
 export interface GenreFacet {
   subject: string;
   label: string;

@@ -24,6 +24,7 @@ export const companionInput = z.object({
   bookId: z.string().min(1),
   readId: z.string().min(1).optional(),
   forChapterId: z.string().min(1).optional(),
+  fromChapterId: z.string().min(1).optional(),
   threadId: z.string().min(1).optional(),
   message: z.string().max(4000).optional(),
   selection: companionSelection.optional(),

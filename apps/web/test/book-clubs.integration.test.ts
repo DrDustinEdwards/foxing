@@ -150,6 +150,9 @@ describe("a book club", () => {
 describe("pick our next book", () => {
   it("starts a free, self-paced read in the club, published, with a seat for every member", async () => {
     const id = await club();
+    // The seats and the mark for adults are the club's: neither can be set on one read.
+    expect((await pick(id, "lead", { seatLimit: 2 })).status).toBe(422);
+    expect((await pick(id, "lead", { adultsOnly: true })).status).toBe(422);
     const picked = await pick(id, "lead");
     expect(picked.status).toBe(201);
     const read = picked.body.read;

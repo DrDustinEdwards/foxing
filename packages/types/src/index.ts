@@ -11,4 +11,5 @@ export * from "./reads";
 export * from "./book-clubs";
 export * from "./talk";
 export * from "./writers";
+export * from "./video-rooms";
 export * from "./services";

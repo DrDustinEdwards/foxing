@@ -56,13 +56,19 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
   return span?.first && span.first.getTime() <= nowMs ? "running" : "open";
 }
 
+/** When a finished read ended: the day its leader closed it, or two weeks after its last chapter opened. */
+export function finishedAtMs(read: Dates, span: ChapterSpan | undefined): number | null {
+  if (read.finishedAt) return read.finishedAt.getTime();
+  return span?.last ? span.last.getTime() + FINISHES_AFTER_MS : null;
+}
+
 /** People may join while a read is open or running, and a finished one only when it is self-paced. */
 export function isJoinable(read: Dates, state: ReadState): boolean {
   return state === "open" || state === "running" || (state === "finished" && read.selfPaced);
 }
 
 /** A read's book is a classic, a listing, the leader's own release, or one on its writer's page that they let clubs pick. Never an upload. */
-async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
+export async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
   const [book] = await db
     .select({
       sourceType: books.sourceType,
@@ -80,8 +86,9 @@ async function usableBook(db: Db, userId: string, bookId: string): Promise<void>
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
 }
 
-/** A read's changes; a book club's own row may also take yearly dues (validators: updateBookClubInput). */
-type ReadPatch = Omit<UpdateReadInput, "price"> & Pick<UpdateBookClubInput, "price">;
+/** A read's changes; a book club's own row may also take yearly dues and its own links (validators: updateBookClubInput). */
+type ReadPatch = Omit<UpdateReadInput, "price"> &
+  Pick<UpdateBookClubInput, "price" | "shopUrl" | "websiteUrl">;
 
 function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const { price } = input;
@@ -99,6 +106,11 @@ function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
     pace: input.pace,
     selfPaced: input.selfPaced,
     adultsOnly: input.adultsOnly,
+    joinQuestions: input.joinQuestions,
+    rules: input.rules,
+    welcome: input.welcome,
+    shopUrl: input.shopUrl,
+    websiteUrl: input.websiteUrl,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -115,7 +127,13 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
-  assertAllowed(input.title, input.about);
+  assertAllowed(
+    input.title,
+    input.about,
+    input.rules,
+    input.welcome,
+    ...(input.joinQuestions ?? []),
+  );
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
@@ -144,7 +162,13 @@ export async function updateRead(
   now = new Date(),
 ): Promise<Read> {
   const read = await requireRead(db, readId);
-  assertAllowed(patch.title, patch.about);
+  assertAllowed(
+    patch.title,
+    patch.about,
+    patch.rules,
+    patch.welcome,
+    ...(patch.joinQuestions ?? []),
+  );
   if (read.creatorId !== actor.userId) {
     await requireModerator(db, readId, actor.userId);
     if (Object.keys(patch).some((key) => key !== "about")) {
@@ -185,7 +209,11 @@ export type PublishNeed = "book" | "chapters" | "payouts" | "adult" | "not_in_se
  * adults is led by one too. A writer's own release also needs their word that it is not in Amazon's KDP Select, which allows the book
  * nowhere else.
  */
-export async function publishNeeds(db: Db, read: Read, billing: SeatBilling) {
+export async function publishNeeds(
+  db: Db,
+  read: Read,
+  billing: Pick<SeatBilling, "payoutsEnabled">,
+) {
   const needs: PublishNeed[] = [];
   // A book club (book-clubs.ts) is published as it is made and has no book of its own.
   if (!read.publishedAt || read.currentBookId || read.clubId) {
@@ -224,7 +252,7 @@ export async function publishRead(
   db: Db,
   actor: EventActor,
   readId: string,
-  billing: SeatBilling,
+  billing: Pick<SeatBilling, "payoutsEnabled">,
   now = new Date(),
 ): Promise<Read> {
   const read = await requireLeader(db, readId, actor.userId);
@@ -265,6 +293,20 @@ export async function finishRead(
   const finished = await clubsRepo.updateClub(db, readId, { finishedAt: now });
   await billing.closeReadBilling(readId, "finished");
   return finished ?? read;
+}
+
+/**
+ * The leader reopens a read they finished: its seats are as they were and people can join again. Not a read with monthly seats,
+ * whose charging stopped when it was finished and is not started again from here.
+ */
+export async function reopenRead(db: Db, actor: EventActor, readId: string): Promise<Read> {
+  const read = await running(db, actor, readId);
+  if (!read.finishedAt) return read;
+  if (read.priceCents && read.priceKind === "monthly")
+    throw domainErrors.conflict(
+      "A read with monthly seats cannot be reopened. Start the next read with the same people.",
+    );
+  return (await clubsRepo.updateClub(db, readId, { finishedAt: null })) ?? read;
 }
 
 /** The seats still waiting for one: these end with the read whatever it costs. */

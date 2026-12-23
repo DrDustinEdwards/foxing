@@ -194,7 +194,10 @@ export function useLeadPeople<At = void>({
     const state = p.leading?.status;
     if (state === "requested" || state === "waitlisted") {
       return [
-        { label: "Let in", run: fresh(() => approve.fire(seat)) },
+        {
+          label: state === "waitlisted" ? "Give a seat" : "Let in",
+          run: fresh(() => approve.fire(seat)),
+        },
         { label: "Decline", run: fresh(() => decline.fire(seat)) },
       ];
     }
@@ -244,12 +247,28 @@ export function useLeadPeople<At = void>({
   };
 }
 
-/** A book Foxing has no text for, as the leader types it: one chapter title on each line. */
+/**
+ * "Split by pages", for a print book read by page count: the pages in `parts` runs as near equal as they go, each named for its
+ * pages ("Pages 1 to 60"). Nothing when the numbers do not make sense.
+ */
+export function splitByPages(pages: number, parts: number): string[] {
+  if (!Number.isInteger(pages) || !Number.isInteger(parts) || parts < 1 || pages < parts) return [];
+  return Array.from({ length: parts }, (_, i) => {
+    const from = Math.floor((i * pages) / parts) + 1;
+    const to = Math.floor(((i + 1) * pages) / parts);
+    return from === to ? `Page ${from}` : `Pages ${from} to ${to}`;
+  });
+}
+
+/** A book Foxing has no text for, as the leader types it: one chapter title on each line, or the book split by pages. */
 export function useListingDraft(onMade: (book: BookRef) => void) {
   const create = useCreateListing();
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [list, setList] = useState("");
+  const [pages, setPages] = useState("");
+  const [parts, setParts] = useState("");
+  const split = splitByPages(Number(pages), Number(parts)).slice(0, 400);
   const chapters = list
     .split("\n")
     .map((line) => line.trim())
@@ -264,6 +283,12 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
     setAuthor,
     list,
     setList,
+    pages,
+    setPages,
+    parts,
+    setParts,
+    /** Null until the page count and the number of parts make a list; then it replaces what is typed. */
+    split: split.length > 0 ? () => setList(split.join("\n")) : null,
     label: create.pending ? "Adding..." : `Add the book with ${chapters.length} chapters`,
     disabled: create.pending || !title.trim() || !author.trim() || chapters.length === 0 || tooMany,
     tooMany: tooMany ? "A read takes 400 chapters at most." : null,
@@ -378,9 +403,13 @@ const REPORTED: Partial<Record<ReadReport["targetType"], string>> = {
   annotation: "A note",
 };
 
-/** One line on a report for the read's leaders: what was reported, who wrote it and why. Never who reported. */
+/** One line on a report for the read's leaders: what was reported, who wrote it and why, or that Foxing's check held it. Never who reported. */
 export const reportedWhat = (r: ReadReport) =>
-  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason}`;
+  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${
+    r.held
+      ? "Held by Foxing's check, nobody has seen it"
+      : (REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason)
+  }`;
 
 /** What taking reported writing down does, said before it is done. */
 export const TAKE_DOWN_WORDS = {

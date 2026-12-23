@@ -69,5 +69,7 @@ export const importShelfInput = z.object({
     )
     .min(1)
     .max(25),
+  /** A book club the reader is in: the books they want to read go on its want list too. */
+  clubId: z.string().min(1).optional(),
 });
 export type ImportShelfInput = z.infer<typeof importShelfInput>;

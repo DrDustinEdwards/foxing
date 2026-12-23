@@ -8,7 +8,7 @@ import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { FormError } from "../ui";
-import { fromDateField, must, toDateField } from "~/lib/read-form";
+import { must, toField } from "~/lib/read-form";
 
 const LeadQuestions = lazy(() => import("./lead-questions"));
 
@@ -84,8 +84,8 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
     bookId,
     now: useNow(60_000),
     intros,
-    toText: toDateField,
-    fromText: fromDateField,
+    toText: toField,
+    fromText: (text) => (text ? new Date(text).getTime() : null),
     dateProblem: "One of the dates is not a date. Check them and save again.",
   });
   const { book, rows, over, undated, saved, savedIntros, save, change } = draft;

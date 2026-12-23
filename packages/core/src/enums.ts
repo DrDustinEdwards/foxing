@@ -108,7 +108,13 @@ export const pollType = z.enum(pollTypeValues);
 
 export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as const);
 export const meetingType = z.enum(meetingTypeValues);
+export const meetingKindValues = tuple(["meeting", "reading_hour", "writing_hour"] as const);
+export const meetingKind = z.enum(meetingKindValues);
+export const groupBell = z.enum(["all", "replies", "off"]);
+export type GroupBell = z.infer<typeof groupBell>;
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
+/** A repeat makes this meeting and the next three. */
+export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
 export const reportTargetValues = tuple([
@@ -120,6 +126,7 @@ export const reportTargetValues = tuple([
   "reader_list",
   "ai_answer", // a companion answer, reported by the reader it was written for
   "read", // the read itself: it is about its leader, so it goes to the admin alone
+  "video_call", // a person in a meeting's video room; the id is "<meeting id>:<their user id>"
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 
@@ -159,6 +166,7 @@ export const notificationTypeValues = tuple([
   "club_ownership",
   "thread_reply",
   "post_reply",
+  "mention",
   "poll",
   "meeting_reminder",
   "announcement",
@@ -170,10 +178,13 @@ export const notificationTypeValues = tuple([
   "read_starting",
   "seat_confirmed",
   "seat_approved",
+  "seat_invited",
   "payment_problem",
   "read_changed",
   "chapter_not_ready",
   "read_cancelled", // codespell:ignore
+  "message_request",
+  "message",
 ] as const);
 export const notificationType = z.enum(notificationTypeValues);
 export type NotificationType = z.infer<typeof notificationType>;

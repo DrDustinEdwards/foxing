@@ -100,7 +100,8 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
   let written = 0;
   for (const reader of due) {
     const since = lastAt.get(reader.userId) ?? nowMs - FIRST_LOOKBACK_MS;
-    const mine = seats.filter((s) => s.userId === reader.userId);
+    // A read whose bell the reader turned down is left out of their daily message.
+    const mine = seats.filter((s) => s.userId === reader.userId && s.notify === "all");
     const parts: DailyParts = { opened: [], noted: [], changed: [], starting: [] };
     for (const read of mine) {
       // A seat taken since the last message hears only of what opened after it was taken.

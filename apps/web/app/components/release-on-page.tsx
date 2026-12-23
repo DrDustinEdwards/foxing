@@ -9,7 +9,7 @@ import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
-import { fromDateField, toDateField } from "~/lib/read-form";
+import { fromDateField, toField } from "~/lib/read-form";
 import { Field } from "./release-fields";
 import { FormError } from "./ui";
 
@@ -82,7 +82,7 @@ function OnPage({ release }: { release: ReleasePage }) {
     return at !== null && at <= now ? at : null;
   };
   // The dates are this browser's clock, so the server's render leaves them empty.
-  const dateOf = (id: string) => typed[id] ?? (hydrated ? toDateField(opensAt[id] ?? null) : "");
+  const dateOf = (id: string) => typed[id] ?? (hydrated ? toField(opensAt[id] ?? null) : "");
 
   /** Each chapter without a day gets one, so many days after the chapter before it; the first of all opens now. */
   function fill() {
@@ -92,7 +92,7 @@ function OnPage({ release }: { release: ReleasePage }) {
     for (const c of chapters) {
       const at: number | null = openedAt(c.id) ?? fromDateField(dateOf(c.id));
       last = at ?? (last === null ? now : last + step);
-      if (at === null) next[c.id] = toDateField(last);
+      if (at === null) next[c.id] = toField(last);
     }
     setTyped(next);
   }

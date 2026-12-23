@@ -16,7 +16,7 @@ import { bookChapters, books } from "./catalog";
 import { readingLists } from "./social";
 
 type Pace = { chaptersPerOpening: number; weekdays: number[] }; // ISO weekdays, 1 is Monday
-type PollOption = { id: string; label: string; bookId?: string };
+type PollOption = { id: string; label: string; bookId?: string; startsAt?: number };
 
 export const clubs = sqliteTable(
   "clubs",
@@ -236,6 +236,13 @@ export const clubMeetings = sqliteTable(
     meetingDate: ts("meeting_date").notNull(),
     endDate: ts("end_date"),
     meetingType: text("meeting_type").notNull().default("virtual"),
+    kind: text("kind").notNull().default("meeting"), // meeting | reading_hour | writing_hour
+    // A Foxing video room (domain/video-rooms.ts) instead of a link. `roomId` is the video service's id for it, set when the
+    // host opens the room; nobody is let in before `roomOpenedAt` or after `roomClosedAt`.
+    videoRoom: bool("video_room").notNull().default(false),
+    roomId: text("room_id"),
+    roomOpenedAt: ts("room_opened_at"),
+    roomClosedAt: ts("room_closed_at"),
     locationName: text("location_name"),
     locationAddress: text("location_address"),
     locationUrl: text("location_url"),
@@ -273,6 +280,8 @@ export const clubMeetingRsvps = sqliteTable(
     status: text("status").notNull(),
     bringing: text("bringing"),
     attended: bool("attended"), // ticked by the host; leaders only
+    roomParticipantId: text("room_participant_id"), // this person's place in the meeting's video room, once they have come in
+    roomRemovedAt: ts("room_removed_at"), // the host put them out of this meeting's room: no way back in
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

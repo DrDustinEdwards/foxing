@@ -22,11 +22,19 @@ export * as seatsDomain from "./seats";
 export * as writersDomain from "./writers";
 export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
+export * as clubShelf from "./club-shelf";
+export * as invites from "./invites";
+export * as postPhotos from "./post-photos";
+export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator, requireRead } from "./club-guards";
 export { startBookCheckout } from "./book-sale";
+export * as clubMeetingsDomain from "./club-meetings";
 export * as clubMoneyDomain from "./club-money";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
+export * as clubSweeps from "./club-sweeps";
+export * as meetingCalendar from "./meeting-calendar";
+export * as videoRooms from "./video-rooms";
 
 export * as socialDomain from "./social";
 export { resolveFeed } from "./social";
@@ -66,8 +74,9 @@ export * as pollResult from "./poll-result";
 export {
   computeIrv,
   computePlurality,
-  computePollResult,
   firstPreferenceTallies,
+  resultOf,
+  talliesOf,
 } from "./poll-result";
 export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
@@ -89,7 +98,9 @@ export { refreshCatalogContents } from "./stored-contents";
 export * as dictionaryDomain from "./dictionary";
 export * from "./read-notes";
 export * from "./note-lists";
+export * as readPosts from "./read-posts";
 export * as readTalk from "./read-talk";
+export { readTogether } from "./read-together";
 
 export const releasesDomain = { ...releaseBooks, ...releaseChapters, ...releaseFiles };
 export { isReleaseSlug, RELEASE_IMPORT_MAX_BYTES } from "./release-books";

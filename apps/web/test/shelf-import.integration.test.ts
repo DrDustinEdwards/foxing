@@ -78,7 +78,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     const seen: number[] = [];
     const first = await sendShelf(apiAs("imp_a"), rows ?? [], (done) => seen.push(done));
     expect(first).toEqual({
-      result: { matched: 1, kept: 3, already: 0, skipped: 0 },
+      result: { matched: 1, kept: 3, already: 0, skipped: 0, club: 0 },
       error: null,
     });
     expect(seen).toEqual([0, 4]);
@@ -107,7 +107,13 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect(diary.find((d) => d.review)?.ratingHalf).toBe(10);
 
     const again = await send("imp_a", rows);
-    expect(await again.json()).toEqual({ matched: 0, kept: 0, already: 4, skipped: 0 });
+    expect(await again.json()).toEqual({
+      matched: 0,
+      kept: 0,
+      already: 4,
+      skipped: 0,
+      club: 0,
+    });
     expect(await shelf("imp_a")).toHaveLength(4);
     expect(
       await db().select().from(schema.diaryEntries).where(eq(schema.diaryEntries.userId, "imp_a")),
@@ -142,10 +148,39 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect((await send("imp_c", [{ ...row, status: "burned" }])).status).toBe(422);
   });
 
+  it("sends the books a reader wants to read on to their club's want list, once, and to no club they are not in", async () => {
+    await seedUser("imp_d");
+    await seedUser("imp_e");
+    const made = await callApi(testApi(), "/clubs", {
+      method: "POST",
+      user: "imp_d",
+      body: { name: "Import club" },
+    });
+    const clubId = ((await made.json()) as { club: { id: string } }).club.id;
+    const rows = readShelfFile(GOODREADS) ?? [];
+    const sendTo = (user: string) =>
+      callApi(testApi(), "/library/import", { method: "POST", user, body: { rows, clubId } });
+
+    expect(await (await sendTo("imp_d")).json()).toMatchObject({ club: 1 });
+    const want = async () => {
+      const res = await callApi(testApi(), `/clubs/${clubId}/shelf`, { user: "imp_d" });
+      return ((await res.json()) as { want: { book: { title: string } }[] }).want;
+    };
+    expect((await want()).map((w) => w.book.title)).toEqual(["On My List"]);
+
+    // A second run finds the book on the list and on the shelf, and adds neither again.
+    expect(await (await sendTo("imp_d")).json()).toMatchObject({ already: 4, club: 0 });
+    expect(await want()).toHaveLength(1);
+
+    expect((await sendTo("imp_e")).status).toBe(404);
+    expect(await want()).toHaveLength(1);
+  });
+
   it("says what happened in plain words", () => {
-    expect(shelfImportWords({ matched: 1, kept: 2, already: 0, skipped: 0 })).toEqual([
+    expect(shelfImportWords({ matched: 1, kept: 2, already: 0, skipped: 0, club: 1 })).toEqual([
       "1 book added that you can read on Foxing.",
       "2 books added that Foxing does not carry, kept on your shelves.",
+      "1 book you want to read sent to your club's want list.",
     ]);
   });
 });

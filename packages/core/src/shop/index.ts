@@ -143,14 +143,16 @@ export async function startCheckout(
     "checkout/sessions",
     {
       mode: "payment",
-      payment_method_types: ["card"],
+      // Stripe removed `payment_method_types` from Checkout in the pinned version and answers 400 to it.
+      allowed_payment_method_types: ["card"],
       line_items: [
         {
           price_data: {
             currency: "usd",
             unit_amount: variant.priceCents,
             tax_behavior: "exclusive",
-            product_data: { name: `${product.name} (${variant.label})` },
+            // Physical goods (https://docs.stripe.com/tax/tax-codes).
+            product_data: { name: `${product.name} (${variant.label})`, tax_code: "txcd_99999999" },
           },
           quantity: wanted.quantity,
         },
@@ -162,6 +164,7 @@ export async function startCheckout(
             type: "fixed_amount",
             display_name: "Standard shipping",
             tax_behavior: "exclusive",
+            tax_code: "txcd_92010001",
             fixed_amount: { amount: SHOP_SHIPPING_CENTS, currency: "usd" },
           },
         },
@@ -178,6 +181,7 @@ export async function startCheckout(
 type ShopSession = {
   id?: unknown;
   payment_status?: unknown;
+  livemode?: unknown;
   metadata?: Record<string, string> | null;
   customer_details?: { email?: string | null } | null;
   collected_information?: {
@@ -202,23 +206,26 @@ function refuseFailed(external: string, order: { status?: string }): void {
 /**
  * Orders the paid goods from Printful. Safe to run again for the same session: an order already there is only confirmed if it
  * is still a draft. A failure throws, so Stripe sends the event again, and so does an order Printful marked failed: it stays
- * an error until someone fixes it in Printful. A canceled order was canceled on purpose and is left alone.
+ * an error until someone fixes it in Printful. A canceled order was canceled on purpose and is left alone. A test-mode
+ * checkout leaves a draft, which Printful neither charges nor ships.
  */
 export async function fulfill(token: string, object: Record<string, unknown>): Promise<void> {
   const session = object as ShopSession;
   if (typeof session.id !== "string" || session.payment_status !== "paid") return;
   // Printful takes at most 32 characters (https://developers.printful.com/docs/).
   const external = (await sha256Hex(session.id)).slice(0, 32);
+  const confirm = session.livemode !== false;
   const already = await orNull(printful<{ status: string }>(token, "GET", `orders/@${external}`));
   if (already) {
-    if (already.status === "draft") await printful(token, "POST", `orders/@${external}/confirm`);
+    if (already.status === "draft" && confirm)
+      await printful(token, "POST", `orders/@${external}/confirm`);
     else refuseFailed(external, already);
     return;
   }
   const shipping = session.collected_information?.shipping_details;
   const address = shipping?.address;
   if (!address) throw new Error(`Shop checkout ${session.id} has no shipping address.`);
-  const placed = await printful<{ status?: string }>(token, "POST", "orders?confirm=true", {
+  const placed = await printful<{ status?: string }>(token, "POST", `orders?confirm=${confirm}`, {
     external_id: external,
     recipient: {
       name: shipping.name,

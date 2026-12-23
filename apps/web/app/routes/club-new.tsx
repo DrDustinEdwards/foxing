@@ -1,3 +1,4 @@
+import type { ReadPrice } from "@foxing/types";
 import { useCreateBookClub } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { useNavigate } from "react-router";
@@ -25,8 +26,17 @@ export default function ClubNew() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const { about, price, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    const made = await run({ ...fields, ...(about && { about }), ...(price && { price }) });
+    // Making a club leaves an empty box out; only a change clears one.
+    const fields = clubFieldsFrom(new FormData(e.currentTarget));
+    const made = await run(
+      Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)) as typeof fields & {
+        about?: string;
+        goalBooks?: number;
+        rules?: string;
+        welcome?: string;
+        price?: ReadPrice;
+      },
+    );
     if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);
   }
 

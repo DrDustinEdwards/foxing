@@ -32,8 +32,12 @@ import {
   releasesDomain,
   renderMemoRepo,
   socialRepo,
+  bookClubsDomain,
+  postPhotos,
   sweepUploads,
   syncRepo,
+  video,
+  videoRooms,
 } from "@foxing/core";
 import type { ServerBuild } from "react-router";
 import { HELLO_EMAIL, SITE_ORIGIN } from "../app/lib/origins";
@@ -135,12 +139,19 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "reader-backup": runReaderBackup,
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
-  "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
+  "prune-activity": async (env) => {
+    await socialRepo.pruneActivity(createDb(env.DB));
+    await bookClubsDomain.clearClosedClubs(createDb(env.DB));
+  },
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
-  "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
+  "upload-sweep": async (env) => {
+    await sweepUploads(createDb(env.DB), env.MEDIA);
+    await postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA);
+  },
+  "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,

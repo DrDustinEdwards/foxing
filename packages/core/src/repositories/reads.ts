@@ -8,6 +8,7 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   isNotNull,
   max,
   min,
@@ -170,6 +171,7 @@ export function listSeatsForUser(db: Db, userId: string) {
       and(
         eq(clubMembers.userId, userId),
         notInArray(clubMembers.status, ["left", "ended", "banned"]),
+        isNull(clubs.deletedAt),
       ),
     )
     .orderBy(sql`${clubs.updatedAt} DESC`);
@@ -184,9 +186,9 @@ export async function countOpenReads(db: Db, userId: string) {
     .where(
       and(
         eq(clubMembers.userId, userId),
-        inArray(clubMembers.status, SEATED),
         eq(clubs.isWriter, false),
-        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL`,
+        inArray(clubMembers.status, SEATED),
+        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL AND ${clubs.deletedAt} IS NULL`,
       ),
     )
     .groupBy(sql`1`);
@@ -289,7 +291,13 @@ export async function postCounts(db: Db, threadIds: string[]): Promise<Map<strin
     const rows = await db
       .select({ threadId: clubPosts.threadId, n: count() })
       .from(clubPosts)
-      .where(and(inArray(clubPosts.threadId, chunk), eq(clubPosts.isRemoved, false)))
+      .where(
+        and(
+          inArray(clubPosts.threadId, chunk),
+          eq(clubPosts.isRemoved, false),
+          isNull(clubPosts.heldAt),
+        ),
+      )
       .groupBy(clubPosts.threadId);
     for (const r of rows) out.set(r.threadId, r.n);
   }

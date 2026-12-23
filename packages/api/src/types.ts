@@ -6,6 +6,8 @@ import type {
   SeatBilling,
   CompanionCaller,
   Db,
+  RoomClient,
+  RoomEnv,
   SignedInProfile,
   StructuredCaller,
 } from "@foxing/core";
@@ -19,7 +21,8 @@ export type ClubLiveHub = {
   disconnect: (clubId: string, userId: string) => Promise<void>;
 };
 
-export type Bindings = {
+// RoomEnv: the three REALTIMEKIT_ secrets of the video rooms (core video/client.ts). Any one unset: no room opens.
+export type Bindings = RoomEnv & {
   DB: D1Database;
   APP_KV: KVNamespace;
   // The foxing-epubs bucket: a reader's uploaded EPUB is stored and unpacked in it under reader/ (routes/uploads.ts).
@@ -61,6 +64,7 @@ export type Variables = {
   streamCompanion: CompanionCaller;
   structuredCompanion: StructuredCaller | null;
   billing: { client: BillingClient; prices: BillingPriceConfig };
+  rooms: RoomClient | null;
   hub: ClubLiveHub;
   deleteUser: ApiDeps["deleteUser"];
   isFresh: ApiDeps["isFresh"];
@@ -76,6 +80,8 @@ export type ApiDeps = {
   resolveStructuredCaller?: (env: Bindings) => StructuredCaller | null;
   // Per-request like the above; unset secrets yield a stub whose methods throw BillingNotConfiguredError, so routes 503 cleanly.
   resolveBilling: (env: Bindings) => { client: BillingClient; prices: BillingPriceConfig };
+  // The video service's client; absent, it is built from the REALTIMEKIT_ secrets (null when one is missing). Tests give a stand-in.
+  resolveRooms?: (env: Bindings) => RoomClient | null;
   // Optional: a no-op hub is supplied when absent, so non-club callers run without a Durable Object binding.
   resolveHub?: (env: Bindings) => ClubLiveHub;
   // Whether Cloudflare Access let this request through for `email` (the signed-in

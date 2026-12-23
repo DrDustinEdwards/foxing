@@ -39,6 +39,7 @@ export const keys = {
   bookClubsIndex: ["reads", "clubs", "index"] as const,
   bookClubPage: (idOrSlug: string, code?: string) =>
     ["reads", "page", "club", idOrSlug, code ?? ""] as const,
+  clubShelf: (clubId: string) => ["reads", "page", "shelf", clubId] as const,
   /** A book's forum is among the read pages too: a thread started there rereads it. */
   bookForum: (bookIdOrSlug: string) => ["reads", "page", "forum", bookIdOrSlug] as const,
   /** Writers' pages sit under reads too: a membership joined, paid or left is a seat. */

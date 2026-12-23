@@ -46,7 +46,8 @@ export type NotificationCategory =
   | "reactions"
   | "club_activity"
   | "club_admin"
-  | "milestones";
+  | "milestones"
+  | "messages";
 
 export type ReadNotificationType =
   | "chapter_open"
@@ -54,6 +55,7 @@ export type ReadNotificationType =
   | "read_starting"
   | "seat_confirmed"
   | "seat_approved"
+  | "seat_invited"
   | "payment_problem"
   | "read_changed"
   | "chapter_not_ready"
@@ -62,9 +64,13 @@ export type ReadNotificationType =
 /** A notification's `data`: where a tap goes. */
 export interface NotificationTarget {
   readId?: string;
+  /** The group a poll, meeting, announcement or reply is in: a read or a book club. */
+  clubId?: string;
   chapterId?: string;
   threadId?: string;
   orderId?: string;
+  /** A one-to-one conversation. */
+  conversationId?: string;
 }
 
 export interface ReadNotificationPrefs {
@@ -351,6 +357,8 @@ export interface CompanionRequest {
   readId?: string;
   /** discussion_starter only: the leader's draft may be for any chapter. */
   forChapterId?: string;
+  /** discussion_starter only: the first chapter, when the questions cover a run that ends at forChapterId (a meeting). */
+  fromChapterId?: string;
   threadId?: string;
   message?: string;
   selection?: { text: string; locator?: Locator };
@@ -410,6 +418,8 @@ export interface ReadReport {
   reportedText: string | null;
   reported: ProfileSummary | null;
   createdAt: number;
+  /** Nobody reported it: Foxing's screen held it before anyone else saw it, and it waits for this answer. */
+  held?: boolean;
 }
 
 export interface ReadReportsPage {

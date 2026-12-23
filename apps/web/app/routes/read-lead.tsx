@@ -130,6 +130,12 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
             {read.title}
           </h1>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            {read.club ? (
+              <>
+                <Link to={`/clubs/${read.club.slug}`}>{read.club.name}</Link>
+                {" · "}
+              </>
+            ) : null}
             {STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state]} ·{" "}
             {read.seatsTaken} {read.seatsTaken === 1 ? "seat" : "seats"} taken
             {!read.publishedAt ? null : (

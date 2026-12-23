@@ -1,12 +1,20 @@
-import { useCancelOrder, useLeaveRead, useReadPeople, useRefundOrder } from "@foxing/client";
+import { useState } from "react";
+import {
+  useCancelOrder,
+  useLeaveRead,
+  useReadPeople,
+  useRefundOrder,
+  useUpdateSeat,
+} from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { money, personName, priceWords } from "@foxing/client/read-words";
-import type { Order, ReadPeoplePage, ReadPrice } from "@foxing/types";
+import type { GroupBell, Order, ReadPeoplePage, ReadPrice } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { FormError, ShowMore } from "../ui";
 
-/** Who is in a read or a book club, as everyone in it sees them: names, and who leads. `first` is the page the server sent. */
+/** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
 export function Members({
   readId,
   title,
@@ -37,12 +45,47 @@ export function Members({
                 personName(null)
               )}
               {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
+              {p.progress && p.progress.of > 0 ? (
+                <span data-tone="dim">
+                  {" "}
+                  · {p.progress.finished} of {p.progress.of}
+                  {p.progress.stopped ? ", stopped reading" : ""}
+                  {p.progress.again ? ", reading again" : ""}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
       <ShowMore list={list} />
     </section>
+  );
+}
+
+const BELL: { value: GroupBell; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "replies", label: "Only replies to me" },
+  { value: "off", label: "Nothing" },
+];
+
+/** The bell: what this read or club may tell the reader about. News of their own seat and money always comes. */
+export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) {
+  const seat = useUpdateSeat();
+  return (
+    <div className="cap-field">
+      <label htmlFor="bell" className="cap-text" data-size="small" data-face="ui">
+        Notify me about
+      </label>
+      <NativeSelect
+        id="bell"
+        size="sm"
+        defaultValue={notify}
+        disabled={seat.pending}
+        options={BELL}
+        onChange={(e) => void seat.run({ readId, notify: e.target.value as GroupBell })}
+      />
+      <FormError error={seat.error} />
+    </div>
   );
 }
 
@@ -109,23 +152,57 @@ export function Leave({
   onLeft: () => void;
 }) {
   const leave = useLeaveRead();
+  // Asked once more before going, with the choice of what happens to what they wrote.
+  const [asking, setAsking] = useState(false);
+  const [takeDown, setTakeDown] = useState(false);
   const paid = order && (order.status === "paid" || order.status === "past_due") ? order : null;
+  const paidNote = paid ? "Leaving ends what you paid for now, and nothing is given back." : null;
+  const words = [note, paidNote].filter(Boolean).join(" ");
+  if (!asking)
+    return (
+      <div className="cap-stack" data-gap="3" data-align="start">
+        {paid ? <Payment order={paid} onLeft={onLeft} /> : null}
+        <button type="button" className="cap-btn" onClick={() => setAsking(true)}>
+          {label}
+        </button>
+      </div>
+    );
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
-      {paid ? <Payment order={paid} onLeft={onLeft} /> : null}
-      <button
-        type="button"
-        className="cap-btn"
-        disabled={leave.pending}
-        onClick={() => void leave.run({ readId }).then((left) => left && onLeft())}
-      >
-        {label}
-      </button>
-      {note || paid ? (
+      <label className="cap-cluster" data-gap="3">
+        <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
+        <span className="cap-text" data-size="small" data-face="ui">
+          Take down what I wrote here as I go
+        </span>
+      </label>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        {takeDown
+          ? "Your posts will show as taken down, and the notes you shared here become yours alone."
+          : "Your posts and shared notes stay for the others."}
+      </p>
+      <div className="cap-cluster" data-gap="3">
+        <button
+          type="button"
+          className="cap-btn"
+          disabled={leave.pending}
+          onClick={() =>
+            void leave.run({ readId, keepWriting: !takeDown }).then((left) => left && onLeft())
+          }
+        >
+          {leave.pending ? "Leaving..." : label}
+        </button>
+        <button
+          type="button"
+          className="cap-btn"
+          data-variant="quiet"
+          onClick={() => setAsking(false)}
+        >
+          Stay
+        </button>
+      </div>
+      {words ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {[note, paid ? "Leaving ends what you paid for now, and nothing is given back." : null]
-            .filter(Boolean)
-            .join(" ")}
+          {words}
         </p>
       ) : null}
       <FormError error={leave.error} />

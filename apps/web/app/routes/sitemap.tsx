@@ -1,6 +1,6 @@
 import { kvPageRecord } from "@drdustinedwards/site-helpers/lastmod";
 import { type SitemapEntry, sitemapResponse } from "@drdustinedwards/site-helpers/sitemap";
-import { catalogRepo, views } from "@foxing/core";
+import { catalogRepo, sitemapClubs, views } from "@foxing/core";
 import { submitIndexNowIfChanged } from "@drdustinedwards/site-helpers/indexnow";
 import { INDEXNOW_KEY } from "~/lib/indexnow";
 import { SITE_ORIGIN } from "~/lib/origins";
@@ -20,6 +20,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     authors,
     awards,
     clubs,
+    bookClubs,
     posts,
     tags,
     series,
@@ -33,6 +34,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     catalogRepo.listSitemapAuthors(db),
     catalogRepo.listSitemapAwards(db),
     catalogRepo.listSitemapClubs(db),
+    sitemapClubs(db),
     catalogRepo.listPublishedSlugs(db),
     catalogRepo.listSitemapTags(db),
     catalogRepo.listSitemapSeries(db),
@@ -68,6 +70,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ...awards.map((a) => ({ loc: `/awards/${a.slug}`, lastmod: a.updatedAt })),
     ...clubs.map((c) => ({ loc: `/picks/${c.slug}`, lastmod: c.updatedAt })),
     ...writers.map((w) => ({ loc: `/writers/${w.username}`, lastmod: w.updatedAt })),
+    // Listed book clubs: the only club pages a search engine is let into.
+    { loc: "/clubs" },
+    ...bookClubs.map((c) => ({ loc: `/clubs/${c.slug}`, lastmod: c.updatedAt })),
     ...posts.map((p) => ({
       loc: `/journal/${p.slug}`,
       lastmod: p.updatedAt,

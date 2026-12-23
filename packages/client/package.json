@@ -10,9 +10,12 @@
     "./lead": "./src/lead.ts",
     "./book-clubs": "./src/book-clubs.ts",
     "./writers": "./src/writers.ts",
+    "./post-edits": "./src/post-edits.ts",
     "./read-words": "./src/read-words.ts",
     "./read-form": "./src/read-form.ts",
-    "./shelf-file": "./src/shelf-file.ts"
+    "./shelf-file": "./src/shelf-file.ts",
+    "./video-rooms": "./src/video-rooms.ts",
+    "./video-call": "./src/video-call.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"

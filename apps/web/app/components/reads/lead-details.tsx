@@ -1,4 +1,5 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
+import { useReopenRead } from "@foxing/client/book-clubs";
 import {
   useCancelRead,
   useDeleteRead,
@@ -227,14 +228,48 @@ function Endings({ page }: { page: LeaderPage }) {
   );
 }
 
+/** A finished read opens again: its seats are as they were, and people can join. */
+function Reopen({ readId }: { readId: string }) {
+  const reopen = useReopenRead();
+  return (
+    <section className="cap-stack" data-gap="3" data-align="start">
+      <h2 className="cap-title" data-size="4">
+        Reopen this read
+      </h2>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        Everyone keeps their seat and the talk, and people can join again.
+      </p>
+      <button
+        type="button"
+        className="cap-btn"
+        disabled={reopen.pending}
+        onClick={() => reopen.fire({ readId })}
+      >
+        {reopen.pending ? "Reopening..." : "Reopen the read"}
+      </button>
+      <FormError error={reopen.error} />
+    </section>
+  );
+}
+
 export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const { pauses, ends, continues, joinCode } = leadFacts(page);
   return (
     <div className="cap-stack" data-gap="8">
       <DetailsForm page={page} isLeader={isLeader} />
-      {joinCode ? <JoinLink readId={page.read.id} code={joinCode} isLeader={isLeader} /> : null}
+      {joinCode ? (
+        <JoinLink
+          readId={page.read.id}
+          name={page.read.title}
+          code={joinCode}
+          isLeader={isLeader}
+        />
+      ) : null}
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
+      {isLeader && page.read.finishedAt && page.read.state === "finished" ? (
+        <Reopen readId={page.read.id} />
+      ) : null}
       {continues ? <NextRead page={page} /> : null}
     </div>
   );

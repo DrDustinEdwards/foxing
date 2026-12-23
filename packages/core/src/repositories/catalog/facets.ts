@@ -1,5 +1,6 @@
 // Browse facets. Only facets backed by real catalog data are surfaced; mood/difficulty/language are wired but stay empty until
 // enrichment populates them. Era and length are derived buckets; genre is one of GENRES, read from the subjects json (toGenres).
+import { GENRES } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { ERA_BUCKETS, LENGTH_BUCKETS, type Bucket } from "../../catalog-buckets";
@@ -15,24 +16,7 @@ export function resolveLength(slug?: string | null): Bucket | undefined {
   return slug ? LENGTH_BUCKETS.find((b) => b.slug === slug) : undefined;
 }
 
-/** The fixed genre list readers see: books.subjects holds these slugs; a raw Library of Congress heading is mapped onto one by HEADING_GENRES or left out, never shown as a genre. */
-export const GENRES = [
-  { slug: "literary-fiction", label: "Literary fiction" },
-  { slug: "mystery", label: "Mystery" },
-  { slug: "adventure", label: "Adventure" },
-  { slug: "fantasy", label: "Fantasy" },
-  { slug: "drama", label: "Drama" },
-  { slug: "romance", label: "Romance" },
-  { slug: "science-fiction", label: "Science fiction" },
-  { slug: "children", label: "Children's" },
-  { slug: "biography", label: "Biography" },
-  { slug: "historical-fiction", label: "Historical fiction" },
-  { slug: "philosophy", label: "Philosophy" },
-  { slug: "poetry", label: "Poetry" },
-  { slug: "short-stories", label: "Short stories" },
-  { slug: "humor", label: "Humor" },
-  { slug: "horror", label: "Horror" },
-] as const;
+export { GENRES } from "@foxing/types";
 
 export type GenreSlug = (typeof GENRES)[number]["slug"];
 export const GENRE_SLUGS = GENRES.map((g) => g.slug) as [GenreSlug, ...GenreSlug[]];

@@ -1,13 +1,23 @@
 // emit(db, event, actor, payload) writes activity_events and/or notifications in one D1 batch. Events are emitted ONLY on core
 // write paths, never by clients, so web and mobile feeds stay in parity.
+import { and, inArray, ne } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
-import { activityEvents, notifications } from "../schema";
+import { bellAllows } from "../domain/push";
+import { activityEvents, clubMembers, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
+import { clubHandlers } from "./club-handlers";
+import { messageHandlers } from "./message-notices";
 
-export type EventActor = { userId: string; timezone?: string | null };
+/** `screen` is the request's model caller for the screen on shared writing (domain/screen.ts); without one the word filter alone decides. */
+export type EventActor = {
+  userId: string;
+  timezone?: string | null;
+  screen?: StructuredCaller | null;
+};
 
-type ActivityWrite = {
+export type ActivityWrite = {
   type: ActivityType;
   bookId?: string | null;
   targetId?: string | null;
@@ -72,155 +82,7 @@ const handlers: EventHandlers = {
     };
   },
 
-  // (no DB reads), so the domain layer loads active members and hands them here.
-
-  // A private club's join is never a public activity row: the feed would hand its id
-  // and name to every follower.
-  "club.member.joined": (_actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
-      clubId: string;
-      clubName: string;
-      isPrivate?: boolean;
-    };
-    if (isPrivate) return {};
-    return {
-      activity: { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" },
-    };
-  },
-
-  "club.join.requested": (_actor, payload) => {
-    const { clubId, clubName, ownerId } = payload as {
-      clubId: string;
-      clubName: string;
-      ownerId: string;
-    };
-    return {
-      notifications: [
-        {
-          userId: ownerId,
-          type: "club_request",
-          title: "New join request",
-          body: `Someone asked to join ${clubName}.`,
-          data: { clubId },
-        },
-      ],
-    };
-  },
-
-  "club.member.approved": (actor, payload) => {
-    const { clubId, clubName, isPrivate } = payload as {
-      clubId: string;
-      clubName: string;
-      isPrivate?: boolean;
-    };
-    const activity: ActivityWrite | undefined = isPrivate
-      ? undefined
-      : { type: "joined_club", targetId: clubId, data: { clubName }, visibility: "public" };
-    return {
-      ...(activity ? { activity } : {}),
-      notifications: [
-        {
-          userId: actor.userId,
-          type: "club_approval",
-          title: "Request approved",
-          body: `Your seat in ${clubName} was approved.`,
-          data: { clubId },
-        },
-      ],
-    };
-  },
-
-  "club.thread.announced": (_actor, payload) => {
-    const { recipientIds, clubName, threadTitle, threadId } = payload as {
-      recipientIds: string[];
-      clubName: string;
-      threadTitle: string;
-      threadId: string;
-    };
-    return {
-      notifications: recipientIds.map((userId) => ({
-        userId,
-        type: "announcement" as const,
-        title: `New announcement in ${clubName}`,
-        body: threadTitle,
-        data: { threadId },
-      })),
-    };
-  },
-
-  "club.post.created": (_actor, payload) => {
-    const { notify, threadId, threadTitle } = payload as {
-      notify: { userId: string; type: "thread_reply" | "post_reply" }[];
-      threadId: string;
-      threadTitle: string;
-    };
-    return {
-      notifications: notify.map((n) => ({
-        userId: n.userId,
-        type: n.type,
-        title: n.type === "thread_reply" ? "New reply in your thread" : "Someone replied to you",
-        body: threadTitle,
-        data: { threadId },
-      })),
-    };
-  },
-
-  "club.poll.created": (_actor, payload) => {
-    const { recipientIds, clubId, clubName, pollTitle, pollId } = payload as {
-      recipientIds: string[];
-      clubId: string;
-      clubName: string;
-      pollTitle: string;
-      pollId: string;
-    };
-    return {
-      notifications: recipientIds.map((userId) => ({
-        userId,
-        type: "poll" as const,
-        title: `New poll in ${clubName}`,
-        body: pollTitle,
-        data: { pollId, clubId },
-      })),
-    };
-  },
-
-  "club.poll.closed": (_actor, payload) => {
-    const { recipientIds, clubId, pollId, pollTitle, result } = payload as {
-      recipientIds: string[];
-      clubId: string;
-      pollId: string;
-      pollTitle: string;
-      result: unknown;
-    };
-    return {
-      notifications: recipientIds.map((userId) => ({
-        userId,
-        type: "poll" as const,
-        title: "Poll closed",
-        body: pollTitle,
-        data: { pollId, clubId, result },
-      })),
-    };
-  },
-
-  "club.meeting.created": (_actor, payload) => {
-    const { recipientIds, clubId, clubName, meetingTitle, meetingId } = payload as {
-      recipientIds: string[];
-      clubId: string;
-      clubName: string;
-      meetingTitle: string;
-      meetingId: string;
-    };
-    return {
-      notifications: recipientIds.map((userId) => ({
-        userId,
-        type: "meeting_reminder" as const,
-        title: `New meeting in ${clubName}`,
-        body: meetingTitle,
-        data: { meetingId, clubId },
-      })),
-    };
-  },
+  ...clubHandlers,
 
   // emit no event at all, so the domain never calls these for a private entry). The feed
   // resolver later filters by that stored visibility per viewer.
@@ -240,6 +102,8 @@ const handlers: EventHandlers = {
       ],
     };
   },
+
+  ...messageHandlers,
 
   "diary.rated": (_actor, payload) => {
     const { bookId, title, ratingHalf, visibility, diaryId } = payload as {
@@ -298,6 +162,25 @@ const handlers: EventHandlers = {
           title: `You have a seat in ${readTitle}`,
           data: { readId },
           dedupeKey: `seat:${readId}`,
+        },
+      ],
+    };
+  },
+
+  "read.seat.invited": (_actor, payload) => {
+    const { userId, readId, readTitle } = payload as {
+      userId: string;
+      readId: string;
+      readTitle: string;
+    };
+    return {
+      notifications: [
+        {
+          userId,
+          type: "seat_invited",
+          title: `You are invited to ${readTitle}`,
+          data: { readId },
+          dedupeKey: `invited:${readId}`,
         },
       ],
     };
@@ -400,6 +283,22 @@ const handlers: EventHandlers = {
   },
 };
 
+/** Leaves out what a reader's bell on that group quiets. A notification names its group as `clubId` or `readId`. */
+async function pastTheBell(db: Db, all: NotificationWrite[]): Promise<NotificationWrite[]> {
+  const groupOf = (n: NotificationWrite) =>
+    (n.data?.clubId ?? n.data?.readId) as string | undefined;
+  const groupIds = [...new Set(all.map(groupOf).filter((id) => id !== undefined))];
+  if (groupIds.length === 0) return all;
+  const quiet = await db
+    .select({ clubId: clubMembers.clubId, userId: clubMembers.userId, notify: clubMembers.notify })
+    .from(clubMembers)
+    .where(and(inArray(clubMembers.clubId, groupIds), ne(clubMembers.notify, "all")));
+  return all.filter((n) => {
+    const bell = quiet.find((q) => q.clubId === groupOf(n) && q.userId === n.userId);
+    return !bell || bellAllows(n.type, bell.notify);
+  });
+}
+
 export async function emit(
   db: Db,
   event: string,
@@ -411,6 +310,7 @@ export async function emit(
 
   const result = handler(actor, payload);
   const stmts: BatchItem<"sqlite">[] = [];
+  const told = await pastTheBell(db, result.notifications ?? []);
 
   if (result.activity) {
     stmts.push(
@@ -424,7 +324,7 @@ export async function emit(
       }),
     );
   }
-  for (const n of result.notifications ?? []) {
+  for (const n of told) {
     stmts.push(
       db
         .insert(notifications)

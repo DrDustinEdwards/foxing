@@ -613,7 +613,13 @@ describe("seat moves", () => {
     await post(`/reads/${id}/join`, "bob");
     const emails = () => api<W.ReadEmails>(`/reads/${id}/emails`, { user: "lead" });
     expect((await emails()).body.emails).toEqual([
-      { userId: "ann", name: "ann", email: "ann@example.com", sharedAt: expect.any(Number) },
+      {
+        userId: "ann",
+        name: "ann",
+        email: "ann@example.com",
+        sharedAt: expect.any(Number),
+        joinedAt: expect.any(Number),
+      },
     ]);
     expect((await api(`/reads/${id}/emails`, { user: "co" })).status).toBe(403);
     expect((await api(`/reads/${id}/emails`, { user: "bob" })).status).toBe(403);

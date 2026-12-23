@@ -2,7 +2,7 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { orders, profiles } from "../schema";
-import { type Order, type Stmt, CANCELED } from "./orders";
+import { type Order, type Stmt, CANCELED, seatOrderOf } from "./orders";
 
 const STORES = ["apple", "google"];
 
@@ -145,20 +145,31 @@ export async function storeOrderToPay(db: Db, userId: string, provider: string, 
 }
 
 /**
- * Whether what a store order was for can no longer be had: its read or club is canceled or finished, its meeting called off or
- * begun, or its buyer removed from it or said by their store to be under 18.
+ * Whether the buyer of this store order already holds what it is for under another order: a ticket to the same meeting, or the same
+ * seat, bought or given. Months bought ahead in a phone app are the one thing that stacks.
  */
-export async function storeOrderClosed(db: Db, order: Order, now: Date): Promise<boolean> {
-  const [row] = await db.all<{ closed: number }>(sql`SELECT (
-    EXISTS (SELECT 1 FROM profiles WHERE id = ${order.userId} AND store_under_18_at IS NOT NULL)
-    OR EXISTS (SELECT 1 FROM clubs WHERE id = ${order.clubId}
-      AND (cancelled_at IS NOT NULL OR finished_at IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId}
-      AND status = 'banned')
-    OR EXISTS (SELECT 1 FROM club_meetings WHERE id = ${order.meetingId}
-      AND (cancelled_at IS NOT NULL OR meeting_date <= ${now.getTime()}))
-  ) AS closed`);
-  return !!row?.closed;
+export async function hasAlready(db: Db, order: Order): Promise<boolean> {
+  const userId = order.userId ?? "";
+  const held = inArray(orders.status, ["paid", "past_due", "disputed"]);
+  const same =
+    order.kind === "ticket"
+      ? and(eq(orders.userId, userId), eq(orders.meetingId, order.meetingId ?? ""))
+      : order.kind === "seat"
+        ? and(
+            eq(orders.clubId, order.clubId ?? ""),
+            seatOrderOf(userId),
+            order.priceKind === "once"
+              ? undefined
+              : or(eq(orders.provider, "stripe"), eq(orders.kind, "gift")),
+          )
+        : null;
+  if (!same) return false;
+  const rows = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(same, held, ne(orders.id, order.id)))
+    .limit(1);
+  return rows.length > 0;
 }
 
 /** Closes the buyer's other open checkout for the same seat or ticket, which the unique index lets only one order hold. */
@@ -178,11 +189,15 @@ export function closeOtherCheckoutStmt(db: Db, order: Order): Stmt {
     );
 }
 
-/** A refunded month or year gives its time back: the reader's later ones in the same seat end that much sooner. */
-export function storeTimeBackStmt(db: Db, order: Order, paymentId: string, ms: number): Stmt {
+/**
+ * A refunded month or year gives back the time it had left: the reader's later ones in the same seat end that much sooner. The
+ * refunded order's end is read here, not before, so two refunds at once each take their own.
+ */
+export function storeTimeBackStmt(db: Db, order: Order, paymentId: string, ms: number, now: Date) {
+  const end = sql`(SELECT r.period_end FROM orders r WHERE r.id = ${order.id})`;
   return db
     .update(orders)
-    .set({ periodEnd: sql`${orders.periodEnd} - ${ms}` })
+    .set({ periodEnd: sql`${orders.periodEnd} - min(${ms}, max(0, ${end} - ${now.getTime()}))` })
     .where(
       and(
         eq(orders.clubId, order.clubId ?? ""),
@@ -190,7 +205,7 @@ export function storeTimeBackStmt(db: Db, order: Order, paymentId: string, ms: n
         eq(orders.kind, "seat"),
         eq(orders.status, "paid"),
         inArray(orders.provider, STORES),
-        gt(orders.periodEnd, order.periodEnd ?? new Date(8.64e15)),
+        gt(orders.periodEnd, end),
         sql`EXISTS (SELECT 1 FROM order_payments WHERE id = ${paymentId} AND refunded_cents < amount_cents)`,
       ),
     );

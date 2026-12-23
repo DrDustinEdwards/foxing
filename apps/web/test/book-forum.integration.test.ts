@@ -93,6 +93,15 @@ describe("a book's forum", () => {
     expect((await forum("bob", "?q=garnett")).body.threads.map((t) => t.id)).toEqual([threadId]);
     expect((await forum("bob", "?q=nothing")).body.threads).toEqual([]);
 
+    // Words only: anyone signed in writes here, and nothing looks at a picture before it shows.
+    expect(
+      (
+        await post(`/threads/${threadId}/posts`, "bob", {
+          content: "Look",
+          imageKey: "post-photos/bob/x",
+        })
+      ).status,
+    ).toBe(403);
     // The word filter stands here as everywhere.
     expect(
       (

@@ -14,7 +14,7 @@ import {
 
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { NOTIFICATION_LABELS, notificationPath } from "@foxing/client";
-import { push } from "@foxing/core";
+import { createDb, meetingCalendar, push } from "@foxing/core";
 
 /** The brand of every mail, which ends with the mailing address. */
 const common = {
@@ -26,7 +26,7 @@ const common = {
 async function send(
   env: Env,
   to: string,
-  mail: Rendered & { headers?: Record<string, string> },
+  mail: Rendered & { headers?: Record<string, string>; attachments?: EmailAttachment[] | null },
   secrets: string[] = [],
 ): Promise<void> {
   // A .invalid address never resolves (RFC 2606): the e2e accounts use them, and mail to one only bounces, which counts
@@ -146,8 +146,38 @@ export async function sendNotificationEmail(env: Env, mail: push.NotificationEma
     "List-Unsubscribe": `<${at(`/api/v1/email/unsubscribe?token=${token}`)}>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
-  return send(env, mail.to, { ...rendered, headers }, [token]);
+  return send(env, mail.to, { ...rendered, headers, attachments: await calendarFor(env, mail) }, [
+    token,
+  ]);
 }
+
+/** A meeting's email carries the meeting as a calendar file, so one tap puts it in the reader's calendar. */
+async function calendarFor(
+  env: Env,
+  mail: push.NotificationEmail,
+): Promise<EmailAttachment[] | undefined> {
+  const meetingId = mail.type === "meeting_reminder" && mail.data?.meetingId;
+  if (typeof meetingId !== "string") return undefined;
+  const file = await meetingCalendar.meetingCalendarFile(
+    createDb(env.DB),
+    meetingId,
+    env.BETTER_AUTH_URL,
+    Date.now(),
+  );
+  // A meeting called off since the reminder was written sends no file to add.
+  if (!file || file.isCancelled) return undefined;
+  const bytes = new TextEncoder().encode(file.body);
+  return [
+    { content: bytes, filename: file.filename, type: "text/calendar", disposition: "attachment" },
+  ];
+}
+
+type EmailAttachment = {
+  content: Uint8Array;
+  filename: string;
+  type: string;
+  disposition: "attachment";
+};
 
 /** A suppressed address bounced or complained: it is never mailed again, so the copy is given up, not retried. */
 export const emailUndeliverable = isRecipientSuppressed;

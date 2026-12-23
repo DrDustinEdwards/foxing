@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { createDb, notificationsRepo, push, schema } from "@foxing/core";
+import { createDb, emit, notificationsRepo, planDelivery, push, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -251,6 +251,45 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     expect(sent.pushedAt).not.toBeNull();
     await push.sweepPushDeliveries(db(), deps(mailer));
     expect(mailer.sent).toHaveLength(1);
+  });
+
+  it("a message's notice names who wrote and never what, once a quarter hour, and its email says no more", async () => {
+    await seed({ tokens: [], notifType: "chapter_open" });
+    await db().delete(schema.notifications);
+    const at = Date.UTC(2026, 0, 15, 15, 0, 0);
+    const from = { userId: "u2" };
+    const note = { toUserId: "u1", fromName: "Ann", conversationId: "c1" };
+    await emit(db(), "message.requested", from, { ...note, sentAtMs: at });
+    await emit(db(), "message.requested", from, { ...note, sentAtMs: at + HOUR });
+    for (const later of [0, 60_000, 16 * 60_000])
+      await emit(db(), "message.sent", from, { ...note, sentAtMs: at + later });
+    const rows = await db().select().from(schema.notifications);
+    expect(rows.map((r) => [r.type, r.body]).sort()).toEqual([
+      ["message", "Ann sent you a message."],
+      ["message", "Ann sent you a message."],
+      ["message_request", "Ann would like to message you."],
+    ]);
+    expect(rows.every((r) => (r.data as { conversationId: string }).conversationId === "c1")).toBe(
+      true,
+    );
+
+    const mailer = stubMailer();
+    await push.sweepPushDeliveries(db(), deps(mailer));
+    expect(mailer.sent.map((m) => [m.category, m.body])).toContainEqual([
+      "messages",
+      "Ann would like to message you.",
+    ]);
+    // Turned off like any other kind, and held through quiet hours like any other.
+    const plan = (prefs: object) =>
+      planDelivery({
+        notificationType: "message",
+        prefs: prefs as never,
+        timezone: "UTC",
+        nowUtcMs: Date.UTC(2026, 0, 15, 23, 30),
+        hasPushToken: true,
+      }).action;
+    expect(plan({ categories: { messages: false } })).toBe("skip");
+    expect(plan({ quietHours: { start: "22:00", end: "07:00" } })).toBe("wait");
   });
 
   it("sends no email to a reader with a phone unless they ask for copies", async () => {

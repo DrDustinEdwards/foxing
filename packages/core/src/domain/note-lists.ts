@@ -7,7 +7,7 @@ import { inList, type Db } from "../db";
 import type * as catalogRepo from "../repositories/catalog";
 import type { Annotation } from "../repositories/annotations";
 import * as readerSocial from "../repositories/reader-social";
-import { notBlocked } from "../repositories/safety";
+import { notBlocked, notHeld } from "../repositories/safety";
 import { annotations, bookChapters, books, clubMembers } from "../schema";
 import type { ClubMemberRole } from "../enums";
 import { hrefKey } from "./chapter-position";
@@ -77,6 +77,7 @@ function sharedIn(db: Db, viewerId: string | null, readId: string, chapterIds: s
         eq(annotations.clubId, readId),
         inList(annotations.chapterId, chapterIds),
         isNull(annotations.removedAt),
+        notHeld(annotations.heldAt, annotations.userId, viewerId),
         notBlocked(db, viewerId, annotations.userId),
       ),
     )
@@ -139,6 +140,60 @@ export async function chapterNotes(
   };
 }
 
+/** A read's own copy holds this many notes at most. */
+const KEEPSAKE_LIMIT = 1000;
+
+/**
+ * A read's own copy of its book: each chapter whose group notes the gate opens to this viewer, with every note shared there in
+ * book order and its answers under it. `closed` counts the chapters still shut to them, so nothing ahead of a reader is shown.
+ */
+export async function keepsakeNotes(
+  db: Db,
+  viewerId: string,
+  gate: ReadGate,
+): Promise<{ chapters: W.ReadKeepsake["chapters"]; closed: number }> {
+  const all = gate.bookId
+    ? await db
+        .select({ id: bookChapters.id, title: bookChapters.title, spans: bookChapters.spans })
+        .from(bookChapters)
+        .where(and(eq(bookChapters.bookId, gate.bookId), eq(bookChapters.isBody, true)))
+        .orderBy(asc(bookChapters.position))
+    : [];
+  const open = all.filter((c) => gate.answers(c.id).group);
+  const rows = await db
+    .select()
+    .from(annotations)
+    .where(
+      and(
+        eq(annotations.clubId, gate.readId),
+        inList(
+          annotations.chapterId,
+          open.map((c) => c.id),
+        ),
+        isNull(annotations.removedAt),
+        // A note still waiting for a person's look is in nobody's keepsake.
+        isNull(annotations.heldAt),
+        notBlocked(db, viewerId, annotations.userId),
+      ),
+    )
+    .orderBy(asc(annotations.createdAt))
+    .limit(KEEPSAKE_LIMIT);
+  const wire = new Map((await toReadNotes(db, viewerId, rows)).map((n) => [n.id, n]));
+  const chapters = open.map((c) => {
+    const here = rows.filter((r) => r.chapterId === c.id);
+    const notes = inBookOrder(
+      here.filter((r) => !r.parentId),
+      c.spans,
+    ).flatMap((r) => [r, ...here.filter((reply) => reply.parentId === r.id)]);
+    return {
+      chapterId: c.id,
+      title: c.title,
+      notes: notes.flatMap((r) => wire.get(r.id) ?? []),
+    };
+  });
+  return { chapters, closed: all.length - open.length };
+}
+
 /** The viewer's own notes in a book, or in one chapter of it. Their own are never hidden from them. */
 export async function myBookNotes(
   db: Db,
@@ -179,6 +234,7 @@ async function friendsNotes(db: Db, viewerId: string, bookId: string, chapterId?
         eq(annotations.visibility, "friends"),
         isNull(annotations.clubId),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         inList(annotations.userId, friends),
         chapterId
           ? eq(annotations.chapterId, chapterId)
@@ -234,6 +290,7 @@ export async function bookNotes(
         eq(annotations.clubId, gate.readId),
         inList(annotations.chapterId, guided),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         ne(annotations.userId, viewerId),
         // The leaders' notes come with the guidance; anyone else's only where the group's talk is open.
         or(

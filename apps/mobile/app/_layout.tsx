@@ -32,6 +32,7 @@ import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/a
 import { rescheduleAll } from "@/lib/local-notifications";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
+import { useStoreAge } from "@/lib/store-age";
 import { PENDING_JOIN_KEY } from "@/lib/web-url";
 import "../global.css";
 
@@ -53,6 +54,8 @@ function RootLayout() {
   useSavedPages(session?.user.id ?? null);
   const me = useMe(undefined, signedIn);
   const onboarded = me.data ? me.data.profile !== null : null;
+  // The server keeps the store's answer on the profile, so there is nothing to ask before one exists.
+  useStoreAge(onboarded ? session?.user.id : undefined);
   const [splashTimeoutReached, setSplashTimeoutReached] = useState(false);
   const segments = useSegments();
   const router = useRouter();
