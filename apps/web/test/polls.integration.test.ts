@@ -185,7 +185,7 @@ describe("the winner starts the book", () => {
       .select()
       .from(schema.readChapters)
       .where(eq(schema.readChapters.clubId, reading[0].id));
-    expect(chapters).toHaveLength(1);
+    expect(chapters.map((c) => c.title)).toEqual(["Chapter 1"]);
   });
 
   it("starts nothing on a tie, and lets a leader start one of the tied books, once", async () => {
