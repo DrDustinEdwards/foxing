@@ -20,7 +20,15 @@ export type CompanionCallArgs = {
   timeoutMs?: number;
 };
 
-/** A streamed reply: text deltas, then one `done`. Throws when the reply did not finish, so nothing stores or caches cut-off text as complete. */
+/** The model's own safeguards declined the request. Asking again changes nothing, so the reader is told so in plain words. */
+export class CompanionRefused extends Error {
+  constructor() {
+    super("The model declined the request.");
+    this.name = "CompanionRefused";
+  }
+}
+
+/** A streamed reply: text deltas, then one `done`. Throws when the reply did not finish (`CompanionRefused` when the model declined), so nothing stores or caches cut-off text as complete. */
 export type CompanionCaller = (args: CompanionCallArgs) => AsyncIterable<CompanionStreamEvent>;
 
 export type StructuredCaller = (

@@ -9,6 +9,13 @@ import { useApi } from "./provider";
 
 export type { CompanionAction, CompanionRequest };
 
+/** A reply that broke off ("companion") may be tried again; one the AI would not give ("ai_refused") says so and offers no retry. */
+export function streamFailure(event: "error" | "refused", message: string): ApiError {
+  return event === "refused"
+    ? new ApiError(422, "ai_refused", message)
+    : new ApiError(502, "companion", message);
+}
+
 export function useCompanion() {
   const api = useApi();
   const [text, setText] = useState("");
@@ -41,8 +48,8 @@ export function useCompanion() {
             if (event === "delta") {
               answer += data;
               setText(answer);
-            } else if (event === "error") {
-              failed = new ApiError(502, "companion", data);
+            } else if (event === "error" || event === "refused") {
+              failed = streamFailure(event, data);
             } else if (event === "done") {
               setDone(JSON.parse(data) as Partial<CompanionDone>);
             }
