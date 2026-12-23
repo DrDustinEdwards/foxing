@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // The reading companion against the real model, as the Plus account: a question typed in the reader's Ask panel gets
-// a streamed answer, and no error is shown. The words are the model's own, so only that there are some is checked.
+// a streamed answer, and no error is shown. The words are the model's own and one word can be a whole answer, so only
+// that it finished with some is checked.
 const SLUG = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
 
 test("a Plus reader asks about the book and gets an answer", async ({ page }) => {
@@ -25,8 +26,10 @@ test("a Plus reader asks about the book and gets an answer", async ({ page }) =>
     expect((await again).status()).toBe(200);
   }
 
-  const answer = page.locator("[aria-live=polite] p").first();
-  await expect(answer).toHaveText(/\w{2,} \w+/, { timeout: 60_000 });
+  // Shown once the answer is whole.
+  await expect(page.getByRole("button", { name: "Report this answer" })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Report this answer" })).toBeVisible();
+  await expect(page.locator(".fx-companion-answer").first()).toHaveText(/\w/);
 });
