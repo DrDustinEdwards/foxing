@@ -2,13 +2,18 @@
 // draws it its own way. Its own entry, outside the barrel.
 import type {
   ClubShelf,
+  ClubYear,
+  ClubRecordBook,
+  GroupBell,
   MeetingPerson,
   PollOption,
   ReadMeeting,
+  ReadPageChapter,
   ReadPerson,
   ReadPoll,
   ReadPostItem,
   ReadRatings,
+  ReadTogether,
   RsvpAnswer,
   WithFriends,
 } from "@foxing/types";
@@ -111,7 +116,7 @@ export function pollBallot(poll: ReadPoll): { ranked: boolean; most: number; hel
 }
 
 /** A choice pressed on such a ballot: added at the end, or taken out. */
-export const pressed = (ballot: string[], id: string, most: number) =>
+export const pressed = <T extends string>(ballot: T[], id: T, most: number): T[] =>
   ballot.includes(id)
     ? ballot.filter((x) => x !== id)
     : ballot.length < most
@@ -174,6 +179,13 @@ export function threaded(posts: ReadPostItem[]) {
     .map((post) => ({ post, replies: runs.get(post.id) ?? [] }));
 }
 
+/** What the group has done in a chapter: "2 of 4 finished · 3 comments waiting". Empty of one not open yet with nothing in it. */
+export const chapterLine = (c: ReadPageChapter, seats: number) =>
+  line(
+    c.isOpen && `${c.finishedCount} of ${seats} finished`,
+    c.waiting > 0 && `${count(c.waiting, "comment")} waiting`,
+  );
+
 // People, ratings, and the club's shelf
 
 /** "3 of 12, reading again"; null of a person who keeps their place to themselves. */
@@ -181,6 +193,20 @@ export function progressWords({ progress: p }: ReadPerson): string | null {
   if (!p || p.of === 0) return null;
   return `${p.finished} of ${p.of}${p.stopped ? ", stopped reading" : ""}${p.again ? ", reading again" : ""}`;
 }
+
+/** What a read or a club may tell the reader about. */
+export const BELL: { value: GroupBell; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "replies", label: "Only replies to me" },
+  { value: "off", label: "Nothing" },
+];
+
+/** What happens to a person's writing here when they leave, as they choose. */
+export const LEAVE_WORDS = {
+  ask: "Take down what I wrote here as I go",
+  takeDown: "Your posts will show as taken down, and the notes you shared here become yours alone.",
+  keep: "Your posts and shared notes stay for the others.",
+};
 
 export const starsWords = (half: number) => `${half / 2} of 5`;
 
@@ -212,6 +238,37 @@ export const recordWords = ({ books, comments, meetings }: ClubShelf["record"]) 
     count(comments, "comment"),
     count(meetings, "meeting"),
   );
+
+/** "4.5 of 5 from 3 members": a book among the club's best. */
+export const bestWords = ({ averageHalf, ratings }: ClubRecordBook) =>
+  `${starsWords(averageHalf ?? 0)} from ${count(ratings, "member")}`;
+
+/** "3 books · 2 meetings · 1 post": a club's year in numbers. */
+export const yearLine = (y: ClubYear) =>
+  line(
+    count(y.books.length, "book"),
+    count(y.meetings, "meeting"),
+    count(y.posts, "post"),
+    count(y.notes, "shared note"),
+    count(y.members, "member"),
+  );
+
+/** Under the quote a club liked most: where it is from, who shared it, how many liked it. */
+export const likedLine = (q: Extract<ClubYear["bestQuote"], { hidden: false }>) =>
+  line(`${q.bookTitle}, ${q.chapterTitle}`, `shared by ${q.by}`, count(q.likes, "like"));
+
+/** Under a read's own copy of its book, while some of its notes are still closed to the reader. */
+export const closedChapters = (n: number) =>
+  `${count(n, "chapter")} still closed to you. Their notes join this copy as you finish them.`;
+
+/** Under "Read together" on a book's page: who else is at it this week, and what pressing it does. */
+export function togetherWords({ started, read }: ReadTogether): string {
+  const who =
+    started === 0
+      ? "Readers are going through this book together this week."
+      : `${started === 1 ? "1 other reader" : `${started} other readers`} started this book this week.`;
+  return `${who} ${read ? "You get a seat beside them, free, at your own speed." : "Open a free read they can join, at your own speed. You lead it."}`;
+}
 
 /** "Edith and 2 others you follow are in it". */
 export function friendsLine({ friends }: WithFriends): string {

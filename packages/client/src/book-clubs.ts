@@ -143,6 +143,24 @@ export function useClubShelf(clubId: string) {
   });
 }
 
+/** A club's year, for its members. */
+export function useClubYear(idOrSlug: string, year: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.bookClubPage(idOrSlug), "year", year],
+    queryFn: () => api.get<W.ClubYear>(`/clubs/${enc(idOrSlug)}/year/${year}`),
+  });
+}
+
+/** A read's own copy of its book: everyone's shared notes as far as this reader has read. */
+export function useReadKeepsake(idOrSlug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "keepsake", idOrSlug],
+    queryFn: () => api.get<W.ReadKeepsake>(`/reads/${enc(idOrSlug)}/keepsake`),
+  });
+}
+
 /** Put a book on the club's want list, with a line on why. */
 export function useAddWanted() {
   const api = useApi();
@@ -162,7 +180,7 @@ export function useRemoveWanted() {
 
 // Joining and reopening, for reads and clubs alike. Here, outside the barrel, so the pages that never join anything do not load them.
 /** The people leading invite by username; the answer names who was invited and who was passed over. */
-export function useInvite() {
+function useInvite() {
   const api = useApi();
   return useWrite<
     { readId: string; usernames: string[] },
@@ -171,6 +189,35 @@ export function useInvite() {
     write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
     invalidates: reads,
   });
+}
+
+/** "Invite by username": the box, and who the last sending reached. */
+export function useInviteBox(readId: string) {
+  const invite = useInvite();
+  const [text, setText] = useState("");
+  const [said, setSaid] = useState<string | null>(null);
+  const usernames = text.split(/[\s,]+/).filter(Boolean);
+  return {
+    text,
+    setText,
+    said,
+    label: invite.pending ? "Inviting..." : "Invite",
+    disabled: invite.pending || usernames.length === 0,
+    error: invite.error,
+    async send() {
+      const done = await invite.run({ readId, usernames });
+      if (!done) return;
+      setText("");
+      setSaid(
+        [
+          done.invited.length > 0 && `Invited ${done.invited.join(", ")}.`,
+          done.skipped.length > 0 && `Could not invite ${done.skipped.join(", ")}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    },
+  };
 }
 
 /** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
@@ -189,7 +236,8 @@ export function useJoinAsks(idOrSlug: string, code?: string) {
  * are still loading: the join button waits on it.
  */
 export function useJoinAnswers(idOrSlug: string, code?: string) {
-  const asks = useJoinAsks(idOrSlug, code).data;
+  const loaded = useJoinAsks(idOrSlug, code);
+  const asks = loaded.data;
   const [agree, setAgree] = useState(false);
   const [typed, setTyped] = useState<string[]>([]);
   const questions = asks?.questions ?? [];
@@ -208,6 +256,7 @@ export function useJoinAnswers(idOrSlug: string, code?: string) {
     answer: (at: number, text: string) =>
       setTyped(answers.map((was, i) => (i === at ? text : was))),
     input,
+    error: loaded.isError ? "What joining asks did not load. Try again in a moment." : null,
     ready: !!asks && (!rules || agree) && answers.every((a) => a.trim() !== ""),
   };
 }

@@ -1,5 +1,5 @@
 import { useRotateInviteCode } from "@foxing/client";
-import { useInvite } from "@foxing/client/book-clubs";
+import { useInviteBox } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { FormError } from "../ui";
@@ -24,14 +24,13 @@ export function JoinLink({
   const hydrated = useHydrated();
   const [copied, setCopied] = useState<boolean | null>(null);
   const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
-  const invite = useInvite();
-  const [sent, setSent] = useState<{ invited: string[]; skipped: string[] } | null>(null);
+  const invite = useInviteBox(readId);
   // The picture is the link as a QR code, drawn here: the drawing code loads only when it is asked for.
-  const [grid, setGrid] = useState<boolean[][] | null>(null);
+  const [picture, setPicture] = useState<{ size: number; path: string } | null>(null);
   async function showCode() {
-    if (grid) return setGrid(null);
-    const { encode } = await import("uqr");
-    setGrid(encode(link, { border: 0 }).data);
+    if (picture) return setPicture(null);
+    const { codePicture } = await import("@foxing/client/code-picture");
+    setPicture(codePicture(link));
   }
   return (
     <section className="cap-stack" data-gap="3">
@@ -87,25 +86,20 @@ export function JoinLink({
           Email the link
         </a>
         <button type="button" className="cap-btn" data-size="sm" onClick={() => void showCode()}>
-          {grid ? "Hide the code picture" : "Show a code picture to scan"}
+          {picture ? "Hide the code picture" : "Show a code picture to scan"}
         </button>
       </div>
-      {grid ? (
+      {picture ? (
         <svg
           role="img"
           aria-label={`A code picture that opens the join link for ${name}`}
-          viewBox={`0 0 ${grid.length + 8} ${grid.length + 8}`}
+          viewBox={`0 0 ${picture.size} ${picture.size}`}
           width="192"
           height="192"
           shapeRendering="crispEdges"
         >
           <rect width="100%" height="100%" fill="#fff" />
-          <path
-            fill="#000"
-            d={grid
-              .flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : "")))
-              .join("")}
-          />
+          <path fill="#000" d={picture.path} />
         </svg>
       ) : null}
       <form
@@ -114,32 +108,25 @@ export function JoinLink({
         data-align="start"
         onSubmit={(e) => {
           e.preventDefault();
-          const box = e.currentTarget.elements.namedItem("usernames") as HTMLInputElement;
-          const usernames = box.value.split(/[\s,]+/).filter(Boolean);
-          if (usernames.length === 0) return;
-          void invite.run({ readId, usernames }).then((done) => {
-            if (!done) return;
-            setSent(done);
-            box.value = "";
-          });
+          void invite.send();
         }}
       >
         <label className="cap-stack" data-gap="2">
           <span className="group-label">Invite by username</span>
           <input
-            name="usernames"
+            value={invite.text}
+            onChange={(e) => invite.setText(e.target.value)}
             placeholder="ann, bob"
             autoCapitalize="none"
             className="cap-input py-2 fx-club-new-input"
           />
         </label>
-        <button type="submit" className="cap-btn" data-size="sm" disabled={invite.pending}>
-          {invite.pending ? "Inviting..." : "Invite"}
+        <button type="submit" className="cap-btn" data-size="sm" disabled={invite.disabled}>
+          {invite.label}
         </button>
-        {sent ? (
+        {invite.said ? (
           <p className="cap-text" data-size="small" data-face="ui" role="status">
-            {sent.invited.length > 0 ? `Invited ${sent.invited.join(", ")}. ` : ""}
-            {sent.skipped.length > 0 ? `Could not invite ${sent.skipped.join(", ")}.` : ""}
+            {invite.said}
           </p>
         ) : null}
         <FormError error={invite.error} />

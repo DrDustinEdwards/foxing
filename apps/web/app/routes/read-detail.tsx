@@ -19,6 +19,7 @@ import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { personName, readLine } from "@foxing/client/read-words";
+import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
 import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
@@ -120,6 +121,7 @@ function ChapterRow({
   chapter: ReadPageChapter;
   seats: number;
 }) {
+  const group = chapterLine(chapter, seats);
   const state = chapter.finishedAt ? (
     "Finished"
   ) : chapter.isOpen ? (
@@ -140,10 +142,7 @@ function ChapterRow({
       )}
       <span className="fx-club-schedule-caps">
         {state}
-        {chapter.isOpen ? ` · ${chapter.finishedCount} of ${seats} finished` : ""}
-        {chapter.waiting > 0
-          ? ` · ${chapter.waiting} ${chapter.waiting === 1 ? "comment" : "comments"} waiting`
-          : ""}
+        {group ? ` · ${group}` : ""}
       </span>
     </li>
   );

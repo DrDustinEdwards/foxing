@@ -4,7 +4,7 @@ import { useCreatePoll } from "@foxing/client";
 import { useAddWanted, useClubShelf, useRemoveWanted } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { pollFromWanted } from "@foxing/client/talk-forms";
-import { COMING_UP, goalWords, recordWords, starsWords } from "@foxing/client/talk-words";
+import { bestWords, COMING_UP, goalWords, recordWords } from "@foxing/client/talk-words";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
@@ -198,8 +198,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
                 {record.best.map((b) => (
                   <li key={b.read.id} className="cap-text" data-size="small" data-face="ui">
                     <Link to={`/reads/${b.read.slug ?? b.read.id}`}>{b.book.title}</Link> ·{" "}
-                    {starsWords(b.averageHalf ?? 0)} from {b.ratings}{" "}
-                    {b.ratings === 1 ? "member" : "members"}
+                    {bestWords(b)}
                   </li>
                 ))}
               </ol>

@@ -47,7 +47,7 @@ export function useJoinAsksForm(idOrSlug: string, code?: string) {
         ) : null}
       </div>
     ) : null;
-  return { fields, input: asks.input, ready: asks.ready };
+  return { fields, input: asks.input, ready: asks.ready, error: asks.error };
 }
 
 const seenKey = (id: string) => `foxing:welcome:${id}`;

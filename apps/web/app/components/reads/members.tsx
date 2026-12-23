@@ -8,7 +8,7 @@ import {
 } from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { money, personName, priceWords } from "@foxing/client/read-words";
-import { progressWords } from "@foxing/client/talk-words";
+import { BELL, LEAVE_WORDS, progressWords } from "@foxing/client/talk-words";
 import type { GroupBell, Order, ReadPeoplePage, ReadPrice } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -55,12 +55,6 @@ export function Members({
     </section>
   );
 }
-
-const BELL: { value: GroupBell; label: string }[] = [
-  { value: "all", label: "Everything" },
-  { value: "replies", label: "Only replies to me" },
-  { value: "off", label: "Nothing" },
-];
 
 /** The bell: what this read or club may tell the reader about. News of their own seat and money always comes. */
 export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) {
@@ -166,13 +160,11 @@ export function Leave({
       <label className="cap-cluster" data-gap="3">
         <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
         <span className="cap-text" data-size="small" data-face="ui">
-          Take down what I wrote here as I go
+          {LEAVE_WORDS.ask}
         </span>
       </label>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {takeDown
-          ? "Your posts will show as taken down, and the notes you shared here become yours alone."
-          : "Your posts and shared notes stay for the others."}
+        {takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}
       </p>
       <div className="cap-cluster" data-gap="3">
         <button

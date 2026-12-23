@@ -1,5 +1,5 @@
 // The fields of a read, shared by "Start a read" and the leader's Details: one set of inputs and one way to read them back.
-import { EVERY_DAY } from "@foxing/client/read-form";
+import { EVERY_DAY, JOINING_HELP } from "@foxing/client/read-form";
 import type { BookRef, ReadInfo, ReadPace } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
@@ -81,22 +81,17 @@ function JoiningFields({
 }) {
   return (
     <>
-      <TextBox
-        id="rules"
-        label="Rules"
-        help="Shown before joining. Joining agrees to them."
-        value={from?.rules}
-      />
+      <TextBox id="rules" label="Rules" help={JOINING_HELP.rules} value={from?.rules} />
       <TextBox
         id="joinQuestions"
         label="Questions for people who join"
-        help="One question on each line, five at most. Only you and your co-leaders see the answers."
+        help={JOINING_HELP.joinQuestions}
         value={from?.joinQuestions.join("\n")}
       />
       <TextBox
         id="welcome"
         label="Welcome message"
-        help="Shown once to each person when they get their seat."
+        help={JOINING_HELP.welcome}
         value={from?.welcome}
       />
     </>
