@@ -15,8 +15,11 @@ export class StripeError extends Error {
     what: string,
     /** Stripe's error type, such as `idempotency_error`. */
     public stripeType: string | null = null,
+    /** Which field Stripe would not take. Its names are ours, never a person's words. */
+    param: string | null = null,
   ) {
-    super(`Stripe ${what} answered ${httpStatus}${stripeCode ? ` (${stripeCode})` : ""}.`);
+    const why = [stripeCode ?? stripeType, param && `param ${param}`].filter(Boolean).join(", ");
+    super(`Stripe ${what} answered ${httpStatus}${why ? ` (${why})` : ""}.`);
     this.name = "StripeError";
   }
   /** Not a no: a key used before with other parameters means the first request went through (https://docs.stripe.com/api/idempotent_requests). */
@@ -72,10 +75,10 @@ export function stripeCaller(secretKey: string) {
     });
     if (!res.ok) {
       const problem = (await res.json().catch(() => null)) as {
-        error?: { code?: string; type?: string };
+        error?: { code?: string; type?: string; param?: string };
       } | null;
-      const { code = null, type = null } = problem?.error ?? {};
-      throw new StripeError(res.status, code, `${method} ${path}`, type);
+      const { code = null, type = null, param = null } = problem?.error ?? {};
+      throw new StripeError(res.status, code, `${method} ${path}`, type, param);
     }
     return (await res.json()) as T;
   }

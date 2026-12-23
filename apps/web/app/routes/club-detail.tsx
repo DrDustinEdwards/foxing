@@ -1,6 +1,7 @@
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { useReadLive } from "@foxing/client";
 import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
-import { personName } from "@foxing/client/read-words";
+import { personName, priceWords } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
 import type { BookClubMemberPage, BookClubPublicPage, ClubMemberCan } from "@foxing/types";
@@ -21,6 +22,7 @@ import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
+import { UpdateCard } from "~/components/update-card";
 import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
@@ -33,6 +35,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const page = await views.bookClubPage(db, params.slug, userId, {
     code,
     affiliate: affiliateConfig(env),
+    isAdmin: (email) => isAdminEmail(env, email),
   });
   // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
   if (!reader) {
@@ -102,6 +105,7 @@ function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null 
         </div>
       )}
       <GetTheBook page={props.page} />
+      {club.price ? <p className="cap-text">Dues: {priceWords(club.price)}</p> : null}
       {signIn ? (
         <SignInToJoin href={signIn} />
       ) : (
@@ -129,14 +133,15 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
   const canWrite = useMayWrite(seat);
-  // What the leader lets members do; the leaders do all of it.
-  const may = (what: ClubMemberCan) => leads || club.memberCan.includes(what);
+  // What the leader lets members do, while they are not muted; the leaders do all of it.
+  const may = (what: ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));
   const navigate = useNavigate();
   useReadLive(club.id);
 
   return (
     <>
       <Welcome id={club.id} joinedAt={seat.joinedAt} />
+      {seat.status === "past_due" ? <UpdateCard what="your dues" /> : null}
       <p className="cap-text" data-size="small" data-face="ui">
         <Link to={`/clubs/${slug}/year`}>Our year</Link>
       </p>
@@ -166,7 +171,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             readId={club.id}
             base={`/reads/${slug}`}
             threads={page.threads}
-            canWrite={canWrite && may("post")}
+            canWrite={may("post")}
             leads={leads}
           />
           <PollsSection
@@ -175,7 +180,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             leads={leads}
             member={may("poll") ? viewerId : undefined}
           />
-          <ClubWantList clubId={club.id} canWrite={canWrite} />
+          <ClubWantList clubId={club.id} canWrite={canWrite} canPoll={may("poll")} />
           {page.readBefore.length > 0 ? (
             <section className="cap-stack" data-gap="4">
               <h2 className="cap-title" data-size="3">
@@ -201,7 +206,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             owner={seat.role === "owner"}
           />
           <ClubRecord clubId={club.id} />
-          {seat.role === "owner" || !club.price ? null : (
+          {seat.role === "owner" || !page.takesMoney ? null : (
             <GiveSection
               readId={club.id}
               price={club.price}

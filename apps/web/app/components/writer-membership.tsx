@@ -5,7 +5,8 @@ import type { MySeat, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { GiveForm } from "./clubs/club-money";
-import { ConfirmAdult, FOR_ADULTS, Join, TO_PAY } from "./reads/join";
+import { AdultStep } from "~/components/adult-step";
+import { FOR_ADULTS, Join, TO_PAY } from "./reads/join";
 import { Leave, Payment } from "./reads/members";
 import { FormError } from "./ui";
 import { UpdateCard } from "./update-card";
@@ -79,7 +80,7 @@ export function Support({ page, loginHref }: { page: WriterPage; loginHref: stri
       ) : page.viewer.adult ? (
         <GiveForm readId={page.id} label="Give" />
       ) : (
-        <ConfirmAdult why={TO_PAY} onConfirmed={reload} />
+        <AdultStep why={TO_PAY} onConfirmed={reload} />
       )}
     </section>
   );
@@ -94,7 +95,7 @@ export function AdultsOnly({ page, loginHref }: { page: WriterPage; loginHref: s
         {FOR_ADULTS.writer} <Link to={loginHref}>Sign in</Link> to read it.
       </p>
     );
-  return <ConfirmAdult why={FOR_ADULTS.writer} onConfirmed={reload} />;
+  return <AdultStep why={FOR_ADULTS.writer} onConfirmed={reload} />;
 }
 
 /** A follower's email is the writer's only when the follower ticks this, and they must be 18. */
@@ -105,7 +106,7 @@ export function ShareEmail({ page }: { page: WriterPage }) {
 
   if (asking && !page.viewer.adult)
     return (
-      <ConfirmAdult
+      <AdultStep
         why="Sharing your email needs you to be 18 or over."
         onConfirmed={() => {
           setAsking(false);

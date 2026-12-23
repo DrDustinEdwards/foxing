@@ -1,3 +1,4 @@
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 // Book clubs. Only what is the club's alone is here: its list, its page, making and closing one, and "Pick our next book". A club's
 // seats, talk, polls and people are a read's own routes on the club's id (routes/reads.ts, routes/read-talk.ts).
 import { CSV_CONTENT_TYPE, recordsCsv } from "@dustinedwards/site-runtime/csv";
@@ -61,6 +62,7 @@ bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   const page = await views.bookClubPage(c.get("db"), c.req.param("idOrSlug"), viewerId, {
     code: c.req.query("code"),
     affiliate: affiliateOf(c),
+    isAdmin: (email) => isAdminEmail(c.env, email),
   });
   if (!page) throw errors.notFound("Book club not found.");
   return c.json(page);

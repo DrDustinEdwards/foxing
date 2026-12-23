@@ -228,14 +228,16 @@ function Meeting({
                 >
                   Change
                 </button>
-                <button
-                  type="button"
-                  disabled={cancel.pending}
-                  onClick={() => void cancel.run({ readId, meetingId: m.id })}
-                  className="fx-club-schedule-btn-2"
-                >
-                  Call off
-                </button>
+                {past && !sets ? null : (
+                  <button
+                    type="button"
+                    disabled={cancel.pending}
+                    onClick={() => void cancel.run({ readId, meetingId: m.id })}
+                    className="fx-club-schedule-btn-2"
+                  >
+                    Call off
+                  </button>
+                )}
                 {m.repeat && !past ? (
                   <button
                     type="button"

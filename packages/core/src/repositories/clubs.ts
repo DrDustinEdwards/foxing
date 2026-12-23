@@ -281,7 +281,12 @@ export async function setMemberStatus(
 ): Promise<ClubMember | null> {
   const [row] = await db
     .update(clubMembers)
-    .set({ status, ...extra })
+    // The leader's leave to see the earnings goes with the seat, and does not come back with a new one.
+    .set({
+      status,
+      ...((status === "left" || status === "banned") && { seesMoney: false }),
+      ...extra,
+    })
     .where(
       and(
         eq(clubMembers.clubId, clubId),

@@ -1,10 +1,11 @@
 // Taking a seat: in a read, in a book club, or as a member of a writer's page, which is the same seat under other words.
-import { useConfirmAdult, useJoinByCode, useJoinRead, useSeatCheckout } from "@foxing/client";
+import { useJoinByCode, useJoinRead, useSeatCheckout } from "@foxing/client";
 import { priceWords } from "@foxing/client/read-words";
 import type { MySeat, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
 import { useJoinAsksForm } from "./join-asks";
+import { AdultStep } from "~/components/adult-step";
 
 type What = "read" | "club" | "writer";
 
@@ -39,25 +40,6 @@ export type JoinProps = {
   /** The viewer has said they are 18 or over. */
   adult: boolean;
 };
-
-/** Asks a reader to say they are 18 or over, with the reason why. */
-export function ConfirmAdult({ why, onConfirmed }: { why: string; onConfirmed: () => void }) {
-  const { run, pending, error } = useConfirmAdult();
-  return (
-    <div className="cap-stack" data-gap="3" data-align="start">
-      <p className="cap-text">{why}</p>
-      <button
-        type="button"
-        className="cap-btn"
-        disabled={pending}
-        onClick={() => void run().then((done) => done && onConfirmed())}
-      >
-        I am 18 or over
-      </button>
-      <FormError error={error} />
-    </div>
-  );
-}
 
 /**
  * Joining: straight in when it is free, by way of the leader when it asks first, and on to payment when a seat has a price. One for
@@ -110,7 +92,7 @@ export function Join({
   const paid = price && price.kind !== "group" ? price : null;
   if ((adultsOnly || paid) && !confirmed)
     return (
-      <ConfirmAdult
+      <AdultStep
         why={adultsOnly ? FOR_ADULTS[what] : TO_PAY}
         onConfirmed={() => setConfirmed(true)}
       />

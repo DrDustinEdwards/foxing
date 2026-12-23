@@ -11,9 +11,36 @@ import { tellGiver } from "../repositories/money-notices";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
 import { type Money, closeCheckout } from "./orders";
-import { answersTo } from "./seats";
+import { answersTo, joinRead, requireRoom } from "./seats";
 
 const DAY = 24 * 60 * 60_000;
+
+/**
+ * A gift's holder who has to be let in, or to wait for a place, is put in the queue: a link-only club offers no other way to ask.
+ */
+async function queueFirst(
+  db: Db,
+  userId: string,
+  club: clubsRepo.Club,
+  seat: clubsRepo.ClubMember | null,
+  input: JoinReadInput,
+  now: Date,
+) {
+  if (seat?.status === "pending_payment" || seat?.status === "invited") return;
+  const queued = seat?.status === "requested" || seat?.status === "waitlisted";
+  if (!queued && !club.memberApproval) {
+    const full = await requireRoom(db, club, seat, now).then(
+      () => false,
+      () => true,
+    );
+    if (!full) return;
+  }
+  const { status } = await joinRead(db, { userId }, club.id, input, { viaCode: true, now });
+  if (status === "requested")
+    throw domainErrors.conflict("We asked the leader to let you in. Open this link again after.");
+  if (status === "waitlisted")
+    throw domainErrors.conflict("You are on the waiting list. Open this link again once in.");
+}
 
 /**
  * POST /gifts/:code/claim: the person who opens a paid gift's link takes its seat. A gift is claimed once. For dues, the month or
@@ -46,6 +73,7 @@ export async function claimGift(
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
+  await queueFirst(m.db, userId, club, seat, input, now);
   // A gift pays for the place; the person taking it still agrees to the rules and answers the questions.
   const asked = answersTo(club, input, seat);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.

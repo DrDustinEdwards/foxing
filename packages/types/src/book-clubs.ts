@@ -113,6 +113,8 @@ export interface BookClubPublicPage {
 export interface BookClubMemberPage {
   view: "member";
   club: BookClubCard;
+  /** Whether the club can be given money: its leader can be paid. */
+  takesMoney: boolean;
   seat: MySeat;
   getTheBook: ClubBookLinks[];
   /** The club's finished reads, newest first. */

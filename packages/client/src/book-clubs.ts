@@ -9,6 +9,7 @@ import { useState } from "react";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
+import { useCreatePoll } from "./read-talk";
 import { useReadPeople } from "./reads";
 import { ratingsWords } from "./talk-words";
 
@@ -407,3 +408,12 @@ export function useSetHost() {
     invalidates: () => [keys.readPages],
   });
 }
+
+/** The want list's shelf and its three writes, the same on the web and the phone. */
+export function useWantList(clubId: string) {
+  const shelf = useClubShelf(clubId).data;
+  return { shelf, add: useAddWanted(), remove: useRemoveWanted(), poll: useCreatePoll() };
+}
+
+/** What the web and phone want lists are told: whether the reader may add to it, and may start a poll from it. */
+export type WantListProps = { clubId: string; canWrite: boolean; canPoll: boolean };

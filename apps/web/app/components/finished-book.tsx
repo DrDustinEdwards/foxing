@@ -6,7 +6,8 @@ import type { BookRef, Order, WriterBook } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { leave } from "./clubs/club-money";
-import { ConfirmAdult, TO_PAY } from "./reads/join";
+import { AdultStep } from "~/components/adult-step";
+import { TO_PAY } from "./reads/join";
 import { FormError } from "./ui";
 
 /** `loginHref` is null for a signed-in reader. */
@@ -32,7 +33,7 @@ export function BuyBook({
     setAsking(false);
     leave(await run());
   }
-  if (asking) return <ConfirmAdult why={TO_PAY} onConfirmed={() => void buy()} />;
+  if (asking) return <AdultStep why={TO_PAY} onConfirmed={() => void buy()} />;
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       <button

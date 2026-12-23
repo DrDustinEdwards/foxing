@@ -21,7 +21,8 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
  * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
  * reader's seat, which its buyer cannot take back, and its month or year began when it was claimed. A donation: only when the leader
- * gives it back. A finished ebook: as a self-paced read, and at any time once Foxing has taken the book down.
+ * gives it back. A month or year past due: nothing, except by the leader's own refund. A finished ebook: as a self-paced read,
+ * and at any time once Foxing has taken the book down.
  */
 export function refundableCents(a: {
   by: RefundAsk;
@@ -52,6 +53,8 @@ export function refundableCents(a: {
   if (a.order.kind === "ticket") return a.meetingAt && a.now < a.meetingAt ? left : 0;
   if (a.order.kind === "gift" && (!a.order.forUserId || a.by === "buyer"))
     return a.order.forUserId ? 0 : left;
+  // The newest payment of a month or year now past due bought the one before it, which has been had.
+  if (a.order.status === "past_due" && recurs(a.order.priceKind)) return 0;
   if (a.dues) {
     const end = a.order.periodEnd?.getTime();
     const days = periodDays(a.order.priceKind);
