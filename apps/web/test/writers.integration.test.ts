@@ -607,13 +607,13 @@ describe("finding writers", () => {
     const book = await release();
     await putOn(book);
     const [row] = await db().select().from(schema.books).where(eq(schema.books.id, book.id));
-    expect(await views.afterChapter(db(), null, row)).toMatchObject({
+    expect(await views.afterChapter(db(), null, row, () => false)).toMatchObject({
       writer: { username: "ada" },
       hasMembership: true,
       isFollowing: false,
       recommends: [{ username: "bo" }],
     });
-    expect(await views.afterChapter(db(), "ada", row)).toBeNull();
+    expect(await views.afterChapter(db(), "ada", row, () => false)).toBeNull();
     await setPage({ isOpen: false }, "bo");
     expect((await pageOf())!.recommends).toEqual([]);
     await setPage({}, "bo");

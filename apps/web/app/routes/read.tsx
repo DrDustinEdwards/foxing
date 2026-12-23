@@ -1,4 +1,5 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { bookKind, bookNotes, catalogRepo, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
@@ -27,7 +28,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
   const [layers, after] = await Promise.all([
     bookNotes(db, userId, row, { read: read?.id }),
-    views.afterChapter(db, userId, row),
+    views.afterChapter(db, userId, row, (email) => isAdminEmail(env, email)),
   ]);
   const { epubUrl: _epubUrl, ...book } = page.book;
 

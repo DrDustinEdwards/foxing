@@ -274,6 +274,7 @@ export async function afterChapter(
     Book,
     "id" | "addedBy" | "freeChapters" | "freeAfterDays" | "withdrawnAt" | "priceCents"
   >,
+  isAdmin: (email: string) => boolean,
 ): Promise<W.AfterChapter | null> {
   if (!book.addedBy || !isOnPage(book) || viewerId === book.addedBy) return null;
   const viewer = await pageFor(db, book.addedBy, viewerId);
@@ -291,7 +292,11 @@ export async function afterChapter(
     isFollowing: !!follow,
     isMember: viewer.member,
     hasMembership: !!viewer.page.priceCents,
-    canBuy: !!book.priceCents && !owned && (await isFinished(db, book.id)),
+    canBuy:
+      !!book.priceCents &&
+      !owned &&
+      !!(await paysTo(db, book.addedBy, isAdmin)) &&
+      (await isFinished(db, book.id)),
     recommends,
   };
 }
