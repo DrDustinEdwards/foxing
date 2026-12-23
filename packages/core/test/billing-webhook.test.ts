@@ -747,9 +747,10 @@ describe("the Stripe client", () => {
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { body: {} },
       { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
-      ...[{ body: {} }, { body: {} }, { body: {} }],
-      // The new card is refused for the second: it stays open, and Stripe's event says so.
-      { status: 402, body: { error: { code: "card_declined" } } },
+      { body: {} },
+      { body: {} },
+      { body: {} },
+      { status: 402, body: { error: { code: "card_declined" } } }, // the second stays open
     );
     expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
     expect(paths(sent)).toEqual([
