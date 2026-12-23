@@ -26,7 +26,8 @@ export const checkoutOpen = () =>
 
 /** Whether a read or club takes money at all. One currency for now: the card fee Stripe reports and a leader's debt are both counted in Foxing's own. */
 export const sells = (club: Club) =>
-  !!club.publishedAt && !club.cancelledAt && club.currency === "usd";
+  // A club or read with no price of its own has no currency, and charges in Foxing's own.
+  !!club.publishedAt && !club.cancelledAt && (club.currency ?? "usd") === "usd";
 
 /**
  * Whether this buyer may pay this read's or club's leader, and where the money goes: "house" when the leader is one of Foxing's
@@ -59,9 +60,18 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
     throw domainErrors.conflict("This read has finished.");
 }
 
-/** The page a read's or a book club's checkout comes back to. */
-export const clubPage = (origin: string, club: Club) =>
-  `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
+/** What a seat is called on Stripe's page and receipt. */
+export function seatName(club: Club, group: boolean): string {
+  if (club.isWriter) return `Membership: ${club.name}`;
+  return group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`;
+}
+
+/** The page a checkout comes back to: the read's, the book club's, or the writer's own. */
+export async function clubPage(db: Db, origin: string, club: Club): Promise<string> {
+  if (club.isWriter)
+    return `${origin}/writers/${(await profilesRepo.getProfileById(db, club.creatorId))?.username}`;
+  return `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
+}
 
 export type OpenedCheckout = W.CheckoutResult | W.StoreCheckoutResult;
 
@@ -116,10 +126,36 @@ export async function openCheckout(
   } catch (err) {
     // Stripe answers 409 while the first request with this key is still running.
     if (err instanceof StripeError && err.httpStatus === 409) throw checkoutOpen();
+    // The order was opened before something about its checkout changed (the sales tax switch), so its key is spent on the old page.
+    // That page is closed before the order is, or both it and the next one could be paid.
+    if (
+      err instanceof StripeError &&
+      err.stripeType === "idempotency_error" &&
+      order.stripeCheckoutId
+    ) {
+      await m.client.expireCheckoutSession(order.stripeCheckoutId);
+      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+      throw domainErrors.conflict("That checkout was out of date. Try again.");
+    }
     if (err instanceof StripeError && err.refused)
       await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
     throw err;
   }
+}
+
+/**
+ * A new pending order. A book's is claimed, so the one already open is found; a meeting's second tab is refused by the unique index on
+ * its pending orders.
+ */
+export async function newOrder(
+  db: Db,
+  values: Parameters<typeof claimOrder>[1],
+  now: Date,
+): ReturnType<typeof claimOrder> {
+  if (values.bookId) return claimOrder(db, values, now);
+  return ordersRepo.insertOrder(db, values).catch(() => {
+    throw checkoutOpen();
+  });
 }
 
 /** The buyer's pending order for this thing, made now or found: the unique index on pending orders is the claim. */
@@ -128,13 +164,12 @@ export async function claimOrder(
   values: Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string },
   now: Date,
 ): Promise<Order> {
-  const clubId = values.clubId ?? null;
   const same = (o: Order) =>
     o.priceKind === values.priceKind &&
     o.provider === (values.provider ?? "stripe") &&
     o.seatCount === (values.seatCount ?? 1) &&
     o.amountCents === values.amountCents;
-  const open = await ordersRepo.getPendingOrder(db, values.userId, clubId);
+  const open = await ordersRepo.getPendingOrder(db, values.userId, values);
   if (open) {
     const fresh = open.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
     if (fresh && same(open)) return open;
@@ -146,7 +181,7 @@ export async function claimOrder(
     return await ordersRepo.insertOrder(db, { ...values, createdAt: now, updatedAt: now });
   } catch {
     // Lost a race with the buyer's other tab, which holds the claim now.
-    const theirs = await ordersRepo.getPendingOrder(db, values.userId, clubId);
+    const theirs = await ordersRepo.getPendingOrder(db, values.userId, values);
     if (theirs && same(theirs)) return theirs;
     throw checkoutOpen();
   }

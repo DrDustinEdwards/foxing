@@ -11,7 +11,7 @@ import * as ordersRepo from "../repositories/orders";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { notBlocked } from "../repositories/safety";
-import { clubMembers, profiles, user } from "../schema";
+import { clubMembers, follows, profiles, user } from "../schema";
 import { sharedProgress } from "./read-progress";
 import { ms } from "./wire";
 
@@ -143,7 +143,7 @@ function seated(db: Db, clubId: string, ...only: (SQL | undefined)[]) {
     .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED), ...only));
 }
 
-/** Current seats whose reader ticked the box, for the leader alone. */
+/** The addresses the leader may see: current seats whose reader ticked the box and, on a writer's page, followers who did. */
 export async function readEmails(db: Db, readId: string, leaderId: string): Promise<W.ReadEmails> {
   const rows = await seated(
     db,
@@ -151,8 +151,26 @@ export async function readEmails(db: Db, readId: string, leaderId: string): Prom
     eq(clubMembers.shareEmail, true),
     ne(clubMembers.userId, leaderId),
   ).orderBy(clubMembers.shareEmailAt);
+  const followers = (await clubsRepo.getClubById(db, readId))?.isWriter
+    ? await db
+        .select({
+          userId: user.id,
+          name: sql<string>`coalesce(${profiles.displayName}, ${profiles.username}, ${user.name})`,
+          email: user.email,
+          sharedAt: follows.shareEmailAt,
+        })
+        .from(follows)
+        .innerJoin(user, eq(user.id, follows.followerId))
+        .leftJoin(profiles, eq(profiles.id, follows.followerId))
+        .where(and(eq(follows.followingId, leaderId), eq(follows.shareEmail, true)))
+        .orderBy(follows.shareEmailAt)
+    : [];
+  // A member who also follows is one person, once, as a member.
+  const people = new Map(
+    [...followers.map((f) => ({ ...f, joinedAt: null })), ...rows].map((r) => [r.userId, r]),
+  );
   return {
-    emails: rows.map(({ userId, name, email, sharedAt, joinedAt }) => ({
+    emails: [...people.values()].map(({ userId, name, email, sharedAt, joinedAt }) => ({
       userId,
       name,
       email,

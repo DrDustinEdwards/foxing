@@ -16,6 +16,7 @@ import { createHmac, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
+const { writers } = await import("./stripe-sandbox-writers.mjs");
 const BASE = "http://localhost:5173";
 const vars = Object.fromEntries(
   readFileSync(new URL("../.dev.vars", import.meta.url), "utf8")
@@ -36,7 +37,8 @@ process.env.E2E_PASSKEY_PRIVATE_KEY ??= generateKeyPairSync("ec", { namedCurve: 
   .toString("base64");
 const { d1, seedAccount } = await import("./e2e-account.mjs");
 const { signInWithPasskey } = await import("../e2e/passkey.ts");
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { pay } = await import("./stripe-sandbox-pay.mjs");
+const { payout } = await import("./stripe-sandbox-payout.mjs");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let asked = 0;
@@ -143,59 +145,12 @@ async function eventsUntil(type, tries = 12) {
 }
 
 /** The five-minute job, the only place money moves after a payment. */
-async function sweep() {
-  const res = await fetch(
-    `${BASE}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("*/5 * * * *")}`,
-  );
-  if (!res.ok) throw new Error(`The five-minute job answered ${res.status}.`);
+async function job(cron) {
+  const res = await fetch(`${BASE}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(cron)}`);
+  if (!res.ok) throw new Error(`The scheduled jobs answered ${res.status}.`);
   await sleep(1500);
 }
-
-/** Pays one of Stripe's hosted pages with a test card, as a person would. The form sits in a frame of js.stripe.com. */
-async function pay(url, card = "4242424242424242") {
-  const proxy = process.env.HTTPS_PROXY;
-  const browser = await chromium.launch({
-    ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
-    ...(proxy ? { proxy: { server: proxy, bypass: "localhost,127.0.0.1" } } : {}),
-  });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
-  try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90_000 });
-    let form;
-    for (let i = 0; i < 60 && !form; i++) {
-      for (const frame of page.frames())
-        if (
-          frame !== page.mainFrame() &&
-          (await frame
-            .getByText("Payment method")
-            .count()
-            .catch(() => 0))
-        )
-          form = frame;
-      if (!form) await page.waitForTimeout(1000);
-    }
-    if (!form) throw new Error("Stripe's payment form did not load.");
-    const number = form.locator('input[name="number"]');
-    if (!(await number.isVisible().catch(() => false)))
-      await form.getByText("Card", { exact: true }).first().click();
-    await number.fill(card);
-    await form.locator('input[name="expiry"]').fill("12 / 34");
-    await form.locator('input[name="cvc"]').fill("123");
-    await form.locator('input[name="name"]').fill("Sandbox Buyer");
-    const zip = form.locator('input[name="postalCode"]');
-    if (await zip.isVisible().catch(() => false)) await zip.fill("78731");
-    const link = form.locator('input[name="linkOptIn"]');
-    if (await link.isChecked().catch(() => false)) await link.uncheck({ force: true });
-    await form
-      .getByRole("button", { name: /^(pay|subscribe|start trial)/i })
-      .last()
-      .click();
-    await page.waitForURL((u) => !u.hostname.endsWith("stripe.com"), { timeout: 90_000 });
-    return page.url();
-  } finally {
-    await browser.close();
-  }
-}
+const sweep = () => job("*/5 * * * *");
 
 // What the app wrote down, read through its own API, and through D1 where no route shows it.
 const orderOf = async (name, id) => (await must(name, "GET", `/orders/${id}`)).order;
@@ -227,9 +182,9 @@ function skip(what, err) {
 /** A club of the house's with this price; returns its id. */
 async function club(price) {
   const made = await must("house", "POST", "/clubs", {
-    name: `Sandbox ${price.kind} ${run}`,
+    name: `Sandbox ${price?.kind ?? "free"} ${run}`,
     visibility: "public",
-    price: { currency: "usd", ...price },
+    ...(price && { price: { currency: "usd", ...price } }),
   });
   return made.club.id;
 }
@@ -463,6 +418,45 @@ const scenarios = {
     check("deleting the account deletes the Stripe customer", at.deleted === true);
   },
 
+  async writers() {
+    await writers({
+      must,
+      person,
+      api,
+      pay,
+      eventsUntil,
+      check,
+      orderOf,
+      sql,
+      d1,
+      sweep,
+      emailOf,
+      run,
+    });
+  },
+
+  /** A club with no price of its own: a donation, and a ticket to a meeting, on Stripe's page. */
+  async free() {
+    const id = await club(null);
+    await must("ivy", "POST", `/reads/${id}/join`, {});
+    const { meeting } = await must("house", "POST", `/reads/${id}/meetings`, {
+      title: "Night",
+      meetingDate: Date.now() + 86_400_000,
+    });
+    await must("house", "PUT", `/meetings/${meeting.id}/money`, { priceCents: 800 });
+    const give = await must("ivy", "POST", `/reads/${id}/give`, { amountCents: 500 });
+    await pay(give.url);
+    await eventsUntil("checkout.session.completed");
+    check("a free club's donation is paid", (await orderOf("ivy", give.orderId)).status === "paid");
+    const ticket = await must("ivy", "POST", `/meetings/${meeting.id}/checkout`);
+    await pay(ticket.url);
+    await eventsUntil("checkout.session.completed");
+    check(
+      "a free club's meeting ticket is paid",
+      (await orderOf("ivy", ticket.orderId)).status === "paid",
+    );
+  },
+
   /** A leader's own account, the transfer of their share, its reversal on a refund, and a payout. Needs Connect. */
   async connect() {
     const start = await api("lee", "POST", "/me/leader/onboarding");
@@ -471,6 +465,13 @@ const scenarios = {
       start.status === 200 && !!start.json?.url,
       `${start.status}`,
     );
+  },
+
+  /** A leader is paid, when LEADER_ACCOUNT names a sandbox account that has been through Stripe's form. */
+  async payout() {
+    const account = process.env.LEADER_ACCOUNT;
+    if (!account) return console.log("  skip payout: LEADER_ACCOUNT is not set");
+    await payout({ account, run, must, buy, sweep, job, check, sql, orderOf, eventsUntil });
   },
 };
 

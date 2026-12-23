@@ -15,7 +15,11 @@ import type { Route } from "./+types/read-chapter";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId, leads } = await seatViewer(context, request);
-  const page = await gated(() => views.chapterPage(db, viewerId, params.slug, params.chapterId));
+  const page = await gated(
+    () => views.chapterPage(db, viewerId, params.slug, params.chapterId),
+    // A chapter on a writer's page has no page of its own: it opens in the reader.
+    () => views.writerChapterPath(db, params.slug, params.chapterId),
+  );
   return { page, viewerId, leads: await leads(page.read.id) };
 }
 

@@ -1,4 +1,5 @@
 import type { RightsBasis } from "@foxing/types";
+import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { BOOK_LANGUAGES, RIGHTS_BASIS_LABELS, RIGHTS_CONFIRMATION } from "~/lib/release-rights";
 
@@ -10,6 +11,25 @@ export function submitted(e: React.FormEvent<HTMLFormElement>) {
     text: (name: string) => String(form.get(name) ?? "").trim(),
     ticked: (name: string) => form.get(name) === "on",
   };
+}
+
+/** The head of a writer's screen under Your books. */
+export function WriteHeading({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="cap-stack" data-gap="2">
+      <p className="cap-text" data-size="small" data-face="ui">
+        <Link to="/write">Your books</Link>
+      </p>
+      <h1 className="cap-title" data-size="1">
+        {title}
+      </h1>
+      {children ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {children}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function Field({

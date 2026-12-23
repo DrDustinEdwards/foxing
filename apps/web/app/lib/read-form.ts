@@ -7,6 +7,9 @@ export function must(done: unknown): void {
   if (!done) throw new Error("That did not work. Close this to see why.");
 }
 
+/** The moment a datetime-local field holds; null when it is empty. */
+export const fromDateField = (text: string) => (text ? new Date(text).getTime() : null);
+
 /** The form's fields as they were typed. */
 export function formFields(form: FormData): ReadFields {
   const text = (name: string) => String(form.get(name) ?? "").trim();

@@ -119,7 +119,7 @@ export const whole = (text: string) =>
   /^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN;
 export const within = (n: number, least: number, most: number) => n >= least && n <= most;
 /** Dollars typed as 5, 5.5 or 5.50, in cents; NaN for anything else. */
-const cents = (text: string) =>
+export const cents = (text: string) =>
   /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim()) * 100) : Number.NaN;
 
 /** What a seat costs, from the dollars typed, or why that is not a price. */

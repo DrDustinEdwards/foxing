@@ -16,12 +16,17 @@ import { Avatar, avatarInitials } from "../ui";
 
 const OWN = {
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
+  write: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
   admin: "M12 3.5l7 2.8v4.7c0 4.3-2.9 7.2-7 8.5-4.1-1.3-7-4.2-7-8.5V6.3z",
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
 const READING_ICONS = [iconStats, iconGoals, iconAward];
 const ME_LINK = { to: "/me", label: "Me" };
+const WRITER_LINKS = [
+  { to: "/write", label: "Your books" },
+  { to: "/write/page", label: "Your page" },
+];
 
 function MenuLink({
   to,
@@ -138,10 +143,12 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ...[ME_LINK, ...READING_LINKS, VOCABULARY_LINK, ...COLLECTION_LINKS].map((l) => ({
-            label: l.label,
-            href: l.to,
-          })),
+          ...[ME_LINK, ...READING_LINKS, VOCABULARY_LINK, ...COLLECTION_LINKS, ...WRITER_LINKS].map(
+            (l) => ({
+              label: l.label,
+              href: l.to,
+            }),
+          ),
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
           { label: "Messages", href: "/messages" },
           { label: "Profile", href: `/u/${user.username}` },
@@ -223,6 +230,7 @@ function AccountPanel({
 
       <div className="fx-acct-group">
         <LinksRow label="Collections" icon={iconFolder} links={COLLECTION_LINKS} />
+        <LinksRow label="Writing" icon={OWN.write} links={WRITER_LINKS} />
       </div>
 
       {user.isAdmin ? (

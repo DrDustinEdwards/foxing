@@ -427,8 +427,10 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
             call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
           ));
         for (const invoice of await invoices(subscriptionId, "open")) {
-          const pay = () =>
-            call("POST", `invoices/${id(invoice.id)}/pay`, { payment_method: card });
+          const pay = async () => {
+            await call("POST", `invoices/${id(invoice.id)}`, { metadata: { recovered: "1" } });
+            return call("POST", `invoices/${id(invoice.id)}/pay`, { payment_method: card });
+          };
           if (theirs && (await unlessRefused(pay()))) paid += 1;
           else owed += 1;
         }

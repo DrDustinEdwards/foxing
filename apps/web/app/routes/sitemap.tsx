@@ -27,6 +27,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     homePick,
     homeBooks,
     browse,
+    writers,
     pageDates,
   ] = await Promise.all([
     catalogRepo.listSitemapBooks(db),
@@ -40,6 +41,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     catalogRepo.getTodaysPick(db),
     catalogRepo.listBooks(db, { sort: "title", pageSize: 10 }),
     views.browse(db, parseFilters(new URL("/books", request.url))),
+    views.sitemapWriters(db),
     // The hubs and code-written pages have no row to date them: the daily page-dates job keeps the day each last changed.
     kvPageRecord(env.APP_KV, PAGE_DATES_KEY).load(),
   ]);
@@ -67,6 +69,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ...authors.map((a) => ({ loc: `/authors/${a.slug}`, lastmod: a.updatedAt })),
     ...awards.map((a) => ({ loc: `/awards/${a.slug}`, lastmod: a.updatedAt })),
     ...clubs.map((c) => ({ loc: `/picks/${c.slug}`, lastmod: c.updatedAt })),
+    ...writers.map((w) => ({ loc: `/writers/${w.username}`, lastmod: w.updatedAt })),
     // Listed book clubs: the only club pages a search engine is let into.
     { loc: "/clubs" },
     ...bookClubs.map((c) => ({ loc: `/clubs/${c.slug}`, lastmod: c.updatedAt })),

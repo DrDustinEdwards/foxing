@@ -121,11 +121,13 @@ export type OrderStatus =
 
 export interface Order {
   id: string;
-  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation. */
-  kind: "seat" | "plus" | "gift" | "ticket" | "give";
+  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation, "book" a finished ebook. */
+  kind: "seat" | "plus" | "gift" | "ticket" | "give" | "book";
   readId: string | null;
   /** The meeting a ticket is for. */
   meetingId: string | null;
+  /** The ebook bought. Its text opens at /read/:slug, and its EPUB is at GET /releases/:id/epub. */
+  book: BookRef | null;
   /** Who took the payment: a card on the website, or a phone's app store. */
   provider: "stripe" | "apple" | "google";
   /** The store took the money for something that had ended by then: the buyer asks the store for it back. An "expired" store order without this may still be paid. */
@@ -281,6 +283,14 @@ export interface ReleasePage extends ReleaseCard {
   language: string;
   aiAllowed: boolean;
   rights: RightsInput & { statedAt: number };
+  /** The writer has said the book is not in Amazon's KDP Select, which allows it nowhere else. Asked before a read or the page. */
+  notInSelect: boolean;
+  /** Other people may pick the book for a read; its text still opens only as the writer's page gives it. */
+  openToClubs: boolean;
+  /** How it opens on the writer's page; null when it is not there. */
+  onPage: { freeChapters: number; freeAfterDays: number | null; priceCents: number | null } | null;
+  /** Per chapter id, the day it opens to members on the writer's page; null when none is set. */
+  opensAt: Record<string, number | null>;
   chapters: BookChapter[];
   /** An imported EPUB still being split. */
   importStatus: FileStatus | null;
@@ -298,7 +308,9 @@ export interface CreateReleaseInput {
   rights: RightsInput;
 }
 
-export type UpdateReleaseInput = Partial<CreateReleaseInput>;
+export type UpdateReleaseInput = Partial<
+  CreateReleaseInput & { notInSelect: boolean; openToClubs: boolean }
+>;
 
 /** Foxing's form and Carrel both send this; a DOCX goes as the raw body, with the other fields in the query. */
 export interface PutReleaseChapterInput {

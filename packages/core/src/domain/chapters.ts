@@ -16,6 +16,7 @@ import {
 import { chapterSpans, joinSpans } from "./chapter-position";
 import { extractChapters } from "./epub-chapters";
 import type { ReadBookFile } from "./epub-package";
+import { bookOrders } from "../repositories/bought";
 import { DomainError, domainErrors } from "./errors";
 import { assertAllowed } from "./word-filter";
 import { bookAccess, mayOpenChapter } from "./read-gate";
@@ -226,6 +227,9 @@ const chapterInUse = () =>
     409,
   );
 
+const boughtText = () =>
+  new DomainError("chapter_in_use", "Readers have bought this book, so its chapters stay.", 409);
+
 async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
   if (chapterIds.length === 0) return false;
   const [row] = await db.all<{ used: number }>(sql`
@@ -273,6 +277,8 @@ export async function setChapters(
   }
   const dropped = existing.filter((c) => !kept.has(c.id)).map((c) => c.id);
   if (await inUse(db, dropped)) throw chapterInUse();
+  if (kind === "release" && dropped.length && (await bookOrders(db, book.id)).length)
+    throw boughtText();
 
   // What a deleted chapter covered goes to the chapter before it in the book, as a file outside the contents does.
   const pieces = new Map<string, ChapterSpan[]>();
@@ -334,6 +340,8 @@ export async function mergeChapter(
   if (from < 0 || into < 0) throw domainErrors.notFound("Chapter not found.");
   if (Math.abs(from - into) !== 1)
     throw domainErrors.validation("A chapter merges into the one just before or after it.");
+  // A release keeps one file per chapter, so a merge would leave the folded one's text in none.
+  if (bookKind(book) === "release" && (await bookOrders(db, book.id)).length) throw boughtText();
 
   // The merged chapter starts where the earlier of the two did and covers what both covered.
   const [first, second] =

@@ -1,7 +1,7 @@
 // A read's own life: draft, published, finished or canceled, with its schedule and its leader. A read is a row of `clubs`. Its
 // state is worked out from its dates and never stored. Seats are in seats.ts; who may see what is read-gate.ts.
 import type { ReadState } from "@foxing/types";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { chunked, rowsPerInsert, type Db } from "../db";
@@ -11,6 +11,7 @@ import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import type { ChapterSpan } from "../repositories/reads";
 import {
+  bookRights,
   books,
   clubMeetings,
   clubMembers,
@@ -22,7 +23,13 @@ import {
 import type { UpdateBookClubInput, UpdateReadInput } from "../validators/reads";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
-import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
+import {
+  requireClub,
+  requireLeader,
+  requireModerator,
+  requireRead,
+  type SeatBilling,
+} from "./club-guards";
 import { domainErrors } from "./errors";
 import { assertAllowed } from "./word-filter";
 import { canModerate, isActiveMember, SEATED } from "./membership";
@@ -30,7 +37,7 @@ import { bookKind } from "./chapters";
 import { respace } from "./read-schedule";
 
 type Read = clubsRepo.Club;
-type Dates = Pick<Read, "publishedAt" | "finishedAt" | "cancelledAt" | "selfPaced">;
+type Dates = Pick<Read, "publishedAt" | "finishedAt" | "cancelledAt" | "selfPaced" | "isWriter">;
 
 /** A person leads at most this many unfinished reads. */
 export const LEADING_LIMIT = 20;
@@ -41,7 +48,8 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
   if (read.cancelledAt) return "cancelled"; // codespell:ignore
   if (!read.publishedAt) return "draft";
   if (read.finishedAt) return "finished";
-  if (read.selfPaced) return "running";
+  // A writer's page never ends by its dates, however long its last chapter has been open.
+  if (read.selfPaced || read.isWriter) return "running";
   // A chapter with no date has yet to open, so the read is not over however old its dated ones are.
   const allDated = !!span && span.dated === span.count;
   if (allDated && span.last && span.last.getTime() + FINISHES_AFTER_MS <= nowMs) return "finished";
@@ -59,18 +67,20 @@ export function isJoinable(read: Dates, state: ReadState): boolean {
   return state === "open" || state === "running" || (state === "finished" && read.selfPaced);
 }
 
-/** A read's book is a classic, a listing, or the leader's own release. An upload is its uploader's alone and never a read's book. */
+/** A read's book is a classic, a listing, the leader's own release, or one on its writer's page that they let clubs pick. Never an upload. */
 export async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
   const [book] = await db
     .select({
       sourceType: books.sourceType,
       addedBy: books.addedBy,
       withdrawnAt: books.withdrawnAt,
+      offered: sql<number>`${books.openToClubs} AND ${books.freeChapters} IS NOT NULL`,
     })
     .from(books)
     .where(eq(books.id, bookId));
   const release = !!book && bookKind(book) === "release";
-  if (!book || book.sourceType === "upload" || (release && book.addedBy !== userId)) {
+  const closed = release && book.addedBy !== userId && !book.offered;
+  if (!book || book.sourceType === "upload" || closed) {
     throw domainErrors.notFound("Book not found.");
   }
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
@@ -151,7 +161,7 @@ export async function updateRead(
   billing: SeatBilling,
   now = new Date(),
 ): Promise<Read> {
-  const read = await requireClub(db, readId);
+  const read = await requireRead(db, readId);
   assertAllowed(
     patch.title,
     patch.about,
@@ -192,11 +202,12 @@ export async function deleteRead(db: Db, actor: EventActor, readId: string): Pro
   await clubsRepo.deleteClub(db, readId);
 }
 
-export type PublishNeed = "book" | "chapters" | "payouts" | "adult";
+export type PublishNeed = "book" | "chapters" | "payouts" | "adult" | "not_in_select";
 
 /**
  * What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. A read for
- * adults is led by one too.
+ * adults is led by one too. A writer's own release also needs their word that it is not in Amazon's KDP Select, which allows the book
+ * nowhere else.
  */
 export async function publishNeeds(
   db: Db,
@@ -207,6 +218,13 @@ export async function publishNeeds(
   // A book club (book-clubs.ts) is published as it is made and has no book of its own.
   if (!read.publishedAt || read.currentBookId || read.clubId) {
     if (!read.currentBookId) needs.push("book");
+    else {
+      const [rights] = await db
+        .select({ notInSelectAt: bookRights.notInSelectAt })
+        .from(bookRights)
+        .where(eq(bookRights.bookId, read.currentBookId));
+      if (rights && !rights.notInSelectAt) needs.push("not_in_select");
+    }
     const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
     if (chapters === 0) needs.push("chapters");
   }
@@ -217,9 +235,13 @@ export async function publishNeeds(
   return needs;
 }
 
+export const SELECT_FIRST =
+  "Say on the book's own page that it is not in KDP Select. Amazon does not allow a book in Select to be anywhere else, Foxing included.";
+
 export function requirePublishable(needs: PublishNeed[]): void {
   if (needs.includes("book")) throw domainErrors.validation("Choose the read's book first.");
   if (needs.includes("chapters")) throw domainErrors.validation("Add a chapter to the read first.");
+  if (needs.includes("not_in_select")) throw domainErrors.validation(SELECT_FIRST);
   if (needs.includes("adult")) throw domainErrors.adultRequired();
   if (needs.includes("payouts")) {
     throw domainErrors.payoutsRequired("Set up payouts before you publish a read with a price.");
@@ -248,6 +270,7 @@ export async function publishRead(
 
 async function running(db: Db, actor: EventActor, readId: string): Promise<Read> {
   const read = await requireLeader(db, readId, actor.userId);
+  if (read.isWriter) throw domainErrors.notFound("Read not found.");
   if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
   if (read.cancelledAt) throw domainErrors.conflict("This read was canceled.");
   return read;
@@ -399,14 +422,18 @@ export async function canTakeOver(
   read: Read,
   seat: { userId: string; status: string; role: string } | null,
   billing: SeatBilling,
-): Promise<"ok" | "no_seat" | "own_release" | "payouts"> {
+): Promise<"ok" | "no_seat" | "own_release" | "writer" | "payouts"> {
   if (!seat || seat.userId === read.creatorId || !isActiveMember(seat.status)) return "no_seat";
+  if (read.isWriter) return "own_release";
   if (read.currentBookId) {
     const [book] = await db
-      .select({ sourceType: books.sourceType })
+      .select({ sourceType: books.sourceType, addedBy: books.addedBy })
       .from(books)
       .where(eq(books.id, read.currentBookId));
-    if (book && bookKind(book) === "release") return "own_release";
+    const release = !!book && bookKind(book) === "release";
+    if (release && book.addedBy === read.creatorId) return "own_release";
+    // Its leader's reads open the text, so the writer leading this one would give the whole book to everyone in it.
+    if (release && book.addedBy === seat.userId) return "writer";
   }
   if (!read.priceCents) return "ok";
   const paid = canModerate(seat.role as "member") && (await billing.payoutsEnabled(seat.userId));
@@ -427,6 +454,8 @@ export async function handOverRead(
   if (answer === "own_release") {
     throw domainErrors.conflict("A read of your own release cannot be handed over.");
   }
+  if (answer === "writer")
+    throw domainErrors.conflict("A read cannot be handed to the writer of its book.");
   if (answer === "payouts") {
     throw domainErrors.payoutsRequired(
       "A read with a price can only go to a co-leader who has set up payouts.",

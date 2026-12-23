@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
+import { books } from "./catalog";
 import { clubMeetings, clubs } from "./clubs";
 
 export const billingEvents = sqliteTable("billing_events", {
@@ -18,7 +19,7 @@ export const orders = sqliteTable(
   {
     id: idPk(),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: a school that is not a user
-    kind: text("kind").notNull(), // seat | plus
+    kind: text("kind").notNull(), // seat | plus | gift | ticket | give | book
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
     priceKind: text("price_kind").notNull(), // once | monthly | group
     seatCount: integer("seat_count").notNull().default(1),
@@ -40,6 +41,7 @@ export const orders = sqliteTable(
     payerEmail: text("payer_email"),
     invoiceRef: text("invoice_ref"),
     meetingId: text("meeting_id").references(() => clubMeetings.id, { onDelete: "set null" }), // a ticket, or a share of a cost
+    bookId: text("book_id").references(() => books.id, { onDelete: "set null" }), // a finished ebook
     forUserId: text("for_user_id").references(() => user.id, { onDelete: "set null" }), // who a gifted seat is for, once claimed
     giftCode: text("gift_code"),
     createdAt: createdAt(),
@@ -54,6 +56,10 @@ export const orders = sqliteTable(
     uniqueIndex("orders_pending_meeting_uq")
       .on(t.userId, t.meetingId)
       .where(sql`status = 'pending' AND meeting_id IS NOT NULL`),
+    index("orders_book_idx").on(t.bookId),
+    uniqueIndex("orders_pending_book_uq")
+      .on(t.userId, t.bookId)
+      .where(sql`status = 'pending' AND book_id IS NOT NULL`),
     uniqueIndex("orders_subscription_uq").on(t.stripeSubscriptionId),
     uniqueIndex("orders_payment_intent_uq").on(t.stripePaymentIntentId),
     // The checkout claim: one open order per person and thing bought. Two indexes, so two orders whose reads are gone never collide.

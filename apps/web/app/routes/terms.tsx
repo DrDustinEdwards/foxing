@@ -118,6 +118,37 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "supporting-a-writer",
+    title: "Supporting a writer",
+    body: (
+      <>
+        <p>
+          You must be 18 or over to pay a writer. A membership renews each month at the price you
+          joined at until you stop it, and it then lasts to the end of the month you paid for. You
+          can have a month's payment back if no chapter has opened since you paid it. A one-time
+          support payment buys nothing and is returned only if the writer returns it.
+        </p>
+        <p>
+          A finished ebook you buy from a writer is yours to read on Foxing and to download, even if
+          the writer later takes it down or leaves Foxing. You can have your money back within seven
+          days if you have finished no more than one chapter. If Foxing has to take the book down,
+          you can no longer open it here and can have your money back at any time.
+        </p>
+        <p>
+          The writer receives what you pay, less the card fee and Foxing's share of what is left:
+          20% of a finished ebook, and 10% of a membership or a support payment. Prices do not
+          include sales tax. Foxing collects the sales tax due on what readers pay through Foxing
+          and sends it to the state, so writers do not. A writer in Texas may still need their own
+          sales tax permit.
+        </p>
+        <p>
+          If you share your email with a writer, the writer has it and may write to you outside
+          Foxing. You can stop sharing it, but Foxing cannot take back a copy already downloaded.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "copyright-complaints",
     title: "Copyright complaints",
     body: (

@@ -27,8 +27,9 @@ import { assertAllowed } from "./word-filter";
 type Row = clubsRepo.Club;
 
 /** A club is published as it is made and never has a book of its own; a draft read with no book yet is not one. */
-export const isBookClub = (row: Pick<Row, "publishedAt" | "currentBookId" | "clubId">) =>
-  !!row.publishedAt && !row.currentBookId && !row.clubId;
+export const isBookClub = (
+  row: Pick<Row, "publishedAt" | "currentBookId" | "clubId" | "isWriter">,
+) => !!row.publishedAt && !row.currentBookId && !row.clubId && !row.isWriter;
 
 type Own = Pick<
   z.infer<typeof updateBookClubInput>,

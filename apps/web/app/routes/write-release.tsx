@@ -10,7 +10,7 @@ import { createDb, releasesDomain } from "@foxing/core";
 import type { BookChapter, ReleasePage, RightsBasis } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { ChapterText, chapterTextHtml } from "~/components/chapter-text";
 import { PageShell } from "~/components/page-shell";
 import {
@@ -20,7 +20,9 @@ import {
   RightsFields,
   submitted,
   Tick,
+  WriteHeading,
 } from "~/components/release-fields";
+import { ReleaseOnPage } from "~/components/release-on-page";
 import { Container, FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
@@ -55,17 +57,7 @@ export default function WriteRelease({ loaderData, params }: Route.ComponentProp
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-stack" data-gap="2">
-          <p className="cap-text" data-size="small" data-face="ui">
-            <Link to="/write">Your books</Link>
-          </p>
-          <h1 className="cap-title" data-size="1">
-            {release.book.title}
-          </h1>
-          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            {release.book.author}
-          </p>
-        </div>
+        <WriteHeading title={release.book.title}>{release.book.author}</WriteHeading>
 
         {withdrawn ? (
           <p className="py-2 fx-club-new-text-2" role="status">
@@ -125,12 +117,17 @@ export default function WriteRelease({ loaderData, params }: Route.ComponentProp
               <a href={`/api/v1/releases/${release.book.id}/epub`} download>
                 Download the EPUB
               </a>
+              {" · "}
+              <a href={`/api/v1/releases/${release.book.id}/text`} download>
+                Download the text
+              </a>
             </p>
           ) : null}
         </section>
 
         {withdrawn ? null : (
           <>
+            <ReleaseOnPage release={release} />
             <DetailsForm release={release} />
             <RightsForm release={release} />
             <RemoveBook release={release} />

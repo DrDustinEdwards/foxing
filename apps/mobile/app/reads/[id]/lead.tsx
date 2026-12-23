@@ -26,6 +26,8 @@ const STATE: Record<ReadState, string> = {
 
 const NEEDS: Record<ReadLeading["publishNeeds"][number], string> = {
   book: "Choose its book, under Details.",
+  not_in_select:
+    "On the website, say on your book's page that it is not in Amazon's KDP Select, which allows it nowhere else.",
   chapters: "Add its chapters, under Schedule.",
   payouts: "A read with a price needs your payouts set up.",
   adult: "A read with a price needs you to confirm you are 18 or over, under Payouts.",

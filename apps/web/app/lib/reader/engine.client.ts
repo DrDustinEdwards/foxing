@@ -61,6 +61,8 @@ interface EngineListeners {
   onSelection: (payload: SelectionPayload) => void;
   onDecorationActivated: (id: string, rect: DecorationRect | null) => void;
   onReady: () => void;
+  /** Whether the last lines of the chapter being read are on the screen. */
+  onChapterEnd: (at: boolean) => void;
 }
 
 export interface CreateEngineOptions {
@@ -307,7 +309,10 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   const navListeners: EpubNavigatorListeners = {
     frameLoaded: () => {},
     positionChanged: (loc) => listeners.onPosition(serialize(loc)),
-    viewportChanged: () => {},
+    viewportChanged: ({ readingOrder, progressions }) => {
+      const last = readingOrder.at(-1);
+      listeners.onChapterEnd(!!last && (progressions.get(last)?.end ?? 0) > 0.999);
+    },
     timelineItemChanged: () => {},
     tap: () => false,
     click: () => false,

@@ -18,6 +18,7 @@ import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import { Tabs, TabsList, TabsTrigger } from "capsomer/react/tabs";
 import { BookStatusControl } from "~/components/book-status-control";
+import { BoughtBooks } from "~/components/finished-book";
 import { CoverImage } from "~/components/cover-image";
 import { GoalPeriodSelect, TargetInput, useGoalDraft } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
@@ -186,6 +187,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
 
           {/* Sidebar: streak, goals, shelves */}
           <aside className="cap-stack" data-gap="6">
+            <BoughtBooks />
             <StreakCard streak={streak} />
             <GoalsCard goals={goals} />
             <ShelvesCard shelves={shelves} />
@@ -196,9 +198,10 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// An uploaded book opens straight in the reader: it has no public page. Its slug starts u_, which no catalog slug does.
+// An uploaded book or a writer's release opens straight in the reader: it has no public page. Its slug starts u_ or r_, which no
+// catalog slug does.
 const isUploadSlug = (slug: string) => slug.startsWith("u_");
-const bookHref = (slug: string) => (isUploadSlug(slug) ? `/read/${slug}` : `/books/${slug}`);
+const bookHref = (slug: string) => (/^[ru]_/.test(slug) ? `/read/${slug}` : `/books/${slug}`);
 /** An upload still being unpacked, or one that could not be. */
 const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
 

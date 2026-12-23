@@ -18,11 +18,28 @@ export const follows = sqliteTable(
   {
     followerId: cascadeFk("follower_id", () => user.id),
     followingId: cascadeFk("following_id", () => user.id),
+    shareEmail: bool("share_email").notNull().default(false), // the follower's own choice, for a writer's list
+    shareEmailAt: ts("share_email_at"),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ columns: [t.followerId, t.followingId] }),
     index("follows_following_idx").on(t.followingId),
+  ],
+);
+
+/** The writers a writer sends readers to, at the end of a chapter and on their page. */
+export const writerRecommendations = sqliteTable(
+  "writer_recommendations",
+  {
+    writerId: cascadeFk("writer_id", () => user.id),
+    recommendedId: cascadeFk("recommended_id", () => user.id),
+    position: integer("position").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.writerId, t.recommendedId] }),
+    index("writer_recommendations_recommended_idx").on(t.recommendedId),
   ],
 );
 

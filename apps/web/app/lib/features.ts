@@ -162,6 +162,11 @@ export const NOT_OPEN: (Feature & { needs: string })[] = [
     pages: ["write", "write/new", "write/:id"],
   },
   {
+    text: "Writers' pages: followers, memberships, support, and selling the finished ebook",
+    needs: "A walk through it on the live site, and a writer's payout proven with Stripe Connect",
+    pages: ["writers", "writers/:username", "write/page"],
+  },
+  {
     text: "Video rooms for meetings and quiet reading",
     needs: "The Cloudflare video keys",
     pages: ["reads/:slug/meetings/:meetingId/room"],

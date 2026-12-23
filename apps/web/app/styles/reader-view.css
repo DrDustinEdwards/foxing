@@ -21,6 +21,18 @@
   height: 100%;
   width: 100%;
 }
+/* Hidden, not removed, between chapter ends: the page above keeps its height. */
+.fx-chapter-end {
+  justify-content: center;
+  min-height: calc(var(--space-8) + var(--space-3));
+  padding-inline: var(--space-4);
+  font-family: var(--ui);
+  font-size: var(--fs-small);
+  visibility: hidden;
+  &[data-shown="true"] {
+    visibility: visible;
+  }
+}
 .fx-reader-view-foot {
   border-block-start: var(--line-w) solid var(--line);
   padding-inline: var(--space-5);

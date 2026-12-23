@@ -24,7 +24,7 @@ import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../re
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
-import { owesAsks } from "./seats";
+import { owesAsks, requireRoom } from "./seats";
 import {
   type Buyer,
   type OpenedCheckout,
@@ -32,68 +32,21 @@ import {
   priceFor,
   openCheckout,
   clubPage,
+  seatName,
   requireOpenTo,
   sells,
   sellsFor,
 } from "./checkout";
+import { orderViews } from "./order-views";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
 export type { Buyer };
 
-export { APPROVED_PAY_MS };
+export { APPROVED_PAY_MS, orderViews };
 
 const { adultRequired, readFull } = domainErrors;
-
-// What the apps see
-
-function view(order: Order, refundableNow: number): W.Order {
-  return {
-    id: order.id,
-    kind: order.kind as W.Order["kind"],
-    readId: order.clubId,
-    meetingId: order.meetingId,
-    provider: order.provider as W.Order["provider"],
-    storeOwesRefund:
-      order.provider !== "stripe" && order.status === "expired" && order.providerRef !== null,
-    price: {
-      cents: Math.round(order.amountCents / order.seatCount),
-      currency: order.currency,
-      kind: order.priceKind as W.Order["price"]["kind"],
-    },
-    seatCount: order.seatCount,
-    status: order.status as W.OrderStatus,
-    refundedCents: order.refundedCents,
-    refundableCents: refundableNow,
-    periodEnd: order.periodEnd?.getTime() ?? null,
-    endsAtPeriodEnd: order.endsAtPeriodEnd,
-    createdAt: order.createdAt.getTime(),
-  };
-}
-
-/** Orders as the apps see them, with what `by` could have refunded now. */
-export async function orderViews(
-  db: Db,
-  rows: Order[],
-  by: RefundAsk,
-  now = new Date(),
-): Promise<W.Order[]> {
-  const payments = await ordersRepo.listPayments(
-    db,
-    rows.map((o) => o.id),
-  );
-  // Newest first, so the first payment found for an order is its newest.
-  return Promise.all(
-    rows.map(async (order) => {
-      const payment = payments.find((p) => p.orderId === order.id) ?? null;
-      // A store's sale is the store's to give back.
-      const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
-      // With its tax: what goes back to the card.
-      return view(order, payment ? withTax(payment, cents) : cents);
-    }),
-  );
-}
 
 export async function listOrders(db: Db, userId: string): Promise<W.Order[]> {
   return orderViews(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");
@@ -192,8 +145,9 @@ export async function startSeatCheckout(
   const club = await requireClub(m.db, clubId);
   const seat = await clubsRepo.getMembership(m.db, clubId, buyer.userId);
   const leads = club.creatorId === buyer.userId;
-  // A link-only read is found by its code or by an invitation, never by its id.
-  if (club.visibility === "private" && !leads && !seat && input.code !== club.joinCode)
+  // A link-only read is found by its code or by an invitation, never by its id; a writer's closed page takes nobody new.
+  const known = club.isWriter ? seat?.status === "invited" : !!seat;
+  if (club.visibility === "private" && !leads && !known && input.code !== club.joinCode)
     throw domainErrors.notFound("Read not found.");
   if (!sells(club) || !club.priceCents || !club.priceKind)
     throw domainErrors.conflict("This read is not selling seats.");
@@ -215,7 +169,7 @@ export async function startSeatCheckout(
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
   };
-  const page = clubPage(ctx.origin, club);
+  const page = await clubPage(m.db, ctx.origin, club);
 
   if (input.invoice) {
     if (!group || !leads)
@@ -256,7 +210,6 @@ export async function startSeatCheckout(
     if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
       throw domainErrors.conflict("You already have a seat in this read.");
     if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
-    // Approval comes first; the leader's yes is what moves the seat to pending_payment.
     const approved = seat?.status === "pending_payment" || seat?.status === "invited";
     if (
       seat?.status === "requested" ||
@@ -267,6 +220,7 @@ export async function startSeatCheckout(
     // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
     if (!again && owesAsks(club, seat))
       throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
+    if (!again) await requireRoom(m.db, club, seat, now);
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group && !again) {
@@ -284,8 +238,8 @@ export async function startSeatCheckout(
   }
   return openCheckout(m, claimed, buyer, {
     line: {
-      name: group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`,
-      taxCode: taxCode(order.kind),
+      name: seatName(club, group),
+      taxCode: taxCode(order.kind, club.isWriter),
       amountCents: club.priceCents,
       currency: "usd",
       monthly: recurs(club.priceKind),
@@ -399,13 +353,15 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 export async function closeReadBilling(
   m: Money,
   clubId: string,
-  why: "canceled" | "finished",
+  why: "canceled" | "finished" | "ending",
 ): Promise<number> {
   const now = new Date();
   let refunds = 0;
   const failed: unknown[] = [];
   for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
     try {
+      // A page whose membership ends still takes support: only its seats close.
+      if (why === "ending" && order.kind !== "seat") continue;
       if (order.status === "pending") {
         if (order.stripeCheckoutId) await m.client.expireCheckoutSession(order.stripeCheckoutId);
         if (order.invoiceRef) await m.client.voidInvoice(order.invoiceRef);
@@ -413,7 +369,8 @@ export async function closeReadBilling(
       } else if (why === "canceled") {
         if ((await refund(m, order, "canceled", now)) > 0) refunds += 1;
       } else if (order.stripeSubscriptionId) {
-        await m.client.endSubscription(order.stripeSubscriptionId, "now");
+        const when = why === "ending" ? "period_end" : "now";
+        await m.client.endSubscription(order.stripeSubscriptionId, when);
       }
     } catch (err) {
       failed.push(err);

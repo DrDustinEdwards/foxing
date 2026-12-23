@@ -34,6 +34,12 @@ const STATE: Record<ReadState, string> = {
 const NEEDS: Record<ReadLeading["publishNeeds"][number], React.ReactNode> = {
   book: "Choose its book, under Details.",
   chapters: "Add its chapters, under Schedule.",
+  not_in_select: (
+    <>
+      Say on <Link to="/write">your book's page</Link> that it is not in Amazon's KDP Select, which
+      allows it nowhere else.
+    </>
+  ),
   payouts: (
     <>
       A read with a price needs your <Link to="/payouts">payouts</Link> set up.

@@ -77,6 +77,8 @@ export async function joinRead(
   if (read.adultsOnly && !(await getProfileById(db, actor.userId))?.adultConfirmedAt) {
     throw domainErrors.adultRequired();
   }
+  if (read.isWriter && !read.priceCents)
+    throw domainErrors.conflict("This writer has no membership to join.");
   const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
   if (!isJoinable(read, readState(read, span, now.getTime()))) {
     throw domainErrors.conflict("This read is not taking new readers.");
@@ -299,6 +301,13 @@ async function takenWithLine(db: Db, read: Read, taken: number, now: Date): Prom
   const waiting = await clubsRepo.countWaitlisted(db, read.id);
   const held = await clubsRepo.countHeldSeats(db, read.id, now);
   return waiting > 0 ? Math.max(taken + held, read.maxMembers) : taken + held;
+}
+
+/** Refuses a seat paid for or given straight off, past a full read or its waiting line. One held for this person is theirs. */
+export async function requireRoom(db: Db, read: Read, seat: Seat | null, now: Date): Promise<void> {
+  if (seat?.status === "pending_payment" || read.maxMembers == null) return;
+  const taken = await clubsRepo.countActiveMembers(db, read.id);
+  if ((await takenWithLine(db, read, taken, now)) >= read.maxMembers) throw domainErrors.readFull();
 }
 
 /** Whether one more person fits. `counting`: seats held for people let in and still to pay count as taken. */

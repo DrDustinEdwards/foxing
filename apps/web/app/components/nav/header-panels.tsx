@@ -9,6 +9,7 @@ const BROWSE = [
   { href: "/awards", label: "Award winners" },
   { href: "/picks", label: "Celebrity picks" },
   { href: "/book-of-the-month", label: "Book of the Month" },
+  { href: "/writers", label: "Writers" },
 ];
 /** The addresses that light the Books section. */
 export const BOOKS_PATHS = [FIND_NEXT, ...BROWSE].map((l) => l.href);

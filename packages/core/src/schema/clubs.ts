@@ -66,6 +66,7 @@ export const clubs = sqliteTable(
     wantListId: text("want_list_id").references(() => readingLists.id, { onDelete: "set null" }), // the books the club wants to read
     deletedAt: ts("deleted_at"), // closed by its leader; restorable for 30 days
     isForum: bool("is_forum").notNull().default(false), // a book's open talk page: one row for each book, made on first need
+    isWriter: bool("is_writer").notNull().default(false), // a writer's own page: members are its seats, and its chapters open to them (domain/writers.ts)
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -76,6 +77,9 @@ export const clubs = sqliteTable(
     uniqueIndex("clubs_forum_book_uq")
       .on(t.currentBookId)
       .where(sql`is_forum = 1`),
+    uniqueIndex("clubs_writer_uq")
+      .on(t.creatorId)
+      .where(sql`is_writer = 1`),
   ],
 );
 

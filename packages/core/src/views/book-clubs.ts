@@ -5,10 +5,12 @@ import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import type { Db } from "../db";
 import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
+import { sells } from "../domain/checkout";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readThreads } from "../domain/read-talk";
 import { findClubs, type FindQuery } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
+import * as paymentsRepo from "../repositories/payments";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
@@ -157,7 +159,8 @@ export async function clubBooksFile(db: Db, clubId: string) {
 }
 
 /**
- * Where a row's page is, for the web's two addresses: a book club's at /clubs/:slug, a read's at /reads/:slug. Each page asks this
+ * Where a row's page is, for the web's addresses: a book club's at /clubs/:slug, a read's at /reads/:slug, a writer's at
+ * /writers/:username (their `slug` here). Each page asks this
  * only when its own view found nothing, and sends the visitor to the other. A row the visitor could not find on their own (link-only
  * and they are not in it, a draft, a book's forum) answers like one that is not there, so the redirect tells nobody it exists.
  */
@@ -165,12 +168,16 @@ export async function pageKind(
   db: Db,
   idOrSlug: string,
   viewerId: string,
-): Promise<{ kind: "club" | "read"; slug: string } | null> {
+): Promise<{ kind: "club" | "read" | "writer"; slug: string } | null> {
   const row =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
   if (!row || row.isForum) return null;
   const listed = row.visibility === "public" && !!row.publishedAt;
   if (!listed && !(await clubsRepo.getMembership(db, row.id, viewerId))) return null;
+  if (row.isWriter) {
+    const username = (await getProfileSummaries(db, [row.creatorId])).get(row.creatorId)?.username;
+    return username ? { kind: "writer", slug: username } : null;
+  }
   return { kind: isBookClub(row) ? "club" : "read", slug: row.slug ?? row.id };
 }
 
@@ -179,7 +186,7 @@ export async function bookClubPage(
   db: Db,
   idOrSlug: string,
   viewerId: string | null,
-  opts: { code?: string; affiliate?: AffiliateConfig } = {},
+  opts: { code?: string; affiliate?: AffiliateConfig; isAdmin?: (email: string) => boolean } = {},
 ): Promise<W.BookClubPage | null> {
   const club =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
@@ -211,6 +218,9 @@ export async function bookClubPage(
   return {
     view: "member",
     club: card,
+    takesMoney:
+      sells(club) &&
+      (await paymentsRepo.paysTo(db, club.creatorId, opts.isAdmin ?? (() => false))) !== null,
     seat: await mySeat(db, seat),
     getTheBook: links,
     readBefore: await readCards(db, reads.before),

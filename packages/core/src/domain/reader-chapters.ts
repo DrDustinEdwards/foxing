@@ -138,10 +138,7 @@ export async function chapterAtLocator(
 export async function recordPlace(
   db: Db,
   userId: string,
-  book: Pick<
-    typeof books.$inferSelect,
-    "id" | "slug" | "epubUrl" | "sourceType" | "addedBy" | "withdrawnBy"
-  >,
+  book: typeof books.$inferSelect,
   locator: unknown,
   now: Date,
   bucket?: R2Bucket,
@@ -247,18 +244,12 @@ export async function syncReaderChapter(
   payload: { bookId: string; chapterId: string; reachedAt?: number; finishedAt?: number },
   now: Date,
 ): Promise<void> {
-  const [chapter] = await db
-    .select({
-      chapterId: bookChapters.id,
-      id: books.id,
-      sourceType: books.sourceType,
-      addedBy: books.addedBy,
-      withdrawnBy: books.withdrawnBy,
-    })
+  const [found] = await db
+    .select({ book: books })
     .from(bookChapters)
     .innerJoin(books, eq(books.id, bookChapters.bookId))
     .where(and(eq(bookChapters.id, payload.chapterId), eq(bookChapters.bookId, payload.bookId)));
-  if (!chapter || !(await maySeeBook(db, userId, chapter)))
+  if (!found || !(await maySeeBook(db, userId, found.book)))
     throw domainErrors.notFound("Chapter not found.");
   const at = (ms?: number) =>
     ms === undefined ? undefined : new Date(Math.min(ms, now.getTime()));
@@ -268,7 +259,7 @@ export async function syncReaderChapter(
     { tripId, userId, bookId: payload.bookId },
     [
       {
-        chapterId: chapter.chapterId,
+        chapterId: payload.chapterId,
         reachedAt: at(payload.reachedAt),
         finishedAt: at(payload.finishedAt),
       },
