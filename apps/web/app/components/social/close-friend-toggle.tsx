@@ -1,10 +1,19 @@
 import { useCloseFriend } from "@foxing/client";
+import { FormError } from "~/components/ui";
 
-export function CloseFriendToggle({ userId, isClose }: { userId: string; isClose: boolean }) {
+export function CloseFriendToggle({
+  userId,
+  name,
+  isClose,
+}: {
+  userId: string;
+  name: string;
+  isClose: boolean;
+}) {
   const { fire, error, pending } = useCloseFriend();
 
   return (
-    <span className="items-end fx-close-friend-toggle-label">
+    <div className="items-end fx-close-friend-toggle-label">
       <button
         type="button"
         onClick={() => fire({ userId, on: !isClose })}
@@ -12,13 +21,9 @@ export function CloseFriendToggle({ userId, isClose }: { userId: string; isClose
         aria-pressed={isClose}
         className="cap-chip"
       >
-        {isClose ? "Close friend" : "Add close friend"}
+        Close friend<span className="cap-sr-only">: {name}</span>
       </button>
-      {error ? (
-        <span role="alert" className="fx-close-friend-toggle-label-2">
-          {error}
-        </span>
-      ) : null}
-    </span>
+      <FormError error={error} />
+    </div>
   );
 }

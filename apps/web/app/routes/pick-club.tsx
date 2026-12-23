@@ -7,6 +7,7 @@ import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/pick-club";
+import "~/styles/clubs.css";
 
 function pickDate(year: number | null, month: number | null): string | null {
   if (!year) return null;
@@ -48,7 +49,7 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
           ]}
         />
         <PageHeader title={club.name} lede={club.description ?? club.curator ?? undefined} />
-        <ul className="fx-pick-club-grid">
+        <ul className="fx-card-grid fx-pick-club-grid">
           {withBooks.map((p) => {
             const b = p.book;
             if (!b) return null;
@@ -67,20 +68,20 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
                 <div className="cap-stack cap-shrink" data-gap="3">
                   <div className="cap-stack" data-gap="2">
                     {date ? (
-                      <p className="fx-pick-club-caps">
+                      <p className="group-label">
                         {date}
                         {p.category ? ` · ${p.category}` : ""}
                       </p>
                     ) : null}
                     <Link to={`/books/${b.slug}`} className="block">
-                      <h2 className="fx-pick-club-title">{b.title}</h2>
+                      <h2 className="fx-item-title">{b.title}</h2>
                       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                         {b.author}
                       </p>
                     </Link>
                   </div>
                   {p.curatorQuote ? (
-                    <p className="italic fx-pick-club-text">&ldquo;{p.curatorQuote}&rdquo;</p>
+                    <p className="italic fx-prose-muted">&ldquo;{p.curatorQuote}&rdquo;</p>
                   ) : null}
                 </div>
               </li>

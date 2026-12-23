@@ -5,11 +5,11 @@ import { ButtonLink } from "capsomer/react/link";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   adminInputClass,
   useAdminAction,
   AdminRow,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { adminLoaderBase } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-clubs";
 import { noindexPageMeta } from "~/lib/seo";
@@ -133,7 +133,7 @@ function ClubRow({
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

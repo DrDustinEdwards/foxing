@@ -122,7 +122,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <div className="cap-stack cap-shrink" data-gap="4">
               <div className="cap-stack fx-flip" data-gap="2">
                 <h1 className="fx-u-profile-title">{name}</h1>
-                <p className="fx-u-profile-text">@{profile.username}</p>
+                <p className="fx-mono-body-dim">@{profile.username}</p>
               </div>
               {profile.bio ? <p className="fx-u-profile-text-2">{profile.bio}</p> : null}
               <dl className="fx-u-profile-stats">
@@ -157,7 +157,11 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <div className="items-end fx-u-profile-stack-2">
               <FollowButton userId={profile.id} following={isFollowing} signedIn={signedIn} />
               {signedIn ? (
-                <CloseFriendToggle userId={profile.id} isClose={viewerHasAsCloseFriend} />
+                <CloseFriendToggle
+                  userId={profile.id}
+                  name={profile.displayName ?? profile.username}
+                  isClose={viewerHasAsCloseFriend}
+                />
               ) : null}
               <SafetyActions
                 person={profile}
@@ -188,7 +192,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                         />
                       ) : (
                         <span
-                          className="cap-text justify-center fx-u-profile-label-3"
+                          className="cap-text justify-center fx-small-dim fx-u-profile-label-3"
                           data-align="center"
                         >
                           {b.title}
@@ -196,7 +200,10 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                       )}
                     </span>
                     <span>
-                      <span className="cap-clamp block fx-u-profile-label-4" data-lines="1">
+                      <span
+                        className="cap-clamp block fx-ui-small fx-u-profile-label-4"
+                        data-lines="1"
+                      >
                         {b.title}
                       </span>
                       <span className="cap-clamp block fx-u-profile-label-5" data-lines="1">
@@ -245,7 +252,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                     <blockquote className="fx-u-profile-quote">"{h.selectedText}"</blockquote>
                   ) : null}
                   {h.bookTitle ? (
-                    <p className="fx-u-profile-text-3">
+                    <p className="fx-mono-dim">
                       {h.bookSlug ? (
                         <Link to={`/books/${h.bookSlug}`} className="hover-accent">
                           {h.bookTitle}
@@ -266,7 +273,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <h2 className="cap-title" data-size="3">
               Shelves
             </h2>
-            <ul className="fx-u-profile-grid">
+            <ul className="fx-card-grid fx-u-profile-grid">
               {publicShelves.map((s) => (
                 <li key={s.id} className="py-3 cap-card fx-u-profile-card">
                   <p
@@ -278,7 +285,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                   >
                     {s.name}
                   </p>
-                  <p className="fx-u-profile-text-4">
+                  <p className="fx-mono-dim">
                     {s.bookCount} {s.bookCount === 1 ? "book" : "books"}
                   </p>
                 </li>
@@ -305,7 +312,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
               <ul className="cap-stack">
                 {diary.map((d) => (
                   <li key={d.id} className="cap-card">
-                    <div className="fx-u-profile-row-4">
+                    <div className="fx-baseline-between">
                       <p className="cap-title" data-size="5">
                         {d.book ? (
                           <Link to={bookHref(d.book.slug)} className="hover-accent">
@@ -324,7 +331,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                       </p>
                     ) : null}
                     {d.visibility !== "public" ? (
-                      <p className="fx-u-profile-caps">
+                      <p className="fx-caps-wide">
                         {d.visibility === "friends" ? "Close friends" : "Private"}
                       </p>
                     ) : null}
@@ -357,8 +364,8 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                 <ul className="cap-stack" data-gap="3">
                   {lists.map((l) => (
                     <li key={l.id}>
-                      <Link to={`/lists/${l.id}`} className="fx-profile-row">
-                        <span className="fx-u-profile-label-6">{l.title}</span>
+                      <Link to={`/lists/${l.id}`} className="fx-between fx-profile-row">
+                        <span className="fx-ui-text">{l.title}</span>
                         {!l.isPublic ? <span className="fx-u-profile-caps-2">Private</span> : null}
                       </Link>
                     </li>
@@ -376,7 +383,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                   Nothing recent.
                 </p>
               ) : (
-                <ul className="fx-u-profile-stack-3">
+                <ul className="fx-ui-muted fx-u-profile-stack-3">
                   {activity.map((a) => (
                     <li key={a.id} className="fx-u-profile-item-2">
                       {activityLabel(a.type, a.data)}
@@ -395,7 +402,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="cap-stack fx-flip" data-gap="2">
-      <dt className="fx-u-profile-caps-3">{label}</dt>
+      <dt className="fx-caps fx-u-profile-caps-3">{label}</dt>
       <dd className="fx-u-profile-title-2">{value}</dd>
     </div>
   );
@@ -424,12 +431,15 @@ function ProfileCovers({ books }: { books: CoverBook[] }) {
                   className="fx-u-profile-img"
                 />
               ) : (
-                <span className="cap-text justify-center fx-u-profile-label-3" data-align="center">
+                <span
+                  className="cap-text justify-center fx-small-dim fx-u-profile-label-3"
+                  data-align="center"
+                >
                   {b.title}
                 </span>
               )}
             </span>
-            <span className="cap-clamp block fx-u-profile-label-4" data-lines="1">
+            <span className="cap-clamp block fx-ui-small fx-u-profile-label-4" data-lines="1">
               {b.title}
             </span>
           </Link>
@@ -455,7 +465,7 @@ function PrivateProfile({
           <h1 className="cap-title" data-size="2">
             {name}
           </h1>
-          <p className="fx-u-profile-text">@{profile.username}</p>
+          <p className="fx-mono-body-dim">@{profile.username}</p>
         </div>
         <EmptyState title="This profile is private" />
         <SafetyActions

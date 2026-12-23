@@ -21,7 +21,7 @@ import {
   type ReaderTheme,
   READING_CANVAS,
 } from "~/lib/reader/settings";
-import type { LayerState, layerCounts, ReaderNote } from "./reader-types";
+import type { LayerState, layerCounts, ReaderNote } from "~/lib/reader/marks";
 
 function ChromeButton({
   children,
@@ -32,7 +32,8 @@ function ChromeButton({
   children: React.ReactNode;
   onClick: () => void;
   pressed?: boolean;
-  label: string;
+  /** Read out in place of the words shown, which it starts with. */
+  label?: string;
 }) {
   return (
     <button
@@ -151,6 +152,12 @@ function Stepper({
   );
 }
 
+const THEMES: [ReaderTheme, string][] = [
+  ["light", "Light"],
+  ["sepia", "Sepia"],
+  ["dark", "Dark"],
+];
+
 export function TypographyControls({
   settings,
   onChange,
@@ -158,13 +165,12 @@ export function TypographyControls({
   settings: ReaderSettings;
   onChange: (patch: Partial<ReaderSettings>) => void;
 }) {
-  const themes: ReaderTheme[] = ["light", "sepia", "dark"];
   return (
     <div className="cap-stack">
       <div className="cap-stack" data-gap="3">
         <span className="fx-reader-panels-label-4">Theme</span>
         <div className="cap-cluster" data-gap="3">
-          {themes.map((t) => (
+          {THEMES.map(([t, name]) => (
             <button
               key={t}
               type="button"
@@ -173,7 +179,7 @@ export function TypographyControls({
               className="fx-reader-theme"
               style={{ background: READING_CANVAS[t].bg, color: READING_CANVAS[t].text }}
             >
-              {t}
+              {name}
             </button>
           ))}
         </div>
@@ -207,19 +213,15 @@ export function TypographyControls({
         onChange={(v) => onChange({ margin: v })}
       />
 
-      <div className="cap-spread" data-gap="4" data-align="center">
+      <label className="cap-switch cap-spread" data-gap="4" data-align="center">
         <span className="fx-reader-panels-label-2">Scroll</span>
-        <label className="cap-switch">
-          <input
-            type="checkbox"
-            role="switch"
-            aria-checked={settings.scroll}
-            aria-label="Scroll mode"
-            checked={settings.scroll}
-            onChange={(e) => onChange({ scroll: e.target.checked })}
-          />
-        </label>
-      </div>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.scroll}
+          onChange={(e) => onChange({ scroll: e.target.checked })}
+        />
+      </label>
 
       {!settings.scroll ? (
         <div className="cap-spread" data-gap="4" data-align="center">
@@ -401,6 +403,7 @@ export function ReaderTopBar({
   panel,
   onTogglePanel,
   onBookmark,
+  bookmarked,
   onAsk,
   layers,
   onToggleLayer,
@@ -409,9 +412,11 @@ export function ReaderTopBar({
   book: { slug: string; title: string };
   chapter: string;
   background: string;
-  panel: "toc" | "type" | null;
+  panel: string | null;
   onTogglePanel: (panel: "toc" | "type") => void;
   onBookmark: () => void;
+  /** The page being read holds one of the reader's bookmarks. */
+  bookmarked: boolean;
   onAsk: () => void;
   layers: LayerState;
   onToggleLayer: (key: keyof LayerState) => void;
@@ -441,24 +446,20 @@ export function ReaderTopBar({
             </span>
           ) : null}
         </div>
-        <ChromeButton
-          onClick={() => onTogglePanel("toc")}
-          pressed={panel === "toc"}
-          label="Contents"
-        >
+        <ChromeButton onClick={() => onTogglePanel("toc")} pressed={panel === "toc"}>
           Contents
         </ChromeButton>
         <ChromeButton
           onClick={() => onTogglePanel("type")}
           pressed={panel === "type"}
-          label="Text settings"
+          label="Aa, text settings"
         >
           Aa
         </ChromeButton>
         <ChromeButton onClick={onAsk} label="Ask about this book">
           Ask
         </ChromeButton>
-        <ChromeButton onClick={onBookmark} label="Add bookmark">
+        <ChromeButton onClick={onBookmark} pressed={bookmarked}>
           Bookmark
         </ChromeButton>
       </header>

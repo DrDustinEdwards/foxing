@@ -70,10 +70,8 @@ export default function Commonplace({ loaderData }: Route.ComponentProps) {
                   {e.quote ? (
                     <blockquote className="italic fx-commonplace-quote">{e.quote}</blockquote>
                   ) : null}
-                  {e.body ? <p className="fx-commonplace-text">{e.body}</p> : null}
-                  {e.chapterTitle ? (
-                    <p className="fx-commonplace-text-2">{e.chapterTitle}</p>
-                  ) : null}
+                  {e.body ? <p className="fx-ui-muted">{e.body}</p> : null}
+                  {e.chapterTitle ? <p className="fx-small-dim">{e.chapterTitle}</p> : null}
                 </>
               )}
             />

@@ -5,9 +5,9 @@ import type { MySeat, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { GiveForm } from "./clubs/club-money";
-import { AdultStep } from "~/components/adult-step";
-import { FOR_ADULTS, Join, TO_PAY } from "./reads/join";
-import { Leave, Payment } from "./reads/members";
+import { AdultStep, TO_PAY } from "~/components/adult-step";
+import { FOR_ADULTS, Join } from "./reads/join";
+import { Leave } from "./reads/members";
 import { FormError } from "./ui";
 import { UpdateCard } from "./update-card";
 
@@ -18,11 +18,12 @@ function Member({ page, seat }: { page: WriterPage; seat: MySeat }) {
     <div className="cap-stack" data-gap="3" data-align="start">
       <p className="cap-text">You are a member.</p>
       {seat.status === "past_due" ? <UpdateCard what="your membership" /> : null}
-      {seat.order ? (
-        <Payment order={seat.order} onLeft={reload} />
-      ) : (
-        <Leave readId={page.id} label="Leave" onLeft={reload} />
-      )}
+      <Leave
+        readId={page.id}
+        label={seat.order ? undefined : "Leave"}
+        order={seat.order}
+        onLeft={reload}
+      />
     </div>
   );
 }
@@ -107,7 +108,7 @@ export function ShareEmail({ page }: { page: WriterPage }) {
   if (asking && !page.viewer.adult)
     return (
       <AdultStep
-        why="Sharing your email needs you to be 18 or over."
+        why="Sharing your email needs you to be 18 or older."
         onConfirmed={() => {
           setAsking(false);
           void share.run({ writerId: page.writer.id, shareEmail: true });
@@ -125,7 +126,7 @@ export function ShareEmail({ page }: { page: WriterPage }) {
       >
         <input
           type="checkbox"
-          className="fx-club-new-input-2"
+          className="fx-tick"
           checked={page.viewer.sharesEmail}
           disabled={share.pending}
           onChange={(e) =>

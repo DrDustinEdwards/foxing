@@ -95,7 +95,7 @@ export default function ImportBooks({ loaderData }: Route.ComponentProps) {
           ) : null}
           <div>
             <label className="cap-btn">
-              {pending ? "Importing…" : "Choose the file"}
+              {pending ? "Importing..." : "Choose the file"}
               <input
                 type="file"
                 accept=".csv,text/csv"

@@ -1,3 +1,4 @@
+import { goalIsCurrent } from "@foxing/client";
 import { createDb, goalsRepo, views } from "@foxing/core";
 import { StatsView } from "~/components/reading/stats-view";
 import { cloudflareContext } from "~/context";
@@ -11,20 +12,23 @@ export function meta() {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   const db = createDb(env.DB);
   const [stats, goals] = await Promise.all([
     views.stats(db, user.id),
-    goalsRepo.listGoals(db, user.id),
+    goalsRepo.goalsWithProgress(db, user.id, profile.timezone),
   ]);
+  const now = new Date();
   return {
     ...stats,
-    goals: goals.map((g) => ({
-      id: g.id,
-      type: g.type,
-      target: g.target,
-      periodType: g.periodType,
-    })),
+    goals: goals
+      .filter(({ goal }) => goalIsCurrent(goal, now))
+      .map(({ goal, progress }) => ({
+        id: goal.id,
+        target: goal.target,
+        periodType: goal.periodType,
+        progress,
+      })),
   };
 }
 

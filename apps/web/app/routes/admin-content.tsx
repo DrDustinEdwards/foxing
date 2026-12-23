@@ -4,17 +4,13 @@ import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import {
-  AdminButton,
-  AdminError,
-  useAdminAction,
-  AdminRow,
-  AdminField,
-} from "~/components/admin/admin-form";
+import { AdminButton, useAdminAction, AdminRow, AdminField } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-content";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -132,7 +128,7 @@ function CreateAnnouncement({ onDone }: { onDone: () => void }) {
         <AdminButton variant="primary" pending={pending} onClick={() => void create()}>
           {pending ? "Creating..." : "Create announcement"}
         </AdminButton>
-        <AdminError error={error} />
+        <FormError error={error} />
       </div>
     </AdminCard>
   );
@@ -198,7 +194,7 @@ function AnnouncementRow({
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

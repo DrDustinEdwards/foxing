@@ -1,16 +1,16 @@
 // Client-only Readium ts-toolkit wiring, imported dynamically from an effect so none of it evaluates during SSR.
 import { HttpFetcher, Locator as ReadiumLocator, Manifest, Publication } from "@readium/shared";
 import {
+  type Decoration,
   EpubNavigator,
   type EpubNavigatorListeners,
+  EpubPreferences,
   type IInjectableRule,
 } from "@readium/navigator";
 import type { HighlightColor } from "@foxing/core";
 import { chapterTitleCss } from "@foxing/core/chapter-title-style";
-import {
-  allowDocumentParsing,
-  installTrustedTypes,
-} from "@dustinedwards/site-runtime/trusted-types";
+import { allowDocumentParsing } from "@dustinedwards/site-runtime/trusted-types";
+import { nonceReadiumInjectables, pageNonce, readerFramePolicy } from "./frame-policy.client";
 import {
   decorationStyleFor,
   noteOutlineStyleFor,
@@ -49,7 +49,7 @@ interface PopularSpec {
   locator: Locator;
 }
 
-export interface SelectionPayload {
+interface SelectionPayload {
   text: string;
   locator: Locator;
   context: SelectionContext;
@@ -59,8 +59,8 @@ export interface SelectionPayload {
 interface EngineListeners {
   onPosition: (locator: Locator) => void;
   onSelection: (payload: SelectionPayload) => void;
+  /** `rect` is the tapped passage in this window's pixels. */
   onDecorationActivated: (id: string, rect: DecorationRect | null) => void;
-  onReady: () => void;
   /** Whether the last lines of the chapter being read are on the screen. */
   onChapterEnd: (at: boolean) => void;
 }
@@ -85,7 +85,8 @@ export interface ReaderEngine {
   next: () => void;
   prev: () => void;
   goToHref: (href: string) => void;
-  goToLocator: (locator: Locator) => void;
+  /** Resolves once the jump has landed and its position has been reported. */
+  goToLocator: (locator: Locator) => Promise<void>;
   goToTotalProgression: (fraction: number) => void;
   applyHighlights: (specs: HighlightSpec[], theme: ReaderTheme) => void;
   applyPopular: (specs: PopularSpec[], theme: ReaderTheme) => void;
@@ -94,65 +95,28 @@ export interface ReaderEngine {
   destroy: () => Promise<void>;
 }
 
-/**
- * The reader page's CSP nonce (workers/security-headers.ts). Readium loads its helper scripts into blob: frames that
- * inherit the page's policy, which allows no blob: script, so each is given this nonce; an EPUB's inline scripts never
- * carry it. The browser hides the nonce attribute but keeps the `nonce` property, which is read here.
- */
-function pageNonce(): string | undefined {
-  return document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce || undefined;
+/** One mark for Readium to draw; none for a stored place it cannot read. */
+function decoration(
+  mark: { id: string; locator: Locator },
+  style: Decoration["style"],
+): Decoration[] {
+  const locator = ReadiumLocator.deserialize(mark.locator);
+  return locator ? [{ id: mark.id, locator, style }] : [];
 }
 
-/**
- * Puts the nonce on Readium's built-in script injectables before the first frame is built. They are not configurable, so
- * this reaches `_readiumRulesPromise` (@readium/navigator 2.6); a Readium rename is logged and fails the e2e reader spec.
- */
-async function nonceReadiumInjectables(nav: EpubNavigator): Promise<void> {
-  const nonce = pageNonce();
-  if (!nonce) return;
-  const rulesPromise = (nav as unknown as { _readiumRulesPromise?: Promise<IInjectableRule[]> })
-    ._readiumRulesPromise;
-  if (!rulesPromise) {
-    console.error(
-      "[reader] Readium's built-in injectables were not found; frame scripts will be blocked by the CSP",
-    );
-    return;
-  }
-  for (const rule of await rulesPromise) {
-    for (const injectable of [...(rule.prepend ?? []), ...(rule.append ?? [])]) {
-      if (injectable.as === "script") injectable.attributes = { ...injectable.attributes, nonce };
-    }
-  }
-}
-
-/** The one markup Readium writes inside a book frame (@readium/navigator-html-injectables 2.5), matched whole so nothing else rides along. */
-const READIUM_DECORATION =
-  /^<div data-readium="true" class="readium-[\w-]+" style="[^"<>]*"><\/div>$/;
-
-const FRAME_POLICY_KEY = "foxing:reader-frame-policy";
-
-/**
- * The script Readium puts first in every book frame so it has a Trusted Types default policy before Readium's frame code
- * runs: a blob: frame inherits the page's CSP (require-trusted-types-for) but not its policies, and would refuse Readium's
- * highlight styles and decoration boxes. Carries the page's nonce, like Readium's own frame scripts.
- */
-function readerFramePolicy(nonce: string | undefined): IInjectableRule {
-  const page = window as unknown as Record<string, (frame: Window) => void>;
-  page[FRAME_POLICY_KEY] = (frame) => {
-    installTrustedTypes({ target: frame, allowHtml: (html) => READIUM_DECORATION.test(html) });
-  };
-  const source = `window.parent[${JSON.stringify(FRAME_POLICY_KEY)}]?.(window);`;
+/** A frame's rect is in device pixels from its own corner. The engine pools frames, so the shown one is picked, not the first. */
+function inWindow(container: HTMLElement, rect: DecorationRect): DecorationRect | null {
+  const frames = Array.from(container.querySelectorAll("iframe"));
+  const shown =
+    frames.find((f) => f.style.visibility !== "hidden" && f.style.opacity !== "0") ?? frames[0];
+  if (!shown) return null;
+  const corner = shown.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
   return {
-    resources: [/.*/],
-    prepend: [
-      {
-        id: "foxing-trusted-types",
-        as: "script",
-        target: "head",
-        blob: new Blob([source], { type: "text/javascript" }),
-        ...(nonce ? { attributes: { nonce } } : {}),
-      },
-    ],
+    top: corner.top + rect.top / dpr,
+    left: corner.left + rect.left / dpr,
+    width: rect.width / dpr,
+    height: rect.height / dpr,
   };
 }
 
@@ -276,8 +240,9 @@ function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectable
 async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   const { container, manifestUrl, initialLocator, settings, listeners } = opts;
 
-  const manifestJson = await (await fetch(manifestUrl)).json();
-  const manifest = Manifest.deserialize(manifestJson);
+  const answer = await fetch(manifestUrl);
+  if (!answer.ok) throw new Error(`the book's manifest answered ${answer.status}`);
+  const manifest = Manifest.deserialize(await answer.json());
   if (!manifest) throw new Error("invalid manifest");
   manifest.setSelfLink(manifestUrl);
 
@@ -351,7 +316,7 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
       ],
       allowedDomains: [],
     },
-  } as never);
+  });
   await nonceReadiumInjectables(nav);
   await nav.load().catch((error: unknown) => {
     host.remove();
@@ -359,15 +324,18 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   });
 
   nav.registerDecorationObserver(ANNOTATION_GROUP, {
-    onDecorationActivated: (event: { decoration: { id: string }; rect?: DecorationRect }) => {
-      listeners.onDecorationActivated(event.decoration.id, event.rect ?? null);
+    onDecorationActivated: (event) => {
+      listeners.onDecorationActivated(
+        event.decoration.id,
+        event.rect ? inWindow(container, event.rect) : null,
+      );
       return true;
     },
-  } as never);
+  });
 
   // Applied once loaded so an out-of-range value can never block the first render.
   try {
-    await nav.submitPreferences(toEpubPreferences(settings) as never);
+    await nav.submitPreferences(new EpubPreferences(toEpubPreferences(settings)));
   } catch (e) {
     console.warn("[reader] initial submitPreferences failed", e);
   }
@@ -380,13 +348,12 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
   };
 
   // Once the fill width is painted, recompute geometry then re-navigate to the saved locator (the relayout can shift it a
-  // page). Both finish before ready: Readium drops any navigation made while another is in flight.
+  // page). Both finish before the engine is handed over: Readium drops any navigation made while another is in flight.
   await new Promise<void>((done) =>
     requestAnimationFrame(() => requestAnimationFrame(() => done())),
   );
   await forceRelayout();
   if (initialLocator) await new Promise<void>((done) => nav.go(initial, false, () => done()));
-  listeners.onReady();
 
   const findByProgression = (fraction: number): ReadiumLocator => {
     const clamped = Math.max(0, Math.min(1, fraction));
@@ -428,42 +395,36 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
       });
       if (to) nav.go(to, false, () => {});
     },
-    goToLocator: (locator: Locator) => {
-      const loc = ReadiumLocator.deserialize(locator);
-      if (loc) nav.go(loc, false, () => {});
-    },
+    goToLocator: (locator: Locator) =>
+      new Promise((landed) => {
+        const loc = ReadiumLocator.deserialize(locator);
+        if (loc) nav.go(loc, false, () => landed());
+        else landed();
+      }),
     goToTotalProgression: (fraction: number) =>
       nav.go(findByProgression(fraction), false, () => {}),
     applyHighlights: (specs: HighlightSpec[], theme: ReaderTheme) => {
-      const marks = specs.map((s) => ({
-        id: s.id,
-        locator: ReadiumLocator.deserialize(s.locator) ?? s.locator,
-        style:
+      const marks = specs.flatMap((s) =>
+        decoration(
+          s,
           s.ownership === "other"
             ? otherDecorationStyleFor(s.color, theme)
             : decorationStyleFor(s.color, theme),
-      }));
-      nav.applyDecorations(marks as never, ANNOTATION_GROUP);
+        ),
+      );
+      nav.applyDecorations(marks, ANNOTATION_GROUP);
       // The note outline is a separate group so it stays purely visual; only your own notes get it.
       const notes = specs
         .filter((s) => s.hasNote && s.ownership === "mine")
-        .map((s) => ({
-          id: s.id,
-          locator: ReadiumLocator.deserialize(s.locator) ?? s.locator,
-          style: noteOutlineStyleFor(s.color, theme),
-        }));
-      nav.applyDecorations(notes as never, NOTE_GROUP);
+        .flatMap((s) => decoration(s, noteOutlineStyleFor(s.color, theme)));
+      nav.applyDecorations(notes, NOTE_GROUP);
     },
     applyPopular: (specs: PopularSpec[], theme: ReaderTheme) => {
-      const marks = specs.map((s) => ({
-        id: s.id,
-        locator: ReadiumLocator.deserialize(s.locator) ?? s.locator,
-        style: popularDecorationStyleFor(theme),
-      }));
-      nav.applyDecorations(marks as never, POPULAR_GROUP);
+      const marks = specs.flatMap((s) => decoration(s, popularDecorationStyleFor(theme)));
+      nav.applyDecorations(marks, POPULAR_GROUP);
     },
     applySettings: async (next: ReaderSettings) => {
-      await nav.submitPreferences(toEpubPreferences(next) as never);
+      await nav.submitPreferences(new EpubPreferences(toEpubPreferences(next)));
       // Deferred a frame so the container's new max-width (which tracks the column count) is committed before measuring.
       requestAnimationFrame(() => void forceRelayout());
     },

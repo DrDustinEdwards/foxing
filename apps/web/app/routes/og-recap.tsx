@@ -16,7 +16,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   if (!data) throw new Response("Not found", { status: 404 });
 
   const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}&m=3`,
+    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?${new URLSearchParams({ name: data.displayName, b: String(data.recap.booksFinished), m: "3" })}`,
   );
   const name = cardText(data.displayName);
   const top = data.recap.topBooks.slice(0, 3).map((b) => cardText(b.title));

@@ -2,6 +2,9 @@
 // A change that ships something a reader can do adds its line here, and nothing is listed before it is live.
 // test/features.test.ts fails on a new page that is named neither here nor in NOT_FEATURES.
 
+/** How many classics the catalog holds, rounded down, as the site's own pages say it. */
+export const CLASSICS = "1,400";
+
 interface Feature {
   text: string;
   /** The pages (paths in routes.ts) where a reader does it. */
@@ -22,8 +25,8 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Read the classics free",
     items: [
       {
-        text: "More than 1,400 public domain books, open to anyone, no account needed",
-        pages: ["books", "books/:slug", "read/:slug"],
+        text: `More than ${CLASSICS} public domain books, open to anyone, no account needed`,
+        pages: ["books/:slug", "read/:slug"],
       },
       { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
       { text: "Free definitions for any word you select", pages: [] },
@@ -37,7 +40,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
     heading: "Find your next one",
     items: [
       { text: "Search that forgives a misspelled author", pages: ["search"] },
-      { text: "Browse by genre, era, or length", pages: ["authors/:slug"] },
+      { text: "Browse by genre, era, or length, or by author", pages: ["books", "authors/:slug"] },
       {
         text: "Award winners and celebrity club picks",
         pages: ["awards", "awards/:slug", "picks", "picks/:clubSlug"],

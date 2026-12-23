@@ -5,14 +5,14 @@ import {
   useUsernameStatus,
   USERNAME_HINT,
 } from "@foxing/client";
+import { PROFILE_MAX } from "@foxing/types";
 import { useId, useState } from "react";
 import { Card, inputClass, SubmitRow } from "./settings-card";
 import { authClient } from "~/lib/auth-client";
 import { signalCurrentUserDetails } from "@dustinedwards/site-runtime/sign-in-client";
 import { ButtonLink } from "capsomer/react/link";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
-
-const BIO_MAX = 200;
+import "~/styles/account.css";
 
 export function ProfileSection({
   initial,
@@ -64,27 +64,29 @@ export function ProfileSection({
           />
         </label>
         <label className="cap-stack" data-gap="2">
-          <span className="fx-account-sections-label">
+          <span className="fx-between fx-ui-muted">
             Bio
             <span
               className="cap-text"
               data-size="tiny"
               data-face="mono"
-              data-tone={bio.length > BIO_MAX ? "crit" : "dim"}
+              data-tone={bio.length > PROFILE_MAX.bio ? "crit" : "dim"}
             >
-              {bio.length} / {BIO_MAX}
+              {bio.length} / {PROFILE_MAX.bio}
             </span>
           </span>
           <textarea
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            maxLength={BIO_MAX}
+            maxLength={PROFILE_MAX.bio}
             rows={3}
             className={inputClass}
           />
         </label>
         <label className="cap-field">
-          <span className="fx-label">Favorite genres (comma separated)</span>
+          <span className="fx-label">
+            Favorite genres, up to {PROFILE_MAX.genres}, separated by commas
+          </span>
           <input
             value={genres}
             onChange={(e) => setGenres(e.target.value)}
@@ -130,7 +132,7 @@ export function UsernameSection({ initial }: { initial: string }) {
           <span className="fx-label">Username</span>
           <span className="cap-stack" data-gap="2">
             <span className="cap-cluster" data-gap="3">
-              <span className="fx-account-sections-label-2">@</span>
+              <span className="fx-mono-body-dim">@</span>
               <input
                 id={inputId}
                 value={value}
@@ -141,7 +143,7 @@ export function UsernameSection({ initial }: { initial: string }) {
                 className={inputClass}
               />
             </span>
-            <span className="fx-account-sections-label-3" aria-live="polite">
+            <span className="fx-ui-small" aria-live="polite">
               {avail === "checking" ? (
                 <span className="cap-text" data-tone="dim">
                   Checking...
@@ -191,7 +193,8 @@ export function EmailSection({ initial }: { initial: string }) {
     try {
       const res = await authClient.changeEmail({ newEmail });
       if (res.error) {
-        setError(res.error.message ?? "Could not change your email.");
+        console.warn("change email refused", res.error);
+        setError("Could not change your email. Check the address and try again.");
         return;
       }
       setStatus("sent");
@@ -209,7 +212,8 @@ export function EmailSection({ initial }: { initial: string }) {
         <span className="cap-text" data-tone="ink" data-weight="strong">
           {initial}
         </span>
-        . We will email a link to both addresses.
+        . We email this address first. After you approve there, the new address gets a link to
+        confirm.
       </p>
       <form onSubmit={(e) => void change(e)} className="cap-stack" data-gap="4">
         <label className="cap-field">
@@ -228,7 +232,7 @@ export function EmailSection({ initial }: { initial: string }) {
           pending={pending}
           label="Change email"
           pendingLabel="Sending..."
-          done={status === "sent" ? `Check ${initial} for the link to approve the change.` : null}
+          done={status === "sent" ? `Sent. Open the link we emailed to ${initial} first.` : null}
           error={error}
         />
       </form>

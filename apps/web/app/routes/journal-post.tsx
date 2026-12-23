@@ -16,6 +16,8 @@ import { SeriesNav } from "capsomer/react/series-nav";
 import seriesCss from "~/styles/journal-series.css?url";
 import type { Route } from "./+types/journal-post";
 import { markup } from "capsomer/behavior/trusted-html";
+import "~/styles/journal.css";
+import "~/styles/prose.css";
 
 // A Carrel preview of a part not yet live joins at its part number, so the preview shows the nav the post will have.
 function seriesNav(
@@ -162,7 +164,7 @@ export default function JournalPost({ loaderData }: Route.ComponentProps) {
         <article className="h-entry">
           <header className="cap-stack fx-journal-post-head" data-gap="5">
             <h1 className="fx-journal-post-title">{post.title}</h1>
-            <div className="fx-journal-post-row">
+            <div className="cap-cluster fx-ui-dim fx-journal-row-2">
               {author ? (
                 <span>
                   By <span className="p-author h-card">{author}</span>

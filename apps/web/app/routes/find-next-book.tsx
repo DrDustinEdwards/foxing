@@ -1,8 +1,8 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "capsomer/react/link";
-import { Form, redirect } from "react-router";
+import { Form, useFetcher } from "react-router";
 import { BookStatusControl } from "~/components/book-status-control";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
@@ -11,7 +11,7 @@ import { Button, Container, EmptyState, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { billing, type Recommendation } from "@foxing/core";
 import { requireProfile } from "~/lib/profile.server";
-import { loadRecommendations } from "~/lib/recommendations.server";
+import { askRecommendations, loadRecommendations } from "~/lib/recommendations.server";
 import type { Route } from "./+types/find-next-book";
 import { noindexPageMeta } from "~/lib/seo";
 
@@ -22,22 +22,30 @@ export function meta() {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
-  const { recommendations, isPlus } = await loadRecommendations(env, user.id);
+  const { recommendations, isPlus, canAsk } = await loadRecommendations(env, user.id);
   const canUpgrade = !isPlus && billing.stripeSettings(env) !== null;
-  return { recommendations, canUpgrade };
+  return { recommendations, canUpgrade, canAsk: canAsk && !!env.ANTHROPIC_API_KEY };
 }
 
-// Refresh is a POST, so a link or redirect from another site cannot spend a reader's AI budget.
+// Only a POST asks the AI, so a prefetch, a reload or a link from another site cannot spend a reader's budget. The page sends one
+// itself for a Plus reader with no picks kept; Refresh replaces the ones kept.
 export async function action({ context, request }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
-  await loadRecommendations(env, user.id, { refresh: true });
-  return redirect("/find-next-book");
+  const refresh = (await request.formData()).get("refresh") === "1";
+  await askRecommendations(env, user.id, refresh);
+  return { asked: true };
 }
 
 export default function FindNextBook({ loaderData }: Route.ComponentProps) {
-  const { recommendations, canUpgrade } = loaderData;
+  const { recommendations, canUpgrade, canAsk } = loaderData;
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const ask = useFetcher();
+  // Once a visit: an answer that did not come is not asked for again until the reader presses Refresh.
+  const wanted = canAsk && ask.state === "idle" && ask.data === undefined;
+  useEffect(() => {
+    if (wanted) void ask.submit({}, { method: "post" });
+  }, [wanted, ask]);
 
   return (
     <PageShell>
@@ -46,6 +54,7 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
           title="Find your next book"
           actions={
             <Form method="post">
+              <input type="hidden" name="refresh" value="1" />
               <Button type="submit" variant="secondary" className="cap-keep">
                 Refresh
               </Button>
@@ -54,24 +63,30 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
         />
 
         {canUpgrade ? (
-          <div className="py-3 fx-find-next-book-card">
+          <div className="py-3 cap-cluster fx-find-next-book-card">
             <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
               Plus tunes these to you with AI-personalized reasons.
             </p>
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="cap-keep fx-find-next-book-btn"
+              className="cap-keep fx-ui fx-find-next-book-btn"
             >
               Upgrade for AI-personalized picks
             </button>
           </div>
         ) : null}
 
+        {ask.state === "idle" ? null : (
+          <p className="cap-text" data-size="small" data-tone="muted" data-face="ui" role="status">
+            Choosing books for you...
+          </p>
+        )}
+
         {recommendations.length === 0 ? (
           <EmptyState title="No recommendations yet." />
         ) : (
-          <div className="fx-find-next-book-grid">
+          <div className="fx-grid-2 fx-find-next-book-grid">
             {recommendations.map((rec) => (
               <RecCard key={rec.bookId} rec={rec} />
             ))}
@@ -97,14 +112,14 @@ function RecCard({ rec }: { rec: Recommendation }) {
       <div className="cap-stack fx-find-next-book-stack" data-gap="3">
         <div className="cap-stack" data-gap="2">
           <Link to={`/books/${rec.slug}`} className="group">
-            <h3 className="fx-find-next-book-title">{rec.title}</h3>
+            <h3 className="fx-item-title">{rec.title}</h3>
           </Link>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {rec.author}
             {rec.publicationYear ? <span> &middot; {rec.publicationYear}</span> : null}
           </p>
         </div>
-        <p className="fx-find-next-book-text" data-testid="rec-reason">
+        <p className="fx-ui-small fx-find-next-book-text" data-testid="rec-reason">
           {rec.reason}
         </p>
         <div className="fx-find-next-book-box">

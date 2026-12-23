@@ -12,6 +12,7 @@ import { seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import "~/styles/messages.css";
 import type { Route } from "./+types/messages";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, viewerId } = await seatViewer(context, request);

@@ -116,7 +116,9 @@ export default function Highlights({ loaderData }: Route.ComponentProps) {
                     </span>
                     <blockquote className="italic fx-highlights-quote">{h.quote}</blockquote>
                   </div>
-                  {h.chapterTitle ? <p className="fx-highlights-text">{h.chapterTitle}</p> : null}
+                  {h.chapterTitle ? (
+                    <p className="fx-small-dim fx-highlights-text">{h.chapterTitle}</p>
+                  ) : null}
                 </>
               )}
             />

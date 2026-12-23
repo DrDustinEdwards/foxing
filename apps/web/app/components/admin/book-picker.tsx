@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import type { SuggestedBook } from "../book-combobox";
+import "~/styles/admin.css";
 
 // The combobox is about 47 KB gzipped and only an admin without a pick yet needs it, so it loads on demand.
 const BookCombobox = lazy(() =>
@@ -19,8 +20,8 @@ export function BookPicker({
     return (
       <div className="cap-field">
         <span className="fx-label">{label}</span>
-        <div className="py-2 fx-book-picker-card">
-          <span className="fx-book-picker-label">
+        <div className="py-2 fx-between fx-row-card">
+          <span className="fx-ui-text fx-book-picker-label">
             <span className="fx-book-picker-label-2">{selected.title}</span>
             <span className="cap-text" data-tone="dim">
               {" "}
@@ -30,7 +31,7 @@ export function BookPicker({
           <button
             type="button"
             onClick={() => onPick(null)}
-            className="cap-keep fx-book-picker-btn"
+            className="cap-keep fx-ui fx-book-picker-btn"
           >
             Change
           </button>

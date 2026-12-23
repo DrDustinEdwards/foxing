@@ -53,7 +53,7 @@ export function ClubMark({ club }: { club: BookClubCard }) {
 
 type Leading = NonNullable<BookClubMemberPage["leading"]>;
 
-/** The leader's own: the club's shop and site, and the two files. */
+/** The club's shop and site, which the leader alone sets, and the two files, for everyone leading. */
 export function ClubOwnLinks({
   club,
   leading,
@@ -90,7 +90,7 @@ export function ClubOwnLinks({
             {club.isVerified ? CLUB_LINKS.verified : CLUB_LINKS.unverified}
           </p>
           <div className="cap-field">
-            <label htmlFor="shopUrl" className="block fx-club-new-field">
+            <label htmlFor="shopUrl" className="block fx-field-label">
               Shop link
             </label>
             <input
@@ -99,11 +99,11 @@ export function ClubOwnLinks({
               type="url"
               maxLength={300}
               defaultValue={leading.shopUrl ?? ""}
-              className="cap-input py-2 fx-club-new-input"
+              className="cap-input py-2 fx-full"
             />
           </div>
           <div className="cap-field">
-            <label htmlFor="websiteUrl" className="block fx-club-new-field">
+            <label htmlFor="websiteUrl" className="block fx-field-label">
               Website
             </label>
             <input
@@ -112,11 +112,10 @@ export function ClubOwnLinks({
               type="url"
               maxLength={300}
               defaultValue={leading.websiteUrl ?? ""}
-              className="cap-input py-2 fx-club-new-input"
+              className="cap-input py-2 fx-full"
             />
           </div>
           <SubmitRow
-            disabled={update.pending}
             pending={update.pending}
             label="Save the links"
             pendingLabel="Saving..."

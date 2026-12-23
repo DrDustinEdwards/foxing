@@ -105,7 +105,7 @@ function FacetLink({
 function FacetGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="3">
-      <p className="fx-books-caps">{label}</p>
+      <p className="group-label">{label}</p>
       <div className="cap-cluster" data-gap="3">
         {children}
       </div>
@@ -131,7 +131,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
           {/* Filters: plain links, no client JS, fully cacheable. A native disclosure, closed on a phone so the
               first books are on screen; from 40rem it is always open and its summary is hidden (styles/books.css). */}
           <details className="fx-books-filters">
-            <summary>
+            <summary className="fx-summary">
               Filter and sort
               {activeLabels.length ? (
                 <span className="cap-text" data-tone="dim" data-size="small">
@@ -179,7 +179,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                   </FacetLink>
                 ))}
               </FacetGroup>
-              <div className="fx-books-row">
+              <div className="fx-ruled fx-books-row">
                 <div className="cap-cluster" data-gap="3">
                   <span className="group-label">Sort</span>
                   {(

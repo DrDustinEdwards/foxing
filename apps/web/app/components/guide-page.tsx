@@ -1,8 +1,9 @@
 import { Link } from "capsomer/react/link";
+import "~/styles/marketing.css";
 
 export function GuideNav({ anchors }: { anchors: { href: string; label: string }[] }) {
   return (
-    <nav aria-label="Sections" className="fx-guide-row">
+    <nav aria-label="Sections" className="fx-ui fx-guide-row">
       {anchors.map((a) => (
         <a key={a.href} href={a.href} className="fx-guide-link">
           {a.label}
@@ -50,7 +51,7 @@ export function FeatureList({ items }: { items: string[] }) {
 
 export function GuideFooter() {
   return (
-    <p className="fx-guide-text">
+    <p className="fx-ui-muted">
       Free to join.{" "}
       <Link to="/signup" className="link">
         Create an account

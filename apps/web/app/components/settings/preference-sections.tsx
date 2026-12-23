@@ -6,7 +6,12 @@ import {
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
-import type { PeoplePage, ReadNotificationPrefs } from "@foxing/types";
+import {
+  AUDIENCE_LABELS,
+  type MyProfile,
+  type PeoplePage,
+  type ReadNotificationPrefs,
+} from "@foxing/types";
 import { useEffect, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { UpdateCard, usePortal } from "~/components/update-card";
@@ -17,18 +22,22 @@ import { THEME_PREF_KEY } from "~/lib/theme";
 import { Link } from "capsomer/react/link";
 import { Avatar, FormError } from "~/components/ui";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
+import "~/styles/account.css";
 
 export function BillingSection({
   tier,
   status,
-  byStripe,
+  from,
+  ends,
   periodEndLabel,
   onUpgrade,
 }: {
   tier: "free" | "plus";
   status: string | null;
-  /** Plus was bought on the web, so its card is Stripe's to change; a store's is changed in the store. */
-  byStripe: boolean;
+  /** Where Plus was bought: on the web its card is Stripe's to change, and a store's is changed in the store. */
+  from: MyProfile["plusFrom"];
+  /** Canceled: Plus runs to the end of the time paid for. */
+  ends: boolean;
   periodEndLabel: string | null;
   onUpgrade: (() => void) | null;
 }) {
@@ -63,17 +72,24 @@ export function BillingSection({
               <span className="cap-text" data-tone="ink" data-weight="strong">
                 Foxing Plus
               </span>
-              .{periodEndLabel && !failed ? ` Renews ${periodEndLabel}.` : ""}
+              .{periodEndLabel && !failed ? ` ${ends ? "Ends" : "Renews"} ${periodEndLabel}.` : ""}
             </p>
-            {failed && byStripe && owed !== 0 ? <UpdateCard what="Foxing Plus" /> : null}
-            <button
-              type="button"
-              onClick={() => void portal.open()}
-              disabled={portal.pending}
-              className="cap-btn"
-            >
-              {portal.pending ? "Opening..." : "Manage billing"}
-            </button>
+            {failed && from === "web" && owed !== 0 ? <UpdateCard what="Foxing Plus" /> : null}
+            {from === "web" ? (
+              <button
+                type="button"
+                onClick={() => void portal.open()}
+                disabled={portal.pending}
+                className="cap-btn"
+              >
+                {portal.pending ? "Opening..." : "Manage billing"}
+              </button>
+            ) : from ? (
+              <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+                You bought Plus on your phone. Change or cancel it in your{" "}
+                {from === "apple" ? "Apple" : "Google Play"} account&apos;s subscriptions.
+              </p>
+            ) : null}
           </>
         ) : (
           <>
@@ -151,9 +167,9 @@ export function VisibilitySection({ initial }: { initial: VisibilityValues }) {
               setDefaultAnnotation(e.target.value as VisibilityValues["defaultAnnotation"])
             }
             options={[
-              { value: "private", label: "Private (only me)" },
-              { value: "friends", label: "Close friends" },
-              { value: "public", label: "Public" },
+              { value: "private", label: AUDIENCE_LABELS.private },
+              { value: "friends", label: AUDIENCE_LABELS.friends },
+              { value: "public", label: AUDIENCE_LABELS.public },
             ]}
           />
           <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -210,6 +226,8 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
   const [quietOn, setQuietOn] = useState(Boolean(initial.quietHours));
   const [start, setStart] = useState(initial.quietHours?.start ?? "22:00");
   const [end, setEnd] = useState(initial.quietHours?.end ?? "07:00");
+  // What the server holds, as far as this page knows.
+  const [stored, setStored] = useState(initial);
   const [status, setStatus] = useState<"saved" | null>(null);
   const { run, pending, error } = useSetNotificationPrefs();
 
@@ -220,13 +238,15 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
     const changed = (now: Record<string, boolean>, was: Record<string, boolean>) =>
       Object.fromEntries(Object.entries(now).filter(([kind, on]) => on !== was[kind]));
     const saved = await run({
-      categories: changed(categories, initial.categories),
-      emailCategories: changed(emailCategories, initial.emailCategories),
+      categories: changed(categories, stored.categories),
+      emailCategories: changed(emailCategories, stored.emailCategories),
       emailCopies,
       dailyAt,
       quietHours: quietOn ? { start, end } : null,
     });
-    if (saved) setStatus("saved");
+    if (!saved) return;
+    setStored({ ...stored, categories, emailCategories });
+    setStatus("saved");
   }
 
   return (
@@ -242,6 +262,7 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
               onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}
               second={{
                 caption: "Email",
+                disabled: !categories[cat],
                 checked: (categories[cat] ?? false) && (emailCategories[cat] ?? true),
                 onChange: (on) => setEmailCategories((c) => ({ ...c, [cat]: on })),
               }}
@@ -310,19 +331,19 @@ export function CloseFriendsSection({ people }: { people: PeoplePage }) {
       ) : (
         <ul className="fx-preference-sections-stack-2">
           {friends.map((f) => (
-            <li key={f.id} className="py-2 fx-preference-sections-card">
+            <li key={f.id} className="py-2 fx-between fx-row-card">
               <Link to={`/u/${f.username}`} className="fx-preference-sections-link-2">
                 <Avatar src={f.avatarUrl} name={f.displayName ?? f.username} size="sm" />
                 <span className="cap-shrink">
-                  <span className="cap-clamp block fx-preference-sections-label-2" data-lines="1">
+                  <span className="cap-clamp block fx-field-label" data-lines="1">
                     {f.displayName ?? f.username}
                   </span>
-                  <span className="cap-clamp block fx-preference-sections-label-3" data-lines="1">
+                  <span className="cap-clamp block fx-mono-dim" data-lines="1">
                     @{f.username}
                   </span>
                 </span>
               </Link>
-              <CloseFriendToggle userId={f.id} isClose />
+              <CloseFriendToggle userId={f.id} name={f.displayName ?? f.username} isClose />
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ import { staticPageHeaders } from "~/lib/loader.server";
 import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/about";
+import "~/styles/marketing.css";
 
 export const headers = staticPageHeaders;
 

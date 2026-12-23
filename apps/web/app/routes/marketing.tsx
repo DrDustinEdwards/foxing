@@ -16,6 +16,7 @@ import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, foxingOrganizationLd, websiteLd } from "~/lib/seo";
 import type { Route } from "./+types/marketing";
+import "~/styles/marketing.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);

@@ -95,7 +95,7 @@ export default function AppGuide() {
           </Prose>
         </Section>
 
-        <p className="fx-guide-text">
+        <p className="fx-ui-muted">
           New to Foxing?{" "}
           <Link to="/guide" className="link">
             Read the web guide

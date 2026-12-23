@@ -77,8 +77,8 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
                         n.title
                       )}
                     </p>
-                    {n.body ? <p className="fx-notifications-text-2">{n.body}</p> : null}
-                    <p className="fx-notifications-text-3">{formatDate(new Date(n.createdAt))}</p>
+                    {n.body ? <p className="fx-ui-muted">{n.body}</p> : null}
+                    <p className="fx-mono-dim">{formatDate(new Date(n.createdAt))}</p>
                   </div>
                 </li>
               ))}

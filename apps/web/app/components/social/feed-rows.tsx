@@ -10,7 +10,7 @@ export function FeedRows({ rows }: { rows: FeedRow[] }) {
     <ul className="cap-stack" data-gap="4">
       {rows.map((row) =>
         row.kind === "follower" ? (
-          <li key={`f-${row.id}`} className="py-3 fx-feed-card">
+          <li key={`f-${row.id}`} className="py-3 fx-ui-muted fx-feed-card">
             {row.actorLabel}
           </li>
         ) : (
@@ -34,7 +34,7 @@ export function FeedRows({ rows }: { rows: FeedRow[] }) {
                 {activityText(row)}
               </p>
               {row.book ? (
-                <Link to={bookHref(row.book.slug)} className="fx-feed-link-2">
+                <Link to={bookHref(row.book.slug)} className="fx-mono-dim fx-feed-link-2">
                   {row.book.title}
                 </Link>
               ) : null}

@@ -12,7 +12,7 @@ export type BookCardData = {
 };
 
 /** Two rows of the most cards a row holds, so the second row is above the fold on a 1440 by 900 screen (web.dev: do not lazy-load the initial viewport). */
-const GRID_FIRST_ROW = 10;
+const EAGER_COVERS = 10;
 
 /** Capsomer's card as one destination: the link wraps the card's <div> (an <article> there leaves the link with no name). */
 export function BookCard({
@@ -36,7 +36,7 @@ export function BookCard({
           alt={`${book.title} by ${book.author}`}
           fallbackLabel={book.title}
           priority={position === 0}
-          eager={position !== undefined && position < GRID_FIRST_ROW}
+          eager={position !== undefined && position < EAGER_COVERS}
           sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
         />
         <Title>{book.title}</Title>

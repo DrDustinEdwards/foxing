@@ -8,6 +8,7 @@ import { staticPageHeaders } from "~/lib/loader.server";
 import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import { markup } from "capsomer/behavior/trusted-html";
+import "~/styles/marketing.css";
 
 const REVIEWED = "2026-11-01";
 
@@ -33,7 +34,7 @@ export default function Accessibility() {
   return (
     <PageShell>
       <Container className="measure-prose">
-        <PageHeader title={statement.title} lede="Last reviewed 1 November 2026" />
+        <PageHeader title={statement.title} lede="Last reviewed November 1, 2026" />
         {/* Raw HTML: Prelum's fixed statement markup; no reader text reaches it. */}
         <div className="fx-statement" dangerouslySetInnerHTML={markup(statement.html)} />
       </Container>

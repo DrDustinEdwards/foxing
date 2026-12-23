@@ -1,17 +1,29 @@
 import { useBillingPortal } from "@foxing/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormError } from "~/components/ui";
+
+/** Going to another site's page: `leaving` keeps the button off until then, and ends if the reader comes back to this page. */
+export function useLeaving() {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const back = () => setLeaving(false);
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+  const leave = (url: string) => {
+    setLeaving(true);
+    window.location.assign(url);
+  };
+  return { leaving, leave };
+}
 
 /** Leaves for Stripe's billing pages. `card` opens the one step that saves a new card. */
 export function usePortal() {
   const portal = useBillingPortal();
-  const [leaving, setLeaving] = useState(false);
+  const { leaving, leave } = useLeaving();
   async function open(card = false) {
     const r = await portal.run({ card });
-    if (r) {
-      setLeaving(true);
-      window.location.assign(r.url);
-    }
+    if (r) leave(r.url);
   }
   return { open, pending: portal.pending || leaving, error: portal.error };
 }

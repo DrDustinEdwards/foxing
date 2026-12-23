@@ -39,12 +39,16 @@ export function NewMessage({ to }: { to: string | null }) {
       </h2>
       {to ? null : (
         <div className="cap-field">
-          <label htmlFor="message-to" className="block fx-club-thread-field">
+          <label htmlFor="message-to" className="block fx-field-label">
             To
           </label>
           {list.length === 0 ? (
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-              {people.isPending ? "Loading..." : NOBODY_TO_MESSAGE}
+              {people.isPending
+                ? "Loading..."
+                : people.isError
+                  ? "The list did not load. Check your connection and reload the page."
+                  : NOBODY_TO_MESSAGE}
             </p>
           ) : (
             <select
@@ -77,7 +81,7 @@ export function NewMessage({ to }: { to: string | null }) {
       ) : picked && asked.data ? (
         <>
           <div className="cap-field">
-            <label htmlFor="message-body" className="block fx-club-thread-field">
+            <label htmlFor="message-body" className="block fx-field-label">
               {existing ? "Your message" : "Your first message is a request they can accept"}
             </label>
             <textarea
@@ -86,7 +90,7 @@ export function NewMessage({ to }: { to: string | null }) {
               rows={3}
               required
               maxLength={2000}
-              className="cap-input py-2 fx-club-thread-input"
+              className="cap-input py-2 fx-full"
             />
           </div>
           <div>

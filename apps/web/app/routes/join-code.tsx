@@ -8,6 +8,7 @@ import { sessionUserFromRequest } from "~/lib/auth.server";
 import type { Route } from "./+types/join-code";
 import { signInFrom } from "~/lib/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -26,7 +27,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
       slug: club.slug,
       name: club.name,
       description: club.description,
-      // Joined on its own page, where the reader says they are 18 or over, agrees to its rules and answers its questions.
+      // Joined on its own page, where the reader says they are 18 or older, agrees to its rules and answers its questions.
       joinThere: club.adultsOnly || !!club.rules || (club.joinQuestions ?? []).length > 0,
     },
     // A book club's link lands on the club's page, a read's on the read's.
@@ -58,10 +59,10 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
         <div className="cap-stack" data-gap="4" data-align="center">
           <div className="cap-stack" data-gap="3" data-align="center">
             <p className="fx-join-code-caps">You have been invited to</p>
-            <h1 className="fx-join-code-title">{club.name}</h1>
+            <h1 className="fx-title-1">{club.name}</h1>
           </div>
           {club.description ? <p className="fx-join-code-text">{club.description}</p> : null}
-          <p className="fx-join-code-text-2">
+          <p className="fx-ui-dim">
             {memberCount}{" "}
             {isClub
               ? memberCount === 1
@@ -94,7 +95,7 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
             </button>
           )}
           {error ? (
-            <p className="fx-join-code-text-3" role="alert">
+            <p className="fx-ui" role="alert">
               {error}
             </p>
           ) : null}

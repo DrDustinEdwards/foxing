@@ -10,6 +10,7 @@ import { Container, FormError } from "~/components/ui";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-thread";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId, leads } = await seatViewer(context, request);
@@ -50,7 +51,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             {leads ? (
               <button
                 type="button"
-                className="fx-club-sections-btn"
+                className="fx-small-dim fx-club-sections-btn"
                 disabled={pin.pending}
                 onClick={() => pin.fire({ ...at, on: !thread.isPinned })}
               >
@@ -61,7 +62,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             {!thread.chapterId && (leads || (own && !thread.ofMeeting)) ? (
               <button
                 type="button"
-                className="fx-club-sections-btn"
+                className="fx-small-dim fx-club-sections-btn"
                 disabled={remove.pending}
                 onClick={() => void remove.run(at).then((done) => done && leave())}
               >

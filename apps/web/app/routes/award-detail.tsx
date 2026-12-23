@@ -58,7 +58,7 @@ export default function AwardDetail({ loaderData }: Route.ComponentProps) {
             <div key={`${e.book.slug}-${e.year}`} className="cap-stack" data-gap="3">
               <BookCard book={e.book} headingLevel={2} />
               {e.year ? (
-                <p className="fx-award-detail-caps">
+                <p className="group-label fx-award-detail-caps">
                   {e.year} · {e.distinction}
                 </p>
               ) : null}

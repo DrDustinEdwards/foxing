@@ -5,6 +5,7 @@ import { ADMIN_GROUPS } from "~/lib/admin-features.server";
 import { FEATURE_SECTIONS, NOT_OPEN, PLUS_FEATURES } from "~/lib/features";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-features";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   await requireAdmin(context.get(cloudflareContext).env, request);

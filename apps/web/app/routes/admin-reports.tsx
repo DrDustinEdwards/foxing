@@ -4,17 +4,13 @@ import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import {
-  AdminButton,
-  AdminError,
-  AdminField,
-  AdminRow,
-  useAdminAction,
-} from "~/components/admin/admin-form";
+import { AdminButton, AdminField, AdminRow, useAdminAction } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { adminLoaderBase } from "~/lib/admin.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-reports";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await adminLoaderBase(context, request);
@@ -162,7 +158,7 @@ function CopyRow({
       <Said text={record.text} note={record.note} />
       {record.image ? <ReportedPicture id={id} /> : null}
       {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }
@@ -209,7 +205,7 @@ function ReportRow({
           {sent}
         </details>
       )}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

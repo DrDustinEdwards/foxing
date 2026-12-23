@@ -44,7 +44,7 @@ export function sampleStats(now = new Date()) {
   };
   return {
     ...stats,
-    goals: [{ id: "sample-goal", type: "books", target: 52, periodType: "year" }],
+    goals: [{ id: "sample-goal", target: 52, periodType: "year", progress: finishedThisYear }],
   };
 }
 
@@ -57,7 +57,7 @@ export function sampleYear(now = new Date()) {
       year,
       booksFinished,
       totalWords: booksFinished * 84_000,
-      distinctAuthors: booksFinished - 6,
+      distinctAuthors: Math.max(1, booksFinished - 6),
       averageRating: 3.9,
       topBooks: [],
       finished: [],

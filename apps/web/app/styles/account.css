@@ -92,21 +92,10 @@
   line-height: var(--line-box-6);
   color: color-mix(in srgb, var(--fx-on-dark) 70%, transparent);
 }
-.fx-paywall-row-2,
-.fx-goals-label,
-.fx-journal-post-row {
-  gap: var(--space-3);
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-}
 .fx-paywall-row-2 {
   display: flex;
+  gap: var(--space-3);
   color: color-mix(in srgb, var(--fx-on-dark) 90%, transparent);
-}
-.fx-paywall-btn-2,
-.fx-onboarding-input {
-  width: 100%;
 }
 .fx-paywall-text-2 {
   color: color-mix(in srgb, var(--fx-on-dark) 60%, transparent);
@@ -123,11 +112,6 @@
     color: var(--fx-on-dark);
   }
 }
-.fx-account-sections-label-3 {
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-}
 .fx-account-sections-label-4 {
   color: var(--ok);
 }
@@ -135,11 +119,6 @@
    the rows keep owl margins. */
 .fx-account-sections-form > * + * {
   margin-block-start: var(--space-4);
-}
-.fx-account-sections-field {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
 }
 .fx-account-sections-card {
   border-radius: var(--radius-l);
@@ -163,27 +142,11 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-.fx-preference-sections-card,
-.fx-book-picker-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
-  background-color: var(--ground);
-  padding-inline: var(--space-4);
-}
-
-.fx-settings-card-card,
-.fx-journal-archive-link-2 {
+.fx-settings-card-card {
   display: flex;
   justify-content: space-between;
   gap: var(--space-5);
   border-radius: var(--radius-m);
-}
-
-.fx-settings-card-card {
   border: var(--line-w) solid var(--line);
   background-color: var(--ground);
   padding: var(--space-4);
@@ -242,13 +205,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.fx-onboarding-title-2 {
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
-  }
-}
-.fx-onboarding-btn-2,
-.fx-diary-form-btn {
+.fx-onboarding-btn-2 {
   &:hover {
     color: var(--text);
   }

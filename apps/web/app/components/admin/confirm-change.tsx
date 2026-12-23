@@ -40,19 +40,13 @@ export function useRoleChange(opts: { onDone: () => void }) {
   async function request(path: string, body: Record<string, unknown>, label: string) {
     setPending(true);
     setError(null);
-    try {
-      const result = await adminFetch(path, { body });
-      if (!result.ok) {
-        setError(messageFrom(result, "Could not preview the change"));
-        return;
-      }
-      const { preview, confirm } = result.body as PreviewResponse;
-      setOpen({ path, body, label, preview, token: confirm.token, expiresAt: confirm.expiresAt });
-    } catch {
-      setError(OFFLINE_MESSAGE);
-    } finally {
-      setPending(false);
-    }
+    const result = await adminFetch(path, { body }).catch(() => null);
+    setPending(false);
+    if (!result) return setError(OFFLINE_MESSAGE);
+    const { preview, confirm } = (result.body ?? {}) as Partial<PreviewResponse>;
+    if (!result.ok || !preview || !confirm)
+      return setError(messageFrom(result, "Could not preview the change"));
+    setOpen({ path, body, label, preview, token: confirm.token, expiresAt: confirm.expiresAt });
   }
 
   const dialog = open ? (

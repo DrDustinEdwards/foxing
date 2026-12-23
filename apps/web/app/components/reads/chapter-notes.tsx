@@ -2,10 +2,15 @@
 // leading pin a note and take one down; a note's own writer deletes it.
 import { useDeleteAnnotation, useLikeAnnotation, usePinNote, useSaveNote } from "@foxing/client";
 import type { ReadNote } from "@foxing/types";
+import { newId } from "capsomer/behavior/state-hooks";
+import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
+import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError, Waiting } from "~/components/ui";
 import { personName } from "@foxing/client/read-words";
+import { must } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 export type NotePlace = {
   readId: string;
@@ -23,9 +28,10 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
   const pin = usePinNote();
   const remove = useDeleteAnnotation();
   const save = useSaveNote();
+  const removing = useConfirmAction<true>();
   const [answering, setAnswering] = useState(false);
   // One id per answer being written: sending it again after a failure the server did not have saves it once.
-  const [answerId, setAnswerId] = useState(() => crypto.randomUUID());
+  const [answerId, setAnswerId] = useState(() => newId());
   const own = note.author?.id === viewerId;
 
   async function answer(e: React.FormEvent<HTMLFormElement>) {
@@ -44,22 +50,22 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
     });
     if (!saved) return;
     setAnswering(false);
-    setAnswerId(crypto.randomUUID());
+    setAnswerId(newId());
   }
 
   return (
-    <li className="cap-card cap-stack" data-gap="3" data-reply={note.parentId ? "" : undefined}>
+    <li className={`cap-card cap-stack${note.parentId ? " fx-reply" : ""}`} data-gap="3">
       {note.quote ? <blockquote className="fx-chapter-quote">{note.quote}</blockquote> : null}
       {note.body ? <p className="fx-club-thread-text">{note.body}</p> : null}
       <Waiting held={note.held} />
-      <p className="fx-club-thread-caps">
+      <p className="fx-caps-wide">
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}
       </p>
       <div className="cap-cluster" data-gap="4">
         <button
           type="button"
-          className="fx-club-sections-btn"
+          className="fx-small-dim fx-club-sections-btn"
           aria-pressed={note.likedByMe}
           disabled={own || like.pending}
           onClick={() => like.fire({ bookId, id: note.id, on: !note.likedByMe })}
@@ -69,7 +75,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         {place.canReply ? (
           <button
             type="button"
-            className="fx-club-sections-btn"
+            className="fx-small-dim fx-club-sections-btn"
             onClick={() => setAnswering((v) => !v)}
           >
             {answering ? "Cancel" : "Answer"}
@@ -78,7 +84,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         {leads && !note.parentId ? (
           <button
             type="button"
-            className="fx-club-sections-btn"
+            className="fx-small-dim fx-club-sections-btn"
             disabled={pin.pending}
             onClick={() => pin.fire({ bookId, id: note.id, on: !note.isPinned })}
           >
@@ -88,9 +94,9 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         {own || leads ? (
           <button
             type="button"
-            className="fx-club-sections-btn"
+            className="fx-small-dim fx-club-sections-btn"
             disabled={remove.pending}
-            onClick={() => remove.fire({ bookId, id: note.id })}
+            onClick={(e) => removing.ask(true, e.currentTarget)}
           >
             {own ? "Delete" : "Take down"}
           </button>
@@ -104,7 +110,7 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
             rows={2}
             required
             aria-label="Your answer"
-            className="cap-input py-2 fx-club-thread-input"
+            className="cap-input py-2 fx-full"
           />
           <button
             type="submit"
@@ -118,6 +124,15 @@ function Note({ note, place }: { note: ReadNote; place: NotePlace }) {
         </form>
       ) : null}
       <FormError error={like.error ?? pin.error ?? remove.error ?? save.error} />
+      <ConfirmDialog
+        open={removing.subject !== null}
+        title={own ? "Delete this note?" : `Take down ${personName(note.author)}'s note?`}
+        body={["Nobody here sees it any more. It cannot be put back."]}
+        action={own ? "Delete" : "Take it down"}
+        cancelLabel="Keep it"
+        perform={async () => must(await remove.run({ bookId, id: note.id }))}
+        {...removing.props}
+      />
     </li>
   );
 }
@@ -138,7 +153,8 @@ export function NoteList({
       </p>
     );
   return (
-    <ul className="cap-stack fx-chapter-notes" data-gap="3">
+    <ul className="cap-stack" data-gap="3">
+      <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       {notes.map((n) => (
         <Note key={n.id} note={n} place={place} />
       ))}

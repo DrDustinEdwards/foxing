@@ -1,6 +1,7 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { personName } from "@foxing/client/read-words";
 import { HIGHLIGHT_COLORS, type HighlightColor } from "@foxing/types";
-import type { ReaderNote } from "./reader-types";
+import type { ReaderNote } from "~/lib/reader/marks";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tintFor } from "~/lib/reader/locator";
@@ -18,6 +19,30 @@ const COLOR_MEANING: Record<HighlightColor, string> = {
   crimson: "Question",
   purple: "Disagree",
 };
+
+function Swatches({
+  value,
+  onPick,
+  disabled,
+}: {
+  value?: string | null;
+  onPick: (c: HighlightColor) => void;
+  disabled?: boolean;
+}) {
+  return HIGHLIGHT_COLORS.map((c) => (
+    <button
+      key={c}
+      type="button"
+      title={`${c}: ${COLOR_MEANING[c]}`}
+      aria-label={`Highlight: ${COLOR_MEANING[c]}`}
+      aria-pressed={value === undefined ? undefined : value === c}
+      disabled={disabled}
+      onClick={() => onPick(c)}
+      className="fx-reader-swatch"
+      style={{ background: tintFor(c, "light") }}
+    />
+  ));
+}
 
 /** A popover anchored to the tapped passage, flipped above when there is no room below and clamped to the viewport; measured after render (pos stays null until then) and whenever its size changes. */
 function useAnchoredPopover(
@@ -59,9 +84,21 @@ function useAnchoredPopover(
     return () => resized.disconnect();
   }, [anchor]);
 
+  // Focus moves in, so a keyboard or screen reader is told, and Escape reaches this window rather than the book's frame.
+  const placed = !anchor || !!pos;
+  useEffect(() => {
+    if (!placed) return;
+    const from = document.activeElement;
+    ref.current?.focus({ preventScroll: true });
+    return () => {
+      if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+    };
+  }, [placed]);
+
   const colors = { background: canvas.bg, color: canvas.text };
   return {
     ref,
+    tabIndex: -1,
     "data-gap": "3",
     className: anchor ? "cap-stack fx-reader-pop" : "cap-stack fx-reader-pop fx-reader-pop-docked",
     style: !anchor
@@ -162,9 +199,7 @@ export function AttributionPopover({
             <span className="fx-reader-popovers-label-5">{other.likeCount}</span>
           ) : null}
         </button>
-        <span className="cap-num">
-          {replies.length} {replies.length === 1 ? "reply" : "replies"}
-        </span>
+        <span className="cap-num">{plural(replies.length, "reply", "replies")}</span>
       </div>
 
       <Suspense>
@@ -226,15 +261,17 @@ export function SelectionToolbar({
   onDismiss,
   canvas,
   canShare,
+  saving,
 }: {
   onColor: (c: HighlightColor, share: boolean) => void;
-  onNote: () => void;
+  onNote: (share: boolean) => void;
   /** "Define" for a word (the free dictionary), "Explain" for a passage (the companion). */
   explainLabel: string;
   onExplain: () => void;
   onDismiss: () => void;
   canvas: { bg: string; text: string };
   canShare: boolean;
+  saving: boolean;
 }) {
   // Asked for each note: nothing is shared with the read by surprise.
   const [share, setShare] = useState(false);
@@ -245,19 +282,9 @@ export function SelectionToolbar({
       className="fx-reader-popovers-row-4"
       style={{ background: canvas.bg, color: canvas.text }}
     >
-      {HIGHLIGHT_COLORS.map((c) => (
-        <button
-          key={c}
-          type="button"
-          title={`${c}: ${COLOR_MEANING[c]}`}
-          aria-label={`Highlight: ${COLOR_MEANING[c]}`}
-          onClick={() => onColor(c, share)}
-          className="fx-reader-popovers-btn-5"
-          style={{ background: tintFor(c, "light") }}
-        />
-      ))}
+      <Swatches onPick={(c) => onColor(c, share)} disabled={saving} />
       <span className="fx-reader-popovers-label-8" aria-hidden />
-      <button type="button" onClick={onNote} className="fx-reader-popovers-btn-6">
+      <button type="button" onClick={() => onNote(share)} className="fx-reader-popovers-btn-6">
         Note
       </button>
       <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
@@ -285,6 +312,12 @@ export function SelectionToolbar({
   );
 }
 
+export interface NoteDraft {
+  color: HighlightColor;
+  text: string;
+  share: boolean;
+}
+
 export function NoteComposer({
   draft,
   onChange,
@@ -292,15 +325,16 @@ export function NoteComposer({
   onCancel,
   canvas,
   canShare,
+  saving,
 }: {
-  draft: { color: HighlightColor; text: string };
-  onChange: (d: { color: HighlightColor; text: string }) => void;
-  onSave: (share: boolean) => void;
+  draft: NoteDraft;
+  onChange: (patch: Partial<NoteDraft>) => void;
+  onSave: () => void;
   onCancel: () => void;
   canvas: { bg: string; text: string };
   canShare: boolean;
+  saving: boolean;
 }) {
-  const [share, setShare] = useState(false);
   return (
     <div
       className="cap-stack fx-reader-popovers-box"
@@ -308,23 +342,13 @@ export function NoteComposer({
       style={{ background: canvas.bg, color: canvas.text }}
     >
       <div className="fx-reader-popovers-row-5">
-        {HIGHLIGHT_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-label={`Color: ${COLOR_MEANING[c]}`}
-            aria-pressed={draft.color === c}
-            onClick={() => onChange({ ...draft, color: c })}
-            className="fx-reader-swatch"
-            style={{ background: tintFor(c, "light") }}
-          />
-        ))}
+        <Swatches value={draft.color} onPick={(color) => onChange({ color })} />
       </div>
       <textarea
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- composer opens on explicit user action
         autoFocus
         value={draft.text}
-        onChange={(e) => onChange({ ...draft, text: e.target.value })}
+        onChange={(e) => onChange({ text: e.target.value })}
         placeholder="Add a note"
         aria-label="Add a note"
         className="cap-input fx-reader-note"
@@ -332,7 +356,11 @@ export function NoteComposer({
       <div className="cap-spread" data-gap="3" data-align="center">
         {canShare ? (
           <label className="fx-reader-popovers-row-7">
-            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={draft.share}
+              onChange={(e) => onChange({ share: e.target.checked })}
+            />
             Share with my read
           </label>
         ) : (
@@ -342,7 +370,12 @@ export function NoteComposer({
           <button type="button" onClick={onCancel} className="fx-reader-popovers-btn-8">
             Cancel
           </button>
-          <button type="button" onClick={() => onSave(share)} className="fx-reader-popovers-btn-9">
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={saving}
+            className="fx-reader-popovers-btn-9"
+          >
             Save
           </button>
         </div>
@@ -380,17 +413,7 @@ export function EditPopover({
       className={`${pop.className} fx-reader-pop-narrow`}
     >
       <div className="fx-reader-popovers-row-5">
-        {HIGHLIGHT_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-label={`Color: ${COLOR_MEANING[c]}`}
-            aria-pressed={annotation.color === c}
-            onClick={() => onColor(c)}
-            className="fx-reader-popovers-btn-10"
-            style={{ background: tintFor(c, "light") }}
-          />
-        ))}
+        <Swatches value={annotation.color} onPick={onColor} />
       </div>
       {annotation.quote ? (
         <p className="italic fx-reader-popovers-text-3">“{annotation.quote}”</p>

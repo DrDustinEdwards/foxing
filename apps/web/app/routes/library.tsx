@@ -11,6 +11,7 @@ import {
   useStreak,
   useUploadBook,
 } from "@foxing/client";
+import { SHELF_LABELS } from "@foxing/types";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -29,14 +30,9 @@ import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/stats.css";
 
-const STATUS_TABS: { value: ShelfStatus; label: string }[] = [
-  { value: "reading", label: "Reading" },
-  { value: "want", label: "Want to read" },
-  { value: "finished", label: "Finished" },
-  { value: "paused", label: "Paused" },
-  { value: "abandoned", label: "Abandoned" },
-];
+const STATUS_TABS: ShelfStatus[] = ["reading", "want", "finished", "paused", "abandoned"];
 
 const EMPTY_COPY: Record<ShelfStatus, string> = {
   reading: "Nothing in progress.",
@@ -93,13 +89,13 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               <TabsList aria-label="Reading status">
                 {STATUS_TABS.map((t) => (
                   <TabsTrigger
-                    key={t.value}
-                    value={t.value}
-                    id={`library-tab-${t.value}`}
+                    key={t}
+                    value={t}
+                    id={`library-tab-${t}`}
                     aria-controls="library-panel"
-                    count={counts[t.value] || undefined}
+                    count={counts[t] || undefined}
                   >
-                    {t.label}
+                    {SHELF_LABELS[t]}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -118,7 +114,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                   </Link>
                 </EmptyState>
               ) : (
-                <div className="fx-library-grid-2">
+                <div className="fx-grid-2 fx-library-grid-2">
                   {shown.map((e) => (
                     <div
                       key={e.bookId}
@@ -133,8 +129,8 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                           sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
                         />
                         {e.status === "paused" || e.status === "abandoned" ? (
-                          <span className="fx-library-label-2">
-                            {e.status === "paused" ? "Paused" : "Abandoned"}
+                          <span className="fx-ui-small fx-library-label-2">
+                            {SHELF_LABELS[e.status]}
                           </span>
                         ) : null}
                         {e.status === "reading" && e.progressPct > 0 ? (
@@ -155,11 +151,11 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         ) : null}
                       </BookLink>
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <BookLink entry={e} className="fx-library-link-2">
+                        <BookLink entry={e} className="fx-item-title fx-library-link-2">
                           {e.title}
                         </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                          {waiting(e) ? (e.fileProblem ?? "Adding…") : e.author}
+                          {waiting(e) ? (e.fileProblem ?? "Adding...") : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
@@ -227,7 +223,7 @@ function UploadBook() {
   return (
     <div className="cap-stack" data-gap="2">
       <label className="cap-btn" data-variant="secondary">
-        {upload.pending ? "Uploading…" : "Add your own book"}
+        {upload.pending ? "Uploading..." : "Add your own book"}
         <input
           type="file"
           accept=".epub,application/epub+zip"
@@ -275,7 +271,7 @@ function StreakCard({ streak: s }: { streak: Streak }) {
           { k: "Longest", v: s.longestStreak },
           { k: "Finished", v: s.totalBooksFinished },
         ].map((x) => (
-          <div key={x.k} className="fx-stat">
+          <div key={x.k}>
             <dt className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
               {x.k}
             </dt>
@@ -308,7 +304,7 @@ function GoalsCard({ goals }: { goals: GoalWithProgress[] }) {
           <ul className="cap-stack" data-gap="4">
             {goals.map(({ goal, progress }) => (
               <li key={goal.id} className="cap-stack" data-gap="2">
-                <div className="fx-library-row">
+                <div className="fx-between fx-ui">
                   <span>
                     {goal.target} {goal.type} in {goalPeriodLabel(goal)}
                   </span>
@@ -346,7 +342,7 @@ function GoalsCard({ goals }: { goals: GoalWithProgress[] }) {
           </button>
         </div>
         {draft.pending ? (
-          <p className="fx-library-text" role="status">
+          <p className="fx-small-dim" role="status">
             Saving...
           </p>
         ) : null}
@@ -380,7 +376,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
         ) : (
           <ul className="fx-library-stack">
             {shelves.map((s) => (
-              <li key={s.id} className="fx-library-row">
+              <li key={s.id} className="fx-between fx-ui">
                 <Link to={`/shelves/${s.id}`} className="hover-accent">
                   {s.name}
                 </Link>
@@ -416,7 +412,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
           </button>
         </div>
         {create.pending ? (
-          <p className="fx-library-text" role="status">
+          <p className="fx-small-dim" role="status">
             Saving...
           </p>
         ) : null}

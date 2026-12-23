@@ -48,7 +48,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { user, profile } = await requireProfile(env, request);
   const isPlus = profile.subscriptionTier === "plus";
   const auth = await getAuth(env);
-  const [people, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
+  const [people, passkeys, lastUsed, accounts, sessions, history, plus] = await Promise.all([
     views.people(createDb(env.DB), user.id),
     auth.api.listPasskeys({ headers: request.headers }),
     passkeyLastUsed(env.DB, user.id),
@@ -56,10 +56,14 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     // Listing sessions needs a sign-in from the last 10 minutes; past that it is null and the section asks for one.
     accountSessions(auth, request),
     securityHistory(env.DB, user.id, 10),
+    plusRepo.plusOrder(createDb(env.DB), user.id),
   ]);
   const methods = signInMethods(env, { social: true });
   const linked = new Map(accounts.map((a) => [a.providerId, a.id]));
-  const { visibility, notificationPrefs } = views.myProfile(profile, null);
+  const { visibility, notificationPrefs, plusFrom } = views.myProfile(
+    profile,
+    plus?.provider ?? null,
+  );
   return {
     username: profile.username,
     userId: user.id,
@@ -71,7 +75,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tier: isPlus ? ("plus" as const) : ("free" as const),
     canUpgrade: !isPlus && billing.stripeSettings(env) !== null,
     subscriptionStatus: profile.subscriptionStatus,
-    plusByStripe: (await plusRepo.plusProvider(createDb(env.DB), user.id)) === "stripe",
+    plusFrom,
+    plusEnds: plus?.ends ?? false,
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     people,
@@ -152,7 +157,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <BillingSection
             tier={loaderData.tier}
             status={loaderData.subscriptionStatus}
-            byStripe={loaderData.plusByStripe}
+            from={loaderData.plusFrom}
+            ends={loaderData.plusEnds}
             periodEndLabel={loaderData.periodEndLabel}
             onUpgrade={loaderData.canUpgrade ? () => setPaywallOpen(true) : null}
           />

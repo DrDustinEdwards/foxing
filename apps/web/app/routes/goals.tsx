@@ -22,6 +22,7 @@ import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/goals";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/stats.css";
 
 export function meta() {
   return noindexPageMeta("Reading goals | Foxing");
@@ -161,8 +162,8 @@ function GoalItem({ row, active, now }: { row: GoalWithProgress; active: boolean
       }
       data-gap="5"
     >
-      <div className="fx-goals-row">
-        <span className="fx-goals-label">
+      <div className="fx-baseline-between">
+        <span className="cap-cluster fx-ui-text fx-goals-label">
           <span>
             {goal.target} {goal.type} in {goalPeriodLabel(goal)}
           </span>
@@ -177,10 +178,14 @@ function GoalItem({ row, active, now }: { row: GoalWithProgress; active: boolean
           ) : null}
         </span>
         <div className="cap-keep cap-cluster" data-gap="4">
-          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-goals-btn">
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            className="fx-ui-small fx-goals-btn"
+          >
             {editing ? "Cancel" : "Edit"}
           </button>
-          <button type="button" onClick={removeGoal} className="fx-goals-btn-2">
+          <button type="button" onClick={removeGoal} className="fx-ui-small fx-goals-btn-2">
             Remove
           </button>
         </div>
@@ -231,7 +236,7 @@ function CreateGoal() {
   return (
     <section className="cap-card cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="3">
-        <p className="fx-goals-text">Set a new goal</p>
+        <p className="fx-field-label">Set a new goal</p>
         <div className="cap-cluster" data-gap="3">
           <TargetInput label="Number of books" value={target} onChange={setTarget} />
           <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -251,7 +256,7 @@ function CreateGoal() {
         </div>
       </div>
       {pending ? (
-        <p className="fx-goals-text-2" role="status">
+        <p className="fx-small-dim" role="status">
           Saving...
         </p>
       ) : null}

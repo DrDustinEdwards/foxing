@@ -3,16 +3,12 @@ import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { Link } from "capsomer/react/link";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import {
-  AdminButton,
-  AdminError,
-  useAdminAction,
-  AdminRow,
-  AdminField,
-} from "~/components/admin/admin-form";
+import { AdminButton, useAdminAction, AdminRow, AdminField } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { adminLoaderBase } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-picks";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await adminLoaderBase(context, request);
@@ -128,7 +124,7 @@ function PickRow({
       }
     >
       {editing ? <PickEdit pick={pick} onDone={onDone} /> : null}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }
@@ -168,7 +164,7 @@ function PickEdit({
       <AdminButton variant="primary" pending={pending} onClick={() => void save()}>
         {pending ? "Saving..." : "Save"}
       </AdminButton>
-      <AdminError error={error} />
+      <FormError error={error} />
     </div>
   );
 }

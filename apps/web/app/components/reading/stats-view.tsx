@@ -1,37 +1,21 @@
+import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
 import type { ReadingStats } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
-import { numberFormat } from "enarratio";
 import type { ReactNode } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, PageHeader } from "~/components/ui";
+import { StatTiles, streakTiles } from "./reading-activity";
 import { genresChart, monthsChart } from "~/lib/reading-charts";
+import "~/styles/stats.css";
 
-export type StatsData = ReadingStats & {
-  goals: Array<{ id: string; type: string; target: number; periodType: string }>;
+type StatsData = ReadingStats & {
+  goals: Array<{ id: string; target: number; periodType: string; progress: number }>;
 };
 
-const formatNumber = numberFormat();
 export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNode }) {
-  const {
-    year,
-    finishedThisYear,
-    monthly,
-    genres,
-    booksYearGoalTarget,
-    streak: stats,
-    goals,
-  } = data;
-  const tiles = [
-    { label: "current streak", value: stats.currentStreak },
-    { label: "longest streak", value: stats.longestStreak },
-    { label: "books finished", value: stats.totalBooksFinished },
-    { label: `finished in ${year}`, value: finishedThisYear },
-    { label: "pages read", value: stats.totalPagesRead },
-    { label: "highlights", value: stats.totalHighlights },
-    { label: "words looked up", value: stats.totalWordsLookedUp },
-  ];
+  const { year, finishedThisYear, monthly, genres, streak, goals } = data;
 
   return (
     <PageShell>
@@ -39,16 +23,15 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
         <PageHeader title="Your stats" />
         {notice}
 
-        <dl className="fx-stats-grid">
-          {tiles.map((tile) => (
-            <div key={tile.label} className="cap-card fx-flip">
-              <dt className="fx-stats-caps">{tile.label}</dt>
-              <dd className="cap-title" data-size="2">
-                {formatNumber(tile.value)}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <StatTiles
+          tiles={[
+            ...streakTiles(streak),
+            [`finished in ${year}`, formatCount(finishedThisYear)],
+            ["pages read", formatCount(streak.totalPagesRead)],
+            ["highlights", formatCount(streak.totalHighlights)],
+            ["words looked up", formatCount(streak.totalWordsLookedUp)],
+          ]}
+        />
 
         {finishedThisYear > 0 ? (
           <section className="cap-card">
@@ -73,22 +56,18 @@ export function StatsView({ data, notice }: { data: StatsData; notice?: ReactNod
           ) : (
             <ul className="cap-stack" data-gap="3">
               {goals.map((g) => {
-                const label = `${formatNumber(g.target)} ${g.type} per ${g.periodType}`;
-                return g.type === "books" && g.periodType === "year" && booksYearGoalTarget ? (
+                const of = plural(g.target, "book", undefined, { grouped: true });
+                return (
                   <Meter
                     key={g.id}
                     as="li"
                     className="py-3 fx-stats-card"
-                    label={label}
-                    value={finishedThisYear}
-                    max={booksYearGoalTarget}
-                    display={`${formatNumber(finishedThisYear)} / ${formatNumber(g.target)}`}
-                    valueText={`${formatNumber(finishedThisYear)} of ${formatNumber(g.target)} books finished in ${year}`}
+                    label={`${of} this ${g.periodType}`}
+                    value={g.progress}
+                    max={g.target}
+                    display={`${formatCount(g.progress)} / ${formatCount(g.target)}`}
+                    valueText={`${formatCount(g.progress)} of ${of} finished this ${g.periodType}`}
                   />
-                ) : (
-                  <li key={g.id} className="py-3 fx-stats-card">
-                    <span className="fx-stats-label">{label}</span>
-                  </li>
                 );
               })}
             </ul>

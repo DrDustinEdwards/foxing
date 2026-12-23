@@ -9,6 +9,7 @@ import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui"
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, journalTagPath, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-tag";
+import "~/styles/journal.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -65,7 +66,7 @@ export default function JournalTag({ loaderData }: Route.ComponentProps) {
           {result.posts.length === 0 ? (
             <EmptyState title="Nothing here yet." />
           ) : (
-            <div className="fx-journal-tag-grid">
+            <div className="fx-card-grid fx-journal-tag-grid">
               {result.posts.map((post) => (
                 <JournalCard
                   key={post.slug}

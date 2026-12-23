@@ -12,7 +12,7 @@ export function meta() {
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   const now = new Date();
   const thisYear = now.getUTCFullYear();
   const year = params.year ? Number(params.year) : thisYear;
@@ -26,6 +26,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   for (let y = thisYear; y >= thisYear - 6; y--) years.add(y);
   return {
     ...data,
+    share: views.myProfile(profile, null).visibility.profile === "public",
     year,
     years: [...years].sort((a, b) => b - a),
   };
@@ -33,7 +34,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 
 export default function Year({ loaderData }: Route.ComponentProps) {
   const [thisYear] = useState(() => new Date().getUTCFullYear());
-  return <YearView data={loaderData} yearHref={(y) => (y === thisYear ? "/year" : `/year/${y}`)} />;
+  return (
+    <YearView
+      data={loaderData}
+      share={loaderData.share}
+      yearHref={(y) => (y === thisYear ? "/year" : `/year/${y}`)}
+    />
+  );
 }
 
 export const handle = { hydrate: true };

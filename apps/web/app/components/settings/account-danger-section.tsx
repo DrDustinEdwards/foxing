@@ -8,6 +8,7 @@ import { inputClass } from "./settings-card";
 import { signOutToHome } from "~/lib/auth-client";
 import { FormError } from "~/components/ui";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import "~/styles/account.css";
 
 const CONFIRM_PHRASE = "delete my account";
 const DELETE_CLUB = "";
@@ -25,14 +26,16 @@ function ClubHandoverFields({
   return (
     <fieldset className="fx-account-sections-form">
       <legend className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        You created {clubs.length === 1 ? "a club" : `${clubs.length} clubs`}. Choose who takes each
-        one over, so its members keep their discussions.
+        You lead {clubs.length === 1 ? "one club or read" : `${clubs.length} clubs and reads`}.
+        {clubs.some((c) => c.candidates.length > 0)
+          ? ` Choose who takes ${clubs.length === 1 ? "it" : "each one"} over, so its members keep their discussions.`
+          : ""}
       </legend>
       {clubs.map((club) => {
         const picked = choice[club.clubId] ?? club.suggested ?? DELETE_CLUB;
         const ends = endsWithAccount(club, picked);
         return (
-          <label key={club.clubId} className="cap-stack fx-account-sections-field" data-gap="2">
+          <label key={club.clubId} className="cap-stack fx-ui" data-gap="2">
             <span className="cap-text" data-tone="ink" data-weight="strong">
               {club.name}
             </span>
@@ -83,14 +86,15 @@ export function DangerSection({ fresh }: { fresh: boolean }) {
     }
     if (!(await del.run({ successors }))) return;
     setLeaving(true);
-    await signOutToHome();
+    // The account is gone either way.
+    await signOutToHome().catch(() => window.location.assign("/"));
   }
 
   if (!fresh)
     return (
       <section className="cap-stack fx-account-sections-card">
         <h2 className="fx-account-sections-title">Delete account</h2>
-        <p className="fx-account-sections-text">
+        <p className="fx-ui-muted">
           This permanently removes your account and all of your data. To keep someone else from
           doing it on a device you left signed in, sign in again first.
         </p>
@@ -101,7 +105,7 @@ export function DangerSection({ fresh }: { fresh: boolean }) {
   return (
     <section className="cap-stack fx-account-sections-card">
       <h2 className="fx-account-sections-title">Delete account</h2>
-      <p className="fx-account-sections-text">
+      <p className="fx-ui-muted">
         This permanently removes your account and all of your data. It cannot be undone. Type
         <span className="cap-text" data-tone="ink" data-weight="strong">
           {" "}

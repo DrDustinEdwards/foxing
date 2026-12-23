@@ -45,7 +45,7 @@ export default function BookTalk({ loaderData }: Route.ComponentProps) {
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="3">
           <p>
-            <Link to={home} className="fx-club-thread-link">
+            <Link to={home} className="fx-ui-accent">
               &larr; {book.title}
             </Link>
           </p>
@@ -62,6 +62,7 @@ export default function BookTalk({ loaderData }: Route.ComponentProps) {
           readId={page.forum.id}
           base={`${home}/talk`}
           threads={page.threads}
+          nextCursor={page.nextCursor}
           canWrite={page.canWrite}
         />
 

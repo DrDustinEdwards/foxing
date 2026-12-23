@@ -1,4 +1,4 @@
-// A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
+// A leader's money: the one-time "18 or older", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
   useConfirmAdult,
   useLeaderAccount,
@@ -15,6 +15,7 @@ import { requireProfile } from "~/lib/profile.server";
 import { money } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/payouts";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { profile } = await requireProfile(context.get(cloudflareContext).env, request);
@@ -90,7 +91,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
 
         {adult ? null : (
           <section className="cap-card cap-stack" data-gap="3">
-            <p className="cap-text">Taking payment needs you to be 18 or over.</p>
+            <p className="cap-text">Taking payment needs you to be 18 or older.</p>
             <div>
               <button
                 type="button"
@@ -98,7 +99,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
                 disabled={confirmAdult.pending}
                 onClick={() => void confirmAdult.run().then((done) => done && setAdult(true))}
               >
-                I am 18 or over
+                I am 18 or older
               </button>
             </div>
             <FormError error={confirmAdult.error} />

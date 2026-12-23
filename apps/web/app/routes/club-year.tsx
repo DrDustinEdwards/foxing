@@ -8,6 +8,7 @@ import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Route } from "./+types/club-year";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId } = await seatViewer(context, request);
@@ -34,7 +35,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="4">
           <p data-print="hide">
-            <Link to={home} className="fx-club-thread-link">
+            <Link to={home} className="fx-ui-accent">
               &larr; {page.club.name}
             </Link>
           </p>
@@ -60,16 +61,13 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             <ul className="cap-stack" data-gap="2">
               {page.books.map(({ read, book, finished }) => (
                 <li key={book.id} className="cap-text" data-face="ui">
-                  <Link to={`/reads/${read.slug ?? read.id}`} className="fx-club-thread-link">
+                  <Link to={`/reads/${read.slug ?? read.id}`} className="fx-ui-accent">
                     {book.title}
                   </Link>
                   {book.author ? ` by ${book.author}` : ""}
                   {finished ? "" : " (still reading)"}
                   {" · "}
-                  <Link
-                    to={`/reads/${read.slug ?? read.id}/keepsake`}
-                    className="fx-club-thread-link"
-                  >
+                  <Link to={`/reads/${read.slug ?? read.id}/keepsake`} className="fx-ui-accent">
                     Our copy
                   </Link>
                 </li>
@@ -106,7 +104,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             <p className="cap-text" data-face="ui">
               <Link
                 to={`/reads/${page.mostArgued.readId}/chapters/${page.mostArgued.chapterId}`}
-                className="fx-club-thread-link"
+                className="fx-ui-accent"
               >
                 {page.mostArgued.chapterTitle}
               </Link>
@@ -122,7 +120,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
               Our longest thread
             </h2>
             <p className="cap-text" data-face="ui">
-              <Link to={`${home}/t/${page.longestThread.id}`} className="fx-club-thread-link">
+              <Link to={`${home}/t/${page.longestThread.id}`} className="fx-ui-accent">
                 {page.longestThread.title}
               </Link>{" "}
               · {plural(page.longestThread.posts, "post")}
@@ -131,13 +129,13 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
         ) : null}
 
         <p className="cap-text" data-size="small" data-face="ui" data-print="hide">
-          <Link to={`${home}/year/${page.year - 1}`} className="fx-club-thread-link">
+          <Link to={`${home}/year/${page.year - 1}`} className="fx-ui-accent">
             {page.year - 1}
           </Link>
           {page.year < thisYear ? (
             <>
               {" · "}
-              <Link to={`${home}/year/${page.year + 1}`} className="fx-club-thread-link">
+              <Link to={`${home}/year/${page.year + 1}`} className="fx-ui-accent">
                 {page.year + 1}
               </Link>
             </>

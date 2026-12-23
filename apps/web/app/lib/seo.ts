@@ -10,7 +10,7 @@ import {
 } from "@drdustinedwards/site-helpers/schema";
 import type { MetaDescriptor } from "react-router";
 import { COVER_SIZE } from "./images";
-import { SITE_ORIGIN } from "./origins";
+import { COVER_ORIGIN, SITE_ORIGIN } from "./origins";
 
 export const SITE_NAME = "Foxing";
 const DEFAULT_DESCRIPTION =
@@ -59,11 +59,16 @@ type MetaInput = {
   breadcrumbs?: Array<{ name: string; path: string }>;
 };
 
-/** The route's lowercase address for a requested one (`/About` canonicalises to `/about`); only the first segment (and journal/archive|tag|series) is lowercased. */
+/** The Journal's own words under /journal/ (routes.ts): their addresses are lowercased, and no post may take one. */
+export const JOURNAL_PAGES = ["archive", "tag", "series"];
+
+/** The route's lowercase address for a requested one (`/About` canonicalises to `/about`); only the first segment (and a Journal page's word) is lowercased. */
 function canonicalPathname(pathname: string): string {
   const parts = pathname.split("/");
   const lower =
-    parts[1]?.toLowerCase() === "journal" && /^(archive|tag|series)$/i.test(parts[2] ?? "") ? 3 : 2;
+    parts[1]?.toLowerCase() === "journal" && JOURNAL_PAGES.includes((parts[2] ?? "").toLowerCase())
+      ? 3
+      : 2;
   return [...parts.slice(0, lower).map((part) => part.toLowerCase()), ...parts.slice(lower)].join(
     "/",
   );
@@ -139,6 +144,7 @@ export function bookLd(book: {
   publicationYear: number | null;
   isbn13: string | null;
   language: string | null;
+  publisher: string | null;
 }): Record<string, unknown> {
   return thing("Book", {
     name: book.title,
@@ -149,11 +155,16 @@ export function bookLd(book: {
       ...(book.authorSlug ? { url: absoluteUrl(`/authors/${book.authorSlug}`) } : {}),
     },
     description: book.description,
-    image: book.coverUrl ? pageImage({ url: book.coverUrl, ...COVER_SIZE }) : undefined,
+    image: book.coverUrl
+      ? pageImage({
+          url: book.coverUrl,
+          ...(book.coverUrl.startsWith(`${COVER_ORIGIN}/`) ? COVER_SIZE : {}),
+        })
+      : undefined,
     datePublished: book.publicationYear ? String(book.publicationYear) : undefined,
     isbn: book.isbn13,
     inLanguage: book.language,
-    publisher: { "@type": "Organization", name: SITE_NAME },
+    publisher: book.publisher ? { "@type": "Organization", name: book.publisher } : undefined,
   });
 }
 
@@ -185,7 +196,9 @@ export function articleLd(post: {
 
 /** Paths no crawler needs, in /robots.txt and /ai.txt alike: list sort and filter combinations multiply into near-duplicates. */
 export const ROBOTS_DISALLOW = [
-  "/me",
+  // A bare "/me" is a prefix, which would close /media/ and every picture with it.
+  "/me$",
+  "/me/",
   "/onboarding",
   "/search",
   "/books?*era=",

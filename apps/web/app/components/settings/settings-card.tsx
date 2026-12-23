@@ -1,5 +1,6 @@
 import { useHydrated } from "capsomer/react/hooks";
 import { FormError } from "~/components/ui";
+import "~/styles/account.css";
 
 export function ToggleRow({
   checked,
@@ -12,10 +13,20 @@ export function ToggleRow({
   onChange: (next: boolean) => void;
   label: string;
   /** A second switch on the same row, each then captioned (for example Alert and Email). */
-  second?: { caption: string; checked: boolean; onChange: (next: boolean) => void };
+  second?: {
+    caption: string;
+    checked: boolean;
+    disabled?: boolean;
+    onChange: (next: boolean) => void;
+  };
   caption?: string;
 }) {
-  const toggle = (name: string | undefined, on: boolean, set: (next: boolean) => void) => (
+  const toggle = (
+    name: string | undefined,
+    on: boolean,
+    set: (next: boolean) => void,
+    off?: boolean,
+  ) => (
     <label className="cap-switch">
       {name ? (
         <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -25,9 +36,9 @@ export function ToggleRow({
       <input
         type="checkbox"
         role="switch"
-        aria-checked={on}
         aria-label={name ? `${label}: ${name}` : label}
         checked={on}
+        disabled={off}
         onChange={(e) => set(e.target.checked)}
       />
     </label>
@@ -45,10 +56,10 @@ export function ToggleRow({
           {label}
         </span>
       </div>
-      {/* Capsomer's switch, sky blue when on (Rule 05). */}
+      {/* Capsomer's switch, sky blue when on. */}
       <div className="cap-cluster" data-gap="4">
         {toggle(caption, checked, onChange)}
-        {second ? toggle(second.caption, second.checked, second.onChange) : null}
+        {second ? toggle(second.caption, second.checked, second.onChange, second.disabled) : null}
       </div>
     </div>
   );
@@ -69,15 +80,15 @@ export const inputClass = "cap-input fx-input-ground";
 
 /** A settings form's submit button, done note and error; the button waits for hydration because a press before it sends a plain GET. */
 export function SubmitRow({
-  disabled,
   pending,
+  disabled = pending,
   label,
   pendingLabel,
   done,
   error,
 }: {
-  disabled: boolean;
   pending: boolean;
+  disabled?: boolean;
   label: string;
   pendingLabel: string;
   done: string | null;

@@ -10,6 +10,7 @@ import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { personName } from "@foxing/client/read-words";
 import type { Route } from "./+types/read-keepsake";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId } = await seatViewer(context, request);
@@ -22,7 +23,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 function Note({ note }: { note: ReadNote }) {
   return (
-    <li className="cap-stack" data-gap="2" data-reply={note.parentId ? "" : undefined}>
+    <li className={`cap-stack${note.parentId ? " fx-reply" : ""}`} data-gap="2">
       {note.quote ? <blockquote className="fx-keepsake-quote">{note.quote}</blockquote> : null}
       {note.body ? <p className="cap-text">{note.body}</p> : null}
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -39,7 +40,7 @@ export default function ReadKeepsake({ loaderData: page }: Route.ComponentProps)
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="4">
           <p data-print="hide">
-            <Link to={home} className="fx-club-thread-link">
+            <Link to={home} className="fx-ui-accent">
               &larr; {page.read.title}
             </Link>
           </p>
@@ -62,7 +63,7 @@ export default function ReadKeepsake({ loaderData: page }: Route.ComponentProps)
               <h2 className="cap-title" data-size="3">
                 {chapter.title}
               </h2>
-              <ul className="cap-stack fx-keepsake-notes" data-gap="5">
+              <ul className="cap-stack" data-gap="5">
                 {chapter.notes.map((note) => (
                   <Note key={note.id} note={note} />
                 ))}

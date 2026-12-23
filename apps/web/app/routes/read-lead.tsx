@@ -47,7 +47,7 @@ const NEEDS: Record<ReadLeading["publishNeeds"][number], React.ReactNode> = {
   ),
   adult: (
     <>
-      A read with a price needs you to confirm you are 18 or over, under{" "}
+      A read with a price needs you to confirm you are 18 or older, under{" "}
       <Link to="/payouts">Payouts</Link>.
     </>
   ),

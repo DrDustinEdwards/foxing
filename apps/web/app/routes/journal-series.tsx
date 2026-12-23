@@ -5,6 +5,7 @@ import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-series";
+import "~/styles/journal.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -52,7 +53,7 @@ export default function JournalSeries({ loaderData }: Route.ComponentProps) {
           lede={`${parts.length} ${parts.length === 1 ? "part" : "parts"}`}
         />
 
-        <ol className="fx-journal-tag-grid">
+        <ol className="fx-card-grid fx-journal-tag-grid">
           {parts.map((post, i) => (
             <li key={post.slug}>
               <JournalCard

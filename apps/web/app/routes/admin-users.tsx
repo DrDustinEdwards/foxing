@@ -2,12 +2,14 @@ import { adminRepo, createDb } from "@foxing/core";
 import { useRevalidator } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { AdminError, adminInputClass, AdminRow } from "~/components/admin/admin-form";
+import { adminInputClass, AdminRow } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
 import { cloudflareContext } from "~/context";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-users";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -93,7 +95,7 @@ function UserRow({
         </>
       }
     >
-      <AdminError error={suspend.error} />
+      <FormError error={suspend.error} />
       {suspend.dialog}
     </AdminRow>
   );

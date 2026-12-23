@@ -1,0 +1,49 @@
+/* An essay, a chapter or a book's description: running prose from stored HTML. */
+.article-prose {
+  font-family: var(--fx-body);
+  font-size: var(--fs-h3);
+  line-height: var(--leading-airy);
+  color: var(--muted);
+}
+.article-prose > * + * {
+  margin-block-start: 1.25em;
+}
+.article-prose :is(h2, h3) {
+  font-family: var(--display);
+  color: var(--text);
+  line-height: var(--leading-tight);
+  margin-block-start: 1.8em;
+}
+.article-prose h2 {
+  font-size: var(--title-3);
+}
+.article-prose h3 {
+  font-size: var(--title-4);
+}
+.article-prose a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.article-prose strong {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+.article-prose blockquote {
+  border-inline-start: var(--line-w-bar) solid var(--accent-line);
+  padding-inline-start: var(--space-5);
+  font-style: italic;
+  color: var(--dim);
+}
+.article-prose :is(ul, ol) {
+  padding-inline-start: var(--space-5-5);
+}
+.article-prose ul {
+  list-style: disc;
+}
+.article-prose ol {
+  list-style: decimal;
+}
+.article-prose li + li {
+  margin-block-start: 0.4em;
+}

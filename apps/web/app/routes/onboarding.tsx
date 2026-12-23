@@ -10,6 +10,7 @@ import { getAuth } from "~/lib/auth.server";
 import type { Route } from "./+types/onboarding";
 import { signInFrom } from "~/lib/sign-in-path";
 import { useHydrated } from "capsomer/react/hooks";
+import "~/styles/account.css";
 
 export function meta() {
   return [{ title: "Welcome to Foxing" }];
@@ -88,7 +89,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
         <h1 className="fx-onboarding-title">Set up your profile</h1>
         <form onSubmit={(e) => void onSubmitProfile(e)} className="cap-stack" data-gap="6">
           <label className="cap-field">
-            <span className="fx-onboarding-label">Username</span>
+            <span className="fx-field-label">Username</span>
             <input
               name="username"
               required
@@ -96,13 +97,13 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
               maxLength={30}
               pattern="[a-zA-Z0-9_]+"
               autoComplete="username"
-              className="cap-input fx-onboarding-input"
+              className="cap-input fx-full"
             />
-            <span className="fx-onboarding-label-2">Letters, numbers, and underscores.</span>
+            <span className="fx-small-dim">Letters, numbers, and underscores.</span>
           </label>
 
           <label className="cap-field">
-            <span className="fx-onboarding-label">
+            <span className="fx-field-label">
               Display name <span className="fx-onboarding-label-3">(optional)</span>
             </span>
             <input
@@ -110,13 +111,13 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
               defaultValue={suggested}
               maxLength={80}
               autoComplete="name"
-              className="cap-input fx-onboarding-input"
+              className="cap-input fx-full"
             />
           </label>
 
           {genres.length ? (
             <fieldset>
-              <legend className="fx-onboarding-label fx-onboarding-legend">
+              <legend className="fx-field-label fx-onboarding-legend">
                 Favorite genres <span className="fx-onboarding-label-3">(optional)</span>
               </legend>
               <div className="fx-onboarding-row">
@@ -180,7 +181,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
                     fallbackLabel={book.title}
                     sizes="(min-width: 40rem) 200px, 45vw"
                   />
-                  <h2 className="fx-onboarding-title-2">{book.title}</h2>
+                  <h2 className="fx-item-title">{book.title}</h2>
                 </Link>
                 <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                   {book.author}
@@ -212,7 +213,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
         <button
           type="button"
           onClick={() => void navigate("/today")}
-          className="fx-onboarding-btn-2"
+          className="fx-ui-muted fx-onboarding-btn-2"
         >
           Skip for now
         </button>

@@ -10,8 +10,9 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { fromDateField, toField } from "~/lib/read-form";
-import { Field } from "./release-fields";
+import { Field } from "./form-fields";
 import { FormError } from "./ui";
+import "~/styles/clubs.css";
 
 const DAY_MS = 86_400_000;
 
@@ -40,7 +41,7 @@ function SavedTick({
       >
         <input
           type="checkbox"
-          className="fx-club-new-input-2"
+          className="fx-tick"
           checked={checked}
           disabled={pending}
           onChange={(e) => void run({ id, [field]: e.target.checked })}

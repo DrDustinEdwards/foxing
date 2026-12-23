@@ -11,6 +11,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { FormError, ShowMore } from "../ui";
 import { must } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 export function Emails({ readId }: { readId: string }) {
   const shared = useReadEmails(readId);
@@ -189,7 +190,7 @@ export function LeadPeople({
                 "They lose the club's talk and their seat in what it is reading at once, and cannot join again unless you lift the ban.",
               ]
             : [
-                "They lose the book, the notes and the talk at once, and cannot join again unless you lift the ban.",
+                "They lose the book, the notes, and the talk at once, and cannot join again unless you lift the ban.",
                 "A paying reader is refunded for the chapters that had not opened.",
               ]
         }

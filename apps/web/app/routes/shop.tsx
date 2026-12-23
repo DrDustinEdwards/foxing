@@ -45,7 +45,7 @@ export default function Shop({ loaderData }: Route.ComponentProps) {
         {products.length === 0 ? (
           <EmptyState title="Nothing on this shelf yet." />
         ) : (
-          <div className="fx-awards-grid">
+          <div className="fx-card-grid">
             {products.map((p) => (
               <EntityCard key={p.id} to={`/shop/item/${p.id}`}>
                 {p.image && <img src={p.image} alt="" loading="lazy" width={300} height={300} />}

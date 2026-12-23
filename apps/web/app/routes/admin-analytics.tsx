@@ -6,6 +6,7 @@ import type { Route } from "./+types/admin-analytics";
 
 import "capsomer/table.css";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await adminLoaderBase(context, request);
@@ -35,8 +36,8 @@ export default function AdminAnalytics({ loaderData }: Route.ComponentProps) {
             <p className="cap-title" data-size="2">
               {t.value}
             </p>
-            <p className="fx-admin-analytics-caps">{t.label}</p>
-            {t.sub ? <p className="fx-admin-analytics-text">{t.sub}</p> : null}
+            <p className="fx-caps fx-admin-analytics-caps">{t.label}</p>
+            {t.sub ? <p className="fx-ui-small fx-admin-text">{t.sub}</p> : null}
           </div>
         ))}
       </div>

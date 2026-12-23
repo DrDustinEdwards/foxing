@@ -15,13 +15,13 @@
   inline-size: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  background: var(--surface-2, #1c1a18);
-  border-radius: var(--radius-2, 0.5rem);
+  background: var(--sunken);
+  border-radius: var(--radius-m);
 }
 .fx-room-video[data-mirrored] {
   transform: scaleX(-1);
 }
 .fx-room-name {
   font-family: var(--ui);
-  font-size: var(--fs-small, 0.875rem);
+  font-size: var(--fs-small);
 }

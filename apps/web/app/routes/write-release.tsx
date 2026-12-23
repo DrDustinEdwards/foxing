@@ -13,13 +13,12 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ChapterText, chapterTextHtml } from "~/components/chapter-text";
 import { PageShell } from "~/components/page-shell";
+import { Check, Field } from "~/components/form-fields";
 import {
   AiAllowed,
   DetailsFields,
-  Field,
   RightsFields,
   submitted,
-  Tick,
   WriteHeading,
 } from "~/components/release-fields";
 import { ReleaseOnPage } from "~/components/release-on-page";
@@ -29,6 +28,7 @@ import { requireProfile } from "~/lib/profile.server";
 import { RIGHTS_BASIS_LABELS } from "~/lib/release-rights";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-release";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -232,11 +232,11 @@ function ChapterEditor({
           required
           maxLength={200}
           defaultValue={chapter?.title ?? ""}
-          className="cap-input py-2 fx-club-new-input"
+          className="cap-input py-2 fx-full"
         />
       </Field>
       <div className="cap-field">
-        <span id={`${prefix}-content`} className="block fx-club-new-field">
+        <span id={`${prefix}-content`} className="block fx-field-label">
           Text
         </span>
         <ChapterText box={box} labelId={`${prefix}-content`} html={stored.data?.html ?? ""} />
@@ -247,10 +247,10 @@ function ChapterEditor({
           name="file"
           type="file"
           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="fx-club-new-input"
+          className="fx-full"
         />
       </Field>
-      <Tick name="ready" label="Ready for readers" checked={chapter?.status === "ready"} />
+      <Check name="ready" label="Ready for readers" on={chapter?.status === "ready"} />
       <FormError error={empty ? "Write the chapter or choose a Word file." : error} />
       <div className="cap-cluster" data-gap="3">
         <button

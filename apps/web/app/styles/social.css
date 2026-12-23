@@ -3,16 +3,7 @@
   flex-direction: column;
   gap: var(--space-2-5);
 }
-.fx-follow-button-text {
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--crit);
-}
-
-.fx-list-form-text,
 .fx-club-new-text-2,
-.fx-diary-form-text,
 .fx-club-schedule-card-4,
 .fx-paywall-text-3 {
   padding-inline: var(--space-4);
@@ -21,20 +12,14 @@
   line-height: var(--line-box-5);
 }
 
-.fx-list-form-text,
-.fx-club-new-text-2,
-.fx-diary-form-text {
+.fx-club-new-text-2 {
   border-radius: var(--radius-m);
   border-width: var(--line-w);
   border-style: solid;
 }
 
-.fx-list-form-text {
-  border-color: color-mix(in srgb, var(--crit) 50%, transparent);
-  background-color: var(--crit-soft);
-  color: var(--crit);
-}
-.fx-list-form-btn {
+.fx-list-form-btn,
+.fx-diary-form-btn {
   color: var(--muted);
   &:hover {
     color: var(--text);
@@ -42,8 +27,7 @@
 }
 
 .fx-remove-book-button-label,
-.fx-close-friend-toggle-label,
-.fx-like-button-box {
+.fx-close-friend-toggle-label {
   display: inline-flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -59,13 +43,6 @@
     color: var(--crit);
   }
 }
-.fx-remove-book-button-label-2,
-.fx-close-friend-toggle-label-2 {
-  font-family: var(--ui);
-  font-size: var(--fs-tiny);
-  color: var(--crit);
-}
-
 .fx-commonplace-quote,
 .fx-highlights-quote {
   font-family: var(--fx-body);
@@ -81,25 +58,7 @@
   padding-inline-start: var(--space-5);
 }
 
-.fx-diary-new-text,
-.fx-account-sections-field,
-.fx-join-code-text-3 {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-}
-
-.fx-diary-caps,
-.fx-diary-caps-2,
-.fx-u-profile-caps-3,
-.fx-goals-caps,
-.fx-admin-user-detail-caps-2,
-.fx-diary-caps-4,
-.fx-me-caps,
-.fx-stats-caps,
-.fx-admin-user-detail-caps,
-.fx-admin-caps,
-.fx-admin-analytics-caps {
+.fx-caps {
   font-family: var(--mono);
   font-size: var(--fs-tiny);
   text-transform: uppercase;
@@ -134,13 +93,6 @@
   letter-spacing: var(--tracking-spaced);
   color: var(--dim);
 }
-.fx-diary-caps-4,
-.fx-club-sections-caps {
-  border-radius: var(--radius-full);
-  background-color: var(--accent-soft);
-  padding: var(--space-1) var(--space-3);
-  color: var(--accent-text);
-}
 .fx-diary-card {
   display: flex;
   gap: var(--space-5);
@@ -153,10 +105,7 @@
 .fx-lists-box {
   flex-grow: 1;
 }
-.fx-diary-text,
-.fx-journal-tag-text,
-.fx-journal-text-3,
-.fx-journal-text-2 {
+.fx-clamp-3 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -176,23 +125,7 @@
   }
 }
 
-.fx-feed-card,
-.fx-list-detail-link,
-.fx-u-profile-stack-3,
-.fx-lists-text,
-.fx-notifications-text-2,
-.fx-year-text-2,
-.fx-commonplace-text,
-.fx-auth-shell-text,
-.fx-auth-shell-text-2,
-.fx-account-sections-label,
-.fx-account-sections-text,
-.fx-guide-text,
-.fx-onboarding-btn-2,
-.fx-diary-form-btn,
-.fx-admin-notifications-text,
-.fx-admin-link,
-.fx-admin-user-detail-link {
+.fx-ui-muted {
   font-family: var(--ui);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -296,10 +229,7 @@
   line-height: var(--line-box-7);
   color: var(--dim);
 }
-.fx-list-detail-text-2,
-.fx-pick-club-text,
-.fx-clubs-text,
-.fx-journal-archive-text {
+.fx-prose-muted {
   font-family: var(--fx-body);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -310,10 +240,7 @@
   display: flex;
   gap: var(--space-5);
 }
-.fx-lists-row-4,
-.fx-goals-row,
-.fx-u-profile-row-4,
-.fx-vocabulary-row-2 {
+.fx-baseline-between {
   display: flex;
   align-items: baseline;
   justify-content: space-between;

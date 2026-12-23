@@ -1,5 +1,6 @@
 export const PAGE_DATES_KEY = "sitemap:page-dates";
 
+/** The public pages with one fixed address: each has a Markdown copy and a day it last changed, for the sitemap. */
 export const TRACKED_PAGES = [
   "/",
   "/books",

@@ -4,16 +4,13 @@ import { useNavigate, useRevalidator } from "react-router";
 import { Link } from "capsomer/react/link";
 import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import {
-  AdminButton,
-  AdminError,
-  adminInputClass,
-  useAdminAction,
-} from "~/components/admin/admin-form";
+import { AdminButton, adminInputClass, useAdminAction } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
 import { adminLoaderBase } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-user-detail";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env, db } = await adminLoaderBase(context, request);
@@ -32,8 +29,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="1">
-      <p className="fx-admin-user-detail-caps">{label}</p>
-      <p className="fx-admin-user-detail-text">{children}</p>
+      <p className="fx-caps fx-admin-user-detail-caps">{label}</p>
+      <p className="fx-ui-text">{children}</p>
     </div>
   );
 }
@@ -44,7 +41,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
       <p className="cap-title" data-size="3">
         {value}
       </p>
-      <p className="fx-admin-user-detail-caps-2">{label}</p>
+      <p className="fx-caps fx-admin-user-detail-caps-2">{label}</p>
     </div>
   );
 }
@@ -59,7 +56,7 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
     <AdminShell>
       <div className="cap-stack" data-gap="3">
         <p>
-          <Link to="/admin/users" className="fx-admin-user-detail-link">
+          <Link to="/admin/users" className="fx-ui-muted fx-admin-user-detail-link">
             Back to users
           </Link>
         </p>
@@ -91,7 +88,7 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
           </Field>
           <Field label="Joined">{formatDate(user.createdAt, { style: "medium" })}</Field>
         </div>
-        <AdminError error={suspend.error} />
+        <FormError error={suspend.error} />
         {suspend.dialog}
       </AdminCard>
 
@@ -168,7 +165,7 @@ function OperatorControls({
               {isPlus ? "Downgrade to Free" : "Upgrade to Plus"}
             </AdminButton>
           </div>
-          <AdminError error={tier.error} />
+          <FormError error={tier.error} />
           {tier.dialog}
         </div>
 
@@ -224,7 +221,7 @@ function OperatorControls({
         </div>
 
         <div className="cap-stack fx-admin-user-detail-box-2" data-gap="3">
-          <p className="fx-admin-user-detail-text-2">Delete account</p>
+          <p className="fx-ui fx-admin-user-detail-text-2">Delete account</p>
           <p className="cap-text" data-size="tiny" data-tone="muted" data-face="ui">
             Permanently erases this account and all of its data. Type{" "}
             <span className="cap-text" data-tone="ink" data-weight="strong">
@@ -249,7 +246,7 @@ function OperatorControls({
           </AdminButton>
         </div>
 
-        <AdminError error={error} />
+        <FormError error={error} />
       </div>
     </AdminCard>
   );

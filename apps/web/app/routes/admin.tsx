@@ -4,6 +4,7 @@ import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { adminLoaderBase, adminOverview } from "~/lib/admin.server";
 import type { Route } from "./+types/admin";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await adminLoaderBase(context, request);
@@ -33,8 +34,8 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <p className="cap-title" data-size="2">
               {t.value}
             </p>
-            <p className="fx-admin-caps">{t.label}</p>
-            {t.sub ? <p className="fx-admin-text">{t.sub}</p> : null}
+            <p className="fx-caps fx-admin-caps">{t.label}</p>
+            {t.sub ? <p className="fx-ui-small fx-admin-text">{t.sub}</p> : null}
           </div>
         ))}
       </div>
@@ -49,7 +50,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <ul className="divided">
               {stats.recentSignups.map((u) => (
                 <li key={u.id} className="py-2 cap-spread" data-gap="4" data-align="center">
-                  <Link to={`/admin/users/${u.id}`} className="fx-admin-link">
+                  <Link to={`/admin/users/${u.id}`} className="fx-ui-muted fx-admin-link">
                     @{u.username}
                   </Link>
                   <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">

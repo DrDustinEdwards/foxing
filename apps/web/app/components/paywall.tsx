@@ -2,11 +2,15 @@
 import { useCheckout } from "@foxing/client";
 import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
 import { useId, useState } from "react";
+import { useRouteLoaderData } from "react-router";
 import { Dialog, DialogClose } from "capsomer/react/dialog";
 import { Link } from "capsomer/react/link";
 import { PlanChoice } from "capsomer/react/price-card";
 import { PLUS_FEATURES } from "~/lib/features";
+import { useLeaving } from "~/components/update-card";
+import type { loader as RootLoader } from "~/root";
 import planChoiceCss from "capsomer/plan-choice.css?url";
+import "~/styles/account.css";
 
 type Plan = "monthly" | "annual";
 
@@ -24,17 +28,16 @@ const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
 export function Paywall({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan>("annual");
   const checkout = useCheckout();
-  const [leaving, setLeaving] = useState(false);
+  const { leaving, leave } = useLeaving();
   const pending = checkout.pending || leaving;
   const { error } = checkout;
+  // The free trial is for a reader who has never subscribed (core startPlusCheckout).
+  const trial = !useRouteLoaderData<typeof RootLoader>("root")?.navUser?.hadPlus;
   const titleId = useId();
 
-  async function startTrial() {
+  async function subscribe() {
     const r = await checkout.run({ plan });
-    if (r) {
-      setLeaving(true);
-      window.location.assign(r.url);
-    }
+    if (r) leave(r.url);
   }
 
   return (
@@ -59,7 +62,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
 
         <ul className="cap-stack" data-gap="3">
           {PLUS_FEATURES.map((f) => (
-            <li key={f} className="fx-paywall-row-2">
+            <li key={f} className="fx-ui fx-paywall-row-2">
               <span aria-hidden="true" className="fx-mark">
                 +
               </span>
@@ -87,16 +90,21 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
           <div className="cap-stack" data-gap="3">
             <button
               type="button"
-              onClick={() => void startTrial()}
+              onClick={() => void subscribe()}
               disabled={pending}
-              className="cap-btn fx-paywall-btn-2"
+              className="cap-btn fx-full"
               data-variant="primary"
               data-size="lg"
             >
-              {pending ? "Starting..." : `Start free ${TRIAL_DAYS}-day trial`}
+              {pending
+                ? "Starting..."
+                : trial
+                  ? `Start free ${TRIAL_DAYS}-day trial`
+                  : "Subscribe to Plus"}
             </button>
-            <p className="cap-text fx-paywall-text-2" data-align="center">
-              No charge until trial ends. Cancel anytime. Sales tax is added where it applies.
+            <p className="cap-text fx-ui-small fx-paywall-text-2" data-align="center">
+              {trial ? "No charge until the trial ends. " : ""}Cancel anytime. Sales tax is added
+              where it applies.
             </p>
           </div>
 
@@ -106,7 +114,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
             </p>
           ) : null}
 
-          <p className="cap-text fx-paywall-text-2" data-align="center">
+          <p className="cap-text fx-ui-small fx-paywall-text-2" data-align="center">
             <Link to="/privacy" className="fx-paywall-link">
               Privacy
             </Link>

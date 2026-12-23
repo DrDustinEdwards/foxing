@@ -2,6 +2,7 @@ import { useConfirmAdult } from "@foxing/client";
 import { MESSAGES_OFF_WORDS, useSetMessagesOn } from "@foxing/client/messages";
 import { Link } from "capsomer/react/link";
 import { FormError } from "~/components/ui";
+import "~/styles/clubs.css";
 
 /** The switch. Turning messages on is also the reader's yes to the automated check, so the words beside it say what that is. */
 export function MessagesSwitch({ on, adult }: { on: boolean; adult: boolean }) {
@@ -17,18 +18,20 @@ export function MessagesSwitch({ on, adult }: { on: boolean; adult: boolean }) {
 
   if (on)
     return (
-      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        Messages are on.{" "}
-        <button
-          type="button"
-          className="fx-club-sections-btn"
-          disabled={pending}
-          onClick={() => set.fire({ on: false })}
-        >
-          Turn them off
-        </button>
+      <>
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Messages are on.{" "}
+          <button
+            type="button"
+            className="fx-small-dim fx-club-sections-btn"
+            disabled={pending}
+            onClick={() => set.fire({ on: false })}
+          >
+            Turn them off
+          </button>
+        </p>
         <FormError error={set.error} />
-      </p>
+      </>
     );
   return (
     <form onSubmit={(e) => void turnOn(e)} className="cap-card cap-stack" data-gap="4">

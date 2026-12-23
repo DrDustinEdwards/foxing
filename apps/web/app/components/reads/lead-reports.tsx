@@ -9,6 +9,7 @@ import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { Time } from "capsomer/react/time";
 import { must } from "~/lib/read-form";
 import { FormError, ShowMore } from "../ui";
+import "~/styles/clubs.css";
 
 export function LeadReports({ readId, club = false }: { readId: string; club?: boolean }) {
   const list = useReadReports(readId);
@@ -48,7 +49,7 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
                   type="button"
                   className="cap-btn"
                   disabled={close.pending}
-                  aria-label={`Take down ${personName(r.reported)}'s writing`}
+                  aria-label={`Take it down: ${personName(r.reported)}`}
                   onClick={(e) => {
                     close.reset();
                     removing.ask(r, e.currentTarget);
@@ -61,7 +62,7 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
                   className="cap-btn"
                   data-variant="quiet"
                   disabled={close.pending}
-                  aria-label={`Let ${personName(r.reported)}'s writing stand`}
+                  aria-label={`${r.held ? "Let it through" : "Let it stand"}: ${personName(r.reported)}`}
                   onClick={() => {
                     close.reset();
                     close.fire({ readId, reportId: r.id, action: "dismiss" });

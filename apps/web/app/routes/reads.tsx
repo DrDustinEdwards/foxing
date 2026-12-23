@@ -9,6 +9,7 @@ import { Container, EmptyState } from "~/components/ui";
 import { openPage } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/reads";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, userId, url } = await openPage(context, request);

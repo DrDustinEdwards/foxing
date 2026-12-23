@@ -1,7 +1,6 @@
-// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser with a visible pending state and role=alert error; no admin write may fail silently.
+// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser whose button is disabled while it runs and whose error is role=alert; no admin write may fail silently.
 import { OFFLINE_MESSAGE } from "@foxing/client";
 import { useState } from "react";
-import { FormError } from "~/components/ui";
 
 type Result = { ok: boolean; status: number; body: unknown };
 
@@ -34,27 +33,17 @@ export function useAdminAction(opts?: { onDone?: () => void }) {
   ): Promise<Result | null> {
     setPending(true);
     setError(null);
-    try {
-      const result = await adminFetch(path, init);
-      if (!result.ok) {
-        setError(messageFrom(result, fallback));
-        return null;
-      }
-      opts?.onDone?.();
-      return result;
-    } catch {
-      setError(OFFLINE_MESSAGE);
+    const result = await adminFetch(path, init).catch(() => null);
+    setPending(false);
+    if (!result?.ok) {
+      setError(result ? messageFrom(result, fallback) : OFFLINE_MESSAGE);
       return null;
-    } finally {
-      setPending(false);
     }
+    opts?.onDone?.();
+    return result;
   }
 
   return { pending, error, setError, run };
-}
-
-export function AdminError({ error }: { error: string | null }) {
-  return <FormError error={error} />;
 }
 
 export function AdminField({

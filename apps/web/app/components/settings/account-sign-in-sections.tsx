@@ -5,11 +5,12 @@ import {
   signalUnknownCredential,
 } from "@dustinedwards/site-runtime/sign-in-client";
 import { ButtonLink } from "capsomer/react/link";
+import { FormError } from "~/components/ui";
 import { Card, inputClass } from "./settings-card";
 import { authClient, signInAgainIfStale } from "~/lib/auth-client";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
-export type SignInSettings = {
+type SignInSettings = {
   userId: string;
   email: string;
   displayName: string;
@@ -33,20 +34,22 @@ function useAuthAction() {
     key: string,
     action: () => Promise<{ error?: unknown } | null | undefined>,
     failed: string,
-  ) {
+  ): Promise<boolean> {
     setBusy(key);
     setError(null);
     try {
       const res = await action();
-      if (signInAgainIfStale(res?.error)) return;
+      if (signInAgainIfStale(res?.error)) return false;
       if (res?.error) {
-        const message = (res.error as { message?: string }).message;
-        setError(message ? `${failed} ${message}` : failed);
-        return;
+        console.warn(failed, res.error);
+        setError(`${failed} Try again.`);
+        return false;
       }
       void revalidator.revalidate();
+      return true;
     } catch {
       setError(`${failed} Check your connection and try again.`);
+      return false;
     } finally {
       setBusy(null);
     }
@@ -88,12 +91,11 @@ export function SignInSection({ initial }: { initial: SignInSettings }) {
                         new FormData(event.currentTarget).get("name") ?? "",
                       ).trim();
                       if (!name) return;
-                      setRenaming(null);
                       void run(
                         p.id,
                         () => authClient.passkey.updatePasskey({ id: p.id, name }),
                         "The passkey was not renamed.",
-                      );
+                      ).then((done) => done && setRenaming(null));
                     }}
                   >
                     <label className="cap-grow">
@@ -108,7 +110,13 @@ export function SignInSection({ initial }: { initial: SignInSettings }) {
                         className={inputClass}
                       />
                     </label>
-                    <button type="submit" className="cap-btn" data-variant="primary" data-size="sm">
+                    <button
+                      type="submit"
+                      className="cap-btn"
+                      data-variant="primary"
+                      data-size="sm"
+                      disabled={busy !== null}
+                    >
                       Save name
                     </button>
                     <button
@@ -233,17 +241,13 @@ export function SignInSection({ initial }: { initial: SignInSettings }) {
             )}
           </div>
         ))}
-        {error ? (
-          <p role="alert" className="cap-text" data-size="small" data-tone="crit" data-face="ui">
-            {error}
-          </p>
-        ) : null}
+        <FormError error={error} />
       </div>
     </Card>
   );
 }
 
-export type SessionSettings = {
+type SessionSettings = {
   id: string;
   device: string;
   location: string | null;
@@ -323,17 +327,13 @@ export function SessionsSection({ sessions }: { sessions: SessionSettings | null
             </button>
           </div>
         ) : null}
-        {error || failed ? (
-          <p role="alert" className="cap-text" data-size="small" data-tone="crit" data-face="ui">
-            {error ?? failed}
-          </p>
-        ) : null}
+        <FormError error={error ?? failed} />
       </div>
     </Card>
   );
 }
 
-export type SecurityActivity = {
+type SecurityActivity = {
   what: string;
   when: string;
   device: string | null;

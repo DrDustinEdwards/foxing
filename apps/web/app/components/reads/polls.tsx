@@ -12,6 +12,7 @@ import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { FormError } from "~/components/ui";
 import { pollChart } from "~/lib/reading-charts";
+import "~/styles/clubs.css";
 
 const PollForm = lazy(() => import("./poll-form"));
 
@@ -97,7 +98,7 @@ function Winner({ poll, clubId }: { poll: ReadPoll; clubId?: string }) {
     return (
       <p className="cap-text" data-face="ui">
         The club is reading it:{" "}
-        <Link to={`/reads/${poll.started.slug ?? ""}`} className="fx-club-thread-link">
+        <Link to={`/reads/${poll.started.slug ?? poll.started.id}`} className="fx-ui-accent">
           {poll.started.title}
         </Link>
       </p>
@@ -119,7 +120,7 @@ function Winner({ poll, clubId }: { poll: ReadPoll; clubId?: string }) {
             Start reading {o.label}
           </button>
         ) : o.startsAt ? (
-          <Link key={o.id} to={`?meet=${o.startsAt}#meetings`} className="fx-club-thread-link">
+          <Link key={o.id} to={`?meet=${o.startsAt}#meetings`} className="fx-ui-accent">
             Plan a meeting for {o.label}
           </Link>
         ) : null,
@@ -129,22 +130,98 @@ function Winner({ poll, clubId }: { poll: ReadPoll; clubId?: string }) {
   );
 }
 
-export function PollsSection({
-  readId,
-  polls,
-  leads,
-  member,
-}: {
+type Leading = {
   readId: string;
-  polls: ReadPoll[];
   /** The people leading make and close polls; every seat votes. */
   leads: boolean;
   /** In a book club: the viewer's id. Any member starts a poll there and closes their own. */
   member?: string;
-}) {
+};
+
+function PollCard({ poll, readId, leads, member }: Leading & { poll: ReadPoll }) {
   const vote = useVotePoll();
   const close = useClosePoll();
   const pending = vote.pending || close.pending;
+  const ballot = pollBallot(poll);
+  const books = poll.options.filter((o) => o.book);
+  const votes = poll.options.map(({ id, label }) => ({
+    id,
+    label,
+    votes: poll.tallies[id] ?? 0,
+  }));
+  return (
+    <div className="cap-card cap-stack" data-gap="5">
+      <div className="cap-spread" data-gap="4" data-align="center">
+        <div className="cap-stack" data-gap="1">
+          <p className="cap-text" data-tone="ink" data-weight="strong" data-face="ui">
+            {poll.title}
+          </p>
+          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+            {pollLine(poll)}
+            {poll.closesAt && !poll.isClosed ? (
+              <>
+                {" "}
+                · closes <Time at={poll.closesAt} format="exact" />
+              </>
+            ) : null}
+          </p>
+        </div>
+        {poll.isClosed ? (
+          <span className="fx-caps-wide">Closed</span>
+        ) : leads || poll.createdBy === member ? (
+          <button
+            type="button"
+            onClick={() => close.fire({ readId, pollId: poll.id })}
+            disabled={pending}
+            className="fx-small-dim fx-club-schedule-btn-3"
+          >
+            Close poll
+          </button>
+        ) : null}
+      </div>
+      {books.length > 0 ? (
+        <p className="cap-text" data-size="small" data-face="ui">
+          Look inside:{" "}
+          {books.map((o, i) => (
+            <span key={o.id}>
+              {i > 0 ? " · " : ""}
+              <Link to={`/books/${o.book?.slug ?? ""}`} className="fx-ui-accent">
+                {o.label}
+              </Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
+      {poll.isClosed || !ballot ? (
+        <Poll
+          label={poll.title}
+          options={votes}
+          mine={poll.myVote ?? []}
+          closed={poll.isClosed}
+          pending={pending}
+          onVote={(id) => vote.fire({ readId, pollId: poll.id, ranks: [id] })}
+        />
+      ) : (
+        <>
+          <Ballot
+            // A vote cast on another screen arrives as a new `myVote`: the ballot starts again from it.
+            key={(poll.myVote ?? []).join()}
+            poll={poll}
+            ballot={ballot}
+            pending={pending}
+            onCast={(ranks) => vote.fire({ readId, pollId: poll.id, ranks })}
+          />
+          {votes.some((o) => o.votes > 0) ? <ChartFrame draw={pollChart(poll.id, votes)} /> : null}
+        </>
+      )}
+      <Outcome poll={poll} />
+      {poll.isClosed ? <Winner poll={poll} clubId={leads && member ? readId : undefined} /> : null}
+      <FormError error={vote.error ?? close.error} />
+    </div>
+  );
+}
+
+export function PollsSection({ readId, polls, leads, member }: Leading & { polls: ReadPoll[] }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -154,7 +231,7 @@ export function PollsSection({
           Polls
         </h2>
         {leads || member ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
+          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-ui-accent">
             {open ? "Cancel" : "New poll"}
           </button>
         ) : null}
@@ -173,95 +250,11 @@ export function PollsSection({
       ) : (
         <div className="cap-stack" data-gap="5">
           <link rel="stylesheet" href={pollCss} precedence="default" />
-          {polls.map((poll) => {
-            const total = Object.values(poll.tallies).reduce((a, b) => a + b, 0);
-            const ballot = pollBallot(poll);
-            const books = poll.options.filter((o) => o.book);
-            return (
-              <div key={poll.id} className="cap-card cap-stack" data-gap="5">
-                <div className="cap-spread" data-gap="4" data-align="center">
-                  <div className="cap-stack" data-gap="1">
-                    <p className="cap-text" data-tone="ink" data-weight="strong" data-face="ui">
-                      {poll.title}
-                    </p>
-                    <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                      {pollLine(poll)}
-                      {poll.closesAt && !poll.isClosed ? (
-                        <>
-                          {" "}
-                          · closes <Time at={poll.closesAt} format="exact" />
-                        </>
-                      ) : null}
-                    </p>
-                  </div>
-                  {poll.isClosed ? (
-                    <span className="fx-club-schedule-caps">Closed</span>
-                  ) : leads || poll.createdBy === member ? (
-                    <button
-                      type="button"
-                      onClick={() => close.fire({ readId, pollId: poll.id })}
-                      disabled={pending}
-                      className="fx-club-schedule-btn-3"
-                    >
-                      Close poll
-                    </button>
-                  ) : null}
-                </div>
-                {books.length > 0 ? (
-                  <p className="cap-text" data-size="small" data-face="ui">
-                    Look inside:{" "}
-                    {books.map((o, i) => (
-                      <span key={o.id}>
-                        {i > 0 ? " · " : ""}
-                        <Link to={`/books/${o.book?.slug ?? ""}`} className="fx-club-thread-link">
-                          {o.label}
-                        </Link>
-                      </span>
-                    ))}
-                  </p>
-                ) : null}
-                {poll.isClosed || !ballot ? (
-                  <Poll
-                    label={poll.title}
-                    options={poll.options.map((opt) => ({
-                      id: opt.id,
-                      label: opt.label,
-                      votes: poll.tallies[opt.id] ?? 0,
-                    }))}
-                    mine={poll.myVote ?? []}
-                    closed={poll.isClosed}
-                    pending={pending}
-                    onVote={(id) => vote.fire({ readId, pollId: poll.id, ranks: [id] })}
-                  />
-                ) : (
-                  <Ballot
-                    // A vote cast on another screen arrives as a new `myVote`: the ballot starts again from it.
-                    key={(poll.myVote ?? []).join()}
-                    poll={poll}
-                    ballot={ballot}
-                    pending={pending}
-                    onCast={(ranks) => vote.fire({ readId, pollId: poll.id, ranks })}
-                  />
-                )}
-                {total > 0 ? (
-                  <ChartFrame
-                    draw={pollChart(
-                      poll.id,
-                      poll.options.map((o) => ({ label: o.label, votes: poll.tallies[o.id] ?? 0 })),
-                      poll.isClosed,
-                    )}
-                  />
-                ) : null}
-                <Outcome poll={poll} />
-                {poll.isClosed ? (
-                  <Winner poll={poll} clubId={leads && member ? readId : undefined} />
-                ) : null}
-              </div>
-            );
-          })}
+          {polls.map((poll) => (
+            <PollCard key={poll.id} poll={poll} readId={readId} leads={leads} member={member} />
+          ))}
         </div>
       )}
-      <FormError error={vote.error ?? close.error} />
     </section>
   );
 }

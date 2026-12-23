@@ -1,6 +1,7 @@
 import { NativeSelect } from "capsomer/react/select-native";
 import { currentGoalPeriod, useCreateGoal } from "@foxing/client";
 import { useState } from "react";
+import "~/styles/stats.css";
 
 type Period = "year" | "month" | "week";
 

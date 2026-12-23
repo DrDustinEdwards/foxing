@@ -41,7 +41,13 @@ const RECORD = [
   { title: "Collections", links: [...COLLECTION_LINKS, VOCABULARY_LINK] },
 ];
 
-function LinkRow({ label, links }: { label: string; links: { to: string; label: string }[] }) {
+function LinkRow({
+  label,
+  links,
+}: {
+  label: string;
+  links: readonly { to: string; label: string }[];
+}) {
   return (
     <nav className="cap-cluster" data-gap="3" aria-label={label}>
       {links.map((l) => (
@@ -70,7 +76,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           <div className="cap-stack cap-shrink" data-gap="3">
             <div className="cap-stack" data-gap="2">
               <h1 className="fx-me-title">{name}</h1>
-              <p className="fx-me-text">@{profile.username}</p>
+              <p className="fx-mono-body-dim">@{profile.username}</p>
             </div>
             {joined ? (
               <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -94,7 +100,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           <dl className="cap-text fx-me-grid" data-align="center">
             {statTiles.map((tile) => (
               <div key={tile.label} className="cap-stack fx-flip" data-gap="1">
-                <dt className="fx-me-caps">{tile.label}</dt>
+                <dt className="fx-caps fx-me-caps">{tile.label}</dt>
                 <dd className="cap-title" data-size="3">
                   {tile.value}
                 </dd>
