@@ -64,6 +64,7 @@ describe("interpretStripeEvent", () => {
       customerId: "cus_1",
       subscriptionId: null,
       paymentIntentId: "pi_1",
+      taxCents: 0,
     });
     // A bank payment is not paid at "completed"; its own event says so later.
     expect(
@@ -112,6 +113,7 @@ describe("interpretStripeEvent", () => {
       subscriptionId: "sub_1",
       customerId: "cus_1",
       amountCents: 1000,
+      taxCents: 0,
       retried: false,
     });
     expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
@@ -329,7 +331,8 @@ describe("stripeSettings", () => {
   };
   it("needs the four Plus settings, and adds the leaders' endpoint secret once it is set", () => {
     expect(stripeSettings({ ...env, STRIPE_PRICE_ANNUAL: "" })).toBeNull();
-    expect(stripeSettings(env)?.webhookSecrets).toEqual(["whsec_main"]);
+    expect(stripeSettings(env)).toMatchObject({ webhookSecrets: ["whsec_main"], tax: false });
+    expect(stripeSettings({ ...env, STRIPE_TAX: "on" })?.tax).toBe(true);
     expect(
       stripeSettings({ ...env, STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" })?.webhookSecrets,
     ).toEqual(["whsec_main", "whsec_connect"]);
@@ -341,6 +344,7 @@ describe("the Stripe client", () => {
     secretKey: "rk_test",
     webhookSecrets: ["whsec_main", "whsec_connect"],
     prices: { monthly: "price_m", annual: "price_a" },
+    tax: false,
   };
   const client = createStripeBilling(config);
   afterEach(() => vi.unstubAllGlobals());
@@ -405,6 +409,13 @@ describe("the Stripe client", () => {
     await expect(client.verifyWebhook(body, "")).rejects.toThrow();
   });
 
+  const line = {
+    name: "Seat in Emma",
+    taxCode: "txcd_1",
+    amountCents: 1000,
+    currency: "usd",
+    monthly: false,
+  };
   const session = {
     orderId: "o_1",
     quantity: 1,
@@ -420,7 +431,6 @@ describe("the Stripe client", () => {
 
   it("opens a one-time seat checkout that carries the order on the session and its payment", async () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
-    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: false };
     expect(await client.createCheckoutSession({ ...session, line })).toEqual({
       id: "cs_1",
       url: "https://checkout.stripe.com/c/1",
@@ -454,8 +464,8 @@ describe("the Stripe client", () => {
 
   it("opens a subscription checkout for a monthly seat and for Plus, with the trial only when given", async () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
-    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: true };
-    await client.createCheckoutSession({ ...session, line, existingCustomerId: "cus_1" });
+    const monthly = { ...line, monthly: true };
+    await client.createCheckoutSession({ ...session, line: monthly, existingCustomerId: "cus_1" });
     await client.createCheckoutSession({ ...session, line: { priceId: "price_m" }, trialDays: 7 });
     const [seat, plus] = sent.map((s) => Object.fromEntries(new URLSearchParams(s.body)));
     expect(seat).toMatchObject({

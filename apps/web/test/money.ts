@@ -143,15 +143,18 @@ export function fakeStripe() {
       if (set.down) throw new Error("Stripe is down");
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
+      const [charge] = await db()
+        .select()
+        .from(schema.orderPayments)
+        .where(eq(schema.orderPayments.stripePaymentIntentId, a.paymentIntentId));
       if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
       // As Stripe does, a refund of nothing is refused.
-      if (a.amountCents <= 0)
+      const gone = set.refunded.get(a.paymentIntentId) ?? 0;
+      const cents = a.amountCents ?? charge.amountCents + charge.taxCents - gone;
+      if (cents <= 0)
         throw new billing.StripeError(400, "parameter_invalid_integer", "POST refunds");
       asked.refunds.push(a);
-      set.refunded.set(
-        a.paymentIntentId,
-        (set.refunded.get(a.paymentIntentId) ?? 0) + a.amountCents,
-      );
+      set.refunded.set(a.paymentIntentId, gone + cents);
     },
     // As Stripe does, a charge's transfers share the group Stripe named for it, and are found by it.
     async createTransfer(a) {

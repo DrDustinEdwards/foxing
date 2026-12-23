@@ -28,6 +28,7 @@ export type BillingIntent =
       customerId: string | null;
       subscriptionId: string | null;
       paymentIntentId: string | null;
+      taxCents: number;
     }
   // Stripe does not promise event order, so a subscription event only says which subscription to read again.
   | { op: "subscription"; subscriptionId: string; customerId: string; orderId: string | null }
@@ -38,7 +39,9 @@ export type BillingIntent =
       orderId: string | null;
       subscriptionId: string | null;
       customerId: string | null;
+      /** Tax included. */
       amountCents: number;
+      taxCents: number;
       /** Stripe had to try the card again before it paid (https://docs.stripe.com/api/invoices/object: attempt_count). */
       retried: boolean;
     }
@@ -67,6 +70,8 @@ function obj(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
 }
 
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+
 export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
   const o = event.object;
   const orderId = str(obj(o.metadata).order_id);
@@ -92,6 +97,7 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
         customerId: str(o.customer),
         subscriptionId: str(o.subscription),
         paymentIntentId: str(o.payment_intent),
+        taxCents: num(obj(o.total_details).amount_tax),
       };
     }
     case "customer.subscription.created":
@@ -117,7 +123,12 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
         orderId: orderId ?? str(obj(details.metadata).order_id),
         subscriptionId: str(details.subscription),
         customerId: str(o.customer),
-        amountCents: typeof o.amount_paid === "number" ? o.amount_paid : 0,
+        amountCents: num(o.amount_paid),
+        // https://docs.stripe.com/api/invoices/object#invoice_object-total_taxes
+        taxCents: (Array.isArray(o.total_taxes) ? o.total_taxes : []).reduce(
+          (sum: number, tax) => sum + num(obj(tax).amount),
+          0,
+        ),
         retried: typeof o.attempt_count === "number" && o.attempt_count > 1,
       };
     }

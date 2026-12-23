@@ -9,6 +9,7 @@ import {
   SEAT_HOLD_MS,
   periodDays,
   recurs,
+  taxCode,
   STORE_STEPS,
 } from "../billing";
 import type { Db } from "../db";
@@ -76,7 +77,13 @@ async function sell(
   if (!open) await placed?.(order);
   const back = clubPage(ctx.origin, club);
   return openCheckout(m, order, buyer, {
-    line: { name, amountCents: order.amountCents, currency: "usd", monthly: false },
+    line: {
+      name,
+      taxCode: taxCode(order.kind),
+      amountCents: order.amountCents,
+      currency: "usd",
+      monthly: false,
+    },
     trialDays: null,
     successUrl: `${back}?order=${order.id}`,
     cancelUrl: back,
