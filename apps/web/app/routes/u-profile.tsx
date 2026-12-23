@@ -101,7 +101,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <div className="cap-stack cap-shrink" data-gap="4">
               <div className="cap-stack fx-flip" data-gap="2">
                 <h1 className="fx-u-profile-title">{name}</h1>
-                <p className="fx-u-profile-text">@{profile.username}</p>
+                <p className="fx-mono-body-dim">@{profile.username}</p>
               </div>
               {profile.bio ? <p className="fx-u-profile-text-2">{profile.bio}</p> : null}
               <dl className="fx-u-profile-stats">
@@ -136,7 +136,11 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <div className="items-end fx-u-profile-stack-2">
               <FollowButton userId={profile.id} following={isFollowing} signedIn={signedIn} />
               {signedIn ? (
-                <CloseFriendToggle userId={profile.id} isClose={viewerHasAsCloseFriend} />
+                <CloseFriendToggle
+                  userId={profile.id}
+                  name={profile.displayName ?? profile.username}
+                  isClose={viewerHasAsCloseFriend}
+                />
               ) : null}
               <SafetyActions
                 person={profile}
@@ -200,7 +204,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="cap-stack fx-flip" data-gap="2">
-      <dt className="fx-u-profile-caps-3">{label}</dt>
+      <dt className="fx-caps fx-u-profile-caps-3">{label}</dt>
       <dd className="fx-u-profile-title-2">{value}</dd>
     </div>
   );
@@ -222,7 +226,7 @@ function PrivateProfile({
           <h1 className="cap-title" data-size="2">
             {name}
           </h1>
-          <p className="fx-u-profile-text">@{profile.username}</p>
+          <p className="fx-mono-body-dim">@{profile.username}</p>
         </div>
         <EmptyState title="This profile is private" />
         <SafetyActions

@@ -2,25 +2,26 @@ import { formatCount } from "@drdustinedwards/site-helpers/text";
 import type { RecapPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/stats.css";
 
 export function YearNumbers({ recap }: { recap: RecapPage["recap"] }) {
   const stats = [
-    { label: "books finished", value: recap.booksFinished },
+    { label: "books finished", value: formatCount(recap.booksFinished) },
     { label: "words read", value: formatCount(recap.totalWords) },
-    { label: "distinct authors", value: recap.distinctAuthors },
+    { label: "distinct authors", value: formatCount(recap.distinctAuthors) },
     {
       label: "average rating",
       value: recap.averageRating != null ? recap.averageRating.toFixed(1) : "-",
     },
   ];
   return (
-    <section className="fx-year-grid">
+    <section className="fx-grid-2 fx-year-grid">
       {stats.map((s) => (
         <div key={s.label} className="cap-text cap-card" data-align="center">
           <p className="cap-title" data-size="2">
             {s.value}
           </p>
-          <p className="fx-year-caps">{s.label}</p>
+          <p className="fx-caps-wide">{s.label}</p>
         </div>
       ))}
     </section>

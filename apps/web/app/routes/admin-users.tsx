@@ -2,11 +2,13 @@ import { adminRepo } from "@foxing/core";
 import { useRevalidator } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
 import { AdminShell } from "~/components/admin/admin-shell";
-import { AdminError, AdminList, AdminRow, AdminSearch } from "~/components/admin/admin-form";
+import { AdminList, AdminRow, AdminSearch } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-users";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, db } = await requireAdmin(context, request);
@@ -63,7 +65,7 @@ function UserRow({
         </>
       }
     >
-      <AdminError error={suspend.error} />
+      <FormError error={suspend.error} />
       {suspend.dialog}
     </AdminRow>
   );

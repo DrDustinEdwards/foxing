@@ -28,6 +28,7 @@ import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-detail";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   // A link-only club opens to a person who is not in it only with its code.
@@ -171,6 +172,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             readId={club.id}
             base={`/reads/${slug}`}
             threads={page.threads}
+            nextCursor={page.nextCursor}
             canWrite={may("post")}
             leads={leads}
           />

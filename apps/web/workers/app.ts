@@ -1,4 +1,4 @@
-// Steps in order: refuse the Carrel key off its prefix, Carrel's chapter intake and site API (/api/carrel/v1), then Foxing's Hono app
+// Steps in order: refuse the Carrel key off its prefix, Carrel's site API (/api/carrel/v1), then Foxing's Hono app
 // (/api/auth, /api/v1, reader assets, pictures); anything it has no route for passes to the page (React Router).
 // aislop-ignore-next-line ai-slop/hallucinated-import -- a Workers built-in, not an npm package
 import { exports as workerExports, WorkerEntrypoint } from "cloudflare:workers";
@@ -47,7 +47,6 @@ import {
   carrelStep,
   runCarrelMaintenance,
 } from "../app/lib/carrel/site-api.server";
-import { carrelReleaseStep } from "../app/lib/carrel/release-chapters.server";
 import { INDEXNOW_KEY } from "../app/lib/indexnow";
 import { ROBOTS_DISALLOW, SITE_NAME } from "../app/lib/seo";
 import { FONT_PRELOADS } from "../app/lib/preloads";
@@ -60,78 +59,29 @@ import {
 } from "../app/lib/backup.server";
 import { runClubPicks } from "../app/lib/club-picks.server";
 import { CRON_TRIGGERS, type CronJobName } from "../app/lib/cron-jobs";
+import { NO_PREFETCH } from "../app/lib/prefetch";
 import { PAGE_DATES_KEY, TRACKED_PAGES } from "../app/lib/page-dates";
 import { problemResponse } from "@dustinedwards/site-runtime/http-errors";
 import {
   enqueueCompanionCache,
   enqueueFactCheck,
   queue,
-  runPushSweep,
-  runSteps,
   type CacheJobMessage,
 } from "./companion-jobs";
-import { hono } from "./hono-step";
+import { runPushSweep, runSteps } from "./sweeps";
+import { hono, under } from "./hono-step";
 import { withSecurityHeaders } from "./security-headers";
 
-// Public catalog surfaces: an anonymous GET goes to the Renderer, whose shared responses the Workers cache stores.
-// Prefixes match the path or a child (/books/x), not lookalikes (/booksy).
-const PUBLIC_EXACT = new Set([
-  "/",
+// Public surfaces: an anonymous GET goes to the Renderer, whose shared responses the Workers cache stores. Writers' cards follow
+// their own edits, which purge nothing, so that page is drawn each time.
+const PUBLIC_EXACT = new Set<string>([
   "/sitemap.xml",
-  "/privacy",
-  "/terms",
-  "/accessibility",
-  "/support",
-  "/delete-account",
-  "/about",
-  "/features",
-  "/compare",
-  "/guide",
-  "/app-guide",
+  ...TRACKED_PAGES.filter((path) => path !== "/writers"),
 ]);
-const PUBLIC_PREFIXES = [
-  "/books",
-  "/authors",
-  "/awards",
-  "/picks",
-  "/book-of-the-month",
-  "/journal",
-  "/search",
-  "/og",
-];
+const PUBLIC_PREFIXES = ["/books", "/authors", "/awards", "/picks", "/journal", "/search", "/og"];
 
-function isPublicPath(pathname: string): boolean {
-  if (PUBLIC_EXACT.has(pathname)) return true;
-  return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-}
-
-/** Hover-prefetch exclusions beyond the package's own: routes that redirect, spend a one-time link, or act on GET. */
-const PREFETCH_EXCLUDE = [
-  "/today",
-  "/me",
-  "/settings",
-  "/library",
-  "/shelves",
-  "/onboarding",
-  "/passkey",
-  "/sign-in",
-  "/clubs",
-  "/join",
-  "/feed",
-  "/people",
-  "/diary",
-  "/lists",
-  "/notifications",
-  "/vocabulary",
-  "/commonplace",
-  "/highlights",
-  "/stats",
-  "/goals",
-  "/year",
-  "/find-next-book",
-  "/read",
-  "/og",
-];
+const isPublicPath = (pathname: string) =>
+  PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((prefix) => under(pathname, prefix));
 
 const serverBuild = () => import("virtual:react-router/server-build") as Promise<ServerBuild>;
 
@@ -143,20 +93,20 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) =>
-    runSteps([
-      () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
-      () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
-    ]),
+    runSteps({
+      activity: () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
+      "closed clubs": () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
+    }),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
   "upload-sweep": (env) =>
-    runSteps([
-      () => sweepUploads(createDb(env.DB), env.MEDIA),
-      () => reportCopiesRepo.sweepCopies(createDb(env.DB)),
-      () => postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA),
-    ]),
+    runSteps({
+      uploads: () => sweepUploads(createDb(env.DB), env.MEDIA),
+      "report copies": () => reportCopiesRepo.sweepCopies(createDb(env.DB)),
+      "post photos": () => postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA),
+    }),
   "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
@@ -168,11 +118,11 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
     withMoney(env, async (m) =>
       Object.assign(
         {},
-        ...(await runSteps([
-          () => orderEvents.sweepPayments(m),
-          async () => ({ readsFinished: await finishEndedReads(m) }),
-          async () => ({ paidTimeEnded: await endPaidTime(m.db) }),
-        ])),
+        ...(await runSteps({
+          payments: () => orderEvents.sweepPayments(m),
+          "ended reads": async () => ({ readsFinished: await finishEndedReads(m) }),
+          "paid time": async () => ({ paidTimeEnded: await endPaidTime(m.db) }),
+        })),
       ),
     ),
   "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
@@ -209,8 +159,6 @@ export { RateLimiter } from "@dustinedwards/site-runtime/rate-limit/durable-obje
 export { CronLock } from "@dustinedwards/site-runtime/cron-lock/durable-object";
 export class CronTicker extends tickerFor((env: Env) => cronLists(env)) {}
 
-// Prelum's markdownCopies: public pages answer Accept: text/markdown and at path + .md; only signed-out-readable
-// pages are in llms-full.txt.
 async function runPageDates(env: Env) {
   // A cron has no request context; the gateway reads the Renderer from ctx.exports, so the Worker's own loopback goes there.
   const ctx = {
@@ -234,25 +182,9 @@ async function runPageDates(env: Env) {
   });
 }
 
-const COPIED = new Set([
-  "/",
-  "/about",
-  "/accessibility",
-  "/app-guide",
-  "/awards",
-  "/book-of-the-month",
-  "/books",
-  "/delete-account",
-  "/features",
-  "/compare",
-  "/guide",
-  "/journal",
-  "/journal/archive",
-  "/picks",
-  "/privacy",
-  "/support",
-  "/terms",
-]);
+// Prelum's markdownCopies: public pages answer Accept: text/markdown and at path + .md; only signed-out-readable
+// pages are in llms-full.txt.
+const COPIED = new Set<string>(TRACKED_PAGES);
 const COPIED_UNDER = ["/awards/", "/picks/", "/journal/", "/books/", "/authors/"];
 const CATALOG = ["/books/", "/authors/"];
 const withMarkdownCopies = (handler: FetchHandler<Env>) =>
@@ -268,9 +200,6 @@ const withMarkdownCopies = (handler: FetchHandler<Env>) =>
 
 const ADMIN_PAGES = "/admin";
 const ADMIN_API = "/api/v1/admin";
-
-const under = (pathname: string, prefix: string) =>
-  pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 // An idle admin is signed out of Access. A fetch() would follow the logout redirect and read its 200 as success, so
 // an API answers 401 instead. The admin MCP's service-binding calls carry no Access token and skip the check.
@@ -319,9 +248,9 @@ const site = defineSite<Env>({
     ai: { name: "Foxing", contact: HELLO_EMAIL },
     manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#FAF6EE" },
   }),
-  speculationExclude: PREFETCH_EXCLUDE,
+  speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),
-  steps: [carrelKeyOffPrefix, carrelReleaseStep, carrelStep, hono],
+  steps: [carrelKeyOffPrefix, carrelStep, hono],
   cacheable: (_request, url) => isPublicPath(url.pathname),
   preloads: [...FONT_PRELOADS],
   // A Journal post Carrel deleted or trashed answers 410 (gone_paths); an API's 404 stays one.
@@ -337,7 +266,10 @@ const site = defineSite<Env>({
       const { hostname, pathname, search } = new URL(request.url);
       // The shop's own address: the shop lives on foxing.app, where the account, cart and payments are.
       if (hostname === SHOP_HOST)
-        return Response.redirect(`${SITE_ORIGIN}${shopPath(pathname)}${search}`, 301);
+        return withSecurityHeaders(
+          Response.redirect(`${SITE_ORIGIN}${shopPath(pathname)}${search}`, 301),
+          request,
+        );
       return pathname === ADMIN_LIST_PATH
         ? adminList(request, env)
         : withAdminIdleSignOut(request, env, () => copies(request, env, ctx));

@@ -3,8 +3,9 @@ import { GENRES } from "@foxing/types";
 import type { ForYou } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import "~/styles/club-find.css";
+import "~/styles/clubs.css";
 
-export interface Found {
+interface Found {
   q?: string;
   genre?: string;
   /** Reads of one book. */

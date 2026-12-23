@@ -139,8 +139,8 @@ export function useRoomDoor(meetingId: string) {
     /** The host's two acts; null for anyone else. */
     host: call?.host
       ? {
-          end: () => void close.run(at),
-          remove: (userId: string) => remove.fire({ ...at, userId }),
+          end: () => close.run(at),
+          remove: (userId: string) => remove.run({ ...at, userId }),
           error: remove.error ?? close.error,
         }
       : null,

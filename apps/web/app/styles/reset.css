@@ -26,10 +26,6 @@
   font-size: inherit;
   font-weight: inherit;
 }
-:where(a) {
-  color: inherit;
-  text-decoration: inherit;
-}
 :where(button) {
   background: transparent;
   border: 0;

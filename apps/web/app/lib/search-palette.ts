@@ -8,7 +8,7 @@ import {
   PALETTE_PLACEHOLDER,
   quickCommands,
   readRecent,
-  SEARCH_BUTTON_LABEL,
+  SEARCH_BUTTON_CLASS,
 } from "./search-commands";
 
 // The search palette on a page that does not hydrate, started by the header island, from the same commands as the React palette. Only a signed-out reader sees such a page, so the quick links are the public ones.
@@ -41,8 +41,6 @@ export function startSearchPalette(): void {
     group: "General",
     run: () => open(document.activeElement),
   });
-  const button = document.querySelector(
-    `.cap-site-header-extras button[aria-label="${SEARCH_BUTTON_LABEL}"]`,
-  );
+  const button = document.querySelector(`.${SEARCH_BUTTON_CLASS}`);
   button?.addEventListener("click", () => open(button));
 }

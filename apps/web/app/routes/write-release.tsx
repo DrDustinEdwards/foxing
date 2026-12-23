@@ -12,6 +12,7 @@ import { requireProfile } from "~/lib/profile.server";
 import { gated } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-release";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, user } = await requireProfile(context, request);

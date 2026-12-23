@@ -37,6 +37,9 @@ scripts/explode-epubs/reports/
 scripts/explode-epubs/out/
 apps/web/e2e/.auth/
 
+# Static asset headers: the web build writes them (site-runtime-headers)
+apps/web/public/_headers
+
 # Project MCP config: carries a driver bearer token
 .mcp.json
 

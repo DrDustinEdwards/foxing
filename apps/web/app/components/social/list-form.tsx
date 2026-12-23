@@ -1,6 +1,7 @@
 import { useCreateList, useUpdateList } from "@foxing/client";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { FormError } from "~/components/ui";
 import { useHydrated } from "capsomer/react/hooks";
 
 export function ListForm({
@@ -73,11 +74,7 @@ export function ListForm({
         Make this list public
       </label>
 
-      {error ? (
-        <p role="alert" className="py-2 fx-list-form-text">
-          {error}
-        </p>
-      ) : null}
+      <FormError error={error} />
 
       <div className="cap-cluster" data-gap="4">
         <button
@@ -91,7 +88,7 @@ export function ListForm({
         <button
           type="button"
           onClick={() => void navigate(redirectTo)}
-          className="fx-list-form-btn"
+          className="fx-ui fx-list-form-btn"
         >
           Cancel
         </button>

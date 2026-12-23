@@ -1,13 +1,9 @@
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
-import {
-  AuthDivider,
-  AuthLink,
-  AuthShell,
-  MagicLinkForm,
-  SocialButtons,
-} from "~/components/auth-shell";
+import { AuthDivider, AuthLink, AuthShell } from "~/components/auth-shell";
+import { MagicLinkForm } from "~/components/email-sign-in";
+import { SocialButtons } from "~/components/sign-in-buttons";
 import { cloudflareContext } from "~/context";
 import type { Route } from "./+types/signup";
 import { nextFrom } from "~/lib/sign-in-path";

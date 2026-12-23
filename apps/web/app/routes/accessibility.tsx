@@ -9,6 +9,7 @@ import { HELLO_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import { formatDate } from "capsomer/behavior/time";
 import { markup } from "capsomer/behavior/trusted-html";
+import "~/styles/marketing.css";
 
 const REVIEWED = "2026-11-01";
 

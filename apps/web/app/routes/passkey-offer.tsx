@@ -82,7 +82,7 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
         >
           {pending ? "Waiting for your device..." : "Create a passkey"}
         </button>
-        <Form method="post" className="cap-text fx-auth-shell-box-2" data-align="center">
+        <Form method="post" className="cap-text fx-ui-dim" data-align="center">
           <button type="submit" className="cap-btn" data-variant="ghost" disabled={pending}>
             Not now
           </button>

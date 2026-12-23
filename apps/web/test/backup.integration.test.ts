@@ -124,6 +124,7 @@ describe("nightly backup", () => {
     await env.MEDIA.put("reader/sample-book/chapter.xhtml", "re-derivable from the EPUB");
     await env.MEDIA.put("reader/r_release/chapter.xhtml", "a writer's chapter");
     await env.MEDIA.put("reader/u_upload/chapter.xhtml", "a reader's own book");
+    await env.MEDIA.put("post-photos/u1/picture.png", "a posted picture");
     const ran = (await operatorTools(workerEnv, backupJobs).run_job.run({ backup: true })) as {
       runs: { job: string; status: string }[];
     };
@@ -177,6 +178,8 @@ describe("nightly backup", () => {
       "files/uploads/reader/u_upload/chapter.xhtml",
     ]);
 
+    expect(written).toContain("files/post-photos/post-photos/u1/picture.png");
+
     const answer = (await operatorTools(workerEnv, backupJobs).backup_status.run({})) as {
       files: Record<string, { age_hours: number }>;
     };
@@ -185,6 +188,7 @@ describe("nightly backup", () => {
       "covers",
       "releases",
       "uploads",
+      "post-photos",
       "journal-revisions",
     ]);
     expect(answer.files.covers.age_hours).toBeLessThan(1);

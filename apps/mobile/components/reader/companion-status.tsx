@@ -1,4 +1,4 @@
-import type { useCompanion } from "@foxing/client";
+import { AI_CONSENT, type useCompanion } from "@foxing/client";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ReportSheet } from "@/components/safety/report-sheet";
@@ -47,11 +47,7 @@ export function CompanionStatus({
     <View style={{ marginTop: 8 }}>
       {companion.consentRequired ? (
         <>
-          <Text style={line}>
-            AI help is run by Anthropic. The passage you select, your questions, and what you have
-            read of this book are sent to Anthropic to write the answer. Other readers' notes never
-            are.
-          </Text>
+          <Text style={line}>{AI_CONSENT}</Text>
           {action(
             "Agree and continue",
             () => void companion.consent().then((a) => a && onAnswer?.(a)),

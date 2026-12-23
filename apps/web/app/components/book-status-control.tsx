@@ -1,18 +1,9 @@
 import { useSetBookStatus } from "@foxing/client";
-import type { BookRef, ShelfStatus } from "@foxing/types";
+import { type BookRef, SHELF_LABELS, type ShelfStatus } from "@foxing/types";
 import { useState } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
 import { ButtonLink } from "capsomer/react/link";
-
-const STATUSES = [
-  { value: "want", label: "Want to read" },
-  { value: "reading", label: "Reading" },
-  { value: "finished", label: "Finished" },
-  { value: "paused", label: "Paused" },
-  { value: "abandoned", label: "Abandoned" },
-] as const;
-
-export type { ShelfStatus };
+import { FormError } from "./ui";
 
 export function BookStatusControl({
   book,
@@ -52,29 +43,21 @@ export function BookStatusControl({
           value={status ?? ""}
           disabled={setStatus.pending}
           onChange={(e) =>
-            void apply(
-              e.target.value === "" || e.target.value === "remove"
-                ? null
-                : (e.target.value as ShelfStatus),
-            )
+            void apply(e.target.value === "remove" ? null : (e.target.value as ShelfStatus))
           }
           options={[
-            { value: "", label: "Add to library" },
-            ...STATUSES.map((s) => ({ value: s.value, label: s.label })),
+            ...(status ? [] : [{ value: "", label: "Add to library" }]),
+            ...Object.entries(SHELF_LABELS).map(([value, label]) => ({ value, label })),
             ...(status ? [{ value: "remove", label: "Remove from library" }] : []),
           ]}
         />
       </label>
       {setStatus.pending ? (
-        <p className="fx-book-status-control-text" role="status">
+        <p className="fx-small-dim" role="status">
           Saving...
         </p>
       ) : null}
-      {setStatus.error ? (
-        <p className="fx-book-status-control-text-2" role="alert">
-          {setStatus.error}
-        </p>
-      ) : null}
+      <FormError error={setStatus.error} />
     </div>
   );
 }

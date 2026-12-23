@@ -141,10 +141,7 @@ export function EmptyState({
   children?: React.ReactNode;
 }) {
   return (
-    <div
-      className={className ? `cap-empty fx-empty ${className}` : "cap-empty fx-empty"}
-      data-kind="nothing-yet"
-    >
+    <div className={cn("cap-empty fx-empty", className)} data-kind="nothing-yet">
       <div className="cap-empty-header">
         <p className="cap-empty-title">{title}</p>
       </div>
@@ -156,8 +153,10 @@ export function EmptyState({
 export function avatarInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  // By character, not by code unit: a name may start with an emoji.
+  const letters =
+    parts.length === 1 ? Array.from(parts[0]).slice(0, 2) : parts.map((p) => Array.from(p)[0]);
+  return (letters[0] + (letters.length > 1 ? letters.at(-1) : "")).toUpperCase();
 }
 
 export function Avatar({
@@ -223,7 +222,7 @@ export function FormError({
   if (!error) return null;
   return (
     <p
-      className={className ? `cap-text ${className}` : "cap-text"}
+      className={cn("cap-text", className)}
       data-size="small"
       data-tone="crit"
       data-face="ui"

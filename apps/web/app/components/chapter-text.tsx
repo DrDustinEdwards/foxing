@@ -1,5 +1,6 @@
 import { setStaticHtml } from "capsomer/behavior/trusted-html";
 import { useEffect, type RefObject } from "react";
+import "~/styles/prose.css";
 
 const BLOCK = "p";
 
@@ -53,7 +54,7 @@ export function chapterTextHtml(box: HTMLElement): string | null {
 /**
  * A chapter's text as a writer sees it: paragraphs, bold, italics and scene breaks, never tags. `html` is the chapter as our
  * own cleaner stored it; it fills the box once, and from then on the box is the browser's, so typing keeps its caret. A paste
- * keeps its formatting: the server cleans it on save. The caller reads `box.current.innerHTML`.
+ * keeps its formatting: the server cleans it on save. The caller reads it with `chapterTextHtml`.
  */
 export function ChapterText({
   box,
@@ -78,7 +79,7 @@ export function ChapterText({
 
   return (
     <>
-      <div className="cap-cluster" data-gap="2" role="toolbar" aria-label="Formatting">
+      <div className="cap-cluster" data-gap="2" role="group" aria-label="Formatting">
         <button
           type="button"
           className="cap-btn"

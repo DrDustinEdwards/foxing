@@ -3,6 +3,7 @@
 
 import { money } from "@foxing/client/read-words";
 import { PLUS_PRICING } from "@foxing/core/billing/config";
+import { CLASSICS } from "./features";
 
 export const CHECKED = "December 22, 2026";
 
@@ -46,7 +47,15 @@ export const ROWS: { label: string; cells: (string | null)[] }[] = [
   },
   {
     label: "Read the book there",
-    cells: ["1,400+ classics free in your browser", null, null, "Ebooks", null, "Ebooks", null],
+    cells: [
+      `${CLASSICS}+ classics free in your browser`,
+      null,
+      null,
+      "Ebooks",
+      null,
+      "Ebooks",
+      null,
+    ],
   },
   {
     label: "Notes in the margins, shared",

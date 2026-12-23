@@ -1,7 +1,5 @@
 // Paying on Stripe's own checkout page, for the sandbox run (stripe-sandbox-run.mjs).
-import { createRequire } from "node:module";
-
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { chromium } from "@playwright/test";
 
 /** Pays one of Stripe's hosted pages with a test card, as a person would. The form sits in a frame of js.stripe.com. */
 export async function pay(url, card = "4242424242424242") {

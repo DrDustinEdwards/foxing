@@ -10,16 +10,17 @@ import {
 import { useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
-import { SEARCH_BUTTON_LABEL } from "~/lib/search-commands";
+import { SEARCH_BUTTON_CLASS, SEARCH_BUTTON_LABEL } from "~/lib/search-commands";
 import { THEME_PREF_KEY } from "~/lib/theme";
+import { useSignOut } from "~/lib/use-sign-out";
 import type { loader as RootLoader } from "~/root";
 import { CommandPalette } from "./command-palette";
 import { headerAccount } from "./nav/account-panel";
 import { BOOKS_PATHS, BooksPanel, booksGroups } from "./nav/header-panels";
-import { Container } from "./ui";
+import { Container, FormError } from "./ui";
 
 // The signed-in menu is the reader's own first (their day, their books, finding a book), then the people they read with.
-// Friends is the feed and People; picks, awards and Book of the Month are inside Books.
+// Friends is the feed and People; picks, awards, and Book of the Month are inside Books.
 const TODAY = { id: "today", href: "/today", label: "Today" };
 const LIBRARY = { id: "library", href: "/library", label: "Library" };
 const CLUBS = { id: "clubs", href: "/clubs", label: "Clubs" };
@@ -47,16 +48,7 @@ function SiteNav() {
   const data = useRouteLoaderData<typeof RootLoader>("root");
   const user = data?.navUser ?? null;
   const { pathname } = useLocation();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function signOut() {
-    setSigningOut(true);
-    try {
-      await (await import("~/lib/auth-client")).signOutToHome();
-    } finally {
-      setSigningOut(false);
-    }
-  }
+  const out = useSignOut();
 
   const link = (s: { id: string; href: string; label: string }) => ({
     ...s,
@@ -85,6 +77,7 @@ function SiteNav() {
     {
       id: "search",
       label: SEARCH_BUTTON_LABEL,
+      className: SEARCH_BUTTON_CLASS,
       icon: SEARCH_ICON,
       keys: "Ctrl K",
       onClick: () => window.dispatchEvent(new CustomEvent("foxing:search-open")),
@@ -116,11 +109,16 @@ function SiteNav() {
         sections={sections}
         extras={extras}
         themePrefKey={THEME_PREF_KEY}
-        account={user ? headerAccount(user, signingOut, () => void signOut()) : undefined}
+        account={user ? headerAccount(user, out.pending, out.signOut) : undefined}
         signIn={user ? undefined : { href: SIGN_IN_PATH }}
         skipTo="#main"
         renderLink={routerRenderLink}
       />
+      {out.error ? (
+        <Container>
+          <FormError error={out.error} />
+        </Container>
+      ) : null}
       <CommandPalette />
       {/* On a page that does not hydrate (root.tsx), the header island wires this header and the
           search palette (islands/header.ts). */}
@@ -129,7 +127,7 @@ function SiteNav() {
   );
 }
 
-function SiteFooter() {
+function SiteFooter({ username }: { username: string | undefined }) {
   const [year] = useState(() => new Date().getFullYear());
   return (
     <footer className="fx-footer">
@@ -153,7 +151,7 @@ function SiteFooter() {
           title="Browse"
           links={[
             { to: "/books", label: "All books" },
-            { to: "/awards", label: "Literary awards" },
+            { to: "/awards", label: "Award winners" },
             { to: "/writers", label: "Writers" },
             { to: "/search", label: "Search" },
           ]}
@@ -177,10 +175,17 @@ function SiteFooter() {
         />
         <FooterCol
           title="Account"
-          links={[
-            { to: SIGN_IN_PATH, label: "Sign in" },
-            { to: "/signup", label: "Create account" },
-          ]}
+          links={
+            username
+              ? [
+                  { to: `/u/${username}`, label: "Your profile" },
+                  { to: "/settings", label: "Settings" },
+                ]
+              : [
+                  { to: SIGN_IN_PATH, label: "Sign in" },
+                  { to: "/signup", label: "Create account" },
+                ]
+          }
         />
         <FooterCol
           title="Legal"
@@ -229,7 +234,7 @@ function FooterCol({
 
 export function PageShell({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof RootLoader>("root");
-  const signedIn = Boolean(data?.navUser);
+  const username = data?.navUser?.username;
   const { pathname } = useLocation();
   return (
     <>
@@ -237,8 +242,8 @@ export function PageShell({ children }: { children: React.ReactNode }) {
       <main id="main" className="fx-main">
         {children}
       </main>
-      <SiteFooter />
-      {signedIn ? (
+      <SiteFooter username={username} />
+      {username ? (
         <SiteTabs
           label="Your Foxing"
           renderLink={routerRenderLink}

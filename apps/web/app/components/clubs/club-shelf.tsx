@@ -1,4 +1,4 @@
-// A book club's shelf: the books it wants to read with each one's pitch, books that fit its members, its goal, its record and what
+// A book club's shelf: the books it wants to read with each one's pitch, books that fit its members, its goal, its record, and what
 // is coming up. Members only.
 import {
   useAddWanted,
@@ -50,7 +50,7 @@ function AddWanted({ clubId }: { clubId: string }) {
         <>
           <label className="cap-stack" data-gap="2">
             <span className="group-label">Why {book.title}?</span>
-            <input name="pitch" maxLength={500} className="cap-input py-2 fx-club-new-input" />
+            <input name="pitch" maxLength={500} className="cap-input py-2 fx-full" />
           </label>
           <button type="submit" className="cap-btn" data-size="sm" disabled={add.pending}>
             {add.pending ? "Adding..." : "Add to the list"}
@@ -66,7 +66,12 @@ function AddWanted({ clubId }: { clubId: string }) {
 export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
   const { list, add, remove, poll } = useWantList(clubId);
   const shelf = list.data;
-  if (!shelf) return null;
+  if (!shelf)
+    return (
+      <FormError
+        error={list.isError ? "The club's want list did not load. Reload the page." : null}
+      />
+    );
   const { want, suggestions } = shelf;
 
   return (
@@ -89,8 +94,9 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
                     {" · "}
                     <button
                       type="button"
-                      className="fx-club-sections-btn-2"
+                      className="fx-ui-accent"
                       disabled={remove.pending}
+                      aria-label={`Take off: ${w.book.title}`}
                       onClick={() => remove.fire({ clubId, bookId: w.book.id })}
                     >
                       Take off
@@ -133,8 +139,9 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
                       {" · "}
                       <button
                         type="button"
-                        className="fx-club-sections-btn-2"
+                        className="fx-ui-accent"
                         disabled={add.pending}
+                        aria-label={`Add to the list: ${s.book.title}`}
                         onClick={() => add.fire({ clubId, bookId: s.book.id })}
                       >
                         Add to the list
@@ -154,8 +161,13 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
 
 /** The side column: the goal for the year, what is coming up, and the club's record. */
 export function ClubRecord({ clubId }: { clubId: string }) {
-  const shelf = useClubShelf(clubId).data;
-  if (!shelf) return null;
+  const { data: shelf, isError } = useClubShelf(clubId);
+  if (!shelf)
+    return (
+      <FormError
+        error={isError ? "The club's goal and record did not load. Reload the page." : null}
+      />
+    );
   const { goal, comingUp, record } = shelf;
 
   return (
@@ -163,10 +175,14 @@ export function ClubRecord({ clubId }: { clubId: string }) {
       {goal ? (
         <section className="cap-stack" data-gap="3">
           <Heading>Our goal</Heading>
-          <p className="cap-text" data-face="ui">
+          <p id="club-goal" className="cap-text" data-face="ui">
             {goalWords(goal)}
           </p>
-          <progress max={goal.books} value={Math.min(goal.finished, goal.books)} />
+          <progress
+            aria-labelledby="club-goal"
+            max={goal.books}
+            value={Math.min(goal.finished, goal.books)}
+          />
         </section>
       ) : null}
       {comingUp.length > 0 ? (

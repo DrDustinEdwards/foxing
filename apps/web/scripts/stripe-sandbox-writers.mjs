@@ -8,7 +8,6 @@ export async function writers({
   eventsUntil,
   check,
   orderOf,
-  sql,
   d1,
   sweep,
   emailOf,
@@ -59,7 +58,7 @@ export async function writers({
     "a membership's first month is paid",
     (await orderOf("wes", member.orderId)).status === "paid",
   );
-  const [seat] = sql(
+  const [seat] = d1(
     `select status from club_members where club_id='${page.id}' and user_id=(select id from user where email='${emailOf("wes")}')`,
   );
   check("paying makes the reader a member", seat?.status === "active", seat?.status);
@@ -69,7 +68,7 @@ export async function writers({
   await eventsUntil("checkout.session.completed");
   check("a support payment is paid", (await orderOf("wes", give.orderId)).status === "paid");
   await sweep();
-  const [cut] = sql(
+  const [cut] = d1(
     `select card_fee_cents, fee_cents, transfer_cents from order_payments where order_id='${give.orderId}'`,
   );
   check("the job reads Stripe's card fee on support", cut?.card_fee_cents > 0, JSON.stringify(cut));

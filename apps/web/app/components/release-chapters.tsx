@@ -5,7 +5,7 @@ import { useHydrated } from "capsomer/react/hooks";
 import { useRef, useState } from "react";
 import { ChapterText, chapterTextHtml } from "~/components/chapter-text";
 import { FileButton } from "~/components/file-button";
-import { Field, Tick } from "~/components/release-fields";
+import { Check, Field } from "~/components/form-fields";
 import { FormError } from "~/components/ui";
 
 export function ChapterRow({
@@ -102,11 +102,11 @@ export function ChapterEditor({
           required
           maxLength={200}
           defaultValue={chapter?.title ?? ""}
-          className="cap-input py-2 fx-club-new-input"
+          className="cap-input py-2 fx-full"
         />
       </Field>
       <div className="cap-field">
-        <span id={`${prefix}-content`} className="block fx-club-new-field">
+        <span id={`${prefix}-content`} className="block fx-field-label">
           Text
         </span>
         <ChapterText box={box} labelId={`${prefix}-content`} html={stored.data?.html ?? ""} />
@@ -117,10 +117,10 @@ export function ChapterEditor({
           name="file"
           type="file"
           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="fx-club-new-input"
+          className="fx-full"
         />
       </Field>
-      <Tick name="ready" label="Ready for readers" checked={chapter?.status === "ready"} />
+      <Check name="ready" label="Ready for readers" on={chapter?.status === "ready"} />
       <FormError error={empty ? "Write the chapter or choose a Word file." : error} />
       <div className="cap-cluster" data-gap="3">
         <button

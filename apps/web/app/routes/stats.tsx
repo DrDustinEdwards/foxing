@@ -1,3 +1,4 @@
+import { goalIsCurrent } from "@foxing/client";
 import { goalsRepo, views } from "@foxing/core";
 import { StatsView } from "~/components/reading/stats-view";
 import { requireProfile } from "~/lib/profile.server";
@@ -9,19 +10,22 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db, user } = await requireProfile(context, request);
+  const { db, user, profile } = await requireProfile(context, request);
   const [stats, goals] = await Promise.all([
     views.stats(db, user.id),
-    goalsRepo.listGoals(db, user.id),
+    goalsRepo.goalsWithProgress(db, user.id, profile.timezone),
   ]);
+  const now = new Date();
   return {
     ...stats,
-    goals: goals.map((g) => ({
-      id: g.id,
-      type: g.type,
-      target: g.target,
-      periodType: g.periodType,
-    })),
+    goals: goals
+      .filter(({ goal }) => goalIsCurrent(goal, now))
+      .map(({ goal, progress }) => ({
+        id: goal.id,
+        target: goal.target,
+        periodType: goal.periodType,
+        progress,
+      })),
   };
 }
 

@@ -28,14 +28,14 @@ function Row({
 }) {
   const name = personName(p);
   return (
-    <li className="py-3 fx-people-card">
+    <li className="py-3 fx-between fx-people-card">
       <Link to={`/u/${p.username}`} className="fx-people-link">
         <Avatar src={p.avatarUrl} name={name} size="sm" />
         <span className="cap-shrink">
-          <span className="cap-clamp block fx-people-label" data-lines="1">
+          <span className="cap-clamp block fx-field-label" data-lines="1">
             {name}
           </span>
-          <span className="cap-clamp block fx-people-label-2" data-lines="1">
+          <span className="cap-clamp block fx-mono-dim" data-lines="1">
             @{p.username}
           </span>
         </span>
@@ -66,7 +66,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
               {following.map((p) => (
                 <Row key={p.id} p={p}>
                   <span className="cap-cluster" data-gap="3">
-                    <CloseFriendToggle userId={p.id} isClose={p.isClose} />
+                    <CloseFriendToggle userId={p.id} name={personName(p)} isClose={p.isClose} />
                     <FollowButton userId={p.id} following signedIn />
                   </span>
                 </Row>
@@ -106,7 +106,7 @@ export default function People({ loaderData }: Route.ComponentProps) {
             <ul className="cap-stack" data-gap="3">
               {closeFriends.map((p) => (
                 <Row key={p.id} p={p}>
-                  <CloseFriendToggle userId={p.id} isClose />
+                  <CloseFriendToggle userId={p.id} name={p.displayName ?? p.username} isClose />
                 </Row>
               ))}
             </ul>

@@ -42,7 +42,7 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Book club picks" />
-        <div className="fx-picks-grid">
+        <div className="fx-card-grid">
           {clubs.map((c) => (
             <EntityCard key={c.slug} to={`/picks/${c.slug}`}>
               <h2 className="fx-picks-title">{c.name}</h2>
@@ -51,7 +51,7 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
                   {c.curator}
                 </p>
               ) : null}
-              <p className="fx-picks-caps">
+              <p className="group-label">
                 {plural(c.pickCount, "pick")}
                 {c.focus ? ` · ${c.focus}` : ""}
               </p>

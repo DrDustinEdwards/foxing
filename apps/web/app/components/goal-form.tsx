@@ -14,6 +14,7 @@ import "capsomer/meter.css";
 import { type ReactNode, useState } from "react";
 import { RemoveButton } from "~/components/remove-button";
 import { FormError } from "~/components/ui";
+import "~/styles/stats.css";
 
 type Period = "year" | "month" | "week";
 
@@ -155,8 +156,8 @@ export function GoalItem({
       }
       data-gap="5"
     >
-      <div className="fx-goals-row">
-        <span className="fx-goals-label">
+      <div className="fx-baseline-between">
+        <span className="cap-cluster fx-ui-text fx-goals-label">
           <span>{goalLine(goal)}</span>
           {complete ? (
             <GoalBadge tone="success">
@@ -175,7 +176,7 @@ export function GoalItem({
           <RemoveButton
             title={`Remove your goal of ${goalLine(goal)}?`}
             body="The books you finished stay in your record."
-            className="fx-goals-btn-2"
+            className="fx-ui-small fx-goals-btn-2"
             disabled={remove.pending}
             remove={() => remove.run({ id: goal.id })}
           />
@@ -227,7 +228,7 @@ export function CreateGoal() {
   return (
     <section className="cap-card cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="3">
-        <p className="fx-goals-text">Set a new goal</p>
+        <p className="fx-field-label">Set a new goal</p>
         <div className="cap-cluster" data-gap="3">
           <TargetInput label="Number of books" value={target} onChange={setTarget} />
           <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -247,7 +248,7 @@ export function CreateGoal() {
         </div>
       </div>
       {pending ? (
-        <p className="fx-goals-text-2" role="status">
+        <p className="fx-small-dim" role="status">
           Saving...
         </p>
       ) : null}

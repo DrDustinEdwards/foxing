@@ -1,5 +1,5 @@
 /* The shared pieces of components/ui.tsx that Capsomer has no component for: the tag pill and
-   metadata chip of Rule 07, the entity card, the page heading, and Foxing's avatar sizes. */
+   metadata chip, the entity card, the page heading, and Foxing's avatar sizes. */
 .fx-tag,
 .fx-lists-caps,
 .fx-vocabulary-caps {
@@ -33,7 +33,7 @@ a.fx-tag:hover {
 }
 
 /* Entity cards (EntityCard, the Journal row on the home page): Capsomer's card in Foxing's look,
-   design-system Rule 15: shadow-sm to shadow-md on hover, the border stays quiet, the title turns
+   shadow-sm to shadow-md on hover, the border stays quiet, the title turns
    accent. */
 .fx-entity {
   --pad-card: var(--space-5-5);
@@ -131,4 +131,74 @@ a:hover > .fx-entity {
   inline-size: 30%;
   margin-block: 2em;
   margin-inline: auto;
+}
+
+/* Text, field and row pieces that pages of several areas share. */
+.fx-ui-accent {
+  font-family: var(--ui);
+  font-size: var(--fs-body);
+  line-height: var(--line-box-5);
+  color: var(--accent-text);
+  text-decoration-line: underline;
+}
+.fx-ui-dim {
+  font-family: var(--ui);
+  font-size: var(--fs-body);
+  line-height: var(--line-box-5);
+  color: var(--dim);
+}
+.fx-ui-text {
+  font-family: var(--ui);
+  font-size: var(--fs-body);
+  line-height: var(--line-box-5);
+  color: var(--text);
+}
+.fx-field-label {
+  font-family: var(--ui);
+  font-size: var(--fs-body);
+  line-height: var(--line-box-5);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+.fx-title-1 {
+  font-family: var(--display);
+  font-size: var(--title-1);
+  line-height: var(--line-box-10);
+}
+.fx-full {
+  width: 100%;
+}
+/* A row ruled off from what is above it. */
+.fx-ruled {
+  gap: var(--space-4);
+  border-block-start: var(--line-w) solid var(--line);
+  padding-block-start: var(--space-5);
+}
+.fx-tick {
+  flex-shrink: 0;
+  height: 1rem;
+  width: 1rem;
+}
+
+/* A tick stays beside its words when they run to a second line. */
+label:has(> .fx-tick) {
+  flex-wrap: nowrap;
+}
+
+/* A native disclosure's summary: Foxing has two (the book page's notes, the catalog's filters), and Capsomer's whole
+   disclosure.css costs more than the four declarations they need. */
+.fx-summary {
+  padding-block: var(--space-3);
+  font-family: var(--ui);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  cursor: pointer;
+}
+/* A setting or a picked book in its own quiet box. */
+.fx-row-card {
+  gap: var(--space-4);
+  border-radius: var(--radius-m);
+  border: var(--line-w) solid var(--line);
+  background-color: var(--ground);
+  padding-inline: var(--space-4);
 }

@@ -8,6 +8,7 @@ import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/goals";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/stats.css";
 
 export function meta() {
   return noindexPageMeta("Reading goals | Foxing");

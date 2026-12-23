@@ -55,6 +55,7 @@ test("a book club is started, talked, voted and met in, and closed", async ({ pa
     await expect(going).toHaveAttribute("aria-pressed", "true");
     await expect(meetings.getByText("1 going")).toBeVisible();
     await meetings.getByRole("button", { name: "Call off", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Call off" }).click();
     await expect(meetings.getByRole("button", { name: "Call off", exact: true })).toHaveCount(0);
 
     // Dues are refused to a leader who cannot take money yet (no age confirmed, or no payouts).

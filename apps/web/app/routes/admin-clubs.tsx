@@ -4,12 +4,12 @@ import { ButtonLink } from "capsomer/react/link";
 import { AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   useAdminAction,
   AdminList,
   AdminRow,
   AdminSearch,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { DeleteButton } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-clubs";
@@ -88,7 +88,7 @@ function ClubRow({
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

@@ -1,12 +1,11 @@
-import { useAsksForm } from "../reads/join-asks";
 // A club's money on its pages: a meeting's ticket or shared cost, a seat given to someone else, and a donation. Every payment
 // leaves for Stripe's checkout and comes back to the page it started from.
-import { useMe } from "@foxing/client";
 import {
   useClaimGift,
   useGifts,
   useGiftCheckout,
   useGive,
+  useMe,
   useMeetingCheckout,
   useSetMeetingMoney,
 } from "@foxing/client";
@@ -19,13 +18,14 @@ import {
 import { money, priceWords } from "@foxing/client/read-words";
 import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
+import { useAsksForm } from "../reads/join-asks";
 import { FormError } from "../ui";
-import { AdultStep } from "~/components/adult-step";
+import { AdultStep, TO_PAY } from "~/components/adult-step";
+import { typedIn } from "~/lib/read-form";
 
 export const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
 };
-const typed = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 /**
  * A meeting's money, as every member sees it: the ticket's price, or the cost, what it was for, what each person pays toward it
@@ -47,29 +47,10 @@ export function MeetingMoney({
 }) {
   const m = meeting.money;
   const underAge = useUnderAge();
-  const set = useSetMeetingMoney(meeting.id);
   const checkout = useMeetingCheckout(meeting.id);
   const [open, setOpen] = useState(false);
-  const draft = meetingMoneyDraft(m);
-  const [shared, setShared] = useState(draft.shared);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function save(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const input = meetingMoneyFrom({
-      shared,
-      amount: typed(form, "amount"),
-      each: typed(form, "each"),
-      note: typed(form, "note"),
-    });
-    setProblem(typeof input === "string" ? input : null);
-    if (typeof input === "string") return;
-    const saved = await set.run(input);
-    if (saved) setOpen(false);
-  }
-
   const mine = m?.paidBy.includes(viewerId);
+  const canPay = m && mayPay && !mine && !owner && m.dueCents > 0;
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       {m ? (
@@ -77,7 +58,9 @@ export function MeetingMoney({
           {meetingMoneyLine(m)}
         </p>
       ) : null}
-      {m && mayPay && !mine && !owner && m.dueCents > 0 ? (
+      {canPay && underAge ? (
+        <AdultStep why={TO_PAY} />
+      ) : canPay ? (
         <button
           type="button"
           className="cap-btn"
@@ -94,62 +77,83 @@ export function MeetingMoney({
         </p>
       ) : null}
       {leads && mayPay ? (
-        <button type="button" className="fx-club-schedule-btn" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="fx-ui-accent" onClick={() => setOpen((v) => !v)}>
           {open ? "Cancel" : m ? "Change the price" : "Add a price or a shared cost"}
         </button>
       ) : null}
-      {open ? (
-        <form onSubmit={(e) => void save(e)} className="cap-stack" data-gap="2">
-          <select
-            aria-label="What the money is"
-            className="cap-input"
-            value={shared ? "cost" : "price"}
-            onChange={(e) => setShared(e.target.value === "cost")}
-          >
-            <option value="price">A ticket each person buys</option>
-            <option value="cost">A cost everyone going shares</option>
-          </select>
+      {open ? <MoneyForm meeting={meeting} onSaved={() => setOpen(false)} /> : null}
+      <FormError error={checkout.error} />
+    </div>
+  );
+}
+
+/** What the money is and how much. Mounted when it opens, so it starts from what is saved each time. */
+function MoneyForm({ meeting, onSaved }: { meeting: ReadMeeting; onSaved: () => void }) {
+  const set = useSetMeetingMoney(meeting.id);
+  const draft = meetingMoneyDraft(meeting.money);
+  const [shared, setShared] = useState(draft.shared);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const typed = typedIn(new FormData(e.currentTarget));
+    const input = meetingMoneyFrom({
+      shared,
+      amount: typed("amount"),
+      each: typed("each"),
+      note: typed("note"),
+    });
+    setProblem(typeof input === "string" ? input : null);
+    if (typeof input !== "string" && (await set.run(input))) onSaved();
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="cap-stack" data-gap="2">
+      <select
+        aria-label="What the money is"
+        className="cap-input"
+        value={shared ? "cost" : "price"}
+        onChange={(e) => setShared(e.target.value === "cost")}
+      >
+        <option value="price">A ticket each person buys</option>
+        <option value="cost">A cost everyone going shares</option>
+      </select>
+      <input
+        name="amount"
+        inputMode="decimal"
+        aria-label={
+          shared ? "The whole cost in US dollars" : "Ticket price in US dollars; empty for none"
+        }
+        placeholder={shared ? "The whole cost in US dollars" : "Ticket price in US dollars"}
+        defaultValue={draft.amount}
+        className="cap-input"
+      />
+      {shared ? (
+        <>
           <input
-            name="amount"
+            name="each"
             inputMode="decimal"
-            aria-label={
-              shared ? "The whole cost in US dollars" : "Ticket price in US dollars; empty for none"
-            }
-            placeholder={shared ? "The whole cost in US dollars" : "Ticket price in US dollars"}
-            defaultValue={draft.amount}
+            required
+            aria-label="What each person pays in US dollars"
+            placeholder="What each person pays"
+            defaultValue={draft.each}
             className="cap-input"
           />
-          {shared ? (
-            <>
-              <input
-                name="each"
-                inputMode="decimal"
-                required
-                aria-label="What each person pays in US dollars"
-                placeholder="What each person pays"
-                defaultValue={draft.each}
-                className="cap-input"
-              />
-              <input
-                name="note"
-                maxLength={120}
-                aria-label="What the cost was for"
-                placeholder="What the cost was for"
-                defaultValue={draft.note}
-                className="cap-input"
-              />
-            </>
-          ) : null}
-          <button type="submit" className="cap-btn" data-size="sm" disabled={set.pending}>
-            Save
-          </button>
-        </form>
+          <input
+            name="note"
+            maxLength={120}
+            aria-label="What the cost was for"
+            placeholder="What the cost was for"
+            defaultValue={draft.note}
+            className="cap-input"
+          />
+        </>
       ) : null}
-      {underAge && mayPay && m && !mine ? (
-        <AdultStep why="Paying needs you to be 18 or over." />
-      ) : null}
-      <FormError error={problem ?? checkout.error ?? set.error} />
-    </div>
+      <button type="submit" className="cap-btn" data-size="sm" disabled={set.pending}>
+        Save
+      </button>
+      <FormError error={problem ?? set.error} />
+    </form>
   );
 }
 
@@ -185,10 +189,10 @@ export function GiveSection({
       <h2 className="cap-title" data-size="4">
         Give
       </h2>
-      {underAge ? <AdultStep why="Paying needs you to be 18 or over." /> : null}
+      {underAge ? <AdultStep why={TO_PAY} /> : null}
       {sells ? (
         <div className="cap-stack" data-gap="3" data-align="start">
-          {p.memberApproval ? null : (
+          {underAge || p.memberApproval ? null : (
             <button
               type="button"
               className="cap-btn"
@@ -211,7 +215,7 @@ export function GiveSection({
           <FormError error={gift.error} />
         </div>
       ) : null}
-      <GiveForm readId={readId} label="Give to the club" />
+      {underAge ? null : <GiveForm readId={readId} label="Give to the club" />}
     </section>
   );
 }
@@ -223,7 +227,7 @@ export function GiveForm({ readId, label }: { readId: string; label: string }) {
   async function onGive(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // An amount that cannot be read is sent as nothing, and the server says what it takes.
-    const amountCents = typedCents(typed(new FormData(e.currentTarget), "amount")) || 0;
+    const amountCents = typedCents(typedIn(new FormData(e.currentTarget))("amount")) || 0;
     leave(await give.run({ amountCents }));
   }
 

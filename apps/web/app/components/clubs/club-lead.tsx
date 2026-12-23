@@ -1,6 +1,6 @@
 // What the people who run a book club do on its page: pick the next book, let people in, change the club, close it.
 import { useDeleteBookClub, useStartClubRead, useUpdateBookClub } from "@foxing/client/book-clubs";
-import { clubInputFrom } from "@foxing/client/club-form";
+import { clubChanges, clubDraft } from "@foxing/client/club-form";
 import type { BookClubMemberPage } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
@@ -61,7 +61,7 @@ export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
         </button>
       ) : null}
       <FormError error={start.error} />
-      <Link to={`/reads/new?club=${slug}`} className="fx-club-sections-btn-2">
+      <Link to={`/reads/new?club=${slug}`} className="fx-ui-accent">
         Or set dates or a price
       </Link>
     </div>
@@ -77,9 +77,14 @@ function Details({ page }: { page: LedClub }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
-    const input = clubInputFrom(clubDraftFrom(new FormData(e.currentTarget)));
+    const input = clubChanges(
+      clubDraftFrom(new FormData(e.currentTarget)),
+      clubDraft(club, page.leading),
+    );
     setProblem(typeof input === "string" ? input : null);
-    if (typeof input !== "string" && (await update.run({ clubId: club.id, ...input })))
+    if (typeof input === "string") return;
+    // Nothing changed is already saved.
+    if (Object.keys(input).length === 0 || (await update.run({ clubId: club.id, ...input })))
       setSaved(true);
   }
 
@@ -87,7 +92,6 @@ function Details({ page }: { page: LedClub }) {
     <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
       <ClubFields club={club} leading={page.leading} />
       <SubmitRow
-        disabled={update.pending}
         pending={update.pending}
         label="Save"
         pendingLabel="Saving..."
@@ -157,7 +161,13 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
       ) : null}
 
       {leading.joinCode ? (
-        <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
+        <JoinLink
+          level={3}
+          readId={club.id}
+          name={club.name}
+          code={leading.joinCode}
+          isLeader={isLeader}
+        />
       ) : null}
 
       <ClubOwnLinks club={club} leading={leading} isLeader={isLeader} />

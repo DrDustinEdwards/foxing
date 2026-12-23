@@ -8,7 +8,8 @@ import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { FormError } from "../ui";
-import { must, toField } from "~/lib/read-form";
+import { fromDateField, must, toField } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 const LeadQuestions = lazy(() => import("./lead-questions"));
 
@@ -47,7 +48,7 @@ function IntroEditor({
         defaultValue={saved}
         aria-label={`Intro to ${title}`}
         placeholder="What to look for in this chapter. Readers see it when the chapter opens."
-        className="cap-input py-2 fx-club-new-input"
+        className="cap-input py-2 fx-full"
       />
       <div className="cap-cluster" data-gap="3">
         <button type="submit" className="cap-btn" disabled={update.pending}>
@@ -85,7 +86,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
     now: useNow(60_000),
     intros,
     toText: toField,
-    fromText: (text) => (text ? new Date(text).getTime() : null),
+    fromText: fromDateField,
     dateProblem: "One of the dates is not a date. Check them and save again.",
   });
   const { book, rows, over, undated, saved, savedIntros, save, change } = draft;
@@ -119,7 +120,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                 <label className="cap-text cap-cluster" data-gap="3">
                   <input
                     type="checkbox"
-                    className="fx-club-new-input-2"
+                    className="fx-tick"
                     checked={on}
                     disabled={opened || over || busy}
                     onChange={(e) => change(id, { on: e.target.checked })}
@@ -154,7 +155,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                     className="cap-btn"
                     data-variant="link"
                     aria-expanded={introOpen}
-                    aria-label={`${savedIntros[id] ? "Edit" : "Write"} the intro to ${title}`}
+                    aria-label={`${savedIntros[id] ? "Edit" : "Write"} intro: ${title}`}
                     onClick={() => draft.toggleIntro(id)}
                   >
                     {savedIntros[id] ? "Edit intro" : "Write intro"}
@@ -193,7 +194,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
                 />
               ) : null}
               {asking === id ? (
-                <Suspense fallback={<p className="cap-text">Opening…</p>}>
+                <Suspense fallback={<p className="cap-text">Opening...</p>}>
                   <LeadQuestions readId={read.id} bookId={bookId} chapterId={id} title={title} />
                 </Suspense>
               ) : null}
@@ -223,7 +224,7 @@ function Chapters({ page, intros, isLeader, bookId }: Props & { bookId: string }
               type="button"
               className="cap-btn"
               disabled={busy || !read.startsOn}
-              aria-describedby="pace-help"
+              aria-describedby={read.startsOn ? undefined : "pace-help"}
               onClick={(e) =>
                 read.publishedAt ? repace.ask(true, e.currentTarget) : void save(true)
               }

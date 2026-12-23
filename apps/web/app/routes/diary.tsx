@@ -107,7 +107,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
           <div className="cap-stack" data-gap="6">
             <div className="cap-cluster" data-gap="5">
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Rating</span>
+                <span className="fx-caps fx-diary-caps-2">Rating</span>
                 <NativeSelect
                   value={rating}
                   onChange={(e) => setRating(e.target.value as RatingFilter)}
@@ -119,7 +119,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Review</span>
+                <span className="fx-caps fx-diary-caps-2">Review</span>
                 <NativeSelect
                   value={review}
                   onChange={(e) => setReview(e.target.value as ReviewFilter)}
@@ -130,7 +130,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Sort</span>
+                <span className="fx-caps fx-diary-caps-2">Sort</span>
                 <NativeSelect
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortOrder)}
@@ -170,7 +170,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
 }
 
 function RereadBadge() {
-  return <span className="cap-keep fx-diary-caps-4">Re-read</span>;
+  return <span className="cap-keep fx-caps fx-diary-caps-4">Re-read</span>;
 }
 
 function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean }) {
@@ -215,9 +215,9 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
           </div>
           <span className="cap-keep fx-diary-caps">{VISIBILITY_LABELS[e.visibility]}</span>
         </div>
-        {e.review?.trim() ? <p className="fx-diary-text">{e.review}</p> : null}
+        {e.review?.trim() ? <p className="fx-clamp-3 fx-diary-text">{e.review}</p> : null}
         <Waiting held={e.held} />
-        <Link to={`/diary/${e.id}/edit`} className="fx-diary-link-2">
+        <Link to={`/diary/${e.id}/edit`} className="fx-small-dim fx-diary-link-2">
           Edit
         </Link>
       </div>

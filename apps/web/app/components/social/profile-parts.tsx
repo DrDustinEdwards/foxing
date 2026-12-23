@@ -52,13 +52,16 @@ export function ProfileCovers({ books }: { books: (W.ProfileBook & { progressPct
               {b.coverUrl ? (
                 <CoverPicture src={b.coverUrl} alt="" sizes="128px" className="fx-u-profile-img" />
               ) : (
-                <span className="cap-text justify-center fx-u-profile-label-3" data-align="center">
+                <span
+                  className="cap-text justify-center fx-small-dim fx-u-profile-label-3"
+                  data-align="center"
+                >
                   {b.title}
                 </span>
               )}
             </span>
             <span>
-              <span className="cap-clamp block fx-u-profile-label-4" data-lines="1">
+              <span className="cap-clamp block fx-ui-small fx-u-profile-label-4" data-lines="1">
                 {b.title}
               </span>
               {b.progressPct === undefined ? null : (
@@ -83,7 +86,7 @@ export function ProfileHighlights({ highlights }: { highlights: OpenProfile["pub
             <blockquote className="fx-u-profile-quote">"{h.selectedText}"</blockquote>
           ) : null}
           {h.bookTitle ? (
-            <p className="fx-u-profile-text-3">
+            <p className="fx-mono-dim">
               {h.bookSlug ? (
                 <Link to={`/books/${h.bookSlug}`} className="hover-accent">
                   {h.bookTitle}
@@ -101,7 +104,7 @@ export function ProfileHighlights({ highlights }: { highlights: OpenProfile["pub
 
 export function ProfileShelves({ shelves }: { shelves: OpenProfile["publicShelves"] }) {
   return (
-    <ul className="fx-u-profile-grid">
+    <ul className="fx-card-grid fx-u-profile-grid">
       {shelves.map((s) => (
         <li key={s.id} className="py-3 cap-card fx-u-profile-card">
           <p
@@ -113,7 +116,7 @@ export function ProfileShelves({ shelves }: { shelves: OpenProfile["publicShelve
           >
             {s.name}
           </p>
-          <p className="fx-u-profile-text-4">{count(s.bookCount, "book")}</p>
+          <p className="fx-mono-dim">{count(s.bookCount, "book")}</p>
         </li>
       ))}
     </ul>
@@ -147,7 +150,7 @@ export function ProfileDiary({
     <ul className="cap-stack">
       {entries.map((d) => (
         <li key={d.id} className="cap-card">
-          <div className="fx-u-profile-row-4">
+          <div className="fx-baseline-between">
             <p className="cap-title" data-size="5">
               {d.book ? (
                 <Link to={bookHref(d.book.slug)} className="hover-accent">
@@ -161,7 +164,7 @@ export function ProfileDiary({
           </div>
           {d.review ? <Review text={d.review} hidden={d.containsSpoilers} /> : null}
           {d.visibility !== "public" ? (
-            <p className="fx-u-profile-caps">{VISIBILITY_LABELS[d.visibility]}</p>
+            <p className="fx-caps-wide">{VISIBILITY_LABELS[d.visibility]}</p>
           ) : null}
           {d.review ? (
             <SafetyActions person={person} targetType="book_review" targetId={d.id} />
@@ -181,8 +184,8 @@ export function ProfileLists({ lists }: { lists: OpenProfile["lists"] }) {
     <ul className="cap-stack" data-gap="3">
       {lists.map((l) => (
         <li key={l.id}>
-          <Link to={`/lists/${l.id}`} className="fx-profile-row">
-            <span className="fx-u-profile-label-6">{l.title}</span>
+          <Link to={`/lists/${l.id}`} className="fx-between fx-profile-row">
+            <span className="fx-ui-text">{l.title}</span>
             {!l.isPublic ? <span className="fx-u-profile-caps-2">Private</span> : null}
           </Link>
         </li>
@@ -199,7 +202,7 @@ export function ProfileActivity({ activity }: { activity: OpenProfile["activity"
       Nothing recent.
     </p>
   ) : (
-    <ul className="fx-u-profile-stack-3">
+    <ul className="fx-ui-muted fx-u-profile-stack-3">
       {activity.map((a) => (
         <li key={a.id} className="fx-u-profile-item-2">
           {capitalized(activityText(a))}

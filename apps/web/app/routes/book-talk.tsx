@@ -60,7 +60,7 @@ export default function BookTalk({ loaderData }: Route.ComponentProps) {
       <Container className="cap-stack" data-gap="7">
         <div className="cap-stack" data-gap="3">
           <p>
-            <Link to={home} className="fx-club-thread-link">
+            <Link to={home} className="fx-ui-accent">
               &larr; {book.title}
             </Link>
           </p>
@@ -97,6 +97,7 @@ function Talk({ book, seed }: { book: { slug: string }; seed: BookForumPage }) {
         readId={page.forum.id}
         base={`/books/${book.slug}/talk`}
         threads={page.threads}
+        nextCursor={page.nextCursor}
         canWrite={page.canWrite}
       />
 
@@ -109,12 +110,7 @@ function Talk({ book, seed }: { book: { slug: string }; seed: BookForumPage }) {
             {page.chapters.map((c) => (
               <li key={c.chapterId} className="cap-card cap-spread" data-gap="4">
                 {c.open ? (
-                  <button
-                    type="submit"
-                    name="chapter"
-                    value={c.chapterId}
-                    className="fx-club-thread-link"
-                  >
+                  <button type="submit" name="chapter" value={c.chapterId} className="fx-ui-accent">
                     {c.title}
                   </button>
                 ) : (

@@ -64,18 +64,16 @@ test.describe("social feed visibility (two real users)", () => {
     // an earlier run left it otherwise.
     await pageA.goto("/settings");
     const publicProfile = pageA.getByRole("switch", { name: /public profile/i });
-    if ((await publicProfile.getAttribute("aria-checked")) !== "true") {
+    if (!(await publicProfile.isChecked())) {
       await publicProfile.click();
       await pageA.getByRole("button", { name: /save visibility/i }).click();
       await expect(pageA.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
     }
 
     await page.goto(`/u/${aUsername}`);
-    const closeFriend = page.getByRole("button", { name: /^(add close friend|close friend)$/i });
-    if ((await closeFriend.innerText()).trim().toLowerCase() === "close friend") {
-      await closeFriend.click();
-    }
-    await expect(page.getByRole("button", { name: /^add close friend$/i })).toBeVisible();
+    const closeFriend = page.getByRole("button", { name: /^close friend/i });
+    if ((await closeFriend.getAttribute("aria-pressed")) === "true") await closeFriend.click();
+    await expect(closeFriend).toHaveAttribute("aria-pressed", "false");
 
     await pageA.goto(`/u/${bUsername}`);
     const follow = pageA.getByRole("button", { name: /^(follow|following)$/i });
@@ -104,9 +102,10 @@ test.describe("social feed visibility (two real users)", () => {
     ).toBeVisible();
 
     await page.goto(`/u/${aUsername}`);
-    await page.getByRole("button", { name: /^add close friend$/i }).click();
-    // The label flips at once and the button stays disabled until the write has landed.
-    await expect(page.getByRole("button", { name: /^close friend$/i })).toBeEnabled();
+    await closeFriend.click();
+    // The mark flips at once and the button stays disabled until the write has landed.
+    await expect(closeFriend).toHaveAttribute("aria-pressed", "true");
+    await expect(closeFriend).toBeEnabled();
 
     await pageA.goto(`/u/${bUsername}`);
     await expect(pageA.getByText(publicReview)).toBeVisible();

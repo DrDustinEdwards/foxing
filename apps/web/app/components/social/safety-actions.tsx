@@ -4,9 +4,10 @@ import type { ReportReason, ReportTarget } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
+import { FormError } from "~/components/ui";
 import type { loader as RootLoader } from "~/root";
 
-type Step = "report" | "block" | "sent" | null;
+type Step = "report" | "block" | "sent" | "blocked" | null;
 
 export function SafetyActions({
   person,
@@ -34,11 +35,20 @@ export function SafetyActions({
     e.preventDefault();
     if (!person) return;
     if (step === "block") {
-      if (await block.run({ userId: person.id, on: true })) onBlocked?.();
+      if (!(await block.run({ userId: person.id, on: true }))) return;
+      setStep("blocked");
+      onBlocked?.();
     } else if (await report.run({ targetType, targetId, reason, note: note.trim() || undefined })) {
       setStep("sent");
     }
   }
+
+  if (step === "blocked")
+    return (
+      <p className="cap-text" data-size="small" data-face="ui" role="status">
+        {name} is blocked.
+      </p>
+    );
 
   if (step === null || step === "sent") {
     return (
@@ -53,6 +63,7 @@ export function SafetyActions({
             className="cap-btn"
             data-size="sm"
             data-variant="quiet"
+            aria-label={`Report ${name}`}
             onClick={() => setStep("report")}
           >
             Report
@@ -102,11 +113,7 @@ export function SafetyActions({
           />
         </>
       )}
-      {error ? (
-        <p className="cap-text" data-size="small" data-face="ui" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <FormError error={error} />
       <div className="cap-cluster" data-gap="2">
         <button
           type="submit"

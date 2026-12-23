@@ -6,17 +6,18 @@ import { useRevalidator } from "react-router";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   useAdminAction,
   AdminList,
   AdminRow,
   AdminField,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { BookPicker } from "~/components/admin/book-picker";
 import { DeleteButton } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-botm";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
@@ -119,7 +120,7 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
         <AdminButton variant="primary" pending={pending} onClick={() => void create()}>
           {pending ? "Creating..." : "Create pick"}
         </AdminButton>
-        <AdminError error={error} />
+        <FormError error={error} />
       </div>
     </AdminCard>
   );
@@ -169,7 +170,7 @@ function BotmRow({
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

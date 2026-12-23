@@ -1,11 +1,10 @@
-// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser with a visible pending state and role=alert error; no admin write may fail silently.
+// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser whose button is disabled while it runs and whose error is role=alert; no admin write may fail silently.
 import { OFFLINE_MESSAGE } from "@foxing/client";
 import { formatDate } from "capsomer/behavior/time";
 import { pageHref } from "capsomer/behavior/pagination";
 import { useState } from "react";
 import { useLocation } from "react-router";
 import { Pager } from "~/components/pager";
-import { FormError } from "~/components/ui";
 import { AdminCard } from "./admin-shell";
 
 type Result = { ok: boolean; status: number; body: unknown };
@@ -39,20 +38,14 @@ export function useAdminAction(opts?: { onDone?: () => void }) {
   ): Promise<Result | null> {
     setPending(true);
     setError(null);
-    try {
-      const result = await adminFetch(path, init);
-      if (!result.ok) {
-        setError(messageFrom(result, fallback));
-        return null;
-      }
-      opts?.onDone?.();
-      return result;
-    } catch {
-      setError(OFFLINE_MESSAGE);
+    const result = await adminFetch(path, init).catch(() => null);
+    setPending(false);
+    if (!result?.ok) {
+      setError(result ? messageFrom(result, fallback) : OFFLINE_MESSAGE);
       return null;
-    } finally {
-      setPending(false);
     }
+    opts?.onDone?.();
+    return result;
   }
 
   return { pending, error, setError, run };
@@ -112,10 +105,6 @@ export function AdminSearch({ q, label }: { q: string; label: string }) {
       </form>
     </AdminCard>
   );
-}
-
-export function AdminError({ error }: { error: string | null }) {
-  return <FormError error={error} />;
 }
 
 export function AdminField({

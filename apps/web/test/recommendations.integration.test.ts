@@ -181,6 +181,13 @@ describe("getRecommendations - AI tier (Plus, stubbed)", () => {
     expect(set.isPlus).toBe(true);
     expect(set.aiPersonalized).toBe(true);
     expect(set.recommendations[0].reason).toBe("AI reason 0");
+    // With no caller (the page's own load) the kept picks are read, and nothing is asked.
+    const kept = await getRecommendations(db(), "plus-ok", { caller: null, kv: env.APP_KV });
+    expect(kept).toEqual(set);
+    await env.APP_KV.delete("recs:plus-ok");
+    const none = await getRecommendations(db(), "plus-ok", { caller: null, kv: env.APP_KV });
+    expect(none).toMatchObject({ aiPersonalized: false, canAsk: true });
+    expect(await env.APP_KV.get("recs:plus-ok")).toBeNull();
     // A reason that fails the prose check never reaches the reader.
     const second = set.recommendations.find((r) => r.bookId === "b1");
     expect(second?.reason).toBeTruthy();

@@ -5,17 +5,18 @@ import { useRevalidator } from "react-router";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   useAdminAction,
   AdminList,
   AdminRow,
   AdminField,
   adminTime,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { DeleteButton } from "~/components/admin/confirm-change";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-content";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
@@ -121,7 +122,7 @@ function CreateAnnouncement({ onDone }: { onDone: () => void }) {
         <AdminButton variant="primary" pending={pending} onClick={() => void create()}>
           {pending ? "Creating..." : "Create announcement"}
         </AdminButton>
-        <AdminError error={error} />
+        <FormError error={error} />
       </div>
     </AdminCard>
   );
@@ -172,7 +173,7 @@ function AnnouncementRow({
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

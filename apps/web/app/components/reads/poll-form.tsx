@@ -13,7 +13,9 @@ import {
 import { formatDate } from "capsomer/behavior/time";
 import { useId, useState } from "react";
 import { FormError } from "~/components/ui";
+import { fromDateField, typedIn } from "~/lib/read-form";
 import { BookCombobox, type SuggestedBook } from "../book-combobox";
+import "~/styles/clubs.css";
 
 export default function PollForm({
   readId,
@@ -35,12 +37,7 @@ export default function PollForm({
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "");
-    const at = (name: string) => {
-      const ms = new Date(text(name)).getTime();
-      return Number.isFinite(ms) ? ms : null;
-    };
+    const text = typedIn(new FormData(e.currentTarget));
     const names = Array.from({ length: count }, (_, i) => `opt${i}`);
     const input = pollInputFrom(
       {
@@ -49,9 +46,9 @@ export default function PollForm({
         voting,
         books,
         texts: names.map(text),
-        dates: names.map(at),
+        dates: names.map((name) => fromDateField(text(name))),
         most: Number(text("max")),
-        closesAt: at("closes"),
+        closesAt: fromDateField(text("closes")),
       },
       (when) => formatDate(when, { style: "long", time: true }) ?? "",
     );
@@ -94,7 +91,7 @@ export default function PollForm({
                   </span>
                   <button
                     type="button"
-                    className="fx-club-schedule-btn-2"
+                    className="fx-ui-small fx-club-schedule-btn-2"
                     aria-label={`Remove ${b.title}`}
                     onClick={() => setBooks((list) => list.filter((x) => x.id !== b.id))}
                   >
@@ -134,7 +131,7 @@ export default function PollForm({
               <button
                 type="button"
                 onClick={() => setCount((n) => n + 1)}
-                className="fx-club-schedule-btn-2"
+                className="fx-ui-small fx-club-schedule-btn-2"
               >
                 {kind === "dates" ? "Add date" : "Add option"}
               </button>
@@ -173,7 +170,7 @@ export default function PollForm({
             name="max"
             type="number"
             min={2}
-            max={MAX_POLL_OPTIONS - 1}
+            max={Math.max(2, kind === "books" ? books.length : count)}
             defaultValue={2}
             required
             className="cap-input"

@@ -12,9 +12,10 @@ import {
   REPEAT_HELP,
 } from "@foxing/client/talk-forms";
 import type { MeetingFields, MeetingRepeat, ReadMeeting } from "@foxing/types";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { FormError } from "~/components/ui";
-import { toField } from "~/lib/read-form";
+import { fromDateField, toField, typedIn } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 export default function MeetingForm({
   readId,
@@ -41,7 +42,15 @@ export default function MeetingForm({
   const [readOf, setReadOf] = useState(was.readId);
   const [problem, setProblem] = useState<string | null>(null);
   const reads = useMeetingReads(readId, true).data?.reads ?? [];
-  const people = useReadPeople(readId).data?.pages.flatMap((page) => page.people) ?? [];
+  const [host, setHost] = useState(was.hostId);
+  const list = useReadPeople(readId);
+  const people = list.data?.pages.flatMap((page) => page.people) ?? [];
+  // Anyone may host, so every page of the members is loaded.
+  const { fetchNextPage } = list;
+  const more = list.hasNextPage && !list.isFetchingNextPage && !list.isFetchNextPageError;
+  useEffect(() => {
+    if (more) void fetchNextPage();
+  }, [more, fetchNextPage]);
   // A read discusses its own chapters; a club with one read has nothing to choose either.
   const read = discussedRead(reads, readOf);
   const field = (name: string, label: string, props: React.ComponentProps<"input">) => (
@@ -54,23 +63,19 @@ export default function MeetingForm({
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "");
-    const at = (name: string) => {
-      const ms = new Date(text(name)).getTime();
-      return Number.isFinite(ms) ? ms : null;
-    };
+    const text = typedIn(form);
     const fields = meetingFieldsFrom(
       {
         title: text("title"),
         about: text("description"),
-        startsAt: at("date"),
-        endsAt: at("end"),
+        startsAt: fromDateField(text("date")),
+        endsAt: fromDateField(text("end")),
         kind,
         place: text("place"),
         address: text("address"),
         link: text("link"),
         limit: text("limit"),
-        hostId: text("host"),
+        hostId: host,
         readId: readOf,
         from: text("from"),
         to: text("to"),
@@ -176,11 +181,9 @@ export default function MeetingForm({
         <label htmlFor={`${id}-host`}>Host (optional)</label>
         <select
           id={`${id}-host`}
-          name="host"
           className="cap-input"
-          // Keyed by the list, so the saved host is chosen once the members arrive.
-          key={people.length}
-          defaultValue={was.hostId}
+          value={host}
+          onChange={(e) => setHost(e.target.value)}
         >
           <option value="">Nobody in particular</option>
           {meeting?.host && !people.some((p) => p.userId === meeting.host?.id) ? (
@@ -275,7 +278,7 @@ export default function MeetingForm({
         >
           {meeting ? "Save" : "Schedule"}
         </button>
-        <button type="button" onClick={onDone} className="fx-club-schedule-btn-2">
+        <button type="button" onClick={onDone} className="fx-ui-small fx-club-schedule-btn-2">
           Cancel
         </button>
       </div>

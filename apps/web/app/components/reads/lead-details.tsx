@@ -8,7 +8,7 @@ import {
   useStartNextRead,
   useUpdateRead,
 } from "@foxing/client";
-import { changedFields, fieldsProblem } from "@foxing/client/read-form";
+import { changedFields, fieldsOfRead, fieldsProblem } from "@foxing/client/read-form";
 import {
   type LeaderPage,
   READ_ENDINGS,
@@ -26,7 +26,9 @@ import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { formFields, must } from "~/lib/read-form";
 import { JoinLink } from "./join-link";
-import { AboutField, Field, ReadFields } from "./read-fields";
+import { Field } from "../form-fields";
+import { AboutField, ReadFields } from "./read-fields";
+import "~/styles/clubs.css";
 
 function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }) {
   const { read } = page;
@@ -38,8 +40,9 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
+    const { elements } = e.currentTarget;
     const form = new FormData(e.currentTarget);
-    const typed = formFields(form);
+    const typed = formFields(form, fieldsOfRead(read), (name) => !!elements.namedItem(name));
     // A co-leader's form has the About text alone, so only that is checked and sent.
     const wrong = isLeader ? fieldsProblem(typed) : null;
     setProblem(wrong);
@@ -69,19 +72,18 @@ function DetailsForm({ page, isLeader }: { page: LeaderPage; isLeader: boolean }
       )}
       {isLeader && zone !== read.timezone ? (
         <label className="cap-text cap-cluster" data-size="small" data-face="ui" data-gap="3">
-          <input type="checkbox" name="moveZone" className="fx-club-new-input-2" />
+          <input type="checkbox" name="moveZone" className="fx-tick" />
           Move the read to my time zone, {zone.replaceAll("_", " ")}
         </label>
       ) : null}
       {isLeader && page.chapters.length > 0 ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          A new first day, time, pace or zone does not move chapters that already have a date: use
+          A new first day, time, pace, or zone does not move chapters that already have a date: use
           "Set the dates from the pace" under Schedule. Turning on self-paced in a published read
           opens every chapter at once.
         </p>
       ) : null}
       <SubmitRow
-        disabled={update.pending}
         pending={update.pending}
         label="Save"
         pendingLabel="Saving..."
@@ -267,7 +269,11 @@ export function LeadDetails({ page, isLeader }: { page: LeaderPage; isLeader: bo
       ) : null}
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
-      {isLeader && page.read.finishedAt && page.read.state === "finished" ? (
+      {/* A read with monthly seats cannot be reopened; its way on is the next read, below. */}
+      {isLeader &&
+      page.read.finishedAt &&
+      page.read.state === "finished" &&
+      page.read.price?.kind !== "monthly" ? (
         <Reopen readId={page.read.id} />
       ) : null}
       {continues ? <NextRead page={page} /> : null}

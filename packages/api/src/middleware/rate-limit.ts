@@ -8,8 +8,11 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Env } from "../types";
 
-/** `read` is for reads that cost a whole file or table; `sync` for a push, which may carry megabytes. */
-const PER_MINUTE = { write: 60, read: 60, sync: 20, companion: 20 };
+/**
+ * `read` is for reads that cost a whole file or table; `sync` for a push, which may carry megabytes; `suggest` for the answers asked
+ * for as a reader types.
+ */
+const PER_MINUTE = { write: 60, read: 60, sync: 20, companion: 20, suggest: 240 };
 
 export const rateLimit = (cls: keyof typeof PER_MINUTE) => {
   const counted = (onUnavailable: "allow" | "refuse") =>

@@ -1,4 +1,4 @@
-import { USERNAME_RE } from "@foxing/types";
+import { PROFILE_MAX, USERNAME_RE } from "@foxing/types";
 import { z } from "zod";
 import { diaryVisibility } from "../enums";
 import { webUrl } from "./web-url";
@@ -26,17 +26,17 @@ export const onboardInput = z.object({
   username,
   displayName: z.string().trim().max(80).optional(),
   timezone: timezone.optional(),
-  favoriteGenres: z.array(z.string().max(40)).max(20).optional(),
+  favoriteGenres: z.array(z.string().max(PROFILE_MAX.genre)).max(PROFILE_MAX.genres).optional(),
 });
 export type OnboardInput = z.infer<typeof onboardInput>;
 
 export const updateMeInput = z
   .object({
     displayName: z.string().trim().max(80).nullable(),
-    bio: z.string().max(500).nullable(),
+    bio: z.string().max(PROFILE_MAX.bio).nullable(),
     avatarUrl: webUrl().nullable(),
     backdropUrl: webUrl().nullable(),
-    favoriteGenres: z.array(z.string().max(40)).max(20).nullable(),
+    favoriteGenres: z.array(z.string().max(PROFILE_MAX.genre)).max(PROFILE_MAX.genres).nullable(),
     timezone: timezone.nullable(),
   })
   .partial();

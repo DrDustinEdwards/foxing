@@ -172,6 +172,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await meetings.getByRole("button", { name: /^save$/i }).click();
     await expect(meeting.getByText("Upstairs room")).toBeVisible();
     await meeting.getByRole("button", { name: "Call off", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Call off" }).click();
     await expect(meeting.getByText("Called off")).toBeVisible();
   });
 });

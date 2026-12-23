@@ -1,44 +1,9 @@
-.fx-club-schedule-btn,
-.fx-club-sections-btn-2,
-.fx-club-thread-link,
-.fx-guide-row {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--accent-text);
-}
-.fx-club-schedule-btn,
-.fx-club-sections-btn-2,
-.fx-club-thread-link {
-  text-decoration-line: underline;
-}
 .fx-club-schedule-btn-2 {
   color: var(--dim);
   text-decoration-line: underline;
 }
 .fx-club-schedule-card-2 {
   --pad-card: var(--space-4);
-}
-.fx-club-schedule-text-2,
-.fx-join-code-text-2,
-.fx-auth-shell-box-2,
-.fx-grouped-results-text {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--dim);
-}
-.fx-club-schedule-card-3 {
-  --pad-card: var(--space-4);
-}
-.fx-club-schedule-text-3,
-.fx-u-profile-label-6,
-.fx-book-picker-label,
-.fx-admin-user-detail-text {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  color: var(--text);
 }
 .fx-club-schedule-row {
   display: flex;
@@ -49,43 +14,6 @@
   border-radius: var(--radius-l);
   border: var(--line-w) solid var(--line);
   background-color: var(--surface);
-}
-.fx-club-schedule-form {
-  border-radius: var(--radius-l);
-  border: var(--line-w) dashed var(--line);
-  padding: var(--space-4);
-}
-
-.fx-club-sections-text,
-.fx-club-thread-text-2 {
-  border-radius: var(--radius-m);
-  border-width: var(--line-w);
-  border-style: solid;
-  padding: var(--space-2-5) var(--space-4);
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  border-color: color-mix(in srgb, var(--crit) 50%, transparent);
-  background-color: var(--crit-soft);
-  color: var(--crit);
-}
-.fx-club-sections-box {
-  text-align: right;
-  & > .cap-btn {
-    align-self: flex-end;
-  }
-}
-.fx-club-sections-card {
-  border-radius: var(--radius-l);
-  border: var(--line-w) solid var(--line);
-  background-color: var(--surface);
-  padding-block: var(--space-3);
-  padding-inline: var(--space-4);
-  text-align: left;
-}
-.fx-club-sections-link {
-  color: var(--accent-text);
-  text-decoration-line: underline;
 }
 .fx-club-sections-btn,
 .fx-club-schedule-btn-3 {
@@ -121,37 +49,6 @@
     grid-template-columns: minmax(0, 1fr) 300px;
   }
 }
-.fx-club-new-field,
-.fx-club-thread-field,
-.fx-preference-sections-label-2,
-.fx-people-label,
-.fx-goals-text,
-.fx-onboarding-label,
-.fx-auth-shell-label {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-  font-weight: var(--weight-medium);
-}
-.fx-club-new-field,
-.fx-club-thread-field,
-.fx-preference-sections-label-2,
-.fx-people-label,
-.fx-goals-text,
-.fx-onboarding-label {
-  color: var(--text);
-}
-.fx-club-new-input-2 {
-  flex-shrink: 0;
-  height: 1rem;
-  width: 1rem;
-}
-
-/* A tick stays beside its words when they run to a second line. */
-label:has(> .fx-club-new-input-2) {
-  flex-wrap: nowrap;
-}
-
 .fx-club-thread-title {
   font-family: var(--display);
   font-size: var(--title-2);
@@ -162,14 +59,6 @@ label:has(> .fx-club-new-input-2) {
   font-family: var(--fx-body);
   color: var(--text);
 }
-.fx-club-thread-caps,
-.fx-club-schedule-caps {
-  color: var(--dim);
-}
-.fx-club-thread-input {
-  width: 100%;
-}
-
 .fx-clubs-text {
   overflow: hidden;
 }
@@ -185,12 +74,6 @@ label:has(> .fx-club-new-input-2) {
 .fx-clubs-caps {
   letter-spacing: var(--tracking-spaced);
   color: var(--dim);
-}
-.fx-join-code-title,
-.fx-shelf-detail-title {
-  font-family: var(--display);
-  font-size: var(--title-1);
-  line-height: var(--line-box-10);
 }
 .fx-join-code-text {
   font-family: var(--fx-body);
@@ -209,36 +92,24 @@ label:has(> .fx-club-new-input-2) {
 .fx-pick-club-link {
   width: 5rem;
 }
-.fx-pick-club-title {
-  a:is(:hover, :focus-visible) & {
-    color: var(--accent-text);
-  }
-}
-
-.fx-club-schedule-card {
-  --pad-card: var(--space-5);
-}
-.fx-club-new-input {
-  width: 100%;
-}
-
 .fx-club-new-text-2 {
   border-color: color-mix(in srgb, var(--crit) 50%, transparent);
   background-color: var(--crit-soft);
   color: var(--crit);
 }
 
-/* A chapter's page: the passage a note hangs on, and an answer set in under its note. */
+/* An answer, set in under the post or note it answers. */
+.fx-reply {
+  margin-inline-start: var(--space-6);
+}
+
+/* A chapter's page: the passage a note hangs on. */
 .fx-chapter-quote {
   border-inline-start: var(--line-w) solid var(--line);
   padding-inline-start: var(--space-4);
   color: var(--dim);
   font-style: italic;
 }
-.fx-chapter-notes > [data-reply] {
-  margin-inline-start: var(--space-6);
-}
-
 /* One chapter or one person on the leader's page: a ruled row. */
 .fx-lead-chapter {
   border-bottom: var(--line-w) solid var(--line);
@@ -258,7 +129,4 @@ label:has(> .fx-club-new-input-2) {
   border-inline-start: var(--line-w) solid var(--line);
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
-}
-.fx-keepsake-notes > [data-reply] {
-  margin-inline-start: var(--space-6);
 }

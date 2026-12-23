@@ -62,7 +62,7 @@ export default function Guide() {
           </Prose>
           <FeatureList
             items={[
-              "Shelf status per book: Want to Read, Reading, Finished, Paused, Abandoned",
+              "Shelf status per book: Want to read, Reading, Finished, Paused, and Abandoned",
               "A reading diary, a dated log of what you finished, with private, close friends, or public entries",
               "Reading goals: a target per year, month, or week that fills in as you finish books",
               "Reading stats: books finished, pages read, average rating, and current streak",

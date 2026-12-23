@@ -5,7 +5,8 @@ import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 import { createApiClient, createFoxingQueryClient, FoxingDataProvider } from "@foxing/client";
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import { LinkPrefetch } from "capsomer/react/link";
-import { themeScript } from "capsomer/theme-server";
+import { MARKS_SEEN } from "./lib/prefetch";
+import { themeColorTags, themeScript } from "capsomer/theme-server";
 import { THEME_PREF_KEY } from "./lib/theme";
 import { useState } from "react";
 import { SITE_SCRIPT } from "virtual:islands";
@@ -31,7 +32,7 @@ import { cloudflareContext } from "./context";
 import { getNavUser } from "./lib/nav.server";
 import { cloudflareBeaconPinned, searchForAgentsMeta } from "@dustinedwards/site-runtime/csp";
 import { useNonce } from "@dustinedwards/site-runtime/nonce";
-import { SITE_ORIGIN, WEB_ANALYTICS_BEACON, WEB_ANALYTICS_TOKEN } from "./lib/origins";
+import { SITE_ORIGIN, WEB_ANALYTICS_TOKEN } from "./lib/origins";
 import { SITE_NAME } from "./lib/seo";
 import { markup } from "capsomer/behavior/trusted-html";
 
@@ -84,7 +85,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="text-scale" content="scale" />
-        <meta name="theme-color" content="#faf6ee" />
+        {/* The theme button repaints both once a reader chooses (capsomer theme-switch). */}
+        {themeColorTags(null, { light: "#faf6ee", dark: "#16100b" }).map((tag) => (
+          <meta key={tag.media} {...tag} />
+        ))}
         {/* Raw HTML: static no-flash theme script. */}
         <script nonce={nonce} dangerouslySetInnerHTML={markup(NO_FLASH)} />
         <Meta />
@@ -100,7 +104,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {privatePage ? null : (
           <script
             {...cloudflareBeaconPinned(WEB_ANALYTICS_TOKEN)}
-            data-cf-beacon={WEB_ANALYTICS_BEACON}
             nonce={nonce}
             suppressHydrationWarning
           />
@@ -119,16 +122,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-// One QueryClient per document, so the server never shares a cache between requests.
 const api = createApiClient();
 
-// Capsomer's Link prefetches on hover, running the target's loader; this loader writes on a GET (KV, an AI call), so it is never prefetched.
-const GET_WRITERS = ["/find-next-book"];
-
 export default function App() {
+  // One QueryClient per document, so the server never shares a cache between requests.
   const [queryClient] = useState(createFoxingQueryClient);
   return (
-    <LinkPrefetch exclude={GET_WRITERS}>
+    <LinkPrefetch exclude={MARKS_SEEN}>
       <FoxingDataProvider api={api} queryClient={queryClient}>
         <Outlet />
       </FoxingDataProvider>

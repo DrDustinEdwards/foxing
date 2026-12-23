@@ -4,11 +4,13 @@ import { personName } from "@foxing/client/read-words";
 import { starsWords } from "@foxing/client/talk-words";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";
+import { useState } from "react";
 import { FormError } from "~/components/ui";
 
 export function Ratings({ readId }: { readId: string }) {
   const ratings = useRatings(readId);
   const share = useShareRating();
+  const [none, setNone] = useState(false);
   if (!ratings) return null;
   const { mine, shared, rates, words, open, reveal } = ratings;
 
@@ -25,6 +27,7 @@ export function Ratings({ readId }: { readId: string }) {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
             const ratingHalf = Math.round(Number(form.get("ratingHalf")) * 2);
+            setNone(ratingHalf < 1);
             if (ratingHalf >= 1)
               share.fire({ readId, ratingHalf, share: form.get("share") === "on" });
           }}
@@ -39,14 +42,14 @@ export function Ratings({ readId }: { readId: string }) {
           <button type="submit" className="cap-btn" data-size="sm" disabled={share.pending}>
             {share.pending ? "Saving..." : "Save rating"}
           </button>
-          <FormError error={share.error} />
+          <FormError error={none ? "Choose your stars first." : share.error} />
         </form>
       ) : null}
       {words ? (
         <p className="cap-text" data-size="small" data-face="ui">
           {words}{" "}
           {open ? null : (
-            <button type="button" className="fx-club-sections-btn-2" onClick={reveal}>
+            <button type="button" className="fx-ui-accent" onClick={reveal}>
               Show them
             </button>
           )}

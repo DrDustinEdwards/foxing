@@ -81,7 +81,7 @@ export default function Botm({ loaderData }: Route.ComponentProps) {
           {archive.length > 0 ? (
             <section className="cap-stack" data-gap="6">
               <h2 className="fx-botm-title-2">Past picks</h2>
-              <ul className="fx-botm-grid">
+              <ul className="fx-grid-2 fx-botm-grid">
                 {archive.map((e) => (
                   <li key={e.id}>
                     <Link to={`/books/${e.book.slug}`} className="cap-stack" data-gap="3">
@@ -91,7 +91,7 @@ export default function Botm({ loaderData }: Route.ComponentProps) {
                         fallbackLabel={e.book.title}
                         sizes="160px"
                       />
-                      <p className="fx-botm-caps">{monthText(e.year, e.month)}</p>
+                      <p className="group-label">{monthText(e.year, e.month)}</p>
                     </Link>
                   </li>
                 ))}

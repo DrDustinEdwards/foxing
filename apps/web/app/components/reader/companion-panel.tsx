@@ -1,5 +1,11 @@
 // The Ask panel's content, loaded when the panel first opens so the reader's first load stays small.
-import { type CompanionAction, REPORT_REASONS, useCompanion, useReport } from "@foxing/client";
+import {
+  AI_CONSENT,
+  type CompanionAction,
+  REPORT_REASONS,
+  useCompanion,
+  useReport,
+} from "@foxing/client";
 import type { ReportReason } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useEffect, useState } from "react";
@@ -98,7 +104,7 @@ export default function CompanionPanel({
       {text ? (
         <>
           <blockquote className="cap-text" data-size="small" data-tone="dim">
-            {text.length > 300 ? `${text.slice(0, 300)}…` : text}
+            {text.length > 300 ? `${text.slice(0, 300)}...` : text}
           </blockquote>
           {action === "passage_analysis" ? (
             <div>
@@ -137,19 +143,21 @@ export default function CompanionPanel({
           ))}
         </div>
       )}
-      <div className="cap-stack" data-gap="3" aria-live="polite">
-        {ai.text ? <p className="cap-text fx-companion-answer">{ai.text}</p> : null}
-        {ai.pending && !ai.text ? <p className="cap-text">Thinking…</p> : null}
+      <div className="cap-stack" data-gap="3">
+        {/* Busy while the answer streams in, so a screen reader hears it once, whole. */}
+        <div aria-live="polite" aria-busy={ai.pending && !!ai.text}>
+          {ai.text ? (
+            <p className="cap-text fx-companion-answer">{ai.text}</p>
+          ) : ai.pending ? (
+            <p className="cap-text">Thinking...</p>
+          ) : null}
+        </div>
         {ai.messageId && !ai.pending ? (
           <ReportAnswer key={ai.messageId} messageId={ai.messageId} />
         ) : null}
         {ai.consentRequired ? (
           <div className="cap-stack" data-gap="2">
-            <p className="cap-text">
-              AI help is run by Anthropic. The passage you select, your questions and what you have
-              read of this book are sent to Anthropic to write the answer. Other readers' notes
-              never are.
-            </p>
+            <p className="cap-text">{AI_CONSENT}</p>
             <button
               type="button"
               className="cap-btn"
@@ -163,7 +171,7 @@ export default function CompanionPanel({
           <div className="cap-stack" data-gap="2">
             <p className="cap-text">The reading companion is part of Foxing Plus.</p>
             <button type="button" className="cap-btn" onClick={() => setPaywall(true)}>
-              Try Plus free for 7 days
+              See Foxing Plus
             </button>
           </div>
         ) : ai.error ? (

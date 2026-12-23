@@ -4,16 +4,17 @@ import { useRevalidator } from "react-router";
 import { AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   useAdminAction,
   AdminList,
   AdminRow,
   AdminSearch,
   AdminField,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-books";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
@@ -127,7 +128,7 @@ function BookRow({
           </div>
         </div>
       ) : null}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }
@@ -183,7 +184,7 @@ function BookEdit({
       <AdminButton variant="primary" pending={pending} onClick={() => void save()}>
         {pending ? "Saving..." : "Save"}
       </AdminButton>
-      <AdminError error={error} />
+      <FormError error={error} />
     </div>
   );
 }

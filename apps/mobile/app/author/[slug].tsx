@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Bookmark, CheckCircle, Clock, Pause, XCircle } from "phosphor-react-native";
 import { BookTile } from "@/components/book/book-tile";
-import { shelfLabel } from "@/components/library/library-types";
+import { SHELF_LABELS } from "@foxing/types";
 import { BackHeader } from "@/components/ui/back-header";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { Heading, Line } from "@/components/ui/form-parts";
@@ -72,7 +72,7 @@ export default function AuthorScreen() {
                 <BookTile
                   key={b.id}
                   book={{ ...b, author: page.name }}
-                  state={status && `on ${shelfLabel(status)}`}
+                  state={status && `on ${SHELF_LABELS[status]}`}
                   badge={status ? <StatusBadge status={status} /> : null}
                   onPress={() => router.push(`/book/${b.slug}`)}
                 />

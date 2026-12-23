@@ -14,6 +14,7 @@ import { Time } from "capsomer/react/time";
 import { must } from "~/lib/read-form";
 import { personName } from "@foxing/client/read-words";
 import { FormError, ShowMore } from "../ui";
+import "~/styles/clubs.css";
 
 /** `helper` sees the sums and gives nothing back. `writer` is a writer's own page, which has members where a read has seats. */
 export function LeadEarnings({
@@ -46,8 +47,8 @@ export function LeadEarnings({
     <div className="cap-stack" data-gap="6">
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <dl className="cap-stack" data-gap="2">
-        {rows.map(({ label, amount }) => {
-          const weight = label === "Yours" ? "strong" : undefined;
+        {rows.map(({ label, amount, total: isTotal }) => {
+          const weight = isTotal ? "strong" : undefined;
           return (
             <div key={label} className="cap-spread" data-gap="4">
               <dt className="cap-text" data-weight={weight}>

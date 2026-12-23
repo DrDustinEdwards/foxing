@@ -64,7 +64,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
                       {l.covers.length > 0 ? <CoverStack covers={l.covers} /> : null}
                       <div className="cap-stack fx-lists-box" data-gap="3">
                         <div className="cap-stack" data-gap="2">
-                          <div className="fx-lists-row-4">
+                          <div className="fx-baseline-between">
                             <h2 className="cap-title" data-size="5">
                               {l.title}
                             </h2>
@@ -72,9 +72,11 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
                               <span className="cap-keep fx-lists-caps">Private</span>
                             ) : null}
                           </div>
-                          {l.description ? <p className="fx-lists-text">{l.description}</p> : null}
+                          {l.description ? (
+                            <p className="fx-ui-muted fx-lists-text">{l.description}</p>
+                          ) : null}
                         </div>
-                        <p className="fx-lists-text-2">{plural(l.bookCount, "book")}</p>
+                        <p className="fx-mono-dim">{plural(l.bookCount, "book")}</p>
                       </div>
                     </div>
                   </EntityCard>

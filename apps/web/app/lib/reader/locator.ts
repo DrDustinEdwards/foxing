@@ -1,5 +1,6 @@
 // Pure Locator helpers for the reader (no DOM, no ts-toolkit imports, so unit-testable): highlight tints and selection-Locator enrichment.
 import type { HighlightColor } from "@foxing/core";
+import type { BuiltinDecorationStyle, DecorationLayout } from "@readium/navigator";
 
 export interface Locator {
   href: string;
@@ -36,25 +37,36 @@ export function tintFor(color: HighlightColor, theme: "light" | "sepia" | "dark"
   return HL_TINTS[theme === "dark" ? "dark" : "lightish"][color];
 }
 
-// The fill for a highlight/note; isActive makes it a click target in-frame.
-export function decorationStyleFor(color: HighlightColor, theme: "light" | "sepia" | "dark") {
-  return { type: "highlight", tint: tintFor(color, theme), isActive: true };
+// The fill for a highlight/note. What is a click target is decided by the group it is drawn in (engine.client.ts).
+export function decorationStyleFor(
+  color: HighlightColor,
+  theme: "light" | "sepia" | "dark",
+): BuiltinDecorationStyle {
+  return { type: "highlight", tint: tintFor(color, theme) };
 }
 
-// Another reader's annotation: an underline in the author's color, still a click target, visibly distinct from your fill.
-export function otherDecorationStyleFor(color: HighlightColor, theme: "light" | "sepia" | "dark") {
-  return { type: "underline", tint: tintFor(color, theme), isActive: true };
+// Another reader's annotation: an underline in the author's color, visibly distinct from your fill.
+export function otherDecorationStyleFor(
+  color: HighlightColor,
+  theme: "light" | "sepia" | "dark",
+): BuiltinDecorationStyle {
+  return { type: "underline", tint: tintFor(color, theme) };
 }
 
-// The popular-highlights layer: a faint, non-active underline so it stays ambient.
-export function popularDecorationStyleFor(theme: "light" | "sepia" | "dark") {
+// The popular-highlights layer: a faint underline so it stays ambient.
+export function popularDecorationStyleFor(
+  theme: "light" | "sepia" | "dark",
+): BuiltinDecorationStyle {
   const tint = theme === "dark" ? "#3A3A3A" : "#D8D2C4";
-  return { type: "underline", tint, isActive: false };
+  return { type: "underline", tint };
 }
 
-// The "has a note" outline box, a second non-active decoration; outline + layout:bounds always renders via the DOM overlay (the CSS Highlight API only fills backgrounds).
-export function noteOutlineStyleFor(color: HighlightColor, theme: "light" | "sepia" | "dark") {
-  return { type: "outline", tint: tintFor(color, theme), layout: "bounds", isActive: false };
+// The "has a note" outline box, a second decoration; outline + layout:bounds always renders via the DOM overlay (the CSS Highlight API only fills backgrounds).
+export function noteOutlineStyleFor(
+  color: HighlightColor,
+  theme: "light" | "sepia" | "dark",
+): BuiltinDecorationStyle {
+  return { type: "outline", tint: tintFor(color, theme), layout: "bounds" as DecorationLayout };
 }
 
 export interface SelectionContext {
@@ -84,4 +96,15 @@ export function enrichSelectionLocator(
     ...(ctx.cssSelector ? { cssSelector: ctx.cssSelector } : {}),
   };
   return { ...base, text, locations };
+}
+
+export function samePosition(a: Locator | null, b: Locator | null): boolean {
+  if (!a || !b || a.href !== b.href) return false;
+  return Math.abs(progressionOf(a) - progressionOf(b)) < 1e-4;
+}
+
+function progressionOf(loc: Locator): number {
+  const l = loc.locations ?? {};
+  const v = typeof l.totalProgression === "number" ? l.totalProgression : l.progression;
+  return typeof v === "number" ? v : 0;
 }

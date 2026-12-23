@@ -23,7 +23,7 @@ export function GroupedResults({
 
   return (
     <div className="cap-stack" data-gap="6">
-      <p role="status" aria-live="polite" className="fx-grouped-results-text">
+      <p role="status" aria-live="polite" className="fx-ui-dim">
         {fuzzy ? (
           <>
             No exact match for{" "}
@@ -37,10 +37,7 @@ export function GroupedResults({
         ) : (
           <>
             {plural(bookTotal, "book", undefined, { grouped: true })}
-            {authors.length
-              ? ` and ${authors.length} ${authors.length === 1 ? "author" : "authors"}`
-              : ""}{" "}
-            for{" "}
+            {authors.length ? ` and ${plural(authors.length, "author")}` : ""} for{" "}
             <span className="cap-text" data-tone="muted">
               &ldquo;{q}&rdquo;
             </span>
@@ -61,12 +58,12 @@ export function GroupedResults({
               <ul className="fx-grouped-results-grid">
                 {authors.map((a) => (
                   <li key={a.slug}>
-                    <Link to={`/authors/${a.slug}`} className="fx-result-row">
+                    <Link to={`/authors/${a.slug}`} className="fx-between fx-result-row">
                       <span className="cap-clamp fx-grouped-results-title" data-lines="1">
                         {a.name}
                       </span>
-                      <span className="cap-keep fx-grouped-results-label">
-                        {a.bookCount} {a.bookCount === 1 ? "book" : "books"}
+                      <span className="cap-keep fx-mono-dim">
+                        {plural(a.bookCount, "book", undefined, { grouped: true })}
                       </span>
                     </Link>
                   </li>

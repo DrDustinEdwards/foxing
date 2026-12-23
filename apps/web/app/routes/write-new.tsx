@@ -61,7 +61,7 @@ export default function WriteNew({ loaderData }: Route.ComponentProps) {
           </div>
 
           <fieldset className="cap-stack" data-gap="3">
-            <legend className="fx-club-new-field">Your right to share it</legend>
+            <legend className="fx-field-label">Your right to share it</legend>
             <RightsFields />
           </fieldset>
 

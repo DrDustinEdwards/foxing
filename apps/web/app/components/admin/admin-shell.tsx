@@ -17,8 +17,9 @@ import {
 } from "capsomer/react/icons";
 import { routerRenderLink } from "capsomer/react/link";
 import { useLocation, useRouteLoaderData } from "react-router";
-import { avatarInitials } from "~/components/ui";
+import { avatarInitials, FormError } from "~/components/ui";
 import { THEME_PREF_KEY } from "~/lib/theme";
+import { useSignOut } from "~/lib/use-sign-out";
 import adminShellCss from "capsomer/admin-shell.css?url";
 import type { loader as RootLoader } from "~/root";
 
@@ -46,6 +47,7 @@ const ADMIN_SECTIONS: AdminEntry[] = [
 export function AdminShell({ title, children }: { title?: string; children: React.ReactNode }) {
   const user = useRouteLoaderData<typeof RootLoader>("root")?.navUser ?? null;
   const { pathname } = useLocation();
+  const out = useSignOut();
   return (
     <CapsomerAdminShell
       app="foxing"
@@ -60,12 +62,13 @@ export function AdminShell({ title, children }: { title?: string; children: Reac
         initials: avatarInitials(user?.displayName ?? "Admin"),
         avatar: user?.avatarUrl ?? undefined,
         role: "Admin",
-        onSignOut: () => void import("~/lib/auth-client").then((m) => m.signOutToHome()),
+        onSignOut: out.signOut,
       }}
       prefKey="foxing-admin-rail"
     >
       <link rel="stylesheet" href={adminShellCss} precedence="default" />
       <div className="cap-admin-page">
+        <FormError error={out.error} />
         {title ? (
           <h1 className="cap-title" data-size="2">
             {title}

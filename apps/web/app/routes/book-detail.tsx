@@ -21,6 +21,7 @@ import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import "~/styles/prose.css";
 
 // For signed-in readers only, and its own file, so the page a search engine and a signed-out visitor get does not carry it.
 const ReadTogether = lazy(() => import("~/components/reads/read-together"));
@@ -182,7 +183,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   sizes="(min-width: 64rem) 260px, 60vw"
                 />
               </div>
-              <div className="fx-book-detail-stack">
+              <div className="fx-book-detail-stack" data-no-prefetch>
                 {readable ? (
                   <Button to={`/read/${book.slug}`} variant="primary">
                     Read now
@@ -289,7 +290,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 <div className="fx-book-detail-notes">
                   {notes.map((n) => (
                     <details key={n.id}>
-                      <summary>{n.title}</summary>
+                      <summary className="fx-summary">{n.title}</summary>
                       <div className="article-prose" dangerouslySetInnerHTML={markup(n.html)} />
                     </details>
                   ))}

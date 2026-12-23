@@ -17,6 +17,7 @@ import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/stats.css";
 
 // The hour in the saved timezone, or null so the client falls back to the visitor's local hour (avoids a UTC greeting).
 function hourInZone(tz: string | null): number | null {
@@ -118,7 +119,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
                 More
               </Link>
             </div>
-            <div className="fx-find-next-book-grid">
+            <div className="fx-grid-2 fx-find-next-book-grid">
               {suggestions.map((book) => (
                 <BookCard key={book.bookId} book={book} />
               ))}
@@ -309,15 +310,15 @@ function StreakCard({ streak: s, goal }: { streak: Streak; goal: GoalWithProgres
           <span className="fx-home-label">{s.currentStreak === 1 ? "day" : "days"}</span>
         </p>
       </div>
-      <dl className="cap-text fx-home-grid-2" data-align="center">
+      <dl className="cap-text fx-ruled fx-home-grid-2" data-align="center">
         <div className="cap-stack fx-flip" data-gap="1">
-          <dt className="fx-goals-caps">longest</dt>
+          <dt className="fx-caps fx-goals-caps">longest</dt>
           <dd className="cap-title" data-size="4">
             {s.longestStreak}
           </dd>
         </div>
         <div className="cap-stack fx-flip" data-gap="1">
-          <dt className="fx-goals-caps">finished</dt>
+          <dt className="fx-caps fx-goals-caps">finished</dt>
           <dd className="cap-title" data-size="4">
             {s.totalBooksFinished}
           </dd>

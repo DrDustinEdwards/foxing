@@ -10,6 +10,7 @@ import { Container, EmptyState, FormError } from "~/components/ui";
 import { openPage } from "~/lib/profile.server";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/clubs";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, userId, url } = await openPage(context, request);
@@ -49,7 +50,7 @@ function ClubRow({ club }: { club: BookClubCard }) {
         <h3 className="cap-title" data-size="5">
           {club.name}
         </h3>
-        <p className="fx-clubs-text">
+        <p className="fx-prose-muted fx-clubs-text">
           {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
         </p>
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">

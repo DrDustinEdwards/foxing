@@ -7,6 +7,7 @@ import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui"
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/pick-club";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -44,7 +45,7 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
         />
         <PageHeader title={club.name} lede={club.description ?? club.curator ?? undefined} />
         {picks.length === 0 ? <EmptyState title="No picks yet" /> : null}
-        <ul className="fx-pick-club-grid">
+        <ul className="fx-card-grid fx-pick-club-grid">
           {picks.map(({ book: b, ...p }) => {
             const line = [
               p.pickYear && monthText(p.pickYear, p.pickMonth, MONTH_ABBR),
@@ -63,18 +64,16 @@ export default function PickClub({ loaderData }: Route.ComponentProps) {
                 </Link>
                 <div className="cap-stack cap-shrink" data-gap="3">
                   <div className="cap-stack" data-gap="2">
-                    {line.length > 0 ? (
-                      <p className="fx-pick-club-caps">{line.join(" · ")}</p>
-                    ) : null}
+                    {line.length > 0 ? <p className="group-label">{line.join(" · ")}</p> : null}
                     <Link to={`/books/${b.slug}`} className="block">
-                      <h2 className="fx-pick-club-title">{b.title}</h2>
+                      <h2 className="fx-item-title">{b.title}</h2>
                       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
                         {b.author}
                       </p>
                     </Link>
                   </div>
                   {p.curatorQuote ? (
-                    <p className="italic fx-pick-club-text">&ldquo;{p.curatorQuote}&rdquo;</p>
+                    <p className="italic fx-prose-muted">&ldquo;{p.curatorQuote}&rdquo;</p>
                   ) : null}
                 </div>
               </li>

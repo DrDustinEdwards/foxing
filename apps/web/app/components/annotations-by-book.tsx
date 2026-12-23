@@ -14,8 +14,9 @@ type BookFields = {
   book: { slug: string; title: string; author: string } | null;
 };
 
+/** Prefixed, so no title can read as another book's slug or as the filter's "all". */
 function bookKey(e: BookFields): string {
-  return e.book?.slug ?? e.sourceTitle ?? "unknown";
+  return e.book ? `book:${e.book.slug}` : `title:${e.sourceTitle ?? ""}`;
 }
 function bookLabelOf(e: BookFields): string {
   return e.book?.title ?? e.sourceTitle ?? "Unknown book";

@@ -6,15 +6,16 @@ import { Link } from "capsomer/react/link";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   useAdminAction,
   AdminList,
   AdminRow,
   AdminField,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-picks";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await requireAdmin(context, request);
@@ -120,7 +121,7 @@ function PickRow({
       }
     >
       {editing ? <PickEdit pick={pick} onDone={onDone} /> : null}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }
@@ -160,7 +161,7 @@ function PickEdit({
       <AdminButton variant="primary" pending={pending} onClick={() => void save()}>
         {pending ? "Saving..." : "Save"}
       </AdminButton>
-      <AdminError error={error} />
+      <FormError error={error} />
     </div>
   );
 }

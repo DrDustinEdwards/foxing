@@ -46,8 +46,6 @@ import { HISTORY_KEYS, journalToSource, type JournalFields } from "./journal-sou
 import { SITE_ORIGIN } from "../origins";
 import { journalMediaAdapter } from "./journal-media-adapter.server";
 
-const FOXING_ORIGIN = SITE_ORIGIN;
-
 const CARREL_ACTOR = "carrel";
 
 export function journalSiteAdapter(options: {
@@ -99,18 +97,20 @@ export function journalSiteAdapter(options: {
     return new VersionConflictError(now ? versionOf(now) : null);
   }
 
-  async function expected(slug: string, version: string): Promise<JournalPost> {
+  /** The post at the version the caller holds. A post that is gone answers `gone`: a conflict for a save, not found for the rest. */
+  async function expected(
+    slug: string,
+    version: string,
+    gone: Error = new VersionConflictError(null),
+  ): Promise<JournalPost> {
     const row = await adminRepo.getJournalBySlug(db, slug);
-    if (!row) throw new VersionConflictError(null);
+    if (!row) throw gone;
     const current = versionOf(row);
     if (current !== version) throw new VersionConflictError(current);
     return row;
   }
 
-  async function held(slug: string, version: string): Promise<JournalPost> {
-    if (!(await adminRepo.getJournalBySlug(db, slug))) throw new NotFoundError();
-    return expected(slug, version);
-  }
+  const held = (slug: string, version: string) => expected(slug, version, new NotFoundError());
 
   async function written(postId: string, changeId: string): Promise<WriteResult> {
     const row = await adminRepo.getJournalById(db, postId);
@@ -119,16 +119,13 @@ export function journalSiteAdapter(options: {
     return { id: row.slug, version: version as string, status, changeId };
   }
 
-  async function save(row: JournalPost, source: string, changeId: string): Promise<Date> {
+  async function save(row: JournalPost, source: string, changeId: string): Promise<void> {
     const values = await rowValues(row.slug, readSource(source), row.authorId);
     const saved = await adminRepo.updateJournalPost(db, row.id, values, null, {
       expectedUpdatedAt: row.updatedAt,
     });
     if (!saved) throw await conflict(row.slug);
     await audit("journal.update", { id: row.id, slug: row.slug, changeId });
-    const after = await adminRepo.getJournalById(db, row.id);
-    if (!after) throw new Error(`journal post ${row.id} was saved and then could not be read`);
-    return after.updatedAt;
   }
 
   async function setPublished(
@@ -138,15 +135,20 @@ export function journalSiteAdapter(options: {
   ) {
     const row = await expected(slug, input.expectedVersion);
     if (on) notTrashed(row);
-    const guard =
-      input.source === undefined ? row.updatedAt : await save(row, input.source, input.changeId);
     const publishedAt = input.publishedAt ? new Date(input.publishedAt) : undefined;
+    // A new text and the publish are one write, so a conflict never leaves the text saved without the caller knowing.
     const done = await adminRepo.setJournalPublished(
       db,
       row.id,
       on,
-      { expectedUpdatedAt: guard },
-      { publishedAt },
+      { expectedUpdatedAt: row.updatedAt },
+      {
+        publishedAt,
+        values:
+          input.source === undefined
+            ? undefined
+            : await rowValues(slug, readSource(input.source), row.authorId),
+      },
     );
     if (!done) throw await conflict(slug);
     await audit(on ? "journal.publish" : "journal.unpublish", {
@@ -154,6 +156,7 @@ export function journalSiteAdapter(options: {
       slug,
       changeId: input.changeId,
       ...(on ? { firstPublish: !row.publishedAt } : {}),
+      ...(input.source === undefined ? {} : { edited: true }),
       ...(publishedAt ? { publishedAt: input.publishedAt } : {}),
     });
     return written(row.id, input.changeId);
@@ -201,7 +204,7 @@ export function journalSiteAdapter(options: {
       let authorId: string | null | undefined;
       if (query.author !== undefined && query.author.toLowerCase() !== FOXING.toLowerCase()) {
         const wanted = query.author.toLowerCase();
-        const person = (await adminRepo.listJournalStaff(db, adminEmails(env))).find(
+        const person = (await adminRepo.listJournalAuthors(db)).find(
           (s) => s.name.toLowerCase() === wanted,
         );
         if (!person) return none;
@@ -385,7 +388,7 @@ export function journalSiteAdapter(options: {
   }
 
   return {
-    site: { id: "foxing", name: "Foxing", origin: FOXING_ORIGIN },
+    site: { id: "foxing", name: "Foxing", origin: SITE_ORIGIN },
     content,
     renderVersion: RENDER_VERSION,
     preview: { render },

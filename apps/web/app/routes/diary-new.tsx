@@ -32,7 +32,7 @@ export default function DiaryNew({ loaderData }: Route.ComponentProps) {
           ) : (
             <DiaryBookPicker />
           )}
-          <p className="fx-diary-new-text">
+          <p className="fx-ui">
             <Link to="/library" className="link">
               Go to your library
             </Link>

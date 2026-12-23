@@ -1,14 +1,5 @@
-.fx-goals-grid,
-.fx-admin-user-detail-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  @media (min-width: 40rem) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 .fx-goals-label {
-  color: var(--text);
+  gap: var(--space-3);
 }
 .fx-goals-btn {
   color: var(--dim);
@@ -87,15 +78,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* A row ruled off from what is above it: the two counts under Today's streak, and the catalog's filters. Here, in the
-   stylesheet every page loads, because Today does not load the catalog's. */
-.fx-books-row,
-.fx-home-grid-2 {
-  gap: var(--space-4);
-  border-block-start: var(--line-w) solid var(--line);
-  padding-block-start: var(--space-5);
-}
-
 .fx-library-grid-2 {
   @media (min-width: 40rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -104,14 +86,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-.fx-library-label-2,
-.fx-admin-text {
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-  color: var(--muted);
-}
 .fx-library-label-2 {
+  color: var(--muted);
   position: absolute;
   right: var(--space-3);
   top: var(--space-3);
@@ -145,11 +121,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
 }
-.fx-library-row {
-  font-family: var(--ui);
-  font-size: var(--fs-body);
-  line-height: var(--line-box-5);
-}
 .fx-library-btn {
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
@@ -162,9 +133,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-.fx-library-input {
-  width: 3.5rem;
 }
 .fx-library-input-2 {
   min-width: 0;
@@ -190,15 +158,15 @@
   @media (min-width: 40rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .fx-stats-card {
   border-radius: var(--radius-m);
   border: var(--line-w) solid var(--line);
   background-color: var(--surface);
   padding-inline: var(--space-5);
-}
-.fx-stats-label {
-  color: var(--text);
 }
 .fx-year-grid {
   @media (min-width: 40rem) {

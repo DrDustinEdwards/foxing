@@ -147,6 +147,9 @@ export const JOINING_HELP = {
   welcome: "Shown once to each person when they get their seat.",
 };
 
+/** Five questions of 200 characters, with the line breaks between them. */
+export const QUESTIONS_MAX = 5 * 200 + 4;
+
 /** The questions asked of a person who joins, one from each line, or why they may not be asked. */
 export function questionsFrom(text: string): string[] | string {
   const questions = lines(text);

@@ -1,6 +1,7 @@
-import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
+import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { useFollow } from "@foxing/client";
-import { Button } from "~/components/ui";
+import { useLocation } from "react-router";
+import { Button, FormError } from "~/components/ui";
 
 export function FollowButton({
   userId,
@@ -12,10 +13,11 @@ export function FollowButton({
   signedIn: boolean;
 }) {
   const { fire, error, pending } = useFollow();
+  const { pathname } = useLocation();
 
   if (!signedIn) {
     return (
-      <Button to={SIGN_IN_PATH} variant="secondary">
+      <Button to={signInHref(pathname)} variant="secondary">
         Sign in to follow
       </Button>
     );
@@ -32,11 +34,7 @@ export function FollowButton({
       >
         {following ? "Following" : "Follow"}
       </button>
-      {error ? (
-        <p role="alert" className="fx-follow-button-text">
-          {error}
-        </p>
-      ) : null}
+      <FormError error={error} />
     </div>
   );
 }

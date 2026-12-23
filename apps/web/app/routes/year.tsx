@@ -20,6 +20,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   for (let y = thisYear; y >= thisYear - 6; y--) years.add(y);
   return {
     ...data,
+    share: views.myProfile(profile, null).visibility.profile === "public",
     year,
     thisYear,
     years: [...years].sort((a, b) => b - a),
@@ -30,6 +31,7 @@ export default function Year({ loaderData }: Route.ComponentProps) {
   return (
     <YearView
       data={loaderData}
+      share={loaderData.share}
       yearHref={(y) => (y === loaderData.thisYear ? "/year" : `/year/${y}`)}
     />
   );

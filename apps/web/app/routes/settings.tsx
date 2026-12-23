@@ -46,20 +46,22 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env, db, user, profile } = await requireProfile(context, request);
   const isPlus = profile.subscriptionTier === "plus";
   const auth = await getAuth(env);
-  const [closeFriends, plusProvider, passkeys, lastUsed, accounts, sessions, history] =
-    await Promise.all([
-      views.closeFriends(db, user.id),
-      plusRepo.plusProvider(db, user.id),
-      auth.api.listPasskeys({ headers: request.headers }),
-      passkeyLastUsed(env.DB, user.id),
-      auth.api.listUserAccounts({ headers: request.headers }),
-      // Listing sessions needs a sign-in from the last 10 minutes; past that it is null and the section asks for one.
-      accountSessions(auth, request),
-      securityHistory(env.DB, user.id, 10),
-    ]);
+  const [closeFriends, plus, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
+    views.closeFriends(db, user.id),
+    plusRepo.plusOrder(db, user.id),
+    auth.api.listPasskeys({ headers: request.headers }),
+    passkeyLastUsed(env.DB, user.id),
+    auth.api.listUserAccounts({ headers: request.headers }),
+    // Listing sessions needs a sign-in from the last 10 minutes; past that it is null and the section asks for one.
+    accountSessions(auth, request),
+    securityHistory(env.DB, user.id, 10),
+  ]);
   const methods = signInMethods(env, { social: true });
   const linked = new Map(accounts.map((a) => [a.providerId, a.id]));
-  const { visibility, notificationPrefs } = views.myProfile(profile, null);
+  const { visibility, notificationPrefs, plusFrom } = views.myProfile(
+    profile,
+    plus?.provider ?? null,
+  );
   return {
     username: profile.username,
     userId: user.id,
@@ -71,7 +73,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tier: isPlus ? ("plus" as const) : ("free" as const),
     canUpgrade: !isPlus && billing.stripeSettings(env) !== null,
     subscriptionStatus: profile.subscriptionStatus,
-    plusByStripe: plusProvider === "stripe",
+    plusFrom,
+    plusEnds: plus?.ends ?? false,
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     closeFriends,
@@ -148,7 +151,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <BillingSection
             tier={loaderData.tier}
             status={loaderData.subscriptionStatus}
-            byStripe={loaderData.plusByStripe}
+            from={loaderData.plusFrom}
+            ends={loaderData.plusEnds}
             periodEndLabel={loaderData.periodEndLabel}
             onUpgrade={loaderData.canUpgrade ? () => setPaywallOpen(true) : null}
           />

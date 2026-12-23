@@ -4,14 +4,15 @@ import { useState } from "react";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   adminInputClass,
   useAdminAction,
   AdminField,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-notifications";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   await requireAdmin(context, request);
@@ -60,7 +61,7 @@ export default function AdminNotifications() {
     <AdminShell title="Notifications">
       <AdminCard title="Broadcast">
         <div className="cap-stack">
-          <p className="fx-admin-notifications-text">
+          <p className="fx-ui-muted fx-admin-notifications-text">
             This sends one in-app notification to every active reader. It cannot be recalled. Check
             the text, then type {CONFIRM_WORD} to send.
           </p>
@@ -84,11 +85,11 @@ export default function AdminNotifications() {
             {pending ? "Sending..." : "Send broadcast"}
           </AdminButton>
           {sent !== null ? (
-            <p className="fx-admin-notifications-text-2" role="status">
+            <p className="fx-ui fx-admin-notifications-text-2" role="status">
               Sent to {plural(sent, "reader")}.
             </p>
           ) : null}
-          <AdminError error={error} />
+          <FormError error={error} />
         </div>
       </AdminCard>
     </AdminShell>

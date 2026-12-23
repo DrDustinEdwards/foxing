@@ -33,24 +33,20 @@ export async function memoRender(
   render: () => Promise<string>,
 ): Promise<string> {
   const suffix = `${RENDER_VERSION}:${version}:${scope}:${await sha256Hex(source)}`;
-  const kind = scope.split("/")[0];
   let generation: string | null = null;
   const readStarted = Date.now();
   try {
     const read = await renderMemoRepo.readRenderMemo(db, suffix, readStarted);
     generation = read.generation;
-    if (read.html !== null) {
-      logEvent("render_memo", { scope: kind, hit: true, readMs: Date.now() - readStarted });
-      return read.html;
-    }
+    if (read.html !== null) return read.html;
   } catch (error) {
     failed("read", error);
   }
   const started = Date.now();
   const html = await render();
   logEvent("render_memo", {
-    scope: kind,
     hit: false,
+    scope: scope.split("/")[0],
     readMs: started - readStarted,
     renderMs: Date.now() - started,
   });

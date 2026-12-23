@@ -1,23 +1,28 @@
 import { useRemoveListBook } from "@foxing/client";
+import { FormError } from "~/components/ui";
 
-export function RemoveBookButton({ listId, bookId }: { listId: string; bookId: string }) {
+export function RemoveBookButton({
+  listId,
+  bookId,
+  title,
+}: {
+  listId: string;
+  bookId: string;
+  title: string;
+}) {
   const { fire, error, pending } = useRemoveListBook();
 
   return (
-    <span className="items-end fx-remove-book-button-label">
+    <div className="items-end fx-remove-book-button-label">
       <button
         type="button"
         onClick={() => fire({ listId, bookId })}
         disabled={pending}
-        className="fx-remove-book-button-btn"
+        className="fx-ui-small fx-remove-book-button-btn"
       >
-        Remove
+        Remove<span className="cap-sr-only"> {title}</span>
       </button>
-      {error ? (
-        <span role="alert" className="fx-remove-book-button-label-2">
-          {error}
-        </span>
-      ) : null}
-    </span>
+      <FormError error={error} />
+    </div>
   );
 }

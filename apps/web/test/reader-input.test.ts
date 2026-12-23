@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { pageKeyAction, parseLayers, parseSettings } from "../app/components/reader/reader-types";
-import { DEFAULT_SETTINGS } from "../app/lib/reader/settings";
+import { pageKeyAction } from "../app/components/reader/reader-writes";
+import { parseLayers } from "../app/lib/reader/marks";
+import { DEFAULT_SETTINGS, parseSettings } from "../app/lib/reader/settings";
 
 const key = (
   k: string,

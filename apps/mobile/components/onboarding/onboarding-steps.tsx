@@ -254,7 +254,7 @@ export function FirstBookStep({
   return (
     <View>
       <Heading>Start with a great book</Heading>
-      <Hint>Pick any that catch your eye. They go on your Want to Read shelf.</Hint>
+      <Hint>Pick any that catch your eye. They go on your Want to read shelf.</Hint>
       {starters.isPending ? (
         <ActivityIndicator color={colors.brandUi} />
       ) : starters.isError ? (

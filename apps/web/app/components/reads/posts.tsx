@@ -7,11 +7,15 @@ import { personName, REACTION_WORDS } from "@foxing/client/read-words";
 import { threaded } from "@foxing/client/talk-words";
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
 import type { PostReaction, ReadPostItem, ReadThreadPage } from "@foxing/types";
+import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
+import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useHydrated } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { SafetyActions } from "~/components/social/safety-actions";
-import { FormError, Waiting } from "~/components/ui";
+import { FormError, ShowMore, Waiting } from "~/components/ui";
+import { must } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 type At = { readId: string; threadId: string };
 
@@ -25,7 +29,9 @@ async function shrunk(file: File): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("no canvas");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return new Promise((resolve, reject) =>
     canvas.toBlob(
@@ -86,6 +92,7 @@ function PostForm({
   parent,
   photos = false,
   onDone,
+  onSent,
 }: {
   at: At;
   /** A club or a read takes one picture with a new post. */
@@ -95,6 +102,8 @@ function PostForm({
   /** The post being answered. */
   parent?: ReadPostItem;
   onDone?: () => void;
+  /** A new post is saved. */
+  onSent: () => void;
 }) {
   const create = useCreatePost();
   const edit = useEditPost();
@@ -131,13 +140,14 @@ function PostForm({
       : await create.run({ ...at, content, hasSpoiler, imageKey, parentPostId: parent?.id });
     if (!done) return;
     form.reset();
+    if (!post) onSent();
     onDone?.();
   }
 
   return (
     <form onSubmit={(e) => void send(e)} className="cap-stack" data-gap="3">
       <div className="cap-field">
-        <label htmlFor={id} className="block fx-club-thread-field">
+        <label htmlFor={id} className="block fx-field-label">
           {label}
         </label>
         <textarea
@@ -147,7 +157,7 @@ function PostForm({
           required
           defaultValue={post?.content}
           aria-describedby={`${id}-hint`}
-          className="cap-input py-2 fx-club-thread-input"
+          className="cap-input py-2 fx-full"
         />
         <p id={`${id}-hint`} className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           @username tells that reader.
@@ -155,7 +165,7 @@ function PostForm({
       </div>
       {photos && !post ? (
         <div className="cap-field">
-          <label htmlFor={`${id}-photo`} className="block fx-club-thread-field">
+          <label htmlFor={`${id}-photo`} className="block fx-field-label">
             Add a picture (optional)
           </label>
           <input id={`${id}-photo`} type="file" name="photo" accept="image/*" />
@@ -176,10 +186,10 @@ function PostForm({
           data-variant="primary"
           data-size={post || parent ? "sm" : undefined}
         >
-          {pending ? "Posting..." : post ? "Save" : "Post reply"}
+          {post ? (pending ? "Saving..." : "Save") : pending ? "Posting..." : "Post reply"}
         </button>
         {onDone ? (
-          <button type="button" className="fx-club-sections-btn" onClick={onDone}>
+          <button type="button" className="fx-small-dim fx-club-sections-btn" onClick={onDone}>
             Cancel
           </button>
         ) : null}
@@ -197,8 +207,10 @@ function Post({
   canWrite,
   photos,
   onBlocked,
+  onSent,
 }: {
   photos: boolean;
+  onSent: () => void;
   post: ReadPostItem;
   /** The answers to it on this page, oldest first. */
   replies: ReadPostItem[];
@@ -210,6 +222,7 @@ function Post({
 }) {
   const remove = useRemovePost();
   const pin = usePinPost();
+  const removing = useConfirmAction<true>();
   const own = p.author?.id === viewerId;
   // A covered post stays covered until this reader asks; their own is theirs to see.
   const [shown, setShown] = useState(!p.hasSpoiler || own);
@@ -220,12 +233,15 @@ function Post({
       <div className="cap-card cap-stack" data-gap="3">
         {shown ? (
           <>
-            <p className="fx-club-thread-text">{p.content}</p>
+            <p id={`post-text-${p.id}`} className="fx-club-thread-text">
+              {p.content}
+            </p>
             <Waiting held={p.held} />
             {p.hasPhoto ? (
               <img
                 src={`/api/v1/posts/${p.id}/photo`}
                 alt={`Posted by ${personName(p.author)}`}
+                aria-describedby={`post-text-${p.id}`}
                 loading="lazy"
                 className="fx-post-photo"
               />
@@ -234,12 +250,16 @@ function Post({
         ) : (
           <p className="cap-text" data-tone="dim" data-face="ui">
             This gives something away.{" "}
-            <button type="button" className="fx-club-sections-btn" onClick={() => setShown(true)}>
+            <button
+              type="button"
+              className="fx-small-dim fx-club-sections-btn"
+              onClick={() => setShown(true)}
+            >
               Show it
             </button>
           </p>
         )}
-        <p className="fx-club-thread-caps">
+        <p className="fx-caps-wide">
           {p.isPinned ? "Pinned · " : ""}
           {own ? "You" : personName(p.author)} · <Time at={p.createdAt} format="exact" />
           {p.isEdited ? " · edited" : ""}
@@ -250,7 +270,7 @@ function Post({
           {canWrite ? (
             <button
               type="button"
-              className="fx-club-sections-btn"
+              className="fx-small-dim fx-club-sections-btn"
               onClick={() => setForm(form === "reply" ? null : "reply")}
             >
               Reply
@@ -259,7 +279,7 @@ function Post({
           {own && canWrite ? (
             <button
               type="button"
-              className="fx-club-sections-btn"
+              className="fx-small-dim fx-club-sections-btn"
               onClick={() => setForm(form === "edit" ? null : "edit")}
             >
               Edit
@@ -268,7 +288,7 @@ function Post({
           {leads ? (
             <button
               type="button"
-              className="fx-club-sections-btn"
+              className="fx-small-dim fx-club-sections-btn"
               disabled={pin.pending}
               onClick={() => pin.fire({ ...at, postId: p.id, on: !p.isPinned })}
             >
@@ -278,9 +298,9 @@ function Post({
           {own || leads ? (
             <button
               type="button"
-              className="fx-club-sections-btn"
+              className="fx-small-dim fx-club-sections-btn"
               disabled={remove.pending}
-              onClick={() => remove.fire({ ...at, postId: p.id })}
+              onClick={(e) => removing.ask(true, e.currentTarget)}
             >
               {own ? "Delete" : "Take down"}
             </button>
@@ -293,19 +313,29 @@ function Post({
           />
         </div>
         <FormError error={remove.error ?? pin.error} />
+        <ConfirmDialog
+          open={removing.subject !== null}
+          title={own ? "Delete this post?" : `Take down ${personName(p.author)}'s post?`}
+          body={["Nobody here sees it any more. It cannot be put back."]}
+          action={own ? "Delete" : "Take it down"}
+          cancelLabel="Keep it"
+          perform={async () => must(await remove.run({ ...at, postId: p.id }))}
+          {...removing.props}
+        />
         {form ? (
           <PostForm
             at={at}
             post={form === "edit" ? p : undefined}
             parent={form === "reply" ? p : undefined}
             photos={photos}
+            onSent={onSent}
             onDone={() => setForm(null)}
           />
         ) : null}
       </div>
       {replies.length > 0 ? (
         <ul
-          className="cap-stack fx-post-replies"
+          className="cap-stack fx-reply"
           data-gap="3"
           aria-label={`Replies to ${personName(p.author)}`}
         >
@@ -320,6 +350,7 @@ function Post({
               canWrite={canWrite}
               photos={photos}
               onBlocked={onBlocked}
+              onSent={onSent}
             />
           ))}
         </ul>
@@ -345,10 +376,12 @@ export function Posts({
   // A book's forum takes words only.
   const photos = !read.bookSlug;
   const more = useMorePosts(thread.id, page.nextCursor);
+  const [sent, setSent] = useState(false);
   const posts = [...page.posts, ...(more.data?.pages.flatMap((p) => p.posts) ?? [])];
 
   return (
     <div className="cap-stack" data-gap="5">
+      <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <ul className="cap-stack" data-gap="5" data-testid="post-list">
         {posts.length === 0 ? (
           <li className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -366,21 +399,18 @@ export function Posts({
               canWrite={page.canWrite}
               photos={photos}
               onBlocked={onBlocked}
+              onSent={() => setSent(true)}
             />
           ))
         )}
       </ul>
-      {more.hasNextPage ? (
-        <button
-          type="button"
-          className="fx-club-sections-btn-2"
-          disabled={more.isFetchingNextPage}
-          onClick={() => void more.fetchNextPage()}
-        >
-          {more.isFetchingNextPage ? "Loading..." : "Show more posts"}
-        </button>
+      <ShowMore list={more} />
+      {sent && more.hasNextPage ? (
+        <p className="cap-text" data-size="small" data-face="ui" role="status">
+          Posted. The newest posts are at the end: show more to reach yours.
+        </p>
       ) : null}
-      {page.canWrite ? <PostForm at={at} photos={photos} /> : null}
+      {page.canWrite ? <PostForm at={at} photos={photos} onSent={() => setSent(true)} /> : null}
     </div>
   );
 }

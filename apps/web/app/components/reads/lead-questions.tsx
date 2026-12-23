@@ -8,7 +8,7 @@ import {
   useMeetingThread,
 } from "@foxing/client";
 import { Link } from "capsomer/react/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { FormError } from "../ui";
 
 export default function LeadQuestions({
@@ -33,8 +33,8 @@ export default function LeadQuestions({
   const post = meeting ? toThread : toChapter;
   const [text, setText] = useState("");
   const [posted, setPosted] = useState<string | null>(null);
-  const { run } = ai;
-  const fromChapterId = meeting?.fromChapterId;
+  // What the leader had written before a draft took its place, to put back.
+  const [kept, setKept] = useState("");
 
   async function send() {
     const content = text.trim();
@@ -54,19 +54,21 @@ export default function LeadQuestions({
     if (ok) setPosted(`${base}/t/${made.threadId}`);
   }
 
-  const take = (answer: string | null) => answer && setText(answer.trim());
-  const draft = useCallback(
-    () =>
-      void run({
+  const take = (answer: string | null) => {
+    if (!answer) return;
+    setKept(text);
+    setText(answer.trim());
+  };
+  const draft = () =>
+    void ai
+      .run({
         action: "discussion_starter",
         bookId,
         readId,
         forChapterId: chapterId,
-        fromChapterId,
-      }).then(take),
-    [run, bookId, readId, chapterId, fromChapterId],
-  );
-  useEffect(draft, [draft]);
+        fromChapterId: meeting?.fromChapterId,
+      })
+      .then(take);
 
   if (posted) {
     return (
@@ -94,18 +96,19 @@ export default function LeadQuestions({
         readOnly={ai.pending}
         onChange={(e) => setText(e.target.value)}
         aria-label={`Questions for ${title}`}
-        placeholder={ai.pending ? "Drafting…" : "Write your questions."}
-        className="cap-input py-2 fx-club-new-input"
+        placeholder={ai.pending ? "Drafting..." : "Write your questions."}
+        className="cap-input py-2 fx-full"
       />
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
         {meeting
-          ? "Drafted by AI from the chapters this meeting discusses. Edit it before you post. It goes in the meeting's thread, marked as a spoiler."
-          : "Drafted by AI from this chapter. Edit it before you post. It goes in this chapter's talk, so only readers who have finished the chapter see it."}
+          ? "AI can draft them from the chapters this meeting discusses. Edit a draft before you post. It goes in the meeting's thread, marked as a spoiler."
+          : "AI can draft them from this chapter. Edit a draft before you post. It goes in this chapter's talk, so only readers who have finished the chapter see it."}
       </p>
       {ai.consentRequired ? (
         <div className="cap-stack" data-gap="2">
           <p className="cap-text" data-size="small">
-            AI help is run by Anthropic. The chapter's text is sent to Anthropic to write the draft.
+            AI help is run by Anthropic. To write the draft, these are sent to Anthropic: the
+            chapters the questions cover, summaries of the ones before, and your intros.
           </p>
           <div>
             <button type="button" className="cap-btn" onClick={() => void ai.consent().then(take)}>
@@ -133,8 +136,22 @@ export default function LeadQuestions({
           disabled={ai.pending}
           onClick={draft}
         >
-          Draft again
+          Draft with AI
         </button>
+        {kept && kept !== text ? (
+          <button
+            type="button"
+            className="cap-btn"
+            data-variant="quiet"
+            disabled={ai.pending}
+            onClick={() => {
+              setText(kept);
+              setKept(text);
+            }}
+          >
+            Put back what was here
+          </button>
+        ) : null}
       </div>
       <FormError error={ai.consentRequired ? null : (ai.error ?? thread.error ?? post.error)} />
     </form>

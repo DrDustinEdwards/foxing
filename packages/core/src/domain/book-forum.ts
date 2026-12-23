@@ -12,7 +12,7 @@ import { bookAccess, readGate } from "./read-gate";
 import { openChapterThread, readThreads, threadPage } from "./read-talk";
 
 /** Foxing's own account: the oldest account on the admin list. Null when none has signed up. */
-async function houseId(db: Db, admins: ReadonlyArray<string>): Promise<string | null> {
+export async function houseId(db: Db, admins: ReadonlyArray<string>): Promise<string | null> {
   if (admins.length === 0) return null;
   const [row] = await db
     .select({ id: user.id })

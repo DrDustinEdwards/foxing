@@ -34,7 +34,7 @@ function Senses({ senses }: { senses: DictionarySense[] }) {
         <button
           type="button"
           className="cap-btn"
-          data-size="small"
+          data-size="sm"
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
@@ -46,15 +46,20 @@ function Senses({ senses }: { senses: DictionarySense[] }) {
 }
 
 function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void }) {
-  const { data, isPending, isError } = useDictionary(text);
+  const { data, isPending, isError, refetch } = useDictionary(text);
   const entry = data?.entry;
   return (
     <div className="cap-stack" data-gap="4" aria-live="polite">
-      {isPending ? <p className="cap-text">Looking up…</p> : null}
+      {isPending ? <p className="cap-text">Looking up...</p> : null}
       {isError ? (
-        <p className="cap-text" role="alert">
-          Could not look that up. Try again.
-        </p>
+        <div className="cap-stack" data-gap="2">
+          <p className="cap-text" role="alert">
+            Could not look that up.
+          </p>
+          <button type="button" className="cap-btn self-start" onClick={() => void refetch()}>
+            Try again
+          </button>
+        </div>
       ) : null}
       {data && !entry ? <p className="cap-text">No dictionary entry for “{text.trim()}”.</p> : null}
       {entry ? (

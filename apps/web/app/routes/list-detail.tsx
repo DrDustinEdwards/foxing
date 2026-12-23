@@ -60,7 +60,7 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
                 {list.title}
               </h1>
               {owner ? (
-                <Link to={`/u/${owner.username}`} className="fx-list-detail-link">
+                <Link to={`/u/${owner.username}`} className="fx-ui-muted fx-list-detail-link">
                   <Avatar src={owner.avatarUrl} name={personName(owner)} size="sm" />
                   {personName(owner)}
                 </Link>
@@ -91,9 +91,9 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
         ) : (
           <ol className="cap-stack" data-gap="4">
             {books.map((entry, i) => (
-              <li key={entry.bookId} className="cap-card fx-list-detail-card">
+              <li key={entry.bookId} className="cap-card fx-between fx-list-detail-card">
                 <div className="fx-list-detail-row">
-                  <span className="fx-list-detail-label">{i + 1}</span>
+                  <span className="fx-mono-body-dim">{i + 1}</span>
                   <div className="cap-stack cap-shrink" data-gap="2">
                     <div>
                       {entry.book ? (
@@ -109,10 +109,16 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
                         </p>
                       ) : null}
                     </div>
-                    {entry.note ? <p className="fx-list-detail-text-2">{entry.note}</p> : null}
+                    {entry.note ? <p className="fx-prose-muted">{entry.note}</p> : null}
                   </div>
                 </div>
-                {isOwner ? <RemoveBookButton listId={list.id} bookId={entry.bookId} /> : null}
+                {isOwner ? (
+                  <RemoveBookButton
+                    listId={list.id}
+                    bookId={entry.bookId}
+                    title={entry.book?.title ?? "unavailable book"}
+                  />
+                ) : null}
               </li>
             ))}
           </ol>

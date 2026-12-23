@@ -5,7 +5,7 @@ import type { MySeat, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
 import { useJoinAsksForm } from "./join-asks";
-import { AdultStep } from "~/components/adult-step";
+import { AdultStep, TO_PAY } from "~/components/adult-step";
 
 type What = "read" | "club" | "writer";
 
@@ -15,15 +15,13 @@ export const FOR_ADULTS: Record<What, string> = {
   writer: "This writer's page is for adults.",
 };
 
-export const TO_PAY = "Paying needs you to be 18 or over.";
-
 const CLOSED: Record<What, string> = {
   read: "This read is not taking new readers.",
   club: "This club is not taking new members.",
   writer: "This writer is not taking new members.",
 };
 
-export type JoinProps = {
+type JoinProps = {
   /** The read's, the book club's or the writer's page's id. */
   id: string;
   what: What;
@@ -37,13 +35,13 @@ export type JoinProps = {
   /** The viewer's requested, invited or ended place. */
   seat: Pick<MySeat, "status"> | null;
   code?: string;
-  /** The viewer has said they are 18 or over. */
+  /** The viewer has said they are 18 or older. */
   adult: boolean;
 };
 
 /**
  * Joining: straight in when it is free, by way of the leader when it asks first, and on to payment when a seat has a price. One for
- * adults, like a paid seat, first asks the person to say they are 18 or over.
+ * adults, like a paid seat, first asks the person to say they are 18 or older.
  */
 export function Join({
   id,

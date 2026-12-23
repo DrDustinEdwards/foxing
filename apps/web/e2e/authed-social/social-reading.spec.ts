@@ -366,9 +366,27 @@ test.describe("social reading: three-reader gate", () => {
     await expect(copy.getByText(replyText)).toBeVisible();
     await copy.close();
 
-    // The accounts persist across runs, so leave A's page unmarked for the next one.
+    // One mark opened straight after another shows its own note, never the last one's.
     const own = await findParagraph(a, passage.text);
     const edit = a.getByRole("dialog", { name: /edit annotation/i });
+    await tapOpen(own, edit);
+    // Found while the first mark's window is open, so that window does not lie over it.
+    const second = (await paragraphOnTop(a, undefined, true))!;
+    await second.frame.locator("p").nth(second.index).click({ clickCount: 3 });
+    await toolbar.getByRole("button", { name: "Note", exact: true }).click();
+    const note = "A note on the second passage.";
+    await a.getByRole("textbox", { name: "Add a note" }).last().fill(note);
+    await a.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => isMarked(second)).toBe(true);
+    await tapOpen(own, edit);
+    const box = edit.getByRole("textbox", { name: "Add a note" });
+    await expect(box).toHaveValue("");
+    await tapParagraph(second);
+    await expect(box).toHaveValue(note);
+
+    // The accounts persist across runs, so leave A's page unmarked for the next one.
+    await edit.getByRole("button", { name: /^delete$/i }).click();
+    await expect(edit).toHaveCount(0);
     await tapOpen(own, edit);
     await edit.getByRole("button", { name: /^delete$/i }).click();
     await expect(edit).toHaveCount(0);

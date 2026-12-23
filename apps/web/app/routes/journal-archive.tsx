@@ -8,6 +8,7 @@ import { Breadcrumbs, Container, EmptyState, PageHeader, TagPill } from "~/compo
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, journalTagPath, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-archive";
+import "~/styles/journal.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -75,19 +76,17 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
                       className="group items-start py-4 fx-journal-archive-link-2"
                     >
                       <div className="cap-stack fx-journal-archive-box" data-gap="1">
-                        <p className="cap-clamp fx-journal-archive-title" data-lines="1">
+                        <p className="cap-clamp fx-item-title" data-lines="1">
                           {post.title}
                         </p>
                         {post.excerpt ? (
-                          <p className="cap-clamp fx-journal-archive-text" data-lines="1">
+                          <p className="cap-clamp fx-prose-muted" data-lines="1">
                             {post.excerpt}
                           </p>
                         ) : null}
                       </div>
                       {post.tags?.[0] ? (
-                        <span className="cap-keep fx-journal-archive-label">
-                          {titleCase(post.tags[0])}
-                        </span>
+                        <span className="cap-keep fx-mono-dim">{titleCase(post.tags[0])}</span>
                       ) : null}
                     </Link>
                   </li>

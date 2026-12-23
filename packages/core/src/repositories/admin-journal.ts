@@ -248,11 +248,13 @@ async function writeAndKeep(
   return updated.length > 0;
 }
 
+type JournalEdit = Partial<JournalInput> & { authorId?: string | null };
+
 /** Saves a post, keeping the replaced version. False, writing nothing, when the post is missing or the guard is stale. */
 export async function updateJournalPost(
   db: Db,
   id: string,
-  input: Partial<JournalInput> & { authorId?: string | null },
+  input: JournalEdit,
   savedBy: string | null,
   guard: JournalWriteGuard = {},
 ): Promise<boolean> {
@@ -261,13 +263,16 @@ export async function updateJournalPost(
   return writeAndKeep(db, current, input, { guard, event: "save", savedBy });
 }
 
-/** Publishes or unpublishes. `publishedAt`, when given, is the date it is published under (Carrel's settable date). False as above. */
+/**
+ * Publishes or unpublishes. `publishedAt`, when given, is the date it is published under (Carrel's settable date), and `values` a new
+ * text to publish in the same write. False as above.
+ */
 export async function setJournalPublished(
   db: Db,
   id: string,
   on: boolean,
   guard: JournalWriteGuard = {},
-  options: { publishedAt?: Date } = {},
+  options: { publishedAt?: Date; values?: JournalEdit } = {},
 ): Promise<boolean> {
   const current = await getJournalById(db, id);
   if (!current) return false;
@@ -275,7 +280,7 @@ export async function setJournalPublished(
   return writeAndKeep(
     db,
     current,
-    { isPublished: on, publishedAt },
+    { ...options.values, isPublished: on, publishedAt },
     { guard, event: on ? "publish" : "unpublish" },
   );
 }
@@ -398,6 +403,19 @@ export async function listJournalStaff(
     .innerJoin(user, eq(user.id, profiles.id))
     .where(and(inArray(sql`lower(${user.email})`, [...admins]), eq(profiles.isSuspended, false)))
     .orderBy(asc(profiles.username));
+  return rows.map((r) => ({ id: r.id, name: r.displayName ?? r.username }));
+}
+
+/** Everyone a post credits, whether or not they are still staff. */
+export async function listJournalAuthors(db: Db): Promise<Array<{ id: string; name: string }>> {
+  const rows = await db
+    .selectDistinct({
+      id: profiles.id,
+      displayName: profiles.displayName,
+      username: profiles.username,
+    })
+    .from(journalPosts)
+    .innerJoin(profiles, eq(profiles.id, journalPosts.authorId));
   return rows.map((r) => ({ id: r.id, name: r.displayName ?? r.username }));
 }
 

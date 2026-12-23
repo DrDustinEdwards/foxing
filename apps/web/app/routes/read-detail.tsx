@@ -26,6 +26,7 @@ import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
 import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   // A link-only read opens to a person without a seat only with its code.
@@ -93,10 +94,10 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
         </h2>
         <ol className="cap-stack" data-gap="2">
           {page.chapters.map((c) => (
-            <li key={c.chapterId} className="fx-club-schedule-card-4">
+            <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
               <span className="cap-text">{c.title}</span>
               {c.opensAt ? (
-                <span className="fx-club-schedule-caps">
+                <span className="fx-caps-wide">
                   <Time at={c.opensAt} format="date" />
                 </span>
               ) : null}
@@ -128,7 +129,7 @@ function ChapterRow({
     "No date yet"
   );
   return (
-    <li className="fx-club-schedule-card-4">
+    <li className="fx-between fx-club-schedule-card-4">
       {chapter.isOpen ? (
         <Link to={`/reads/${slug}/chapters/${chapter.chapterId}`}>{chapter.title}</Link>
       ) : (
@@ -136,7 +137,7 @@ function ChapterRow({
           {chapter.title}
         </span>
       )}
-      <span className="fx-club-schedule-caps">
+      <span className="fx-caps-wide">
         {state}
         {group ? ` · ${group}` : ""}
       </span>
@@ -190,7 +191,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
                 Chapters
               </h2>
               {page.streak ? (
-                <span className="fx-club-schedule-caps">{page.streak} in a row on time</span>
+                <span className="fx-caps-wide">{page.streak} in a row on time</span>
               ) : null}
             </div>
             {chapters.length === 0 ? (
@@ -209,6 +210,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             readId={read.id}
             base={`/reads/${slug}`}
             threads={page.threads}
+            nextCursor={page.nextCursor}
             canWrite={canWrite}
             leads={leads}
           />

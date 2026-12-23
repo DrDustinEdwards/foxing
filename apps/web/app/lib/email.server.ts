@@ -12,6 +12,7 @@ import {
   type Template,
 } from "capsomer/email";
 
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { BUSINESS_ADDRESS, BUSINESS_NAME } from "@dustinedwards/site-runtime/business";
 import { NOTIFICATION_LABELS, notificationPath } from "@foxing/client";
 import { createDb, meetingCalendar, push } from "@foxing/core";
@@ -74,8 +75,9 @@ export function sendSignInCodeEmail(env: Env, to: string, code: string): Promise
 }
 
 // The email change sends two mails: the current address approves, then the new one confirms, each via /email/confirm.
-// Better Auth's links are stateless JWTs good for an hour, which the mail says.
-const EMAIL_CHANGE_EXPIRES_IN = "1 hour";
+// Better Auth's links are stateless JWTs good for this long (auth.server.ts), which the mail says.
+export const EMAIL_CHANGE_HOURS = 1;
+const EMAIL_CHANGE_EXPIRES_IN = plural(EMAIL_CHANGE_HOURS, "hour");
 
 export function sendChangeEmailConfirmation(
   env: Env,
