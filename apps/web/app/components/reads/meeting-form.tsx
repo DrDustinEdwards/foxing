@@ -2,16 +2,19 @@
 // can come, whether it repeats, and the chapters it discusses. Loaded when "Add" or "Change" is pressed.
 import { useCreateMeeting, useMeetingReads, useReadPeople, useUpdateMeeting } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
+import {
+  discussedRead,
+  HOST_HELP,
+  MEETING_KINDS,
+  MEETING_REPEATS,
+  meetingDraft,
+  meetingFieldsFrom,
+  REPEAT_HELP,
+} from "@foxing/client/talk-forms";
 import type { MeetingFields, MeetingRepeat, ReadMeeting } from "@foxing/types";
 import { useId, useState } from "react";
 import { FormError } from "~/components/ui";
 import { toField } from "~/lib/read-form";
-
-const PLACES = [
-  ["virtual", "Online"],
-  ["in_person", "In person"],
-  ["hybrid", "In person and online"],
-] as const;
 
 export default function MeetingForm({
   readId,
@@ -33,15 +36,14 @@ export default function MeetingForm({
   const update = useUpdateMeeting();
   const { error, pending } = meeting ? update : create;
   const id = useId();
-  const [kind, setKind] = useState<MeetingFields["meetingType"]>(
-    (meeting?.meetingType as MeetingFields["meetingType"] | undefined) ?? "virtual",
-  );
-  const [readOf, setReadOf] = useState(meeting?.discusses?.readId ?? "");
+  const was = meetingDraft(meeting);
+  const [kind, setKind] = useState(was.kind);
+  const [readOf, setReadOf] = useState(was.readId);
   const [problem, setProblem] = useState<string | null>(null);
   const reads = useMeetingReads(readId, true).data?.reads ?? [];
   const people = useReadPeople(readId).data?.pages.flatMap((page) => page.people) ?? [];
   // A read discusses its own chapters; a club with one read has nothing to choose either.
-  const read = reads.find((r) => r.id === readOf) ?? (reads.length === 1 ? reads[0] : undefined);
+  const read = discussedRead(reads, readOf);
   const field = (name: string, label: string, props: React.ComponentProps<"input">) => (
     <div className="cap-field">
       <label htmlFor={`${id}-${name}`}>{label}</label>
@@ -52,32 +54,32 @@ export default function MeetingForm({
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "").trim() || null;
+    const text = (name: string) => String(form.get(name) ?? "");
     const at = (name: string) => {
-      const ms = new Date(String(form.get(name) ?? "")).getTime();
+      const ms = new Date(text(name)).getTime();
       return Number.isFinite(ms) ? ms : null;
     };
-    const meetingDate = at("date");
-    // A blank or unreadable date is refused, not turned into "now".
-    if (meetingDate === null) return setProblem("Give the date and time.");
-    const fromChapterId = read ? text("from") : null;
-    const fields: MeetingFields = {
-      title: text("title") ?? "",
-      description: text("description"),
-      meetingDate,
-      endDate: at("end"),
-      meetingType: kind,
-      locationName: kind === "virtual" ? null : text("place"),
-      locationAddress: kind === "virtual" ? null : text("address"),
-      locationUrl: kind === "in_person" ? null : text("link"),
-      rsvpLimit: Number(form.get("limit")) || null,
-      hostId: text("host"),
-      discussesReadId: fromChapterId && read ? read.id : null,
-      fromChapterId,
-      toChapterId: fromChapterId ? (text("to") ?? fromChapterId) : null,
-    };
+    const fields = meetingFieldsFrom(
+      {
+        title: text("title"),
+        about: text("description"),
+        startsAt: at("date"),
+        endsAt: at("end"),
+        kind,
+        place: text("place"),
+        address: text("address"),
+        link: text("link"),
+        limit: text("limit"),
+        hostId: text("host"),
+        readId: readOf,
+        from: text("from"),
+        to: text("to"),
+      },
+      read,
+    );
+    if (typeof fields === "string") return setProblem(fields);
     setProblem(null);
-    const repeat = text("repeat") as MeetingRepeat | null;
+    const repeat = text("repeat") as MeetingRepeat | "";
     const done = meeting
       ? await update.run({
           readId,
@@ -103,7 +105,7 @@ export default function MeetingForm({
       {field("title", "What is the meeting?", {
         required: true,
         maxLength: 240,
-        defaultValue: meeting?.title,
+        defaultValue: was.title,
       })}
       {field("date", "Starts", {
         type: "datetime-local",
@@ -118,13 +120,14 @@ export default function MeetingForm({
         <div className="cap-field">
           <label htmlFor={`${id}-repeat`}>Repeats</label>
           <select id={`${id}-repeat`} name="repeat" className="cap-input" defaultValue="">
-            <option value="">Does not repeat</option>
-            <option value="weekly">Every week</option>
-            <option value="biweekly">Every two weeks</option>
-            <option value="monthly">Every month</option>
+            {MEETING_REPEATS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </select>
           <p className="cap-text" data-size="small" data-tone="muted">
-            A repeat sets this meeting and the next three.
+            {REPEAT_HELP}
           </p>
         </div>
       )}
@@ -136,19 +139,19 @@ export default function MeetingForm({
           value={kind}
           onChange={(e) => setKind(e.target.value as MeetingFields["meetingType"])}
         >
-          {PLACES.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
+          {MEETING_KINDS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
             </option>
           ))}
         </select>
       </div>
       {kind === "virtual" ? null : (
         <>
-          {field("place", "Place", { maxLength: 240, defaultValue: meeting?.locationName ?? "" })}
+          {field("place", "Place", { maxLength: 240, defaultValue: was.place })}
           {field("address", "Address (optional)", {
             maxLength: 500,
-            defaultValue: meeting?.locationAddress ?? "",
+            defaultValue: was.address,
           })}
         </>
       )}
@@ -157,7 +160,7 @@ export default function MeetingForm({
         : field("link", "Video link", {
             type: "url",
             placeholder: "https://",
-            defaultValue: meeting?.locationUrl ?? "",
+            defaultValue: was.link,
           })}
       {video && !meeting && kind !== "in_person" ? (
         <div className="cap-field">
@@ -178,7 +181,7 @@ export default function MeetingForm({
           className="cap-input"
           // Keyed by the list, so the saved host is chosen once the members arrive.
           key={people.length}
-          defaultValue={meeting?.host?.id ?? ""}
+          defaultValue={was.hostId}
         >
           <option value="">Nobody in particular</option>
           {meeting?.host && !people.some((p) => p.userId === meeting.host?.id) ? (
@@ -191,13 +194,13 @@ export default function MeetingForm({
           ))}
         </select>
         <p className="cap-text" data-size="small" data-tone="muted">
-          The host can change the meeting and call it off.
+          {HOST_HELP}
         </p>
       </div>
       {field("limit", "How many can come (optional)", {
         type: "number",
         min: 1,
-        defaultValue: meeting?.rsvpLimit ?? "",
+        defaultValue: was.limit,
       })}
       {reads.length > 1 ? (
         <div className="cap-field">
@@ -227,11 +230,7 @@ export default function MeetingForm({
               name={end}
               aria-label={end === "to" ? "Up to chapter" : undefined}
               className="cap-input"
-              defaultValue={
-                (end === "from"
-                  ? meeting?.discusses?.fromChapterId
-                  : meeting?.discusses?.toChapterId) ?? ""
-              }
+              defaultValue={was[end]}
             >
               <option value="">{end === "from" ? "No chapters" : "Only that chapter"}</option>
               {read.chapters.map((c) => (
@@ -250,7 +249,7 @@ export default function MeetingForm({
           name="description"
           maxLength={4000}
           rows={3}
-          defaultValue={meeting?.description ?? ""}
+          defaultValue={was.about}
           className="cap-input"
         />
       </div>

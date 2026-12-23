@@ -15,10 +15,13 @@ import {
   readEndings,
   type LeaderPage,
 } from "@foxing/client/lead";
+import { useInviteBox } from "@foxing/client/book-clubs";
+import { codePicture } from "@foxing/client/code-picture";
 import type { UpdateReadInput } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Share, View } from "react-native";
+import Svg, { Path, Rect } from "react-native-svg";
 import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
 import { AboutField, ReadFields } from "@/components/reads/read-fields";
 import { Button } from "@/components/ui/button";
@@ -97,18 +100,39 @@ function DetailsForm({ page, isLeader }: Props) {
   );
 }
 
+function CodePicture({ link, name }: { link: string; name: string }) {
+  const { size, path } = codePicture(link);
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`A code picture that opens the join link for ${name}`}
+    >
+      <Svg width={192} height={192} viewBox={`0 0 ${size} ${size}`}>
+        <Rect width={size} height={size} fill="#fff" />
+        <Path d={path} fill="#000" />
+      </Svg>
+    </View>
+  );
+}
+
 /** The link that lets people in, a read's or a book club's (`readId` is then the club's id). */
 export function JoinLink({
   readId,
+  name,
   code,
   isLeader,
 }: {
   readId: string;
+  /** The read's or the club's name, for the picture's label. */
+  name: string;
   /** Null while the link lets nobody in. */
   code: string | null;
   isLeader: boolean;
 }) {
   const rotate = useRotateInviteCode();
+  const invite = useInviteBox(readId);
+  const [picture, setPicture] = useState(false);
   if (!code) return null;
   const link = `https://foxing.app/join/${code}`;
   return (
@@ -119,6 +143,11 @@ export function JoinLink({
       </Line>
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
         <Button label="Share" onPress={() => void Share.share({ message: link })} />
+        <Button
+          label={picture ? "Hide the code picture" : "Show a code picture to scan"}
+          quiet
+          onPress={() => setPicture(!picture)}
+        />
         {isLeader ? (
           <Button
             label="Make a new link"
@@ -130,6 +159,22 @@ export function JoinLink({
       </View>
       {isLeader ? <Line tone="dim">A new link stops the old one working.</Line> : null}
       <Problem error={rotate.error} />
+      {picture ? <CodePicture link={link} name={name} /> : null}
+      <TextField
+        label="Invite by username"
+        placeholder="ann, bob"
+        autoCapitalize="none"
+        value={invite.text}
+        onChangeText={invite.setText}
+      />
+      <Button
+        label={invite.label}
+        quiet
+        disabled={invite.disabled}
+        onPress={() => void invite.send()}
+      />
+      {invite.said ? <Line>{invite.said}</Line> : null}
+      <Problem error={invite.error} />
     </View>
   );
 }
@@ -247,7 +292,7 @@ export function LeadDetails({ page, isLeader }: Props) {
   return (
     <View style={{ gap: 32 }}>
       <DetailsForm page={page} isLeader={isLeader} />
-      <JoinLink readId={page.read.id} code={joinCode} isLeader={isLeader} />
+      <JoinLink readId={page.read.id} name={page.read.title} code={joinCode} isLeader={isLeader} />
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
       {continues ? <NextRead page={page} /> : null}

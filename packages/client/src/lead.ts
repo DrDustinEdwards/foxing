@@ -2,7 +2,6 @@
 // a leader may do to each person, and the book a leader types in. Each screen draws it its own way and asks its own "are you sure".
 import type {
   BookRef,
-  OrderStatus,
   ReadInfo,
   ReadPerson,
   ReadSeatPage,
@@ -13,6 +12,7 @@ import { useState } from "react";
 import { personName } from "./read-words";
 import { REPORT_REASONS } from "./social";
 import { useBookChapters, useCreateListing } from "./chapters";
+import { useSetSeesMoney } from "./club-money";
 import { useLeaderPayouts } from "./orders";
 import {
   useApproveSeat,
@@ -182,7 +182,8 @@ export function useLeadPeople<At = void>({
   const mute = useMuteSeat();
   const role = useSetSeatRole();
   const handOver = useHandOverRead();
-  const writes = [approve, decline, ban, unban, mute, role, handOver];
+  const seesMoney = useSetSeesMoney(readId);
+  const writes = [approve, decline, ban, unban, mute, role, handOver, seesMoney];
   /** One act at a time: an earlier act's error does not stay beside a later one that worked. */
   const fresh = (act: (at: At) => void) => (at: At) => {
     for (const w of writes) w.reset();
@@ -218,6 +219,12 @@ export function useLeadPeople<At = void>({
                   label: "Make co-leader",
                   run: fresh(() => role.fire({ ...seat, role: "moderator" })),
                 },
+            {
+              label: p.leading?.seesMoney ? "Stop showing the earnings" : "Show the earnings",
+              run: fresh(() =>
+                seesMoney.fire({ userId: p.userId, seesMoney: !p.leading?.seesMoney }),
+              ),
+            },
             {
               label: club ? "Hand over the club" : "Hand over the read",
               run: fresh((at) => ask("handOver", p, at)),
@@ -319,17 +326,6 @@ export function leadFacts(page: LeaderPage) {
     undated: read.selfPaced ? 0 : page.chapters.filter((c) => c.opensAt === null).length,
   };
 }
-
-/** A seat's order, as the leader's earnings list says it. */
-export const ORDER_WORDS: Record<OrderStatus, string> = {
-  pending: "not paid yet",
-  paid: "paid",
-  past_due: "payment failed",
-  cancelled: "canceled", // codespell:ignore
-  refunded: "refunded",
-  disputed: "disputed",
-  expired: "expired",
-};
 
 /** What a leader is told about their money, on the web and the phone; the numbers are core's billing config, and a test holds them to it. */
 export const LEADER_MONEY_WORDS = {

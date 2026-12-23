@@ -15,7 +15,7 @@ import { View } from "react-native";
 import { Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
-import { useConfirmAdultHere } from "@/lib/store-age";
+import { AdultStep } from "@/components/reads/pay";
 import { stripeUrlOrNull } from "@/lib/web-url";
 
 const dayText = (at: number) =>
@@ -58,7 +58,6 @@ function Paid() {
 
 function Payouts({ adult }: { adult: boolean }) {
   const queryClient = useQueryClient();
-  const confirmAdult = useConfirmAdultHere();
   const account = useLeaderAccount();
   const onboarding = useLeaderOnboarding();
   const dashboard = useLeaderDashboard();
@@ -81,19 +80,7 @@ function Payouts({ adult }: { adult: boolean }) {
       <Line size={14}>
         {LEADER_MONEY_WORDS.keeps} Stripe holds your bank details; Foxing never sees them.
       </Line>
-      {adult ? null : (
-        <View style={{ gap: 8 }}>
-          <Line tone="strong" size={15}>
-            Taking payment needs you to be 18 or over.
-          </Line>
-          <Button
-            label="I am 18 or over"
-            disabled={confirmAdult.pending}
-            onPress={() => void confirmAdult.run()}
-          />
-          <Problem error={confirmAdult.error} />
-        </View>
-      )}
+      {adult ? null : <AdultStep words="Taking payment" />}
       <View style={{ gap: 8 }}>
         <Line tone="strong" size={15}>
           {account.isPending

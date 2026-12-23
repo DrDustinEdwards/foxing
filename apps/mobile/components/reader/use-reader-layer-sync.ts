@@ -3,7 +3,7 @@ import { highlightPalette, useColors } from "@/constants/colors";
 import type { HighlightColor } from "@/components/reader/floating-pill";
 import { encodeLocator } from "@/components/reader/readium-helpers";
 import type { PassageCommentMarker, ReaderRef } from "@/components/reader/reader-types";
-import { passageNotes } from "@/lib/reader-data";
+import { passageNotes } from "@/lib/passage-notes";
 import type * as W from "@foxing/types";
 
 // Pushes the reader's own highlights, popular highlights and passage comments into the native reader.

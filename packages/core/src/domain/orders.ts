@@ -54,6 +54,9 @@ function view(order: Order, refundableNow: number): W.Order {
     kind: order.kind as W.Order["kind"],
     readId: order.clubId,
     meetingId: order.meetingId,
+    provider: order.provider as W.Order["provider"],
+    storeOwesRefund:
+      order.provider !== "stripe" && order.status === "expired" && order.providerRef !== null,
     price: {
       cents: Math.round(order.amountCents / order.seatCount),
       currency: order.currency,
@@ -300,6 +303,12 @@ export async function startSeatCheckout(
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
+  // The buyer closed the store's sheet, and may now pay another way. A sale that still comes opens the newest asked for again.
+  if (order.provider !== "stripe" && order.status === "pending") {
+    const letGo = { status: "expired", updatedAt: order.updatedAt } as const;
+    await ordersRepo.setOrder(m.db, order.id, letGo, "pending");
+    return getOrder(m.db, userId, orderId);
+  }
   if (order.kind !== "seat" || !recurs(order.priceKind) || !order.stripeSubscriptionId)
     throw domainErrors.conflict("Only a seat paid each month or year can be canceled.");
   if (order.status !== "paid" && order.status !== "past_due")

@@ -4,6 +4,7 @@ import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/c
 import "~/styles/club-talk.css";
 import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
 import { personName, REACTION_WORDS } from "@foxing/client/read-words";
+import { threaded } from "@foxing/client/talk-words";
 import { LEADER_REACTION, POST_REACTIONS } from "@foxing/types";
 import type { PostReaction, ReadPostItem, ReadThreadPage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
@@ -325,26 +326,6 @@ function Post({
       ) : null}
     </li>
   );
-}
-
-/**
- * Answers sit under the post they answer, one step in: an answer to an answer joins the same run. One whose post is on an earlier
- * page stands on its own.
- */
-function threaded(posts: ReadPostItem[]) {
-  const byId = new Map(posts.map((p) => [p.id, p]));
-  const rootOf = (p: ReadPostItem): ReadPostItem => {
-    const parent = p.parentPostId ? byId.get(p.parentPostId) : undefined;
-    return parent ? rootOf(parent) : p;
-  };
-  const runs = new Map<string, ReadPostItem[]>();
-  for (const p of posts) {
-    const root = rootOf(p);
-    if (root !== p) runs.set(root.id, [...(runs.get(root.id) ?? []), p]);
-  }
-  return posts
-    .filter((p) => rootOf(p) === p)
-    .map((post) => ({ post, replies: runs.get(post.id) ?? [] }));
 }
 
 export function Posts({

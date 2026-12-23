@@ -1,10 +1,10 @@
 // Where a club's members get its book, and the club's own shop and site. A club shows its own links once Foxing has verified it;
 // until then only its leader sees them, in the form below.
 import { useUpdateBookClub } from "@foxing/client/book-clubs";
+import { CLUB_LINKS } from "@foxing/client/club-form";
 import type { BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
 import { useState } from "react";
 import { SubmitRow } from "../settings/settings-card";
-import { HELLO_EMAIL } from "~/lib/origins";
 
 /** One line a book: the club's shop first, then the shops and a library search. */
 export function GetTheBook({ page }: { page: BookClubPage }) {
@@ -87,9 +87,7 @@ export function ClubOwnLinks({
             Your shop and site
           </h3>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            {club.isVerified
-              ? "Your shop's link comes first wherever the club's page says where to get the book."
-              : `For a bookshop, a library or a charity. The club's page shows these once Foxing has checked who runs the club: write to ${HELLO_EMAIL}.`}
+            {club.isVerified ? CLUB_LINKS.verified : CLUB_LINKS.unverified}
           </p>
           <div className="cap-field">
             <label htmlFor="shopUrl" className="block fx-club-new-field">

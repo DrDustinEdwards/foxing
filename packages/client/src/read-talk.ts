@@ -349,6 +349,7 @@ export function useReadLive(readId: string | null) {
         break;
       case "note":
         again(talk.chapter(readId, msg.chapterId));
+        again(keys.meetings);
         again(keys.allAnnotations);
         break;
       case "tally":

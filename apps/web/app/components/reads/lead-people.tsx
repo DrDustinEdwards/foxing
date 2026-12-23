@@ -1,6 +1,6 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders and sees
 // the emails readers chose to share. A book club's page shows its members the same way, without the chapters and the emails.
-import { useExportReadEmails, useReadEmails, useSetSeesMoney } from "@foxing/client";
+import { useExportReadEmails, useReadEmails } from "@foxing/client";
 import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
 import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
@@ -75,7 +75,6 @@ export function LeadPeople({
   const total = page.chapters?.length ?? 0;
   const group = club ? "club" : "read";
   const now = useNow(60_000);
-  const money = useSetSeesMoney(readId);
   const asking = useConfirmAction<{ person: ReadPerson; act: "remove" | "handOver" }>();
   const { status, setStatus, list, people, pending, error, ban, handOver, actions } =
     useLeadPeople<React.MouseEvent>({
@@ -171,20 +170,6 @@ export function LeadPeople({
                       {a.label}
                     </button>
                   ))}
-                  {isLeader && status === "active" && p.role !== "owner" && p.leading ? (
-                    <button
-                      type="button"
-                      className="cap-btn"
-                      disabled={money.pending}
-                      aria-pressed={p.leading.seesMoney}
-                      aria-label={`Sees the earnings: ${nameOf(p)}`}
-                      onClick={() =>
-                        money.fire({ userId: p.userId, seesMoney: !p.leading?.seesMoney })
-                      }
-                    >
-                      Sees the earnings
-                    </button>
-                  ) : null}
                 </div>
               </li>
             ))}

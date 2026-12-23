@@ -1,11 +1,10 @@
 import { useReadLive } from "@foxing/client";
-import { useBookClubPage } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
 import type { BookClubMemberPage, BookClubPublicPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
@@ -127,9 +126,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   const { club, seat } = page;
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
-  // A mute that has run out still comes with its past time.
-  const [now] = useState(() => Date.now());
-  const canWrite = (seat.mutedUntil ?? 0) <= now;
+  const canWrite = useMayWrite(seat);
   const navigate = useNavigate();
   useReadLive(club.id);
 

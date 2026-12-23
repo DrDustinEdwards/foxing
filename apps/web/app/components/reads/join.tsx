@@ -120,7 +120,7 @@ export function Join({
           {paid ? "" : "Joining is free. "}You get a seat in what the club is reading.
         </p>
       ) : null}
-      <FormError error={join.error ?? byCode.error ?? checkout.error} />
+      <FormError error={asks.error ?? join.error ?? byCode.error ?? checkout.error} />
     </div>
   );
 }

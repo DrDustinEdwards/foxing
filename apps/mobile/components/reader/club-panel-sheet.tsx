@@ -15,7 +15,7 @@ import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { passageNotes } from "@/lib/reader-data";
+import { passageNotes } from "@/lib/passage-notes";
 
 // Not a Modal, so the reader canvas keeps receiving taps and swipes while the panel is open.
 
@@ -46,7 +46,9 @@ export function ClubPanelSheet({
   const layers = useBookNotes(bookId, club.id);
   const people = useReadPeople(club.id, "active");
   const live = useReadLive(visible ? club.id : null);
-  const comments = passageNotes(layers.data, club.id).sort((a, b) => b.createdAt - a.createdAt);
+  const comments = passageNotes(layers.data, club.id)
+    .filter((n) => n.readId === club.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
   const members = people.data?.pages.flatMap((p) => p.people) ?? [];
   const loading = tab === "discussion" ? layers.isPending : people.isPending;
 

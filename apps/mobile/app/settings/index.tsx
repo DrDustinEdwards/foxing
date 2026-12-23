@@ -7,14 +7,11 @@ import {
 } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, Modal, Linking } from "react-native";
+import { View, Text, Pressable, ScrollView, Linking } from "react-native";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import * as DocumentPicker from "expo-document-picker";
 import { Trash } from "phosphor-react-native";
-import { importCsv, type ImportResult, type ImportSource } from "@/lib/import";
-import { File } from "expo-file-system";
 import { shareAccountExport } from "@/lib/account-export";
 import { rescheduleAll } from "@/lib/local-notifications";
 import { getHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
@@ -89,14 +86,6 @@ export default function SettingsScreen() {
   const [userPrefs, setUserPrefsState] = useState<UserPrefs>(DEFAULT_USER_PREFS);
   const [calibratedWpm, setCalibratedWpmState] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [importing, setImporting] = useState<{
-    source: ImportSource;
-    done: number;
-    total: number;
-  } | null>(null);
-  const [importResult, setImportResult] = useState<
-    (ImportResult & { source: ImportSource }) | null
-  >(null);
   const [exporting, setExporting] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
@@ -169,29 +158,6 @@ export default function SettingsScreen() {
     });
   const toggleCategory = (cat: string, on: boolean) =>
     savePrefs({ categories: { ...categories, [cat]: on } });
-
-  const runImport = async (source: ImportSource) => {
-    if (importing) return;
-    setDataError(null);
-    try {
-      const pick = await DocumentPicker.getDocumentAsync({
-        type: ["text/csv", "text/comma-separated-values", "*/*"],
-        copyToCacheDirectory: true,
-      });
-      const uri = pick.canceled ? null : pick.assets?.[0]?.uri;
-      if (!uri) return;
-      const text = await new File(uri).text();
-      setImporting({ source, done: 0, total: 0 });
-      const result = await importCsv(text, source, (done, total) =>
-        setImporting({ source, done, total }),
-      );
-      setImportResult({ ...result, source });
-    } catch {
-      setDataError(`Could not read that ${source} export.`);
-    } finally {
-      setImporting(null);
-    }
-  };
 
   const exportData = async () => {
     if (exporting) return;
@@ -348,6 +314,7 @@ export default function SettingsScreen() {
             value={visibility.defaultAnnotation ?? "private"}
             options={[
               { value: "private", label: "Only me" },
+              { value: "friends", label: "Close friends" },
               { value: "public", label: "Everyone" },
             ]}
             onChange={(v) => saveVisibility({ defaultAnnotation: v })}
@@ -355,17 +322,10 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Data">
-          {(["Goodreads", "StoryGraph"] as const).map((source) => (
-            <LinkRow
-              key={source}
-              label={
-                importing?.source === source
-                  ? `Importing… ${importing.done} of ${importing.total || "?"}`
-                  : `Import from ${source}`
-              }
-              onPress={() => void runImport(source)}
-            />
-          ))}
+          <LinkRow
+            label="Import from Goodreads or StoryGraph"
+            onPress={() => router.push("/import" as never)}
+          />
           <LinkRow
             label={exporting ? "Preparing export…" : "Export my data"}
             onPress={() => void exportData()}
@@ -434,61 +394,6 @@ export default function SettingsScreen() {
         onClose={() => setSheet(null)}
       />
       <DeleteAccountSheet visible={sheet === "delete"} onClose={() => setSheet(null)} />
-
-      <Modal
-        visible={importResult !== null}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setImportResult(null)}
-      >
-        <Pressable
-          accessibilityRole="button"
-          className="flex-1 items-center justify-center px-6"
-          style={{ backgroundColor: colors.overlay }}
-          onPress={() => setImportResult(null)}
-        >
-          <Pressable
-            accessibilityRole="button"
-            onPress={(e) => e.stopPropagation()}
-            className="w-full p-4 rounded-2xl bg-bg-elevated-light dark:bg-bg-elevated-dark"
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.displayBold,
-                fontSize: 18,
-                color: colors.textPrimary,
-                marginBottom: 6,
-              }}
-            >
-              {importResult?.source} import complete
-            </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.body,
-                fontSize: 14,
-                color: colors.textSecondary,
-                marginBottom: 14,
-              }}
-            >
-              {importResult?.imported ?? 0} books added to your library.{" "}
-              {importResult?.skipped ?? 0} not found in the catalog.
-              {importResult?.failed
-                ? ` ${importResult.failed} could not be looked up; try again.`
-                : ""}
-            </Text>
-            <View className="flex-row justify-end">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setImportResult(null)}
-                className="px-4 py-2 rounded-full"
-                style={{ backgroundColor: colors.brandUi }}
-              >
-                <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>Done</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </Screen>
   );
 }

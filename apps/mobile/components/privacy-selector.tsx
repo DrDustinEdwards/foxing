@@ -1,6 +1,6 @@
 import type { NoteVisibility } from "@foxing/types";
 import { View, Text, Pressable } from "react-native";
-import { Globe, UsersThree, Lock } from "phosphor-react-native";
+import { Globe, Heart, UsersThree, Lock } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -20,6 +20,7 @@ const OPTIONS: Array<{
   Icon: React.ComponentType<{ color: string; size: number }>;
 }> = [
   { id: "public", label: "Public", Icon: Globe },
+  { id: "friends", label: "Friends", Icon: Heart },
   { id: "read", label: "My read", Icon: UsersThree },
   { id: "private", label: "Private", Icon: Lock },
 ];
@@ -44,7 +45,7 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
             onPress={() => onChange(o.id)}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.id === "friends" ? "Close friends" : o.label}
             className="flex-1 flex-row items-center justify-center rounded-full border"
             style={{
               paddingVertical: padY,
@@ -77,5 +78,5 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
 
 /** The tier for a stored audience (the reader's default for new highlights); anything unknown is private. */
 export function visibilityToPrivacy(v: string | null | undefined): PrivacyTier {
-  return v === "public" ? "public" : "private";
+  return v === "public" || v === "friends" ? v : "private";
 }
