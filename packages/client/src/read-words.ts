@@ -11,6 +11,9 @@ export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string 
   good_point: { mark: "★", label: "Good point" },
 };
 
+/** An upload (`u_`) or a release (`r_`) has no public page: a link to one opens it in the reader. */
+export const opensInReader = (slug: string) => /^[ur]_/.test(slug);
+
 export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
 
 export const money = (cents: number, currency: string) =>

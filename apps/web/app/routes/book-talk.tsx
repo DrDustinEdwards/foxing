@@ -17,7 +17,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
   const db = createDb(env.DB);
-  const book = await catalogRepo.getBookByIdOrSlug(db, params.slug);
+  const book = await catalogRepo.getBookByIdOrSlug(db, params.slug, user.id);
   if (!book) throw new Response("Not found", { status: 404 });
   const admins = adminEmails(env);
   // A chapter's thread is made the first time someone who has got that far asks for it.

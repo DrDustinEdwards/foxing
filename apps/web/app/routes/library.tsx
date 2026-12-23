@@ -28,6 +28,7 @@ import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
 import { noindexPageMeta } from "~/lib/seo";
+import { bookHref } from "~/lib/book-href";
 
 const STATUS_TABS: { value: ShelfStatus; label: string }[] = [
   { value: "reading", label: "Reading" },
@@ -198,10 +199,8 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// An uploaded book or a writer's release opens straight in the reader: it has no public page. Its slug starts u_ or r_, which no
-// catalog slug does.
+// An uploaded book's slug starts u_, which no catalog slug does.
 const isUploadSlug = (slug: string) => slug.startsWith("u_");
-const bookHref = (slug: string) => (/^[ru]_/.test(slug) ? `/read/${slug}` : `/books/${slug}`);
 /** An upload still being unpacked, or one that could not be. */
 const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
 

@@ -11,13 +11,11 @@ import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { profile } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
   const bookParam = new URL(request.url).searchParams.get("book");
   if (!bookParam) return { book: null, username: profile.username };
   const db = createDb(env.DB);
-  const book =
-    (await catalogRepo.getBookBySlug(db, bookParam)) ??
-    (await catalogRepo.getBookById(db, bookParam));
+  const book = await catalogRepo.getBookByIdOrSlug(db, bookParam, user.id);
   return {
     book: book ? { id: book.id, title: book.title } : null,
     username: profile.username,

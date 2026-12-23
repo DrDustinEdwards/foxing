@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Link } from "capsomer/react/link";
+import { bookHref } from "~/lib/book-href";
 
 /** One of the reader's own notes with its book (a MyNotesPage note). */
 type BookFields = {
@@ -133,7 +134,7 @@ export function BookGroups<T extends BookFields>({
         <section key={g.key} className="cap-stack" data-gap="4">
           <h2 className="cap-title" data-size="5">
             {g.slug ? (
-              <Link to={`/books/${g.slug}`} className="hover-accent">
+              <Link to={bookHref(g.slug)} className="hover-accent">
                 {g.label}
               </Link>
             ) : (

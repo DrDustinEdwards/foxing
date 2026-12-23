@@ -43,10 +43,20 @@ export async function runPushSweep(env: Env): Promise<void> {
       }),
     () => push.sweepPushReceipts(db, deps),
   ];
-  // Each step runs whatever the one before did, so a fault in the daily message never holds back a push; the job still fails.
+  await runSteps(steps);
+}
+
+/** Each step of a job runs whatever the one before did, so a fault in one never holds back the next; the job still fails. */
+export async function runSteps(steps: (() => Promise<unknown>)[]): Promise<unknown[]> {
   const faults: unknown[] = [];
-  for (const step of steps) await step().catch((err: unknown) => faults.push(err));
+  const done: unknown[] = [];
+  for (const step of steps)
+    await step().then(
+      (result) => done.push(result),
+      (err: unknown) => faults.push(err),
+    );
   if (faults.length > 0) throw faults[0];
+  return done;
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";
@@ -108,7 +118,7 @@ async function factCheckMessage(
 ): Promise<void> {
   if (!checker) return message.retry();
   try {
-    const book = await catalogRepo.getBookById(db, message.body.bookId);
+    const book = await catalogRepo.getBookById(db, message.body.bookId, null);
     const result = book && (await companion.factCheckBook(db, checker, book));
     if (result) logEvent("companion_fact_checked", { ...result });
     message.ack();
@@ -193,7 +203,7 @@ export async function queue(
       continue;
     }
     try {
-      const book = await catalogRepo.getBookById(db, bookId);
+      const book = await catalogRepo.getBookById(db, bookId, null);
       if (!book) {
         message.ack(); // the book no longer exists; nothing to retry
         continue;

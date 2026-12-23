@@ -1,24 +1,14 @@
 // diary_entries is THE rating + review home. Creating an entry emits 'reviewed' (review text) or 'rated', RESPECTING visibility: a private
 // entry emits NO event. It never emits 'finished': library status already emits finished_book, so the diary must not double-count.
-import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
+import { getBookById } from "../repositories/catalog";
 import * as diaryRepo from "../repositories/diary";
 import { forgetHeld } from "../repositories/safety";
-import { books } from "../schema";
 import type { CreateDiaryInput, UpdateDiaryInput } from "../validators/social";
 import { domainErrors } from "./errors";
 import { changeHeld, queueHeld, screen } from "./screen";
 import { assertAllowed } from "./word-filter";
-
-async function bookTitle(db: Db, bookId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ title: books.title })
-    .from(books)
-    .where(eq(books.id, bookId))
-    .limit(1);
-  return row ? row.title : null;
-}
 
 function hasText(s: string | null | undefined): s is string {
   return typeof s === "string" && s.trim().length > 0;
@@ -29,8 +19,8 @@ export async function createEntry(
   actor: EventActor,
   input: CreateDiaryInput,
 ): Promise<diaryRepo.DiaryEntry> {
-  const title = await bookTitle(db, input.bookId);
-  if (title === null) throw domainErrors.notFound("Book not found.");
+  const title = (await getBookById(db, input.bookId, actor.userId))?.title;
+  if (title === undefined) throw domainErrors.notFound("Book not found.");
 
   const visibility = input.visibility ?? "private";
   if (visibility !== "private") assertAllowed(input.review);

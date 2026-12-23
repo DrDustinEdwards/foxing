@@ -12,6 +12,7 @@ import {
 } from "../schema";
 import type { SaveProgressInput } from "../validators/annotation";
 import type { CreateShelfInput } from "../validators/library";
+import { visibleTo } from "./catalog/books";
 
 const bookRef = {
   title: books.title,
@@ -23,16 +24,27 @@ const bookRef = {
 export type UserBook = typeof userBooks.$inferSelect;
 export type CustomShelf = typeof customShelves.$inferSelect;
 
-export interface LibraryEntry {
+export interface ProfileBook {
   bookId: string;
-  status: string;
-  progressPct: number;
-  updatedAt: Date;
   title: string;
   author: string;
   slug: string;
   coverUrl: string | null;
 }
+
+export interface LibraryEntry extends ProfileBook {
+  status: string;
+  progressPct: number;
+  updatedAt: Date;
+}
+
+/** The books on a reader's shelves that this viewer may know of, of one status or all of them. */
+const shelved = (userId: string, viewerId: string | null, status?: UserBookStatus) =>
+  and(
+    eq(userBooks.userId, userId),
+    status && eq(userBooks.status, status),
+    visibleTo(userBooks.bookId, viewerId),
+  );
 
 export async function getUserBook(
   db: Db,
@@ -208,35 +220,28 @@ export async function listLibrary(
     })
     .from(userBooks)
     .innerJoin(books, eq(userBooks.bookId, books.id))
-    .where(eq(userBooks.userId, userId))
+    .where(shelved(userId, userId))
     .orderBy(desc(userBooks.updatedAt));
 }
 
-export interface ProfileBook {
-  bookId: string;
-  title: string;
-  author: string;
-  slug: string;
-  coverUrl: string | null;
-}
-
-export async function countFinishedBooks(db: Db, userId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(userBooks)
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.status, "finished")));
-  return Number(row?.n ?? 0);
+export async function countFinishedBooks(
+  db: Db,
+  userId: string,
+  viewerId: string | null,
+): Promise<number> {
+  return db.$count(userBooks, shelved(userId, viewerId, "finished"));
 }
 
 export async function countReaders(db: Db, bookId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`COUNT(*)` })
-    .from(userBooks)
-    .where(eq(userBooks.bookId, bookId));
-  return Number(row?.n ?? 0);
+  return db.$count(userBooks, eq(userBooks.bookId, bookId));
 }
 
-export async function listFinishedBooks(db: Db, userId: string, limit = 8): Promise<ProfileBook[]> {
+export async function listFinishedBooks(
+  db: Db,
+  userId: string,
+  viewerId: string | null,
+  limit = 8,
+): Promise<ProfileBook[]> {
   return db
     .select({
       bookId: userBooks.bookId,
@@ -244,7 +249,7 @@ export async function listFinishedBooks(db: Db, userId: string, limit = 8): Prom
     })
     .from(userBooks)
     .innerJoin(books, eq(userBooks.bookId, books.id))
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.status, "finished")))
+    .where(shelved(userId, viewerId, "finished"))
     .orderBy(desc(userBooks.updatedAt))
     .limit(limit);
 }
@@ -255,7 +260,11 @@ export interface PublicShelf {
   bookCount: number;
 }
 
-export async function listPublicShelves(db: Db, userId: string): Promise<PublicShelf[]> {
+export async function listPublicShelves(
+  db: Db,
+  userId: string,
+  viewerId: string | null,
+): Promise<PublicShelf[]> {
   const rows = await db
     .select({
       id: customShelves.id,
@@ -263,7 +272,13 @@ export async function listPublicShelves(db: Db, userId: string): Promise<PublicS
       bookCount: sql<number>`count(${customShelfBooks.bookId})`,
     })
     .from(customShelves)
-    .leftJoin(customShelfBooks, eq(customShelfBooks.shelfId, customShelves.id))
+    .leftJoin(
+      customShelfBooks,
+      and(
+        eq(customShelfBooks.shelfId, customShelves.id),
+        visibleTo(customShelfBooks.bookId, viewerId),
+      ),
+    )
     .where(and(eq(customShelves.userId, userId), eq(customShelves.isPublic, true)))
     .groupBy(customShelves.id);
   return rows.map((r) => ({
@@ -276,6 +291,7 @@ export async function listPublicShelves(db: Db, userId: string): Promise<PublicS
 export async function listCurrentlyReading(
   db: Db,
   userId: string,
+  viewerId: string | null,
   limit = 6,
 ): Promise<LibraryEntry[]> {
   return db
@@ -288,7 +304,7 @@ export async function listCurrentlyReading(
     })
     .from(userBooks)
     .innerJoin(books, eq(userBooks.bookId, books.id))
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.status, "reading")))
+    .where(shelved(userId, viewerId, "reading"))
     .orderBy(desc(userBooks.updatedAt))
     .limit(limit);
 }
@@ -308,6 +324,7 @@ export interface ReadSignalBook {
   subjects: string[] | null;
 }
 
+/** What suggestions are made from. They reach the model and other members of a club, so no upload is among them. */
 export async function listFinishedForSignals(db: Db, userId: string): Promise<ReadSignalBook[]> {
   return db
     .select({
@@ -318,7 +335,7 @@ export async function listFinishedForSignals(db: Db, userId: string): Promise<Re
     })
     .from(userBooks)
     .innerJoin(books, eq(books.id, userBooks.bookId))
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.status, "finished")));
+    .where(shelved(userId, null, "finished"));
 }
 
 export interface FinishedStatBook {
@@ -329,6 +346,7 @@ export interface FinishedStatBook {
 export async function listFinishedInRangeForStats(
   db: Db,
   userId: string,
+  viewerId: string | null,
   startMs: number,
   endMs: number,
 ): Promise<FinishedStatBook[]> {
@@ -340,6 +358,7 @@ export async function listFinishedInRangeForStats(
       and(
         eq(readThroughs.userId, userId),
         sql`${readThroughs.finishedAt} >= ${startMs} AND ${readThroughs.finishedAt} < ${endMs}`,
+        visibleTo(books.id, viewerId),
       ),
     );
 }
@@ -347,19 +366,11 @@ export async function listFinishedInRangeForStats(
 export type VocabularyEntry = typeof vocabulary.$inferSelect;
 
 export async function countVocabularyToMaster(db: Db, userId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(vocabulary)
-    .where(and(eq(vocabulary.userId, userId), eq(vocabulary.mastered, false)));
-  return Number(row?.n ?? 0);
+  return db.$count(vocabulary, and(eq(vocabulary.userId, userId), eq(vocabulary.mastered, false)));
 }
 
 export async function countVocabulary(db: Db, userId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(vocabulary)
-    .where(eq(vocabulary.userId, userId));
-  return Number(row?.n ?? 0);
+  return db.$count(vocabulary, eq(vocabulary.userId, userId));
 }
 
 export async function listVocabulary(db: Db, userId: string): Promise<VocabularyEntry[]> {
@@ -470,7 +481,7 @@ export async function listShelfBooks(
     })
     .from(customShelfBooks)
     .innerJoin(books, eq(customShelfBooks.bookId, books.id))
-    .where(eq(customShelfBooks.shelfId, shelfId))
+    .where(and(eq(customShelfBooks.shelfId, shelfId), visibleTo(books.id, userId)))
     .orderBy(desc(customShelfBooks.addedAt));
 }
 

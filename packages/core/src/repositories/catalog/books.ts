@@ -1,5 +1,16 @@
 // Catalog reads are hard-scoped to source_type='catalog'; readability is derived (catalog AND epub_url), never a column.
-import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  type Column,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { inList } from "@dustinedwards/site-runtime/d1";
@@ -9,6 +20,14 @@ import { bookAwards, books, userBooks } from "../../schema";
 import { resolveEra, resolveLength, toGenres } from "./facets";
 
 export type Book = typeof books.$inferSelect;
+
+/**
+ * The one rule for an uploaded book: it is its uploader's alone. Every query that shows a book, or a row about one, to somebody
+ * carries it, by the column that names the book. A null viewer is a signed-out visitor, and anything public or sent out of Foxing.
+ */
+export const visibleTo = (bookId: Column | SQL, viewerId: string | null): SQL =>
+  sql`NOT EXISTS (SELECT 1 FROM books up WHERE up.id = ${bookId} AND up.source_type = 'upload'
+    AND coalesce(up.added_by = ${viewerId}, 0) = 0)`;
 
 const CARD_COLUMNS = {
   id: books.id,
@@ -131,25 +150,37 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
   return { books: rows.map(toCard), total, page, pageSize: perPage, pageCount };
 }
 
-/** Resolves catalog AND community books; community books get detail pages but never enter browse/search/sitemap. */
-export async function getBookBySlug(db: Db, slug: string): Promise<Book | null> {
-  const rows = await db.select().from(books).where(eq(books.slug, slug)).limit(1);
-  return rows[0] ?? null;
-}
-
 /** A book by its id or its slug in one read (a page's address may carry either); an id match wins. */
-export async function getBookByIdOrSlug(db: Db, idOrSlug: string): Promise<Book | null> {
+export async function getBookByIdOrSlug(
+  db: Db,
+  idOrSlug: string,
+  viewerId: string | null,
+): Promise<Book | null> {
   const rows = await db
     .select()
     .from(books)
-    .where(or(eq(books.id, idOrSlug), eq(books.slug, idOrSlug)))
+    .where(and(or(eq(books.id, idOrSlug), eq(books.slug, idOrSlug)), visibleTo(books.id, viewerId)))
     .orderBy(sql`case when ${books.id} = ${idOrSlug} then 0 else 1 end`)
     .limit(1);
   return rows[0] ?? null;
 }
 
-export async function getBookById(db: Db, id: string): Promise<Book | null> {
-  const rows = await db.select().from(books).where(eq(books.id, id)).limit(1);
+/** A book with a public page, community books included. A release has none: it is found through the reads of it. */
+export async function getPublicBook(db: Db, idOrSlug: string): Promise<Book | null> {
+  const book = await getBookByIdOrSlug(db, idOrSlug, null);
+  return book?.sourceType === "release" ? null : book;
+}
+
+export async function getBookById(
+  db: Db,
+  id: string,
+  viewerId: string | null,
+): Promise<Book | null> {
+  const rows = await db
+    .select()
+    .from(books)
+    .where(and(eq(books.id, id), visibleTo(books.id, viewerId)))
+    .limit(1);
   return rows[0] ?? null;
 }
 

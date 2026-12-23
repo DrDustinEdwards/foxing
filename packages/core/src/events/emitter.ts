@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
 import { bellAllows } from "../domain/push";
+import { getBookById } from "../repositories/catalog/books";
 import { activityEvents, clubMembers, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
 import { clubHandlers } from "./club-handlers";
@@ -292,12 +293,14 @@ export async function emit(
   const stmts: BatchItem<"sqlite">[] = [];
   const told = await pastTheBell(db, result.notifications ?? []);
 
-  if (result.activity) {
+  // An upload is its reader's alone: nothing about it goes on the feed.
+  const bookId = result.activity?.bookId;
+  if (result.activity && (!bookId || (await getBookById(db, bookId, null)))) {
     stmts.push(
       db.insert(activityEvents).values({
         userId: actor.userId,
         type: result.activity.type,
-        bookId: result.activity.bookId ?? null,
+        bookId: bookId ?? null,
         targetId: result.activity.targetId ?? null,
         data: result.activity.data,
         visibility: result.activity.visibility ?? "public",

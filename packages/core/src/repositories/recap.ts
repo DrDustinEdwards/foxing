@@ -3,6 +3,7 @@
 import { and, asc, eq, gte, lt } from "drizzle-orm";
 import type { Db } from "../db";
 import { books, readThroughs } from "../schema";
+import { visibleTo } from "./catalog/books";
 import { periodRange } from "./goals";
 
 export type FinishedBook = {
@@ -18,6 +19,7 @@ export type FinishedBook = {
 export async function listFinishedInYear(
   db: Db,
   userId: string,
+  viewerId: string | null,
   year: number,
   timezone: string | null = null,
 ): Promise<FinishedBook[]> {
@@ -41,6 +43,7 @@ export async function listFinishedInYear(
         eq(readThroughs.userId, userId),
         gte(readThroughs.finishedAt, start),
         lt(readThroughs.finishedAt, end),
+        visibleTo(books.id, viewerId),
       ),
     )
     .orderBy(asc(readThroughs.finishedAt));

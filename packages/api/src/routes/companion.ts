@@ -35,7 +35,7 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
 
   const db = c.get("db");
 
-  const book = await catalogRepo.getBookById(db, input.bookId);
+  const book = await catalogRepo.getBookById(db, input.bookId, session.id);
   if (!book) throw errors.notFound("Book not found.");
 
   const structured = c.get("structuredCompanion");

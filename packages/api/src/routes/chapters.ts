@@ -32,7 +32,11 @@ import { audit, requireAdmin } from "./admin-shared";
 export const chapterRoutes = new Hono<Env>();
 
 export async function bookOf(c: Context<Env>) {
-  const book = await catalogRepo.getBookByIdOrSlug(c.get("db"), c.req.param("id") ?? "");
+  const book = await catalogRepo.getBookByIdOrSlug(
+    c.get("db"),
+    c.req.param("id") ?? "",
+    c.get("session")?.id ?? null,
+  );
   if (!book) throw errors.notFound("Book not found.");
   return book;
 }

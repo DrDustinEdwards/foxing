@@ -2,8 +2,12 @@
 import { and, desc, eq, sql, isNull } from "drizzle-orm";
 import type { Db } from "../db";
 import { annotations, books } from "../schema";
+import { visibleTo } from "./catalog/books";
 
 export type Annotation = typeof annotations.$inferSelect;
+
+/** What a profile may show: a public highlight, and never one in an upload. */
+const onProfile = and(eq(annotations.visibility, "public"), visibleTo(annotations.bookId, null));
 
 /** Count of a user's highlights; `publicOnly` never reveals private ones. */
 export async function countHighlights(db: Db, userId: string, publicOnly = false): Promise<number> {
@@ -14,7 +18,7 @@ export async function countHighlights(db: Db, userId: string, publicOnly = false
       and(
         eq(annotations.userId, userId),
         eq(annotations.type, "highlight"),
-        publicOnly ? eq(annotations.visibility, "public") : undefined,
+        publicOnly ? onProfile : undefined,
       ),
     );
   return Number(row?.n ?? 0);
@@ -66,7 +70,7 @@ export async function listPublicHighlights(
       and(
         eq(annotations.userId, userId),
         eq(annotations.type, "highlight"),
-        eq(annotations.visibility, "public"),
+        onProfile,
         isNull(annotations.heldAt),
       ),
     )

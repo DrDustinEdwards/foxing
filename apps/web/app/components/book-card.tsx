@@ -1,5 +1,6 @@
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "./cover-image";
+import { bookHref } from "~/lib/book-href";
 
 export type BookCardData = {
   slug: string;
@@ -27,7 +28,7 @@ export function BookCard({
 }) {
   const Title = headingLevel === 2 ? "h2" : "h3";
   return (
-    <Link to={`/books/${book.slug}`} className={className}>
+    <Link to={bookHref(book.slug)} className={className}>
       <div className="cap-card fx-book" data-ratio="2/3">
         <CoverImage
           className="cap-card-media"

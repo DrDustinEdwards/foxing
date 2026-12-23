@@ -16,7 +16,7 @@ async function coverDataUri(env: Env, url: string): Promise<string | null> {
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
-  const book = await catalogRepo.getBookBySlug(db, params.slug);
+  const book = await catalogRepo.getPublicBook(db, params.slug);
   if (!book) throw new Response("Not found", { status: 404 });
 
   const cardRequest = new Request(
