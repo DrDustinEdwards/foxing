@@ -11,6 +11,7 @@ import {
   paidStmts as seatPaidStmts,
   seatOrderOf,
 } from "./orders";
+import { givenNotice } from "./money-notices";
 
 /** Who sits in the seat an order pays for: its buyer, or for a gift whoever claimed it. */
 export const seatOf = (order: Pick<Order, "kind" | "userId" | "forUserId">) =>
@@ -104,6 +105,8 @@ export async function paidStmts(
   const paid = seatPaidStmts(db, order, ids, now);
   if (order.status !== "pending" || !order.userId) return paid;
   const stmts: Stmt[] = [];
+  if (order.kind === "give" && order.clubId)
+    stmts.push(givenNotice(db, { ...order, clubId: order.clubId, userId: order.userId }));
   if (order.kind === "seat" && order.priceKind !== "group" && order.clubId)
     stmts.push(...(await clubReadSeatStmts(db, order.clubId, order.userId, now)));
   if (order.kind === "ticket" && order.meetingId)

@@ -14,7 +14,7 @@ import {
 } from "../billing";
 import { boughtRepo, ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
-import { notifications } from "../schema";
+import { moneyBackNotice, noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
 
 import { disputeStmts, fraudWarningStmts } from "./disputes";
 import type { Money } from "./orders";
@@ -108,17 +108,14 @@ function problemStmt(
   sub: BillingSubscriptionLite,
   data: Record<string, string> = {},
 ): Stmt {
-  return db
-    .insert(notifications)
-    .values({
-      userId,
-      type: "payment_problem",
-      title: "Your payment didn't go through",
-      body,
-      data,
-      dedupeKey: `payment_problem:${key}:${sub.currentPeriodEnd}`,
-    })
-    .onConflictDoNothing();
+  return noticeStmt(db, {
+    userId,
+    type: "payment_problem",
+    title: "Your payment didn't go through",
+    body,
+    data,
+    dedupeKey: `payment_problem:${key}:${sub.currentPeriodEnd}`,
+  });
 }
 
 /**
@@ -276,7 +273,18 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           amountCents: intent.amountCents,
           idempotencyKey: `refund:late:${paymentIntentId}`,
         });
-        return [];
+        const { userId } = order;
+        // No payment is written for it, so the refund's own event finds nothing to say this.
+        return userId
+          ? [
+              moneyBackNotice(
+                db,
+                { ...order, userId, paymentId: paymentIntentId },
+                intent.amountCents,
+                intent.amountCents,
+              ),
+            ]
+          : [];
       }
       const payment = ordersRepo.insertPaymentStmt(db, order, {
         stripeInvoiceId: intent.invoiceId,
@@ -324,7 +332,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
 export async function leaderAccountStmts(m: Money, row: LeaderAccountRow): Promise<Stmt[]> {
   const state = await m.client.getLeaderAccount(row.stripeAccountId);
   const enabled = state.transfersActive && state.payoutsEnabled;
-  return [
+  const stmts: Stmt[] = [
     paymentsRepo.setLeaderAccountStmt(m.db, row.stripeAccountId, {
       status: enabled ? "enabled" : row.status === "incomplete" ? "incomplete" : "restricted",
       payoutsEnabled: enabled,
@@ -332,6 +340,11 @@ export async function leaderAccountStmts(m: Money, row: LeaderAccountRow): Promi
       currency: state.currency,
     }),
   ];
+  if (!enabled && row.status === "enabled" && row.userId) {
+    const day = new Date().toISOString().slice(0, 10);
+    stmts.push(payoutsPausedNotice(m.db, row.userId, row.stripeAccountId, day));
+  }
+  return stmts;
 }
 
 /**

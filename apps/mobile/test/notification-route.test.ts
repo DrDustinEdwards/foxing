@@ -30,4 +30,10 @@ describe("notificationRoute", () => {
     expect(notificationRoute({ type: "reaction", data: list })).toBe("/lists/l1");
     expect(notificationRoute({ type: "reaction", data: { targetType: "annotation" } })).toBeNull();
   });
+
+  it("opens payouts on the phone, and the web's reports page for an admin", () => {
+    const at = (page: string) => notificationRoute({ type: "payout_problem", data: { page } });
+    expect(at("payouts")).toBe("/payouts");
+    expect(at("admin/reports")).toBe("https://foxing.app/admin/reports");
+  });
 });

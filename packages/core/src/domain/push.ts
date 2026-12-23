@@ -69,6 +69,12 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   badge_earned: "milestones",
   message_request: "messages",
   message: "messages",
+  money_back: "reads",
+  gift_claimed: "reads",
+  money_received: "club_admin",
+  payout_problem: "club_admin",
+  report_received: "club_admin",
+  report_urgent: "club_admin",
 };
 
 export function pushCategoryFor(notificationType: string): PushCategory | null {
@@ -175,7 +181,16 @@ export function dailyMessageDue(
 }
 
 /** A paid seat's trouble and a canceled read are mailed whatever the reader switched off: money and access depend on them. */
-const ALWAYS_EMAILED = new Set(["payment_problem", "read_cancelled"]); // codespell:ignore
+const ALWAYS_EMAILED = new Set([
+  "payment_problem",
+  "read_cancelled", // codespell:ignore
+  "money_back",
+  "payout_problem",
+  "report_received",
+  "report_urgent",
+]);
+/** A child may be at risk: sent to the phone at once, whatever the admin's switches and quiet hours say. */
+const AT_ONCE = "report_urgent";
 
 export type DeliveryPlan =
   | { action: "send"; category: PushCategory; push: boolean; email: boolean }
@@ -195,10 +210,11 @@ export function planDelivery(input: {
   const category = pushCategoryFor(input.notificationType);
   if (!category) return { action: "skip", reason: "unknown_category" };
   const always = ALWAYS_EMAILED.has(input.notificationType);
-  const on = categoryEnabled(category, prefs);
+  const atOnce = input.notificationType === AT_ONCE;
+  const on = atOnce || categoryEnabled(category, prefs);
   if (!on && !always) return { action: "skip", reason: "category_off" };
   const timezone = input.timezone ?? "UTC";
-  if (!input.overdue && inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
+  if (!atOnce && !input.overdue && inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
     return { action: "wait", until: quietEndsAt(nowUtcMs, timezone, prefs?.quietHours) };
   }
   const wantsEmail =
