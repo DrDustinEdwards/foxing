@@ -7,10 +7,7 @@ import { ButtonLink } from "capsomer/react/link";
 const roomPath = (readSlug: string, meetingId: string) =>
   `/reads/${encodeURIComponent(readSlug)}/meetings/${encodeURIComponent(meetingId)}/room`;
 
-/**
- * What a meeting page mounts for a meeting with `videoRoom`. `readSlug` may be the read's id.
- * @public The meeting page is the AI thread's and is not on main yet; drop this tag when it mounts the card.
- */
+/** What a meeting page mounts for a meeting with `videoRoom`. `readSlug` may be the read's or the club's id. */
 export function RoomCard({ readSlug, meetingId }: { readSlug: string; meetingId: string }) {
   const status = useLiveRoomStatus(meetingId);
   if (!status) return null;
