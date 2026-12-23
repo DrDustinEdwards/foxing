@@ -23,6 +23,7 @@ import {
   paymentsOf,
   post,
   seatOf,
+  startSeat,
   seedChapters,
   seedRead,
   sweep,
@@ -119,8 +120,7 @@ describe("a club's dues", () => {
     const orderId = await pay(f, "/reads/c1/checkout", "ann");
     expect(f.asked.sessions[0].line).toMatchObject({
       amountCents: 2400,
-      monthly: true,
-      yearly: true,
+      interval: "year",
     });
     expect((await seatOf("c1", "ann"))?.status).toBe("active");
     expect((await seatOf("r1", "ann"))?.status).toBe("active");
@@ -479,8 +479,10 @@ describe("a seat given to someone else", () => {
     expect(await preview("cy")).toBeNull();
     expect((await seatOf("c1", "bob"))?.status).toBe("active");
     expect(await orderOf(orderId)).toMatchObject({ forUserId: "bob" });
+    // Cy, who came too late, keeps the seat they were already paying for.
+    await startSeat(f, "c1", "cy");
     expect((await post(f, `/gifts/${code}/claim`, "cy")).status).toBe(409);
-    expect(await seatOf("c1", "cy")).toBeUndefined();
+    expect((await seatOf("c1", "cy"))?.status).toBe("pending_payment");
     // Claimed, its link is spent.
     const after = await json<{ gifts: W.Gift[] }>(await call(f, "GET", "/reads/c1/gifts", "ann"));
     expect(after.gifts[0].code).toBeNull();
@@ -529,7 +531,7 @@ describe("a seat given to someone else", () => {
 
     const orderId = await pay(f, "/reads/c1/gift", "ann");
     // A gift is one payment, never a subscription.
-    expect(f.asked.sessions.at(-1)?.line).toMatchObject({ monthly: false });
+    expect(f.asked.sessions.at(-1)?.line).toMatchObject({ interval: null });
     await post(f, `/gifts/${(await orderOf(orderId)).giftCode}/claim`, "bob");
     expect(await noticesOf("gift_claimed")).toEqual([
       ["ann", expect.stringContaining(" now has the seat you gave in ")],

@@ -1,9 +1,10 @@
 // What a companion request may draw on, worked out on the server from the reader's own records: the app sends a book, an action and
-// at most a selection, never a chapter or a place. Every answer here comes through the gate, so nothing a reader has not reached, and
-// no book that does not allow AI, can reach the model, selected text included.
+// at most a selection, never a chapter or a place. Every answer here comes through the gate, so no text of ours that a reader has not
+// reached, and no book that does not allow AI, can reach the model. A selection is sent as the app gives it: words the reader chose,
+// which open no more of the book.
 import { eq } from "drizzle-orm";
 import { chapterText } from "../domain/chapter-text";
-import { ensureChapters, listChapters } from "../domain/chapters";
+import { ensureChapters, listChapters, storedBookReader } from "../domain/chapters";
 import { finishedChapterIds, savedPlace } from "../domain/reader-chapters";
 import { DomainError, domainErrors } from "../domain/errors";
 import { bookAccess, mayOpenChapter, readGate } from "../domain/read-gate";
@@ -83,10 +84,16 @@ export async function readingFor(
       (finished ? finished.has(c.id) : c.position < (current?.position ?? 0)),
   );
 
+  // Each file is read once a request, however many times its text is asked for.
+  const stored = storedBookReader(deps.bucket, book.slug);
+  const files = new Map<string, ReturnType<typeof stored>>();
+  const read = (path: string) => {
+    if (!files.has(path)) files.set(path, stored(path));
+    return files.get(path)!;
+  };
   const textOf = (c: { id: string }) =>
     chapterText(
-      deps.bucket,
-      book.slug,
+      read,
       chapters.find((x) => x.id === c.id)!,
     );
   // A run of chapters: as many as fit go whole, the nearest first; the rest of the run stays among the summaries.
@@ -114,12 +121,12 @@ export async function readingFor(
 
   let text: string | null = null;
   if (current && mayOpen(current.id)) {
-    text = await chapterText(deps.bucket, book.slug, current, leading ? undefined : place!);
+    text = await chapterText(read, current, leading ? undefined : place!);
     // A selection can sit just past the last saved place, which trails the page by one save: the reader has plainly read that far.
     // Only that far: text further on is not taken on the app's word.
     const wanted = req.selection?.text.trim();
     if (wanted && !text.includes(wanted)) {
-      const whole = await chapterText(deps.bucket, book.slug, current);
+      const whole = await textOf(current);
       const end = whole.indexOf(wanted) + wanted.length;
       if (end >= wanted.length && end <= text.length + SELECTION_REACH) text = whole.slice(0, end);
     }
@@ -136,7 +143,7 @@ export async function readingFor(
   );
 
   const unread = current
-    ? chapters.filter((c) => c.position < current.position && !before.includes(c)).length
+    ? chapters.filter((c) => c.position < current.position && !titles.has(c.id)).length
     : 0;
   return fitReading({
     unread,
@@ -158,5 +165,6 @@ export async function digestQueuedChapter(
   const [book] = await db.select().from(books).where(eq(books.id, bookId));
   const chapter = book && (await listChapters(db, book.id)).find((c) => c.id === chapterId);
   if (!book || !chapter || !aiAllowed(book)) return;
-  await digestChapter(db, caller, book, chapter, await chapterText(bucket, book.slug, chapter));
+  const text = await chapterText(storedBookReader(bucket, book.slug), chapter);
+  await digestChapter(db, caller, book, chapter, text);
 }

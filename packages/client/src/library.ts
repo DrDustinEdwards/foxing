@@ -1,31 +1,23 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
-import { useEffect } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { qs } from "./http";
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
 import { patch, useSeededQuery } from "capsomer/react/data";
-import { useWrite } from "./query";
+import { useClockedQuery, useWrite, whilePreparing } from "./query";
 
 export function useLibrary<S extends W.LibraryEntry[] | undefined = undefined>(seed?: S) {
   const api = useApi();
-  const library = useSeededQuery(
+  return useClockedQuery(
     {
       queryKey: keys.library,
       queryFn: () => api.get<{ library: W.LibraryEntry[] }>("/library").then((r) => r.library),
+      // An upload is unpacked after its answer: look again until it is ready or has failed.
     },
+    whilePreparing((list: W.LibraryEntry[]) => list.some((e) => e.fileStatus === "preparing")),
     seed,
   );
-  // An upload is unpacked after its answer: look again until it is ready or has failed.
-  const preparing = library.data?.some((e) => e.fileStatus === "preparing") ?? false;
-  const { refetch } = library;
-  useEffect(() => {
-    if (!preparing) return;
-    const timer = setInterval(() => void refetch(), 3000);
-    return () => clearInterval(timer);
-  }, [preparing, refetch]);
-  return library;
 }
 
 export function useMyBook<S extends W.MyBookState | undefined = undefined>(
@@ -37,17 +29,17 @@ export function useMyBook<S extends W.MyBookState | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.myBook(bookId),
-      queryFn: () => api.get<W.MyBookState>(`/library/${bookId}`),
+      queryFn: () => api.get<W.MyBookState>(path`/library/${bookId}`),
       enabled,
     },
     seed,
   );
 }
 
-export interface SetStatusVars {
+interface SetStatusVars {
   bookId: string;
   status: W.ShelfStatus | null;
-  book?: W.BookRef;
+  book?: W.BookRef & { readable?: boolean };
 }
 
 export function useSetBookStatus() {
@@ -58,8 +50,8 @@ export function useSetBookStatus() {
       queued
         ? queued({ bookId, status })
         : status === null
-          ? api.delete(`/library/${bookId}`)
-          : api.put(`/library/${bookId}`, { status }),
+          ? api.delete(path`/library/${bookId}`)
+          : api.put(path`/library/${bookId}`, { status }),
     optimistic: ({ bookId, status, book }) => [
       patch<W.LibraryEntry[]>(keys.library, (list) => {
         if (status === null) return list.filter((e) => e.bookId !== bookId);
@@ -82,6 +74,7 @@ export function useSetBookStatus() {
             coverUrl: book.coverUrl,
             updatedAt: Date.now(),
             finishedAt: status === "finished" ? Date.now() : null,
+            readable: book.readable ?? false,
             fileStatus: null,
             fileProblem: null,
           },
@@ -90,8 +83,14 @@ export function useSetBookStatus() {
       }),
       patch<W.MyBookState>(keys.myBook(bookId), (s) => ({ ...s, status })),
     ],
-    // A finish moves goal progress and the streak's finished count.
-    invalidates: ({ bookId }) => [keys.library, keys.myBook(bookId), keys.goals, keys.streak],
+    // A finish moves goal progress, the statistics, and the streak's finished count.
+    invalidates: ({ bookId }) => [
+      keys.library,
+      keys.myBook(bookId),
+      keys.goals,
+      keys.streak,
+      keys.stats,
+    ],
   });
 }
 
@@ -109,7 +108,12 @@ export function useShelves<S extends W.Shelf[] | undefined = undefined>(seed?: S
 export function useShelf<S extends W.ShelfDetail | undefined = undefined>(id: string, seed?: S) {
   const api = useApi();
   return useSeededQuery(
-    { queryKey: keys.shelf(id), queryFn: () => api.get<W.ShelfDetail>(`/shelves/${id}`) },
+    {
+      queryKey: keys.shelf(id),
+      queryFn: () => api.get<W.ShelfDetail>(path`/shelves/${id}`),
+      // No shelf is open: there is nothing to ask for.
+      enabled: id !== "",
+    },
     seed,
   );
 }
@@ -125,7 +129,7 @@ export function useCreateShelf() {
 export function useDeleteShelf() {
   const api = useApi();
   return useWrite<{ id: string }>({
-    write: ({ id }) => api.delete(`/shelves/${id}`),
+    write: ({ id }) => api.delete(path`/shelves/${id}`),
     optimistic: ({ id }) => [patch<W.Shelf[]>(keys.shelves, (s) => s.filter((x) => x.id !== id))],
     invalidates: ({ id }) => [keys.shelves, keys.shelf(id)],
   });
@@ -136,8 +140,8 @@ export function useToggleShelfBook() {
   return useWrite<{ shelfId: string; bookId: string; on: boolean }>({
     write: ({ shelfId, bookId, on }) =>
       on
-        ? api.post(`/shelves/${shelfId}/books`, { bookId })
-        : api.delete(`/shelves/${shelfId}/books/${bookId}`),
+        ? api.post(path`/shelves/${shelfId}/books`, { bookId })
+        : api.delete(path`/shelves/${shelfId}/books/${bookId}`),
     optimistic: ({ shelfId, bookId, on }) => [
       patch<W.MyBookState>(keys.myBook(bookId), (s) => ({
         ...s,
@@ -164,7 +168,7 @@ export function useGoals<S extends W.GoalWithProgress[] | undefined = undefined>
   );
 }
 
-export type NewGoal = Omit<W.Goal, "id" | "month" | "week"> & { month?: number; week?: number };
+type NewGoal = Omit<W.Goal, "id" | "month" | "week"> & { month?: number; week?: number };
 
 export function useCreateGoal() {
   const api = useApi();
@@ -177,7 +181,7 @@ export function useCreateGoal() {
 export function useUpdateGoal() {
   const api = useApi();
   return useWrite<{ id: string; target: number }>({
-    write: ({ id, target }) => api.patch(`/goals/${id}`, { target }),
+    write: ({ id, target }) => api.patch(path`/goals/${id}`, { target }),
     optimistic: ({ id, target }) => [
       patch<W.GoalWithProgress[]>(keys.goals, (g) =>
         g.map((row) => (row.goal.id === id ? { ...row, goal: { ...row.goal, target } } : row)),
@@ -190,7 +194,7 @@ export function useUpdateGoal() {
 export function useDeleteGoal() {
   const api = useApi();
   return useWrite<{ id: string }>({
-    write: ({ id }) => api.delete(`/goals/${id}`),
+    write: ({ id }) => api.delete(path`/goals/${id}`),
     optimistic: ({ id }) => [
       patch<W.GoalWithProgress[]>(keys.goals, (g) => g.filter((row) => row.goal.id !== id)),
     ],
@@ -244,7 +248,7 @@ export function useVocabulary<S extends W.VocabularyWord[] | undefined = undefin
 export function useSetMastered() {
   const api = useApi();
   return useWrite<{ id: string; mastered: boolean }>({
-    write: ({ id, mastered }) => api.patch(`/vocabulary/${id}`, { mastered }),
+    write: ({ id, mastered }) => api.patch(path`/vocabulary/${id}`, { mastered }),
     optimistic: ({ id, mastered }) => [
       patch<W.VocabularyWord[]>(keys.vocabulary, (words) =>
         words.map((w) => (w.id === id ? { ...w, mastered } : w)),
@@ -262,19 +266,38 @@ export function useNotifications<S extends W.NotificationsPage | undefined = und
   );
 }
 
+/** Every notification, newest first, a page at a time. */
+export function useNotificationPages() {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: keys.notificationPages,
+    queryFn: ({ pageParam }) =>
+      api.get<W.NotificationsPage>(`/notifications${qs({ cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
 export function useMarkNotificationsRead() {
   const api = useApi();
   return useWrite<{ ids?: string[] } | void>({
     write: (vars) => api.post("/notifications/read", vars?.ids ? { ids: vars.ids } : { all: true }),
-    optimistic: (vars) => [
-      patch<W.NotificationsPage>(keys.notifications, (page) => {
-        const ids = vars?.ids ? new Set(vars.ids) : null;
-        const notifications = page.notifications.map((n) =>
-          !ids || ids.has(n.id) ? { ...n, isRead: true } : n,
-        );
-        return { ...page, notifications, unread: notifications.filter((n) => !n.isRead).length };
-      }),
-    ],
+    optimistic: (vars) => {
+      const now = (n: W.NotificationItem) => !n.isRead && (!vars?.ids || vars.ids.includes(n.id));
+      const read = (page: W.NotificationsPage): W.NotificationsPage => ({
+        ...page,
+        notifications: page.notifications.map((n) => (now(n) ? { ...n, isRead: true } : n)),
+        // The count is of every notification, not of this page's.
+        unread: vars?.ids ? page.unread - page.notifications.filter(now).length : 0,
+      });
+      return [
+        patch<W.NotificationsPage>(keys.notifications, read),
+        patch<InfiniteData<W.NotificationsPage>>(keys.notificationPages, (all) => ({
+          ...all,
+          pages: all.pages.map(read),
+        })),
+      ];
+    },
     invalidates: () => [keys.notifications],
   });
 }
@@ -292,7 +315,7 @@ export function useUploadBook() {
 export function useDeleteUpload() {
   const api = useApi();
   return useWrite<{ bookId: string }>({
-    write: ({ bookId }) => api.delete(`/uploads/${bookId}`),
+    write: ({ bookId }) => api.delete(path`/uploads/${bookId}`),
     invalidates: () => [keys.library],
   });
 }

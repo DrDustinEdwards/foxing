@@ -7,7 +7,6 @@ import { useCompanionPanel } from "./reader-companion";
 import { SidePanel } from "./reader-panels";
 
 const SENSES_SHOWN = 6;
-const LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 /** A selection the dictionary can hold: up to four words ("by and by"). */
 export function isDefinable(text: string): boolean {
@@ -80,7 +79,7 @@ function DictionaryPanel({ text, onMore }: { text: string; onMore: () => void })
               {entry.credit.source}
             </a>
             , shortened.{" "}
-            <a href={LICENSE_URL} target="_blank" rel="noreferrer">
+            <a href={entry.credit.licenseUrl} target="_blank" rel="noreferrer">
               {entry.credit.license}
             </a>
             .

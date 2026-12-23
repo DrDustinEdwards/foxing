@@ -13,9 +13,8 @@ import { pressed } from "@foxing/client/talk-words";
 import { type BookClubCard, type CreateBookClubInput, GENRES } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
-import { Check, Choice, Line, TextField } from "@/components/reads/lead-ui";
+import { Check, Choice, FieldLabel, Line, TextField } from "@/components/ui/form-parts";
 import { JoiningFields, WhoFindsIt } from "@/components/reads/read-fields";
-import { FieldLabel } from "@/components/ui/form-field";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { Pill } from "@/components/ui/pill";
 
@@ -44,7 +43,7 @@ export function ClubSheet({
   const [was] = useState(() => clubDraft(club, leading));
   const [fields, setFields] = useState(was);
   const [problem, setProblem] = useState<string | null>(null);
-  const edit = (change: Partial<ClubDraft>) => setFields({ ...fields, ...change });
+  const edit = (change: Partial<ClubDraft>) => setFields((f) => ({ ...f, ...change }));
 
   async function save() {
     const input = club ? clubChanges(fields, was) : newClubFrom(fields);
@@ -133,7 +132,7 @@ export function ClubSheet({
             onChange={(memberApproval) => edit({ memberApproval })}
           />
           <Check
-            label="For adults: joining asks people to say they are 18 or over"
+            label="For adults: joining asks people to say they are 18 or older"
             on={fields.adultsOnly}
             onChange={(adultsOnly) => edit({ adultsOnly })}
           />

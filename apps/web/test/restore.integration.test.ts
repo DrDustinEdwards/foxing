@@ -49,7 +49,7 @@ describe("admin user-detail operator mutations", () => {
 
   it("deletes a user but not the acting admin", async () => {
     const self = await call("/admin/users/admin", "admin", { method: "DELETE" });
-    expect(self.status).toBe(422);
+    expect(self.status).toBe(403);
     const res = await call("/admin/users/reader", "admin", { method: "DELETE" });
     expect(res.status).toBe(200);
     const db = createDb(env.DB);

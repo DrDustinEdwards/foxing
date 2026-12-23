@@ -29,7 +29,7 @@ async function waitForRenderedText(page: Page, minChars = 120): Promise<void> {
     .toBeGreaterThan(minChars);
 }
 
-test.describe("reader", () => {
+test.describe("reader", { tag: "@live" }, () => {
   test("opens, renders, paginates, and jumps via the TOC", async ({ page }) => {
     await page.goto(`/read/${SLUG}`);
 

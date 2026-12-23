@@ -1,5 +1,5 @@
 // The two RealtimeKit presets every Foxing room uses. A preset is RealtimeKit's set of permissions for a participant; the rules a
-// person agreed to (rebuild-plan.md section 5, video rooms) that RealtimeKit itself enforces are written here and nowhere else:
+// person agreed to that RealtimeKit itself enforces are written here and nowhere else:
 // no recording, no livestream, no screen sharing, no chat or files, and a waiting room the host lets people out of. The fields are
 // the ones Cloudflare's API lists as required for POST .../presets (api.cloudflare.com, read 2026-12-22).
 //
@@ -54,7 +54,7 @@ const ui = {
 function permissions(host: boolean) {
   return {
     // A member waits until a host accepts them; the host skips the waiting room and is the one who accepts. The API names the
-    // three values and does not describe them: steps/06-video-rooms-setup.md has Dustin check this one with a second account.
+    // three values and does not describe them, so this one still has to be tried with two accounts.
     waiting_room_type: host ? "SKIP" : "SKIP_ON_ACCEPT",
     accept_waiting_requests: host,
     // The host mutes a person or turns a camera off. Removing goes through Foxing's server so it is kept (video-rooms.ts).

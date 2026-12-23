@@ -1,4 +1,4 @@
-import type { BookCard, BookRef, ProfileSummary, Visibility } from "./common";
+import type { BookCard, BookRef, NextCursor, ProfileSummary, Visibility } from "./common";
 
 export type FeedRow =
   | {
@@ -14,8 +14,7 @@ export type FeedRow =
 
 export interface FeedPage {
   rows: FeedRow[];
-  /** `<ms>.<id>` of the last row (site-runtime ./d1 encodeCursor), or null on the last page. */
-  nextCursor: string | null;
+  nextCursor: NextCursor;
 }
 
 export interface ProfileBook {
@@ -39,7 +38,7 @@ export interface DiaryEntry {
   held?: boolean;
 }
 
-export interface ListSummary {
+interface ListSummary {
   id: string;
   title: string;
   slug: string | null;
@@ -56,7 +55,7 @@ export interface MyList {
   covers: string[];
 }
 
-export interface ActivityItem {
+interface ActivityItem {
   id: string;
   type: string;
   bookId: string | null;
@@ -79,7 +78,13 @@ export interface PublicProfile {
 export type ProfilePage =
   | {
       isPrivate: true;
-      profile: { username: string; displayName: string | null; avatarUrl: string | null };
+      /** The id is what a report or a block names. */
+      profile: {
+        id: string;
+        username: string;
+        displayName: string | null;
+        avatarUrl: string | null;
+      };
     }
   | {
       isPrivate: false;
@@ -91,7 +96,8 @@ export type ProfilePage =
       viewerHasAsCloseFriend: boolean;
       followerCount: number;
       followingCount: number;
-      booksRead: number;
+      /** Null when the reader keeps their progress to themselves. */
+      booksRead: number | null;
       highlightCount: number;
       publicShelves: { id: string; name: string; bookCount: number }[];
       finishedBooks: ProfileBook[];
@@ -122,3 +128,12 @@ export interface ListPage {
   liked: boolean;
   books: { bookId: string; note: string | null; position: number; book: BookCard | null }[];
 }
+
+/** How a person is written wherever they are named. `nobody` stands for one whose account is gone, or who has no name yet. */
+export const personName = (
+  p: { displayName: string | null; username?: string | null } | null | undefined,
+  nobody = "A reader",
+) => p?.displayName ?? p?.username ?? nobody;
+
+/** A username, lowercased: the forms and the server read this one. */
+export const USERNAME_RE = /^[a-z0-9_]{3,30}$/;

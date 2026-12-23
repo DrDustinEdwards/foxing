@@ -14,7 +14,11 @@ export default function PickClub() {
   const picks = (club.data?.picks ?? []).filter((p) => p.book);
 
   return (
-    <PickScreen title={club.data?.shortName ?? "Picks"} loading={club.isPending}>
+    <PickScreen
+      title={club.data?.shortName ?? "Picks"}
+      query={club}
+      notFound="These picks are not here."
+    >
       {club.data?.description ? (
         <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>
           {club.data.description}
@@ -30,7 +34,7 @@ export default function PickClub() {
               : undefined
           }
           note={p.curatorQuote ? `“${p.curatorQuote}”` : null}
-          onPress={() => router.push(`/book/${p.book!.slug}` as never)}
+          onPress={() => router.push(`/book/${p.book!.slug}`)}
         />
       ))}
     </PickScreen>

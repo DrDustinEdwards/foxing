@@ -1,12 +1,25 @@
 // Finding a book club or a read to join: search, a genre, "for you", and the readers who started a book this week. Every query here
 // finds only what anyone may be shown in a list: public, published, not canceled, not closed, and never a book's forum.
-import { likeContains } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import type { Db } from "../db";
+import { type Db, likeContains, notInList } from "../db";
 import { SEATED } from "../domain/membership";
 import { books, clubMembers, clubs, follows, readThroughs, userBooks } from "../schema";
-import type { Club } from "./clubs";
+import { type Club, isBookClub, listed } from "./clubs";
+import { DAY_MS } from "../time";
 
 export interface FindQuery {
   q?: string;
@@ -14,18 +27,10 @@ export interface FindQuery {
 }
 
 const SHOWN = 50;
-const WEEK_MS = 7 * 86_400_000;
+const WEEK_MS = 7 * DAY_MS;
 
-const listed = and(
-  eq(clubs.visibility, "public"),
-  isNotNull(clubs.publishedAt),
-  isNull(clubs.cancelledAt),
-  isNull(clubs.deletedAt),
-  eq(clubs.isForum, false),
-  eq(clubs.isWriter, false),
-);
 const kinds = {
-  club: and(isNull(clubs.currentBookId), isNull(clubs.clubId)),
+  club: isBookClub,
   read: and(isNotNull(clubs.currentBookId), isNull(clubs.clubId)),
 };
 export type FindKind = keyof typeof kinds;
@@ -37,19 +42,16 @@ export const booksLike = (db: Db, q: string) =>
     .from(books)
     .where(or(likeContains(books.title, q), likeContains(books.author, q)));
 
-/** The books of one genre: `books.subjects` holds the genre slugs. */
-export const booksOfGenre = (db: Db, genre: string) =>
-  db
-    .select({ id: books.id })
-    .from(books)
-    .where(sql`exists (select 1 from json_each(${books.subjects}) where value = ${genre})`);
+/** The books of one genre. */
+export const booksOfGenre = (genre: string) =>
+  sql`(SELECT book_id FROM book_subjects WHERE subject = ${genre})`;
 
 // The newest post in the club or in any of its reads. A club nobody has written in yet sorts by the day it was made.
 const lastTalk = sql<number>`coalesce((
   select max(p.created_at) from club_posts p
   join club_threads t on t.id = p.thread_id
   join clubs r on r.id = t.club_id
-  where (r.id = "clubs"."id" or r.club_id = "clubs"."id") and p.held_at is null
+  where (r.id = "clubs"."id" or r.club_id = "clubs"."id") and p.held_at is null and p.is_removed = 0
 ), "clubs"."created_at")`;
 
 /** Public book clubs, the one talked in most lately first. The words match its name, its about text, or a book it is reading. */
@@ -96,14 +98,9 @@ const rowsById = async (db: Db, ids: string[], kind: FindKind): Promise<Club[]> 
   return rows.sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0));
 };
 
-/** Every club and read the person has a row in, whatever its status: none of them is suggested again. */
-async function heldIds(db: Db, userId: string): Promise<Set<string>> {
-  const rows = await db
-    .select({ id: clubMembers.clubId })
-    .from(clubMembers)
-    .where(eq(clubMembers.userId, userId));
-  return new Set(rows.map((r) => r.id));
-}
+/** The person has no row in the club, whatever its status: one they left or were turned away from is not suggested again. */
+const notHeld = (userId: string, clubId: SQLWrapper) =>
+  sql`not exists (select 1 from club_members h where h.club_id = ${clubId} and h.user_id = ${userId})`;
 
 /**
  * Clubs (or reads) reading a book on the person's shelf, newest first. For a club the rows are the clubs whose reads hold such a
@@ -115,26 +112,24 @@ export async function onShelf(
   kind: FindKind,
   limit: number,
 ): Promise<{ rows: Club[]; bookIds: Set<string> }> {
-  const [held, reads] = await Promise.all([
-    heldIds(db, userId),
-    db
-      .select({ id: clubs.id, clubId: clubs.clubId, bookId: clubs.currentBookId })
-      .from(clubs)
-      .where(
-        and(
-          listed,
-          isNull(clubs.finishedAt),
-          kind === "club" ? isNotNull(clubs.clubId) : isNull(clubs.clubId),
-          inArray(
-            clubs.currentBookId,
-            db.select({ id: userBooks.bookId }).from(userBooks).where(eq(userBooks.userId, userId)),
-          ),
+  const open = await db
+    .select({ id: clubs.id, clubId: clubs.clubId, bookId: clubs.currentBookId })
+    .from(clubs)
+    .where(
+      and(
+        listed,
+        isNull(clubs.finishedAt),
+        notHeld(userId, clubs.id),
+        notHeld(userId, clubs.clubId),
+        kind === "club" ? isNotNull(clubs.clubId) : isNull(clubs.clubId),
+        inArray(
+          clubs.currentBookId,
+          db.select({ id: userBooks.bookId }).from(userBooks).where(eq(userBooks.userId, userId)),
         ),
-      )
-      .orderBy(desc(clubs.createdAt))
-      .limit(SHOWN),
-  ]);
-  const open = reads.filter((r) => !held.has(r.id) && !(r.clubId && held.has(r.clubId)));
+      ),
+    )
+    .orderBy(desc(clubs.createdAt))
+    .limit(SHOWN);
   const ids = [...new Set(open.map((r) => (kind === "club" ? r.clubId : r.id) ?? ""))];
   return {
     rows: await rowsById(db, ids.slice(0, limit), kind),
@@ -149,35 +144,33 @@ export async function withFriends(
   kind: FindKind,
   limit: number,
 ): Promise<{ row: Club; friendIds: string[] }[]> {
-  const [held, seats] = await Promise.all([
-    heldIds(db, userId),
-    db
-      .select({ clubId: clubMembers.clubId, userId: clubMembers.userId })
-      .from(clubMembers)
-      .where(
-        and(
-          inArray(clubMembers.status, SEATED),
-          inArray(
-            clubMembers.userId,
-            db
-              .select({ id: follows.followingId })
-              .from(follows)
-              .where(eq(follows.followerId, userId)),
-          ),
-          inArray(
-            clubMembers.clubId,
-            db
-              .select({ id: clubs.id })
-              .from(clubs)
-              .where(and(listed, kinds[kind], isNull(clubs.finishedAt))),
-          ),
+  const seats = await db
+    .select({ clubId: clubMembers.clubId, userId: clubMembers.userId })
+    .from(clubMembers)
+    .where(
+      and(
+        inArray(clubMembers.status, SEATED),
+        notHeld(userId, clubMembers.clubId),
+        inArray(
+          clubMembers.userId,
+          db
+            .select({ id: follows.followingId })
+            .from(follows)
+            .where(eq(follows.followerId, userId)),
         ),
-      )
-      .limit(500),
-  ]);
+        inArray(
+          clubMembers.clubId,
+          db
+            .select({ id: clubs.id })
+            .from(clubs)
+            .where(and(listed, kinds[kind], isNull(clubs.finishedAt))),
+        ),
+      ),
+    )
+    .orderBy(desc(clubMembers.joinedAt))
+    .limit(500);
   const friends = new Map<string, string[]>();
   for (const s of seats) {
-    if (held.has(s.clubId)) continue;
     friends.set(s.clubId, [...(friends.get(s.clubId) ?? []), s.userId]);
   }
   const ids = [...friends.keys()].sort(
@@ -207,29 +200,49 @@ export async function startedThisWeek(
   return row?.n ?? 0;
 }
 
+const thisWeeks = (bookId: string, now: Date) =>
+  and(
+    listed,
+    kinds.read,
+    eq(clubs.currentBookId, bookId),
+    eq(clubs.selfPaced, true),
+    eq(clubs.memberApproval, false),
+    eq(clubs.adultsOnly, false),
+    isNull(clubs.priceCents),
+    isNull(clubs.finishedAt),
+    gte(clubs.createdAt, new Date(now.getTime() - WEEK_MS)),
+  );
+
 /**
  * This week's open reads of a book, newest first: free, at each reader's own pace, anyone may walk in. The caller takes the first
  * with a seat left.
  */
-export function weekReads(db: Db, bookId: string, now: Date): Promise<Club[]> {
+export function weekReads(db: Db, bookId: string, now: Date, limit = 5): Promise<Club[]> {
   return db
     .select()
     .from(clubs)
-    .where(
-      and(
-        listed,
-        kinds.read,
-        eq(clubs.currentBookId, bookId),
-        eq(clubs.selfPaced, true),
-        eq(clubs.memberApproval, false),
-        eq(clubs.adultsOnly, false),
-        isNull(clubs.priceCents),
-        isNull(clubs.finishedAt),
-        gte(clubs.createdAt, new Date(now.getTime() - WEEK_MS)),
-      ),
-    )
+    .where(thisWeeks(bookId, now))
     .orderBy(desc(clubs.createdAt))
-    .limit(5);
+    .limit(limit);
+}
+
+/** Publishes a draft as the week's read of its book, in one statement, unless another (not one of `known`) got there first. */
+export async function publishAsWeekRead(
+  db: Db,
+  draft: { id: string; bookId: string },
+  known: string[],
+  now: Date,
+): Promise<Club | undefined> {
+  const other = db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(and(thisWeeks(draft.bookId, now), notInList(clubs.id, known)));
+  const [published] = await db
+    .update(clubs)
+    .set({ publishedAt: now, updatedAt: now })
+    .where(and(eq(clubs.id, draft.id), notExists(other)))
+    .returning();
+  return published;
 }
 
 /** The listed book clubs, for the sitemap. */

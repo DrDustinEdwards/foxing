@@ -226,6 +226,12 @@ describe("a place in the club and a seat in its read", () => {
     expect(await status(read.id, "bob")).toBeUndefined();
     await post(`/reads/${id}/seats/bob/approve`, "lead");
     expect(await status(read.id, "bob")).toBe("active");
+    // The notice says it is a club's, so a tap opens the club's page.
+    const [told] = await db()
+      .select({ data: schema.notifications.data })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.type, "club_approval"));
+    expect(told.data).toEqual({ clubId: id, isClub: true });
   });
 
   it("lets nobody outside the club join its read, and a member who left the read come back", async () => {

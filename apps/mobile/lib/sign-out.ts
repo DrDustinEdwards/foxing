@@ -1,24 +1,35 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
 
 import { api, authClient, queryClient } from "@/lib/api";
 import { clearBookFiles } from "@/lib/book-file";
 import { forgetBook } from "@/lib/epub-content";
-import { cancelReminders } from "@/lib/local-notifications";
+import { HAPTICS_KEY } from "@/lib/haptics";
+import { cancelReminders, PUSH_ASKED_KEY } from "@/lib/local-notifications";
 import { PUSH_TOKEN_KEY } from "@/lib/push";
-import { clearQueue } from "@/lib/sync-queue";
+import { pagesSaved } from "@/lib/saved-pages";
+import { closeStore } from "@/lib/store";
+import { PENDING_JOIN_KEY } from "./web-url";
 
-// Per-device settings and history that belong to the signed-in reader, not to the device.
-const READER_KEYS = ["recent_searches", "notification_prefs", "reading_defaults", PUSH_TOKEN_KEY];
+/** What belongs to the phone, not to a reader. Everything else in its storage goes with the reader. */
+const PHONE_KEYS = [HAPTICS_KEY, PUSH_ASKED_KEY, PENDING_JOIN_KEY];
 
-/** Drops what this phone holds for the signed-in reader: unsynced writes, book files, reminders, settings and loaded pages. */
+/** Drops what this phone holds for its readers: unsynced writes, settings, book files, reminders, and loaded pages. */
 export async function clearDevice(): Promise<void> {
-  await clearQueue();
-  await cancelReminders();
-  await clearBookFiles().catch(() => {});
-  forgetBook();
-  await AsyncStorage.removeMany(READER_KEYS).catch(() => {});
+  // The loaded pages first: a save of them after this finds none, so the folder deleted below stays gone.
   queryClient.clear();
+  forgetBook();
+  await pagesSaved();
+  const steps = await Promise.allSettled([
+    AsyncStorage.getAllKeys().then((all) =>
+      AsyncStorage.removeMany(all.filter((key) => !PHONE_KEYS.includes(key))),
+    ),
+    clearBookFiles(),
+    cancelReminders(),
+    closeStore(),
+  ]);
+  for (const step of steps) if (step.status === "rejected") Sentry.captureException(step.reason);
 }
 
 /**

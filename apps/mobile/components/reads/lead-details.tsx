@@ -20,12 +20,14 @@ import { codePicture } from "@foxing/client/code-picture";
 import type { UpdateReadInput } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Share, View } from "react-native";
+import { View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
-import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
+import { Check, Heading, Line, Problem, TextField, confirmAct } from "@/components/ui/form-parts";
 import { AboutField, ReadFields } from "@/components/reads/read-fields";
 import { Button } from "@/components/ui/button";
 import { changedFields, fieldsOfRead, fieldsProblem } from "@foxing/client/read-form";
+import { shareText } from "@/lib/share-file";
+import { webPage } from "@/lib/web-url";
 
 type Props = { page: LeaderPage; isLeader: boolean };
 
@@ -89,7 +91,7 @@ function DetailsForm({ page, isLeader }: Props) {
       ) : null}
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Button
-          label={update.pending ? "Saving..." : "Save"}
+          label={update.pending ? "Saving…" : "Save"}
           disabled={update.pending}
           onPress={() => void save()}
         />
@@ -134,7 +136,7 @@ export function JoinLink({
   const invite = useInviteBox(readId);
   const [picture, setPicture] = useState(false);
   if (!code) return null;
-  const link = `https://foxing.app/join/${code}`;
+  const link = webPage(`join/${code}`);
   return (
     <View style={{ gap: 8 }}>
       <Heading>Join link</Heading>
@@ -142,7 +144,7 @@ export function JoinLink({
         {link}
       </Line>
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-        <Button label="Share" onPress={() => void Share.share({ message: link })} />
+        <Button label="Share" onPress={() => shareText(link)} />
         <Button
           label={picture ? "Hide the code picture" : "Show a code picture to scan"}
           quiet
@@ -153,7 +155,16 @@ export function JoinLink({
             label="Make a new link"
             quiet
             disabled={rotate.pending}
-            onPress={() => rotate.fire({ readId })}
+            onPress={() =>
+              confirmAct({
+                title: "Make a new link?",
+                body: ["The link you have sent stops working at once."],
+                action: "Make a new link",
+                cancelLabel: "Keep this one",
+                destructive: true,
+                perform: () => rotate.fire({ readId }),
+              })
+            }
           />
         ) : null}
       </View>
@@ -206,7 +217,7 @@ function Pause({ readId }: { readId: string }) {
         onChangeText={setDays}
       />
       <Button
-        label={pause.pending ? "Moving..." : "Move the dates"}
+        label={pause.pending ? "Moving…" : "Move the dates"}
         quiet
         disabled={pause.pending}
         onPress={() => void onPause()}
@@ -225,7 +236,7 @@ function NextRead({ page }: { page: LeaderPage }) {
 
   async function start() {
     const made = await next.run({ readId: page.read.id, title: title.trim() });
-    if (made) router.push(`/reads/${made.read.id}/lead` as never);
+    if (made) router.push(`/reads/${made.read.id}/lead`);
   }
 
   return (
@@ -234,7 +245,7 @@ function NextRead({ page }: { page: LeaderPage }) {
       <Line>A new draft. Everyone with a seat here is invited to it when you publish.</Line>
       <TextField label="Its title" maxLength={120} value={title} onChangeText={setTitle} />
       <Button
-        label={next.pending ? "Starting..." : "Start the draft"}
+        label={next.pending ? "Starting…" : "Start the draft"}
         quiet
         disabled={next.pending || !title.trim()}
         onPress={() => void start()}

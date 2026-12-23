@@ -4,13 +4,14 @@ import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Line } from "@/components/reads/lead-ui";
+import { inputStyle, Line, Problem, confirmRemove } from "@/components/ui/form-parts";
 import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
-import { inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { clientId } from "@/lib/sync-queue";
+import { CARD } from "@/components/ui/card";
+import { SpoilerGate } from "@/components/ui/spoiler-gate";
 
 // The notes on a chapter's page: the leaders' and the group's, each followed by its answers. A seat likes and answers; the people
 // leading pin a note and take one down; a note's own writer deletes it.
@@ -69,39 +70,37 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
   };
 
   return (
-    <View
-      className="p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-      style={{ marginLeft: note.parentId ? 20 : 0 }}
-    >
-      {note.quote ? (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 14,
-            lineHeight: 20,
-            fontStyle: "italic",
-            color: colors.textSecondary,
-            borderLeftWidth: 2,
-            borderLeftColor: colors.borderSubtle,
-            paddingLeft: 10,
-            marginBottom: 6,
-          }}
-        >
-          {note.quote}
-        </Text>
-      ) : null}
-      {note.body ? (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 15,
-            lineHeight: 22,
-            color: colors.textPrimary,
-          }}
-        >
-          {note.body}
-        </Text>
-      ) : null}
+    <View className={`${CARD} p-3 mb-2`} style={{ marginLeft: note.parentId ? 20 : 0 }}>
+      <SpoilerGate covers={note.containsSpoilers && !own} body={null}>
+        {note.quote ? (
+          <Text
+            style={{
+              fontFamily: Fonts.bodyItalic,
+              fontSize: 14,
+              lineHeight: 20,
+              color: colors.textSecondary,
+              borderLeftWidth: 2,
+              borderLeftColor: colors.borderSubtle,
+              paddingLeft: 10,
+              marginBottom: 6,
+            }}
+          >
+            {note.quote}
+          </Text>
+        ) : null}
+        {note.body ? (
+          <Text
+            style={{
+              fontFamily: Fonts.body,
+              fontSize: 15,
+              lineHeight: 22,
+              color: colors.textPrimary,
+            }}
+          >
+            {note.body}
+          </Text>
+        ) : null}
+      </SpoilerGate>
       <Text
         style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
       >
@@ -126,11 +125,11 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
             )
           : null}
         {own || leads
-          ? act(own ? "Delete" : "Take down", () => remove.fire({ bookId, id: note.id }))
+          ? act(own ? "Delete" : "Take down", () =>
+              confirmRemove("note", own, () => remove.fire({ bookId, id: note.id })),
+            )
           : null}
-        {own ? null : (
-          <ReportButton person={note.author} targetType="annotation" targetId={note.id} />
-        )}
+        <ReportButton person={note.author} targetType="annotation" targetId={note.id} />
       </View>
       {answer !== null ? (
         <View style={{ gap: 8 }}>
@@ -138,7 +137,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
             value={answer}
             onChangeText={setAnswer}
             multiline
-            maxLength={5000}
+            maxLength={20_000}
             accessibilityLabel="Your answer"
             placeholder="Your answer"
             placeholderTextColor={colors.textTertiary}
@@ -151,11 +150,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
           />
         </View>
       ) : null}
-      {error ? (
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.error, marginTop: 4 }}>
-          {error}
-        </Text>
-      ) : null}
+      <Problem error={error} />
     </View>
   );
 }

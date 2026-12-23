@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import {
   chapterText,
+  storedBookReader,
   createDb,
   finishedChapterIds,
   listChapters,
@@ -134,12 +135,14 @@ describe("a book's chapters", () => {
 
   it("gives a chapter's text exactly, and up to a saved place", async () => {
     const rows = await listChapters(db(), bookId);
-    expect(await chapterText(env.MEDIA, slug, rows[1])).toBe(words(100, "one"));
-    expect(await chapterText(env.MEDIA, slug, rows[2])).toBe(`Chapter 2 ${words(100, "two")}`);
-    expect(await chapterText(env.MEDIA, slug, rows[3])).toBe(
+    expect(await chapterText(storedBookReader(env.MEDIA, slug), rows[1])).toBe(words(100, "one"));
+    expect(await chapterText(storedBookReader(env.MEDIA, slug), rows[2])).toBe(
+      `Chapter 2 ${words(100, "two")}`,
+    );
+    expect(await chapterText(storedBookReader(env.MEDIA, slug), rows[3])).toBe(
       `${words(300, "three")} ${words(100, "more")}`,
     );
-    const half = await chapterText(env.MEDIA, slug, rows[3], {
+    const half = await chapterText(storedBookReader(env.MEDIA, slug), rows[3], {
       href: "OEBPS/c3.xhtml",
       progression: 0.5,
     });
@@ -244,6 +247,11 @@ describe("Done with this chapter", () => {
   });
 
   it("arrives from an offline phone through sync, the earliest time winning, and is never deleted", async () => {
+    // A time from before the book was here is a wrong clock's; this book has been here all along.
+    await db()
+      .update(schema.books)
+      .set({ createdAt: new Date(0) })
+      .where(eq(schema.books.id, bookId));
     const push = (finishedAt: number, verb = "create", user = "ch-owner") =>
       callApi(api, "/sync", {
         method: "POST",

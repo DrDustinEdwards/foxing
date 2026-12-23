@@ -1,5 +1,6 @@
-// Social (7 tables). activity_events is written ONLY by the core event emitter on
+// activity_events is written ONLY by the core event emitter on
 // API write paths, which fixes web/mobile feed parity by construction.
+import { sql } from "drizzle-orm";
 import {
   integer,
   sqliteTable,
@@ -86,7 +87,16 @@ export const reports = sqliteTable(
     reportedText: text("reported_text"),
     reportedImage: text("reported_image"), // the post's picture, in MEDIA
   },
-  (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("reports_status_idx").on(t.status, t.createdAt),
+    index("reports_reporter_idx").on(t.reporterId),
+    index("reports_reported_idx")
+      .on(t.reportedUserId)
+      .where(sql`reported_user_id IS NOT NULL`),
+    index("reports_club_idx")
+      .on(t.clubId)
+      .where(sql`club_id IS NOT NULL`),
+  ],
 );
 
 type ReportedPerson = {
@@ -149,7 +159,13 @@ export const readingListBooks = sqliteTable(
     addedAt: ts("added_at"),
     addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }), // a club's want list: who put it there
   },
-  (t) => [uniqueIndex("reading_list_books_list_book_uq").on(t.listId, t.bookId)],
+  (t) => [
+    uniqueIndex("reading_list_books_list_book_uq").on(t.listId, t.bookId),
+    index("reading_list_books_book_idx").on(t.bookId),
+    index("reading_list_books_added_by_idx")
+      .on(t.addedBy)
+      .where(sql`added_by IS NOT NULL`),
+  ],
 );
 
 export const activityEvents = sqliteTable(

@@ -1,8 +1,31 @@
-import { View, Text, Pressable, Image } from "react-native";
-import { CaretLeft, ShareNetwork } from "phosphor-react-native";
+import { View, Pressable, Image } from "react-native";
+import { CaretLeft, type Icon, ShareNetwork } from "phosphor-react-native";
 import type * as W from "@foxing/types";
+import { CoverBox } from "@/components/book/cover-box";
+import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+
+function HeroButton({ Icon, label, onPress }: { Icon: Icon; label: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: colors.scrimLight,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon color={colors.textOnDark} size={18} />
+    </Pressable>
+  );
+}
 
 export function BookHero({
   book,
@@ -16,131 +39,48 @@ export function BookHero({
   const colors = useColors();
   return (
     <View style={{ height: 320, backgroundColor: colors.bgSunken }}>
-      {book.coverUrl ? (
-        <Image
-          source={{ uri: book.coverUrl }}
-          style={{ width: "100%", height: "100%" }}
-          resizeMode="cover"
-          blurRadius={4}
-        />
-      ) : null}
-      {/* Faux-gradient: solid translucent stripes at the bottom faking a fade.
-              Avoids adding expo-linear-gradient as a native dep just for this. */}
+      {/* The backdrop: the cover again, blurred, fading into the page in two steps. */}
       <View
         pointerEvents="none"
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 120,
-          backgroundColor: colors.bgBase,
-          opacity: 0.55,
-        }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 60,
-          backgroundColor: colors.bgBase,
-          opacity: 0.85,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 12,
-          paddingTop: 48,
-        }}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        className="absolute inset-0"
       >
-        <Pressable
-          onPress={() => onBack()}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: colors.scrimLight,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <CaretLeft color={colors.textOnDark} size={18} />
-        </Pressable>
-        <Pressable
-          onPress={() => onShare()}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Share book"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: colors.scrimLight,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ShareNetwork color={colors.textOnDark} size={18} />
-        </Pressable>
+        {book.coverUrl ? (
+          <Image
+            source={{ uri: book.coverUrl }}
+            style={{ width: "100%", height: "100%" }}
+            resizeMode="cover"
+            blurRadius={4}
+          />
+        ) : null}
+        {[
+          { height: 120, opacity: 0.55 },
+          { height: 60, opacity: 0.85 },
+        ].map((fade) => (
+          <View
+            key={fade.height}
+            className="absolute inset-x-0 bottom-0"
+            style={{ backgroundColor: colors.bgBase, ...fade }}
+          />
+        ))}
       </View>
-      {/* Cover thumbnail centered over the bottom of the hero */}
-      <View
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: -30,
-          alignItems: "center",
-        }}
-      >
-        <View
-          style={{
-            width: 120,
-            height: 180,
-            borderRadius: 8,
-            overflow: "hidden",
-            backgroundColor: colors.bgSurface,
-            borderWidth: 1,
-            borderColor: colors.borderSubtle,
-          }}
-        >
-          {book.coverUrl ? (
-            <Image
-              source={{ uri: book.coverUrl }}
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="cover"
-              accessibilityRole="image"
-              accessibilityLabel={`${book.title} book cover`}
-            />
-          ) : (
-            <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 8 }}>
-              <Text
-                style={{
-                  fontFamily: Fonts.display,
-                  fontSize: 14,
-                  color: colors.textTertiary,
-                  textAlign: "center",
-                }}
-                numberOfLines={4}
-              >
-                {book.title}
-              </Text>
-            </View>
-          )}
+      <Screen bare edges={["top"]} className="absolute inset-x-0 top-0">
+        <View className="flex-row items-center justify-between px-3 pt-1">
+          <HeroButton Icon={CaretLeft} label="Back" onPress={onBack} />
+          <HeroButton Icon={ShareNetwork} label="Share book" onPress={onShare} />
         </View>
+      </Screen>
+      <View className="absolute inset-x-0 items-center" style={{ bottom: -30 }}>
+        <CoverBox
+          uri={book.coverUrl}
+          title={book.title}
+          imageLabel={`${book.title} book cover`}
+          width={120}
+          height={180}
+          radius={8}
+          style={{ borderWidth: 1, borderColor: colors.borderSubtle }}
+        />
       </View>
     </View>
   );

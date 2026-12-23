@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import type { EventActor } from "../events";
 import * as diaryRepo from "../repositories/diary";
-import { clubs, diaryEntries } from "../schema";
+import { clubs } from "../schema";
 import { requireActive } from "./club-guards";
 import { createEntry, updateEntry } from "./diary";
 import { domainErrors } from "./errors";
@@ -23,10 +23,9 @@ export async function shareRating(
     .where(eq(clubs.id, readId));
   if (!read?.bookId) throw domainErrors.validation("There is no book here to rate.");
   const latest = await diaryRepo.latestEntryForBook(db, actor.userId, read.bookId);
-  const entry = latest
-    ? await updateEntry(db, actor, latest.id, { ratingHalf: input.ratingHalf })
-    : await createEntry(db, actor, { bookId: read.bookId, ratingHalf: input.ratingHalf });
   // Taking it back leaves a rating shared with another read where it is.
-  const clubId = input.share ? readId : entry.clubId === readId ? null : entry.clubId;
-  await db.update(diaryEntries).set({ clubId }).where(eq(diaryEntries.id, entry.id));
+  const clubId = input.share ? readId : latest?.clubId === readId ? null : latest?.clubId;
+  const rating = { ratingHalf: input.ratingHalf, clubId };
+  if (latest) await updateEntry(db, actor, latest.id, rating);
+  else await createEntry(db, actor, { bookId: read.bookId, ...rating });
 }

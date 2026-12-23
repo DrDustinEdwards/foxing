@@ -6,6 +6,7 @@ import { X as XIcon, Plus } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
+import { Problem } from "@/components/ui/form-parts";
 import { BackHeader } from "@/components/ui/back-header";
 import { PersonRow } from "@/components/profile/person-row";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -17,7 +18,7 @@ export default function CloseFriendsScreen() {
   const closeFriend = useCloseFriend();
   const friends = people.data?.closeFriends ?? [];
   const candidates = (people.data?.following ?? []).filter((p) => !p.isClose);
-  const open = (username: string) => router.push(`/u/${username}` as never);
+  const open = (username: string) => router.push(`/u/${username}`);
 
   const toggle = (userId: string, on: boolean, label: string) => (
     <Pressable
@@ -39,15 +40,16 @@ export default function CloseFriendsScreen() {
 
   return (
     <Screen>
-      <BackHeader title="Close Friends" />
+      <BackHeader title="Close friends" />
       {people.isPending ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
       ) : people.isError && !people.data ? (
-        <ErrorState onRetry={() => void people.refetch()} />
+        <ErrorState query={people} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
+          <Problem error={closeFriend.error} />
           <Heading>Your close friends</Heading>
           {friends.length === 0 ? (
             <Note>Add people you trust from the readers you follow below.</Note>

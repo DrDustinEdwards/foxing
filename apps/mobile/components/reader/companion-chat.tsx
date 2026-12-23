@@ -1,56 +1,42 @@
-import { Screen } from "@/components/ui/screen";
 import { useCompanion } from "@foxing/client";
-import { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  Modal,
-  Pressable,
-  TextInput,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { useState } from "react";
+import { View, Text, TextInput, ActivityIndicator } from "react-native";
 import { CompanionStatus } from "@/components/reader/companion-status";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
+import { inputStyle, Line } from "@/components/ui/form-parts";
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
+import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
-
-interface CompanionChatProps {
-  visible: boolean;
-  bookTitle: string;
-  bookId: string;
-  /** The read the reader is in. The server checks it against the book; it adds no one's notes to what is sent. */
-  readId?: string;
-  seedQuestion?: string | null;
-  onClose: () => void;
-}
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
+/** Mount it only while it is open: each opening is a new talk. */
 export function CompanionChat({
-  visible,
   bookTitle,
   bookId,
   readId,
   seedQuestion,
   onClose,
-}: CompanionChatProps) {
+}: {
+  bookTitle: string;
+  bookId: string;
+  /** The read the reader is in. The server checks it against the book; it adds no one's notes to what is sent. */
+  readId?: string;
+  seedQuestion: string;
+  onClose: () => void;
+}) {
   const colors = useColors();
   const companion = useCompanion();
-  const resetCompanion = companion.reset;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(seedQuestion);
+  // Kept here: a failed turn leaves the companion with none, and the talk goes on in the same thread.
+  const [threadId, setThreadId] = useState<string>();
+  if (companion.threadId && companion.threadId !== threadId) setThreadId(companion.threadId);
   const sending = companion.pending;
-
-  useEffect(() => {
-    if (!visible) return;
-    resetCompanion();
-    // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
-    setMessages([]);
-    setInput(seedQuestion ?? "");
-  }, [visible, seedQuestion, resetCompanion]);
 
   // Asks the last question in `asked` and adds the reply; `send` and Try again both come here.
   async function ask(asked: ChatMessage[]) {
@@ -61,7 +47,7 @@ export function CompanionChat({
       bookId,
       readId,
       message,
-      threadId: companion.threadId ?? undefined,
+      threadId,
     });
     if (reply) answered(reply);
   }
@@ -77,111 +63,68 @@ export function CompanionChat({
     void ask(updated);
   }
 
+  const shown: ChatMessage[] =
+    sending && companion.text
+      ? [...messages, { role: "assistant", content: companion.text }]
+      : messages;
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <Screen>
-        <View className="flex-row items-center justify-between px-4 py-3 border-b border-border-subtle-light dark:border-border-subtle-dark">
-          <View style={{ flex: 1 }}>
-            <View className="flex-row items-center" style={{ gap: 8 }}>
-              <Text className="font-display text-lg text-text-primary-light dark:text-text-primary-dark">
-                AI Companion
-              </Text>
-            </View>
-            <Text
-              className="font-ui text-xs text-text-tertiary-light dark:text-text-tertiary-dark"
-              numberOfLines={1}
-            >
-              {bookTitle}
-            </Text>
-          </View>
-          <View className="flex-row items-center gap-3">
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close companion chat"
-            >
-              <Text className="font-ui text-brand-text-light dark:text-brand-text-dark">Close</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          className="flex-1 px-4"
-          contentContainerStyle={{ paddingVertical: 16 }}
-        >
-          {messages.length === 0 ? (
-            <Text className="font-ui text-sm mt-8 text-center text-text-tertiary-light dark:text-text-tertiary-dark">
-              Ask anything about {bookTitle}.
-            </Text>
-          ) : (
-            messages.map((m, i) => (
-              <View
-                key={i}
-                className={
-                  m.role === "user"
-                    ? "mb-3 rounded-2xl px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
-                    : "mb-3 rounded-2xl px-4 py-3 self-start bg-bg-surface-light dark:bg-bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark"
-                }
-                style={{ maxWidth: "85%" }}
-              >
-                <Text
-                  className={
-                    m.role === "user"
-                      ? "font-body text-text-on-brand"
-                      : "font-body text-text-primary-light dark:text-text-primary-dark"
-                  }
-                >
-                  {m.content}
-                </Text>
-              </View>
-            ))
-          )}
-          {sending && companion.text ? (
-            <View
-              className="mb-3 rounded-2xl px-4 py-3 self-start bg-bg-surface-light dark:bg-bg-surface-dark border border-border-subtle-light dark:border-border-subtle-dark"
-              style={{ maxWidth: "85%" }}
-            >
-              <Text className="font-body text-text-primary-light dark:text-text-primary-dark">
-                {companion.text}
-              </Text>
-            </View>
-          ) : sending ? (
-            <ActivityIndicator color={colors.brandUi} className="mt-2" />
-          ) : null}
-          <CompanionStatus
-            companion={companion}
-            onAnswer={answered}
-            planLine="The companion is a Foxing Plus feature."
-            onRetry={() => void ask(messages)}
+    <SheetScaffold
+      visible
+      onClose={onClose}
+      followEnd
+      stickyFooter
+      contentContainerStyle={{ padding: 16, gap: 12 }}
+      header={<SheetCloseBar onClose={onClose}>AI companion</SheetCloseBar>}
+      footer={
+        <View className="flex-row items-end" style={{ gap: 8 }}>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            accessibilityLabel="Your question"
+            placeholder="Ask something…"
+            placeholderTextColor={colors.textTertiary}
+            multiline
+            maxLength={4000}
+            style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
           />
-        </ScrollView>
-
-        <KeyboardStickyView>
-          <View className="flex-row items-center px-4 py-3 gap-2 border-t border-border-subtle-light dark:border-border-subtle-dark">
-            <TextInput
-              value={input}
-              onChangeText={setInput}
-              placeholder="Ask something…"
-              placeholderTextColor={colors.textTertiary}
-              className="font-ui flex-1 rounded-full px-4 py-3 bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border border-border-interactive-light dark:border-border-interactive-dark"
-              onSubmitEditing={() => send()}
-              returnKeyType="send"
-            />
-            <Pressable
-              onPress={() => send()}
-              disabled={sending || !input.trim()}
-              accessibilityRole="button"
-              accessibilityLabel="Send message"
-              accessibilityState={{ disabled: sending || !input.trim(), busy: sending }}
-              className="rounded-full px-4 py-3 bg-brand-ui-light dark:bg-brand-ui-dark"
-              style={{ opacity: sending || !input.trim() ? 0.5 : 1 }}
+          <Button label="Send" disabled={sending || !input.trim()} onPress={send} />
+        </View>
+      }
+    >
+      {shown.length === 0 ? <Line tone="dim">Ask anything about {bookTitle}.</Line> : null}
+      {shown.map((m, i) => {
+        const mine = m.role === "user";
+        return (
+          <View
+            key={i}
+            className={
+              mine
+                ? "rounded-2xl px-4 py-3 self-end bg-brand-ui-light dark:bg-brand-ui-dark"
+                : `${CARD} px-4 py-3 self-start`
+            }
+            style={{ maxWidth: "85%" }}
+          >
+            <Text
+              selectable
+              className={
+                mine
+                  ? "font-body text-text-on-brand"
+                  : "font-body text-text-primary-light dark:text-text-primary-dark"
+              }
             >
-              <Text className="font-ui-medium text-text-on-brand">Send</Text>
-            </Pressable>
+              {m.content}
+            </Text>
           </View>
-        </KeyboardStickyView>
-      </Screen>
-    </Modal>
+        );
+      })}
+      {sending && !companion.text ? <ActivityIndicator color={colors.brandUi} /> : null}
+      <CompanionStatus
+        companion={companion}
+        onAnswer={answered}
+        planLine="The companion is a Foxing Plus feature."
+        onRetry={() => void ask(messages)}
+      />
+    </SheetScaffold>
   );
 }

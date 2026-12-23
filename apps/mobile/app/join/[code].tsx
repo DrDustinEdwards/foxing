@@ -9,7 +9,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
 import { usePriceLine } from "@/lib/store";
-import { isClubRow, joinLanding, memberCount } from "@/lib/club-words";
+import { joinLanding, memberCount } from "@/lib/club-words";
 import { PENDING_JOIN_KEY } from "@/lib/web-url";
 
 /**
@@ -24,12 +24,16 @@ export default function JoinRead() {
   const signedIn = !!authClient.useSession().data?.user;
   const linePrice = usePriceLine();
   const read = preview.data?.read;
-  const club = !!preview.data && isClubRow(preview.data);
+  const club = !!preview.data?.isClub;
 
-  if (preview.data && signedIn) return <Redirect href={joinLanding(preview.data, code) as never} />;
+  if (preview.data && signedIn) return <Redirect href={joinLanding(preview.data, code)} />;
 
   return (
-    <PickScreen title={club ? "Join a book club" : "Join a read"} loading={preview.isPending}>
+    <PickScreen
+      title={club ? "Join a book club" : "Join a read"}
+      query={preview}
+      notFound="This invite is no longer valid."
+    >
       {read ? (
         <>
           <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
@@ -51,11 +55,7 @@ export default function JoinRead() {
             }}
           />
         </>
-      ) : (
-        <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textTertiary }}>
-          This invite is no longer valid.
-        </Text>
-      )}
+      ) : null}
     </PickScreen>
   );
 }

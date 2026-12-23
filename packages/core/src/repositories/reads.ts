@@ -1,10 +1,10 @@
 // A read's chapters and its seats: data access only. The read is a row of `clubs`, a seat a row of `club_members`
 // (repositories/clubs.ts holds the reads of those two tables that the polls, meetings and talk share).
-import { notInList } from "@dustinedwards/site-runtime/d1";
 import {
   and,
   asc,
   count,
+  countDistinct,
   eq,
   gt,
   inArray,
@@ -13,20 +13,15 @@ import {
   max,
   min,
   ne,
+  not,
   notInArray,
   sql,
+  type SQL,
 } from "drizzle-orm";
-import { chunked, rowsPerInsert, type Db } from "../db";
-import { SEATED } from "../domain/membership";
-import {
-  bookChapters,
-  clubMembers,
-  clubs,
-  clubPosts,
-  readChapters,
-  readerChapters,
-  reports,
-} from "../schema";
+import { insertChunks, type Db, inList, notInList } from "../db";
+import { OVER, SEATED } from "../domain/membership";
+import { bookChapters, clubMembers, clubs, readChapters, readerChapters, reports } from "../schema";
+import { isBookClub } from "./clubs";
 import { forLeadersOf } from "./safety";
 
 export type ReadChapterRow = Awaited<ReturnType<typeof listReadChapters>>[number];
@@ -49,26 +44,23 @@ export function listReadChapters(db: Db, readId: string) {
     .orderBy(asc(readChapters.position));
 }
 
-export type ChapterSpan = { first: Date | null; last: Date | null; count: number; dated: number };
+export type ReadSpan = { first: Date | null; last: Date | null; count: number; dated: number };
 
 /** Per read: how many chapters it has, how many have a date, and when its first and last dated ones open. */
-export async function chapterSpans(db: Db, readIds: string[]): Promise<Map<string, ChapterSpan>> {
-  const spans = new Map<string, ChapterSpan>();
-  for (const chunk of chunked([...new Set(readIds)])) {
-    const rows = await db
-      .select({
-        readId: readChapters.clubId,
-        first: min(readChapters.opensAt),
-        last: max(readChapters.opensAt),
-        count: count(),
-        dated: count(readChapters.opensAt),
-      })
-      .from(readChapters)
-      .where(inArray(readChapters.clubId, chunk))
-      .groupBy(readChapters.clubId);
-    for (const r of rows) spans.set(r.readId, r);
-  }
-  return spans;
+export async function chapterSpans(db: Db, readIds: string[]): Promise<Map<string, ReadSpan>> {
+  if (readIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      readId: readChapters.clubId,
+      first: min(readChapters.opensAt),
+      last: max(readChapters.opensAt),
+      count: count(),
+      dated: count(readChapters.opensAt),
+    })
+    .from(readChapters)
+    .where(inList(readChapters.clubId, readIds))
+    .groupBy(readChapters.clubId);
+  return new Map(rows.map((r) => [r.readId, r]));
 }
 
 /**
@@ -84,7 +76,7 @@ export async function writeSchedule(
   const keep = rows.map((r) => r.chapterId);
   const now = new Date();
   const values = rows.map((r, position) => ({ clubId: readId, ...r, position, updatedAt: now }));
-  await db
+  const dropped = db
     .delete(readChapters)
     .where(
       and(
@@ -101,20 +93,22 @@ export async function writeSchedule(
           : undefined,
       ),
     );
-  const step = rowsPerInsert(7);
-  for (let i = 0; i < values.length; i += step) {
-    await db
-      .insert(readChapters)
-      .values(values.slice(i, i + step))
-      .onConflictDoUpdate({
-        target: [readChapters.clubId, readChapters.chapterId],
-        set: {
-          position: sql`excluded.position`,
-          opensAt: sql`excluded.opens_at`,
-          updatedAt: now,
-        },
-      });
-  }
+  await db.batch([
+    dropped,
+    ...insertChunks(values, (some) =>
+      db
+        .insert(readChapters)
+        .values(some)
+        .onConflictDoUpdate({
+          target: [readChapters.clubId, readChapters.chapterId],
+          set: {
+            position: sql`excluded.position`,
+            opensAt: sql`excluded.opens_at`,
+            updatedAt: now,
+          },
+        }),
+    ),
+  ]);
 }
 
 export async function setReadChapter(
@@ -129,25 +123,22 @@ export async function setReadChapter(
     .where(and(eq(readChapters.clubId, readId), eq(readChapters.chapterId, chapterId)));
 }
 
-/** Moves every chapter that has not opened yet. `days` null takes their dates away (a canceled read opens nothing more). */
-export async function moveUnopened(db: Db, readId: string, now: Date, days: number | null) {
+/** Takes the date away from every chapter that has not opened yet: a canceled read opens nothing more. */
+export async function dropUnopenedDates(db: Db, readId: string, now: Date) {
   await db
     .update(readChapters)
-    .set({
-      opensAt: days === null ? null : sql`${readChapters.opensAt} + ${days * 86_400_000}`,
-      updatedAt: now,
-    })
+    .set({ opensAt: null, updatedAt: now })
     .where(and(eq(readChapters.clubId, readId), gt(readChapters.opensAt, now)));
 }
 
-/** Ends every seat in one of `statuses`, the leader's apart, and says whose they were. */
+/** Ends every seat in one of `statuses`, the leader's apart. */
 export async function endSeats(
   db: Db,
   readId: string,
   statuses: readonly string[],
   leaderId: string,
-): Promise<string[]> {
-  const rows = await db
+): Promise<void> {
+  await db
     .update(clubMembers)
     .set({ status: "ended", role: "member", payBy: null, shareEmail: false, shareEmailAt: null })
     .where(
@@ -156,9 +147,7 @@ export async function endSeats(
         inArray(clubMembers.status, [...statuses]),
         ne(clubMembers.userId, leaderId),
       ),
-    )
-    .returning({ userId: clubMembers.userId });
-  return rows.map((r) => r.userId);
+    );
 }
 
 /** A person's seats that are not over, newest first, each with its read. */
@@ -170,14 +159,14 @@ export function listSeatsForUser(db: Db, userId: string) {
     .where(
       and(
         eq(clubMembers.userId, userId),
-        notInArray(clubMembers.status, ["left", "ended", "banned"]),
+        notInArray(clubMembers.status, [...OVER]),
         isNull(clubs.deletedAt),
       ),
     )
     .orderBy(sql`${clubs.updatedAt} DESC`);
 }
 
-/** How many unfinished reads a person leads and how many they sit in: the two limits a person has. */
+/** How many unfinished reads a person leads and how many they sit in: the two limits a person has. A book club is not a read. */
 export async function countOpenReads(db: Db, userId: string) {
   const rows = await db
     .select({ leads: sql<number>`${clubs.creatorId} = ${userId}`, n: count() })
@@ -188,7 +177,10 @@ export async function countOpenReads(db: Db, userId: string) {
         eq(clubMembers.userId, userId),
         eq(clubs.isWriter, false),
         inArray(clubMembers.status, SEATED),
-        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL AND ${clubs.deletedAt} IS NULL`,
+        not(isBookClub as SQL),
+        isNull(clubs.finishedAt),
+        isNull(clubs.cancelledAt), // codespell:ignore
+        isNull(clubs.deletedAt),
       ),
     )
     .groupBy(sql`1`);
@@ -261,47 +253,24 @@ export async function chapterRecords(
 
 /** Per person in a read: chapters finished and when the last one was. */
 export async function progressByPerson(db: Db, readId: string, userIds: string[]) {
-  const out = new Map<string, { finished: number; last: Date | null }>();
-  for (const chunk of chunked(userIds)) {
-    const rows = await db
-      .select({
-        userId: readerChapters.userId,
-        finished: sql<number>`count(DISTINCT ${readerChapters.chapterId})`,
-        last: max(readerChapters.finishedAt),
-      })
-      .from(readerChapters)
-      .innerJoin(readChapters, eq(readChapters.chapterId, readerChapters.chapterId))
-      .where(
-        and(
-          eq(readChapters.clubId, readId),
-          inArray(readerChapters.userId, chunk),
-          isNotNull(readerChapters.finishedAt),
-        ),
-      )
-      .groupBy(readerChapters.userId);
-    for (const r of rows) out.set(r.userId, { finished: Number(r.finished), last: r.last });
-  }
-  return out;
-}
-
-/** How many posts each thread holds. */
-export async function postCounts(db: Db, threadIds: string[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  for (const chunk of chunked(threadIds)) {
-    const rows = await db
-      .select({ threadId: clubPosts.threadId, n: count() })
-      .from(clubPosts)
-      .where(
-        and(
-          inArray(clubPosts.threadId, chunk),
-          eq(clubPosts.isRemoved, false),
-          isNull(clubPosts.heldAt),
-        ),
-      )
-      .groupBy(clubPosts.threadId);
-    for (const r of rows) out.set(r.threadId, r.n);
-  }
-  return out;
+  if (userIds.length === 0) return new Map<string, { finished: number; last: Date | null }>();
+  const rows = await db
+    .select({
+      userId: readerChapters.userId,
+      finished: countDistinct(readerChapters.chapterId),
+      last: max(readerChapters.finishedAt),
+    })
+    .from(readerChapters)
+    .innerJoin(readChapters, eq(readChapters.chapterId, readerChapters.chapterId))
+    .where(
+      and(
+        eq(readChapters.clubId, readId),
+        inList(readerChapters.userId, userIds),
+        isNotNull(readerChapters.finishedAt),
+      ),
+    )
+    .groupBy(readerChapters.userId);
+  return new Map(rows.map(({ userId, ...r }) => [userId, r]));
 }
 
 export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {

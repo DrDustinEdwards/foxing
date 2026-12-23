@@ -30,7 +30,7 @@ function messageNotice(n: MessageNotice, isRequest: boolean): EmitResult {
   };
 }
 
-export const messageHandlers: EventHandlers = {
+export const messageHandlers = {
   "message.requested": (_actor, payload) => messageNotice(payload as MessageNotice, true),
   "message.sent": (_actor, payload) => messageNotice(payload as MessageNotice, false),
-};
+} satisfies EventHandlers;

@@ -1,4 +1,4 @@
-// Shared column builders. SQLite via Drizzle, D1 conventions (spec-cf-schema rev 3):
+// Shared column builders. SQLite via Drizzle, D1 conventions:
 // text nanoid PKs, integer timestamp_ms, integer booleans, text json.
 import { type AnySQLiteColumn, integer, text } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";

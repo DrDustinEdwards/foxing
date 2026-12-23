@@ -1,4 +1,4 @@
-import { Pressable, Text } from "react-native";
+import { ActivityIndicator, Pressable, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -6,42 +6,54 @@ import { Fonts } from "@/constants/fonts";
 export function Button({
   label,
   quiet,
+  destructive,
   disabled,
+  busy,
+  wide,
+  expanded,
   accessibilityLabel,
   onPress,
 }: {
   label: string;
   quiet?: boolean;
+  destructive?: boolean;
   disabled?: boolean;
+  /** A spinner stands in for the label while the press is answered. */
+  busy?: boolean;
+  /** As wide as the page: a form's one step. */
+  wide?: boolean;
+  /** For a button that opens and closes what is under it. */
+  expanded?: boolean;
   /** For a row of the same button: says whose it is. */
   accessibilityLabel?: string;
   onPress: () => void;
 }) {
   const colors = useColors();
+  const fill = destructive ? colors.error : colors.brandUi;
+  const ink = quiet ? colors.textPrimary : colors.textOnBrand;
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || busy}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!disabled }}
-      className="px-4 py-2 rounded-full border"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!disabled || !!busy, busy, expanded }}
+      hitSlop={4}
+      className={`px-4 rounded-full border items-center ${wide ? "py-4" : "py-2"}`}
       style={{
-        alignSelf: "flex-start",
+        alignSelf: wide ? "stretch" : "flex-start",
         opacity: disabled ? 0.6 : 1,
-        backgroundColor: quiet ? "transparent" : colors.brandUi,
-        borderColor: quiet ? colors.borderInteractive : colors.brandUi,
+        backgroundColor: quiet ? "transparent" : fill,
+        borderColor: quiet ? colors.borderInteractive : fill,
       }}
     >
-      <Text
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 14,
-          color: quiet ? colors.textPrimary : colors.textOnBrand,
-        }}
-      >
-        {label}
-      </Text>
+      {busy ? (
+        <ActivityIndicator color={ink} />
+      ) : (
+        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: wide ? 16 : 14, color: ink }}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

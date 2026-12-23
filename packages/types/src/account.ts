@@ -1,6 +1,6 @@
-import type { BookCard, Visibility } from "./common";
+import type { BookCard, NextCursor, Visibility } from "./common";
 import type { GenreFacet } from "./catalog";
-import type { ReadNotificationPrefs, ReadProfileFields } from "./services";
+import type { AccountRead, NotificationTarget, ReadProfileFields } from "./services";
 
 export interface MyProfile extends ReadProfileFields {
   id: string;
@@ -19,7 +19,6 @@ export interface MyProfile extends ReadProfileFields {
     progress?: "public" | "private";
     defaultAnnotation?: Visibility;
   };
-  notificationPrefs: ReadNotificationPrefs;
   createdAt: number;
 }
 
@@ -28,12 +27,11 @@ export interface OnboardingPage {
   genres: GenreFacet[];
 }
 
-export interface ClubHandover {
-  clubId: string;
-  name: string;
-  candidates: { userId: string; name: string; role: string }[];
-  suggested: string | null;
-}
+/** GET /account/clubs: a read or club the person leads, and what deleting their account does to it. */
+export type ClubHandover = Pick<
+  AccountRead,
+  "candidates" | "suggested" | "outcome" | "refundCents"
+> & { clubId: string; name: string };
 
 export interface Me {
   user: { id: string; email: string };
@@ -46,7 +44,7 @@ export interface NotificationItem {
   type: string;
   title: string;
   body: string | null;
-  data: Record<string, unknown>;
+  data: NotificationTarget;
   isRead: boolean;
   createdAt: number;
 }
@@ -54,6 +52,5 @@ export interface NotificationItem {
 export interface NotificationsPage {
   notifications: NotificationItem[];
   unread: number;
-  /** `<ms>.<id>` of the last row, for `?cursor=`, or null on the last page. */
-  nextCursor: string | null;
+  nextCursor: NextCursor;
 }

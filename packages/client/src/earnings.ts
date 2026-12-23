@@ -18,7 +18,7 @@ export type Sale = ReadEarnings["orders"][number];
 export function earningsRows(
   total: ReadEarnings,
   writer?: boolean,
-): { label: string; amount: string }[] {
+): { label: string; amount: string; total?: true }[] {
   const usd = (cents: number) => money(cents, total.currency);
   const taken: [string, number][] = [
     ["Card fees", total.cardFeeCents],
@@ -32,7 +32,7 @@ export function earningsRows(
     ...taken
       .filter(([, cents]) => cents)
       .map(([label, cents]) => ({ label, amount: `−${usd(cents)}` })),
-    { label: "Yours", amount: usd(total.netCents) },
+    { label: "Yours", amount: usd(total.netCents), total: true },
   ];
 }
 
@@ -50,7 +50,7 @@ export const earningsNote = (total: ReadEarnings) =>
     .join(" ");
 
 /** What was bought, where it is not a seat, what was paid and where that stands: "Gift · $10.00 · paid". */
-export const saleLine = (o: Sale, currency: string, writer?: boolean) =>
+export const saleLine = (o: Sale, writer?: boolean) =>
   [
     o.price.kind === "share"
       ? "Shared cost"
@@ -64,7 +64,7 @@ export const saleLine = (o: Sale, currency: string, writer?: boolean) =>
         }[o.kind],
     `${money(o.price.cents * o.seatCount, o.price.currency)}${o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""}`,
     ORDER_WORDS[o.status],
-    o.refundedCents ? `${money(o.refundedCents, currency)} refunded` : null,
+    o.refundedCents ? `${money(o.refundedCents, o.price.currency)} refunded` : null,
   ]
     .filter(Boolean)
     .join(" · ");

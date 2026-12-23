@@ -10,26 +10,17 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import { IconContext } from "phosphor-react-native";
+import { Fraunces_600SemiBold, Fraunces_700Bold } from "@expo-google-fonts/fraunces";
 import {
-  Fraunces_300Light,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-  Fraunces_300Light_Italic,
-  Fraunces_600SemiBold_Italic,
-  Fraunces_700Bold_Italic,
-} from "@expo-google-fonts/fraunces";
-import {
-  SourceSerif4_300Light,
   SourceSerif4_400Regular,
-  SourceSerif4_600SemiBold,
   SourceSerif4_400Regular_Italic,
 } from "@expo-google-fonts/source-serif-4";
 import { DMSans_400Regular, DMSans_500Medium } from "@expo-google-fonts/dm-sans";
 import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
-import { FoxingDataProvider, useMe, useUpdateMe } from "@foxing/client";
+import { FoxingDataProvider, useMe, useStreak, useUpdateMe } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
-import { rescheduleAll } from "@/lib/local-notifications";
+import { setReminders } from "@/lib/local-notifications";
 import { usePushSignUp } from "@/lib/push";
 import { useSavedPages } from "@/lib/saved-pages";
 import { useStoreAge } from "@/lib/store-age";
@@ -49,7 +40,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 });
 
 function RootLayout() {
-  const { data: session, isPending: authLoading } = authClient.useSession();
+  const {
+    data: session,
+    isPending: authLoading,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const signedIn = !!session?.user;
   useSavedPages(session?.user.id ?? null);
   const me = useMe(undefined, signedIn);
@@ -74,15 +69,9 @@ function RootLayout() {
   }, [savedZone, updateMe]);
 
   const [fontsLoaded, fontsError] = useFonts({
-    Fraunces_300Light,
     Fraunces_600SemiBold,
     Fraunces_700Bold,
-    Fraunces_300Light_Italic,
-    Fraunces_600SemiBold_Italic,
-    Fraunces_700Bold_Italic,
-    SourceSerif4_300Light,
     SourceSerif4_400Regular,
-    SourceSerif4_600SemiBold,
     SourceSerif4_400Regular_Italic,
     DMSans_400Regular,
     DMSans_500Medium,
@@ -91,25 +80,13 @@ function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsError) {
-      // A font failure must not freeze the splash; continue with platform fallbacks.
-      console.warn("[fonts] failed to load", fontsError);
-    }
+    // The platform's own fonts stand in.
+    if (fontsError) Sentry.captureException(fontsError);
   }, [fontsError]);
-
-  // Hard ceiling so a hung font or auth call cannot freeze the splash.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      console.warn("[boot] splash timeout reached, forcing ready");
-      setSplashTimeoutReached(true);
-    }, 8000);
-    return () => clearTimeout(t);
-  }, []);
 
   useEffect(() => {
     if (!signedIn) return;
     void syncNow();
-    rescheduleAll().catch(() => {});
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void syncNow();
     });
@@ -132,7 +109,7 @@ function RootLayout() {
     if (!onboarded) {
       const invite = (segments as string[])[1];
       if (inJoin && invite) void AsyncStorage.setItem(PENDING_JOIN_KEY, invite).catch(() => {});
-      if (!inOnboarding) router.replace("/onboarding" as never);
+      if (!inOnboarding) router.replace("/onboarding");
       return;
     }
     if (inJoin) void AsyncStorage.removeItem(PENDING_JOIN_KEY).catch(() => {});
@@ -141,21 +118,29 @@ function RootLayout() {
     router.replace("/(tabs)");
     void AsyncStorage.getItem(PENDING_JOIN_KEY)
       .catch(() => null)
-      .then((code) => code && router.push(`/join/${encodeURIComponent(code)}` as never));
+      .then((code) => code && router.push(`/join/${encodeURIComponent(code)}`));
   }, [signedIn, onboarded, segments, authLoading, router]);
 
   const meFailed = signedIn && me.isError && !me.data;
-  const ready =
-    splashTimeoutReached ||
-    meFailed ||
-    ((fontsLoaded || !!fontsError) && !authLoading && (!signedIn || onboarded !== null));
+  // Once it is known who is here, the screens stay up while a later sign-in is looked up.
+  const [known, setKnown] = useState(false);
+  if (!known && !authLoading && (!signedIn || onboarded !== null)) setKnown(true);
+  const ready = splashTimeoutReached || meFailed || (known && (fontsLoaded || !!fontsError));
+
+  // Hard ceiling so a hung font or auth call cannot freeze the splash.
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => {
+      Sentry.captureMessage("The splash timed out");
+      setSplashTimeoutReached(true);
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   // Effect rather than onLayout, which never fires if something throws before first paint.
   useEffect(() => {
     if (!ready) return;
-    SplashScreen.hideAsync().catch((e) => {
-      console.warn("[boot] hideAsync failed", e);
-    });
+    SplashScreen.hideAsync().catch(Sentry.captureException);
   }, [ready]);
 
   if (!ready) return null;
@@ -164,14 +149,20 @@ function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <KeyboardProvider>
-          {/* Default Phosphor weight + size for every icon in the app. Per
-              design spec the regular weight is the only one we use; setting
-              it here means individual call sites don't have to remember. */}
+          {/* The default weight and size of every icon. */}
           <IconContext.Provider value={{ weight: "regular", size: 20 }}>
             {meFailed ? (
-              <ErrorState onRetry={() => void me.refetch()} />
+              <ErrorState query={me} />
+            ) : !known ? (
+              // The splash gave up first, and no tab opens before it is known whose it is.
+              <ErrorState
+                query={{ error: "slow", refetch: signedIn ? me.refetch : refetchSession }}
+              />
             ) : (
-              <Stack screenOptions={{ headerShown: false }} />
+              <>
+                {onboarded ? <Reminders /> : null}
+                <Stack screenOptions={{ headerShown: false }} />
+              </>
             )}
             <StatusBar style="auto" />
           </IconContext.Provider>
@@ -179,6 +170,15 @@ function RootLayout() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Keeps the phone's reminders in step with the streak: a day's reading moves the streak's to the next evening. */
+function Reminders() {
+  const streak = useStreak().data;
+  useEffect(() => {
+    if (streak) void setReminders(streak).catch(Sentry.captureException);
+  }, [streak]);
+  return null;
 }
 
 function App() {

@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, test, vi } from "vitest";
+import { renderHook } from "../../../packages/client/test/render-hook";
 
 const files = new Map<string, string>();
 const queryClient = new QueryClient();
-let cleanup: (() => void) | void;
 
 vi.mock("expo-file-system/legacy", () => ({
   getInfoAsync: async (path: string) => ({ exists: files.has(path) }),
@@ -34,11 +34,16 @@ vi.mock("@foxing/client", () => ({
     orders: ["orders"],
   },
 }));
-vi.mock("react", () => ({ useEffect: (run: () => (() => void) | void) => void (cleanup = run()) }));
+vi.mock("@sentry/react-native", () => ({ captureException: () => {} }));
 vi.mock("@/lib/api", () => ({ queryClient }));
 vi.mock("@/lib/book-file", () => ({ readerFolder: (userId: string) => `books/${userId}/` }));
 
 const { useSavedPages } = await import("../lib/saved-pages");
+let open: { unmount: () => void } | undefined;
+const signIn = (userId: string | null) => {
+  open?.unmount();
+  open = renderHook(() => useSavedPages(userId));
+};
 const file = "books/reader-1/pages.json";
 
 beforeEach(() => {
@@ -48,7 +53,7 @@ beforeEach(() => {
 });
 
 test("what a reader loaded is saved, and comes back at the next launch", async () => {
-  useSavedPages("reader-1");
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   await queryClient.fetchQuery({
     queryKey: ["books", "reader", "b1"],
@@ -56,10 +61,9 @@ test("what a reader loaded is saved, and comes back at the next launch", async (
   });
   await vi.advanceTimersByTimeAsync(5000);
   expect(files.has(file)).toBe(true);
-  if (cleanup) cleanup();
 
   queryClient.clear();
-  useSavedPages("reader-1");
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   expect(queryClient.getQueryData(["books", "reader", "b1"])).toEqual({ title: "Emma" });
   // Due a refresh: the server's reading position replaces the saved one once there is a connection.
@@ -67,7 +71,7 @@ test("what a reader loaded is saved, and comes back at the next launch", async (
 });
 
 test("leaving the app saves at once; a search is not kept; a page whose refresh failed is", async () => {
-  useSavedPages("reader-1");
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   queryClient.setQueryData(["library"], ["b1"]);
   await queryClient
@@ -89,8 +93,8 @@ test("leaving the app saves at once; a search is not kept; a page whose refresh 
 });
 
 test("nothing is written after sign-out cleared the pages, or for nobody", async () => {
-  useSavedPages(null);
-  useSavedPages("reader-1");
+  signIn(null);
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   await queryClient.fetchQuery({ queryKey: ["me"], queryFn: () => ({ id: "reader-1" }) });
   queryClient.clear();
@@ -100,18 +104,17 @@ test("nothing is written after sign-out cleared the pages, or for nobody", async
 
 test("a saved file that cannot be read is deleted", async () => {
   files.set(file, "{not json");
-  useSavedPages("reader-1");
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   expect(files.has(file)).toBe(false);
 });
 
 test("another reader signing in on the phone does not get the pages the last one left loaded", async () => {
-  useSavedPages("reader-1");
+  signIn("reader-1");
   await vi.advanceTimersByTimeAsync(0);
   queryClient.setQueryData(["library"], ["b1"]);
-  if (cleanup) cleanup();
 
-  useSavedPages("reader-2");
+  signIn("reader-2");
   await vi.advanceTimersByTimeAsync(0);
   expect(queryClient.getQueryData(["library"])).toBeUndefined();
 });

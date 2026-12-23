@@ -254,12 +254,21 @@ export function useLeadPeople<At = void>({
   };
 }
 
+const CHAPTERS_MOST = 400;
+
 /**
  * "Split by pages", for a print book read by page count: the pages in `parts` runs as near equal as they go, each named for its
- * pages ("Pages 1 to 60"). Nothing when the numbers do not make sense.
+ * pages ("Pages 1 to 60"). Nothing when the numbers do not make sense, or are more than a read takes.
  */
 export function splitByPages(pages: number, parts: number): string[] {
-  if (!Number.isInteger(pages) || !Number.isInteger(parts) || parts < 1 || pages < parts) return [];
+  if (
+    !Number.isInteger(pages) ||
+    !Number.isInteger(parts) ||
+    parts < 1 ||
+    pages < parts ||
+    parts > CHAPTERS_MOST
+  )
+    return [];
   return Array.from({ length: parts }, (_, i) => {
     const from = Math.floor((i * pages) / parts) + 1;
     const to = Math.floor(((i + 1) * pages) / parts);
@@ -275,13 +284,13 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
   const [list, setList] = useState("");
   const [pages, setPages] = useState("");
   const [parts, setParts] = useState("");
-  const split = splitByPages(Number(pages), Number(parts)).slice(0, 400);
+  const split = splitByPages(Number(pages), Number(parts));
   const chapters = list
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => ({ title: line }));
-  const tooMany = chapters.length > 400;
+  const tooMany = Math.max(chapters.length, Number(parts) || 0) > CHAPTERS_MOST;
 
   return {
     title,
@@ -296,9 +305,11 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
     setParts,
     /** Null until the page count and the number of parts make a list; then it replaces what is typed. */
     split: split.length > 0 ? () => setList(split.join("\n")) : null,
-    label: create.pending ? "Adding..." : `Add the book with ${chapters.length} chapters`,
+    label: create.pending
+      ? "Adding..."
+      : `Add the book with ${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`,
     disabled: create.pending || !title.trim() || !author.trim() || chapters.length === 0 || tooMany,
-    tooMany: tooMany ? "A read takes 400 chapters at most." : null,
+    tooMany: tooMany ? `A read takes ${CHAPTERS_MOST} chapters at most.` : null,
     error: create.error,
     async make() {
       const made = await create.run({ title: title.trim(), author: author.trim(), chapters });
@@ -362,15 +373,15 @@ export const READ_ENDINGS: Record<ReadEnding, { title: string; body: string[]; a
     title: "Finish this read?",
     body: [
       "No more chapters open and nobody new can join, unless it is self-paced.",
-      "Its readers keep the book, their notes and the talk.",
+      "Its readers keep the book, their notes, and the talk.",
     ],
     action: "Finish the read",
   },
   cancel: {
     title: "Cancel this read?",
     body: [
-      "Every seat ends now and the readers are told.",
-      "Paying readers are refunded for the chapters that had not opened.",
+      "The readers are told. In a paid read every seat ends now, and its readers are refunded for the chapters that had not opened.",
+      "In a free read its readers keep what had opened, to read and not to write in.",
       "This cannot be undone.",
     ],
     action: "Cancel the read",

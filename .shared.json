@@ -1,19 +1,19 @@
 {
   "libraries": {
-    "rehype-autolink-headings": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "rehype-slug": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "rehype-stringify": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "remark-directive": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "remark-gfm": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "remark-parse": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "remark-rehype": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "remark-smartypants": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "unified": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "hast-util-from-html": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "hast-util-to-mdast": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "hast-util-to-string": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "mdast-util-gfm": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them",
-    "mdast-util-to-markdown": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of them"
+    "rehype-autolink-headings": "peer of Prelum's ./render/nomath and ./markdown-copy, which render the Journal and write each page's Markdown copy; npm installs an optional peer only when the app declares it, and Foxing's own code imports none of these",
+    "rehype-slug": "Prelum's optional peer, as rehype-autolink-headings",
+    "rehype-stringify": "Prelum's optional peer, as rehype-autolink-headings",
+    "remark-directive": "Prelum's optional peer, as rehype-autolink-headings",
+    "remark-gfm": "Prelum's optional peer, as rehype-autolink-headings",
+    "remark-parse": "Prelum's optional peer, as rehype-autolink-headings",
+    "remark-rehype": "Prelum's optional peer, as rehype-autolink-headings",
+    "remark-smartypants": "Prelum's optional peer, as rehype-autolink-headings",
+    "unified": "Prelum's optional peer, as rehype-autolink-headings",
+    "hast-util-from-html": "Prelum's optional peer, as rehype-autolink-headings",
+    "hast-util-to-mdast": "Prelum's optional peer, as rehype-autolink-headings",
+    "hast-util-to-string": "Prelum's optional peer, as rehype-autolink-headings",
+    "mdast-util-gfm": "Prelum's optional peer, as rehype-autolink-headings",
+    "mdast-util-to-markdown": "Prelum's optional peer, as rehype-autolink-headings"
   },
   "spelling": {
     "contracts": [
@@ -26,7 +26,7 @@
     "--dim": "Foxing keeps its own look on its own domain (Dustin 2026-10-26)"
   },
   "copies": {
-    "apps/mobile/lib/epub-content.ts": "htmlToText here keeps a line break after each block, which the reader's text-to-speech splits sentences on; Prelum's htmlToText flattens all white space to one space, and web work never touches apps/mobile (CLAUDE.md, hard rule 2)",
+    "apps/mobile/lib/epub-content.ts": "htmlToText here keeps a line break after each block, which the reader's text-to-speech splits sentences on; Prelum's htmlToText flattens all white space to one space",
     "apps/web/public/_headers": "not by hand: the web build's site-runtime-headers writes it from Foxing's registry entry, the same entry workers/header-set.ts gives buildSecurityHeaders; committed so the /assets/* and /islands/* cache rules can be read"
   }
 }

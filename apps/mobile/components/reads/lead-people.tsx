@@ -15,11 +15,12 @@ import {
   useNow,
   whenText,
   ShowMore,
-} from "@/components/reads/lead-ui";
+} from "@/components/ui/form-parts";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+import { ErrorState } from "@/components/ui/error-state";
 
 const nameOf = (p: ReadPerson) => personName(p.profile);
 
@@ -50,8 +51,6 @@ function RemoveSheet({
       onClose={close}
       variant="bottom"
       title={`Remove ${name}?`}
-      accessibilityLabel={`Remove ${name}?`}
-      closeLabel="Keep them"
       contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
     >
       <Line>
@@ -154,13 +153,13 @@ export function LeadPeople({
         ))}
       </View>
       {people.length === 0 ? (
-        <Line tone="dim" size={14}>
-          {list.isPending
-            ? "Loading..."
-            : list.isError
-              ? "The list did not load. Pull down to try again."
-              : "Nobody."}
-        </Line>
+        list.isError ? (
+          <ErrorState query={list} />
+        ) : (
+          <Line tone="dim" size={14}>
+            {list.isPending ? "Loading…" : "Nobody."}
+          </Line>
+        )
       ) : (
         people.map((p, i) => {
           const line = facts(p, i);

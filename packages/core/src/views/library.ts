@@ -11,6 +11,7 @@ import * as notificationsRepo from "../repositories/notifications";
 import * as profilesRepo from "../repositories/profiles";
 import { localDay } from "../domain/library";
 import { ms } from "./wire";
+import { DAY_MS } from "../time";
 
 export async function library(db: Db, userId: string): Promise<W.LibraryEntry[]> {
   const rows = await libraryRepo.listLibrary(db, userId);
@@ -24,19 +25,21 @@ export async function library(db: Db, userId: string): Promise<W.LibraryEntry[]>
     coverUrl: e.coverUrl,
     updatedAt: e.updatedAt.getTime(),
     finishedAt: ms(e.finishedAt),
+    readable: e.readable,
     fileStatus: e.fileStatus as W.FileStatus | null,
     fileProblem: e.fileProblem,
   }));
 }
 
+const shelfOf = ({ id, name, description, isPublic }: libraryRepo.CustomShelf): W.Shelf => ({
+  id,
+  name,
+  description,
+  isPublic,
+});
+
 export async function shelves(db: Db, userId: string): Promise<W.Shelf[]> {
-  const rows = await libraryRepo.listShelves(db, userId);
-  return rows.map((s) => ({
-    id: s.id,
-    name: s.name,
-    description: s.description,
-    isPublic: s.isPublic,
-  }));
+  return (await libraryRepo.listShelves(db, userId)).map(shelfOf);
 }
 
 export async function shelfDetail(
@@ -44,11 +47,11 @@ export async function shelfDetail(
   userId: string,
   shelfId: string,
 ): Promise<W.ShelfDetail | null> {
-  const shelf = (await shelves(db, userId)).find((s) => s.id === shelfId);
+  const shelf = await libraryRepo.getShelf(db, userId, shelfId);
   if (!shelf) return null;
   const books = await libraryRepo.listShelfBooks(db, userId, shelfId);
   return {
-    shelf,
+    shelf: shelfOf(shelf),
     books: books.map((b) => ({
       id: b.bookId,
       slug: b.slug,
@@ -60,32 +63,31 @@ export async function shelfDetail(
 }
 
 export async function goals(db: Db, userId: string): Promise<W.GoalWithProgress[]> {
-  const [rows, profile] = await Promise.all([
-    goalsRepo.listGoals(db, userId),
-    profilesRepo.getProfileById(db, userId),
-  ]);
-  const tz = profile?.timezone ?? null;
-  return Promise.all(
-    rows.map(async (goal) => ({
-      goal: {
-        id: goal.id,
-        type: goal.type,
-        target: goal.target,
-        periodType: goal.periodType as W.Goal["periodType"],
-        year: goal.year,
-        month: goal.month,
-        week: goal.week,
-      },
-      progress:
-        goal.type === "books" ? await goalsRepo.countFinishedInPeriod(db, userId, goal, tz) : 0,
-    })),
-  );
+  const profile = await profilesRepo.getProfileById(db, userId);
+  const rows = await goalsRepo.goalsWithProgress(db, userId, profile?.timezone ?? null);
+  return rows.map(({ goal, progress }) => ({
+    goal: {
+      id: goal.id,
+      type: goal.type,
+      target: goal.target,
+      periodType: goal.periodType as W.Goal["periodType"],
+      year: goal.year,
+      month: goal.month,
+      week: goal.week,
+    },
+    progress: goal.type === "books" ? progress : 0,
+  }));
 }
 
-export async function streak(db: Db, userId: string, now = Date.now()): Promise<W.Streak> {
+export async function streak(
+  db: Db,
+  userId: string,
+  now = Date.now(),
+  known?: Pick<profilesRepo.Profile, "timezone"> | null,
+): Promise<W.Streak> {
   const [s, profile, finished, highlights, words] = await Promise.all([
     goalsRepo.getStreak(db, userId),
-    profilesRepo.getProfileById(db, userId),
+    known ?? profilesRepo.getProfileById(db, userId),
     libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
     libraryRepo.countVocabulary(db, userId),
@@ -102,8 +104,6 @@ export async function streak(db: Db, userId: string, now = Date.now()): Promise<
     lastReadDate: ms(s?.lastReadDate),
   };
 }
-
-const DAY_MS = 86_400_000;
 
 export async function finishedSpread(
   db: Db,
@@ -154,7 +154,7 @@ export async function stats(db: Db, userId: string, now = Date.now()): Promise<W
     goalsRepo.countFinishedInPeriod(db, userId, { periodType: "year", year }, tz),
     goalsRepo.listGoals(db, userId),
     finishedSpread(db, userId, userId, year, tz),
-    streak(db, userId, now),
+    streak(db, userId, now, profile),
     // A day earlier than the local week start: UTC+14 is a day ahead of UTC.
     goalsRepo.listSessionsSince(db, userId, weekStart - DAY_MS),
   ]);
@@ -177,7 +177,8 @@ export async function stats(db: Db, userId: string, now = Date.now()): Promise<W
     finishedThisYear,
     ...spread,
     booksYearGoalTarget:
-      goals.find((g) => g.type === "books" && g.periodType === "year")?.target ?? null,
+      goals.find((g) => g.type === "books" && g.periodType === "year" && g.year === year)?.target ??
+      null,
     streak: s,
     week,
   };
@@ -188,6 +189,7 @@ export async function vocabulary(db: Db, userId: string): Promise<W.VocabularyWo
   return rows.map((w) => ({
     id: w.id,
     bookId: w.bookId,
+    bookTitle: w.bookTitle,
     word: w.word,
     definition: w.definition,
     contextSentence: w.contextSentence,
@@ -216,7 +218,7 @@ export async function notifications(
   userId: string,
   opts: { cursor?: string | null; limit?: number } = {},
 ): Promise<W.NotificationsPage> {
-  const limit = Math.min(opts.limit ?? 50, 100);
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 100);
   const [rows, unread] = await Promise.all([
     notificationsRepo.listForUser(db, userId, { cursor: decodeCursor(opts.cursor), limit }),
     notificationsRepo.unreadCount(db, userId),

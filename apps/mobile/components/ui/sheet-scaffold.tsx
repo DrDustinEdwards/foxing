@@ -1,27 +1,35 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import {
   View,
-  Text,
   Modal,
+  Platform,
   Pressable,
   Animated,
   Easing,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { SectionLabel } from "@/components/ui/section-label";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+  KeyboardStickyView,
+} from "react-native-keyboard-controller";
 
-// Owns the keyboard handling (KeyboardAwareScrollView): do not pass a ScrollView in children or wrap in a KeyboardAvoidingView; use scroll={false} for short fixed content.
+// Owns the keyboard handling (KeyboardAwareScrollView): with `scroll` on, pass no other vertical scroller in children; with scroll={false} the content is fixed or brings its own list. Never wrap in a KeyboardAvoidingView.
 // variant="page" is a full-height pageSheet; "bottom" is a bottom-anchored sheet dismissed by backdrop tap.
 // variant="panel" is a bottom panel of a fixed `height` that is not a Modal, so what is behind it keeps receiving taps and swipes; the caller owns its close button.
 
 interface SheetScaffoldProps {
   visible: boolean;
   onClose: () => void;
+  /** iOS, once the sheet is gone from the screen. */
+  onDismiss?: () => void;
   children: ReactNode;
   header?: ReactNode;
   /** Small uppercase heading for a bottom sheet; replaces `header`. */
@@ -29,17 +37,33 @@ interface SheetScaffoldProps {
   footer?: ReactNode;
   variant?: "page" | "bottom" | "panel";
   scroll?: boolean;
+  /** For a talk: stays at the newest words as they come, until the reader scrolls up from them. */
+  followEnd?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   maxHeight?: number | `${number}%`;
   stickyFooter?: boolean;
   /** Bottom variants: space under the content (plus the safe-area inset) when there is no footer. Default 12. */
   bottomGap?: number;
-  /** Bottom variant: label for the sheet itself, announced by screen readers. */
-  accessibilityLabel?: string;
-  /** Bottom variant: gives screen readers a labeled close action (and the escape gesture) on the sheet; the backdrop stays hidden from them. */
-  closeLabel?: string;
   /** Panel variant: required height in points. */
   height?: number;
+}
+
+/**
+ * For a sheet whose choices open something else: `choose` closes the sheet, then acts. iOS drops a sheet presented while this one is
+ * still leaving, so there the act waits for `onDismiss`, which goes to the SheetScaffold.
+ */
+export function useAfterClose(onClose: () => void) {
+  const chosen = useRef<(() => void) | null>(null);
+  const onDismiss = () => {
+    chosen.current?.();
+    chosen.current = null;
+  };
+  const choose = (act: () => void) => {
+    chosen.current = act;
+    onClose();
+    if (Platform.OS !== "ios") onDismiss();
+  };
+  return { choose, onDismiss };
 }
 
 const FOOTER_CLASS = "border-t border-border-subtle-light dark:border-border-subtle-dark";
@@ -47,18 +71,18 @@ const FOOTER_CLASS = "border-t border-border-subtle-light dark:border-border-sub
 export function SheetScaffold({
   visible,
   onClose,
+  onDismiss,
   children,
   header,
   title,
   footer,
   variant = "page",
   scroll = true,
+  followEnd = false,
   contentContainerStyle,
   maxHeight = "85%",
   stickyFooter = false,
   bottomGap = 12,
-  accessibilityLabel,
-  closeLabel,
   height,
 }: SheetScaffoldProps) {
   const insets = useSafeAreaInsets();
@@ -77,13 +101,27 @@ export function SheetScaffold({
     }).start();
   }, [variant, visible, panelHeight, slide]);
 
+  const scroller = useRef<KeyboardAwareScrollViewRef>(null);
+  const atEnd = useRef(true);
+  const follow = {
+    scrollEventThrottle: 100,
+    onScroll: ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      atEnd.current = e.contentOffset.y + e.layoutMeasurement.height > e.contentSize.height - 80;
+    },
+    onContentSizeChange: () => {
+      if (atEnd.current) scroller.current?.scrollToEnd({ animated: true });
+    },
+  };
+
   const body = scroll ? (
     <KeyboardAwareScrollView
+      ref={scroller}
+      {...(followEnd ? follow : {})}
       bottomOffset={24}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
-      style={variant === "page" ? { flex: 1 } : undefined}
+      style={variant === "bottom" ? undefined : { flex: 1 }}
       contentContainerStyle={contentContainerStyle}
     >
       {children}
@@ -140,41 +178,38 @@ export function SheetScaffold({
 
   if (variant === "bottom") {
     return (
-      <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-        {/* The backdrop is not an accessibility element (it would swallow the sheet as one "Close sheet" button); the Modal's own dismiss gesture closes it. */}
-        <Pressable accessible={false} className="flex-1 justify-end" onPress={onClose}>
+      <Modal
+        visible={visible}
+        animationType="slide"
+        transparent
+        onRequestClose={onClose}
+        onDismiss={onDismiss}
+      >
+        <View className="flex-1 justify-end">
+          {/* Beside the sheet, never around it: a Pressable is one element to VoiceOver and would hide the sheet inside it. */}
           <Pressable
+            className="absolute inset-0"
+            onPress={onClose}
             accessibilityRole="button"
-            onPress={(e) => e.stopPropagation()}
+            accessibilityLabel="Close"
+          />
+          <View
             accessibilityViewIsModal
-            accessibilityLabel={accessibilityLabel}
-            accessibilityActions={closeLabel ? [{ name: "dismiss", label: closeLabel }] : undefined}
-            onAccessibilityAction={closeLabel ? onClose : undefined}
-            onAccessibilityEscape={closeLabel ? onClose : undefined}
+            onAccessibilityEscape={onClose}
             className="rounded-t-3xl bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
             style={{ maxHeight, paddingTop: 12 }}
           >
             {title ? (
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 12,
-                  color: colors.textTertiary,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.6,
-                  paddingHorizontal: 20,
-                  marginBottom: 8,
-                }}
-              >
+              <SectionLabel style={{ paddingHorizontal: 20, marginBottom: 8 }}>
                 {title}
-              </Text>
+              </SectionLabel>
             ) : (
               header
             )}
             {body}
             {footerNode ?? <View style={{ height: insets.bottom + bottomGap }} />}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     );
   }
@@ -185,6 +220,7 @@ export function SheetScaffold({
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       <SafeAreaView edges={["top"]} className="flex-1 bg-bg-base-light dark:bg-bg-base-dark">
         {header}

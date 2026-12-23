@@ -1,55 +1,55 @@
-import type { HighlightColor } from "@/components/reader/floating-pill";
+import type { HighlightColor } from "@foxing/core/enums";
 import type { CanvasTheme } from "@/lib/reader-settings";
-
-interface ReaderTheme {
-  background: string;
-  text: string;
-}
 
 export interface ReaderSettings {
   fontSize: number;
   canvasTheme: CanvasTheme;
-  theme: ReaderTheme;
+  theme: { background: string; text: string };
 }
 
-export interface ReaderRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface PassageCommentMarker {
-  cfi: string;
-  passageText: string;
-}
-
-export interface ReaderRef {
-  prev: () => void;
-  next: () => void;
-  goTo: (cfi: string) => void;
-  applySettings: (settings: ReaderSettings) => void;
-  addHighlight: (cfi: string, color: HighlightColor) => void;
-  removeHighlight: (cfi: string) => void;
-  setHighlightColors: (map: Record<HighlightColor, string>) => void;
-  setPassageComments: (comments: PassageCommentMarker[], colorHex?: string) => void;
-  setPopularHighlights: (
-    list: Array<{ text?: string; cfi: string; count: number }>,
-    colorHex?: string,
-  ) => void;
-  getChapterText: () => Promise<string>;
-  getToc: () => Promise<Array<{ label: string; href: string; cfi: string | null }>>;
-  jumpToProgress: (fraction: number) => void;
-  highlightSentence: (index: number | null) => void;
-}
-
-export interface WordPillState {
-  word: string;
-  surroundingText: string;
-  cfi: string | null;
+/** A line of the book's contents. */
+export interface TocItem {
+  label: string;
+  spot: string;
+  /** How many entries it sits under. */
+  depth: number;
 }
 
 export interface PassagePillState {
   text: string;
-  cfi: string | null;
+  spot: string;
+}
+
+/** The chapter the page is in. `jumped` when the reader came to it by a jump and not by reading on. */
+export interface ReaderChapterPlace {
+  href: string;
+  title: string;
+  jumped: boolean;
+}
+
+/** A chapter's words, and how far into them the page is, from 0 to 1. */
+export interface ChapterText {
+  text: string;
+  progression: number;
+}
+
+export interface ReaderRef {
+  goTo: (spot: string) => void;
+  jumpToProgress: (fraction: number) => void;
+  applySettings: (settings: ReaderSettings) => void;
+  addHighlight: (spot: string, color: HighlightColor) => void;
+  removeHighlight: (spot: string) => void;
+  setHighlightColors: (map: Record<HighlightColor, string>) => void;
+  setPassageComments: (comments: PassagePillState[], color: string) => void;
+  setPopularHighlights: (spots: string[], color: string) => void;
+  highlightSentence: (sentence: string | null) => void;
+  getChapterText: () => Promise<ChapterText>;
+  /** Turns to the next chapter with words in it; null at the end of the book. */
+  nextChapterText: () => Promise<ChapterText | null>;
+  getToc: () => TocItem[];
+}
+
+/** A selection of one word, with the words around it. */
+export interface WordPillState extends PassagePillState {
+  surroundingText: string;
 }

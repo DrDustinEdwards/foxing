@@ -1,13 +1,11 @@
 // Today for one seat, worked out from the read's chapters and the reader's record of them. Pure: the clock comes in.
 import type { SeatChapter } from "../repositories/today";
+import { hasOpened } from "./read-gate";
 
 /** A chapter counts toward the streak when it was finished within this long of opening. */
 const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 const at = (d: Date | null) => (d ? d.getTime() : null);
-
-const isOpen = (c: SeatChapter, selfPaced: boolean, nowMs: number): boolean =>
-  selfPaced || (c.opensAt !== null && c.opensAt.getTime() <= nowMs);
 
 /**
  * Chapters in a row finished within 48 hours of opening, counted from the newest open chapter backward. The newest one does not
@@ -38,9 +36,9 @@ export type SeatToday = {
   streak: number | null;
 };
 
-/** `chapters` are one seat's, in the read's order. */
+/** `chapters` are one seat's ready chapters in a running read, in the read's order. */
 export function seatToday(chapters: SeatChapter[], selfPaced: boolean, nowMs: number): SeatToday {
-  const open = chapters.filter((c) => isOpen(c, selfPaced, nowMs));
+  const open = chapters.filter((c) => hasOpened(selfPaced, c.opensAt, new Date(nowMs)));
   const unfinished = open.filter((c) => !c.finishedAt);
   const chapter = selfPaced ? (unfinished[0] ?? null) : (open.at(-1) ?? null);
   const firstUnfinished = unfinished[0] ?? null;

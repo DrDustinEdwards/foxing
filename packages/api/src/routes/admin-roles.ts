@@ -14,13 +14,14 @@ import { errors } from "../error";
 import { parseJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env, SessionUser } from "../types";
-import { audit, requireAdmin } from "./admin-shared";
+import { audit, requireAdmin, requireNotAdmin } from "./admin-shared";
 
 export const adminRoleRoutes = new Hono<Env>();
 
 // Role and permission changes are preview then perform: without `confirm` nothing changes and the answer is who gains or loses what plus a
 // single-use token bound to that change (admin-confirm.ts); the second request writes only while the target still holds the previewed state
-// and audits the actor. The Stripe webhook is the only other writer of tier.
+// and audits the actor. The other writer of tier is the reader's own orders, from Stripe or a phone store
+// (plusTierStmt), so a later event of theirs sets it again.
 
 const confirmToken = z.string().regex(CONFIRM_TOKEN_PATTERN).optional();
 
@@ -88,6 +89,7 @@ adminRoleRoutes.post("/admin/users/:id/suspend", rateLimit("write"), async (c) =
     c,
     z.object({ suspended: z.boolean(), confirm: confirmToken }),
   );
+  if (suspended) await requireNotAdmin(c, admin, c.req.param("id"));
   return previewOrPerform(c, admin, confirm, {
     kind: "suspend",
     to: suspended,
@@ -112,8 +114,8 @@ adminRoleRoutes.post("/admin/users/:id/tier", rateLimit("write"), async (c) => {
     current: (s) => s.tier,
     effect:
       tier === "plus"
-        ? "moves to Plus and gets the AI companion. Nothing changes in Stripe, and a later Stripe event can set the tier again."
-        : "moves to Free and loses the AI companion. Nothing changes in Stripe, and a later Stripe event can set the tier again.",
+        ? "moves to Plus and gets the AI companion. Nothing they pay for changes, and a later Stripe, App Store, or Google Play event can set the tier again."
+        : "moves to Free and loses the AI companion. Nothing they pay for changes, and a later Stripe, App Store, or Google Play event can set the tier again.",
     auditAction: "user.tier",
     apply: (db, id, from) => adminRepo.setUserTier(db, id, tier, from as string),
   });

@@ -1,14 +1,19 @@
 // The fields of a read, shared by "Start a read" and the leader's Details.
 import type { ReadInfo } from "@foxing/types";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { BookSearch } from "@/components/reads/book-search";
-import { Check, Choice, Line, TextField } from "@/components/reads/lead-ui";
+import { Check, Choice, FieldLabel, Line, TextField } from "@/components/ui/form-parts";
 import { ListingForm } from "@/components/reads/listing-form";
-import { FieldLabel } from "@/components/ui/form-field";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { JOINING_HELP, type ReadFields as Fields } from "@foxing/client/read-form";
+
+import {
+  JOINING_HELP,
+  type ReadFields as Fields,
+  momentFrom,
+  momentText,
+} from "@foxing/client/read-form";
+import { Button } from "@/components/ui/button";
+import { MomentField } from "@/components/ui/moment-field";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -37,7 +42,6 @@ function BookField({
   hasChapters?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
-  const colors = useColors();
   return (
     <>
       <BookSearch
@@ -49,19 +53,12 @@ function BookField({
         }
         onPick={(book) => edit({ book })}
       />
-      <Text
-        accessibilityRole="button"
-        accessibilityState={{ expanded: adding }}
+      <Button
+        quiet
+        label="The book is not on Foxing"
+        expanded={adding}
         onPress={() => setAdding(!adding)}
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 14,
-          color: colors.brandText,
-          paddingVertical: 6,
-        }}
-      >
-        The book is not on Foxing
-      </Text>
+      />
       {adding ? (
         <ListingForm
           onMade={(book) => {
@@ -114,26 +111,19 @@ export function ReadFields({
         {bookFixed ? null : <BookField fields={fields} edit={edit} hasChapters={hasChapters} />}
       </View>
 
-      <View className="flex-row justify-between">
-        <TextField
-          short
+      <View className="flex-row justify-between flex-wrap">
+        <MomentField
           label="First chapter opens on"
-          help="YYYY-MM-DD, or empty."
-          placeholder="2027-01-15"
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
-          value={fields.startsOn}
-          onChangeText={(startsOn) => edit({ startsOn })}
+          mode="date"
+          optional
+          value={momentFrom(fields.startsOn && `${fields.startsOn} 00:00`)}
+          onChange={(at) => edit({ startsOn: momentText(at).slice(0, 10) })}
         />
-        <TextField
-          short
+        <MomentField
           label="At"
-          help="HH:MM, 24-hour clock."
-          placeholder="06:00"
-          keyboardType="numbers-and-punctuation"
-          maxLength={5}
-          value={fields.openTime}
-          onChangeText={(openTime) => edit({ openTime })}
+          mode="time"
+          value={momentFrom(`2000-01-01 ${fields.openTime}`)}
+          onChange={(at) => edit({ openTime: momentText(at).slice(11) })}
         />
       </View>
       {read ? (
@@ -191,7 +181,7 @@ export function ReadFields({
             onChange={(memberApproval) => edit({ memberApproval })}
           />
           <Check
-            label="For adults: readers confirm they are 18 or over"
+            label="For adults: readers confirm they are 18 or older"
             on={fields.adultsOnly}
             onChange={(adultsOnly) => edit({ adultsOnly })}
           />
@@ -273,6 +263,8 @@ export function JoiningFields({
         label="Questions for people who join"
         help={help.joinQuestions}
         tall={90}
+        // Five questions of 200 characters, each on its line.
+        maxLength={1004}
         value={fields.joinQuestions}
         onChangeText={(joinQuestions) => onChange({ joinQuestions })}
       />

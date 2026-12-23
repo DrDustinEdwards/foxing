@@ -1,18 +1,25 @@
 // One generalized reactions table. Owner resolution (for the reaction notification) is here so the domain can notify the target's author without knowing each table's shape.
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { chunked, type Db } from "../db";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { type Db, inList } from "../db";
 import { annotations, clubPosts, diaryEntries, reactions, readingLists } from "../schema";
+import { notHeld } from "./safety";
 
 export type Reaction = typeof reactions.$inferSelect;
 
+/** Whether this reaction is new. */
 export async function addReaction(
   db: Db,
   userId: string,
   targetType: string,
   targetId: string,
   kind: string,
-): Promise<void> {
-  await db.insert(reactions).values({ userId, targetType, targetId, kind }).onConflictDoNothing();
+): Promise<boolean> {
+  const added = await db
+    .insert(reactions)
+    .values({ userId, targetType, targetId, kind })
+    .onConflictDoNothing()
+    .returning({ kind: reactions.kind });
+  return added.length > 0;
 }
 
 export async function removeReaction(
@@ -85,11 +92,12 @@ export type ReactionTarget = {
   postId?: string;
 };
 
-/** The owner of a reaction target and who may see it; null when it does not exist or takes no reactions. */
+/** The owner of a reaction target and who may see it; null when it does not exist, takes no reactions, or is held from this viewer. */
 export async function resolveTarget(
   db: Db,
   targetType: string,
   targetId: string,
+  viewerId: string,
 ): Promise<ReactionTarget | null> {
   if (targetType === "reading_list") {
     const [row] = await db
@@ -108,7 +116,13 @@ export async function resolveTarget(
         chapterId: annotations.chapterId,
       })
       .from(annotations)
-      .where(and(eq(annotations.id, targetId), isNull(annotations.removedAt)))
+      .where(
+        and(
+          eq(annotations.id, targetId),
+          isNull(annotations.removedAt),
+          notHeld(annotations.heldAt, annotations.userId, viewerId),
+        ),
+      )
       .limit(1);
     return note ?? null;
   }
@@ -116,7 +130,13 @@ export async function resolveTarget(
     const [post] = await db
       .select({ owner: clubPosts.authorId })
       .from(clubPosts)
-      .where(and(eq(clubPosts.id, targetId), eq(clubPosts.isRemoved, false)))
+      .where(
+        and(
+          eq(clubPosts.id, targetId),
+          eq(clubPosts.isRemoved, false),
+          notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
+        ),
+      )
       .limit(1);
     return post ? { ...post, visibility: "read", postId: targetId } : null;
   }
@@ -124,7 +144,12 @@ export async function resolveTarget(
   const [row] = await db
     .select({ owner: diaryEntries.userId, visibility: diaryEntries.visibility })
     .from(diaryEntries)
-    .where(eq(diaryEntries.id, targetId))
+    .where(
+      and(
+        eq(diaryEntries.id, targetId),
+        notHeld(diaryEntries.heldAt, diaryEntries.userId, viewerId),
+      ),
+    )
     .limit(1);
   return row ?? null;
 }
@@ -139,72 +164,17 @@ export async function reactionSummary(
   viewerId: string | null,
 ): Promise<Map<string, ReactionCount[]>> {
   const out = new Map<string, ReactionCount[]>();
-  for (const chunk of chunked(targetIds)) {
-    const rows = await db
-      .select({
-        targetId: reactions.targetId,
-        kind: reactions.kind,
-        count: sql<number>`count(*)`,
-        mine: sql<number>`max(${reactions.userId} = ${viewerId ?? ""})`,
-      })
-      .from(reactions)
-      .where(and(eq(reactions.targetType, targetType), inArray(reactions.targetId, chunk)))
-      .groupBy(reactions.targetId, reactions.kind);
-    for (const r of rows)
-      out.set(r.targetId, [
-        ...(out.get(r.targetId) ?? []),
-        { kind: r.kind, count: Number(r.count), mine: !!r.mine },
-      ]);
-  }
-  return out;
-}
-
-export type LikeSummary = { likeCount: number; likedByMe: boolean };
-
-/** Per-target 'like' counts plus whether the viewer liked each; a target with no likes is absent. One grouped read + one membership read, both chunked, so no query per annotation. */
-export async function likeSummary(
-  db: Db,
-  targetType: string,
-  targetIds: string[],
-  viewerId: string | null,
-): Promise<Map<string, LikeSummary>> {
-  const out = new Map<string, LikeSummary>();
   if (targetIds.length === 0) return out;
-
-  for (const chunk of chunked(targetIds)) {
-    const counts = await db
-      .select({ targetId: reactions.targetId, n: sql<number>`count(*)` })
-      .from(reactions)
-      .where(
-        and(
-          eq(reactions.targetType, targetType),
-          eq(reactions.kind, "like"),
-          inArray(reactions.targetId, chunk),
-        ),
-      )
-      .groupBy(reactions.targetId);
-    for (const r of counts) out.set(r.targetId, { likeCount: Number(r.n), likedByMe: false });
-  }
-
-  if (viewerId) {
-    for (const chunk of chunked(targetIds)) {
-      const mine = await db
-        .select({ targetId: reactions.targetId })
-        .from(reactions)
-        .where(
-          and(
-            eq(reactions.targetType, targetType),
-            eq(reactions.kind, "like"),
-            eq(reactions.userId, viewerId),
-            inArray(reactions.targetId, chunk),
-          ),
-        );
-      for (const r of mine) {
-        const cur = out.get(r.targetId) ?? { likeCount: 0, likedByMe: false };
-        out.set(r.targetId, { ...cur, likedByMe: true });
-      }
-    }
-  }
-
+  const rows = await db
+    .select({
+      targetId: reactions.targetId,
+      kind: reactions.kind,
+      count: count(),
+      mine: sql`max(${reactions.userId} = ${viewerId ?? ""})`.mapWith(Boolean),
+    })
+    .from(reactions)
+    .where(and(eq(reactions.targetType, targetType), inList(reactions.targetId, targetIds)))
+    .groupBy(reactions.targetId, reactions.kind);
+  for (const { targetId, ...r } of rows) out.set(targetId, [...(out.get(targetId) ?? []), r]);
   return out;
 }

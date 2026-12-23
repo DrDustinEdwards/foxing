@@ -1,29 +1,11 @@
-// The rebuild's wire shapes: chapters, reads and seats. Notes and talk are in talk.ts; money, releases and the rest in services.ts. CONTRACT.md
-// beside src/ says which endpoint and hook uses each. What a viewer may not see is left out, never sent with a flag. Money is integer cents.
+// The rebuild's wire shapes: chapters, reads and seats. Notes and talk are in talk.ts; money, releases and the rest in services.ts.
+// What a viewer may not see is left out, never sent with a flag. Money is integer cents.
 import type { BookClubRef } from "./book-clubs";
 import type { BuyLink } from "./catalog";
 import type { ClubRole } from "./clubs";
 import type { BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Order } from "./services";
-import type { ReadMeeting, ReadPoll, ReadThreadItem } from "./talk";
-
-/** The `code` of a refusal the screens act on; any other code only shows its `detail`. */
-export type ReadErrorCode =
-  | "adult_required"
-  | "ai_not_allowed"
-  | "chapter_closed"
-  | "chapter_in_use"
-  | "file_preparing"
-  /** The word filter refused shared writing; `detail` says why and links the terms. */
-  | "not_allowed"
-  | "payment_required"
-  | "payouts_required"
-  | "plus_required"
-  | "public_not_allowed"
-  | "quota"
-  | "read_full"
-  | "seat_required"
-  | "text_refused";
+import type { ReadMeeting, ReadPoll, ReadThreadsPage } from "./talk";
 
 // Chapters
 
@@ -55,11 +37,6 @@ export interface BookChapters {
 /** The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. */
 export interface SetBookChaptersInput {
   chapters: { id?: string; title: string; isBody?: boolean }[];
-}
-
-export interface MergeChapterInput {
-  /** The neighbor that takes this chapter's notes, posts and reader records. */
-  intoChapterId: string;
 }
 
 /** The viewer's record of a chapter on their current trip through the book. */
@@ -104,9 +81,15 @@ export type ReadState = "draft" | "open" | "running" | "finished" | "cancelled";
 export interface ReadPrice {
   cents: number;
   currency: string;
-  /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. */
-  /** "yearly" is a club's dues only. "share" is on an order alone: one person's part of a meeting's cost. */
+  /** "group" is a class: the leader or their school pays once for a block of seats, and readers join free. "yearly" is a club's dues only. */
   kind: "once" | "monthly" | "yearly" | "group";
+}
+
+/** A price as a leader sets it, in US dollars: a class's is its group's, and is not set here. */
+export interface SetPrice<K extends ReadPrice["kind"] = "once" | "monthly"> {
+  cents: number;
+  currency: string;
+  kind: K;
 }
 
 export interface ReadPace {
@@ -207,7 +190,7 @@ export interface GateAnswers {
 }
 
 /** A chapter's title and date: all a person without a seat sees of it. */
-export interface PublicReadChapter {
+interface PublicReadChapter {
   chapterId: string;
   title: string;
   /** Null when it has no date yet. */
@@ -229,6 +212,8 @@ export interface ReadPageChapter extends ReadChapterItem {
 
 /** GET /join/:code, and all that GET /reads/:idOrSlug says of a read to a person without a seat. */
 export interface JoinPreview {
+  /** A book club, not a read. */
+  isClub: boolean;
   read: ReadCard;
   chapters: PublicReadChapter[];
   /** Joining asks the leader first. */
@@ -244,14 +229,13 @@ export interface ReadPublicPage extends JoinPreview {
 }
 
 /** GET /reads/:idOrSlug with an active or past-due seat. */
-export interface ReadSeatPage {
+export interface ReadSeatPage extends ReadThreadsPage {
   view: "seat";
   read: ReadInfo;
   chapters: ReadPageChapter[];
   seat: MySeat;
   /** Chapters in a row finished within 48 hours of opening; null when self-paced. */
   streak: number | null;
-  threads: ReadThreadItem[];
   polls: ReadPoll[];
   meetings: ReadMeeting[];
   /** Null to readers. */
@@ -290,7 +274,7 @@ export interface CreateReadInput {
   pace?: ReadPace;
   selfPaced?: boolean;
   adultsOnly?: boolean;
-  price?: ReadPrice;
+  price?: SetPrice;
   joinQuestions?: string[];
   rules?: string;
   welcome?: string;
@@ -310,7 +294,7 @@ export type UpdateReadInput = Partial<
   seatLimit?: number | null;
   startsOn?: string | null;
   pace?: ReadPace | null;
-  price?: ReadPrice | null;
+  price?: SetPrice | null;
 };
 
 /** The chapters in the read, in book order. By pace, the server works out each date; an open chapter keeps its own. */
@@ -373,7 +357,8 @@ export interface MySeat {
 }
 
 /** Everything; only replies to the reader; or nothing but what touches their own seat and money. */
-export type GroupBell = "all" | "replies" | "off";
+export const GROUP_BELLS = ["all", "replies", "off"] as const;
+export type GroupBell = (typeof GROUP_BELLS)[number];
 
 export interface JoinReadInput {
   ownCopy?: boolean;

@@ -1,4 +1,4 @@
-// Public catalog reads in their /api/v1 wire shape (@foxing/types). Nothing depends on the viewer, so all are safe to cache at the edge.
+// Public catalog reads in their /api/v1 wire shape (@foxing/types). Nothing but readerPage depends on the viewer, so all the others are safe to cache at the edge.
 import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { isTemplateDescription } from "../domain/catalog-health";
@@ -14,14 +14,25 @@ import * as profilesRepo from "../repositories/profiles";
 import * as readerSocial from "../repositories/reader-social";
 import { readCards } from "./reads";
 import { ms } from "./wire";
+import { DAY_MS } from "../time";
+
+async function peopleAndClubs(db: Db, q: string, limit: number) {
+  const [people, clubs] = await Promise.all([
+    profilesRepo.searchProfiles(db, q, limit),
+    clubsRepo.searchClubs(db, q, limit),
+  ]);
+  return {
+    people: people.map((p) => ({ username: p.username, displayName: p.displayName ?? p.username })),
+    clubs,
+  };
+}
 
 export async function suggest(db: Db, q: string): Promise<W.SearchSuggest> {
   if (q.trim().length < 2) return { books: [], authors: [], people: [], clubs: [] };
-  const [books, authors, people, clubs] = await Promise.all([
+  const [books, authors, groups] = await Promise.all([
     catalogRepo.suggest(db, q, 6),
     catalogRepo.searchAuthors(db, q, 4),
-    profilesRepo.searchProfiles(db, q, 4),
-    clubsRepo.searchClubs(db, q, 4),
+    peopleAndClubs(db, q, 4),
   ]);
   return {
     books: books.map((b) => ({
@@ -32,8 +43,7 @@ export async function suggest(db: Db, q: string): Promise<W.SearchSuggest> {
       coverUrl: b.coverUrl,
     })),
     authors: authors.map((a) => ({ slug: a.authorSlug, name: a.author, bookCount: a.bookCount })),
-    people: people.map((p) => ({ username: p.username, displayName: p.displayName ?? p.username })),
-    clubs: clubs.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
+    ...groups,
   };
 }
 
@@ -43,7 +53,7 @@ export async function discover(db: Db, now = Date.now()): Promise<W.DiscoverPage
       catalogRepo.getTodaysPick(db),
       catalogRepo.listStaffPicks(db, 10),
       catalogRepo.listStarterBooks(db, 10),
-      catalogRepo.listTrending(db, now - 30 * 86_400_000, 10),
+      catalogRepo.listTrending(db, now - 30 * DAY_MS, 10),
       catalogRepo.listNewest(db, 10),
       clubsRepo.listPublicClubs(db, 6).then((reads) => readCards(db, reads)),
       catalogRepo.getGenreFacets(db, 18),
@@ -106,10 +116,12 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
       pageCount: 1,
       fuzzy: false,
       authors: [],
+      people: [],
+      clubs: [],
       genres: [],
     };
   }
-  const [result, authors, genres] = await Promise.all([
+  const [result, authors, groups, genres] = await Promise.all([
     catalogRepo.searchCatalog(db, term, {
       page: query.page,
       subject: catalogRepo.toGenres([query.subject ?? ""])[0],
@@ -117,6 +129,7 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
       length: query.length,
     }),
     catalogRepo.searchAuthors(db, term, 8),
+    peopleAndClubs(db, term, 8),
     catalogRepo.getGenreFacets(db, 12),
   ]);
   return {
@@ -127,6 +140,7 @@ export async function search(db: Db, q: string, query: CatalogQuery): Promise<W.
     pageCount: result.pageCount,
     fuzzy: result.fuzzy,
     authors: authors.map((a) => ({ slug: a.authorSlug, name: a.author, bookCount: a.bookCount })),
+    ...groups,
     genres,
   };
 }
@@ -228,10 +242,10 @@ export async function bookPage(
 
 /** Null when the book is missing or has no file. */
 /** The first page of a chapter. Readium takes a progression of exactly 0 for none given. */
-const startOf = (c: { href: string | null; fragment: string | null }): W.Locator => ({
-  href: c.href,
+const startOf = (href: string, fragment: string | null): W.Locator => ({
+  href,
   type: "application/xhtml+xml",
-  locations: c.fragment ? { fragments: [c.fragment] } : { progression: 1e-9 },
+  locations: fragment ? { fragments: [fragment] } : { progression: 1e-9 },
 });
 
 export async function readerPage(
@@ -267,7 +281,8 @@ export async function readerPage(
       epubUrl,
       language: book.language,
     },
-    initialLocator: asked && place?.href !== asked.href ? startOf(asked) : place,
+    initialLocator:
+      asked?.href && place?.href !== asked.href ? startOf(asked.href, asked.fragment) : place,
     shareableClubs,
   };
 }

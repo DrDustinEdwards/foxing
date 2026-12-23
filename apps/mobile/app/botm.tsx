@@ -13,7 +13,7 @@ export default function BookOfTheMonth() {
   const entries = (botm.data ?? []).filter((e) => e.book);
 
   return (
-    <PickScreen title="Book of the Month" loading={botm.isPending}>
+    <PickScreen title="Book of the Month" query={botm}>
       {entries.length === 0 ? (
         <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textTertiary }}>
           {botm.isError ? "Could not load the pick." : "No pick yet."}
@@ -26,7 +26,7 @@ export default function BookOfTheMonth() {
           date={`${MONTH_NAMES[e.month - 1] ?? ""} ${e.year}`.trim()}
           note={i === 0 ? e.curatorNote : null}
           large={i === 0}
-          onPress={() => router.push(`/book/${e.book!.slug}` as never)}
+          onPress={() => router.push(`/book/${e.book!.slug}`)}
         />
       ))}
     </PickScreen>

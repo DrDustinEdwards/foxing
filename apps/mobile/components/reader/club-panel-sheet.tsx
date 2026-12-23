@@ -1,298 +1,130 @@
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useBookNotes, useReadLive, useReadPeople } from "@foxing/client";
+import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-  useWindowDimensions,
-} from "react-native";
-import { X as XIcon, ChatCircleDots } from "phosphor-react-native";
+import { View, Pressable, ActivityIndicator, useWindowDimensions } from "react-native";
+import { X as XIcon, ChatCircleDots, UsersThree } from "phosphor-react-native";
 import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
+import { Byline } from "@/components/ui/byline";
+import { CARD } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Heading, Line, ShowMore } from "@/components/ui/form-parts";
+import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import { passageNotes } from "@/lib/passage-notes";
+import { relativeTime } from "@/lib/relative-time";
+
+const TABS = [
+  { key: "discussion", label: "Discussion" },
+  { key: "members", label: "Members" },
+] as const;
 
 // Not a Modal, so the reader canvas keeps receiving taps and swipes while the panel is open.
-
-interface ClubPanelSheetProps {
-  visible: boolean;
-  club: { id: string; name: string };
-  bookId: string;
-  bookTitle: string;
-  onOpenComment: (comment: W.ReadNote) => void;
-  onClose: () => void;
-}
-
-type Tab = "discussion" | "members";
-
 export function ClubPanelSheet({
-  visible,
   club,
   bookId,
   bookTitle,
   onOpenComment,
   onClose,
-}: ClubPanelSheetProps) {
+}: {
+  club: { id: string; name: string };
+  bookId: string;
+  bookTitle: string;
+  onOpenComment: (comment: W.ReadNote) => void;
+  onClose: () => void;
+}) {
   const colors = useColors();
-  const { height: screenHeight } = useWindowDimensions();
-  const panelHeight = Math.round(screenHeight * 0.55);
-
-  const [tab, setTab] = useState<Tab>("discussion");
+  const { height } = useWindowDimensions();
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("discussion");
   const layers = useBookNotes(bookId, club.id);
   const people = useReadPeople(club.id, "active");
-  const live = useReadLive(visible ? club.id : null);
-  const comments = passageNotes(layers.data, club.id)
-    .filter((n) => n.readId === club.id)
-    .sort((a, b) => b.createdAt - a.createdAt);
+  const online = useReadLive(club.id).presence;
+  // Close friends' notes are not the read's.
+  const comments = passageNotes(layers.data && { ...layers.data, friends: [] }, club.id).sort(
+    (a, b) => b.createdAt - a.createdAt,
+  );
   const members = people.data?.pages.flatMap((p) => p.people) ?? [];
-  const loading = tab === "discussion" ? layers.isPending : people.isPending;
+  const query = tab === "discussion" ? layers : people;
 
   return (
     <SheetScaffold
-      visible={visible}
+      visible
       onClose={onClose}
       variant="panel"
-      height={panelHeight}
-      scroll={false}
+      height={Math.round(height * 0.55)}
+      contentContainerStyle={{ padding: 12, paddingBottom: 24, gap: 8 }}
       header={
         <>
-          <View
-            style={{
-              alignSelf: "center",
-              width: 36,
-              height: 4,
-              borderRadius: 2,
-              backgroundColor: colors.borderSubtle,
-              marginTop: 8,
-            }}
-          />
-          <View
-            className="flex-row items-center"
-            style={{
-              paddingHorizontal: 16,
-              paddingTop: 10,
-              paddingBottom: 6,
-            }}
-          >
+          <View className="flex-row items-center px-4 pt-3 pb-2">
             <View style={{ flex: 1 }}>
-              <Text
-                numberOfLines={1}
-                style={{
-                  fontFamily: Fonts.display,
-                  fontSize: 16,
-                  color: colors.textPrimary,
-                }}
-              >
-                {club.name}
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 12,
-                  color: colors.textTertiary,
-                  marginTop: 1,
-                }}
-              >
+              <Heading size={16}>{club.name}</Heading>
+              <Line tone="dim" size={12} numberOfLines={1}>
                 {bookTitle}
-              </Text>
+              </Line>
             </View>
             <Pressable
               onPress={onClose}
-              hitSlop={10}
+              hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel="Close club panel"
-              style={{ padding: 4 }}
+              accessibilityLabel="Close"
             >
               <XIcon color={colors.textPrimary} size={20} />
             </Pressable>
           </View>
-
-          <View
-            className="flex-row"
-            style={{
-              paddingHorizontal: 12,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.borderSubtle,
-            }}
-          >
-            <TabButton
-              label="Discussion"
-              active={tab === "discussion"}
-              onPress={() => setTab("discussion")}
-            />
-            <TabButton
-              label="Members"
-              active={tab === "members"}
-              onPress={() => setTab("members")}
-            />
-          </View>
+          <UnderlineTabs tabs={TABS} active={tab} onChange={setTab} />
         </>
       }
     >
-      {loading ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ActivityIndicator color={colors.brandUi} />
-        </View>
+      {query.isPending ? (
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 32 }} />
+      ) : !query.data ? (
+        <ErrorState query={query} />
       ) : tab === "discussion" ? (
-        <DiscussionList comments={comments} onOpenComment={onOpenComment} />
+        comments.length === 0 ? (
+          <EmptyState
+            icon={<ChatCircleDots color={colors.brandUi} size={28} />}
+            title="No discussion yet"
+            body="Select a passage and choose Comment to start one."
+          />
+        ) : (
+          comments.map((c) => (
+            <View key={c.id} className={`${CARD} p-3`}>
+              <Byline
+                name={personName(c.author)}
+                meta={relativeTime(c.createdAt)}
+                action={<ReportButton person={c.author} targetType="annotation" targetId={c.id} />}
+              />
+              <Pressable accessibilityRole="button" onPress={() => onOpenComment(c)} hitSlop={4}>
+                <Line tone="strong" size={14} numberOfLines={2}>
+                  {c.containsSpoilers ? "Contains spoilers. Tap to read." : c.body}
+                </Line>
+              </Pressable>
+            </View>
+          ))
+        )
+      ) : members.length === 0 ? (
+        <EmptyState icon={<UsersThree color={colors.brandUi} size={28} />} title="No members yet" />
       ) : (
-        <MembersList members={members} online={new Set(live.presence)} />
+        <>
+          {members.map((m) => (
+            <View
+              key={m.userId}
+              className={`${CARD} flex-row items-center p-3`}
+              style={{ gap: 12 }}
+            >
+              <Avatar profile={m.profile} size={36} />
+              <Line tone="strong" numberOfLines={1} style={{ flex: 1 }}>
+                {personName(m.profile)}
+              </Line>
+              {online.includes(m.userId) ? <Line size={12}>Here now</Line> : null}
+            </View>
+          ))}
+          <ShowMore list={people} />
+        </>
       )}
     </SheetScaffold>
-  );
-}
-
-function TabButton({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
-      style={{
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderBottomWidth: 2,
-        borderBottomColor: active ? colors.brandUi : "transparent",
-        marginBottom: -1,
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 13,
-          color: active ? colors.brandText : colors.textSecondary,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function DiscussionList({
-  comments,
-  onOpenComment,
-}: {
-  comments: W.ReadNote[];
-  onOpenComment: (c: W.ReadNote) => void;
-}) {
-  const colors = useColors();
-  if (comments.length === 0) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: 24,
-        }}
-      >
-        <ChatCircleDots color={colors.textTertiary} size={28} />
-        <Text
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 13,
-            color: colors.textTertiary,
-            marginTop: 10,
-            textAlign: "center",
-          }}
-        >
-          No discussion yet.
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
-      {comments.map((c) => (
-        <Pressable
-          accessibilityRole="button"
-          key={c.id}
-          onPress={() => onOpenComment(c)}
-          className="p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-        >
-          <View className="self-end">
-            <ReportButton person={c.author} targetType="annotation" targetId={c.id} />
-          </View>
-          <Text
-            numberOfLines={2}
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 14,
-              color: colors.textPrimary,
-              lineHeight: 21,
-            }}
-          >
-            {c.containsSpoilers ? "Hidden for now, tap to read" : c.body}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-}
-
-function MembersList({ members, online }: { members: W.ReadPerson[]; online: Set<string> }) {
-  const colors = useColors();
-  if (members.length === 0) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
-          No members yet.
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
-      {members.map((m) => {
-        const name = m.profile?.displayName ?? m.profile?.username ?? "Reader";
-        const here = online.has(m.userId);
-        return (
-          <View
-            key={m.userId}
-            className="flex-row items-center p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-          >
-            <Avatar profile={m.profile} size={36} style={{ marginRight: 12 }} />
-            <Text
-              numberOfLines={1}
-              style={{
-                flex: 1,
-                fontFamily: Fonts.uiMedium,
-                fontSize: 13,
-                color: colors.textPrimary,
-              }}
-            >
-              {name}
-            </Text>
-            {here ? (
-              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.brandText }}>
-                Here now
-              </Text>
-            ) : null}
-          </View>
-        );
-      })}
-    </ScrollView>
   );
 }

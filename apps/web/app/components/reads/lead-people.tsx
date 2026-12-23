@@ -2,6 +2,7 @@
 // the emails readers chose to share. A book club's page shows its members the same way, without the chapters and the emails.
 import { useExportReadEmails, useReadEmails } from "@foxing/client";
 import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import { personName } from "@foxing/client/read-words";
 import type { ReadPerson, SeatStatus } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
@@ -10,8 +11,6 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
 import { FormError, ShowMore } from "../ui";
 import { must } from "~/lib/read-form";
-
-const nameOf = (p: ReadPerson) => p.profile?.displayName ?? p.profile?.username ?? "A reader";
 
 export function Emails({ readId }: { readId: string }) {
   const shared = useReadEmails(readId);
@@ -87,7 +86,7 @@ export function LeadPeople({
     });
 
   const asked = asking.subject;
-  const askedName = asked ? nameOf(asked.person) : club ? "this member" : "this reader";
+  const askedName = asked ? personName(asked.person.profile) : club ? "this member" : "this reader";
 
   return (
     <div className="cap-stack" data-gap="7">
@@ -118,7 +117,7 @@ export function LeadPeople({
               >
                 <div className="cap-stack" data-gap="1">
                   <span className="cap-text">
-                    {nameOf(p)}
+                    {personName(p.profile)}
                     {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
                   </span>
                   {p.leading ? (
@@ -164,7 +163,7 @@ export function LeadPeople({
                       type="button"
                       className="cap-btn"
                       disabled={pending}
-                      aria-label={`${a.label}: ${nameOf(p)}`}
+                      aria-label={`${a.label}: ${personName(p.profile)}`}
                       onClick={a.run}
                     >
                       {a.label}

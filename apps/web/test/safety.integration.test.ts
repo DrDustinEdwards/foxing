@@ -205,6 +205,32 @@ describe("blocks and reports", () => {
     expect(items.map((r) => r.content)).toEqual(["Loved it", "Sea books"]);
   });
 
+  it("hides a list or a profile once a report of it is sent on", async () => {
+    await seedUser("admin");
+    const d = db();
+    await d
+      .insert(schema.readingLists)
+      .values({ id: "l1", userId: "bob", title: "Sea books", isPublic: true });
+    await d.update(schema.profiles).set({ bio: "Hello" }).where(eq(schema.profiles.id, "bob"));
+    for (const [targetType, targetId] of [
+      ["reader_list", "l1"],
+      ["profile", "bob"],
+    ])
+      expect((await report("ana", { targetType, targetId, reason: "child_safety" })).status).toBe(
+        201,
+      );
+    for (const { id } of await d.select().from(schema.reports)) {
+      const body = { status: "sent", reference: "123" };
+      const sent = await call(`/admin/reports/${id}`, { method: "POST", user: "admin", body });
+      expect(sent.status).toBe(200);
+    }
+    expect((await d.select().from(schema.readingLists))[0].isPublic).toBe(false);
+    expect(await (await call("/u/bob", { user: "cy" })).json()).toEqual({
+      isPrivate: true,
+      profile: { id: "bob", username: "bob", displayName: null, avatarUrl: null },
+    });
+  });
+
   it("refuses shared writing with a blocked word and says why; private writing is not checked", async () => {
     const send = (path: string, body: unknown, method = "POST") =>
       call(path, { method, user: "bob", body });

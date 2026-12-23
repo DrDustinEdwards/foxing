@@ -1,4 +1,5 @@
 import { useAccountClubs, useDeleteAccount } from "@foxing/client";
+import { endsWithAccount } from "@foxing/client/read-words";
 import type { ClubHandover } from "@foxing/types";
 import { useState } from "react";
 import { ButtonLink } from "capsomer/react/link";
@@ -27,40 +28,36 @@ function ClubHandoverFields({
         You created {clubs.length === 1 ? "a club" : `${clubs.length} clubs`}. Choose who takes each
         one over, so its members keep their discussions.
       </legend>
-      {clubs.map((club) =>
-        club.candidates.length === 0 ? (
-          <p
-            key={club.clubId}
-            className="cap-text"
-            data-size="small"
-            data-tone="muted"
-            data-face="ui"
-          >
-            <span className="cap-text" data-tone="ink" data-weight="strong">
-              {club.name}
-            </span>{" "}
-            has no other members, so it will be deleted with your account.
-          </p>
-        ) : (
+      {clubs.map((club) => {
+        const picked = choice[club.clubId] ?? club.suggested ?? DELETE_CLUB;
+        const ends = endsWithAccount(club, picked);
+        return (
           <label key={club.clubId} className="cap-stack fx-account-sections-field" data-gap="2">
             <span className="cap-text" data-tone="ink" data-weight="strong">
               {club.name}
             </span>
-            <NativeSelect
-              data-fill="ground"
-              value={choice[club.clubId] ?? club.suggested ?? DELETE_CLUB}
-              onChange={(e) => onChoose(club.clubId, e.target.value)}
-              options={[
-                ...club.candidates.map((m) => ({
-                  value: m.userId,
-                  label: m.role === "moderator" ? `${m.name} (moderator)` : m.name,
-                })),
-                { value: DELETE_CLUB, label: "Nobody: delete the club and all its posts" },
-              ]}
-            />
+            {club.candidates.length > 0 ? (
+              <NativeSelect
+                data-fill="ground"
+                value={picked}
+                onChange={(e) => onChoose(club.clubId, e.target.value)}
+                options={[
+                  ...club.candidates.map((m) => ({
+                    value: m.userId,
+                    label: m.role === "moderator" ? `${m.name} (moderator)` : m.name,
+                  })),
+                  { value: DELETE_CLUB, label: "Nobody: delete the club and all its posts" },
+                ]}
+              />
+            ) : null}
+            {ends ? (
+              <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+                {ends}
+              </span>
+            ) : null}
           </label>
-        ),
-      )}
+        );
+      })}
     </fieldset>
   );
 }

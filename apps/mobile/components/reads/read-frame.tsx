@@ -1,6 +1,6 @@
 import type { QueryKey } from "@tanstack/react-query";
-import type { ReactNode, Ref } from "react";
-import { ActivityIndicator, type ScrollViewInstance } from "react-native";
+import type { ComponentProps, ReactNode } from "react";
+import { ActivityIndicator } from "react-native";
 import { BackHeader } from "@/components/ui/back-header";
 import { ErrorScreen, isNotFound } from "@/components/ui/error-state";
 import { PullScroll } from "@/components/ui/pull-scroll";
@@ -13,7 +13,7 @@ export function ReadFrame<T>({
   notFound,
   title,
   refresh,
-  scrollRef,
+  scroll,
   keyboard,
   footer,
   action,
@@ -29,7 +29,7 @@ export function ReadFrame<T>({
   notFound: string;
   title: (data: T) => string;
   refresh: QueryKey[];
-  scrollRef?: Ref<ScrollViewInstance>;
+  scroll?: ComponentProps<typeof PullScroll>["scroll"];
   /** The page has fields to type in. */
   keyboard?: boolean;
   /** Stays under the page: the box that writes a post. */
@@ -53,7 +53,7 @@ export function ReadFrame<T>({
   return (
     <Screen>
       <BackHeader title={title(data)}>{action?.(data)}</BackHeader>
-      <PullScroll ref={scrollRef} refresh={refresh} inset={16} keyboard={keyboard}>
+      <PullScroll scroll={scroll} refresh={refresh} inset={16} keyboard={keyboard}>
         {children(data)}
       </PullScroll>
       {footer}

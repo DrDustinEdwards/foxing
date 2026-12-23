@@ -1,7 +1,7 @@
 // One-to-one messages (core domain/messages.ts). A message is reported through POST /reports with the target type "message".
 import { messagesDomain, messagesOnInput, sendMessageInput, startMessageInput } from "@foxing/core";
 import { Hono } from "hono";
-import { actorOf, parseJson, requireSession } from "../http";
+import { actorOf, parseJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -18,7 +18,7 @@ messageRoutes.get("/messages", async (c) =>
     await messagesDomain.listConversations(
       c.get("db"),
       requireSession(c).id,
-      c.req.query("cursor"),
+      queryText(c, "cursor"),
     ),
   ),
 );
@@ -45,7 +45,7 @@ messageRoutes.get("/messages/:id", async (c) =>
       c.get("db"),
       requireSession(c).id,
       c.req.param("id"),
-      c.req.query("cursor"),
+      queryText(c, "cursor"),
     ),
   ),
 );

@@ -1,4 +1,4 @@
-import type { Db } from "../db";
+import { type Db, likeContains } from "../db";
 import {
   bookAiCache,
   bookOfTheMonth,
@@ -8,7 +8,6 @@ import {
   externalBookClubs,
 } from "../schema";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
-import { likeContains } from "@dustinedwards/site-runtime/d1";
 import { visibleTo } from "./catalog/books";
 import {
   auditCatalog,
@@ -89,13 +88,14 @@ export async function getCatalogHealth(
     })
     .from(books)
     .where(inCatalog);
-  // The generated texts are the large rows; a caller that does not read the description check leaves them out.
-  const generated = opts.skipAiText
-    ? []
-    : await db
-        .select({ bookId: bookAiCache.bookId, content: bookAiCache.content })
-        .from(bookAiCache)
-        .where(eq(bookAiCache.action, "book_description"));
+  // The generated texts are the large rows, and only the description check reads them.
+  const generated =
+    opts.skipAiText || (opts.only && opts.only !== "missing_description")
+      ? []
+      : await db
+          .select({ bookId: bookAiCache.bookId, content: bookAiCache.content })
+          .from(bookAiCache)
+          .where(eq(bookAiCache.action, "book_description"));
   const aiText = new Map(
     generated.flatMap((g) =>
       typeof g.content === "string" ? [[g.bookId, g.content] as const] : [],
@@ -128,19 +128,21 @@ export type BookMetaPatch = {
   subjects?: string[] | null;
 };
 
-/** Whether the statement matched a row, so an unknown id is a 404 rather than a silent success. */
-const changed = (r: { meta: { changes: number } }) => r.meta.changes > 0;
+/** Whether the statement matched a row, so an unknown id is a 404 rather than a silent success. By RETURNING, not meta.changes, which
+ * triggers inflate. */
+const changed = async (rows: Promise<{ id: string }[]>) => (await rows).length > 0;
 
 export async function updateBookAdmin(db: Db, id: string, patch: BookMetaPatch): Promise<boolean> {
   return changed(
-    await db
+    db
       .update(books)
       .set({ ...patch, updatedAt: new Date() })
       .where(and(eq(books.id, id), inCatalog))
-      .run(),
+      .returning({ id: books.id }),
   );
 }
 
+/** `note` left out keeps the one stored; null clears it. */
 export async function setBookStaffPick(
   db: Db,
   id: string,
@@ -148,11 +150,11 @@ export async function setBookStaffPick(
   note?: string | null,
 ): Promise<boolean> {
   return changed(
-    await db
+    db
       .update(books)
-      .set({ isStaffPick: on, staffPickNote: note ?? null, updatedAt: new Date() })
+      .set({ isStaffPick: on, staffPickNote: note, updatedAt: new Date() })
       .where(and(eq(books.id, id), inCatalog))
-      .run(),
+      .returning({ id: books.id }),
   );
 }
 
@@ -161,7 +163,11 @@ export type AdminBotmRow = typeof bookOfTheMonth.$inferSelect & {
   bookAuthor: string | null;
 };
 
-export async function listBotmAdmin(db: Db): Promise<AdminBotmRow[]> {
+/** Every entry, or one page of them. */
+export async function listBotmAdmin(
+  db: Db,
+  page: { limit?: number; offset?: number } = {},
+): Promise<AdminBotmRow[]> {
   const rows = await db
     .select({
       row: bookOfTheMonth,
@@ -170,7 +176,9 @@ export async function listBotmAdmin(db: Db): Promise<AdminBotmRow[]> {
     })
     .from(bookOfTheMonth)
     .leftJoin(books, eq(bookOfTheMonth.bookId, books.id))
-    .orderBy(desc(bookOfTheMonth.year), desc(bookOfTheMonth.month));
+    .orderBy(desc(bookOfTheMonth.year), desc(bookOfTheMonth.month), bookOfTheMonth.id)
+    .limit(page.limit ?? -1)
+    .offset(page.offset ?? 0);
   return rows.map((r) => ({ ...r.row, bookTitle: r.bookTitle, bookAuthor: r.bookAuthor }));
 }
 
@@ -199,17 +207,29 @@ export async function createBotm(db: Db, input: BotmInput): Promise<string> {
 }
 
 export async function updateBotm(db: Db, id: string, input: Partial<BotmInput>): Promise<boolean> {
-  return changed(await db.update(bookOfTheMonth).set(input).where(eq(bookOfTheMonth.id, id)).run());
+  return changed(
+    db
+      .update(bookOfTheMonth)
+      .set(input)
+      .where(eq(bookOfTheMonth.id, id))
+      .returning({ id: bookOfTheMonth.id }),
+  );
 }
 
 export async function setBotmPublished(db: Db, id: string, on: boolean): Promise<boolean> {
   return changed(
-    await db.update(bookOfTheMonth).set({ isPublished: on }).where(eq(bookOfTheMonth.id, id)).run(),
+    db
+      .update(bookOfTheMonth)
+      .set({ isPublished: on })
+      .where(eq(bookOfTheMonth.id, id))
+      .returning({ id: bookOfTheMonth.id }),
   );
 }
 
 export async function deleteBotm(db: Db, id: string): Promise<boolean> {
-  return changed(await db.delete(bookOfTheMonth).where(eq(bookOfTheMonth.id, id)).run());
+  return changed(
+    db.delete(bookOfTheMonth).where(eq(bookOfTheMonth.id, id)).returning({ id: bookOfTheMonth.id }),
+  );
 }
 
 export async function listPickClubsAdmin(db: Db) {
@@ -221,7 +241,11 @@ export type AdminPickRow = typeof externalBookClubPicks.$inferSelect & {
   bookTitle: string | null;
 };
 
-export async function listPicksAdmin(db: Db, clubId?: string): Promise<AdminPickRow[]> {
+export async function listPicksAdmin(
+  db: Db,
+  clubId?: string,
+  page: { limit?: number; offset?: number } = {},
+): Promise<AdminPickRow[]> {
   const rows = await db
     .select({
       row: externalBookClubPicks,
@@ -232,18 +256,23 @@ export async function listPicksAdmin(db: Db, clubId?: string): Promise<AdminPick
     .leftJoin(externalBookClubs, eq(externalBookClubPicks.clubId, externalBookClubs.id))
     .leftJoin(books, eq(externalBookClubPicks.bookId, books.id))
     .where(clubId ? eq(externalBookClubPicks.clubId, clubId) : undefined)
-    .orderBy(desc(externalBookClubPicks.pickYear), desc(externalBookClubPicks.pickMonth))
-    .limit(200);
+    .orderBy(
+      desc(externalBookClubPicks.pickYear),
+      desc(externalBookClubPicks.pickMonth),
+      externalBookClubPicks.id,
+    )
+    .limit(page.limit ?? 200)
+    .offset(page.offset ?? 0);
   return rows.map((r) => ({ ...r.row, clubName: r.clubName, bookTitle: r.bookTitle }));
 }
 
 export async function setPickPublished(db: Db, id: string, on: boolean): Promise<boolean> {
   return changed(
-    await db
+    db
       .update(externalBookClubPicks)
       .set({ isPublished: on, updatedAt: new Date() })
       .where(eq(externalBookClubPicks.id, id))
-      .run(),
+      .returning({ id: externalBookClubPicks.id }),
   );
 }
 
@@ -253,11 +282,11 @@ export async function updatePick(
   patch: { notes?: string | null; curatorQuote?: string | null; category?: string | null },
 ): Promise<boolean> {
   return changed(
-    await db
+    db
       .update(externalBookClubPicks)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(externalBookClubPicks.id, id))
-      .run(),
+      .returning({ id: externalBookClubPicks.id }),
   );
 }
 
@@ -310,7 +339,7 @@ export async function setClubVerified(
   adminId: string,
 ): Promise<boolean> {
   return changed(
-    await db
+    db
       .update(clubs)
       .set({
         isVerified: on,
@@ -319,15 +348,6 @@ export async function setClubVerified(
         updatedAt: new Date(),
       })
       .where(eq(clubs.id, id))
-      .run(),
-  );
-}
-
-export async function deleteClubAdmin(db: Db, id: string): Promise<boolean> {
-  return changed(
-    await db
-      .delete(clubs)
-      .where(and(eq(clubs.id, id), notWriter))
-      .run(),
+      .returning({ id: clubs.id }),
   );
 }

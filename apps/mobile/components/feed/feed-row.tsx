@@ -1,6 +1,6 @@
 import { activityText } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import {
   BookOpen,
   ChatCircle,
@@ -15,6 +15,8 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Avatar } from "@/components/ui/avatar";
 import { relativeTime } from "@/lib/relative-time";
+import { CARD } from "@/components/ui/card";
+import { CoverBox } from "@/components/book/cover-box";
 
 export function FeedRow({
   row,
@@ -28,10 +30,7 @@ export function FeedRow({
   const colors = useColors();
   if (row.kind === "follower") {
     return (
-      <View
-        className="flex-row items-center p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-        style={{ gap: 10 }}
-      >
+      <View className={`${CARD} flex-row items-center p-3`} style={{ gap: 10 }}>
         <UserPlus color={colors.brandText} size={16} />
         <Text style={{ flex: 1, fontFamily: Fonts.body, fontSize: 14, color: colors.textPrimary }}>
           {row.actorLabel}
@@ -46,7 +45,7 @@ export function FeedRow({
   const actor = row.actor;
   const name = actor?.displayName ?? actor?.username ?? "Someone";
   return (
-    <View className="flex-row p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
+    <View className={`${CARD} flex-row p-3`}>
       <Pressable
         onPress={() => actor && onOpenActor(actor.username)}
         hitSlop={4}
@@ -93,12 +92,7 @@ export function FeedRow({
             className="flex-row items-center mt-2"
             style={{ gap: 8 }}
           >
-            {row.book.coverUrl ? (
-              <Image
-                source={{ uri: row.book.coverUrl }}
-                style={{ width: 28, height: 42, borderRadius: 3, backgroundColor: colors.bgSunken }}
-              />
-            ) : null}
+            <CoverBox uri={row.book.coverUrl} width={28} height={42} radius={3} iconSize={14} />
             <Text
               style={{ flex: 1, fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandText }}
               numberOfLines={1}

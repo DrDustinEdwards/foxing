@@ -60,6 +60,7 @@
     "0058_messages.sql": "edb7b0cb2b49006b38a850431f63077594417780e2bbd268d28b8ef2350a2122",
     "0059_writer_pages.sql": "a303638c8307ef174f697e081192244bf1ab8b78ae643eb447f153ff6a065593",
     "0060_sell_ebook.sql": "daa1b6e9f995373d1972f741d5117f156a8a5e82a6de77e61529aad094be96b4",
-    "0061_books_search.sql": "9ae46feb89367428f0008e3e5f262ad2ca0da0fdb2daabfc3162518be5cd2064"
+    "0061_books_search.sql": "9ae46feb89367428f0008e3e5f262ad2ca0da0fdb2daabfc3162518be5cd2064",
+    "0062_query_indexes.sql": "a170dd979cdc953efd699813b991886f43d0dfe0b2bc3e31a0d6580db8cfd280"
   }
 }

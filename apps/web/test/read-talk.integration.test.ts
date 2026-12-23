@@ -414,7 +414,7 @@ describe("a post", () => {
     // Over the limit is refused however the length was claimed.
     const big = new Uint8Array(postPhotos.PHOTO_MAX_BYTES + 1);
     big.set(jpeg);
-    expect((await send("reader", big, "10")).status).toBe(422);
+    expect((await send("reader", big, "10")).status).toBe(413);
     // A PNG loses its Exif and text chunks; a WebP its EXIF chunk, its flag and the old length.
     const chunk = (name: string, data: number[]) => [
       0,

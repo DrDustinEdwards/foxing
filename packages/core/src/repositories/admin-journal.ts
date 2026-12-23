@@ -1,5 +1,5 @@
-import { inList, likeContains } from "@dustinedwards/site-runtime/d1";
-import type { Db } from "../db";
+import { type Db, inList, likeContains } from "../db";
+import { webUrl } from "../validators/web-url";
 import {
   and,
   asc,
@@ -10,10 +10,13 @@ import {
   isNotNull,
   isNull,
   lt,
+  not,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import { journalPostVersions, journalPosts, journalSlugRedirects, profiles, user } from "../schema";
 
@@ -116,7 +119,7 @@ export const journalInput = z.object({
     .regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, and hyphens."),
   content: z.string().min(1),
   excerpt: z.string().max(1000).nullable().optional(),
-  coverImageUrl: z.string().url().max(1000).nullable().optional(),
+  coverImageUrl: webUrl(1000).nullable().optional(),
   coverImageAlt: z.string().max(500).nullable().optional(),
   tags: z.array(z.string().max(60)).max(20).nullable().optional(),
   featured: z.boolean().optional(),
@@ -126,9 +129,9 @@ export const journalInput = z.object({
   // site-api's search fields, as Carrel sets them (apps/web/app/lib/carrel/journal-source.ts).
   ogTitle: z.string().max(500).nullable().optional(),
   ogDescription: z.string().max(1000).nullable().optional(),
-  ogImageUrl: z.string().url().max(1000).nullable().optional(),
+  ogImageUrl: webUrl(1000).nullable().optional(),
   ogImageAlt: z.string().max(500).nullable().optional(),
-  canonicalUrl: z.string().url().max(1000).nullable().optional(),
+  canonicalUrl: webUrl(1000).nullable().optional(),
   noindex: z.boolean().optional(),
 });
 
@@ -186,22 +189,36 @@ export type JournalVersionEvent = "save" | "publish" | "unpublish" | "rename";
 
 type JournalRow = typeof journalPosts.$inferSelect;
 
-/** Keeps the whole post as it stood before a write. savedBy is null outside a user session (Carrel). */
-async function keepVersion(
+/**
+ * Writes a post and keeps it whole as it stood before, in one batch, so no replaced text is ever lost. False, writing nothing, when the
+ * guard is stale: the last statement takes the kept version away again where the write did not land. savedBy is null outside a user
+ * session (Carrel).
+ */
+async function writeAndKeep(
   db: Db,
   before: JournalRow,
-  savedBy: string | null,
-  event: JournalVersionEvent,
-): Promise<void> {
-  await db.insert(journalPostVersions).values({
+  values: Partial<JournalRow>,
+  opts: {
+    guard: JournalWriteGuard;
+    event: JournalVersionEvent;
+    savedBy?: string | null;
+    /** More statements for the batch; `landed` is true only where the write moved the row. */
+    also?: (landed: SQL) => BatchItem<"sqlite">[];
+  },
+): Promise<boolean> {
+  const stamp = nextUpdatedAt(before.updatedAt);
+  const versionId = nanoid();
+  const landed = sql`EXISTS (SELECT 1 FROM journal_posts WHERE id = ${before.id} AND updated_at = ${stamp.getTime()})`;
+  const kept = db.insert(journalPostVersions).values({
+    id: versionId,
     postId: before.id,
     title: before.title,
     content: before.content,
     excerpt: before.excerpt,
     savedAt: new Date(),
-    savedBy,
+    savedBy: opts.savedBy ?? null,
     authorId: before.authorId,
-    event,
+    event: opts.event,
     fields: {
       slug: before.slug,
       coverImageUrl: before.coverImageUrl,
@@ -218,6 +235,17 @@ async function keepVersion(
       noindex: before.noindex,
     },
   });
+  const [updated] = await db.batch([
+    db
+      .update(journalPosts)
+      .set({ ...values, updatedAt: stamp })
+      .where(journalRow(before.id, { expectedUpdatedAt: before.updatedAt, ...opts.guard }))
+      .returning({ id: journalPosts.id }),
+    kept,
+    ...(opts.also?.(landed) ?? []),
+    db.delete(journalPostVersions).where(and(eq(journalPostVersions.id, versionId), not(landed))),
+  ]);
+  return updated.length > 0;
 }
 
 /** Saves a post, keeping the replaced version. False, writing nothing, when the post is missing or the guard is stale. */
@@ -230,14 +258,7 @@ export async function updateJournalPost(
 ): Promise<boolean> {
   const current = await getJournalById(db, id);
   if (!current) return false;
-  const updated = await db
-    .update(journalPosts)
-    .set({ ...input, updatedAt: nextUpdatedAt(current.updatedAt) })
-    .where(journalRow(id, { expectedUpdatedAt: guard.expectedUpdatedAt ?? current.updatedAt }))
-    .returning({ id: journalPosts.id });
-  if (updated.length === 0) return false;
-  await keepVersion(db, current, savedBy, "save");
-  return true;
+  return writeAndKeep(db, current, input, { guard, event: "save", savedBy });
 }
 
 /** Publishes or unpublishes. `publishedAt`, when given, is the date it is published under (Carrel's settable date). False as above. */
@@ -250,20 +271,13 @@ export async function setJournalPublished(
 ): Promise<boolean> {
   const current = await getJournalById(db, id);
   if (!current) return false;
-  const updated = await db
-    .update(journalPosts)
-    .set({
-      isPublished: on,
-      publishedAt:
-        options.publishedAt ??
-        (on && !current.publishedAt ? new Date() : (current.publishedAt ?? null)),
-      updatedAt: nextUpdatedAt(current.updatedAt),
-    })
-    .where(journalRow(id, { expectedUpdatedAt: guard.expectedUpdatedAt ?? current.updatedAt }))
-    .returning({ id: journalPosts.id });
-  if (updated.length === 0) return false;
-  await keepVersion(db, current, null, on ? "publish" : "unpublish");
-  return true;
+  const publishedAt = options.publishedAt ?? current.publishedAt ?? (on ? new Date() : null);
+  return writeAndKeep(
+    db,
+    current,
+    { isPublished: on, publishedAt },
+    { guard, event: on ? "publish" : "unpublish" },
+  );
 }
 
 export async function listJournalVersions(db: Db, postId: string, limit = 50) {
@@ -305,7 +319,7 @@ export async function setJournalTrashed(
   return updated.length > 0;
 }
 
-/** Deletes for good, with history and redirects; the guarded delete goes first, so a stale one removes nothing. */
+/** Deletes for good, history with it by cascade. Guarded first, so a stale delete leaves the redirects too. */
 export async function deleteJournalPost(
   db: Db,
   id: string,
@@ -316,16 +330,13 @@ export async function deleteJournalPost(
     .where(journalRow(id, guard))
     .returning({ slug: journalPosts.slug });
   if (!removed) return false;
-  await db.batch([
-    db.delete(journalPostVersions).where(eq(journalPostVersions.postId, id)),
-    db.delete(journalSlugRedirects).where(eq(journalSlugRedirects.toSlug, removed.slug)),
-  ]);
+  await db.delete(journalSlugRedirects).where(eq(journalSlugRedirects.toSlug, removed.slug));
   return true;
 }
 
 /**
- * Moves a post to a new slug as one batch. With `redirect`, the old address and every older one answer a 301 to the new one.
- * Every statement after the first runs only where it moved the row, so a stale rename writes nothing.
+ * Moves a post to a new slug as one batch. With `redirect`, the old address and every older one answer a 301 to the new one; without it
+ * the older ones go, since the address they point at is gone.
  */
 export async function renameJournalPost(
   db: Db,
@@ -336,39 +347,43 @@ export async function renameJournalPost(
 ): Promise<boolean> {
   const current = await getJournalById(db, id);
   if (!current) return false;
-  const stamp = nextUpdatedAt(current.updatedAt);
-  const moved = sql`EXISTS (SELECT 1 FROM journal_posts WHERE id = ${id} AND slug = ${newSlug} AND updated_at = ${stamp.getTime()})`;
-  const redirects = [
-    db
-      .update(journalSlugRedirects)
-      .set({ toSlug: newSlug })
-      .where(and(eq(journalSlugRedirects.toSlug, current.slug), moved)),
-    db
-      .insert(journalSlugRedirects)
-      .select(
-        db
-          .select({
-            fromSlug: sql<string>`${current.slug}`.as("from_slug"),
-            toSlug: sql<string>`${newSlug}`.as("to_slug"),
-            createdAt: sql<Date>`${Date.now()}`.as("created_at"),
-          })
-          .from(journalPosts)
-          .where(and(eq(journalPosts.id, id), moved)),
-      )
-      .onConflictDoUpdate({
-        target: journalSlugRedirects.fromSlug,
-        set: { toSlug: newSlug, createdAt: new Date() },
-      }),
-  ];
-  await db.batch([
-    db.update(journalPosts).set({ slug: newSlug, updatedAt: stamp }).where(journalRow(id, guard)),
-    db.delete(journalSlugRedirects).where(and(eq(journalSlugRedirects.fromSlug, newSlug), moved)),
-    ...(options.redirect ? redirects : []),
-  ]);
-  const after = await getJournalById(db, id);
-  if (after?.slug !== newSlug || after.updatedAt.getTime() !== stamp.getTime()) return false;
-  await keepVersion(db, current, null, "rename");
-  return true;
+  const r = journalSlugRedirects;
+  return writeAndKeep(
+    db,
+    current,
+    { slug: newSlug },
+    {
+      guard,
+      event: "rename",
+      also: (landed) => [
+        db.delete(r).where(and(eq(r.fromSlug, newSlug), landed)),
+        ...(options.redirect
+          ? [
+              db
+                .update(r)
+                .set({ toSlug: newSlug })
+                .where(and(eq(r.toSlug, current.slug), landed)),
+              db
+                .insert(r)
+                .select(
+                  db
+                    .select({
+                      fromSlug: sql<string>`${current.slug}`.as("from_slug"),
+                      toSlug: sql<string>`${newSlug}`.as("to_slug"),
+                      createdAt: sql<Date>`${Date.now()}`.as("created_at"),
+                    })
+                    .from(journalPosts)
+                    .where(and(eq(journalPosts.id, id), landed)),
+                )
+                .onConflictDoUpdate({
+                  target: r.fromSlug,
+                  set: { toSlug: newSlug, createdAt: new Date() },
+                }),
+            ]
+          : [db.delete(r).where(and(eq(r.toSlug, current.slug), landed))]),
+      ],
+    },
+  );
 }
 
 /** Staff a post may credit: accounts whose email is on the admin list (ADMIN_EMAIL, CO_OWNER_EMAILS), never a stored row. */

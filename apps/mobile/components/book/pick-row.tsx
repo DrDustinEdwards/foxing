@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { CARD } from "@/components/ui/card";
 
 /** A book in a pick list: cover, title, author, an optional dated line, note and trailing element. */
 export function PickRow({
@@ -83,11 +84,7 @@ export function PickCard({
 }) {
   const colors = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-    >
+    <Pressable accessibilityRole="button" onPress={onPress} className={`${CARD} p-4`}>
       <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
         {title}
       </Text>

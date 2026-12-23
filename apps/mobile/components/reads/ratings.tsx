@@ -5,7 +5,7 @@ import { starsWords } from "@foxing/client/talk-words";
 import { useState } from "react";
 import { View } from "react-native";
 import { HalfStarRow } from "@/components/book/rating-stars";
-import { Check, Line, Problem } from "@/components/reads/lead-ui";
+import { Check, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 
@@ -27,7 +27,7 @@ function MyRating({
       <HalfStarRow value={stars} onChange={setStars} />
       <Check label="Share it with everyone here" on={share} onChange={setShare} />
       <Button
-        label={save.pending ? "Saving..." : "Save rating"}
+        label={save.pending ? "Saving…" : "Save rating"}
         quiet
         disabled={save.pending || ratingHalf < 1 || (ratingHalf === mine && share === shared)}
         onPress={() => save.fire({ readId, ratingHalf, share })}

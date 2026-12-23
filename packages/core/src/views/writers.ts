@@ -32,6 +32,7 @@ import { pageKind } from "./book-clubs";
 import { readCards } from "./reads";
 import { mySeat } from "./seats";
 import { ms } from "./wire";
+import { DAY_MS } from "../time";
 
 type Book = typeof books.$inferSelect;
 
@@ -190,7 +191,7 @@ export async function writersIndex(
   now = new Date(),
 ): Promise<W.WritersIndex> {
   const adult = !!viewerId && !!(await getProfileById(db, viewerId))?.adultConfirmedAt;
-  const since = now.getTime() - RISING_DAYS * 86_400_000;
+  const since = now.getTime() - RISING_DAYS * DAY_MS;
   const openedAt = sql<number>`max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0))`;
   const first = sql<number>`min(${openedAt})`;
   const score = sql<number>`(SELECT count(DISTINCT rc.user_id) FROM ${readerChapters} rc WHERE rc.book_id = ${books.id}

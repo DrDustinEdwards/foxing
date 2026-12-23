@@ -6,10 +6,10 @@ import { focusManager, onlineManager } from "@tanstack/react-query";
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
+import * as Sentry from "@sentry/react-native";
 import { Alert, AppState } from "react-native";
+import { API_URL } from "./web-url";
 import { enqueue, flush, type SyncTransport } from "./sync-queue";
-
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
@@ -19,11 +19,22 @@ export const authClient = createAuthClient({
   ],
 });
 
-let lastCookie = "";
+const session = authClient.$store.atoms.session!;
 
+let signIn: Record<string, string> = {};
 export async function sessionHeaders(): Promise<Record<string, string>> {
-  lastCookie = await authClient.getCookie();
-  return lastCookie ? { Cookie: lastCookie } : {};
+  const cookie = await authClient.getCookie();
+  signIn = cookie ? { Cookie: cookie } : {};
+  return signIn;
+}
+// A socket opens without waiting, so it takes the headers last read: they are read again whenever the reader changes.
+session.listen(() => void sessionHeaders());
+
+/** Where something of the signed-in reader's is kept on the phone (AsyncStorage), so the next reader on it never meets it. */
+export function readerKey(name: string): string {
+  const userId = (session.get() as { data: { user: { id: string } } | null }).data?.user.id;
+  if (!userId) throw new Error("Nobody is signed in.");
+  return `reader.${userId}.${name}`;
 }
 
 // React Native's WebSocket takes request headers as a third argument (the club live
@@ -38,14 +49,15 @@ export const api = createApiClient({
   baseUrl: API_URL,
   headers: sessionHeaders,
   credentials: "omit",
-  openSocket: (url) =>
-    new NativeWebSocket(url, null, { headers: lastCookie ? { Cookie: lastCookie } : {} }),
+  openSocket: (url) => new NativeWebSocket(url, null, { headers: signIn }),
 });
 
 export const queryClient = createFoxingQueryClient();
 
 onlineManager.setEventListener((setOnline) =>
-  NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),
+  NetInfo.addEventListener((state) =>
+    setOnline(!!state.isConnected && state.isInternetReachable !== false),
+  ),
 );
 AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 
@@ -64,56 +76,80 @@ const KEPT_PRIVATE: Record<string, string> = {
   unknown_visibility: "Only notes on a classic can be public, so the note was kept for you alone.",
 };
 
-export async function syncNow(): Promise<void> {
-  const { pushed, keptPrivate } = await flush(syncTransport);
-  // A shared note the server kept private is said, never passed over in silence.
-  if (keptPrivate[0])
-    Alert.alert(
-      "Saved as private",
-      KEPT_PRIVATE[keptPrivate[0]] ?? "This note could not be shared.",
-    );
-  if (pushed === 0) return;
-  for (const key of [
-    keys.library,
-    keys.today,
-    keys.stats,
-    keys.streak,
-    keys.vocabulary,
-    keys.diary,
-    // A book marked finished opens its forum's chapters.
-    keys.readPages,
-    ["annotations"],
-  ]) {
-    void queryClient.invalidateQueries({ queryKey: key });
+const QUEUE = "sync_queue";
+
+async function sendQueue(): Promise<void> {
+  try {
+    const { answered, keptPrivate } = await flush(readerKey(QUEUE), syncTransport);
+    // A shared note the server kept private is said, never passed over in silence.
+    const why =
+      keptPrivate[0] && (KEPT_PRIVATE[keptPrivate[0]] ?? "This note could not be shared.");
+    if (why)
+      Alert.alert(
+        "Saved as private",
+        keptPrivate.length === 1 ? why : `${keptPrivate.length} notes were kept private. ${why}`,
+      );
+    // Refused ones count too: the screens then show what the server has, not what was typed here.
+    if (answered === 0) return;
+    for (const queryKey of [
+      keys.library,
+      keys.today,
+      keys.stats,
+      keys.streak,
+      keys.vocabulary,
+      keys.diary,
+      // A book marked finished opens its forum's chapters.
+      keys.readPages,
+      keys.allAnnotations,
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+  } catch (error) {
+    Sentry.captureException(error);
   }
+}
+
+let sending: Promise<void> = Promise.resolve();
+let next: Promise<void> | null = null;
+/** Sends what is queued. Asked for during a send, it waits for one more, so what was added since has been sent too. */
+export function syncNow(): Promise<void> {
+  next ??= sending.then(() => {
+    next = null;
+    return sendQueue();
+  });
+  return (sending = next);
 }
 
 onlineManager.subscribe((online) => {
   if (online) void syncNow();
 });
 
-export async function queueWrite(input: Parameters<typeof enqueue>[0]): Promise<string> {
-  const id = await enqueue(input);
+/** Keeps a write on the phone until it is sent. False, and the reader is told, when the phone could not keep it. */
+export async function queueWrite(input: Parameters<typeof enqueue>[1]): Promise<boolean> {
+  try {
+    await enqueue(readerKey(QUEUE), input);
+  } catch (error) {
+    Sentry.captureException(error);
+    Alert.alert("Not saved", "This phone could not keep your last change. Is its storage full?");
+    return false;
+  }
   void syncNow();
-  return id;
+  return true;
 }
 
 /**
- * A shelf change goes through the sync queue, so it survives being offline, and waits for the first flush so a refetch after it
- * does not read the old status. Offline the flush fails at once and the change stays queued; the cache already shows it.
+ * A shelf change goes through the sync queue, so it survives being offline, and waits for the first send so a refetch after it
+ * does not read the old status. Offline the send fails at once and the change stays queued; the cache already shows it.
  */
 export async function queueShelfStatus(vars: {
   bookId: string;
   status: ShelfStatus | null;
 }): Promise<void> {
+  const { bookId, status } = vars;
   await enqueue(
-    vars.status === null
-      ? { resource: "user_book", verb: "delete", payload: { bookId: vars.bookId } }
-      : {
-          resource: "user_book",
-          verb: "update",
-          payload: { bookId: vars.bookId, status: vars.status },
-        },
+    readerKey(QUEUE),
+    status === null
+      ? { resource: "user_book", verb: "delete", payload: { bookId } }
+      : { resource: "user_book", verb: "update", payload: { bookId, status } },
   );
   await syncNow();
 }

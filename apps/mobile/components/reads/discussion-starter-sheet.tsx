@@ -1,15 +1,11 @@
-import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useCompanion, useCreatePost, useMeetingThread } from "@foxing/client";
-import { useCallback, useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
-import { Sparkle, ArrowsClockwise } from "phosphor-react-native";
-import { FieldLabel, SheetError } from "@/components/ui/form-field";
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+import { useEffect, useRef, useState } from "react";
 import { CompanionStatus } from "@/components/reader/companion-status";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { inputStyle } from "@/components/ui/form-field";
+import { Button } from "@/components/ui/button";
+import { confirmAct, Line, TextField } from "@/components/ui/form-parts";
+import { FormSheet } from "@/components/ui/form-sheet";
 
+/** The draft is kept while the page is open, whether or not the sheet is: only the leader asks for another. */
 interface DiscussionStarterSheetProps {
   visible: boolean;
   readId: string;
@@ -31,44 +27,64 @@ export function DiscussionStarterSheet({
   meeting,
   onClose,
 }: DiscussionStarterSheetProps) {
-  const colors = useColors();
   const companion = useCompanion();
   const createPost = useCreatePost();
   const meetingThread = useMeetingThread();
-  const resetCreatePost = createPost.reset;
-  const generating = companion.pending;
-  const posting = createPost.pending || meetingThread.pending;
   const [opening, setOpening] = useState("");
-  const error = companion.planRequired
-    ? "Drafted questions come with Plus. You can still write your own below."
-    : companion.error
-      ? `${companion.error} You can still write your own below.`
-      : (meetingThread.error ?? createPost.error);
-
+  // The last draft as it came: anything else in the box is the leader's own writing.
+  const [draft, setDraft] = useState("");
   const { run } = companion;
   const fromChapterId = meeting?.fromChapterId;
-  const generate = useCallback(async () => {
-    setOpening("");
-    const answer = await run({
-      action: "discussion_starter",
-      bookId,
-      readId,
-      forChapterId: chapterId,
-      fromChapterId,
-    });
-    if (answer) setOpening(answer.trim());
-  }, [bookId, chapterId, fromChapterId, readId, run]);
 
+  function take(answer: string | null) {
+    if (!answer) return;
+    setDraft(answer.trim());
+    setOpening(answer.trim());
+  }
+  const generate = async () =>
+    take(
+      await run({
+        action: "discussion_starter",
+        bookId,
+        readId,
+        forChapterId: chapterId,
+        fromChapterId,
+      }),
+    );
+  const again = () =>
+    opening.trim() === draft
+      ? void generate()
+      : confirmAct({
+          title: "Draft again?",
+          body: ["The new questions replace what you have written."],
+          action: "Draft again",
+          cancelLabel: "Keep mine",
+          destructive: true,
+          perform: () => void generate(),
+        });
+
+  const first = useRef(generate);
   useEffect(() => {
-    if (visible) {
-      resetCreatePost();
-      // oxlint-disable-next-line react/set-state-in-effect -- a fresh draft each time the sheet opens
-      void generate();
+    first.current = generate;
+  });
+  const empty = !opening;
+  const asks = useRef(false);
+  useEffect(() => {
+    if (!visible) asks.current = false;
+    else if (!asks.current && empty) {
+      asks.current = true;
+      void first.current();
     }
-  }, [visible, generate, resetCreatePost]);
+  }, [visible, empty]);
+
+  function close() {
+    companion.reset();
+    createPost.reset();
+    meetingThread.reset();
+    onClose();
+  }
 
   async function post() {
-    if (!opening.trim() || posting) return;
     const to = meeting ? (await meetingThread.run(meeting))?.threadId : threadId;
     if (!to) return;
     const sent = await createPost.run({
@@ -77,92 +93,42 @@ export function DiscussionStarterSheet({
       content: opening.trim(),
       hasSpoiler: !!meeting,
     });
-    if (sent) onClose();
+    if (!sent) return;
+    setOpening("");
+    close();
   }
 
+  if (!visible) return null;
   return (
-    <SheetScaffold
-      visible={visible}
-      onClose={onClose}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
-      header={
-        <SheetCloseBar onClose={onClose}>
-          <View className="flex-row items-center gap-2">
-            <Sparkle color={colors.brandUi} size={16} weight="regular" />
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-              Questions drafted by AI
-            </Text>
-          </View>
-        </SheetCloseBar>
-      }
-      footer={
-        <View className="flex-row items-center justify-end">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void post()}
-            disabled={!opening.trim() || posting}
-            className="px-5 py-2 rounded-full"
-            style={{
-              backgroundColor: opening.trim() ? colors.brandUi : colors.bgDisabled,
-              opacity: posting ? 0.7 : 1,
-            }}
-          >
-            {posting ? (
-              <ActivityIndicator color={colors.textOnBrand} size="small" />
-            ) : (
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>
-                {meeting ? "Post to the meeting's thread" : "Post to the chapter's talk"}
-              </Text>
-            )}
-          </Pressable>
-        </View>
-      }
+    <FormSheet
+      title="Questions drafted by AI"
+      action={meeting ? "Post to the meeting's thread" : "Post to the chapter's talk"}
+      busy={createPost.pending || meetingThread.pending}
+      disabled={!opening.trim() || companion.pending}
+      error={meetingThread.error ?? createPost.error}
+      onClose={close}
+      onSave={() => void post()}
     >
-      {generating ? (
-        <View style={{ paddingVertical: 32, alignItems: "center" }}>
-          <ActivityIndicator color={colors.brandUi} />
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 12,
-              color: colors.textTertiary,
-              marginTop: 8,
-            }}
-          >
-            Drafting questions…
-          </Text>
-        </View>
+      <TextField
+        label="Questions"
+        tall={180}
+        maxLength={20_000}
+        value={opening}
+        onChangeText={setOpening}
+        placeholder="What do you want to discuss?"
+      />
+      {companion.pending ? (
+        <Line tone="dim" accessibilityLiveRegion="polite">
+          Drafting questions…
+        </Line>
       ) : (
-        <>
-          <FieldLabel>Questions</FieldLabel>
-          <TextInput
-            value={opening}
-            onChangeText={setOpening}
-            placeholder="What do you want to discuss?"
-            placeholderTextColor={colors.textTertiary}
-            multiline
-            style={{ ...inputStyle(colors), height: 180, textAlignVertical: "top" }}
-          />
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void generate()}
-            className="flex-row items-center justify-center gap-2 mt-4 py-2 rounded-full border"
-            style={{ borderColor: colors.borderInteractive }}
-          >
-            <ArrowsClockwise color={colors.textPrimary} size={14} />
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-              Draft again
-            </Text>
-          </Pressable>
-        </>
+        <Button quiet label="Draft again" onPress={again} />
       )}
-
-      {companion.consentRequired || companion.messageId ? (
-        <CompanionStatus companion={companion} onAnswer={(a) => setOpening(a.trim())} />
-      ) : error ? (
-        <SheetError message={error} />
-      ) : null}
-    </SheetScaffold>
+      <CompanionStatus
+        companion={companion}
+        onAnswer={take}
+        planLine="Drafted questions come with Plus. You can still write your own above."
+      />
+    </FormSheet>
   );
 }

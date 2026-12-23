@@ -2,6 +2,7 @@
 // 'release', slug r_...) with its stated rights (book_rights) and one stored file per chapter, reader/<slug>/ch-<chapter id>.xhtml;
 // an imported EPUB's pictures and styles sit under res/. index.json beside them holds what the reader's manifest needs without
 // opening a chapter. Foxing's form and Carrel both come in through putReleaseChapter. Who may open a chapter is the gate's to say.
+import type { CreateReleaseInput, UpdateReleaseInput } from "@foxing/types";
 import type * as W from "@foxing/types";
 import {
   and,
@@ -11,6 +12,7 @@ import {
   exists,
   inArray,
   isNotNull,
+  isNull,
   lte,
   ne,
   notExists,
@@ -18,8 +20,9 @@ import {
   sql,
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { type Db, chunked } from "../db";
+import { type Db, chunked, inList } from "../db";
 import { bookOrders } from "../repositories/bought";
+import { deleteDigestsForBook } from "../repositories/companion";
 import {
   bookChapters,
   bookRights,
@@ -29,14 +32,16 @@ import {
   orders,
   readChapters,
 } from "../schema";
-import type { CreateReleaseInput, UpdateReleaseInput } from "../validators/releases";
 import { listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
-import { deleteFiles, UPLOAD_MAX_BYTES } from "./uploads";
+import { SEATED } from "./membership";
+import { bookSlug } from "./text";
+import { deleteFiles, sweepOrphanFiles, UPLOAD_MAX_BYTES } from "./uploads";
+import { assertAllowed } from "./word-filter";
 import { pageChapters } from "./writer-page";
 
-export const RELEASE_LIMIT = 50;
-/** The same stopgap as an upload, until books are unpacked in a background job. */
+const RELEASE_LIMIT = 50;
+/** An import is split with the whole file in memory, and a Worker has 128 MB. */
 export const RELEASE_IMPORT_MAX_BYTES = UPLOAD_MAX_BYTES;
 
 export function isReleaseSlug(slug: string): boolean {
@@ -52,7 +57,6 @@ export interface ReleaseIndex {
 }
 
 export const fileKey = (slug: string, path: string) => `reader/${slug}/${path}`;
-export const chapterPath = (chapterId: string) => `ch-${chapterId}.xhtml`;
 const ms = (d: Date | null | undefined) => (d ? d.getTime() : null);
 
 export const bookRef = (b: Book): W.BookRef => ({
@@ -180,30 +184,41 @@ async function releasePage(db: Db, book: Book): Promise<W.ReleasePage> {
   };
 }
 
-/** A person's releases for their account export: what each book is, the rights they stated, and its chapter list. */
+/**
+ * A person's releases for their account export: what each book is, the rights they stated, its chapter list, and where its whole
+ * text and its EPUB are downloaded.
+ */
 export async function releasesForExport(db: Db, userId: string) {
   const mine = await db
-    .select({ id: books.id })
+    .select({ book: books, rights: bookRights })
     .from(books)
+    .innerJoin(bookRights, eq(bookRights.bookId, books.id))
     .where(and(eq(books.addedBy, userId), eq(books.sourceType, "release")));
-  const pages = [];
-  for (const { id } of mine) {
-    const { book, description, language, rights, chapters, withdrawnAt } = await getRelease(
-      db,
-      userId,
-      id,
-    );
-    pages.push({
-      title: book.title,
-      author: book.author,
-      description,
-      language,
-      rights,
-      withdrawnAt,
-      chapters: chapters.map((c) => ({ title: c.title, status: c.status })),
-    });
-  }
-  return pages;
+  const chapters = await db
+    .select({ bookId: bookChapters.bookId, title: bookChapters.title, status: bookChapters.status })
+    .from(bookChapters)
+    .where(
+      inList(
+        bookChapters.bookId,
+        mine.map((m) => m.book.id),
+      ),
+    )
+    .orderBy(bookChapters.position);
+  return mine.map(({ book, rights }) => ({
+    title: book.title,
+    author: book.author,
+    description: book.description,
+    language: book.language,
+    coverUrl: book.coverUrl,
+    aiAllowed: book.aiAllowed ?? false,
+    rights: { basis: rights.basis, statement: rights.statement, statedAt: ms(rights.statedAt) },
+    withdrawnAt: ms(book.withdrawnAt),
+    chapters: chapters
+      .filter((c) => c.bookId === book.id)
+      .map(({ title, status }) => ({ title, status })),
+    textUrl: `/api/v1/releases/${book.id}/text`,
+    epubUrl: `/api/v1/releases/${book.id}/epub`,
+  }));
 }
 
 export async function getRelease(db: Db, userId: string, bookId: string): Promise<W.ReleasePage> {
@@ -219,15 +234,20 @@ export async function createRelease(
   const [{ n }] = await db
     .select({ n: count() })
     .from(books)
-    .where(and(eq(books.addedBy, actor.userId), eq(books.sourceType, "release")));
+    .where(
+      and(
+        eq(books.addedBy, actor.userId),
+        eq(books.sourceType, "release"),
+        isNull(books.withdrawnAt),
+      ),
+    );
   if (n >= RELEASE_LIMIT)
     throw domainErrors.conflict(`You can keep ${RELEASE_LIMIT} releases. Remove one first.`);
   const author = input.author ?? actor.displayName?.trim();
   if (!author) throw domainErrors.validation("Give the name that goes on the book.");
+  assertAllowed(input.title, author, input.description);
   const id = nanoid();
-  const slug = `r_${nanoid(14)
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "x")}`;
+  const slug = bookSlug("r");
   const now = new Date();
   await db.batch([
     db.insert(books).values({
@@ -262,6 +282,7 @@ export async function updateRelease(
 ): Promise<W.ReleasePage> {
   const book = await editableRelease(db, userId, bookId);
   const { rights, notInSelect, ...fields } = input;
+  assertAllowed(fields.title, fields.author, fields.description);
   // A book going into KDP Select leaves the writer's page with it: Amazon allows it nowhere else.
   const off =
     notInSelect === false ? { freeChapters: null, priceCents: null, openToClubs: false } : {};
@@ -269,6 +290,7 @@ export async function updateRelease(
     .update(books)
     .set({ ...fields, ...off, updatedAt: new Date() })
     .where(eq(books.id, book.id));
+  if (fields.aiAllowed === false) await deleteDigestsForBook(db, book.id);
   // A changed statement is stated again, by this person, now.
   if (rights || notInSelect !== undefined)
     await db
@@ -365,8 +387,9 @@ export async function withdrawReleaseAsAdmin(db: Db, bookId: string): Promise<bo
 }
 
 /**
- * The daily clean-up behind a writer's withdrawal: the files go once no reader has bought the book or holds a seat in a read of it. A canceled read
- * counts, since its seats keep what had opened. The chapter rows stay, without a file, so notes and talk keep their place.
+ * The daily clean-up behind a writer's withdrawal: the files go, the writer's own among them, once no reader has bought the book or
+ * holds a seat in a read of it. A canceled read counts, since its seats keep what had opened. The chapter rows stay, without a file,
+ * so notes and talk keep their place. Folders no book names any more go too.
  */
 export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<number> {
   const withdrawn = await db
@@ -384,7 +407,7 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
         and(
           eq(clubs.currentBookId, book.id),
           isNotNull(clubs.publishedAt),
-          inArray(clubMembers.status, ["active", "past_due"]),
+          inArray(clubMembers.status, SEATED),
           ne(clubMembers.role, "owner"),
         ),
       )
@@ -395,5 +418,6 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
     await db.update(bookChapters).set({ href: null }).where(eq(bookChapters.bookId, book.id));
     swept++;
   }
+  await sweepOrphanFiles(db, bucket);
   return swept;
 }

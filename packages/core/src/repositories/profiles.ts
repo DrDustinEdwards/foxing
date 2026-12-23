@@ -1,7 +1,6 @@
-import { likeContains } from "@dustinedwards/site-runtime/d1";
-// All profile data access goes through here so a tenancy layer can be added without touching call sites.
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { chunked, type Db } from "../db";
+// A reader's profile, preferences and Stripe customer. The email is on the Better Auth user row.
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { type Db, inList, likeContains } from "../db";
 import { profiles } from "../schema";
 import type { UpdateMeInput } from "../validators/profile";
 
@@ -17,9 +16,25 @@ export type ProfileSummary = {
   avatarUrl: string | null;
 };
 
+const SUMMARY = {
+  id: profiles.id,
+  username: profiles.username,
+  displayName: profiles.displayName,
+  avatarUrl: profiles.avatarUrl,
+};
+
 export async function getProfileById(db: Db, userId: string): Promise<Profile | null> {
   const rows = await db.select().from(profiles).where(eq(profiles.id, userId)).limit(1);
   return rows[0] ?? null;
+}
+
+/** The genres each of these people chose, one entry a person. */
+export async function listFavoriteGenres(db: Db, userIds: string[]): Promise<unknown[]> {
+  const rows = await db
+    .select({ genres: profiles.favoriteGenres })
+    .from(profiles)
+    .where(inList(profiles.id, userIds));
+  return rows.map((r) => r.genres);
 }
 
 export async function getProfileByUsername(db: Db, username: string): Promise<Profile | null> {
@@ -31,37 +46,24 @@ export async function getProfileSummaries(
   db: Db,
   ids: string[],
 ): Promise<Map<string, ProfileSummary>> {
-  const map = new Map<string, ProfileSummary>();
-  if (ids.length === 0) return map;
-  for (const chunk of chunked([...new Set(ids)])) {
-    const rows = await db
-      .select({
-        id: profiles.id,
-        username: profiles.username,
-        displayName: profiles.displayName,
-        avatarUrl: profiles.avatarUrl,
-      })
-      .from(profiles)
-      .where(inArray(profiles.id, chunk));
-    for (const r of rows) map.set(r.id, r);
-  }
-  return map;
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select(SUMMARY)
+    .from(profiles)
+    .where(inList(profiles.id, [...new Set(ids)]));
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
-/** PUBLIC profiles only (null visibility defaults to public), so it is safe on the anonymous, edge-cached suggest endpoint. */
+/** PUBLIC profiles only, and no suspended one (null visibility defaults to public), so it is safe on the anonymous, edge-cached suggest endpoint. */
 export async function searchProfiles(db: Db, query: string, limit = 4): Promise<ProfileSummary[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   return db
-    .select({
-      id: profiles.id,
-      username: profiles.username,
-      displayName: profiles.displayName,
-      avatarUrl: profiles.avatarUrl,
-    })
+    .select(SUMMARY)
     .from(profiles)
     .where(
       and(
+        eq(profiles.isSuspended, false),
         or(likeContains(profiles.username, q), likeContains(profiles.displayName, q)),
         sql`coalesce(json_extract(${profiles.visibility}, '$.profile'), 'public') = 'public'`,
       ),

@@ -26,7 +26,7 @@ export function useReaderPrefs(
 
   function changePrefs(next: ReaderPrefs) {
     setPrefs(next);
-    savePrefs(userId, next).catch((e) => console.warn("[reader] save prefs failed:", e));
+    void savePrefs(userId, next);
     readerRef.current?.applySettings(prefsToSettings(next));
   }
 

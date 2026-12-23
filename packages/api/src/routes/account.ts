@@ -22,7 +22,7 @@ const notFresh = (what: string) =>
     `To ${what}, sign in again first: it needs a sign-in from the last 10 minutes.`,
   );
 
-accountRoutes.get("/account/export", async (c) => {
+accountRoutes.get("/account/export", rateLimit("read"), async (c) => {
   const session = requireSession(c);
   if (!(await c.get("isFresh")(c.req.raw, c.env))) throw notFresh("download your data");
   const data = await exportAccount(c.get("db"), session.id);
@@ -39,21 +39,18 @@ accountRoutes.get("/account/export", async (c) => {
   });
 });
 
-accountRoutes.get("/account/reads", async (c) => {
-  const session = requireSession(c);
-  return c.json({ reads: await accountReads(c.get("db"), session.id, readBilling(c)) });
-});
-
-// The same answer in the club screens' shape, until the account sheets read /account/reads.
+// What deleting the account does to each read the person leads.
 accountRoutes.get("/account/clubs", async (c) => {
   const session = requireSession(c);
   const reads = await accountReads(c.get("db"), session.id, readBilling(c));
   return c.json({
-    clubs: reads.map((r) => ({
-      clubId: r.read.id,
-      name: r.read.title,
-      candidates: r.candidates,
-      suggested: r.suggested,
+    clubs: reads.map(({ read, candidates, suggested, outcome, refundCents }) => ({
+      clubId: read.id,
+      name: read.title,
+      candidates,
+      suggested,
+      outcome,
+      refundCents,
     })),
   });
 });

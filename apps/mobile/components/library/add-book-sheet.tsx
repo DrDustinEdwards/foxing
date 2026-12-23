@@ -1,150 +1,100 @@
-import { useSetBookStatus } from "@foxing/client";
+import { failedRequestMessage, useLibrary, useSetBookStatus } from "@foxing/client";
 import { useColors } from "@/constants/colors";
-import { useCallback, useEffect, useState } from "react";
-import { findCatalogBook } from "@/lib/find-book";
+import { useEffect, useRef, useState } from "react";
+import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import { Compass, LinkSimple } from "phosphor-react-native";
-import { SectionLabel } from "@/components/ui/section-label";
+import { Button } from "@/components/ui/button";
+import { Problem, TextField } from "@/components/ui/form-parts";
 
+/** Two ways to add a book: browse for it, or paste a link to it. Mount it only while it is open. */
 export function AddBookSheet({
-  visible,
   onClose,
   onBrowse,
   onMatch,
 }: {
-  visible: boolean;
   onClose: () => void;
   onBrowse: () => void;
   onMatch: (slug: string) => void;
 }) {
-  const colors = useColors();
-  // Both steps share one modal to avoid modal stacking jank on Android.
-  const [mode, setMode] = useState<"choose" | "url">("choose");
+  const [byLink, setByLink] = useState(false);
   const [url, setUrl] = useState("");
-  const [lookupBusy, setLookupBusy] = useState(false);
-  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const library = useLibrary().data;
   const setStatus = useSetBookStatus();
-
+  // Closed while the lookup ran: its answer is no longer wanted.
+  const open = useRef(true);
   useEffect(() => {
-    if (!visible) {
-      // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it closes
-      setMode("choose");
-      setUrl("");
-      setLookupBusy(false);
-      setLookupError(null);
-    }
-  }, [visible]);
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
-  const submitUrl = useCallback(async () => {
-    const trimmed = url.trim();
-    if (!trimmed || lookupBusy) return;
-    setLookupBusy(true);
-    setLookupError(null);
+  const find = async () => {
+    if (!url.trim() || busy) return;
+    const title = titleFromBookUrl(url);
+    if (!title) return setProblem("That link does not name a book.");
+    setBusy(true);
+    setProblem(null);
     try {
-      const title = titleFromBookUrl(trimmed);
       // Only a book whose title matches the link's: the first search hit alone could be a different book.
-      const match = title ? await findCatalogBook(title, null) : null;
-      if (!match) {
-        setLookupError("This book isn't in the Foxing catalog yet.");
-        return;
-      }
-      setStatus.fire({ bookId: match.id, status: "want", book: match });
+      const match = await findCatalogBook(title, null);
+      if (!open.current) return;
+      if (!match) return setProblem("This book isn't in the Foxing catalog yet.");
+      if (!library?.some((e) => e.bookId === match.id))
+        setStatus.fire({ bookId: match.id, status: "want", book: match });
       onMatch(match.slug);
     } catch (e) {
-      setLookupError(e instanceof Error ? e.message : "Lookup failed.");
+      setProblem(failedRequestMessage(e));
     } finally {
-      setLookupBusy(false);
+      setBusy(false);
     }
-  }, [lookupBusy, onMatch, setStatus, url]);
+  };
 
   return (
     <SheetScaffold
-      visible={visible}
+      visible
       onClose={onClose}
       variant="bottom"
-      header={
-        <SectionLabel style={{ paddingHorizontal: 20, marginBottom: 8 }}>
-          {mode === "url" ? "Add from URL" : "Add a book"}
-        </SectionLabel>
-      }
+      title={byLink ? "Add from a link" : "Add a book"}
     >
-      {mode === "choose" ? (
+      {byLink ? (
+        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+          <TextField
+            label="Link to the book"
+            placeholder="Paste a link from a shop or a book site"
+            autoCapitalize="none"
+            keyboardType="url"
+            returnKeyType="search"
+            autoFocus
+            value={url}
+            onChangeText={setUrl}
+            onSubmitEditing={() => void find()}
+          />
+          <Problem error={problem} />
+          <View className="flex-row justify-end" style={{ gap: 10 }}>
+            <Button label="Back" quiet disabled={busy} onPress={() => setByLink(false)} />
+            <Button
+              label={busy ? "Looking…" : "Find"}
+              disabled={busy || !url.trim()}
+              onPress={() => void find()}
+            />
+          </View>
+        </View>
+      ) : (
         <>
-          <AddOption Icon={Compass} label="Browse catalog" onPress={onBrowse} />
+          <AddOption Icon={Compass} label="Browse the catalog" onPress={onBrowse} />
           <AddOption
             Icon={LinkSimple}
-            label="Add from URL"
-            onPress={() => setMode("url")}
+            label="Add from a link"
+            onPress={() => setByLink(true)}
             topBorder
           />
         </>
-      ) : (
-        <View style={{ paddingHorizontal: 20 }}>
-          <TextInput
-            value={url}
-            onChangeText={setUrl}
-            placeholder="Paste a link to a book"
-            placeholderTextColor={colors.textTertiary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            returnKeyType="search"
-            onSubmitEditing={() => void submitUrl()}
-            editable={!lookupBusy}
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 14,
-              color: colors.textPrimary,
-              backgroundColor: colors.bgBase,
-              borderColor: colors.borderSubtle,
-              borderWidth: 1,
-              borderRadius: 10,
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              marginBottom: 10,
-            }}
-          />
-          {lookupError ? (
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 12,
-                color: colors.textTertiary,
-                marginBottom: 10,
-              }}
-            >
-              {lookupError}
-            </Text>
-          ) : null}
-          <View className="flex-row justify-end" style={{ gap: 10 }}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setMode("choose")}
-              className="px-4 py-2"
-              disabled={lookupBusy}
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textSecondary }}>Back</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void submitUrl()}
-              disabled={lookupBusy || !url.trim()}
-              className="px-4 py-2 rounded-full"
-              style={{
-                backgroundColor: url.trim() ? colors.brandUi : colors.bgDisabled,
-                opacity: lookupBusy ? 0.7 : 1,
-              }}
-            >
-              {lookupBusy ? (
-                <ActivityIndicator color={colors.textOnBrand} size="small" />
-              ) : (
-                <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>Find</Text>
-              )}
-            </Pressable>
-          </View>
-        </View>
       )}
     </SheetScaffold>
   );
@@ -189,21 +139,4 @@ function AddOption({
       </View>
     </Pressable>
   );
-}
-
-function titleFromBookUrl(input: string): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(input);
-  } catch {
-    return null;
-  }
-  const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-  let slug = parsed.pathname.split("/").filter(Boolean).pop() ?? "";
-  if (host.endsWith("goodreads.com")) slug = slug.replace(/^\d+[._-]/, "");
-  const title = slug
-    .replace(/\.html?$/i, "")
-    .replace(/[._-]+/g, " ")
-    .trim();
-  return title && !/^\d+$/.test(title) ? title : null;
 }

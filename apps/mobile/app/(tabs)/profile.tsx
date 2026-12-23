@@ -1,31 +1,57 @@
 import { Screen } from "@/components/ui/screen";
-import { useMe, useMyAnnotations, useProfilePage, useStats } from "@foxing/client";
+import {
+  failedRequestMessage,
+  useLibrary,
+  useMe,
+  useMyAnnotations,
+  usePeople,
+  useStats,
+} from "@foxing/client";
 import { useState } from "react";
-import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
-import { useRouter } from "expo-router";
-import { SignOut, BookOpen, GearSix } from "phosphor-react-native";
+import { Alert, View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { type Href, useRouter } from "expo-router";
+import { SignOut, GearSix } from "phosphor-react-native";
 import { ErrorState } from "@/components/ui/error-state";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { bookPath } from "@/lib/book-path";
 import { signOutAndClear } from "@/lib/sign-out";
 import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
+import { Button } from "@/components/ui/button";
+import { ReadingCard } from "@/components/profile/reading-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { RecentHighlightsSection } from "@/components/profile/recent-highlights-section";
-import { Section } from "@/components/profile/profile-section";
+import { Problem } from "@/components/ui/form-parts";
 import { Divider, StatTile } from "@/components/profile/stat-tile";
 import { StatBlock, StatLine } from "@/components/profile/stat-block";
+import { SectionBlock } from "@/components/ui/section-label";
+
+const LINKS: { label: string; href: Href }[] = [
+  { label: "Diary", href: "/diary" },
+  { label: "Goals", href: "/goals" },
+  { label: "Year in reading", href: "/year-in-reading" },
+  { label: "Lists", href: "/lists" },
+  { label: "Highlights", href: "/highlights" },
+  { label: "Commonplace", href: "/commonplace" },
+  { label: "Vocabulary", href: "/vocabulary" },
+  { label: "Timeline", href: "/reading-timeline" },
+  { label: "Feed", href: "/feed" },
+  { label: "Messages", href: "/messages" },
+  { label: "Your writing", href: "/writer-page" },
+];
 
 export default function ProfileScreen() {
   const colors = useColors();
   const router = useRouter();
   const me = useMe();
   const profile = me.data?.profile ?? null;
-  const page = useProfilePage(profile?.username ?? "").data;
-  const publicPage = page && !page.isPrivate ? page : null;
-  const stats = useStats().data;
+  const statsQuery = useStats();
+  const stats = statsQuery.data;
+  const people = usePeople();
+  const missing = [statsQuery, people].find((q) => q.isError && !q.data);
   const highlights = (useMyAnnotations(["highlight"]).data?.pages[0]?.notes ?? []).slice(0, 3);
   const [editing, setEditing] = useState(false);
-  const reading = publicPage?.currentlyReading[0] ?? null;
+  const reading = useLibrary().data?.find((e) => e.status === "reading");
 
   const signOut = async () => {
     try {
@@ -39,7 +65,7 @@ export default function ProfileScreen() {
     <Screen>
       <View className="flex-row items-center justify-end px-3 pt-2">
         <Pressable
-          onPress={() => router.push("/settings" as never)}
+          onPress={() => router.push("/settings")}
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Open settings"
@@ -51,124 +77,55 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
         {!profile ? (
           me.isError ? (
-            <ErrorState onRetry={() => void me.refetch()} />
+            <ErrorState query={me} />
           ) : (
             <ActivityIndicator color={colors.brandUi} />
           )
         ) : (
           <>
-            <ProfileHeader profile={profile} onEdit={() => setEditing(true)} />
+            <ProfileHeader profile={profile}>
+              <View className="mt-4">
+                <Button label="Edit profile" quiet onPress={() => setEditing(true)} />
+              </View>
+            </ProfileHeader>
 
             <View
               className="flex-row mb-6 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
               style={{ paddingVertical: 14 }}
             >
               <StatTile
-                value={publicPage?.booksRead ?? 0}
+                value={stats?.streak.totalBooksFinished}
                 label="Books"
                 onPress={() => router.push("/(tabs)/library")}
               />
               <Divider />
               <StatTile
-                value={publicPage?.highlightCount ?? 0}
+                value={stats?.streak.totalHighlights}
                 label="Highlights"
-                onPress={() => router.push("/highlights" as never)}
+                onPress={() => router.push("/highlights")}
               />
               <Divider />
               <StatTile
-                value={publicPage?.followingCount ?? 0}
+                value={people.data?.following.length}
                 label="Following"
-                onPress={() => router.push("/follows?tab=following" as never)}
+                onPress={() => router.push("/follows?tab=following")}
               />
               <Divider />
               <StatTile
-                value={publicPage?.followerCount ?? 0}
+                value={people.data?.followers.length}
                 label="Followers"
-                onPress={() => router.push("/follows?tab=followers" as never)}
+                onPress={() => router.push("/follows?tab=followers")}
               />
             </View>
+            <Problem error={missing && failedRequestMessage(missing.error)} />
 
             {reading ? (
-              <Section title="Currently Reading">
-                <Pressable
-                  onPress={() => router.push(`/reader/${reading.bookId}` as never)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Continue ${reading.title}`}
-                  className="flex-row rounded-2xl p-3 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-                >
-                  <View
-                    style={{
-                      width: 56,
-                      height: 84,
-                      borderRadius: 6,
-                      overflow: "hidden",
-                      backgroundColor: colors.bgSunken,
-                      marginRight: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {reading.coverUrl ? (
-                      <Image
-                        source={{ uri: reading.coverUrl }}
-                        style={{ width: "100%", height: "100%" }}
-                      />
-                    ) : (
-                      <BookOpen color={colors.textTertiary} size={20} />
-                    )}
-                  </View>
-                  <View style={{ flex: 1, justifyContent: "center" }}>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.uiMedium,
-                        fontSize: 15,
-                        color: colors.textPrimary,
-                      }}
-                      numberOfLines={2}
-                    >
-                      {reading.title}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.ui,
-                        fontSize: 12,
-                        color: colors.textTertiary,
-                        marginTop: 2,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {reading.author}
-                    </Text>
-                    <View
-                      style={{
-                        marginTop: 10,
-                        height: 4,
-                        borderRadius: 2,
-                        backgroundColor: colors.bgSunken,
-                      }}
-                    >
-                      <View
-                        style={{
-                          height: 4,
-                          borderRadius: 2,
-                          backgroundColor: colors.brandUi,
-                          width: `${Math.max(0, Math.min(100, Math.round(reading.progressPct)))}%`,
-                        }}
-                      />
-                    </View>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.mono,
-                        fontSize: 11,
-                        color: colors.textTertiary,
-                        marginTop: 4,
-                      }}
-                    >
-                      {Math.round(reading.progressPct)}%
-                    </Text>
-                  </View>
-                </Pressable>
-              </Section>
+              <SectionBlock inset={0} title="Currently reading">
+                <ReadingCard
+                  book={reading}
+                  onPress={() => router.push(bookPath({ ...reading, id: reading.bookId }))}
+                />
+              </SectionBlock>
             ) : null}
 
             <ScrollView
@@ -176,23 +133,10 @@ export default function ProfileScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 8, marginBottom: 16 }}
             >
-              {[
-                { label: "Diary", href: "/diary" },
-                { label: "Goals", href: "/goals" },
-                { label: "Year in Reading", href: "/year-in-reading" },
-                { label: "Lists", href: "/lists" },
-                { label: "Highlights", href: "/highlights" },
-                { label: "Commonplace", href: "/commonplace" },
-                { label: "Vocabulary", href: "/vocabulary" },
-                { label: "Saved Passages", href: "/saved-passages" },
-                { label: "Timeline", href: "/reading-timeline" },
-                { label: "Feed", href: "/feed" },
-                { label: "Messages", href: "/messages" },
-                { label: "Your Writing", href: "/writer-page" },
-              ].map((l) => (
+              {LINKS.map((l) => (
                 <Pressable
-                  key={l.href}
-                  onPress={() => router.push(l.href as never)}
+                  key={l.label}
+                  onPress={() => router.push(l.href)}
                   accessibilityRole="link"
                   className="px-3 py-2 rounded-full border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
                 >
@@ -206,13 +150,13 @@ export default function ProfileScreen() {
             </ScrollView>
 
             {stats ? (
-              <Section
-                title="Reading Stats"
-                actionLabel="View goals"
-                onAction={() => router.push("/goals" as never)}
+              <SectionBlock
+                inset={0}
+                title="Reading stats"
+                action={{ label: "View goals", onPress: () => router.push("/goals") }}
               >
                 <View className="rounded-2xl p-4 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-                  <StatBlock heading="This Year">
+                  <StatBlock heading="This year">
                     <StatLine
                       value={`${stats.finishedThisYear}`}
                       label={stats.finishedThisYear === 1 ? "book" : "books"}
@@ -222,25 +166,25 @@ export default function ProfileScreen() {
                   <View
                     style={{ height: 1, backgroundColor: colors.borderSubtle, marginVertical: 14 }}
                   />
-                  <StatBlock heading="All Time">
+                  <StatBlock heading="All time">
                     <StatLine
                       value={`${stats.streak.totalBooksFinished}`}
                       label={stats.streak.totalBooksFinished === 1 ? "book total" : "books total"}
                     />
                     <StatLine
                       value={`${stats.streak.longestStreak}`}
-                      label={stats.streak.longestStreak === 1 ? "longest day" : "longest days"}
+                      label={"day longest streak"}
                     />
                     <StatLine value={`${stats.streak.totalPagesRead}`} label="pages read" />
                   </StatBlock>
                 </View>
-              </Section>
+              </SectionBlock>
             ) : null}
 
             {highlights.length > 0 ? (
               <RecentHighlightsSection
                 highlights={highlights}
-                onViewAll={() => router.push("/highlights" as never)}
+                onViewAll={() => router.push("/highlights")}
               />
             ) : null}
 
@@ -257,8 +201,8 @@ export default function ProfileScreen() {
         )}
       </ScrollView>
 
-      {profile ? (
-        <EditProfileSheet visible={editing} profile={profile} onClose={() => setEditing(false)} />
+      {profile && editing ? (
+        <EditProfileSheet profile={profile} onClose={() => setEditing(false)} />
       ) : null}
     </Screen>
   );

@@ -1,7 +1,8 @@
 import { View, Text, Image } from "react-native";
-import { Star, Highlighter, BookOpen, UsersThree } from "phosphor-react-native";
+import { Highlighter, BookOpen } from "phosphor-react-native";
 import { Fonts } from "@/constants/fonts";
 import type { CardType, TemplateDef } from "./types";
+import { RatingStars } from "@/components/book/rating-stars";
 
 interface CardPreviewProps {
   cardType: CardType;
@@ -10,14 +11,15 @@ interface CardPreviewProps {
   bookTitle: string;
   author: string;
   coverUrl: string | null;
-  rating: number;
+  ratingHalf: number;
   daysToRead: number | null;
   highlightCount: number | null;
   progress: number | null;
-  clubName: string | null;
-  memberCount: number | null;
   deepLink: string;
 }
+
+/** The writing's own color, thin: seen on a light card and on a dark one. */
+const faint = (template: TemplateDef) => `${template.bodyColor}26`;
 
 export function CardPreview(props: CardPreviewProps) {
   const { cardType, template, bookTitle, author, deepLink } = props;
@@ -33,7 +35,6 @@ export function CardPreview(props: CardPreviewProps) {
 
   if (cardType === "finished") return <FinishedCard {...props} baseStyle={baseStyle} />;
   if (cardType === "reading") return <ReadingCard {...props} baseStyle={baseStyle} />;
-  if (cardType === "club_invite") return <ClubInviteCard {...props} baseStyle={baseStyle} />;
 
   return (
     <View style={baseStyle}>
@@ -60,7 +61,7 @@ function FinishedCard({
   bookTitle,
   author,
   coverUrl,
-  rating,
+  ratingHalf,
   daysToRead,
   highlightCount,
   deepLink,
@@ -79,24 +80,11 @@ function FinishedCard({
         >
           I just finished
         </Text>
-        <CardCover
-          template={template}
-          coverUrl={coverUrl}
-          width={140}
-          height={210}
-          fill="rgba(255,255,255,0.15)"
-        />
+        <CardCover template={template} coverUrl={coverUrl} width={140} height={210} />
         <CardBookTitle template={template} bookTitle={bookTitle} author={author} />
-        {rating > 0 ? (
-          <View className="flex-row" style={{ marginTop: 10, gap: 2 }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Star
-                key={n}
-                color={template.bodyColor}
-                size={14}
-                weight={n <= rating ? "fill" : "regular"}
-              />
-            ))}
+        {ratingHalf > 0 ? (
+          <View style={{ marginTop: 10 }}>
+            <RatingStars ratingHalf={ratingHalf} size={14} color={template.bodyColor} />
           </View>
         ) : null}
         {daysToRead != null || highlightCount != null ? (
@@ -145,13 +133,7 @@ function ReadingCard({
         >
           I'm reading
         </Text>
-        <CardCover
-          template={template}
-          coverUrl={coverUrl}
-          width={130}
-          height={195}
-          fill="rgba(255,255,255,0.08)"
-        />
+        <CardCover template={template} coverUrl={coverUrl} width={130} height={195} />
         <CardBookTitle template={template} bookTitle={bookTitle} author={author} />
         {pct !== null ? (
           <View style={{ marginTop: 18, width: "70%" }}>
@@ -159,7 +141,7 @@ function ReadingCard({
               style={{
                 height: 4,
                 borderRadius: 2,
-                backgroundColor: "rgba(255,255,255,0.18)",
+                backgroundColor: faint(template),
                 overflow: "hidden",
               }}
             >
@@ -194,90 +176,6 @@ function ReadingCard({
         >
           Join me on Foxing
         </Text>
-      </View>
-      <CardFooter template={template} bookTitle="" author="" deepLink={deepLink} />
-    </View>
-  );
-}
-
-function ClubInviteCard({
-  template,
-  bookTitle,
-  coverUrl,
-  clubName,
-  memberCount,
-  deepLink,
-  baseStyle,
-}: CardPreviewProps & { baseStyle: object }) {
-  return (
-    <View style={baseStyle}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <Text
-          style={{
-            fontFamily: Fonts.bodyItalic,
-            fontSize: 14,
-            color: template.metaColor,
-            marginBottom: 10,
-            textAlign: "center",
-          }}
-        >
-          You're invited to read with us
-        </Text>
-        <Text
-          style={{
-            fontFamily: Fonts.displayBold,
-            fontSize: 22,
-            color: template.bodyColor,
-            marginBottom: 18,
-            textAlign: "center",
-          }}
-          numberOfLines={2}
-        >
-          {clubName ?? "A Foxing Club"}
-        </Text>
-        {coverUrl ? (
-          <Image
-            source={{ uri: coverUrl }}
-            style={{ width: 110, height: 165, borderRadius: 6, marginBottom: 14 }}
-          />
-        ) : (
-          <View
-            style={{
-              width: 110,
-              height: 165,
-              borderRadius: 6,
-              backgroundColor: "rgba(0,0,0,0.05)",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: 14,
-            }}
-          >
-            <UsersThree color={template.bodyColor} size={26} />
-          </View>
-        )}
-        <Text
-          style={{
-            fontFamily: Fonts.uiMedium,
-            fontSize: 13,
-            color: template.bodyColor,
-            textAlign: "center",
-          }}
-          numberOfLines={2}
-        >
-          Reading {bookTitle}
-        </Text>
-        {memberCount != null ? (
-          <Text
-            style={{
-              fontFamily: Fonts.mono,
-              fontSize: 11,
-              color: template.metaColor,
-              marginTop: 4,
-            }}
-          >
-            {memberCount} member{memberCount === 1 ? "" : "s"}
-          </Text>
-        ) : null}
       </View>
       <CardFooter template={template} bookTitle="" author="" deepLink={deepLink} />
     </View>
@@ -345,13 +243,11 @@ function CardCover({
   coverUrl,
   width,
   height,
-  fill,
 }: {
   template: CardPreviewProps["template"];
   coverUrl?: string | null;
   width: number;
   height: number;
-  fill: string;
 }) {
   if (coverUrl)
     return (
@@ -366,7 +262,7 @@ function CardCover({
         width,
         height,
         borderRadius: 6,
-        backgroundColor: fill,
+        backgroundColor: faint(template),
         alignItems: "center",
         justifyContent: "center",
         marginBottom: 16,

@@ -1,12 +1,11 @@
 // Follow and close-friend toggles patch every open screen that shows them, so a toggle never reloads the page.
 import type * as W from "@foxing/types";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useDebounced } from "capsomer/react/form-hooks";
-import { qs } from "./http";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
-import { useWrite } from "./query";
+import { sendReaction, useWrite } from "./query";
 
 export function useFeed<S extends W.FeedPage | undefined = undefined>(
   cursor: string | null,
@@ -62,7 +61,7 @@ export function useProfilePage<S extends W.ProfilePage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.profile(username),
-      queryFn: () => api.get<W.ProfilePage>(`/u/${encodeURIComponent(username)}`),
+      queryFn: () => api.get<W.ProfilePage>(path`/u/${username}`),
     },
     seed,
   );
@@ -91,7 +90,7 @@ export function useRecap(year: number) {
   const api = useApi();
   return useQuery({
     queryKey: keys.recap(year),
-    queryFn: () => api.get<W.RecapPage>(`/recap/${year}`),
+    queryFn: () => api.get<W.RecapPage>(path`/recap/${year}`),
   });
 }
 
@@ -108,29 +107,10 @@ export function useListPage<S extends W.ListPage | undefined = undefined>(id: st
   return useSeededQuery(
     {
       queryKey: keys.list(id),
-      queryFn: () => api.get<W.ListPage>(`/lists/${encodeURIComponent(id)}`),
+      queryFn: () => api.get<W.ListPage>(path`/lists/${id}`),
     },
     seed,
   );
-}
-
-const NO_SUGGESTIONS: W.SearchSuggest = { books: [], authors: [], people: [], clubs: [] };
-
-/** Debounced search-as-you-type. Under two characters it is empty and fetches nothing;
- *  while a new term loads, the last answer stays on screen. */
-export function useSuggest(q: string, delayMs = 180): W.SearchSuggest {
-  const api = useApi();
-  const trimmed = q.trim();
-  const term = useDebounced(trimmed, delayMs);
-  const enabled = term.length >= 2 && trimmed.length >= 2;
-  const { data } = useQuery({
-    queryKey: keys.suggest(term),
-    queryFn: ({ signal }) => api.get<W.SearchSuggest>(`/search/suggest${qs({ q: term })}`, signal),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 5 * 60_000,
-  });
-  return enabled ? (data ?? NO_SUGGESTIONS) : NO_SUGGESTIONS;
 }
 
 function patchProfile(
@@ -146,7 +126,7 @@ export function useFollow() {
   const api = useApi();
   return useWrite<{ userId: string; on: boolean }>({
     write: ({ userId, on }) =>
-      on ? api.put(`/follows/${userId}`) : api.delete(`/follows/${userId}`),
+      on ? api.put(path`/follows/${userId}`) : api.delete(path`/follows/${userId}`),
     optimistic: ({ userId, on }) => [
       patchProfile(userId, (p) =>
         p.isFollowing === on
@@ -166,7 +146,7 @@ export function useCloseFriend() {
   const api = useApi();
   return useWrite<{ userId: string; on: boolean }>({
     write: ({ userId, on }) =>
-      on ? api.put(`/close-friends/${userId}`) : api.delete(`/close-friends/${userId}`),
+      on ? api.put(path`/close-friends/${userId}`) : api.delete(path`/close-friends/${userId}`),
     optimistic: ({ userId, on }) => [
       patchProfile(userId, (p) => ({ ...p, viewerHasAsCloseFriend: on })),
       patch<W.PeoplePage>(keys.people, (people) => {
@@ -205,7 +185,7 @@ export function useBlock() {
   const api = useApi();
   return useWrite<{ userId: string; on: boolean }>({
     write: ({ userId, on }) =>
-      on ? api.post(`/blocks/${userId}`) : api.delete(`/blocks/${userId}`),
+      on ? api.post(path`/blocks/${userId}`) : api.delete(path`/blocks/${userId}`),
     invalidates: () => [
       keys.blocks,
       keys.people,
@@ -215,7 +195,7 @@ export function useBlock() {
       keys.lists,
       keys.allAnnotations,
       // A block either way ends the two readers' conversation (messages.ts).
-      ["messages"],
+      keys.messages,
     ],
   });
 }
@@ -241,11 +221,8 @@ export function useReport() {
 
 export function useReaction() {
   const api = useApi();
-  return useWrite<{ targetType: W.ReactionTarget; targetId: string; on: boolean; kind?: string }>({
-    write: ({ targetType, targetId, on, kind = "like" }) => {
-      const body = { targetType, targetId, kind };
-      return on ? api.put("/reactions", body) : api.delete("/reactions", body);
-    },
+  return useWrite<{ targetType: W.ReactionTarget; targetId: string; on: boolean }>({
+    write: ({ on, ...target }) => sendReaction(api, on, target),
     optimistic: ({ targetType, targetId, on }) =>
       targetType === "reading_list"
         ? [
@@ -278,7 +255,7 @@ export function useCreateList() {
 export function useUpdateList() {
   const api = useApi();
   return useWrite<ListInput & { id: string }>({
-    write: ({ id, ...input }) => api.patch(`/lists/${encodeURIComponent(id)}`, input),
+    write: ({ id, ...input }) => api.patch(path`/lists/${id}`, input),
     optimistic: ({ id, ...input }) => [
       patch<W.ListPage>(keys.list(id), (l) => ({ ...l, list: { ...l.list, ...input } })),
     ],
@@ -289,7 +266,7 @@ export function useUpdateList() {
 export function useDeleteList() {
   const api = useApi();
   return useWrite<{ id: string }>({
-    write: ({ id }) => api.delete(`/lists/${encodeURIComponent(id)}`),
+    write: ({ id }) => api.delete(path`/lists/${id}`),
     optimistic: ({ id }) => [
       patch<W.MyList[]>(keys.myLists, (ls) => ls.filter((l) => l.id !== id)),
     ],
@@ -300,7 +277,7 @@ export function useDeleteList() {
 export function useAddListBook() {
   const api = useApi();
   return useWrite<{ listId: string; bookId: string; note?: string }>({
-    write: ({ listId, ...input }) => api.put(`/lists/${listId}/books`, input),
+    write: ({ listId, ...input }) => api.put(path`/lists/${listId}/books`, input),
     invalidates: ({ listId }) => [keys.list(listId), keys.myLists],
   });
 }
@@ -308,7 +285,7 @@ export function useAddListBook() {
 export function useRemoveListBook() {
   const api = useApi();
   return useWrite<{ listId: string; bookId: string }>({
-    write: ({ listId, bookId }) => api.delete(`/lists/${listId}/books/${bookId}`),
+    write: ({ listId, bookId }) => api.delete(path`/lists/${listId}/books/${bookId}`),
     optimistic: ({ listId, bookId }) => [
       patch<W.ListPage>(keys.list(listId), (l) => ({
         ...l,
@@ -319,7 +296,7 @@ export function useRemoveListBook() {
   });
 }
 
-export interface DiaryInput {
+interface DiaryInput {
   bookId: string;
   ratingHalf?: number | null;
   review?: string | null;
@@ -341,7 +318,7 @@ export function useCreateDiaryEntry() {
 export function useUpdateDiaryEntry() {
   const api = useApi();
   return useWrite<Partial<DiaryInput> & { id: string }>({
-    write: ({ id, bookId: _bookId, ...input }) => api.patch(`/diary/${id}`, input),
+    write: ({ id, bookId: _bookId, ...input }) => api.patch(path`/diary/${id}`, input),
     invalidates: () => DIARY_TOUCHES,
   });
 }
@@ -349,7 +326,7 @@ export function useUpdateDiaryEntry() {
 export function useDeleteDiaryEntry() {
   const api = useApi();
   return useWrite<{ id: string }>({
-    write: ({ id }) => api.delete(`/diary/${id}`),
+    write: ({ id }) => api.delete(path`/diary/${id}`),
     optimistic: ({ id }) => [
       patch<W.DiaryEntry[]>(keys.diary, (d) => d.filter((e) => e.id !== id)),
     ],

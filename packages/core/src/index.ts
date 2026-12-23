@@ -2,6 +2,7 @@
 export * as schema from "./schema";
 export * from "./db";
 export * from "./enums";
+export * from "./origins";
 export * from "./validators";
 export * from "./repositories";
 export * from "./events";

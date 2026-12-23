@@ -114,7 +114,7 @@ describe("child safety reports", () => {
     };
     expect(items.map((i) => [i.reason, i.content])).toEqual([
       ["child_safety", "from bob"],
-      ["spam", "nothing to see"],
+      ["spam", "from bob"],
     ]);
   });
 

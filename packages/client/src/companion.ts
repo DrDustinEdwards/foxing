@@ -39,7 +39,8 @@ export function useCompanion() {
       setError(null);
       setPending(true);
       let answer = "";
-      let failed: unknown = null;
+      // Until the "done" event, what came is only part of an answer.
+      let failed: unknown = streamFailure("error", "The answer broke off. Try again.");
       try {
         await api.stream(
           "/companion",
@@ -52,6 +53,7 @@ export function useCompanion() {
               failed = streamFailure(event, data);
             } else if (event === "done") {
               setDone(JSON.parse(data) as Partial<CompanionDone>);
+              failed = null;
             }
           },
           controller.signal,

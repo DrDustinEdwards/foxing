@@ -1,14 +1,14 @@
 // A listing: a book Foxing holds no text for, with a chapter list someone typed, so a read can follow a book each reader has their
 // own copy of. The list belongs to whoever typed it; anyone else may use it as it is or copy it and edit the copy.
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { likeContains } from "@dustinedwards/site-runtime/d1";
 import type { BookChapters, BookRef, CreateListingInput, ListingItem } from "@foxing/types";
 import { nanoid } from "nanoid";
-import { chunked, rowsPerInsert, type Db } from "../db";
+import { insertChunks, type Db, likeContains } from "../db";
 import { getProfileSummaries } from "../repositories/profiles";
 import { bookChapters, books } from "../schema";
 import { listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
+import { bookSlug } from "./text";
 import { assertAllowed } from "./word-filter";
 
 const LISTING_PAGE = 20;
@@ -38,15 +38,26 @@ async function addListing(
     .select({ n: sql<number>`count(*)` })
     .from(books)
     .where(and(isListing, eq(books.source, "listing"), eq(books.addedBy, userId)));
+  // Two at the same moment can pass this by one, which floods nothing.
   if (n >= LISTING_LIMIT) throw domainErrors.conflict(`You can keep ${LISTING_LIMIT} listings.`);
-  const [made] = await db
+  assertAllowed(book.title, book.author, ...chapters.map((c) => c.title));
+  const id = nanoid();
+  const now = new Date();
+  const rows = chapters.map((c, position) => ({
+    bookId: id,
+    position,
+    title: c.title,
+    isBody: c.isBody ?? true,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  const listing = db
     .insert(books)
     .values({
+      id,
       title: book.title,
       author: book.author,
-      slug: `l_${nanoid(14)
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "x")}`,
+      slug: bookSlug("l"),
       isbn13: book.isbn13 ?? null,
       coverUrl: book.coverUrl ?? null,
       source: "listing",
@@ -55,22 +66,10 @@ async function addListing(
       addedBy: userId,
     })
     .returning(bookRef);
-  const now = new Date();
-  const rows = chapters.map((c, position) => ({
-    bookId: made.id,
-    position,
-    title: c.title,
-    isBody: c.isBody ?? true,
-    createdAt: now,
-    updatedAt: now,
-  }));
-  try {
-    for (const group of chunked(rows, rowsPerInsert(14)))
-      await db.insert(bookChapters).values(group);
-  } catch (err) {
-    await db.delete(books).where(eq(books.id, made.id)); // no listing without its chapters
-    throw err;
-  }
+  const [[made]] = await db.batch([
+    listing,
+    ...insertChunks(rows, (some) => db.insert(bookChapters).values(some)),
+  ]);
   return {
     book: made,
     bookId: made.id,
@@ -81,7 +80,6 @@ async function addListing(
 }
 
 export function createListing(db: Db, userId: string, input: CreateListingInput) {
-  assertAllowed(input.title, input.author, ...input.chapters.map((c) => c.title));
   return addListing(db, userId, input, input.chapters);
 }
 

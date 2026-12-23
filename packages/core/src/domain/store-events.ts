@@ -1,4 +1,5 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { sql } from "drizzle-orm";
 import {
   PLUS_ENTITLEMENT,
   STORE_FEE_MOST,
@@ -8,11 +9,13 @@ import {
   storeProductCents,
 } from "../billing";
 import type { Db } from "../db";
+import { DAY_MS } from "../time";
 import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
 import type { Order, Stmt } from "../repositories/orders";
 import { requireOpenTo } from "./checkout";
+import { DomainError } from "./errors";
 import { isActiveMember } from "./membership";
-import { moneyBackStmts } from "./settle";
+import { each, moneyBackStmts } from "./settle";
 
 // What is bought in the phone apps, reported by RevenueCat (https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields):
 // Plus, a subscription the store renews, and everything else (a seat, dues, a gift, a donation, an online meeting's ticket), each
@@ -105,14 +108,15 @@ async function orderStmts(db: Db, event: RevenueCatEvent, now: Date) {
   const ended = event.type === "EXPIRATION" || refunded;
   const status = ended ? ordersRepo.CANCELED : event.type === "BILLING_ISSUE" ? "past_due" : "paid";
   const bought = event.purchased_at_ms ?? now.getTime();
-  const annual = periodEnd !== null && periodEnd.getTime() - bought > 60 * 24 * 60 * 60_000;
+  // The event's own time, so one that arrives late cannot undo a newer one.
+  const updatedAt = new Date(event.event_timestamp_ms);
+  const annual = periodEnd !== null && periodEnd.getTime() - bought > 60 * DAY_MS;
   return [
     plusRepo.storeOrderStmt(db, {
       status,
       periodEnd,
       endsAtPeriodEnd: event.type === "CANCELLATION",
-      // The event's own time, so one that arrives late cannot undo a newer one.
-      updatedAt: new Date(event.event_timestamp_ms),
+      updatedAt,
       userId: profile.id,
       kind: "plus",
       priceKind: annual ? "annual" : "monthly",
@@ -127,6 +131,7 @@ async function orderStmts(db: Db, event: RevenueCatEvent, now: Date) {
       profile.id,
       ended ? "canceled" : status === "paid" ? "active" : status,
       periodEnd,
+      sql`EXISTS (SELECT 1 FROM orders WHERE provider = ${provider} AND provider_ref = ${ref} AND updated_at = ${updatedAt.getTime()})`,
     ),
   ];
 }
@@ -142,7 +147,6 @@ function transferStmts(db: Db, event: RevenueCatEvent) {
   ];
 }
 
-const DAY = 24 * 60 * 60_000;
 const unmatched = (provider: string, ref: string) => `store_unmatched:${provider}:${ref}`;
 
 /**
@@ -165,7 +169,11 @@ async function saleClosed(db: Db, order: Order, soldAt: Date): Promise<boolean> 
   if (order.kind === "seat" || order.kind === "gift") {
     const open = await requireOpenTo(db, club, userId, soldAt).then(
       () => true,
-      () => false,
+      (err) => {
+        // Anything but a refusal is a fault: the store's event is sent again.
+        if (!(err instanceof DomainError)) throw err;
+        return false;
+      },
     );
     if (!open) return true;
   }
@@ -194,7 +202,7 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
     const back = moneyBackStmts(db, order, payment, payment.amountCents, now);
     if (order.kind !== "seat") return back;
     // First, while the payment still says it was kept: the months bought after a refunded one start that much sooner.
-    const period = periodDays(order.priceKind) * DAY;
+    const period = periodDays(order.priceKind) * DAY_MS;
     return [plusRepo.storeTimeBackStmt(db, order, payment.id, period, now), ...back];
   }
   if (event.type !== "NON_RENEWING_PURCHASE" || !event.app_user_id) return null;
@@ -253,7 +261,7 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
       order.id,
       {
         status: "pending",
-        ...(from ? { periodEnd: new Date(from + periodDays(order.priceKind) * DAY) } : {}),
+        ...(from ? { periodEnd: new Date(from + periodDays(order.priceKind) * DAY_MS) } : {}),
         endsAtPeriodEnd: !!from,
       },
       ["pending", "expired"],
@@ -268,11 +276,15 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
 /** The time a claimed gift, or a seat bought in a phone app, paid for has run out: its seat ends, unless its reader has since paid again. */
 export async function endPaidTime(db: Db, now = new Date()): Promise<number> {
   const over = await plusRepo.listPaidTimeOver(db, now);
-  for (const order of over) {
-    await ordersRepo.runBatch(db, [
-      ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
-      ...boughtRepo.endStmts(db, order),
-    ]);
-  }
+  await each(
+    "paid_time_end",
+    over,
+    (order) => order.id,
+    (order) =>
+      ordersRepo.runBatch(db, [
+        ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
+        ...boughtRepo.endStmts(db, order),
+      ]),
+  );
   return over.length;
 }

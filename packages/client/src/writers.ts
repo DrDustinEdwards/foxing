@@ -3,11 +3,10 @@
 import type * as W from "@foxing/types";
 import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
+import { path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
-
-const enc = encodeURIComponent;
 
 export function useWriterPage<S extends W.WriterPage | undefined = undefined>(
   username: string,
@@ -17,7 +16,7 @@ export function useWriterPage<S extends W.WriterPage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.writer(username),
-      queryFn: () => api.get<W.WriterPage>(`/writers/${enc(username)}`),
+      queryFn: () => api.get<W.WriterPage>(path`/writers/${username}`),
     },
     seed,
   );
@@ -38,7 +37,7 @@ export function useWriterAt(pageId: string, chapterId: string, enabled: boolean)
     queryKey: [...keys.writers, "at", pageId, chapterId],
     queryFn: () =>
       api.get<W.WriterAt>(
-        `/writers/at/${enc(pageId)}${chapterId ? `?chapter=${enc(chapterId)}` : ""}`,
+        path`/writers/at/${pageId}` + (chapterId ? path`?chapter=${chapterId}` : ""),
       ),
     enabled,
   });
@@ -50,9 +49,7 @@ export function useAfterChapter(bookId: string) {
   return useQuery({
     queryKey: [...keys.writers, "after", bookId],
     queryFn: () =>
-      api
-        .get<{ after: W.AfterChapter | null }>(`/books/${enc(bookId)}/writer`)
-        .then((r) => r.after),
+      api.get<{ after: W.AfterChapter | null }>(path`/books/${bookId}/writer`).then((r) => r.after),
   });
 }
 
@@ -85,7 +82,9 @@ export function useSetReleasePage() {
   const api = useApi();
   return useWrite<{ id: string; input: W.ReleasePageInput | null }, { release: W.ReleasePage }>({
     write: ({ id, input }) =>
-      input ? api.put(`/releases/${id}/page`, { ...input }) : api.delete(`/releases/${id}/page`),
+      input
+        ? api.put(path`/releases/${id}/page`, { ...input })
+        : api.delete(path`/releases/${id}/page`),
     invalidates: () => [keys.releases, keys.writers],
   });
 }
@@ -94,7 +93,7 @@ export function useSetReleasePage() {
 export function useShareEmail() {
   const api = useApi();
   return useWrite<{ writerId: string; shareEmail: boolean }, { ok: true }>({
-    write: ({ writerId, shareEmail }) => api.patch(`/follows/${writerId}`, { shareEmail }),
+    write: ({ writerId, shareEmail }) => api.patch(path`/follows/${writerId}`, { shareEmail }),
     invalidates: () => [keys.writers],
   });
 }
@@ -103,7 +102,7 @@ export function useShareEmail() {
 export function useBookCheckout(bookId: string) {
   const api = useApi();
   return useWrite<void, W.CheckoutResult>({
-    write: () => api.post(`/releases/${bookId}/checkout`),
+    write: () => api.post(path`/releases/${bookId}/checkout`),
     invalidates: () => [keys.orders],
   });
 }

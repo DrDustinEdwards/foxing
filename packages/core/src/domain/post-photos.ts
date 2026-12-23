@@ -2,7 +2,7 @@
 // post then names it. It is served only through the gate, to whoever may read the post. A book's forum takes no pictures: anyone
 // signed in writes there, and nothing looks at a picture before it shows.
 import { nanoid } from "nanoid";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { clubPosts } from "../schema";
 import { domainErrors } from "./errors";
@@ -35,28 +35,33 @@ const joined = (parts: Uint8Array[]) => {
 };
 const word = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at, at + 4));
 
-/** JPEG: drop APP1 (Exif, XMP) and APP13. */
+/** APP1 (Exif, XMP), APP13 and comments. */
+const JPEG_DROPPED = new Set([0xe1, 0xed, 0xfe]);
+/** JPEG: up to its end marker, since a phone's motion photo carries a film with its own data after it. */
 function jpegWithout(b: Uint8Array) {
   const keep = [b.subarray(0, 2)];
+  // Within a scan, 0xff is followed by a zero or a restart marker; anything else ends it.
+  const inScan = (at: number) =>
+    at < b.length &&
+    (b[at] !== 0xff || b[at + 1] === 0 || (b[at + 1] >= 0xd0 && b[at + 1] <= 0xd7));
   let at = 2;
-  while (at + 4 <= b.length && b[at] === 0xff) {
+  while (at + 4 <= b.length && b[at] === 0xff && b[at + 1] !== 0xd9) {
     const marker = b[at + 1];
-    // Start of scan: the picture itself, to the end.
-    if (marker === 0xda) break;
-    const size = 2 + ((b[at + 2] << 8) | b[at + 3]);
-    if (marker !== 0xe1 && marker !== 0xed) keep.push(b.subarray(at, at + size));
-    at += size;
+    let end = marker === 0xff ? at + 1 : at + 2 + ((b[at + 2] << 8) | b[at + 3]);
+    if (marker === 0xda) while (inScan(end)) end++;
+    if (!JPEG_DROPPED.has(marker)) keep.push(b.subarray(at, end));
+    at = end;
   }
-  return joined([...keep, b.subarray(at)]);
+  return joined([...keep, Uint8Array.of(0xff, 0xd9)]);
 }
 
 const PNG_DROPPED = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
-/** PNG: drop the Exif, text and time chunks. Each chunk is length, name, data, check. */
+/** PNG: drop the Exif, text and time chunks, and anything after the end. Each chunk is length, name, data, check. */
 function pngWithout(b: Uint8Array) {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const keep = [b.subarray(0, 8)];
   let at = 8;
-  while (at + 12 <= b.length) {
+  while (at + 12 <= b.length && word(b, at - 8) !== "IEND") {
     const size = 12 + view.getUint32(at);
     if (!PNG_DROPPED.has(word(b, at + 4))) keep.push(b.subarray(at, at + size));
     at += size;
@@ -96,32 +101,32 @@ export function withoutCameraData(b: Uint8Array): Uint8Array {
 export async function addPostPhoto(
   bucket: R2Bucket,
   userId: string,
-  body: ReadableStream<Uint8Array> | null,
+  sent: Uint8Array,
 ): Promise<{ imageKey: string }> {
-  // Read no further than the limit, whatever length the sender claimed.
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for await (const part of body ?? [])
-    if ((size += parts[parts.push(part) - 1].length) > PHOTO_MAX_BYTES)
-      throw domainErrors.validation("That picture is over 5 MB.");
-  const bytes = withoutCameraData(joined(parts));
+  const bytes = withoutCameraData(sent);
   const contentType = photoKind(bytes);
-  if (!contentType) throw domainErrors.validation("Send a JPEG, PNG or WebP picture.");
+  if (!contentType) throw domainErrors.validation("Send a JPEG, PNG, or WebP picture.");
   const imageKey = `${PREFIX}${userId}/${nanoid()}`;
   await bucket.put(imageKey, bytes, { httpMetadata: { contentType } });
   return { imageKey };
 }
 
-/** A post may name only a picture its own writer sent, that no other post carries. */
-export async function assertOwnPhoto(db: Db, userId: string, imageKey: string, postId = "") {
-  const [used] = imageKey.startsWith(`${PREFIX}${userId}/`)
+/** A post may name only a picture its own writer sent, that is still kept and that no other post carries. */
+export async function assertOwnPhoto(
+  db: Db,
+  bucket: R2Bucket | undefined,
+  userId: string,
+  imageKey: string,
+) {
+  const own = imageKey.startsWith(`${PREFIX}${userId}/`) && (await bucket?.head(imageKey));
+  const [used] = own
     ? await db
         .select({ id: clubPosts.id })
         .from(clubPosts)
-        .where(and(eq(clubPosts.imageKey, imageKey), ne(clubPosts.id, postId)))
+        .where(eq(clubPosts.imageKey, imageKey))
         .limit(1)
-    : [{ id: "" }];
-  if (used) throw domainErrors.validation("That picture cannot be used here.");
+    : [];
+  if (!own || used) throw domainErrors.validation("That picture cannot be used here.");
 }
 
 /** A post's picture, for a viewer the gate has already shown the post to (read-talk.ts postViewer). Null when it has none. */
@@ -141,7 +146,7 @@ export async function postPhoto(
 export async function sweepPostPhotos(db: Db, bucket: R2Bucket, now = Date.now()): Promise<number> {
   let removed = 0;
   let cursor: string | undefined;
-  for (let page = 0; page < 10; page++) {
+  do {
     const listed = await bucket.list({ prefix: PREFIX, cursor });
     const old = listed.objects
       .filter((o) => o.uploaded.getTime() < now - KEEP_UNUSED_MS)
@@ -158,8 +163,7 @@ export async function sweepPostPhotos(db: Db, bucket: R2Bucket, now = Date.now()
       if (gone.length > 0) await bucket.delete(gone);
       removed += gone.length;
     }
-    if (!listed.truncated) break;
-    cursor = listed.cursor;
-  }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
   return removed;
 }

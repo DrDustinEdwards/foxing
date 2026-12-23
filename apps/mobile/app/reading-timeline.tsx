@@ -1,149 +1,84 @@
 import { useDiary, useLibrary } from "@foxing/client";
-import { useMemo } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Image } from "react-native";
+import type { LibraryEntry } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { BookOpen } from "phosphor-react-native";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+import { ActivityIndicator, Pressable, SectionList, View } from "react-native";
 import { RatingStars } from "@/components/book/rating-stars";
 import { BackHeader } from "@/components/ui/back-header";
+import { CoverBox } from "@/components/book/cover-box";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Heading, Line, dayText } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
+import { useColors } from "@/constants/colors";
+import { bookPath } from "@/lib/book-path";
 
-interface Row {
-  bookId: string;
-  slug: string;
-  title: string;
-  author: string;
-  coverUrl: string | null;
-  finishedAt: number | null;
-  ratingHalf: number | null;
+/** The finished books by the year they were finished in, newest first; the ones with no date come last. */
+function byYear(library: LibraryEntry[]) {
+  const years = new Map<string, LibraryEntry[]>();
+  for (const e of library
+    .filter((b) => b.status === "finished")
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))) {
+    const year = e.finishedAt ? String(new Date(e.finishedAt).getFullYear()) : "Undated";
+    years.set(year, [...(years.get(year) ?? []), e]);
+  }
+  return Array.from(years, ([title, data]) => ({ title, data }));
 }
 
 export default function ReadingTimelineScreen() {
   const colors = useColors();
   const router = useRouter();
   const library = useLibrary();
-  const diary = useDiary();
-  const loading = library.isPending;
-  const rows = useMemo<Row[]>(() => {
-    const rating = new Map<string, number>();
-    // The diary is newest first, so the first rating seen for a book is its latest.
-    for (const d of diary.data ?? []) {
-      if (d.ratingHalf && !rating.has(d.bookId)) rating.set(d.bookId, d.ratingHalf);
-    }
-    return (library.data ?? [])
-      .filter((e) => e.status === "finished")
-      .map((e) => ({ ...e, ratingHalf: rating.get(e.bookId) ?? null }))
-      .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
-  }, [library.data, diary.data]);
-
-  const grouped = useMemo(() => {
-    const m = new Map<string, Row[]>();
-    for (const r of rows) {
-      const year = r.finishedAt ? new Date(r.finishedAt).getFullYear().toString() : "Undated";
-      const list = m.get(year) ?? [];
-      list.push(r);
-      m.set(year, list);
-    }
-    return Array.from(m.entries());
-  }, [rows]);
+  const rating = new Map<string, number>();
+  // The diary is newest first, so the first rating seen for a book is its latest.
+  for (const d of useDiary().data ?? [])
+    if (d.ratingHalf && !rating.has(d.bookId)) rating.set(d.bookId, d.ratingHalf);
 
   return (
     <Screen>
-      <BackHeader title="Reading Timeline" />
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brandUi} />
-        </View>
-      ) : rows.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <BookOpen color={colors.textTertiary} size={28} />
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 14,
-              color: colors.textTertiary,
-              textAlign: "center",
-              marginTop: 12,
-            }}
-          >
-            No finished books yet.
-          </Text>
-        </View>
+      <BackHeader title="Reading timeline" />
+      {library.isPending ? (
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+      ) : !library.data ? (
+        <ErrorState query={library} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-          {grouped.map(([year, entries]) => (
-            <View key={year} style={{ marginBottom: 20 }}>
-              <Text
-                style={{
-                  fontFamily: Fonts.displayBold,
-                  fontSize: 16,
-                  color: colors.textPrimary,
-                  marginBottom: 8,
-                }}
-              >
-                {year}
-              </Text>
-              {entries.map((e) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={e.bookId}
-                  onPress={() => router.push(`/book/${e.slug}` as never)}
-                  className="flex-row items-center p-2 mb-1 rounded-xl"
-                >
-                  <View
-                    style={{
-                      width: 28,
-                      height: 42,
-                      borderRadius: 4,
-                      backgroundColor: colors.bgSunken,
-                      overflow: "hidden",
-                      marginRight: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {e.coverUrl ? (
-                      <Image
-                        source={{ uri: e.coverUrl }}
-                        style={{ width: "100%", height: "100%" }}
-                      />
-                    ) : (
-                      <BookOpen color={colors.textTertiary} size={12} />
-                    )}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.uiMedium,
-                        fontSize: 13,
-                        color: colors.textPrimary,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {e.title}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.ui,
-                        fontSize: 11,
-                        color: colors.textTertiary,
-                        marginTop: 2,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {e.author}
-                      {e.finishedAt
-                        ? ` · ${new Date(e.finishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                        : ""}
-                    </Text>
-                  </View>
-                  {e.ratingHalf ? <RatingStars ratingHalf={e.ratingHalf} /> : null}
-                </Pressable>
-              ))}
-            </View>
-          ))}
-        </ScrollView>
+        <SectionList
+          sections={byYear(library.data)}
+          keyExtractor={(e) => e.bookId}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 48 }}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <Heading size={16} style={{ marginTop: 12, marginBottom: 8 }}>
+              {section.title}
+            </Heading>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon={<BookOpen color={colors.brandSubtleText} size={28} />}
+              title="No finished books yet."
+            />
+          }
+          renderItem={({ item: e }) => (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(bookPath({ ...e, id: e.bookId }))}
+              className="flex-row items-center p-2 mb-1 rounded-xl"
+              style={{ gap: 12 }}
+            >
+              <CoverBox uri={e.coverUrl} width={28} radius={4} iconSize={12} />
+              <View style={{ flex: 1 }}>
+                <Line tone="strong" numberOfLines={1}>
+                  {e.title}
+                </Line>
+                <Line tone="dim" size={11} numberOfLines={1}>
+                  {e.author}
+                  {e.finishedAt ? ` · ${dayText(e.finishedAt)}` : ""}
+                </Line>
+              </View>
+              {rating.has(e.bookId) ? <RatingStars ratingHalf={rating.get(e.bookId)!} /> : null}
+            </Pressable>
+          )}
+        />
       )}
     </Screen>
   );

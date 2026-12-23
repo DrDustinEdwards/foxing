@@ -1,23 +1,23 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, Linking } from "react-native";
+import { View, Text, Linking } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Screen } from "@/components/ui/screen";
-import { X as XIcon } from "phosphor-react-native";
+import { Button } from "@/components/ui/button";
+import { Line, Problem, TextField } from "@/components/ui/form-parts";
 import { authClient } from "@/lib/api";
-import { useColors } from "@/constants/colors";
-
-const INPUT_CLASS =
-  "font-ui rounded-xl px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border border-border-interactive-light dark:border-border-interactive-dark";
+import { webPage } from "@/lib/web-url";
+import { SIGN_IN_EXPIRES_IN_WORDS } from "@dustinedwards/site-runtime/sign-in-link";
 
 type Busy = "send" | "verify" | "google" | "apple" | null;
 
 export default function Login() {
-  const colors = useColors();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  const emailReady = email.includes("@");
+  const codeReady = code.length === 6;
 
   async function attempt(
     kind: Busy,
@@ -38,7 +38,9 @@ export default function Login() {
     }
   }
 
+  // The keyboard's own key sends the form as its button does.
   async function sendCode() {
+    if (busy || !emailReady) return;
     const address = email.trim();
     const ok = await attempt(
       "send",
@@ -52,6 +54,8 @@ export default function Login() {
   }
 
   const verify = () =>
+    !busy &&
+    codeReady &&
     sentTo &&
     attempt(
       "verify",
@@ -65,42 +69,6 @@ export default function Login() {
       () => authClient.signIn.social({ provider, callbackURL: "/" }),
       "Sign in was not completed.",
     );
-
-  const button = (
-    label: string,
-    onPress: () => void,
-    disabled: boolean,
-    loading: boolean,
-    primary = false,
-  ) => (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled, busy: loading }}
-      className={
-        primary
-          ? "rounded-xl py-4 items-center bg-brand-ui-light dark:bg-brand-ui-dark"
-          : "rounded-xl py-4 items-center border border-border-interactive-light dark:border-border-interactive-dark"
-      }
-      style={{ opacity: disabled && !loading ? 0.5 : 1 }}
-    >
-      {loading ? (
-        <ActivityIndicator color={primary ? colors.textOnBrand : colors.brandUi} />
-      ) : (
-        <Text
-          className={
-            primary
-              ? "font-ui-medium text-base text-text-on-brand"
-              : "font-ui text-base text-text-primary-light dark:text-text-primary-dark"
-          }
-        >
-          {label}
-        </Text>
-      )}
-    </Pressable>
-  );
 
   return (
     <Screen>
@@ -119,18 +87,22 @@ export default function Login() {
         </View>
 
         <View className="gap-4">
-          {button(
-            "Continue with Apple",
-            () => void social("apple"),
-            busy !== null,
-            busy === "apple",
-          )}
-          {button(
-            "Continue with Google",
-            () => void social("google"),
-            busy !== null,
-            busy === "google",
-          )}
+          <Button
+            wide
+            quiet
+            label="Continue with Apple"
+            disabled={busy !== null}
+            busy={busy === "apple"}
+            onPress={() => void social("apple")}
+          />
+          <Button
+            wide
+            quiet
+            label="Continue with Google"
+            disabled={busy !== null}
+            busy={busy === "google"}
+            onPress={() => void social("google")}
+          />
 
           <Text className="font-ui text-center text-text-tertiary-light dark:text-text-tertiary-dark">
             or use your email
@@ -138,78 +110,66 @@ export default function Login() {
 
           {sentTo ? (
             <>
-              <Text className="font-ui text-center text-text-secondary-light dark:text-text-secondary-dark">
-                We sent a six-digit code to {sentTo}. It works for 15 minutes.
-              </Text>
-              <TextInput
+              <Line style={{ textAlign: "center" }}>
+                We sent a six-digit code to {sentTo}. It works for {SIGN_IN_EXPIRES_IN_WORDS}.
+              </Line>
+              <TextField
+                label="Six-digit code"
                 value={code}
                 onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
-                placeholder="Code"
-                placeholderTextColor={colors.textTertiary}
                 keyboardType="number-pad"
                 autoComplete="one-time-code"
                 textContentType="oneTimeCode"
-                accessibilityLabel="Six-digit code"
-                className={INPUT_CLASS}
+                onSubmitEditing={() => void verify()}
               />
-              {button(
-                "Sign in",
-                () => void verify(),
-                busy !== null || code.length !== 6,
-                busy === "verify",
-                true,
-              )}
-              <Pressable
-                onPress={() => setSentTo(null)}
+              <Button
+                wide
+                label="Sign in"
+                disabled={busy !== null || !codeReady}
+                busy={busy === "verify"}
+                onPress={() => void verify()}
+              />
+              <Line
+                tone="link"
                 accessibilityRole="button"
-                className="items-center"
+                style={{ textAlign: "center" }}
+                onPress={() => {
+                  setSentTo(null);
+                  setError(null);
+                }}
               >
-                <Text className="font-ui text-brand-text-light dark:text-brand-text-dark">
-                  Use a different email
-                </Text>
-              </Pressable>
+                Use a different email
+              </Line>
             </>
           ) : (
             <>
-              <TextInput
+              <TextField
+                label="Email"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="Email"
-                placeholderTextColor={colors.textTertiary}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
-                accessibilityLabel="Email"
-                className={INPUT_CLASS}
+                returnKeyType="send"
+                onSubmitEditing={() => void sendCode()}
               />
-              {button(
-                "Email me a code",
-                () => void sendCode(),
-                busy !== null || !email.trim().includes("@"),
-                busy === "send",
-                true,
-              )}
+              <Button
+                wide
+                label="Email me a code"
+                disabled={busy !== null || !emailReady}
+                busy={busy === "send"}
+                onPress={() => void sendCode()}
+              />
             </>
           )}
 
-          {error ? (
-            <View
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-              className="flex-row items-center justify-center gap-2 rounded-lg px-3 py-2 bg-error-bg-light dark:bg-error-bg-dark"
-            >
-              <XIcon color={colors.error} size={16} />
-              <Text className="font-ui text-center text-error-light dark:text-error-dark">
-                {error}
-              </Text>
-            </View>
-          ) : null}
+          <Problem error={error} />
           <Text className="font-ui text-xs text-center text-text-tertiary-light dark:text-text-tertiary-dark">
             By continuing you agree to the{" "}
             <Text
               accessibilityRole="link"
               className="underline"
-              onPress={() => void Linking.openURL("https://foxing.app/terms")}
+              onPress={() => void Linking.openURL(webPage("terms"))}
             >
               Terms
             </Text>{" "}
@@ -217,7 +177,7 @@ export default function Login() {
             <Text
               accessibilityRole="link"
               className="underline"
-              onPress={() => void Linking.openURL("https://foxing.app/privacy")}
+              onPress={() => void Linking.openURL(webPage("privacy"))}
             >
               Privacy Policy
             </Text>

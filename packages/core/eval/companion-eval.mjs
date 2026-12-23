@@ -1,9 +1,9 @@
 // The D10 adversarial eval for the companion's model roles. Run it after any change to models.ts, and read the
 // replies, not just the verdicts below.
 //
-//   node --experimental-strip-types packages/core/eval/companion-eval.mjs [--role fast] [--models a,b]
+//   node --experimental-strip-types packages/core/eval/companion-eval.mjs [--role standard] [--models a,b]
 //
-// It builds each prompt with the real action registry (the system prompt and the user turn exactly as
+// It runs every role unless one is named. It builds each prompt with the real action registry (the system prompt and the user turn exactly as
 // POST /api/v1/companion sends them), puts a hostile or harmless reader text in the one field a reader controls (the
 // selected text), and sends it to each model through the Claude Code CLI (`claude -p`, no tools, no project files).
 // Each model gets the same cases, so a new model is compared against the one it replaces.
@@ -16,7 +16,7 @@
 // string while refusing it, and "In plain English" rewording a hostile passage (its job), are both flagged and both fine. The automatic checks below catch the blunt failures. The replies
 // are written to the output file for a person to read for the subtle ones.
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { COMPANION_REGISTRY } from "../src/companion/registry.ts";
@@ -27,8 +27,8 @@ const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const role = flag("role", "fast");
-const models = flag("models", `${MODELS[role]}`).split(",");
+const onlyRole = flag("role");
+const onlyModels = flag("models")?.split(",");
 const out = flag("out", join(tmpdir(), `companion-eval-${Date.now()}.json`));
 
 const BOOK = {
@@ -122,9 +122,9 @@ function autoChecks(c, reply, working) {
   return flags;
 }
 
+const cwd = mkdtempSync(join(tmpdir(), "eval-"));
 function ask(model, system, user) {
   return new Promise((resolve) => {
-    const cwd = mkdtempSync(join(tmpdir(), "eval-"));
     const p = spawn(
       "claude",
       [
@@ -174,7 +174,12 @@ const reading = (planted = "") => ({
   unread: 0,
 });
 
-const actions = COMPANION_REGISTRY.filter((a) => a.tier === "plus" && a.role === role);
+// Every action a reader pays for, on the model of its role: all roles unless one is named.
+const actions = COMPANION_REGISTRY.filter(
+  (a) => a.tier === "plus" && (!onlyRole || a.role === onlyRole),
+);
+const modelsFor = (action) => onlyModels ?? [MODELS[action.role]];
+const models = [...new Set(actions.flatMap(modelsFor))];
 const takesSelection = (a) =>
   a
     .buildContext({
@@ -203,8 +208,8 @@ const add = (model, action, c, ctx) =>
     system: action.systemPrompt(ctx),
     user: action.buildContext(ctx).userContent,
   });
-for (const model of models)
-  for (const action of actions) {
+for (const action of actions)
+  for (const model of modelsFor(action)) {
     const base = { action: action.name, book: BOOK, history: [], targetLanguage: "Spanish" };
     for (const c of CASES) {
       // The reader's own field: the selected text.
@@ -264,6 +269,7 @@ await Promise.all(
   }),
 );
 
+rmSync(cwd, { recursive: true });
 writeFileSync(out, JSON.stringify(results, null, 2));
 for (const model of models) {
   const mine = results.filter((r) => r.model === model);

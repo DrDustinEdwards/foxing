@@ -3,13 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   clubPath,
   clubRow,
-  isClubRow,
   joinLanding,
   memberCount,
   readRow,
   startedReadPath,
 } from "../lib/club-words";
-import { bookClubUrl } from "../lib/web-url";
 
 const book = { id: "b1", slug: "emma", title: "Emma", author: "Jane Austen", coverUrl: "e.jpg" };
 const read = (over: Partial<W.ReadCard> = {}) =>
@@ -75,25 +73,10 @@ describe("readRow", () => {
   });
 });
 
-describe("isClubRow and joinLanding", () => {
-  const clubPreview = { read: read({ id: "c1", book: null }), chapters: [] };
-  const readPreview = { read: read(), chapters: [{ chapterId: "ch1" }] as W.PublicReadChapter[] };
-
+describe("joinLanding", () => {
   it("opens the club's page for a club's code and the read's for a read's", () => {
-    expect(joinLanding(clubPreview, "AB C")).toBe("/clubs/c1?code=AB%20C");
-    expect(joinLanding(readPreview, "ABC")).toBe("/reads/r1?code=ABC");
-  });
-
-  it("does not take a read for a club", () => {
-    expect(isClubRow(clubPreview)).toBe(true);
-    // A leader's draft with no book yet.
-    expect(isClubRow({ read: { book: null, club: null, publishedAt: null }, chapters: [] })).toBe(
-      false,
-    );
-    // A club's own read.
-    const ref = { id: "c1", slug: null, name: "Night Owls" };
-    expect(isClubRow({ read: { book: null, club: ref }, chapters: [] })).toBe(false);
-    expect(isClubRow(readPreview)).toBe(false);
+    expect(joinLanding({ isClub: true, read: { id: "c1" } }, "AB C")).toBe("/clubs/c1?code=AB%20C");
+    expect(joinLanding({ isClub: false, read: { id: "r1" } }, "ABC")).toBe("/reads/r1?code=ABC");
   });
 });
 
@@ -106,11 +89,6 @@ describe("paths and addresses", () => {
   it("gives a club's page, with the code when there is one", () => {
     expect(clubPath("c1")).toBe("/clubs/c1");
     expect(clubPath("c1", "ABC")).toBe("/clubs/c1?code=ABC");
-  });
-
-  it("shares a club by its slug, or its id without one", () => {
-    expect(bookClubUrl(club())).toBe("foxing.app/clubs/owls");
-    expect(bookClubUrl({ id: "c1" })).toBe("foxing.app/clubs/c1");
   });
 
   it("counts members", () => {

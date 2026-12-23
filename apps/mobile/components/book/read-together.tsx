@@ -2,7 +2,7 @@ import { useReadTogether, useStartTogether } from "@foxing/client/book-clubs";
 import { togetherWords } from "@foxing/client/talk-words";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -15,7 +15,7 @@ export function ReadTogether({ bookId }: { bookId: string }) {
   const router = useRouter();
   if (!week || (week.started < 2 && !week.read)) return null;
   const { read } = week;
-  const open = (id: string) => router.push(`/reads/${id}` as never);
+  const open = (id: string) => router.push(`/reads/${id}`);
   return (
     <View style={{ paddingHorizontal: 20, marginTop: 20, gap: 10 }}>
       {read && week.mine ? (

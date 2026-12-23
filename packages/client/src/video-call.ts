@@ -34,7 +34,7 @@ type People<M extends InCall, K extends "joined" | "waitlisted"> = ReturnType<
 
 /** Leaving twice (the button, then the screen going away) is not an error to show anyone. */
 export function leaveCall(meeting: Leaves | undefined) {
-  meeting?.leave().catch(() => {});
+  meeting?.leave().catch((err) => console.error("Leaving the call failed", err));
 }
 
 /** Starts the call once with the server's token, and leaves it when the screen goes away. Takes what the SDK's client hook gave. */
@@ -59,7 +59,10 @@ export function useStartCall<M extends Joins>(
       // Everyone comes in with the microphone and the camera off.
       void initMeeting({ authToken: token, defaults: { audio: false, video: false } })
         .then((made) => (gone.current ? leaveCall(made) : made?.join()))
-        .catch(() => onOver("failed"));
+        .catch((err) => {
+          console.error("The call did not start", err);
+          onOver("failed");
+        });
     }
     return () => {
       gone.current = true;
@@ -108,6 +111,7 @@ export function useCallState<M extends InCall>(
     onOver("ended");
   }, [left, meeting, onOver]);
 
+  const minutes = Math.ceil(left / 60_000);
   return {
     /** The sentence shown in place of the call, or null once this person is in it. */
     wait: WAIT[state] ?? null,
@@ -115,6 +119,6 @@ export function useCallState<M extends InCall>(
     waiting,
     micOn,
     camOn,
-    clock: `${Math.ceil(left / 60_000)} minutes left. ${others.length + 1} here.`,
+    clock: `${minutes} ${minutes === 1 ? "minute" : "minutes"} left. ${others.length + 1} here.`,
   };
 }

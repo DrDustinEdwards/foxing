@@ -15,7 +15,8 @@ import {
 } from "drizzle-orm";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { nanoid } from "nanoid";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
+import { SEATED } from "../domain/membership";
 import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import {
   annotations,
@@ -33,6 +34,7 @@ import {
   reports,
 } from "../schema";
 import { dropCopy, sendCopy, sendReport } from "./report-copies";
+import { takeDownStmts, type Target } from "./take-down";
 
 /** A WHERE condition that drops rows whose author the viewer has blocked; nothing when signed out. */
 export function notBlocked(db: Db, viewerId: string | null, author: SQLiteColumn): SQL | undefined {
@@ -71,25 +73,33 @@ export async function blockedPair(db: Db, a: string, b: string): Promise<boolean
   return (await hasBlocked(db, a, b)) || hasBlocked(db, b, a);
 }
 
-/** Whether a block stands, either way, between this person and any of the people who lead a read or a club. */
-export async function blockedWithLeaders(db: Db, userId: string, readId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ x: sql<number>`1` })
+/** A seat that leads its read or club. */
+const leads = and(
+  inArray(clubMembers.role, ["owner", "moderator"]),
+  inArray(clubMembers.status, SEATED),
+);
+
+/** Which of these people have a block standing, either way, between them and anyone who leads a read or a club. */
+export async function blockedWithLeaders(
+  db: Db,
+  userIds: string[],
+  readId: string,
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ blocker: blocks.blockerId, blocked: blocks.blockedId, leader: clubMembers.userId })
     .from(blocks)
     .innerJoin(
       clubMembers,
       and(
         eq(clubMembers.clubId, readId),
-        eq(clubMembers.status, "active"),
-        inArray(clubMembers.role, ["owner", "moderator"]),
+        leads,
         or(
-          and(eq(blocks.blockerId, userId), eq(blocks.blockedId, clubMembers.userId)),
-          and(eq(blocks.blockedId, userId), eq(blocks.blockerId, clubMembers.userId)),
+          and(inList(blocks.blockerId, userIds), eq(blocks.blockedId, clubMembers.userId)),
+          and(inList(blocks.blockedId, userIds), eq(blocks.blockerId, clubMembers.userId)),
         ),
       ),
-    )
-    .limit(1);
-  return !!row;
+    );
+  return new Set(rows.map((r) => (r.blocker === r.leader ? r.blocked : r.blocker)));
 }
 
 /** Blocks, and ends every follow and close friendship between the two, both ways. */
@@ -211,7 +221,7 @@ const HELD_BACK = "Held before anyone saw it, and not let through.";
 const heldByScreen = sql<number>`${reports.reporterId} = ${reports.reportedUserId}`;
 
 /** The open reports on one thing. */
-const on = (target: { targetType: string; targetId: string }) =>
+const on = (target: Target) =>
   and(
     eq(reports.targetType, target.targetType),
     eq(reports.targetId, target.targetId),
@@ -263,48 +273,24 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  * Lets a held piece through to everyone who could have seen it. Nothing happens for a kind the screen does not hold, or while the
  * screen's own child safety report on it is open: only an admin answers that.
  */
-export async function release(db: Db, target: { targetType: string; targetId: string }) {
-  if (!(target.targetType in HELD)) return;
-  const [table, id] = HELD[target.targetType as Screened];
-  await db
-    .update(table)
-    .set({ heldAt: null })
-    .where(
-      and(
-        eq(id, target.targetId),
-        sql`NOT EXISTS (SELECT 1 FROM reports WHERE ${and(on(target), eq(reports.reason, CHILD_SAFETY), heldByScreen)})`,
-      ),
-    );
+export async function release(db: Db, target: Target) {
+  await Promise.all(releaseStmts(db, target));
 }
 
-/** A person answers a held piece with no: it comes down for good. A held review goes back to its writer's private diary. */
-export async function takeDownHeld(
-  db: Db,
-  target: { targetType: string; targetId: string },
-  by: string,
-  why = HELD_BACK,
-) {
-  const gone = { removedBy: by, removedAt: new Date(), removedReason: why };
-  const id = target.targetId;
-  if (target.targetType === "club_post")
-    await db
-      .update(clubPosts)
-      .set({ isRemoved: true, ...gone })
-      .where(eq(clubPosts.id, id));
-  else if (target.targetType === "club_thread")
-    await db
-      .update(clubThreads)
-      .set({ isRemoved: true, ...gone })
-      .where(eq(clubThreads.id, id));
-  else if (target.targetType === "annotation")
-    await db.update(annotations).set(gone).where(eq(annotations.id, id));
-  else if (target.targetType === "message")
-    await db.update(messages).set(gone).where(eq(messages.id, id));
-  else if (target.targetType === "book_review")
-    await db
-      .update(diaryEntries)
-      .set({ visibility: "private", heldAt: null })
-      .where(eq(diaryEntries.id, id));
+function releaseStmts(db: Db, target: Target) {
+  if (!(target.targetType in HELD)) return [];
+  const [table, id] = HELD[target.targetType as Screened];
+  return [
+    db
+      .update(table)
+      .set({ heldAt: null })
+      .where(
+        and(
+          eq(id, target.targetId),
+          sql`NOT EXISTS (SELECT 1 FROM reports WHERE ${and(on(target), eq(reports.reason, CHILD_SAFETY), heldByScreen)})`,
+        ),
+      ),
+  ];
 }
 
 /** A reportable thing: who wrote it, the read it was written in and what it says. Null when it does not exist or is private. */
@@ -345,7 +331,7 @@ export async function reportPhotoKey(db: Db, id: string): Promise<string | null>
   return row?.key ?? null;
 }
 
-/** Open reports, a child at risk first and then the oldest, each with what was written; a child safety report reads as it was made. */
+/** Open reports, a child at risk first and then the oldest, each with what was written, as it read when it was reported. */
 export async function listOpenReports(db: Db, limit = 50, offset = 0) {
   const reporter = alias(profiles, "reporter");
   const reported = alias(profiles, "reported");
@@ -366,7 +352,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       reported: reported.username,
       content: sql<
         string | null
-      >`coalesce(CASE WHEN ${reports.reason} = ${CHILD_SAFETY} THEN ${reports.reportedText} END, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, ${reports.reportedText}, ${reported.bio})`,
+      >`coalesce(${reports.reportedText}, ${clubPosts.content}, ${clubThreads.title}, ${annotations.body}, ${annotations.selectedText}, ${diaryEntries.review}, ${listText}, ${reported.bio})`,
     })
     .from(reports)
     .leftJoin(reporter, eq(reporter.id, reports.reporterId))
@@ -392,8 +378,9 @@ export function forLeadersOf(readId: string): SQL | undefined {
     eq(reports.status, "open"),
     ne(reports.targetType, "read"),
     ne(reports.reason, CHILD_SAFETY),
-    sql`${reports.reportedUserId} NOT IN (SELECT user_id FROM club_members
-      WHERE club_id = ${readId} AND role IN ('owner', 'moderator') AND status IN ('active', 'past_due'))`,
+    // Someone whose account is gone leads nothing.
+    sql`coalesce(${reports.reportedUserId}, '') NOT IN (SELECT ${clubMembers.userId} FROM ${clubMembers}
+      WHERE ${and(eq(clubMembers.clubId, readId), leads)})`,
   );
 }
 
@@ -438,12 +425,8 @@ export async function getReadReport(db: Db, readId: string, id: string) {
 }
 
 /** Closes the open reports on one thing: once it is taken down, or let stand, each is answered. One that a child is at risk stays open for an admin, who answers it by its own id. */
-export async function closeReportsOn(
-  db: Db,
-  target: { targetType: string; targetId: string },
-  status: "actioned" | "dismissed",
-): Promise<void> {
-  await db
+export function closeReportsOn(db: Db, target: Target, status: "actioned" | "dismissed") {
+  return db
     .update(reports)
     .set({ status, handledAt: new Date() })
     .where(and(on(target), ne(reports.reason, CHILD_SAFETY)));
@@ -460,33 +443,37 @@ export async function closeReport(
   id: string,
   status: "actioned" | "dismissed",
   by: string,
-): Promise<{ released: { targetType: string; targetId: string } | null } | null> {
+): Promise<{ released: Target | null } | null> {
+  const row = await openReport(db, id);
+  if (!row) return (await dropCopy(db, id)) ? { released: null } : null;
+  const released = row.held && status === "dismissed";
+  // A reported message has no leader to take it down: the admin's yes does, for both readers.
+  const down = status === "actioned" && (row.held || row.targetType === "message");
+  const why = row.held ? HELD_BACK : "Reported, and removed by Foxing.";
+  await db.batch([
+    db
+      .update(reports)
+      .set({ status, handledAt: new Date() })
+      .where(and(eq(reports.id, id), eq(reports.status, "open"))),
+    ...(released ? releaseStmts(db, row) : down ? takeDownStmts(db, row, by, why) : []),
+    ...(released || down ? [closeReportsOn(db, row, status)] : []),
+  ]);
+  return { released: released ? row : null };
+}
+
+async function openReport(db: Db, id: string) {
   const [row] = await db
-    .update(reports)
-    .set({ status, handledAt: new Date() })
+    .select({ targetType: reports.targetType, targetId: reports.targetId, held: heldByScreen })
+    .from(reports)
     .where(and(eq(reports.id, id), eq(reports.status, "open")))
-    .returning({
-      targetType: reports.targetType,
-      targetId: reports.targetId,
-      held: heldByScreen,
-    });
-  if (row?.held) {
-    if (status === "dismissed") await release(db, row);
-    else await takeDownHeld(db, row, by);
-    await closeReportsOn(db, row, status);
-  } else if (row?.targetType === "message" && status === "actioned") {
-    // A reported message has no leader to take it down: the admin's yes does, for both readers.
-    await takeDownHeld(db, row, by, "Reported, and removed by Foxing.");
-    await closeReportsOn(db, row, status);
-  }
-  if (row) return { released: row.held && status === "dismissed" ? row : null };
-  return (await dropCopy(db, id)) ? { released: null } : null;
+    .limit(1);
+  return row ?? null;
 }
 
 /** The admin sent a report to NCMEC: what it was about is kept for a year and comes down. False when nothing open has that id. */
 export async function sentReport(db: Db, id: string, reference: string, by: string) {
-  const row = await sendReport(db, id, reference);
+  const row = await openReport(db, id);
   if (!row) return sendCopy(db, id, reference);
-  await takeDownHeld(db, row, by, "Removed by Foxing.");
+  await sendReport(db, id, reference, takeDownStmts(db, row, by, "Removed by Foxing."));
   return true;
 }

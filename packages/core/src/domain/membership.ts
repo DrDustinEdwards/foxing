@@ -8,24 +8,16 @@ export { APPROVED_PAY_MS, SEAT_HOLD_MS } from "../billing/config";
 /** The statuses that hold a seat: text, notes and talk are theirs. Access stays while Stripe retries a failed payment. */
 export const SEATED = ["active", "past_due"] as const satisfies readonly ClubMemberStatus[];
 
-export const ROLE_RANK: Record<ClubMemberRole, number> = {
-  member: 0,
-  moderator: 1,
-  owner: 2,
-};
+/** The statuses of a seat that is over. */
+export const OVER = ["left", "ended", "banned"] as const satisfies readonly ClubMemberStatus[];
 
 export function isActiveMember(status: string | null | undefined): boolean {
-  return status === "active" || status === "past_due";
+  return SEATED.some((seated) => seated === status);
 }
 
 /** From these (and from no seat at all) a reader may join; any other status already has its own next step. */
 export function canJoinFrom(status: string | null | undefined): boolean {
   return status == null || status === "left" || status === "invited" || status === "ended";
-}
-
-/** Whether the status is a seat in the read: reading, or reading while Stripe retries this month's payment. */
-export function holdsSeat(status: string | null | undefined): boolean {
-  return status === "active" || status === "past_due";
 }
 
 export function canModerate(role: ClubMemberRole | null | undefined): boolean {
@@ -89,8 +81,4 @@ export function canUnban(current: string): boolean {
 /** A mute lasts a bounded number of minutes; 0 clears it. Returns the epoch-ms expiry (null = unmuted); the caller supplies "now". */
 export function muteUntil(nowMs: number, minutes: number): number | null {
   return minutes > 0 ? nowMs + minutes * 60_000 : null;
-}
-
-export function isMuted(mutedUntil: Date | null | undefined, nowMs: number): boolean {
-  return mutedUntil != null && mutedUntil.getTime() > nowMs;
 }

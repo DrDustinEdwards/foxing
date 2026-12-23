@@ -1,6 +1,7 @@
 // The merch shop: Printful prints and ships, Stripe takes the money. Foxing stores no order of its own: Stripe has the payment
 // and Printful the parcel, joined by an external_id made from the checkout session.
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { stripeCaller } from "../billing/stripe-call";
 
 /** A Printful product named "Adventure: Sectional chart tee" is on the Adventure shelf as "Sectional chart tee". */
@@ -32,7 +33,7 @@ type SyncVariant = {
   files?: { type?: string; preview_url?: string | null }[];
 };
 
-export class PrintfulError extends Error {
+class PrintfulError extends Error {
   constructor(
     public httpStatus: number,
     what: string,
@@ -80,8 +81,17 @@ function shelved(p: SyncProduct): ShopProduct {
 }
 
 export async function listProducts(token: string): Promise<ShopProduct[]> {
-  // 100 is Printful's largest page. A shop with more than that needs paging here.
-  const found = await printful<SyncProduct[]>(token, "GET", "store/products?limit=100");
+  const found: SyncProduct[] = [];
+  // 100 is Printful's largest page (https://developers.printful.com/docs/#section/Paging).
+  for (let page = 100; page === 100;) {
+    const next = await printful<SyncProduct[]>(
+      token,
+      "GET",
+      `store/products?limit=100&offset=${found.length}`,
+    );
+    found.push(...next);
+    page = next.length;
+  }
   return found.filter((p) => !p.is_ignored).map(shelved);
 }
 
@@ -116,17 +126,20 @@ export async function getProduct(
   };
 }
 
-export type ShopSettings = { printfulToken: string; stripeSecretKey: string };
+export type ShopSettings = { printfulToken: string; stripeSecretKey: string; tax: boolean };
 
 /** The shop is open once Printful's token and Stripe's two secrets are set; until then its pages do not exist. */
 export function shopSettings(env: {
   PRINTFUL_TOKEN?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_TAX?: string;
 }): ShopSettings | null {
   const { PRINTFUL_TOKEN, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } = env;
   if (!PRINTFUL_TOKEN || !STRIPE_SECRET_KEY || !STRIPE_WEBHOOK_SECRET) return null;
-  return { printfulToken: PRINTFUL_TOKEN, stripeSecretKey: STRIPE_SECRET_KEY };
+  // Stripe refuses a checkout that asks for tax before Stripe Tax is set up (billing/config.ts).
+  const tax = env.STRIPE_TAX === "on";
+  return { printfulToken: PRINTFUL_TOKEN, stripeSecretKey: STRIPE_SECRET_KEY, tax };
 }
 
 /** Sends the buyer to Stripe. The price is read from Printful here, never taken from the caller. Null: not for sale. */
@@ -169,7 +182,7 @@ export async function startCheckout(
           },
         },
       ],
-      automatic_tax: { enabled: true },
+      ...(settings.tax && { automatic_tax: { enabled: true } }),
       metadata: { shop_variant: variant.id, shop_quantity: wanted.quantity },
       success_url: `${origin}/shop/thanks`,
       cancel_url: `${origin}/shop/item/${product.id}`,
@@ -189,7 +202,10 @@ type ShopSession = {
   } | null;
 };
 
-/** True for any Stripe event about a shop checkout: none of them belongs to Foxing's own orders. */
+/**
+ * True for a Stripe event about a shop checkout session. A refund or a dispute of a shop payment names no session and goes to
+ * order-events.ts, which has no order for it: a refund there changes nothing, and a dispute is logged for a person.
+ */
 export function isShopEvent(event: { type: string; object: Record<string, unknown> }): boolean {
   return (
     event.type.startsWith("checkout.session.") &&
@@ -207,7 +223,8 @@ function refuseFailed(external: string, order: { status?: string }): void {
  * Orders the paid goods from Printful. Safe to run again for the same session: an order already there is only confirmed if it
  * is still a draft. A failure throws, so Stripe sends the event again, and so does an order Printful marked failed: it stays
  * an error until someone fixes it in Printful. A canceled order was canceled on purpose and is left alone. A test-mode
- * checkout leaves a draft, which Printful neither charges nor ships.
+ * checkout leaves a draft, which Printful neither charges nor ships. An order Printful refuses (the goods sold out since) is logged
+ * for a person, who refunds it in Stripe or fixes it in Printful before Stripe stops sending the event.
  */
 export async function fulfill(token: string, object: Record<string, unknown>): Promise<void> {
   const session = object as ShopSession;
@@ -225,7 +242,7 @@ export async function fulfill(token: string, object: Record<string, unknown>): P
   const shipping = session.collected_information?.shipping_details;
   const address = shipping?.address;
   if (!address) throw new Error(`Shop checkout ${session.id} has no shipping address.`);
-  const placed = await printful<{ status?: string }>(token, "POST", `orders?confirm=${confirm}`, {
+  const order = {
     external_id: external,
     recipient: {
       name: shipping.name,
@@ -243,6 +260,16 @@ export async function fulfill(token: string, object: Record<string, unknown>): P
         quantity: Number(session.metadata?.shop_quantity),
       },
     ],
+  };
+  const placed = await printful<{ status?: string }>(
+    token,
+    "POST",
+    `orders?confirm=${confirm}`,
+    order,
+  ).catch((error: unknown) => {
+    if (error instanceof PrintfulError && error.httpStatus < 500 && error.httpStatus !== 429)
+      logEvent("shop_order_refused", { sessionId: session.id, external }, { level: "error" });
+    throw error;
   });
   refuseFailed(external, placed);
 }

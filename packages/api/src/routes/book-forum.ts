@@ -3,7 +3,7 @@
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { bookForum } from "@foxing/core";
 import { Hono } from "hono";
-import { requireSession } from "../http";
+import { queryText, requireSession } from "../http";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
 
@@ -32,7 +32,7 @@ bookForumRoutes.get("/books/:id/forum/chapters/:chapterId", async (c) => {
       await bookOf(c),
       adminEmails(c.env),
       c.req.param("chapterId"),
-      c.req.query("cursor") || undefined,
+      queryText(c, "cursor"),
     ),
   );
 });

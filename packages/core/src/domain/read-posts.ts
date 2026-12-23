@@ -2,16 +2,21 @@
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
-import { emit, type EventActor } from "../events";
+import type { EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { forgetHeld } from "../repositories/safety";
 import { clubPosts } from "../schema";
-import { domainErrors } from "./errors";
+import { DomainError, domainErrors } from "./errors";
 import { assertOwnPhoto } from "./post-photos";
-import { readGate } from "./read-gate";
-import { chapterThread, openThread, postItems, threadAccess, type Told } from "./read-talk";
+import {
+  chapterThread,
+  openThread,
+  postItems,
+  tellOf,
+  type TalkNotice,
+  type Told,
+} from "./read-talk";
 import { changeHeld, queueHeld, screen } from "./screen";
-import { namedIn } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
 export async function createPost(
@@ -19,17 +24,19 @@ export async function createPost(
   actor: EventActor,
   threadId: string,
   input: W.CreatePostInput,
+  bucket?: R2Bucket,
 ): Promise<{ post: W.ReadPostItem } & Told> {
   const { thread, write, gate } = await openThread(db, actor.userId, threadId);
   if (!write) throw domainErrors.forbidden("You cannot write in this read.");
   assertAllowed(input.content);
   const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
-  if (input.parentPostId && (!parent || parent.isRemoved || parent.threadId !== thread.id))
+  const answers = parent && !parent.isRemoved && !parent.heldAt && parent.threadId === thread.id;
+  if (input.parentPostId && !answers)
     throw domainErrors.notFound("That post is not there to answer.");
   if (input.imageKey) {
     // Without a seat this is a book's forum, where anyone signed in writes: it takes words only.
     if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
-    await assertOwnPhoto(db, actor.userId, input.imageKey);
+    await assertOwnPhoto(db, bucket, actor.userId, input.imageKey);
   }
   const hold = await screen(actor.screen, input.content);
   const post = await clubsRepo.createPost(db, thread.id, actor.userId, {
@@ -44,7 +51,7 @@ export async function createPost(
   });
 
   // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
-  const notify: { userId: string; type: "thread_reply" | "post_reply" | "mention" }[] = [];
+  const notify: TalkNotice[] = [];
   if (!thread.chapterId && thread.authorId !== actor.userId)
     notify.push({ userId: thread.authorId, type: "thread_reply" });
   if (
@@ -53,27 +60,8 @@ export async function createPost(
     !notify.some((n) => n.userId === parent.authorId)
   )
     notify.push({ userId: parent.authorId, type: "post_reply" });
-  const named = await namedIn(db, {
-    readId: thread.clubId,
-    chapterId: thread.chapterId,
-    authorId: actor.userId,
-    leads: gate.leads,
-    content: input.content,
-    mayRead: async (userId) => {
-      const theirs = await readGate(db, userId, thread.clubId);
-      return !!theirs && threadAccess(theirs, thread).read;
-    },
-  });
-  for (const userId of named)
-    if (!notify.some((n) => n.userId === userId)) notify.push({ userId, type: "mention" });
   // Nobody is told of a post they cannot see yet, for itself or for its thread.
-  if (notify.length > 0 && !hold && !thread.heldAt)
-    await emit(db, "club.post.created", actor, {
-      notify,
-      clubId: thread.clubId,
-      threadId,
-      threadTitle: thread.title,
-    });
+  if (!hold && !thread.heldAt) await tellOf(db, actor, thread, gate, input.content, notify);
   return {
     post: (await postItems(db, actor.userId, [post]))[0],
     readId: thread.clubId,
@@ -88,10 +76,11 @@ export async function createChapterPost(
   readId: string,
   chapterId: string,
   input: W.CreatePostInput,
+  bucket?: R2Bucket,
 ) {
   const thread = await chapterThread(db, readId, chapterId);
   if (!thread) throw domainErrors.notFound("Chapter not found.");
-  return { ...(await createPost(db, actor, thread.id, input)), threadId: thread.id };
+  return { ...(await createPost(db, actor, thread.id, input, bucket)), threadId: thread.id };
 }
 
 /** A post with its thread and the viewer's gate; not found when the gate does not show them the thread. */
@@ -130,7 +119,6 @@ export async function editPost(
       isEdited: true,
       heldAt: hold?.at ?? post.heldAt,
       updatedAt: new Date(),
-      ...(hold && { heldAt: hold.at }),
     })
     .where(eq(clubPosts.id, post.id))
     .returning();
@@ -182,6 +170,9 @@ export async function postViewer(
 ): Promise<{ leads: boolean } | null> {
   return openPost(db, viewerId, postId).then(
     ({ gate }) => ({ leads: gate.leads }),
-    () => null,
+    (err: unknown) => {
+      if (err instanceof DomainError) return null;
+      throw err;
+    },
   );
 }

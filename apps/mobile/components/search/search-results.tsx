@@ -1,80 +1,72 @@
+import { count } from "@foxing/client/read-words";
 import { useColors } from "@/constants/colors";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import type * as W from "@foxing/types";
-import { BookOpen, Plus, User, UserPlus, UsersThree } from "phosphor-react-native";
+import { Check, Plus, User, UsersThree, CaretRight } from "phosphor-react-native";
 import { Avatar } from "@/components/ui/avatar";
-import { SectionLabel } from "@/components/ui/section-label";
-
-export function ResultsSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={{ marginTop: 12 }}>
-      <SectionLabel style={{ marginBottom: 8 }}>{title}</SectionLabel>
-      {children}
-    </View>
-  );
-}
+import { CoverBox } from "@/components/book/cover-box";
 
 export function BookResult({
   hit,
+  shelf,
   onPress,
   onAdd,
 }: {
   hit: W.BookCard;
+  /** The reader's shelf it is on already, so adding it again would move it. */
+  shelf: string | undefined;
   onPress: () => void;
   onAdd: () => void;
 }) {
   const colors = useColors();
+  const Mark = shelf ? Check : Plus;
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="flex-row items-center p-2 mb-1 rounded-xl"
-    >
-      <View
-        style={{
-          width: 40,
-          height: 56,
-          borderRadius: 4,
-          overflow: "hidden",
-          backgroundColor: colors.bgSunken,
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: 12,
-        }}
+    <View className="flex-row items-center p-2 mb-1" style={{ gap: 12 }}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${hit.title} by ${hit.author}`}
+        onPress={onPress}
+        className="flex-1 flex-row items-center"
       >
-        {hit.coverUrl ? (
-          <Image source={{ uri: hit.coverUrl }} style={{ width: "100%", height: "100%" }} />
-        ) : (
-          <BookOpen color={colors.textTertiary} size={16} />
-        )}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text
-          style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
-          numberOfLines={1}
-        >
-          {hit.title}
-        </Text>
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}
-          numberOfLines={1}
-        >
-          {hit.author}
-          {hit.publicationYear ? ` · ${hit.publicationYear}` : ""}
-        </Text>
-      </View>
+        <CoverBox
+          uri={hit.coverUrl}
+          width={40}
+          height={60}
+          radius={4}
+          iconSize={16}
+          style={{ marginRight: 12 }}
+        />
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
+            numberOfLines={1}
+          >
+            {hit.title}
+          </Text>
+          <Text
+            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}
+            numberOfLines={1}
+          >
+            {hit.author}
+            {hit.publicationYear ? ` · ${hit.publicationYear}` : ""}
+          </Text>
+        </View>
+      </Pressable>
       <Pressable
         onPress={onAdd}
-        hitSlop={6}
+        disabled={shelf !== undefined}
+        hitSlop={12}
         accessibilityRole="button"
-        accessibilityLabel={`Add ${hit.title} to Want to Read`}
+        accessibilityLabel={
+          shelf ? `${hit.title} is on ${shelf}` : `Add ${hit.title} to Want to Read`
+        }
         className="px-3 py-1 rounded-full"
         style={{ backgroundColor: colors.brandSubtle }}
       >
-        <Plus color={colors.brandSubtleText} size={12} weight="bold" />
+        <Mark color={colors.brandSubtleText} size={12} weight="bold" />
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
@@ -92,11 +84,7 @@ export function PersonResult({
       onPress={onPress}
       className="flex-row items-center p-2 mb-1 rounded-xl"
     >
-      <Avatar
-        profile={{ avatarUrl: null, displayName: hit.displayName, username: hit.username }}
-        size={36}
-        style={{ marginRight: 12 }}
-      />
+      <Avatar profile={hit} size={36} style={{ marginRight: 12 }} />
       <View style={{ flex: 1 }}>
         <Text
           style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
@@ -111,7 +99,7 @@ export function PersonResult({
           @{hit.username}
         </Text>
       </View>
-      <UserPlus color={colors.brandText} size={14} />
+      <CaretRight color={colors.textTertiary} size={14} />
     </Pressable>
   );
 }
@@ -123,7 +111,14 @@ export function ClubResult({
   hit: W.SearchSuggest["clubs"][number];
   onPress: () => void;
 }) {
-  return <IconResult Icon={UsersThree} title={hit.name} subtitle="Book club" onPress={onPress} />;
+  return (
+    <IconResult
+      Icon={UsersThree}
+      title={hit.name}
+      subtitle={hit.kind === "club" ? "Book club" : "Read"}
+      onPress={onPress}
+    />
+  );
 }
 
 export function AuthorResult({
@@ -137,7 +132,7 @@ export function AuthorResult({
     <IconResult
       Icon={User}
       title={hit.name}
-      subtitle={`${hit.bookCount} book${hit.bookCount === 1 ? "" : "s"}`}
+      subtitle={count(hit.bookCount, "book")}
       onPress={onPress}
     />
   );

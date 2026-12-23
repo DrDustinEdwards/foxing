@@ -17,8 +17,13 @@ import { suggestFor } from "./media-suggest.server";
 async function usesOf(db: Db, keys?: string[]): Promise<Map<string, MediaUse[]>> {
   const uses = new Map<string, MediaUse[]>();
   for (const use of await journalMediaRepo.journalMediaUses(db, keys)) {
-    const detail =
-      use.inCover && use.inBody ? "cover image and body" : use.inCover ? "cover image" : "body";
+    const detail = [
+      use.inCover && "cover image",
+      use.inShare && "share image",
+      use.inBody && "body",
+    ]
+      .filter(Boolean)
+      .join(" and ");
     const list = uses.get(use.key) ?? [];
     list.push({ type: "journal", id: use.slug, title: use.title.slice(0, 1000), detail });
     uses.set(use.key, list);

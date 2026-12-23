@@ -1,6 +1,12 @@
 import { toDate } from "@dustinedwards/site-runtime/time";
-import type { Db } from "../db";
-import type { ClubMeeting, ClubMeetingRsvp, ClubPoll, ClubPollVote } from "./clubs";
+import { inList, type Db } from "../db";
+import {
+  type ClubMeeting,
+  type ClubMeetingRsvp,
+  type ClubPoll,
+  type ClubPollVote,
+  live,
+} from "./clubs";
 import { SEATED } from "../domain/membership";
 import {
   clubMeetingRsvps,
@@ -20,7 +26,6 @@ import {
   gt,
   gte,
   inArray,
-  isNotNull,
   isNull,
   lte,
   ne,
@@ -65,31 +70,34 @@ export async function getPollById(db: Db, id: string): Promise<ClubPoll | null> 
   return row ?? null;
 }
 
+/** A group's newest polls. */
 export async function listPolls(db: Db, clubId: string): Promise<ClubPoll[]> {
   return db
     .select()
     .from(clubPolls)
     .where(eq(clubPolls.clubId, clubId))
-    .orderBy(desc(clubPolls.createdAt));
+    .orderBy(desc(clubPolls.createdAt))
+    .limit(100);
 }
 
+/** Writes a ballot while the poll is open, checked by the write itself so none lands after the count. False when it is closed. */
 export async function upsertVote(
   db: Db,
   pollId: string,
   userId: string,
   ranks: string[],
-): Promise<void> {
-  await db
-    .insert(clubPollVotes)
-    .values({ pollId, userId, ranks })
-    .onConflictDoUpdate({
-      target: [clubPollVotes.pollId, clubPollVotes.userId],
-      set: { ranks },
-    });
+): Promise<boolean> {
+  const now = Date.now();
+  const { meta } = await db.run(sql`
+    INSERT INTO club_poll_votes (poll_id, user_id, ranks, created_at)
+    SELECT id, ${userId}, ${JSON.stringify(ranks)}, ${now} FROM club_polls
+    WHERE id = ${pollId} AND is_closed = 0 AND (closes_at IS NULL OR closes_at > ${now})
+    ON CONFLICT (poll_id, user_id) DO UPDATE SET ranks = excluded.ranks`);
+  return meta.changes > 0;
 }
 
-export async function listVotes(db: Db, pollId: string): Promise<ClubPollVote[]> {
-  return db.select().from(clubPollVotes).where(eq(clubPollVotes.pollId, pollId));
+export async function listVotes(db: Db, ...pollIds: string[]): Promise<ClubPollVote[]> {
+  return db.select().from(clubPollVotes).where(inList(clubPollVotes.pollId, pollIds));
 }
 
 /** Null when the poll was closed already. */
@@ -102,12 +110,12 @@ export async function closePoll(db: Db, id: string): Promise<ClubPoll | null> {
   return row ?? null;
 }
 
-/** Open polls whose closing time came in a span of time. A closed club's wait with it. */
+/** Open polls whose closing time came in a span of time, in a group that is live. */
 export async function listPollsDue(db: Db, fromMs: number, toMs: number): Promise<ClubPoll[]> {
   return db
     .select(getTableColumns(clubPolls))
     .from(clubPolls)
-    .innerJoin(clubs, and(eq(clubs.id, clubPolls.clubId), isNull(clubs.deletedAt)))
+    .innerJoin(clubs, and(eq(clubs.id, clubPolls.clubId), live))
     .where(
       and(
         eq(clubPolls.isClosed, false),
@@ -127,7 +135,7 @@ export type MeetingSeat = {
 
 /**
  * Every seat of each meeting that starts in a span of time and has no notification with this key yet, but not the people who said
- * they are not going. A meeting of a group that is a draft or was called off has none.
+ * they are not going. A meeting of a group that is not live has none.
  */
 export async function listMeetingSeats(
   db: Db,
@@ -162,8 +170,7 @@ export async function listMeetingSeats(
     .where(
       and(
         eq(clubMeetings.isCancelled, false),
-        isNotNull(clubs.publishedAt),
-        isNull(clubs.cancelledAt), // codespell:ignore
+        live,
         gt(clubMeetings.meetingDate, new Date(fromMs)),
         lte(clubMeetings.meetingDate, new Date(toMs)),
         or(isNull(clubMeetingRsvps.status), ne(clubMeetingRsvps.status, "not_going")),
@@ -220,7 +227,6 @@ export async function listFollowing(db: Db, meeting: ClubMeeting): Promise<ClubM
       and(
         eq(clubMeetings.seriesId, meeting.seriesId),
         gte(clubMeetings.meetingDate, meeting.meetingDate),
-        eq(clubMeetings.isCancelled, false),
       ),
     )
     .orderBy(clubMeetings.meetingDate);

@@ -2,105 +2,77 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { PanResponder } from "react-native";
 import type { ReaderRef } from "@/components/reader/reader-types";
 import { haptic } from "@/lib/haptics";
-import {
-  appendEntry as appendHistoryEntry,
-  loadHistory as loadPositionHistory,
-  saveHistory as savePositionHistory,
-  type PositionEntry,
-} from "@/lib/position-history";
+import { appendEntry, loadHistory, saveHistory, type PositionEntry } from "@/lib/position-history";
 
-// The responder closes over this holder so the swipe-back handler always reads
-// the latest state without re-creating the responder on every render.
+// A swipe in from the left edge. The responder closes over this holder, so it reads the latest handler without being made again.
 function createSwipeResponder() {
   const swipeBack = { current: () => {} };
   const responder = PanResponder.create({
-    onStartShouldSetPanResponder: () => false,
-    onStartShouldSetPanResponderCapture: () => false,
-    onMoveShouldSetPanResponder: (evt, gestureState) => {
-      const startX = evt.nativeEvent.pageX - gestureState.dx;
-      const leftSwipeRight =
-        startX < 32 &&
-        gestureState.dx > 36 &&
-        Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5;
-      return leftSwipeRight;
-    },
-    onPanResponderGrant: (evt, gestureState) => {
-      const startX = evt.nativeEvent.pageX - gestureState.dx;
-      if (startX < 32 && gestureState.dx > 36) {
-        swipeBack.current();
-      }
-    },
+    onMoveShouldSetPanResponder: (evt, { dx, dy }) =>
+      evt.nativeEvent.pageX - dx < 32 && dx > 36 && Math.abs(dx) > Math.abs(dy) * 1.5,
+    onPanResponderGrant: () => swipeBack.current(),
   });
   return {
-    responder,
-    setSwipeBack: (fn: () => void) => {
-      swipeBack.current = fn;
+    panHandlers: responder.panHandlers,
+    onSwipeBack: (act: () => void) => {
+      swipeBack.current = act;
     },
   };
 }
 
-// Position history, last 50 unique CFIs per book, persisted to AsyncStorage.
-// We hold the canonical copy in a ref so onLocation can mutate without
-// re-rendering on every page turn; saves are debounced via a separate ref.
+// The last 50 places in a book, the same place twice in a row as one. The ref is the list; a save two seconds after a page turn
+// keeps it on the phone.
 export function usePositionHistory(
   book: { id: string } | null,
   readerRef: RefObject<ReaderRef | null>,
 ) {
+  const bookId = book?.id;
   const positionHistoryRef = useRef<PositionEntry[]>([]);
-  const historySaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [swipe] = useState(createSwipeResponder);
 
-  // The ref is the source of truth mid-session; a debounced save mirrors it to AsyncStorage.
   useEffect(() => {
-    if (!book) return;
-    let mounted = true;
-    void loadPositionHistory(book.id).then((rows) => {
-      if (mounted) positionHistoryRef.current = rows;
+    if (!bookId) return;
+    let loaded = false;
+    void loadHistory(bookId).then((rows) => {
+      loaded = true;
+      // A page turned before the list came goes after it.
+      positionHistoryRef.current = positionHistoryRef.current.reduce(appendEntry, rows);
     });
     return () => {
-      mounted = false;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (loaded) void saveHistory(bookId, positionHistoryRef.current);
     };
-  }, [book]);
+  }, [bookId]);
 
-  useEffect(
-    () => () => {
-      if (historySaveTimerRef.current) clearTimeout(historySaveTimerRef.current);
-      const b = book;
-      if (b) savePositionHistory(b.id, positionHistoryRef.current).catch(() => {});
-    },
-    [book],
-  );
-
-  // onLocation's append collapses consecutive same-CFI entries, so the destination refreshes in place.
+  // The place gone back to is recorded again as it settles, and folds into its own entry.
   const onSwipeBack = useCallback(() => {
-    const history = positionHistoryRef.current;
-    if (history.length < 2 || !book) return;
-    const next = history.slice(0, -1);
-    positionHistoryRef.current = next;
-    savePositionHistory(book.id, next).catch(() => {});
-    const target = next[next.length - 1];
-    readerRef.current?.goTo(target.cfi);
+    const back = positionHistoryRef.current.slice(0, -1);
+    const target = back.at(-1);
+    if (!target || !bookId) return;
+    positionHistoryRef.current = back;
+    void saveHistory(bookId, back);
+    readerRef.current?.goTo(target.spot);
     haptic.light();
-  }, [book, readerRef]);
+  }, [bookId, readerRef]);
   useLayoutEffect(() => {
-    swipe.setSwipeBack(onSwipeBack);
+    swipe.onSwipeBack(onSwipeBack);
   }, [onSwipeBack, swipe]);
 
-  function recordPosition(cfi: string, chapter: string | null, progress: number) {
-    if (!book || !cfi) return;
-    positionHistoryRef.current = appendHistoryEntry(positionHistoryRef.current, {
-      cfi,
+  function recordPosition(spot: string, chapter: string | null, progress: number) {
+    if (!bookId) return;
+    positionHistoryRef.current = appendEntry(positionHistoryRef.current, {
+      spot,
       chapter,
       timestamp: Date.now(),
       progress,
     });
-    if (historySaveTimerRef.current) clearTimeout(historySaveTimerRef.current);
-    const bookId = book.id;
-    historySaveTimerRef.current = setTimeout(() => {
-      savePositionHistory(bookId, positionHistoryRef.current).catch(() => {});
-    }, 2000);
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(
+      () => void saveHistory(bookId, positionHistoryRef.current),
+      2000,
+    );
   }
 
-  return { positionHistoryRef, swipeResponder: swipe.responder, recordPosition };
+  return { positionHistoryRef, swipeHandlers: swipe.panHandlers, recordPosition };
 }

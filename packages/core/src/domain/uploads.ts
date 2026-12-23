@@ -5,10 +5,10 @@
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import type * as W from "@foxing/types";
 import { and, asc, count, eq, lt } from "drizzle-orm";
-import { nanoid } from "nanoid";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import * as libraryRepo from "../repositories/library";
-import { books } from "../schema";
+import { bookChapters, books } from "../schema";
+import { DAY_MS } from "../time";
 import { fillChapters, storedBookReader } from "./chapters";
 import {
   explodeEpub,
@@ -19,6 +19,7 @@ import {
   type PutFile,
 } from "./epub-explode";
 import { domainErrors } from "./errors";
+import { bookSlug } from "./text";
 import { BookFileError, openZip, UNREADABLE, type Zip, type ZipSource } from "./zip";
 
 const MB = 1024 * 1024;
@@ -66,9 +67,7 @@ export async function addUpload(
   if (n >= UPLOAD_LIMIT)
     throw domainErrors.conflict(`You can keep ${UPLOAD_LIMIT} uploaded books. Remove one first.`);
 
-  const slug = `u_${nanoid(14)
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "x")}`;
+  const slug = bookSlug("u");
   await bucket.put(
     `reader/${slug}/${ORIGINAL_FILE}`,
     file.body.pipeThrough(new FixedLengthStream(file.size)),
@@ -125,7 +124,9 @@ export async function unpackUpload(db: Db, bucket: R2Bucket, bookId: string): Pr
   }
   // The chapters come from the stored, cleaned files, read a few at a time. A contents list that cannot be read does not refuse the
   // book: it has no chapters until they are next asked for.
-  await fillChapters(db, bookId, storedBookReader(bucket, book.slug)).catch(() => 0);
+  await fillChapters(db, bookId, storedBookReader(bucket, book.slug)).catch((err: unknown) =>
+    logEvent("upload_chapters_not_filled", { book_id: bookId, error: err }, { level: "warn" }),
+  );
   const { title, author, language } = manifest.metadata;
   const [ready] = await db
     .update(books)
@@ -236,18 +237,28 @@ async function failUpload(
   if (failed) await deleteFiles(bucket, failed.slug);
 }
 
-/** Uploads whose first run was cut off (a Worker gets 30 seconds after its answer) or lost storage, oldest first. */
+/**
+ * Uploads whose first run was cut off (a Worker gets 30 seconds after its answer) or lost storage, oldest first. A release's import
+ * that was cut off is failed at once, with the files it had written, since its writer has the file to send again.
+ */
 export async function sweepUploads(db: Db, bucket: R2Bucket, now = Date.now()): Promise<void> {
+  const cutOff = and(
+    eq(books.fileStatus, "preparing"),
+    lt(books.updatedAt, new Date(now - HOLD_MS)),
+  );
+  const imports = await db
+    .select({ id: books.id })
+    .from(books)
+    .where(and(eq(books.sourceType, "release"), cutOff))
+    .limit(SWEEP_BOOKS);
+  for (const { id } of imports) {
+    await db.delete(bookChapters).where(eq(bookChapters.bookId, id));
+    await failUpload(db, bucket, id, "Foxing could not finish reading that file. Send it again.");
+  }
   const due = await db
     .select({ id: books.id, createdAt: books.createdAt, updatedAt: books.updatedAt })
     .from(books)
-    .where(
-      and(
-        eq(books.sourceType, "upload"),
-        eq(books.fileStatus, "preparing"),
-        lt(books.updatedAt, new Date(now - HOLD_MS)),
-      ),
-    )
+    .where(and(eq(books.sourceType, "upload"), cutOff))
     .orderBy(asc(books.updatedAt))
     .limit(SWEEP_BOOKS);
   const failures: unknown[] = [];
@@ -305,6 +316,30 @@ export async function uploadFilesOf(
   return async () => {
     for (const { slug } of rows) await deleteFiles(bucket, slug);
   };
+}
+
+/**
+ * The daily look for folders with no book: a delete that failed half way must not leave a person's file behind. A folder is left alone
+ * for a day, since a file is stored just before its row.
+ */
+export async function sweepOrphanFiles(db: Db, bucket: R2Bucket, now = Date.now()): Promise<void> {
+  for (const kind of ["u_", "r_"]) {
+    let cursor: string | undefined;
+    do {
+      const page = await bucket.list({ prefix: `reader/${kind}`, delimiter: "/", cursor });
+      const slugs = page.delimitedPrefixes.map((folder) => folder.split("/")[1]);
+      const kept = await db
+        .select({ slug: books.slug })
+        .from(books)
+        .where(inList(books.slug, slugs));
+      const named = new Set(kept.map((b) => b.slug));
+      for (const slug of slugs.filter((s) => !named.has(s))) {
+        const [file] = (await bucket.list({ prefix: `reader/${slug}/`, limit: 1 })).objects;
+        if (file && file.uploaded.getTime() < now - DAY_MS) await deleteFiles(bucket, slug);
+      }
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
 }
 
 export async function deleteFiles(bucket: R2Bucket, slug: string): Promise<void> {

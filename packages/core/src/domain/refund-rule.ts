@@ -1,4 +1,5 @@
 import { SELF_PACED_REFUND_MS, periodDays, recurs } from "../billing";
+import { DAY_MS } from "../time";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo } from "../repositories";
@@ -6,17 +7,16 @@ import type { Order, OrderPayment, ReadClock } from "../repositories/orders";
 import { chaptersFinished } from "../repositories/reads";
 import { books } from "../schema";
 
-// The refund rule (plan, design check finding 9)
-
-const DAY = 24 * 60 * 60_000;
-
 export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
 
 /**
- * What a refund asked for now returns. The leader may give back all of it at any time. Otherwise: a read with dated chapters is refunded
- * in full until its second chapter opens, and after that only its unopened share when the leader cancels it or removes the reader; a
- * self-paced read in full for seven days to someone who has finished no more than one chapter; a monthly seat for the month just paid,
- * if no chapter has opened in it, and a writer's membership the same way. A class's seats were paid for together and are given back together, only when its read is canceled.
+ * The refund rule: what a refund asked for now returns. The leader who was paid may give back all of it at any time, except of a
+ * class's order or one a bank is disputing. Otherwise: a read with dated chapters is refunded in full until its second chapter
+ * opens, and after that only its unopened share when the leader cancels it or removes the reader; a self-paced read, whose chapters
+ * are all open from the start, in full for seven days from each payment to someone who has finished no more than one chapter, and
+ * nothing after that whoever ends it; a monthly seat in a dated read for the month just paid, if no chapter has opened in it, and a
+ * writer's membership the same way. A class's seats were paid for together and are given back together, only when its read is
+ * canceled.
  * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
  * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
@@ -61,33 +61,30 @@ export function refundableCents(a: {
   const unusedCents = (end: number, days: number, paid: number, back: number) =>
     Math.max(
       0,
-      Math.ceil((paid * Math.min(days, Math.max(0, Math.floor((end - a.now) / DAY)))) / days) -
+      Math.ceil((paid * Math.min(days, Math.max(0, Math.floor((end - a.now) / DAY_MS)))) / days) -
         back,
     );
   const { amountCents, refundedCents } = a.payment;
   const end = a.order.periodEnd?.getTime();
   const days = periodDays(a.order.priceKind);
   if (a.dues) {
-    const start = a.order.kind === "gift" && end ? end - days * DAY : paidAt;
+    const start = a.order.kind === "gift" && end ? end - days * DAY_MS : paidAt;
     if (a.now - start <= SELF_PACED_REFUND_MS) return left;
     if (a.by === "buyer" || !end) return 0;
     return unusedCents(end, days, amountCents, refundedCents);
   }
+  if (a.selfPaced && !a.membership)
+    return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
   if (recurs(a.order.priceKind)) {
     if ((a.clock.lastOpenedAt ?? 0) < paidAt) return left;
     // A membership the writer's side ends early gives back the days not had.
     if (!a.membership || a.by === "buyer" || !end) return 0;
     return unusedCents(end, days, amountCents, refundedCents);
   }
-  if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
   if (a.clock.opened < 2) return left;
   if (a.by === "buyer") return 0;
   const unopened = a.clock.chapters - a.clock.opened;
-  const share =
-    a.clock.chapters === 0
-      ? a.payment.amountCents
-      : Math.ceil((a.payment.amountCents * unopened) / a.clock.chapters);
-  return Math.max(0, share - a.payment.refundedCents);
+  return Math.max(0, Math.ceil((amountCents * unopened) / a.clock.chapters) - refundedCents);
 }
 
 /** A finished ebook is refunded as a read at the reader's own pace is, whether or not its writer's page is still there. */
@@ -114,32 +111,51 @@ async function bookRefundable(
   });
 }
 
+/** What a refund rests on besides its order and payment, each read once however many orders are asked about. */
+export function refundFacts(db: Db, now: Date) {
+  const once = <T>(load: (id: string) => Promise<T>) => {
+    const seen = new Map<string, Promise<T>>();
+    return (id: string) => {
+      const found = seen.get(id) ?? load(id);
+      seen.set(id, found);
+      return found;
+    };
+  };
+  return {
+    club: once((id) => clubsRepo.getClubById(db, id)),
+    clock: once((id) => ordersRepo.readClock(db, id, now)),
+    meeting: once((id) => clubsRepo.getMeetingById(db, id)),
+  };
+}
+
 export async function refundable(
   db: Db,
   order: Order,
   payment: OrderPayment | null,
   by: RefundAsk,
   now: Date,
-  /** The order's read and its clock, when the caller asks about many orders of one read. */
-  known?: { club: clubsRepo.Club; clock: ReadClock },
+  facts = refundFacts(db, now),
 ): Promise<number> {
   if (!payment) return 0;
   if (order.kind === "book") return bookRefundable(db, order, payment, by, now);
   if (!order.clubId) return 0;
-  const club = known?.club ?? (await clubsRepo.getClubById(db, order.clubId));
+  const club = await facts.club(order.clubId);
   if (!club) return 0;
+  // A read handed over since: the leader who was paid bears the refund, so the new one cannot give it.
+  const paidTo = payment.leaderId ?? payment.leaderAccount;
+  if (by === "leader" && paidTo && paidTo !== club.creatorId) return 0;
   const reader = boughtRepo.seatOf(order);
   const finished =
     club.selfPaced && reader && club.currentBookId && order.priceKind !== "group"
       ? await chaptersFinished(db, reader, club.currentBookId)
       : 0;
-  const meeting = order.meetingId ? await clubsRepo.getMeetingById(db, order.meetingId) : null;
+  const meeting = order.meetingId ? await facts.meeting(order.meetingId) : null;
   return refundableCents({
     by,
     order,
     payment,
     selfPaced: club.selfPaced,
-    clock: known?.clock ?? (await ordersRepo.readClock(db, order.clubId, now)),
+    clock: await facts.clock(order.clubId),
     finished,
     now: now.getTime(),
     dues: !club.currentBookId && !club.clubId && !club.isWriter,

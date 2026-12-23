@@ -6,6 +6,7 @@ import {
   adminRepo,
   CATALOG_CHECK_NAMES,
   catalogRepo,
+  clubsRepo,
   deleteAccount,
   releasesDomain,
   writersDomain,
@@ -15,6 +16,7 @@ import {
   videoRooms,
   webUrl,
   ordersDomain,
+  COVER_ORIGIN,
 } from "@foxing/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -23,7 +25,7 @@ import { errors } from "../error";
 import { parseJson, parseOptionalJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
-import { audit, requireAdmin } from "./admin-shared";
+import { audit, requireAdmin, requireNotAdmin } from "./admin-shared";
 import { money } from "./billing";
 import { readBilling } from "./reads";
 
@@ -45,10 +47,10 @@ function validatedQuery<S extends z.ZodTypeAny>(c: Context<Env>, schema: S): z.i
   return result.data;
 }
 
-// Ask the repository for one row past the page to learn whether another page exists.
+// Ask for one row past the page to learn whether another page exists.
 async function page<T>(
   query: { limit: number; offset: number },
-  fetch: (limit: number, offset: number) => Promise<T[]>,
+  fetch: (limit: number, offset: number) => Promise<T[]> | T[],
 ) {
   const rows = await fetch(query.limit + 1, query.offset);
   const hasMore = rows.length > query.limit;
@@ -128,7 +130,10 @@ adminRoutes.get("/admin/reports/:id/photo", async (c) => {
 
 adminRoutes.get("/admin/botm", async (c) => {
   requireAdmin(c);
-  return c.json({ items: await adminRepo.listBotmAdmin(c.get("db")) });
+  const query = validatedQuery(c, pageQuery.omit({ q: true }));
+  return c.json(
+    await page(query, (limit, offset) => adminRepo.listBotmAdmin(c.get("db"), { limit, offset })),
+  );
 });
 
 adminRoutes.get("/admin/botm/:id", async (c) => {
@@ -143,14 +148,17 @@ adminRoutes.get("/admin/pick-clubs", async (c) => {
   return c.json({ items: await adminRepo.listPickClubsAdmin(c.get("db")) });
 });
 
-// listPicksAdmin returns the newest 200; filter by club_id to see one club's history.
 adminRoutes.get("/admin/picks", async (c) => {
   requireAdmin(c);
-  const { club_id } = validatedQuery(
+  const { club_id, ...query } = validatedQuery(
     c,
-    z.object({ club_id: z.string().min(1).max(100).optional() }),
+    pageQuery.omit({ q: true }).extend({ club_id: z.string().min(1).max(100).optional() }),
   );
-  return c.json({ items: await adminRepo.listPicksAdmin(c.get("db"), club_id) });
+  return c.json(
+    await page(query, (limit, offset) =>
+      adminRepo.listPicksAdmin(c.get("db"), club_id, { limit, offset }),
+    ),
+  );
 });
 
 adminRoutes.get("/admin/audit-log", async (c) => {
@@ -181,9 +189,6 @@ adminRoutes.get("/admin/not-found", async (c) => {
   return c.json({ days: query.days, items });
 });
 
-// Must match COVER_ORIGIN in apps/web/app/lib/origins.ts.
-const COVER_ORIGIN = "https://covers.foxing.app";
-
 adminRoutes.get("/admin/catalog-health", async (c) => {
   requireAdmin(c);
   const query = validatedQuery(
@@ -195,31 +200,22 @@ adminRoutes.get("/admin/catalog-health", async (c) => {
     only: query.check,
   });
   const { findings, ...rest } = health;
-  const rows = findings.slice(query.offset, query.offset + query.limit + 1);
-  const hasMore = rows.length > query.limit;
   return c.json({
     ...rest,
-    items: rows.slice(0, query.limit),
-    has_more: hasMore,
-    next_offset: hasMore ? query.offset + query.limit : null,
+    ...(await page(query, (limit, offset) => findings.slice(offset, offset + limit))),
   });
+});
+
+const noticeInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  body: z.string().max(2000).nullable().optional(),
 });
 
 adminRoutes.post("/admin/users/:id/notify", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  const input = await parseJson(
-    c,
-    z.object({
-      title: z.string().min(1).max(200),
-      body: z.string().max(2000).nullable().optional(),
-    }),
-  );
-  await adminRepo.notifyUser(c.get("db"), id, {
-    type: "system",
-    title: input.title,
-    body: input.body ?? null,
-  });
+  const input = await parseJson(c, noticeInput);
+  found((await adminRepo.sendNotice(c.get("db"), { type: "system", ...input }, id)) > 0);
   await audit(c, "user.notify", { id, title: input.title });
   return c.json({ ok: true });
 });
@@ -227,17 +223,10 @@ adminRoutes.post("/admin/users/:id/notify", rateLimit("write"), async (c) => {
 adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   const admin = requireAdmin(c);
   const id = c.req.param("id");
-  if (id === admin.id)
-    throw errors.validation(
-      [{ path: "id", message: "Delete your own account from settings." }],
-      "Delete your own account from settings.",
-    );
-  const target = await adminRepo.getUserDetail(c.get("db"), id, c.env);
-  if (!target) throw errors.notFound("No user with that id.");
-  if (target.isAdmin) throw errors.forbidden("An admin account cannot be deleted from here.");
+  await requireNotAdmin(c, admin, id);
+  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
   // Nothing may go on charging a card whose owner is gone.
   await ordersDomain.endBuyerBilling(money(c), id);
-  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
   const removeFiles = await uploadFilesOf(c.get("db"), c.env.MEDIA, id);
   await deleteAccount(c.get("db"), id, {}, readBilling(c));
   await removeFiles();
@@ -255,6 +244,10 @@ const bookMetaInput = z.object({
   subjects: z.array(z.enum(catalogRepo.GENRE_SLUGS)).nullable().optional(),
 });
 
+/** An edit that names no field changes nothing, so it is refused, not reported as saved. */
+const somethingIn = <S extends z.ZodType<object>>(schema: S) =>
+  schema.refine((patch) => Object.values(patch).some((v) => v !== undefined), "Nothing to change.");
+
 function found(changed: boolean) {
   if (!changed) throw errors.notFound("Nothing with that id.");
 }
@@ -262,7 +255,7 @@ function found(changed: boolean) {
 adminRoutes.patch("/admin/books/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  const patch = await parseJson(c, bookMetaInput);
+  const patch = await parseJson(c, somethingIn(bookMetaInput));
   found(await adminRepo.updateBookAdmin(c.get("db"), id, patch));
   await audit(c, "book.update", { id, fields: Object.keys(patch) });
   return c.json({ ok: true });
@@ -275,7 +268,7 @@ adminRoutes.post("/admin/books/:id/staff-pick", rateLimit("write"), async (c) =>
     c,
     z.object({ on: z.boolean(), note: z.string().max(500).nullable().optional() }),
   );
-  found(await adminRepo.setBookStaffPick(c.get("db"), id, on, note ?? null));
+  found(await adminRepo.setBookStaffPick(c.get("db"), id, on, note));
   await audit(c, on ? "book.feature" : "book.unfeature", { id });
   return c.json({ ok: true });
 });
@@ -291,9 +284,15 @@ const botmInput = z.object({
   isPublished: z.boolean().optional(),
 });
 
+async function realBook(c: Context<Env>, bookId: string | null | undefined) {
+  if (bookId && !(await catalogRepo.getBookById(c.get("db"), bookId, null)))
+    throw errors.notFound("No book with that id.");
+}
+
 adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const input = await parseJson(c, botmInput);
+  await realBook(c, input.bookId);
   const id = await adminRepo.createBotm(c.get("db"), input);
   await audit(c, "botm.create", { id, year: input.year, month: input.month });
   return c.json({ id }, 201);
@@ -302,7 +301,8 @@ adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
 adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  const input = await parseJson(c, botmInput.partial());
+  const input = await parseJson(c, somethingIn(botmInput.partial()));
+  await realBook(c, input.bookId);
   found(await adminRepo.updateBotm(c.get("db"), id, input));
   await audit(c, "botm.update", { id });
   return c.json({ ok: true });
@@ -339,11 +339,13 @@ adminRoutes.patch("/admin/picks/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const patch = await parseJson(
     c,
-    z.object({
-      notes: z.string().max(5000).nullable().optional(),
-      curatorQuote: z.string().max(2000).nullable().optional(),
-      category: z.string().max(200).nullable().optional(),
-    }),
+    somethingIn(
+      z.object({
+        notes: z.string().max(5000).nullable().optional(),
+        curatorQuote: z.string().max(2000).nullable().optional(),
+        category: z.string().max(200).nullable().optional(),
+      }),
+    ),
   );
   found(await adminRepo.updatePick(c.get("db"), id, patch));
   await audit(c, "pick.update", { id });
@@ -413,7 +415,7 @@ adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
   found(await adminRepo.hasClubAdmin(c.get("db"), id));
   // Its paid seats are refunded and its monthly seats stopped before its rows go.
   await readBilling(c).closeReadBilling(id, "canceled");
-  found(await adminRepo.deleteClubAdmin(c.get("db"), id));
+  found(await clubsRepo.deleteClub(c.get("db"), id));
   await audit(c, "club.delete", { id });
   return c.json({ ok: true });
 });
@@ -422,13 +424,9 @@ adminRoutes.post("/admin/notifications/broadcast", rateLimit("write"), async (c)
   requireAdmin(c);
   const input = await parseJson(
     c,
-    z.object({
-      type: z.string().max(60).default("system"),
-      title: z.string().min(1).max(200),
-      body: z.string().max(2000).nullable().optional(),
-    }),
+    noticeInput.extend({ type: z.string().max(60).default("system") }),
   );
-  const count = await adminRepo.broadcastNotification(c.get("db"), input);
+  const count = await adminRepo.sendNotice(c.get("db"), input);
   await audit(c, "notification.broadcast", { title: input.title, recipients: count });
   return c.json({ recipients: count });
 });
@@ -455,8 +453,8 @@ adminRoutes.post("/admin/announcements", rateLimit("write"), async (c) => {
 adminRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  const input = await parseJson(c, announcementInput.partial());
-  await adminRepo.updateAnnouncement(c.get("db"), id, input);
+  const input = await parseJson(c, somethingIn(announcementInput.partial()));
+  found(await adminRepo.updateAnnouncement(c.get("db"), id, input));
   await audit(c, "announcement.update", { id });
   return c.json({ ok: true });
 });
@@ -464,7 +462,7 @@ adminRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
 adminRoutes.delete("/admin/announcements/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  await adminRepo.deleteAnnouncement(c.get("db"), id);
+  found(await adminRepo.deleteAnnouncement(c.get("db"), id));
   await audit(c, "announcement.delete", { id });
   return c.json({ ok: true });
 });

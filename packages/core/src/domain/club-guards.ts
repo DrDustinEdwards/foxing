@@ -6,8 +6,10 @@ import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import * as clubsRepo from "../repositories/clubs";
 import { clubMembers } from "../schema";
+import { isBookClub } from "./book-clubs";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
+import { readGate } from "./read-gate";
 
 /** The payment moves a read or seat change sets off (seat-billing.ts); the routes pass them in, so a seat never changes money by itself. */
 export type SeatBilling = {
@@ -31,6 +33,10 @@ export type SeatBilling = {
   payoutsEnabled: (userId: string) => Promise<boolean>;
 };
 
+// Said of a read and of a book club alike, since one row and one set of rules serve both.
+const NOT_HERE = "That read or club was not found.";
+const LEADERS_ONLY = "Only the leaders can do that.";
+
 export async function requireActive(
   db: Db,
   clubId: string,
@@ -41,6 +47,20 @@ export async function requireActive(
   return m;
 }
 
+/** The gate's answer for this person in this read or club. Without a seat its polls and meetings are not there at all. */
+export async function seatIn(db: Db, userId: string, clubId: string, need: "post" | "leads") {
+  const gate = await readGate(db, userId, clubId);
+  if (!gate?.talk) throw domainErrors.notFound(NOT_HERE);
+  if (!gate[need])
+    throw domainErrors.forbidden(need === "leads" ? LEADERS_ONLY : "You cannot write here.");
+}
+
+/** Ending a poll or a meeting: the leaders, and in a book club the member who started it. */
+export async function mayEnd(db: Db, userId: string, clubId: string, startedBy: string) {
+  const own = startedBy === userId && isBookClub(await requireClub(db, clubId));
+  await seatIn(db, userId, clubId, own ? "post" : "leads");
+}
+
 /** The leader or a co-leader. */
 export async function requireModerator(
   db: Db,
@@ -49,14 +69,14 @@ export async function requireModerator(
 ): Promise<clubsRepo.ClubMember> {
   const m = await requireActive(db, clubId, userId);
   if (!membership.canModerate(m.role as ClubMemberRole)) {
-    throw domainErrors.forbidden("Only the read's leaders can do that.");
+    throw domainErrors.forbidden(LEADERS_ONLY);
   }
   return m;
 }
 
 export async function requireClub(db: Db, clubId: string): Promise<clubsRepo.Club> {
   const club = await clubsRepo.getClubById(db, clubId);
-  if (!club) throw domainErrors.notFound("Read not found.");
+  if (!club) throw domainErrors.notFound(NOT_HERE);
   return club;
 }
 
@@ -73,8 +93,8 @@ export async function requireLeader(db: Db, clubId: string, userId: string) {
   if (read.creatorId !== userId) {
     // A person with no seat learns nothing of a link-only read, not even that it exists.
     const m = await clubsRepo.getMembership(db, clubId, userId);
-    if (!m || !membership.isActiveMember(m.status)) throw domainErrors.notFound("Read not found.");
-    throw domainErrors.forbidden("Only the read's leader can do that.");
+    if (!m || !membership.isActiveMember(m.status)) throw domainErrors.notFound(NOT_HERE);
+    throw domainErrors.forbidden("Only the leader can do that.");
   }
   return read;
 }

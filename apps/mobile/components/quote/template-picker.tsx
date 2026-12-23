@@ -6,10 +6,10 @@ import { TEMPLATES, TEMPLATE_ORDER, type TemplateId } from "./types";
 interface TemplatePickerProps {
   template: TemplateId;
   setTemplate: (id: TemplateId) => void;
-  colors: ReturnType<typeof useColors>;
 }
 
-export function TemplatePicker({ template, setTemplate, colors }: TemplatePickerProps) {
+export function TemplatePicker({ template, setTemplate }: TemplatePickerProps) {
+  const colors = useColors();
   return (
     <View className="flex-row gap-2">
       {TEMPLATE_ORDER.map((id) => {
@@ -18,6 +18,7 @@ export function TemplatePicker({ template, setTemplate, colors }: TemplatePicker
         return (
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             key={id}
             onPress={() => setTemplate(id)}
             style={{

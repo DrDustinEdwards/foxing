@@ -1,4 +1,4 @@
-// Per-user monthly quota gated on ESTIMATED COST, not request count: deep_dive costs ~30x word_lookup, so a flat count either starves cheap
+// Per-user monthly quota gated on ESTIMATED COST, not request count: reading_order costs many times what word_lookup does, so a flat count either starves cheap
 // actions or lets a user burn 30x the budget. The request-count backstop only stops a fast-action loop under the cost ceiling.
 export const COMPANION_QUOTA = {
   // Under the $7.99 Plus price after Stripe's fees (Dustin, 2026-12-03): about 400 standard answers a month. Not advertised.

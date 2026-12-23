@@ -103,11 +103,7 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
     await parseJson(c, updateBookClubInput);
   const db = c.get("db");
   const id = c.req.param("id");
-  await bookClubsDomain.requireBookClub(db, id);
-  // A club's name and about are its row's title and about, changed under a read's own rule: the leader anything, a co-leader the about.
-  const patch = { ...rest, ...(name !== undefined && { title: name }) };
-  if (Object.keys(patch).length > 0)
-    await readsDomain.updateRead(db, actor, id, patch, readBilling(c));
+  // What is the leader's alone goes first, so a co-leader who may not change it has not changed the rest either.
   await bookClubsDomain.updateOwn(db, actor, id, {
     adultsOnly,
     goalBooks,
@@ -117,6 +113,10 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
     joinQuestions,
     genres,
   });
+  // A club's name and about are its row's title and about, changed under a read's own rule: the leader anything, a co-leader the about.
+  const patch = { ...rest, ...(name !== undefined && { title: name }) };
+  if (Object.keys(patch).length > 0)
+    await readsDomain.updateRead(db, actor, id, patch, readBilling(c));
   const club = await bookClubsDomain.requireBookClub(db, id);
   return c.json({ club: await views.bookClubCard(db, club) });
 });
@@ -126,12 +126,12 @@ bookClubRoutes.get("/clubs/:id/:file{(members|books)\\.csv}", async (c) => {
   const session = requireSession(c);
   const db = c.get("db");
   const id = c.req.param("id");
-  await bookClubsDomain.requireBookClub(db, id);
+  const club = await bookClubsDomain.requireBookClub(db, id);
   await requireModerator(db, id, session.id);
   const members = c.req.param("file") === "members.csv";
   const csv = members
-    ? recordsCsv(await views.clubMembersFile(db, id), ["name", "username", "role", "joined"])
-    : recordsCsv(await views.clubBooksFile(db, id), ["title", "author", "started", "status"]);
+    ? recordsCsv(await views.clubMembersFile(db, club), ["name", "username", "role", "joined"])
+    : recordsCsv(await views.clubBooksFile(db, club), ["title", "author", "started", "status"]);
   return c.body(csv, 200, {
     "Content-Type": CSV_CONTENT_TYPE,
     "Content-Disposition": `attachment; filename="club-${members ? "members" : "books"}.csv"`,

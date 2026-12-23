@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 const files = new Map<string, string>();
 type Answer = { status: number; headers: Record<string, string> };
+const BOOK = { "Content-Type": "application/epub+zip" };
 // "hang" is a download that has not ended; `finish` ends it later.
 let answer: Answer | Error | "hang";
 let finish: (late: Answer) => void = () => {};
@@ -10,7 +11,7 @@ let signInReadable = true;
 let sent: Record<string, string> = {};
 
 vi.mock("expo-file-system/legacy", () => ({
-  documentDirectory: "doc/",
+  cacheDirectory: "doc/",
   getInfoAsync: async (path: string) => ({ exists: files.has(path) }),
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async (dir: string) =>
@@ -44,7 +45,6 @@ vi.mock("expo-file-system/legacy", () => ({
   },
 }));
 vi.mock("@/lib/api", () => ({
-  API_URL: "https://example.test",
   sessionHeaders: async () => {
     if (!signInReadable) throw new Error("sign-in not readable");
     return { Cookie: "session" };
@@ -64,9 +64,16 @@ beforeEach(() => {
   vi.useRealTimers();
 });
 
+/** Opens the book and lets the check behind it end. */
+async function open() {
+  const at = await ensureBookFile(key);
+  await new Promise((done) => setTimeout(done));
+  return at;
+}
+
 test("a first open downloads with the sign-in and keeps the version", async () => {
-  answer = { status: 200, headers: { etag: '"v1"' } };
-  expect(await ensureBookFile(key)).toBe(file);
+  answer = { status: 200, headers: { ...BOOK, etag: '"v1"' } };
+  expect(await open()).toBe(file);
   expect(sent).toEqual({ Cookie: "session" });
   expect(files.get(file)).toBe("new book");
   expect(files.get(`${file}.etag`)).toBe('"v1"');
@@ -75,123 +82,78 @@ test("a first open downloads with the sign-in and keeps the version", async () =
 test("an unchanged book keeps the copy already here", async () => {
   files.set(file, "old book").set(`${file}.etag`, '"v1"');
   answer = { status: 304, headers: {} };
-  expect(await ensureBookFile(key)).toBe(file);
+  expect(await open()).toBe(file);
   expect(sent["If-None-Match"]).toBe('"v1"');
-  expect(files.get(file)).toBe("old book");
-  expect(Array.from(files.keys()).some((name) => name.endsWith(".part"))).toBe(false);
+  expect(Array.from(files.keys())).toEqual([file, `${file}.etag`]);
 });
 
-test("a server error does not take away a copy already here", async () => {
-  files.set(file, "old book");
-  answer = { status: 503, headers: {} };
-  expect(await ensureBookFile(key)).toBe(file);
-  files.clear();
-  await expect(ensureBookFile(key)).rejects.toThrow("503");
-});
-
-test("a download that hangs opens the copy, and a late finish waits for the next open", async () => {
-  vi.useFakeTimers();
+test("the copy here opens without waiting, and a changed book is there at the next open", async () => {
   files.set(file, "old book").set(`${file}.etag`, '"v1"');
   answer = "hang";
-  const open = ensureBookFile(key);
-  await vi.advanceTimersByTimeAsync(8000);
-  expect(await open).toBe(file);
-  finish({ status: 200, headers: { ETag: 'W/"v2"' } });
-  await vi.advanceTimersByTimeAsync(0);
+  expect(await open()).toBe(file);
+  finish({ status: 200, headers: { ...BOOK, ETag: 'W/"v2"' } });
+  await new Promise((done) => setTimeout(done));
   expect(files.get(file)).toBe("old book");
   answer = { status: 304, headers: {} };
-  expect(await ensureBookFile(key)).toBe(file);
+  expect(await open()).toBe(file);
   expect(files.get(file)).toBe("new book");
   expect(sent["If-None-Match"]).toBe('"v2"');
   expect(Array.from(files.keys()).toSorted()).toEqual([file, `${file}.etag`]);
 });
 
-test("a late download outlives a second open, and keeps nothing after sign-out", async () => {
-  vi.useFakeTimers();
+test("a server error, a lost connection, or a sign-in page takes nothing away and is never the book", async () => {
+  const wrong: (Answer | Error)[] = [
+    { status: 503, headers: {} },
+    { status: 401, headers: {} },
+    { status: 200, headers: { "content-type": "text/html" } },
+    new Error("connection lost"),
+  ];
+  for (answer of wrong) {
+    files.set(file, "old book");
+    expect(await open()).toBe(file);
+    expect(Array.from(files)).toEqual([[file, "old book"]]);
+    files.clear();
+    await expect(open()).rejects.toThrow();
+    expect(files.size).toBe(0);
+  }
+});
+
+test("offline, or with the sign-in not readable, the copy already here opens", async () => {
   files.set(file, "old book");
-  answer = "hang";
-  const first = ensureBookFile(key);
-  await vi.advanceTimersByTimeAsync(8000);
-  await first;
-  const finishFirst = finish;
+  online = false;
+  sent = {};
   answer = { status: 304, headers: {} };
-  await ensureBookFile(key);
-  finishFirst({ status: 200, headers: {} });
-  await vi.advanceTimersByTimeAsync(0);
-  expect(files.get(`${file}.next`)).toBe("new book");
-
-  answer = "hang";
-  const again = ensureBookFile(key);
-  await vi.advanceTimersByTimeAsync(8000);
-  await again;
-  await clearBookFiles();
-  finish({ status: 200, headers: {} });
-  await vi.advanceTimersByTimeAsync(0);
-  expect(files.size).toBe(0);
-
-  answer = "hang";
-  const open = ensureBookFile(key).catch((e: Error) => e.message);
-  await vi.advanceTimersByTimeAsync(10);
-  await clearBookFiles();
-  finish({ status: 200, headers: {} });
-  expect(await open).toBe("Signed out.");
-  expect(files.size).toBe(0);
+  expect(await open()).toBe(file);
+  expect(sent).toEqual({});
+  online = true;
+  signInReadable = false;
+  expect(await open()).toBe(file);
+  signInReadable = true;
 });
 
 test("a first download that hangs fails instead of waiting for ever", async () => {
   vi.useFakeTimers();
   answer = "hang";
-  const open = ensureBookFile(key).catch((e: Error) => e.message);
+  const opening = ensureBookFile(key).catch((e: Error) => e.message);
   await vi.advanceTimersByTimeAsync(120_000);
-  expect(await open).toContain("too long");
-});
-
-test("offline, or with the connection failing, the copy already here opens", async () => {
-  files.set(file, "old book");
-  online = false;
-  answer = new Error("must not be asked");
-  expect(await ensureBookFile(key)).toBe(file);
-  online = true;
-  answer = new Error("connection lost");
-  expect(await ensureBookFile(key)).toBe(file);
-  signInReadable = false;
-  expect(await ensureBookFile(key)).toBe(file);
-  signInReadable = true;
-  files.clear();
-  await expect(ensureBookFile(key)).rejects.toThrow("connection lost");
+  expect(await opening).toContain("too long");
 });
 
 test("a book the reader may no longer open is deleted", async () => {
   files.set(file, "old book").set(`${file}.etag`, '"v1"');
   answer = { status: 404, headers: {} };
-  await expect(ensureBookFile(key)).rejects.toThrow("404");
+  await open();
   expect(files.size).toBe(0);
+  await expect(open()).rejects.toThrow("not on your shelf");
 });
 
-test("a late download of a book since taken away is not kept", async () => {
-  vi.useFakeTimers();
-  files.set(file, "old book");
+test("sign-out deletes every reader's files, and a download still running keeps nothing", async () => {
   answer = "hang";
-  const open = ensureBookFile(key);
-  await vi.advanceTimersByTimeAsync(8000);
-  await open;
-  const finishLate = finish;
-  answer = { status: 404, headers: {} };
-  await expect(ensureBookFile(key)).rejects.toThrow("404");
-  finishLate({ status: 200, headers: {} });
-  await vi.advanceTimersByTimeAsync(0);
-  expect(files.size).toBe(0);
-});
-
-test("an expired sign-in keeps the copy but does not open it", async () => {
-  files.set(file, "old book");
-  answer = { status: 401, headers: {} };
-  await expect(ensureBookFile(key)).rejects.toThrow("401");
-  expect(files.get(file)).toBe("old book");
-});
-
-test("sign-out deletes every reader's files", async () => {
-  files.set(file, "old book").set("doc/epubs/abc.epub", "older");
+  const opening = ensureBookFile(key).catch((e: Error) => e.message);
+  await new Promise((done) => setTimeout(done));
+  files.set("doc/books/reader-2/book-1.epub", "theirs");
   await clearBookFiles();
+  finish({ status: 200, headers: BOOK });
+  expect(await opening).toContain("signed out");
   expect(files.size).toBe(0);
 });

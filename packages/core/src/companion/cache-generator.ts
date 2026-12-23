@@ -1,14 +1,11 @@
-// Generates the 4 free-cached catalog actions for one book into book_ai_cache; one code path for the Queue consumer and the manual
-// one-off script. These texts are public catalog pages, so a reply that did not finish or trips a high prose finding (refusal, cutoff
-// note, blank, chatbot markup, blurb tell) is never written: generation throws and the queue retries.
+// Generates the free-cached catalog actions a book has none of yet into book_ai_cache, for the Queue consumer. These texts are public
+// catalog pages, so a reply that did not finish or trips a high prose finding (refusal, cutoff note, blank, chatbot markup, blurb tell)
+// is never written: generation throws, and the queue's next try makes only what is still missing.
 import { checkProse, OUT_OF_PLACE } from "@dustinedwards/site-runtime/prose";
-import type { Usage } from "@dustinedwards/site-runtime/anthropic";
 import type { Db } from "../db";
-import * as catalogBooksRepo from "../repositories/catalog/books";
 import * as companionRepo from "../repositories/companion";
 import type { CompanionCaller } from "./client";
-import { emptyUsage } from "./models";
-import { estimateCostCents, MAX_OUTPUT_TOKENS, resolveModel } from "./models";
+import { MAX_OUTPUT_TOKENS, resolveModel } from "./models";
 import {
   CACHED_ACTION_NAMES,
   type CompanionBookContext,
@@ -17,50 +14,29 @@ import {
   NO_READING,
 } from "./registry";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
-export type CacheGenerationResult = {
-  bookId: string;
-  action: string;
-  outputChars: number;
-  inputTokens: number;
-  outputTokens: number;
-  costCents: number;
-};
-
-async function collectText(
-  caller: CompanionCaller,
-  args: Parameters<CompanionCaller>[0],
-): Promise<{ text: string; usage: Usage }> {
-  let text = "";
-  let usage = emptyUsage();
-  for await (const event of caller(args)) {
-    if (event.type === "text") text += event.delta;
-    else usage = event.usage;
-  }
-  return { text, usage };
-}
-
 export async function generateCachedActionsForBook(
   db: Db,
   caller: CompanionCaller,
   book: CompanionBookContext,
-  actions: readonly string[] = CACHED_ACTION_NAMES,
-): Promise<CacheGenerationResult[]> {
-  const results: CacheGenerationResult[] = [];
-
-  for (const name of actions) {
+): Promise<void> {
+  const stored = new Set(
+    (await companionRepo.listCachedActions(db, book.id)).map((row) => row.action),
+  );
+  for (const name of CACHED_ACTION_NAMES) {
     const def = getCompanionAction(name);
-    if (def?.tier !== "free-cached") continue;
+    if (!def || stored.has(name)) continue;
 
     const ctx: CompanionContext = { action: name, book, reading: NO_READING, history: [] };
     const model = resolveModel(def.role);
-    const { text, usage } = await collectText(caller, {
+    let text = "";
+    for await (const event of caller({
       model,
       system: def.systemPrompt(ctx),
       messages: [{ role: "user", content: def.buildContext(ctx).userContent }],
       maxTokens: MAX_OUTPUT_TOKENS[def.role],
       feature: "catalog-cache",
-    });
+    }))
+      if (event.type === "text") text += event.delta;
 
     // A word on the stock list that is part of the book's own title or author ("Lyrical Ballads", "His
     // Masterpiece") is a name, not a habit: the reply must be free to say it.
@@ -75,46 +51,5 @@ export async function generateCachedActionsForBook(
       );
     }
     await companionRepo.upsertCachedAction(db, book.id, name, text, model);
-    results.push({
-      bookId: book.id,
-      action: name,
-      outputChars: text.length,
-      inputTokens: usage.input + usage.cacheRead + usage.cacheWrite + usage.cacheWrite1h,
-      outputTokens: usage.output,
-      costCents: estimateCostCents(def.role, usage),
-    });
   }
-
-  return results;
-}
-
-export async function runCacheBatch(
-  db: Db,
-  caller: CompanionCaller,
-  limit: number,
-): Promise<{ results: CacheGenerationResult[]; failures: { bookId: string; error: string }[] }> {
-  const books = await catalogBooksRepo.findBooksNeedingCache(db, CACHED_ACTION_NAMES, limit);
-  const results: CacheGenerationResult[] = [];
-  const failures: { bookId: string; error: string }[] = [];
-  for (const book of books) {
-    const ctx: CompanionBookContext = {
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      description: book.description,
-      publicationYear: book.publicationYear,
-      subjects: book.subjects,
-    };
-    // One book that fails (a prose finding, a model error) is recorded and skipped, so it no longer stops every
-    // book behind it on every run. The others' rows are written; the failed one is picked again next run.
-    try {
-      results.push(...(await generateCachedActionsForBook(db, caller, ctx)));
-    } catch (err) {
-      failures.push({ bookId: book.id, error: errorMessage(err) });
-    }
-  }
-  if (failures.length && failures.length === books.length) {
-    throw new Error(`every book in the batch failed: ${failures.map((f) => f.error).join("; ")}`);
-  }
-  return { results, failures };
 }

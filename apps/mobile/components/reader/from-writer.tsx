@@ -5,7 +5,7 @@ import { personName } from "@foxing/client/read-words";
 import { useAfterChapter } from "@foxing/client/writers";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { storeSells, useSeatLink } from "@/lib/store";
 
 const LINK = { paddingVertical: 12 };
@@ -17,7 +17,7 @@ export function FromWriter({ bookId }: { bookId: string }) {
   const seatLink = useSeatLink();
   if (!after) return null;
   const { writer } = after;
-  const open = (username: string) => router.push(`/writers/${username}` as never);
+  const open = (username: string) => router.push(`/writers/${username}`);
   return (
     <View className="flex-row flex-wrap items-center" style={{ columnGap: 16 }}>
       {after.isFollowing ? (

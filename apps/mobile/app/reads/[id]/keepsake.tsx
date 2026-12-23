@@ -4,7 +4,7 @@ import { personName } from "@foxing/client/read-words";
 import { closedChapters } from "@foxing/client/talk-words";
 import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
-import { Heading, Line } from "@/components/reads/lead-ui";
+import { Heading, Line } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";

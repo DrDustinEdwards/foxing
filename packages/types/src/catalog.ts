@@ -6,7 +6,7 @@ export interface SearchSuggest {
   books: { id: string; slug: string; title: string; author: string; coverUrl: string | null }[];
   authors: { slug: string | null; name: string; bookCount: number }[];
   people: { username: string; displayName: string }[];
-  clubs: { id: string; slug: string | null; name: string }[];
+  clubs: { id: string; slug: string; name: string; kind: "club" | "read" }[];
 }
 
 /** The fixed genre list readers see: books.subjects holds these slugs; a raw Library of Congress heading is mapped onto one by HEADING_GENRES or left out, never shown as a genre. */
@@ -27,6 +27,7 @@ export const GENRES = [
   { slug: "humor", label: "Humor" },
   { slug: "horror", label: "Horror" },
 ] as const;
+export type GenreSlug = (typeof GENRES)[number]["slug"];
 
 export interface GenreFacet {
   subject: string;
@@ -46,6 +47,8 @@ export interface SearchPage extends BrowsePage {
   q: string;
   fuzzy: boolean;
   authors: { slug: string; name: string; bookCount: number }[];
+  people: SearchSuggest["people"];
+  clubs: SearchSuggest["clubs"];
 }
 
 export interface DiscoverPage {
@@ -80,7 +83,7 @@ export interface AuthorPage {
   books: BookCard[];
 }
 
-export interface BookDetail extends BookCard {
+interface BookDetail extends BookCard {
   description: string | null;
   language: string;
   wordCount: number | null;
@@ -99,7 +102,7 @@ export interface BookDetail extends BookCard {
   community: boolean;
 }
 
-export interface BookReview {
+interface BookReview {
   id: string;
   author: ProfileSummary | null;
   ratingHalf: number | null;
@@ -153,7 +156,7 @@ export interface Recommendations {
   isPlus: boolean;
 }
 
-export interface PickBook {
+interface PickBook {
   slug: string;
   title: string;
   author: string;
@@ -181,7 +184,7 @@ export interface PickClubSummary {
   pickCount: number;
 }
 
-export interface PickEntry {
+interface PickEntry {
   id: string;
   pickYear: number | null;
   pickMonth: number | null;
@@ -213,6 +216,6 @@ export interface JournalCard {
   title: string;
   excerpt: string | null;
   coverImageUrl: string | null;
-  publishedAt: string | null;
+  publishedAt: number | null;
   readingTimeMinutes: number | null;
 }

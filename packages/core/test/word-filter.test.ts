@@ -13,6 +13,9 @@ describe("word filter", () => {
       "g4ngb4ng",
       "g@ngb@ng",
       "gángbang",
+      "gangbang5",
+      "g4ngb4ng$",
+      "k\u0443s",
       "gang\u200bbang",
       "just kill\n yourself, ok",
       "Go and kill -- yourselves",
@@ -30,6 +33,8 @@ describe("word filter", () => {
       "keys, kysely, skys",
       "Chapter 3 at 7pm",
       "Kike Garcia",
+      "\u043a\u0443\u0455",
+      "page 55, line 33",
     ])
       expect(isAllowed(text), String(text)).toBe(true);
   });

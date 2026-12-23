@@ -1,5 +1,6 @@
 // A read in a line of plain words: who leads it, where it stands, what a seat costs.
-import type { PostReaction, ProfileSummary, ReadCard, ReadPrice, TodayRead } from "@foxing/types";
+import { personName } from "@foxing/types";
+import type { ClubHandover, PostReaction, ReadCard, ReadPrice, TodayRead } from "@foxing/types";
 
 /** A post's reactions as both apps show them: the mark on the button and the word a screen reader says. */
 export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string }> = {
@@ -11,7 +12,16 @@ export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string 
   good_point: { mark: "★", label: "Good point" },
 };
 
-export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
+/** A printed page, for a page count or a pace in pages. */
+export const WORDS_PER_PAGE = 250;
+/** A usual reader's pace, for a reading time where theirs is not known. */
+export const WORDS_PER_MINUTE = 250;
+
+/** "1 book", "2 books". */
+export const count = (n: number, one: string, many = `${one}s`) =>
+  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+export { personName };
 
 export const money = (cents: number, currency: string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(
@@ -35,7 +45,7 @@ const STATE: Record<ReadCard["state"], string> = {
 
 /** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. */
 export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
-  const readers = `${read.seatsTaken} ${read.seatsTaken === 1 ? "reader" : "readers"}`;
+  const readers = count(read.seatsTaken, "reader");
   const state =
     read.state === "open" && read.startsOn ? `Starts ${read.startsOn}` : STATE[read.state];
   return [
@@ -51,9 +61,17 @@ export function readLine(read: ReadCard, price: string | null = priceWords(read.
 export function fromLeader(t: Pick<TodayRead, "hasIntro" | "leaderNoteCount">): string | null {
   const added = [
     t.hasIntro ? "an intro" : null,
-    t.leaderNoteCount > 0
-      ? `${t.leaderNoteCount} ${t.leaderNoteCount === 1 ? "note" : "notes"}`
-      : null,
+    t.leaderNoteCount > 0 ? count(t.leaderNoteCount, "note") : null,
   ].filter(Boolean);
   return added.length > 0 ? `From the leader: ${added.join(" and ")}.` : null;
+}
+
+/** What happens to a read or club nobody takes over when its leader deletes their account; null when somebody does. */
+export function endsWithAccount(club: ClubHandover, successor: string | null): string | null {
+  if (successor) return null;
+  if (club.outcome === "keep") return "It is finished, and it goes with your account.";
+  const refund = club.refundCents
+    ? ` Its readers are given back ${money(club.refundCents, "usd")}.`
+    : "";
+  return `${club.candidates.length ? "It" : "Nobody can take it over, so it"} is deleted with your account.${refund}`;
 }

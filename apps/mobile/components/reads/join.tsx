@@ -1,17 +1,21 @@
+import * as Sentry from "@sentry/react-native";
 // Joining a read or a book club, straight in or by way of its leader; the leader's welcome once in; and where to get the book.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useJoinByCode, useJoinRead, useMe } from "@foxing/client";
+import { useJoinByCode, useJoinRead } from "@foxing/client";
 import { useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
 import { priceWords } from "@foxing/client/read-words";
 import type { BuyLink, MySeat, ReadPrice } from "@foxing/types";
 import { useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
-import { Check, Heading, Line, Problem, TextField } from "@/components/reads/lead-ui";
+import { Check, Heading, Line, Problem, TextField } from "@/components/ui/form-parts";
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
-import { appCents, PAID_TIME, usePriceLine, useSeatLink } from "@/lib/store";
+import { appCents, PAID_TIME, usePriceLine, useSeatLink, isPaid } from "@/lib/store";
 import { webUrlOrNull } from "@/lib/web-url";
+import { CARD } from "@/components/ui/card";
+import { useAdult } from "@/lib/store-age";
+import { authClient } from "@/lib/api";
 
 /** `code` is the one that opened a link-only read or club, and joins it. */
 export function Join({
@@ -43,7 +47,7 @@ export function Join({
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
   const linePrice = usePriceLine();
-  const adult = !!useMe().data?.profile?.adultConfirmedAt;
+  const adult = useAdult();
   const asks = useAnswers(useJoinAsks(id, code));
   const status = seat?.status;
   const page = what === "writer" ? "writer's page" : what;
@@ -62,11 +66,12 @@ export function Join({
     );
   const line = linePrice(price);
   if (line === null) return <Line size={14}>This {page} cannot be joined in the app.</Line>;
-  const paid = price && price.kind !== "group" ? price : null;
+  const paid = isPaid(price) ? price : null;
   const cents = appCents(price);
   const unpaid = status === "pending_payment";
   // Joining asks nobody and a place is free, so the payment follows at once; any other way in, it follows the leader's answer.
   const payNow = unpaid || (!!paid && !memberApproval && !full && !invited);
+  if ((adultsOnly || paid) && adult === null) return null;
   if ((adultsOnly || paid) && !adult)
     return <AdultStep words={adultsOnly ? `This ${page} is for adults. Joining it` : "Paying"} />;
   const take = () =>
@@ -89,7 +94,7 @@ export function Join({
       ) : null}
       {(unpaid ? [] : asks.questions).map((question, i) => (
         <TextField
-          key={question}
+          key={i}
           label={question}
           tall={70}
           maxLength={1000}
@@ -143,20 +148,19 @@ export function Join({
 /** The leader's welcome, at the top of the page until it is closed. */
 export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null }) {
   const welcome = useWelcome(id, joinedAt);
-  const key = `foxing:welcome:${id}`;
+  const viewerId = authClient.useSession().data?.user.id;
+  // Each person on this phone is welcomed once.
+  const key = `foxing:welcome:${viewerId}:${id}`;
   // Shown only once the phone says it has not been closed before.
   const [closed, setClosed] = useState(true);
   useEffect(() => {
     void AsyncStorage.getItem(key)
       .then((seen) => setClosed(seen !== null))
-      .catch(() => {});
+      .catch(Sentry.captureException);
   }, [key]);
   if (!welcome || closed) return null;
   return (
-    <View
-      className="p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-      style={{ gap: 8, marginTop: 12 }}
-    >
+    <View className={`${CARD} p-3`} style={{ gap: 8, marginTop: 12 }}>
       <Heading>Welcome</Heading>
       <Line size={14}>{welcome}</Line>
       <Button
@@ -164,7 +168,7 @@ export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null 
         quiet
         onPress={() => {
           setClosed(true);
-          void AsyncStorage.setItem(key, "1").catch(() => {});
+          void AsyncStorage.setItem(key, "1").catch(Sentry.captureException);
         }}
       />
     </View>

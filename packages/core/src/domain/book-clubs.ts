@@ -1,11 +1,11 @@
 // Book clubs: a standing group that reads one book after another. A club is a published row of `clubs` with no book; each book it
 // reads is a read whose `club_id` points at it, and the club's members get a seat there. The club's own seats, talk and polls are a
 // read's (seats.ts, read-talk.ts) on the club's row; this file holds only what joins a club to its reads.
-import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { z } from "zod";
-import { chunked, rowsPerInsert, type Db } from "../db";
+import { inList, insertChunks, type Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
@@ -16,6 +16,7 @@ import type {
   startClubReadInput,
   updateBookClubInput,
 } from "../validators/reads";
+import { DAY_MS } from "../time";
 import { READ_CHAPTER_LIMIT } from "../validators/reads";
 import { ensureChapters } from "./chapters";
 import { requireLeader, requireModerator, type SeatBilling } from "./club-guards";
@@ -58,10 +59,9 @@ async function assertOwn(db: Db, userId: string, input: Own) {
 
 /** The club's leader changes what is the club's alone: its goal, its rules, welcome and joining questions, and what members may do. */
 export async function updateOwn(db: Db, actor: EventActor, clubId: string, input: Own) {
-  await requireBookClub(db, clubId);
   const set = ownColumns(input);
   if (Object.keys(set).length === 0) return;
-  await requireLeader(db, clubId, actor.userId);
+  if (!isBookClub(await requireLeader(db, clubId, actor.userId))) throw notAClub();
   await assertOwn(db, actor.userId, input);
   await clubsRepo.updateClub(db, clubId, set);
 }
@@ -73,9 +73,11 @@ export const memberMay = (row: Pick<Row, "memberCan">, what: W.ClubMemberCan) =>
 export const clubLets = (row: Row, what: W.ClubMemberCan) =>
   isBookClub(row) && memberMay(row, what);
 
+const notAClub = () => domainErrors.notFound("Book club not found.");
+
 export async function requireBookClub(db: Db, clubId: string): Promise<Row> {
   const club = await clubsRepo.getClubById(db, clubId);
-  if (!club || !isBookClub(club)) throw domainErrors.notFound("Book club not found.");
+  if (!club || !isBookClub(club)) throw notAClub();
   return club;
 }
 
@@ -88,6 +90,7 @@ export async function createBookClub(
   assertAllowed(input.name, input.about);
   await assertOwn(db, actor.userId, input);
   const club = await clubsRepo.createClub(db, actor.userId, {
+    ...ownColumns(input),
     name: input.name,
     description: input.about,
     coverUrl: input.coverUrl,
@@ -95,8 +98,7 @@ export async function createBookClub(
     memberApproval: input.memberApproval,
     publishedAt: new Date(),
   });
-  const made = (await clubsRepo.updateClub(db, club.id, ownColumns(input))) ?? club;
-  if (!input.price) return made;
+  if (!input.price) return club;
   // Dues are a read's price on the club's row, set under the same rule; a leader who may not charge gets no club left behind.
   try {
     return await updateRead(db, actor, club.id, { price: input.price }, billing);
@@ -106,24 +108,30 @@ export async function createBookClub(
   }
 }
 
-/** The club's reads, newest first: what it is reading, what it read before, and what its leaders have not published yet. */
-export async function clubReads(db: Db, clubId: string, nowMs = Date.now()) {
+/** Each club's reads, newest first: what it is reading, what it read before, and what its leaders have not published yet. */
+export async function readsOfClubs(db: Db, clubIds: string[], nowMs = Date.now()) {
   const rows = await db
     .select()
     .from(clubs)
-    .where(and(eq(clubs.clubId, clubId), isNull(clubs.cancelledAt)))
+    .where(and(inList(clubs.clubId, clubIds), isNull(clubs.cancelledAt)))
     .orderBy(desc(clubs.createdAt));
   const spans = await readsRepo.chapterSpans(
     db,
     rows.map((r) => r.id),
   );
   const finished = (r: Row) => readState(r, spans.get(r.id), nowMs) === "finished";
-  return {
-    reading: rows.filter((r) => r.publishedAt && !finished(r)),
-    before: rows.filter((r) => r.publishedAt && finished(r)),
-    drafts: rows.filter((r) => !r.publishedAt),
-  };
+  return clubIds.map((clubId) => {
+    const own = rows.filter((r) => r.clubId === clubId);
+    return {
+      reading: own.filter((r) => r.publishedAt && !finished(r)),
+      before: own.filter((r) => r.publishedAt && finished(r)),
+      drafts: own.filter((r) => !r.publishedAt),
+    };
+  });
 }
+
+export const clubReads = async (db: Db, clubId: string, nowMs?: number) =>
+  (await readsOfClubs(db, [clubId], nowMs))[0];
 
 /** Whether the person is a member of the club a read belongs to. A read on its own belongs to none. */
 export async function isClubMember(db: Db, read: Pick<Row, "clubId">, userId: string) {
@@ -142,16 +150,17 @@ async function seatMembers(db: Db, read: Row, userIds: string[], now: Date): Pro
     joinedAt: isPaid(read) ? null : now,
     invitedBy: read.creatorId,
   }));
-  for (const chunk of chunked(rows, rowsPerInsert(6))) {
-    await db
+  for (const insert of insertChunks(rows, (some) =>
+    db
       .insert(clubMembers)
-      .values(chunk)
+      .values(some)
       .onConflictDoUpdate({
         target: [clubMembers.clubId, clubMembers.userId],
         set: { status: isPaid(read) ? "invited" : "active", joinedAt: isPaid(read) ? null : now },
         setWhere: inArray(clubMembers.status, ["left", "ended", "invited"]),
-      });
-  }
+      }),
+  ))
+    await insert;
 }
 
 /**
@@ -170,7 +179,7 @@ export async function startClubRead(
   await requireModerator(db, clubId, actor.userId);
   const now = opts.now ?? new Date();
   const { fromPollId, ...fields } = input;
-  if (fromPollId) await requireWinner(db, clubId, fromPollId, input.bookId);
+  if (fromPollId) await requirePollOption(db, clubId, fromPollId, input.bookId);
   const [book] = await db.select().from(books).where(eq(books.id, input.bookId));
   if (!book) throw domainErrors.notFound("Book not found.");
   const made = await createRead(db, actor, {
@@ -180,34 +189,39 @@ export async function startClubRead(
     selfPaced: input.selfPaced ?? true,
     visibility: club.visibility as "public" | "private",
   });
-  // A club for adults reads as one: each of its reads carries the mark.
-  let read =
-    (await clubsRepo.updateClub(db, made.id, {
-      clubId,
-      fromPollId,
-      ...(club.adultsOnly && { adultsOnly: true }),
-    })) ?? made;
-  await seatMembers(db, read, await clubsRepo.listActiveMemberIds(db, clubId, actor.userId), now);
-  if (!read.selfPaced) return read;
-  await scheduleWholeBook(db, opts.bucket, read.id, book);
-  if ((await publishNeeds(db, read, opts.billing)).length === 0) {
-    read = await publishRead(db, actor, read.id, opts.billing, now);
+  try {
+    // A club for adults reads as one: each of its reads carries the mark. A poll starts one read, however many leaders press at once.
+    const [read] = await db
+      .update(clubs)
+      .set({ clubId, fromPollId, ...(club.adultsOnly && { adultsOnly: true }) })
+      .where(
+        and(
+          eq(clubs.id, made.id),
+          fromPollId
+            ? sql`NOT EXISTS (SELECT 1 FROM clubs started WHERE started.from_poll_id = ${fromPollId})`
+            : undefined,
+        ),
+      )
+      .returning();
+    if (!read) throw domainErrors.conflict("This poll has already started a book.");
+    await seatMembers(db, read, await clubsRepo.listActiveMemberIds(db, clubId, actor.userId), now);
+    if (!read.selfPaced) return read;
+    await scheduleWholeBook(db, opts.bucket, read.id, book);
+    if ((await publishNeeds(db, read, opts.billing)).length > 0) return read;
+  } catch (err) {
+    // Nothing half made is left behind: a draft with no club, or with some of its members.
+    await clubsRepo.deleteClub(db, made.id);
+    throw err;
   }
-  return read;
+  return publishRead(db, actor, made.id, opts.billing, now);
 }
 
-/** "Start this book" from a poll: the poll is this club's, it is closed, the book is one of its choices and it has started nothing yet. */
-async function requireWinner(db: Db, clubId: string, pollId: string, bookId: string) {
+/** "Start this book" from a poll: the poll is this club's, it is closed and the book is one of its choices. */
+async function requirePollOption(db: Db, clubId: string, pollId: string, bookId: string) {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (poll?.clubId !== clubId || !(poll.options ?? []).some((o) => o.bookId === bookId))
     throw domainErrors.notFound("Poll not found.");
   if (!poll.isClosed) throw domainErrors.conflict("Close the poll first.");
-  const [started] = await db
-    .select({ id: clubs.id })
-    .from(clubs)
-    .where(eq(clubs.fromPollId, pollId))
-    .limit(1);
-  if (started) throw domainErrors.conflict("This poll has already started a book.");
 }
 
 /** A self-paced read takes every chapter of its book's body, none with a date. */
@@ -240,7 +254,8 @@ export async function memberJoined(db: Db, club: Row, userId: string, now = new 
     if (read.creatorId === userId) continue;
     await seatMembers(db, read, [userId], now);
     if (read.publishedAt && !isPaid(read)) {
-      await emit(db, "read.seat.confirmed", { userId }, { readId: read.id, readTitle: read.name });
+      const about = { recipientIds: [userId], readId: read.id, readTitle: read.name };
+      await emit(db, "read.seat.confirmed", { userId }, about);
     }
   }
 }
@@ -288,11 +303,12 @@ export async function memberLeft(
 
 /** A closed club can be brought back for this long. */
 export const RESTORE_DAYS = 30;
-const RESTORE_MS = RESTORE_DAYS * 86_400_000;
+const RESTORE_MS = RESTORE_DAYS * DAY_MS;
 
 /**
- * The leader closes the club. A club still reading is finished or handed on first. The row is kept, unpublished and marked closed, so
- * nobody finds it; its members, talk and reads stay as they were for 30 days, and then it is cleared.
+ * The leader closes the club. A club still reading is finished or handed on first. Its money goes back at once, which ends the seat
+ * of everyone who pays dues. The row is kept, unpublished and marked closed, so nobody finds it; its other members, talk and reads stay
+ * as they were for 30 days, and then it is cleared.
  */
 export async function deleteBookClub(
   db: Db,
@@ -300,8 +316,7 @@ export async function deleteBookClub(
   clubId: string,
   billing: SeatBilling,
 ): Promise<void> {
-  await requireBookClub(db, clubId);
-  await requireLeader(db, clubId, actor.userId);
+  if (!isBookClub(await requireLeader(db, clubId, actor.userId))) throw notAClub();
   const { reading } = await clubReads(db, clubId);
   if (reading.length > 0) {
     throw domainErrors.conflict("Finish what the club is reading before you close the club.");
@@ -319,7 +334,7 @@ export function closedClubs(db: Db, userId: string, nowMs = Date.now()): Promise
   return db.select().from(clubs).where(closedBy(userId, nowMs)).orderBy(desc(clubs.deletedAt));
 }
 
-/** The leader brings a closed club back as it was: its members, talk and what it read. */
+/** The leader brings a closed club back: its talk, what it read and its free members. A member who paid dues joins again. */
 export async function restoreBookClub(
   db: Db,
   actor: EventActor,

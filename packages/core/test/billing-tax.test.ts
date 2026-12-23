@@ -37,7 +37,7 @@ describe("what Stripe is asked for", () => {
     for (const existingCustomerId of [null, "cus_1"])
       await client.createCheckoutSession({
         orderId: "o_1",
-        line: { ...sold, name: "Seat in Emma", monthly: false },
+        line: { ...sold, name: "Seat in Emma", interval: null },
         quantity: 1,
         trialDays: null,
         customerEmail: "reader@example.com",

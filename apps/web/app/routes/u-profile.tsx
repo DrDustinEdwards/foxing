@@ -2,6 +2,7 @@
 import { thing } from "@drdustinedwards/site-helpers/schema";
 import { useProfilePage } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
+import type * as W from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Rating } from "capsomer/react/rating";
 import "capsomer/rating.css";
@@ -125,7 +126,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
               </div>
               {profile.bio ? <p className="fx-u-profile-text-2">{profile.bio}</p> : null}
               <dl className="fx-u-profile-stats">
-                <StatTile label="Books read" value={booksRead} />
+                {booksRead === null ? null : <StatTile label="Books read" value={booksRead} />}
                 <StatTile label="Highlights" value={highlightCount} />
                 <StatTile label="Followers" value={followerCount} />
                 <StatTile label="Following" value={followingCount} />
@@ -442,8 +443,9 @@ function ProfileCovers({ books }: { books: CoverBook[] }) {
 function PrivateProfile({
   profile,
 }: {
-  profile: { username: string; displayName: string | null; avatarUrl: string | null };
+  profile: Extract<W.ProfilePage, { isPrivate: true }>["profile"];
 }) {
+  const navigate = useNavigate();
   const name = profile.displayName ?? profile.username;
   return (
     <PageShell>
@@ -456,6 +458,12 @@ function PrivateProfile({
           <p className="fx-u-profile-text">@{profile.username}</p>
         </div>
         <EmptyState title="This profile is private" />
+        <SafetyActions
+          person={profile}
+          targetType="profile"
+          targetId={profile.id}
+          onBlocked={() => void navigate("/people")}
+        />
       </Container>
     </PageShell>
   );

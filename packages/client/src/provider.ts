@@ -7,10 +7,7 @@ import { ApiError, type ApiClient } from "./http";
 const ApiContext = createContext<ApiClient | null>(null);
 
 /** How a shelf change is written. The web sends it at once; the app queues it so it survives being offline. */
-export type StatusWriter = (vars: {
-  bookId: string;
-  status: ShelfStatus | null;
-}) => Promise<unknown>;
+type StatusWriter = (vars: { bookId: string; status: ShelfStatus | null }) => Promise<unknown>;
 const StatusWriterContext = createContext<StatusWriter | null>(null);
 
 export function useStatusWriter(): StatusWriter | null {

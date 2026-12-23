@@ -1,134 +1,113 @@
+import { count } from "@foxing/client/read-words";
 import {
+  keys,
   useAddListBook,
   useDeleteList,
   useListPage,
   useRemoveListBook,
-  useSearch,
   useUpdateList,
 } from "@foxing/client";
-import { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-  TextInput,
-  Image,
-  Alert,
-  Modal,
-} from "react-native";
-import { ErrorScreen } from "@/components/ui/error-state";
+import type { ListPage } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Plus, Trash, Eye, EyeSlash, MagnifyingGlass, PencilSimple } from "phosphor-react-native";
+import { PencilSimple, Trash } from "phosphor-react-native";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import { CoverBox } from "@/components/book/cover-box";
+import { ListLikeButton } from "@/components/lists/list-like-button";
+import { ListSheet } from "@/components/lists/list-sheet";
+import { BookSearch } from "@/components/reads/book-search";
 import { ReportButton } from "@/components/safety/report-button";
+import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
+import { ErrorScreen } from "@/components/ui/error-state";
+import { confirmAct, confirmRemove, Line, Problem } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
+import { Screen } from "@/components/ui/screen";
+import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
+import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { ListLikeButton } from "@/components/lists/list-like-button";
-import { BackHeader } from "@/components/ui/back-header";
-import { Screen } from "@/components/ui/screen";
-import { ListFormFields } from "@/components/lists/list-form-fields";
+
+type ListBook = ListPage["books"][number];
 
 export default function ListDetailScreen() {
   const colors = useColors();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const listQuery = useListPage(id ?? "");
-  const page = listQuery.data;
-  const update = useUpdateList();
-  const del = useDeleteList();
-  const addBookTo = useAddListBook();
-  const removeBookFrom = useRemoveListBook();
-  const [editing, setEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editPublic, setEditPublic] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [bookQuery, setBookQuery] = useState("");
-  const search = useSearch(bookQuery.trim().length >= 2 ? bookQuery : "");
-  const bookResults = (search.data?.books ?? []).slice(0, 10);
-  const info = page?.list ?? null;
-  const books = page?.books ?? [];
-  const loading = listQuery.isPending;
-
-  function startEditing() {
-    if (!info) return;
-    setEditTitle(info.title);
-    setEditDescription(info.description ?? "");
-    setEditPublic(info.isPublic);
-    setEditing(true);
-  }
-
-  async function addBook(bookId: string) {
-    if (!info) return;
-    if (!(await addBookTo.run({ listId: info.id, bookId }))) {
-      Alert.alert("Could not add the book", "Check your connection and try again.");
-      return;
-    }
-    setBookQuery("");
-    setAdding(false);
-  }
-
-  function removeBook(bookId: string) {
-    if (!info) return;
-    Alert.alert("Remove book?", "It stays in your library.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: () => removeBookFrom.fire({ listId: info.id, bookId }),
-      },
-    ]);
-  }
-
-  async function saveEdit() {
-    if (!info) return;
-    const saved = await update.run({
-      id: info.id,
-      title: editTitle.trim().slice(0, 80) || info.title,
-      description: editDescription.trim() || null,
-      isPublic: editPublic,
-    });
-    if (!saved) {
-      Alert.alert("Could not save", "Check your connection and try again.");
-      return;
-    }
-    setEditing(false);
-  }
-
-  function deleteList() {
-    if (!info) return;
-    Alert.alert("Delete list?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () =>
-          void del.run({ id: info.id }).then((deleted) => {
-            if (deleted) router.back();
-            else Alert.alert("Could not delete", "Check your connection and try again.");
-          }),
-      },
-    ]);
-  }
-
-  if (loading) {
+  const query = useListPage(id);
+  if (query.isPending)
     return (
       <Screen className="items-center justify-center">
         <ActivityIndicator color={colors.brandUi} />
       </Screen>
     );
-  }
-  if (!info) return <ErrorScreen query={listQuery} notFound="List not found." />;
+  if (!query.data) return <ErrorScreen query={query} notFound="List not found." />;
+  return <List page={query.data} />;
+}
 
-  const isOwn = page?.isOwner ?? false;
+function Row({ b, onRemove }: { b: ListBook; onRemove?: () => void }) {
+  const colors = useColors();
+  const router = useRouter();
+  const { book } = b;
+  const title = book?.title ?? "Unknown";
+  return (
+    <View className={`${CARD} flex-row p-3`} style={{ gap: 12 }}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={[title, book?.author, b.note].filter(Boolean).join(", ")}
+        disabled={!book}
+        onPress={() => router.push(`/book/${book!.slug}`)}
+        className="flex-1 flex-row"
+        style={{ gap: 12 }}
+      >
+        <CoverBox uri={book?.coverUrl} width={48} radius={4} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Line tone="strong" size={14} style={{ fontFamily: Fonts.uiMedium }} numberOfLines={2}>
+            {title}
+          </Line>
+          <Line tone="dim" size={12} numberOfLines={1}>
+            {book?.author}
+          </Line>
+          {b.note ? (
+            <Line size={12} numberOfLines={3}>
+              {b.note}
+            </Line>
+          ) : null}
+        </View>
+      </Pressable>
+      {onRemove ? (
+        <Pressable
+          onPress={onRemove}
+          hitSlop={12}
+          style={{ padding: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Take ${title} off the list`}
+        >
+          <Trash color={colors.textTertiary} size={16} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function List({ page }: { page: ListPage }) {
+  const colors = useColors();
+  const router = useRouter();
+  const { list, books, isOwner, likeCount } = page;
+  const update = useUpdateList();
+  const del = useDeleteList();
+  const add = useAddListBook();
+  const remove = useRemoveListBook();
+  const pull = usePull([keys.list(list.id)]);
+  const [sheet, setSheet] = useState<"edit" | "add" | null>(null);
+  const close = () => setSheet(null);
 
   return (
     <Screen>
-      <BackHeader title={info.title}>
-        {isOwn ? (
+      <BackHeader title={list.title}>
+        {isOwner ? (
           <Pressable
-            onPress={startEditing}
+            onPress={() => setSheet("edit")}
             accessibilityRole="button"
             accessibilityLabel="Edit list"
             hitSlop={10}
@@ -139,292 +118,106 @@ export default function ListDetailScreen() {
         ) : (
           <>
             <ReportButton
-              person={page?.owner ?? null}
+              person={page.owner}
               targetType="reader_list"
-              targetId={info.id}
+              targetId={list.id}
               onBlocked={() => router.back()}
             />
-            <ListLikeButton
-              listId={info.id}
-              liked={page?.liked ?? false}
-              count={page?.likeCount ?? 0}
-            />
+            <ListLikeButton listId={list.id} liked={page.liked} count={likeCount} />
           </>
         )}
       </BackHeader>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        {info.description ? (
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 14,
-              color: colors.textSecondary,
-              marginBottom: 8,
-            }}
-          >
-            {info.description}
-          </Text>
-        ) : null}
-        <View className="flex-row items-center" style={{ gap: 8, marginBottom: 16 }}>
-          <Text
-            style={{
-              fontFamily: Fonts.mono,
-              fontSize: 11,
-              color: colors.textTertiary,
-            }}
-          >
-            {books.length} book{books.length === 1 ? "" : "s"}
-            {info.isPublic && (page?.likeCount ?? 0) > 0
-              ? ` · ${page?.likeCount} like${page?.likeCount === 1 ? "" : "s"}`
-              : ""}
-          </Text>
-          {info.isPublic ? (
-            <Eye color={colors.info} size={14} />
-          ) : (
-            <EyeSlash color={colors.textTertiary} size={14} />
-          )}
-        </View>
-
-        {isOwn ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setAdding(true)}
-            className="flex-row items-center justify-center p-3 mb-4 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-            style={{ gap: 6 }}
-          >
-            <Plus color={colors.brandUi} size={18} weight="bold" />
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize: 13,
-                color: colors.brandText,
-              }}
-            >
-              Add a book
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {books.map((b) => (
-          <View
-            key={b.bookId}
-            className="flex-row p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open book"
-              onPress={() => {
-                if (b.book) router.push(`/book/${b.book.slug}` as never);
-              }}
-              style={{
-                width: 48,
-                height: 72,
-                borderRadius: 4,
-                overflow: "hidden",
-                backgroundColor: colors.bgSunken,
-              }}
-            >
-              {b.book?.coverUrl ? (
-                <Image
-                  source={{ uri: b.book.coverUrl }}
-                  style={{ width: "100%", height: "100%" }}
-                />
-              ) : null}
-            </Pressable>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 14,
-                  color: colors.textPrimary,
-                }}
-                numberOfLines={2}
-              >
-                {b.book?.title ?? "Unknown"}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: Fonts.ui,
-                  fontSize: 12,
-                  color: colors.textTertiary,
-                  marginTop: 2,
-                }}
-                numberOfLines={1}
-              >
-                {b.book?.author ?? ""}
-              </Text>
-              {b.note ? (
-                <Text
-                  style={{
-                    fontFamily: Fonts.body,
-                    fontSize: 12,
-                    color: colors.textSecondary,
-                    marginTop: 4,
-                  }}
-                  numberOfLines={3}
-                >
-                  {b.note}
-                </Text>
-              ) : null}
+      <FlatList
+        data={books}
+        keyExtractor={(b) => b.bookId}
+        contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 8 }}
+        refreshControl={pull}
+        ListHeaderComponent={
+          <View style={{ gap: 8, marginBottom: 8 }}>
+            {list.description ? <Line size={14}>{list.description}</Line> : null}
+            <Line tone="dim" size={12}>
+              {[
+                list.isPublic ? "Public" : "Private",
+                count(books.length, "book"),
+                list.isPublic && likeCount > 0 && count(likeCount, "like"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Line>
+            {isOwner ? <Button label="Add a book" onPress={() => setSheet("add")} /> : null}
+            <Problem error={remove.error ?? del.error} />
+          </View>
+        }
+        renderItem={({ item: b }) => (
+          <Row
+            b={b}
+            onRemove={
+              isOwner
+                ? () =>
+                    confirmAct({
+                      title: "Take this book off the list?",
+                      body: [
+                        "This changes the list and nothing else: your shelves stay as they are.",
+                      ],
+                      action: "Take off",
+                      cancelLabel: "Keep it",
+                      destructive: true,
+                      perform: () => remove.fire({ listId: list.id, bookId: b.bookId }),
+                    })
+                : undefined
+            }
+          />
+        )}
+        ListFooterComponent={
+          isOwner ? (
+            <View style={{ marginTop: 24 }}>
+              <Button
+                label="Delete list"
+                destructive
+                disabled={del.pending}
+                onPress={() =>
+                  confirmRemove(
+                    "list",
+                    true,
+                    () => void del.run({ id: list.id }).then((gone) => gone && router.back()),
+                  )
+                }
+              />
             </View>
-            {isOwn ? (
-              <Pressable
-                onPress={() => removeBook(b.bookId)}
-                hitSlop={10}
-                style={{ padding: 4 }}
-                accessibilityRole="button"
-                accessibilityLabel="Remove book"
-              >
-                <Trash color={colors.textTertiary} size={16} />
-              </Pressable>
-            ) : null}
-          </View>
-        ))}
+          ) : undefined
+        }
+      />
 
-        {isOwn ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={deleteList}
-            style={{
-              marginTop: 24,
-              padding: 12,
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                fontSize: 13,
-                color: colors.error,
-              }}
-            >
-              Delete list
-            </Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
-
-      <Modal
-        visible={adding}
-        animationType="slide"
-        onRequestClose={() => setAdding(false)}
-        presentationStyle="pageSheet"
+      {sheet === "edit" ? (
+        <ListSheet
+          list={list}
+          write={update}
+          onClose={close}
+          onSave={(input) =>
+            void update.run({ id: list.id, ...input }).then((saved) => saved && close())
+          }
+        />
+      ) : null}
+      <SheetScaffold
+        visible={sheet === "add"}
+        onClose={close}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}
+        header={<SheetCloseBar onClose={close}>Add a book</SheetCloseBar>}
       >
-        <Screen>
-          <BackHeader title="Add a book" onBack={() => setAdding(false)} />
-          <View
-            className="mx-4 mb-2 flex-row items-center rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-            style={{ paddingHorizontal: 12 }}
-          >
-            <MagnifyingGlass color={colors.textTertiary} size={18} />
-            <TextInput
-              value={bookQuery}
-              onChangeText={setBookQuery}
-              placeholder="Search books..."
-              placeholderTextColor={colors.textTertiary}
-              autoFocus
-              style={{
-                flex: 1,
-                fontFamily: Fonts.body,
-                fontSize: 14,
-                color: colors.textPrimary,
-                paddingVertical: 10,
-                marginLeft: 8,
-              }}
-            />
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 16 }}>
-            {bookResults.map((b) => (
-              <Pressable
-                accessibilityRole="button"
-                key={b.id}
-                onPress={() => void addBook(b.id)}
-                className="flex-row p-2 mb-2 rounded-lg"
-              >
-                <View
-                  style={{
-                    width: 40,
-                    height: 60,
-                    borderRadius: 4,
-                    overflow: "hidden",
-                    backgroundColor: colors.bgSunken,
-                  }}
-                >
-                  {b.coverUrl ? (
-                    <Image source={{ uri: b.coverUrl }} style={{ width: "100%", height: "100%" }} />
-                  ) : null}
-                </View>
-                <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.uiMedium,
-                      fontSize: 14,
-                      color: colors.textPrimary,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {b.title}
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.ui,
-                      fontSize: 12,
-                      color: colors.textTertiary,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {b.author}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </Screen>
-      </Modal>
-
-      <Modal
-        visible={editing}
-        animationType="slide"
-        onRequestClose={() => setEditing(false)}
-        presentationStyle="pageSheet"
-      >
-        <Screen>
-          <BackHeader title="Edit list" onBack={() => setEditing(false)}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void saveEdit()}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 999,
-                backgroundColor: colors.brandUi,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  color: colors.textOnBrand,
-                  fontSize: 13,
-                }}
-              >
-                Save
-              </Text>
-            </Pressable>
-          </BackHeader>
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-            <ListFormFields
-              title={editTitle}
-              onTitleChange={setEditTitle}
-              description={editDescription}
-              onDescriptionChange={setEditDescription}
-              descriptionPlaceholder="Description"
-              isPublic={editPublic}
-              onTogglePublic={() => setEditPublic((v) => !v)}
-            />
-          </ScrollView>
-        </Screen>
-      </Modal>
+        <Problem error={add.error} />
+        {add.pending ? (
+          <ActivityIndicator color={colors.brandUi} />
+        ) : (
+          <BookSearch
+            label="Book"
+            help="Any book in the catalog can go on a list."
+            onPick={(book) =>
+              void add.run({ listId: list.id, bookId: book.id }).then((added) => added && close())
+            }
+          />
+        )}
+      </SheetScaffold>
     </Screen>
   );
 }

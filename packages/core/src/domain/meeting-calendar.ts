@@ -6,6 +6,7 @@ import type { Db } from "../db";
 import { bookChapters } from "../schema";
 import * as clubsRepo from "../repositories/clubs";
 import type { ClubMeeting } from "../repositories/clubs";
+import { clubPage } from "./checkout";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -126,8 +127,8 @@ export async function meetingCalendarFile(
   const group = meeting && (await clubsRepo.getClubById(db, meeting.clubId));
   if (!meeting || !group) return null;
   const at = (path: string) => new URL(path, origin).href;
-  const slug = group.slug ?? group.id;
-  const [read, chapter] = await Promise.all([
+  const [page, read, chapter] = await Promise.all([
+    clubPage(db, new URL(origin).origin, group),
     meeting.readId ? clubsRepo.getClubById(db, meeting.readId) : null,
     meeting.toChapterId
       ? db.select().from(bookChapters).where(eq(bookChapters.id, meeting.toChapterId)).get()
@@ -136,11 +137,11 @@ export async function meetingCalendarFile(
   return {
     readId: group.id,
     isCancelled: meeting.isCancelled,
-    filename: `${slug}-meeting.ics`,
+    filename: `${group.slug ?? group.id}-meeting.ics`,
     body: calendarText({
       meeting,
       groupName: group.name,
-      url: at(`/reads/${slug}`),
+      url: page,
       revision: meeting.revision,
       reading:
         read && chapter

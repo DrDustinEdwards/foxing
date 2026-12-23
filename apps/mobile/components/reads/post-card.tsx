@@ -7,14 +7,16 @@ import { useRouter } from "expo-router";
 import { DotsThree } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { PostPhoto } from "@/components/reads/post-photo";
 import { ReportButton } from "@/components/safety/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
+import { SpoilerGate } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
 import { relativeTime } from "@/lib/relative-time";
+import { CARD } from "@/components/ui/card";
+import { Byline } from "@/components/ui/byline";
 
 /** The reactions anyone gives, then "Good point", which the people leading give and everyone sees once given. */
 function Reactions({
@@ -97,17 +99,16 @@ export function PostCard({
 }) {
   const colors = useColors();
   const router = useRouter();
-  const [revealed, setRevealed] = useState(false);
   const name = personName(post.author);
-  // A covered post stays covered until this reader asks; their own is theirs to see.
-  const hidden = post.hasSpoiler && !own && !revealed;
-  const openAuthor = () => post.author && router.push(`/u/${post.author.username}` as never);
+  const { author } = post;
+  const openAuthor = author ? () => router.push(`/u/${author.username}`) : undefined;
 
   return (
-    <View className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
+    <View className={`${CARD} flex-row p-3 mb-2`}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole="link"
         accessibilityLabel={`Open ${name}'s profile`}
+        disabled={!openAuthor}
         onPress={openAuthor}
         hitSlop={4}
       >
@@ -146,16 +147,9 @@ export function PostCard({
           }
         />
 
-        <SpoilerGate
-          hidden={hidden}
-          gated={post.hasSpoiler && !own}
-          body={post.content}
-          hiddenLabel="Gives something away, tap to show"
-          shownLabel="Shown, tap to cover it"
-          onToggle={() => setRevealed(!revealed)}
-          accessibilityRole="button"
-        />
-        {post.hasPhoto && !hidden ? <PostPhoto postId={post.id} by={name} /> : null}
+        <SpoilerGate covers={post.hasSpoiler && !own} body={post.content}>
+          {post.hasPhoto ? <PostPhoto postId={post.id} by={name} /> : null}
+        </SpoilerGate>
         {post.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
 
         <View className="flex-row items-center mt-3 gap-2 flex-wrap">

@@ -1,8 +1,8 @@
 // What the people in a read see of each other's reading: how many have finished a chapter, how much talk waits behind one they have
 // not finished, each other's place (only of those who share their progress, Settings), and the ratings they chose to share.
 import type * as W from "@foxing/types";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { chunked, type Db } from "../db";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { inList, type Db } from "../db";
 import { SEATED } from "../domain/membership";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
@@ -19,7 +19,7 @@ import {
   readThroughs,
   userBooks,
 } from "../schema";
-import { isPublicPref } from "./visibility";
+import { isPublicPref } from "../domain/visibility";
 
 /** For each chapter of the read, the posts and shared notes that stand in its talk: a count only, never who or what. */
 export async function talkCounts(db: Db, readId: string): Promise<Map<string, number>> {
@@ -56,6 +56,26 @@ export async function talkCounts(db: Db, readId: string): Promise<Map<string, nu
   return out;
 }
 
+/** How far each of these people is: the read's chapters each has finished, of how many, and the shelf the book is on. */
+async function placeOf(db: Db, readId: string, bookId: string, userIds: string[]) {
+  const [[{ of }], finished, shelves] = await Promise.all([
+    db
+      .select({ of: sql<number>`count(*)` })
+      .from(readChapters)
+      .where(eq(readChapters.clubId, readId)),
+    readsRepo.progressByPerson(db, readId, userIds),
+    db
+      .select({ userId: userBooks.userId, status: userBooks.status })
+      .from(userBooks)
+      .where(and(eq(userBooks.bookId, bookId), inList(userBooks.userId, userIds))),
+  ]);
+  return {
+    of,
+    finished: (userId: string) => finished.get(userId)?.finished ?? 0,
+    shelf: new Map(shelves.map((s) => [s.userId, s.status])),
+  };
+}
+
 /**
  * The place of each of these people in the read, for another reader to see: only people whose progress is public, and the viewer's
  * own. A book put down ("stopped") and a second trip through it ("again") come with it, and with nothing else.
@@ -76,55 +96,28 @@ export async function sharedProgress(
   const prefs = await db
     .select({ id: profiles.id, visibility: profiles.visibility })
     .from(profiles)
-    .where(inArray(profiles.id, userIds));
+    .where(inList(profiles.id, userIds));
   const sharing = prefs
     .filter((p) => p.id === viewerId || isPublicPref(p.visibility?.progress))
     .map((p) => p.id);
   if (sharing.length === 0) return out;
-  const [[{ of }], finished, shelves, trips] = await Promise.all([
-    db
-      .select({ of: sql<number>`count(*)` })
-      .from(readChapters)
-      .where(eq(readChapters.clubId, readId)),
-    readsRepo.progressByPerson(db, readId, sharing),
-    db
-      .select({ userId: userBooks.userId, status: userBooks.status })
-      .from(userBooks)
-      .where(and(eq(userBooks.bookId, bookId), inArray(userBooks.userId, sharing))),
+  const [place, trips] = await Promise.all([
+    placeOf(db, readId, bookId, sharing),
     db
       .select({ userId: readThroughs.userId, n: sql<number>`count(*)` })
       .from(readThroughs)
-      .where(and(eq(readThroughs.bookId, bookId), inArray(readThroughs.userId, sharing)))
+      .where(and(eq(readThroughs.bookId, bookId), inList(readThroughs.userId, sharing)))
       .groupBy(readThroughs.userId),
   ]);
-  const stopped = new Set(shelves.filter((s) => s.status === "abandoned").map((s) => s.userId));
   const again = new Set(trips.filter((t) => Number(t.n) > 1).map((t) => t.userId));
   for (const id of sharing)
     out.set(id, {
-      finished: finished.get(id)?.finished ?? 0,
-      of: Number(of),
-      stopped: stopped.has(id),
+      finished: place.finished(id),
+      of: place.of,
+      stopped: place.shelf.get(id) === "abandoned",
       again: again.has(id),
     });
   return out;
-}
-
-/** Has this reader finished the read's book: every chapter of the read, or the book marked finished on their shelf. */
-async function finishedBook(db: Db, readId: string, bookId: string, userId: string) {
-  const [[{ of }], mine, [shelf]] = await Promise.all([
-    db
-      .select({ of: sql<number>`count(*)` })
-      .from(readChapters)
-      .where(eq(readChapters.clubId, readId)),
-    readsRepo.progressByPerson(db, readId, [userId]),
-    db
-      .select({ status: userBooks.status })
-      .from(userBooks)
-      .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId))),
-  ]);
-  return (
-    shelf?.status === "finished" || (Number(of) > 0 && (mine.get(userId)?.finished ?? 0) >= of)
-  );
 }
 
 /**
@@ -139,40 +132,35 @@ export async function readRatings(
 ): Promise<W.ReadRatings> {
   const bookId = read.currentBookId;
   if (!bookId) return { mine: null, shared: false, finished: false, count: 0, open: null };
-  const rows: { userId: string; ratingHalf: number | null; clubId: string | null }[] = [];
-  const seats = await db
-    .select({ userId: clubMembers.userId })
-    .from(clubMembers)
+  const rows = await db
+    .select({
+      userId: diaryEntries.userId,
+      ratingHalf: sql<number>`${diaryEntries.ratingHalf}`,
+      clubId: diaryEntries.clubId,
+    })
+    .from(diaryEntries)
+    .innerJoin(
+      clubMembers,
+      and(eq(clubMembers.clubId, read.id), eq(clubMembers.userId, diaryEntries.userId)),
+    )
     .where(
       and(
-        eq(clubMembers.clubId, read.id),
-        inArray(clubMembers.status, SEATED),
-        notBlocked(db, viewerId, clubMembers.userId),
+        eq(diaryEntries.bookId, bookId),
+        isNotNull(diaryEntries.ratingHalf),
+        inList(clubMembers.status, SEATED),
+        notBlocked(db, viewerId, diaryEntries.userId),
       ),
-    );
-  for (const chunk of chunked(seats.map((s) => s.userId)))
-    rows.push(
-      ...(await db
-        .select({
-          userId: diaryEntries.userId,
-          ratingHalf: diaryEntries.ratingHalf,
-          clubId: diaryEntries.clubId,
-        })
-        .from(diaryEntries)
-        .where(
-          and(
-            eq(diaryEntries.bookId, bookId),
-            inArray(diaryEntries.userId, chunk),
-            isNotNull(diaryEntries.ratingHalf),
-          ),
-        )
-        .orderBy(diaryEntries.logDate, diaryEntries.updatedAt)),
-    );
+    )
+    .orderBy(diaryEntries.logDate, diaryEntries.updatedAt);
   // A reader's latest rating of the book is the one that counts.
   const latest = new Map(rows.map((r) => [r.userId, r]));
   const mine = latest.get(viewerId);
-  const shared = [...latest.values()].filter((r) => r.clubId === read.id && r.ratingHalf != null);
-  const finished = await finishedBook(db, read.id, bookId, viewerId);
+  const shared = [...latest.values()].filter((r) => r.clubId === read.id);
+  const place = await placeOf(db, read.id, bookId, [viewerId]);
+  // Every chapter of the read, or the book marked finished on their shelf.
+  const finished =
+    place.shelf.get(viewerId) === "finished" ||
+    (place.of > 0 && place.finished(viewerId) >= place.of);
   const people =
     finished || show
       ? await getProfileSummaries(
@@ -188,12 +176,11 @@ export async function readRatings(
     open: people && {
       averageHalf:
         shared.length > 0
-          ? Math.round((shared.reduce((n, r) => n + (r.ratingHalf ?? 0), 0) / shared.length) * 10) /
-            10
+          ? Math.round((shared.reduce((n, r) => n + r.ratingHalf, 0) / shared.length) * 10) / 10
           : null,
       ratings: shared.map((r) => ({
         person: people.get(r.userId) ?? null,
-        ratingHalf: r.ratingHalf ?? 0,
+        ratingHalf: r.ratingHalf,
       })),
     },
   };

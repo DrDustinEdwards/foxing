@@ -65,7 +65,8 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
   const thread = input.threadId
     ? await companionRepo.getThreadById(db, input.threadId)
     : await companionRepo.getOrCreateThread(db, session.id, input.bookId, input.action);
-  if (!thread || thread.userId !== session.id) throw errors.notFound("Thread not found.");
+  if (!thread || thread.userId !== session.id || thread.bookId !== input.bookId)
+    throw errors.notFound("Thread not found.");
 
   const cachedDescription = await companionRepo.getCachedAction(
     db,
@@ -73,6 +74,8 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
     "book_description",
   );
   const recent = await companionRepo.listRecentMessages(db, thread.id, 10);
+  // The API takes a conversation that opens with the reader, and older threads can open with an answer.
+  const opening = recent.findIndex((m) => m.role === "user");
 
   const ctx = {
     action: input.action,
@@ -90,7 +93,10 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
     selection: input.selection ?? null,
     message: input.message ?? null,
     targetLanguage: input.targetLanguage ?? null,
-    history: recent.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+    history: (opening < 0 ? [] : recent.slice(opening)).map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    })),
   };
 
   const { userContent } = action.buildContext(ctx);
@@ -129,9 +135,46 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
           usage = event.usage;
         }
       }
+
+      const costCents = companion.estimateCostCents(action.role, usage);
+      const nearLimit = await companionRepo.settleUsage(
+        db,
+        session.id,
+        quotaMonth,
+        reserved,
+        costCents,
+      );
+
+      // The prose check (W1). The reply streams, so this runs once it is whole: it records which checks a
+      // reply tripped (never the text or the reader) for the flagged replies to be counted and acted on.
+      const flagged = checkProse(assistantText).filter(
+        (i) => i.severity === "high" || i.severity === "critical",
+      );
+      if (flagged.length) {
+        logEvent(
+          "companion_prose_flagged",
+          { action: input.action, checks: flagged.map((i) => i.check) },
+          { level: "warn" },
+        );
+      }
+
+      // What was asked is saved with its answer, so a reply that broke off leaves nothing behind for a second try to repeat.
+      await companionRepo.appendMessage(db, thread.id, "user", userContent, input.action);
+      const answer = await companionRepo.appendMessage(
+        db,
+        thread.id,
+        "assistant",
+        assistantText,
+        input.action,
+      );
+
+      await stream.writeSSE({
+        event: "done",
+        data: JSON.stringify({ threadId: thread.id, messageId: answer.id, nearLimit }),
+      });
     } catch (err) {
       // The model declining is an answer of a kind: the reader is told so, and that asking again will not change it.
-      const refused = err instanceof companion.CompanionRefused;
+      const refused = companion.failedAs(err, "refusal");
       await stream.writeSSE(
         refused
           ? {
@@ -145,46 +188,7 @@ companionRoutes.post("/companion", rateLimit("companion"), async (c) => {
         { action: input.action, ...(refused ? {} : { error: err }) },
         { level: refused ? "warn" : "error" },
       );
-      return;
     }
-
-    const costCents = companion.estimateCostCents(action.role, usage);
-    const nearLimit = await companionRepo.settleUsage(
-      db,
-      session.id,
-      quotaMonth,
-      reserved,
-      costCents,
-    );
-
-    // The prose check (W1). The reply streams, so this runs once it is whole: it records which checks a
-    // reply tripped (never the text or the reader) for the flagged replies to be counted and acted on.
-    const flagged = checkProse(assistantText).filter(
-      (i) => i.severity === "high" || i.severity === "critical",
-    );
-    if (flagged.length) {
-      logEvent(
-        "companion_prose_flagged",
-        { action: input.action, checks: flagged.map((i) => i.check) },
-        { level: "warn" },
-      );
-    }
-
-    // The question is saved with its answer, so a reply that broke off leaves nothing behind for a second try to repeat.
-    if (input.message)
-      await companionRepo.appendMessage(db, thread.id, "user", input.message, input.action);
-    const answer = await companionRepo.appendMessage(
-      db,
-      thread.id,
-      "assistant",
-      assistantText,
-      input.action,
-    );
-
-    await stream.writeSSE({
-      event: "done",
-      data: JSON.stringify({ threadId: thread.id, messageId: answer.id, nearLimit }),
-    });
   });
 });
 

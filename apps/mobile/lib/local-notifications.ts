@@ -1,65 +1,32 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Streak } from "@foxing/types";
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { readerKey } from "@/lib/api";
 
-type TapResponse = {
-  notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } };
-};
+export const PUSH_ASKED_KEY = "push_permission_asked";
 
-type NotificationsModule = {
-  setNotificationHandler: (handler: { handleNotification: () => Promise<unknown> }) => void;
-  requestPermissionsAsync: () => Promise<{ status: string; granted?: boolean }>;
-  getPermissionsAsync: () => Promise<{ status: string; granted?: boolean }>;
-  setNotificationChannelAsync?: (
-    id: string,
-    channel: { name: string; importance: number },
-  ) => Promise<unknown>;
-  addNotificationResponseReceivedListener?: (listener: (response: TapResponse) => void) => {
-    remove: () => void;
-  };
-  getLastNotificationResponseAsync?: () => Promise<TapResponse | null>;
-  clearLastNotificationResponse?: () => void;
-  getExpoPushTokenAsync?: (options: { projectId?: string }) => Promise<{ data: string }>;
-  cancelAllScheduledNotificationsAsync: () => Promise<void>;
-  cancelScheduledNotificationAsync: (id: string) => Promise<void>;
-  scheduleNotificationAsync: (req: {
-    identifier?: string;
-    content: { title: string; body?: string; data?: Record<string, unknown> };
-    trigger: unknown;
-  }) => Promise<string>;
-  // A daily trigger needs `type: "daily"` (expo-notifications 58); the enum carries that value.
-  SchedulableTriggerInputTypes?: Record<string, string>;
-};
-
-let Notifications: NotificationsModule | null = null;
-try {
-  Notifications = require("expo-notifications") as NotificationsModule;
-  // Show alerts in the foreground; they are timely (8pm streak risk).
-  Notifications?.setNotificationHandler?.({
-    handleNotification: async () => ({
-      shouldShowAlert: true,
-      shouldPlaySound: false,
-      shouldSetBadge: true,
-      shouldShowBanner: true,
-      shouldShowList: true,
-    }),
-  });
-} catch {
-  Notifications = null;
-}
+// Shown while the app is open too: a reminder that waits is no reminder.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: false,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 async function ensureNotificationPermission(ask = true): Promise<boolean> {
-  if (!Notifications) return false;
-  try {
-    const existing = await Notifications.getPermissionsAsync();
-    if (existing.status === "granted" || existing.granted === true) return true;
-    if (!ask) return false;
-    const next = await Notifications.requestPermissionsAsync();
-    return next.status === "granted" || next.granted === true;
-  } catch {
-    return false;
-  }
+  // Android 13 shows its prompt only once a channel exists (Expo's notifications page).
+  if (Platform.OS === "android")
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Foxing",
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  if ((await Notifications.getPermissionsAsync()).granted) return true;
+  return ask && (await Notifications.requestPermissionsAsync()).granted;
 }
 
 /**
@@ -67,18 +34,11 @@ async function ensureNotificationPermission(ask = true): Promise<boolean> {
  * Expo Go, a build with no push credentials). `ask` shows the system prompt, once per device.
  */
 export async function expoPushToken(ask: boolean): Promise<string | null> {
-  if (!Notifications?.getExpoPushTokenAsync) return null;
   // Android gives a token only to a build with Firebase's file in it; without one, asking would spend the one prompt.
   if (Platform.OS === "android" && !Constants.expoConfig?.android?.googleServicesFile) return null;
   try {
-    // Android 13 shows its prompt only once a channel exists (Expo's notifications page); 3 is the default importance.
-    if (Platform.OS === "android")
-      await Notifications.setNotificationChannelAsync?.("default", {
-        name: "Foxing",
-        importance: 3,
-      });
-    const firstAsk = ask && !(await AsyncStorage.getItem("push_permission_asked"));
-    if (firstAsk) await AsyncStorage.setItem("push_permission_asked", "1");
+    const firstAsk = ask && !(await AsyncStorage.getItem(PUSH_ASKED_KEY));
+    if (firstAsk) await AsyncStorage.setItem(PUSH_ASKED_KEY, "1");
     if (!(await ensureNotificationPermission(firstAsk))) return null;
     const projectId: string | undefined =
       Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
@@ -98,110 +58,90 @@ let tapSeen: string | null = null;
  * Returns the function that stops listening.
  */
 export function onNotificationTap(open: (data: Record<string, unknown>) => void): () => void {
-  const module = Notifications;
-  if (!module?.addNotificationResponseReceivedListener) return () => {};
-  const handle = (response: TapResponse | null) => {
+  const handle = (response: Notifications.NotificationResponse | null) => {
     const request = response?.notification.request;
     if (!request || request.identifier === tapSeen) return;
     tapSeen = request.identifier;
-    module.clearLastNotificationResponse?.();
+    Notifications.clearLastNotificationResponse();
     open(request.content.data ?? {});
   };
-  void module
-    .getLastNotificationResponseAsync?.()
-    .then(handle)
-    .catch(() => {});
-  const subscription = module.addNotificationResponseReceivedListener(handle);
+  void Notifications.getLastNotificationResponseAsync().then(handle).catch(Sentry.captureException);
+  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
   return () => subscription.remove();
 }
 
 const REMINDER_ID = "foxing-daily-reading-reminder";
 const STREAK_RISK_ID = "foxing-streak-risk-8pm";
+const STREAK_HOUR = 20;
 
-interface NotificationPrefs {
-  master: boolean;
+/** The reminders this phone gives by itself, by the reader's choice in Settings. `reminderTime` is "HH:MM". */
+export interface ReminderPrefs {
   dailyReminder: boolean;
   reminderTime: string;
   streakAtRisk: boolean;
 }
 
-async function readPrefs(): Promise<NotificationPrefs | null> {
-  try {
-    const raw = await AsyncStorage.getItem("notification_prefs");
-    if (!raw) return null;
-    return JSON.parse(raw) as NotificationPrefs;
-  } catch {
-    return null;
-  }
+export const DEFAULT_REMINDERS: ReminderPrefs = {
+  dailyReminder: false,
+  reminderTime: "20:00",
+  streakAtRisk: false,
+};
+
+export async function readReminders(): Promise<ReminderPrefs> {
+  const raw = await AsyncStorage.getItem(readerKey("reminders"));
+  return { ...DEFAULT_REMINDERS, ...(raw ? (JSON.parse(raw) as Partial<ReminderPrefs>) : {}) };
 }
 
-function parseHhMm(value: string): { hour: number; minute: number } | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!m) return null;
-  const hour = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-  const minute = Math.min(59, Math.max(0, parseInt(m[2], 10)));
-  return { hour, minute };
-}
-
-function dailyTrigger(hour: number, minute: number) {
-  return { type: Notifications?.SchedulableTriggerInputTypes?.DAILY ?? "daily", hour, minute };
+/** Keeps the reader's choice and sets the reminders by it; answers as `setReminders` does. */
+export async function saveReminders(prefs: ReminderPrefs, streak: Streak | undefined) {
+  await AsyncStorage.setItem(readerKey("reminders"), JSON.stringify(prefs));
+  return setReminders(streak);
 }
 
 /** Cancels the app's local reminders (sign-out: the next account on this device starts with none). */
 export async function cancelReminders(): Promise<void> {
-  if (!Notifications) return;
-  for (const id of [REMINDER_ID, STREAK_RISK_ID]) {
-    try {
-      await Notifications.cancelScheduledNotificationAsync(id);
-    } catch {}
-  }
+  for (const id of [REMINDER_ID, STREAK_RISK_ID])
+    await Notifications.cancelScheduledNotificationAsync(id);
 }
 
-export async function rescheduleAll(): Promise<void> {
-  if (!Notifications) return;
-  const prefs = await readPrefs();
+/** When a streak is next at risk: this evening when today has no reading yet, else tomorrow evening. Null with no streak to lose. */
+function streakRiskAt(
+  streak: Pick<Streak, "currentStreak" | "lastReadDate"> | undefined,
+  now: Date,
+): Date | null {
+  if (!streak || streak.currentStreak === 0 || streak.lastReadDate === null) return null;
+  const risk = new Date(now);
+  risk.setHours(STREAK_HOUR, 0, 0, 0);
+  if (new Date(streak.lastReadDate).toDateString() === now.toDateString())
+    risk.setDate(risk.getDate() + 1);
+  return risk > now ? risk : null;
+}
+
+/**
+ * Sets the reader's reminders again, from their choice and their streak: at sign-in, when either changes, and after a day's reading,
+ * which moves the streak's to the next evening. False when a reminder is wanted and the phone does not allow notifications.
+ */
+export async function setReminders(streak: Streak | undefined): Promise<boolean> {
+  const prefs = await readReminders();
   await cancelReminders();
   // No prompt for a reader who has not opted in: the permission is asked only when a reminder is wanted.
-  if (!prefs || prefs.master === false) return;
-  const wantsDaily = !!prefs.dailyReminder;
-  const wantsStreak = prefs.streakAtRisk !== false;
-  if (!wantsDaily && !wantsStreak) return;
-  const granted = await ensureNotificationPermission();
-  if (!granted) return;
+  if (!prefs.dailyReminder && !prefs.streakAtRisk) return true;
+  if (!(await ensureNotificationPermission())) return false;
 
-  const t = parseHhMm(prefs.reminderTime ?? "20:00") ?? { hour: 20, minute: 0 };
-  if (wantsDaily) {
-    try {
-      await Notifications.scheduleNotificationAsync({
-        identifier: REMINDER_ID,
-        content: {
-          title: "Time to read",
-          body: "Open a book, even five minutes counts.",
-        },
-        trigger: dailyTrigger(t.hour, t.minute),
-      });
-    } catch (e) {
-      console.warn("[local-notif] reminder schedule failed:", e instanceof Error ? e.message : e);
-    }
-  }
-
-  // The streak notice is skipped when the daily reminder already fires at its time (two at 20:00 would double up).
-  const streakDuplicatesReminder = wantsDaily && t.hour === 20 && t.minute === 0;
-  if (wantsStreak && !streakDuplicatesReminder) {
-    try {
-      await Notifications.scheduleNotificationAsync({
-        identifier: STREAK_RISK_ID,
-        content: {
-          title: "Keep your streak going",
-          body: "A few pages today keeps it going.",
-        },
-        trigger: dailyTrigger(20, 0),
-      });
-    } catch (e) {
-      console.warn(
-        "[local-notif] streak risk schedule failed:",
-        e instanceof Error ? e.message : e,
-      );
-    }
-  }
+  const [hour, minute] = prefs.reminderTime.split(":").map(Number) as [number, number];
+  if (prefs.dailyReminder)
+    await Notifications.scheduleNotificationAsync({
+      identifier: REMINDER_ID,
+      content: { title: "Time to read", body: "Open a book. Even five minutes counts." },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
+    });
+  const risk = prefs.streakAtRisk ? streakRiskAt(streak, new Date()) : null;
+  // Skipped when the daily reminder comes at the same time.
+  if (risk && !(prefs.dailyReminder && hour === STREAK_HOUR && minute === 0))
+    await Notifications.scheduleNotificationAsync({
+      identifier: STREAK_RISK_ID,
+      content: { title: "Keep your streak going", body: "A few pages today keeps it going." },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: risk },
+    });
+  return true;
 }

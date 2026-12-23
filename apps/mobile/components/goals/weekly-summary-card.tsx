@@ -2,24 +2,26 @@ import { View, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionBlock } from "@/components/ui/section-label";
+import { CARD } from "@/components/ui/card";
 
-export function WeeklySummaryCard({
-  last7,
-  max7,
-  colors,
-}: {
-  last7: Array<{ date: string; minutes: number }>;
-  max7: number;
-  colors: ReturnType<typeof useColors>;
-}) {
+/** Minutes read on each of the last seven days. */
+export function WeeklySummaryCard({ days }: { days: { day: number; minutes: number }[] }) {
+  const colors = useColors();
+  const most = Math.max(1, ...days.map((d) => d.minutes));
+  const weekday = (day: number, style: "narrow" | "long") =>
+    new Date(day).toLocaleDateString(undefined, { timeZone: "UTC", weekday: style });
   return (
-    <SectionBlock title="This week" inset={0}>
-      <View className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
+    <SectionBlock title="Minutes read, last 7 days" inset={0}>
+      <View
+        accessible
+        accessibilityLabel={days.map((d) => `${weekday(d.day, "long")}, ${d.minutes}`).join("; ")}
+        className={`${CARD} p-4`}
+      >
         <View className="flex-row justify-between" style={{ height: 100, marginBottom: 6 }}>
-          {last7.map((d) => {
-            const ratio = d.minutes / max7;
+          {days.map((d) => {
+            const ratio = d.minutes / most;
             return (
-              <View key={d.date} style={{ flex: 1, alignItems: "center" }}>
+              <View key={d.day} style={{ flex: 1, alignItems: "center" }}>
                 <View style={{ flex: 1, justifyContent: "flex-end", width: "70%" }}>
                   <View
                     style={{
@@ -34,26 +36,16 @@ export function WeeklySummaryCard({
           })}
         </View>
         <View className="flex-row justify-between" style={{ marginTop: 2 }}>
-          {last7.map((d) => {
-            const dayLetter = new Date(d.date + "T00:00:00Z").toLocaleDateString(undefined, {
-              timeZone: "UTC",
-              weekday: "narrow",
-            });
-            return (
-              <Text
-                key={d.date}
-                style={{
-                  flex: 1,
-                  textAlign: "center",
-                  fontFamily: Fonts.ui,
-                  fontSize: 10,
-                  color: colors.textTertiary,
-                }}
-              >
-                {dayLetter}
+          {days.map((d) => (
+            <View key={d.day} style={{ flex: 1, alignItems: "center" }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>
+                {weekday(d.day, "narrow")}
               </Text>
-            );
-          })}
+              <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textSecondary }}>
+                {d.minutes}
+              </Text>
+            </View>
+          ))}
         </View>
       </View>
     </SectionBlock>

@@ -36,6 +36,7 @@ export interface ContentsEntry {
 const xml = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
+  removeNSPrefix: true, // a package written as <opf:package> is the same package
   parseTagValue: false, // a chapter named "1" or a book named "1984" is text
   htmlEntities: true, // numbered ones too: "&#8212;" in a title
   isArray: (name) => ["item", "itemref", "navPoint", "rootfile"].includes(name),
@@ -50,6 +51,15 @@ function textNode(v: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** A tag's or an attribute's name without its prefix. */
+export const localName = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
+
+/** What a part of a book with no title of its own is called. */
+export const sectionTitle = (index: number) => `Section ${index + 1}`;
+
+/** An archive path as a relative URL: each part escaped, the slashes kept. */
+export const urlPath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 /** A relative path as an archive path. Not node:path: the web app's client loads this module too, and a browser has none. */
 export function archivePath(from: string, path: string): string {
@@ -79,7 +89,8 @@ export async function readPackage(read: ReadBookFile): Promise<EpubPackage> {
   const opf = await read(opfPath);
   if (opf === null) throw new Error(`OPF not found: ${opfPath}`);
   const pkg = xml.parse(opf).package;
-  const meta = pkg.metadata;
+  if (!pkg?.manifest?.item || !pkg.spine?.itemref) throw new Error(`no package in ${opfPath}`);
+  const meta = pkg.metadata ?? {};
 
   const items = (pkg.manifest.item as Record<string, string>[]).map((it) => ({
     id: it["@_id"],
@@ -95,10 +106,10 @@ export async function readPackage(read: ReadBookFile): Promise<EpubPackage> {
   });
 
   return {
-    title: textNode(meta["dc:title"]) ?? "Untitled",
-    author: textNode(meta["dc:creator"])?.trim() || null,
-    language: textNode(meta["dc:language"]) ?? "en",
-    identifier: textNode(meta["dc:identifier"]) ?? opfPath,
+    title: textNode(meta.title) ?? "Untitled",
+    author: textNode(meta.creator)?.trim() || null,
+    language: textNode(meta.language) ?? "en",
+    identifier: textNode(meta.identifier) ?? opfPath,
     items,
     spine,
     navHref: items.filter((it) => it.properties.includes("nav")).at(-1)?.href ?? null,

@@ -2,7 +2,7 @@
 // is patched in place; a write refetches what it changed.
 import type * as W from "@foxing/types";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { qs } from "./http";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
@@ -11,7 +11,8 @@ export function useConfirmAdult() {
   const api = useApi();
   return useWrite<void, { adultConfirmedAt: number }>({
     write: () => api.post("/me/adult"),
-    invalidates: () => [keys.me, keys.writers],
+    // Every read, club, writer, and video room that asks for it says so on its page.
+    invalidates: () => [keys.me, keys.reads],
   });
 }
 
@@ -28,7 +29,7 @@ export function useSendAgeSignal() {
 export function useSeatCheckout(readId: string) {
   const api = useApi();
   return useWrite<W.SeatCheckoutInput, W.CheckoutResult>({
-    write: (input) => api.post(`/reads/${readId}/checkout`, { ...input }),
+    write: (input) => api.post(path`/reads/${readId}/checkout`, { ...input }),
     invalidates: () => [keys.orders, keys.reads],
   });
 }
@@ -50,7 +51,7 @@ export function useOrder(orderId: string | null) {
   return useQuery({
     queryKey: keys.order(orderId ?? ""),
     enabled: orderId !== null,
-    queryFn: () => api.get<{ order: W.Order }>(`/orders/${orderId}`).then((r) => r.order),
+    queryFn: () => api.get<{ order: W.Order }>(path`/orders/${orderId ?? ""}`).then((r) => r.order),
     refetchInterval: (query) => {
       const order = query.state.data;
       if (order?.status === "pending") return 2000;
@@ -64,7 +65,7 @@ export function useOrder(orderId: string | null) {
 function useOrderWrite(action: "cancel" | "refund") {
   const api = useApi();
   return useWrite<string, { order: W.Order }>({
-    write: (orderId) => api.post(`/orders/${orderId}/${action}`),
+    write: (orderId) => api.post(path`/orders/${orderId}/${action}`),
     invalidates: () => [keys.orders, keys.reads, keys.writers, keys.earnings],
   });
 }
@@ -83,7 +84,7 @@ export function useLeaderAccount() {
 function useLeaderLink(to: "onboarding" | "dashboard") {
   const api = useApi();
   return useWrite<void, { url: string }>({
-    write: () => api.post(`/me/leader/${to}`),
+    write: () => api.post(path`/me/leader/${to}`),
     invalidates: () => [keys.leader],
   });
 }
@@ -107,7 +108,7 @@ export function useReadEarnings(readId: string) {
   return useInfiniteQuery({
     queryKey: [...keys.earnings, readId],
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadEarnings>(`/reads/${readId}/earnings${qs({ cursor: pageParam })}`),
+      api.get<W.ReadEarnings>(path`/reads/${readId}/earnings` + qs({ cursor: pageParam })),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });

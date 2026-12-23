@@ -16,8 +16,6 @@ import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/meeting";
 
-const WEEK = 7 * 86_400_000;
-
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId, leads } = await seatViewer(context, request);
   const page = await gated(() => views.meetingPrep(db, viewerId, params.id));
@@ -45,13 +43,7 @@ function Ready({ page }: { page: MeetingPrep & { ready: NonNullable<MeetingPrep[
             className="cap-btn"
             data-size="sm"
             disabled={move.pending}
-            onClick={() =>
-              move.fire({
-                readId: page.read?.id ?? "",
-                meetingId: meeting.id,
-                meetingDate: meeting.meetingDate + WEEK,
-              })
-            }
+            onClick={() => move.fire({ meetingId: meeting.id, weeksLater: 1 })}
           >
             Move it a week later
           </button>
@@ -219,9 +211,7 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
                   className="cap-chip"
                   aria-pressed={mine}
                   disabled={rsvp.pending}
-                  onClick={() =>
-                    rsvp.fire({ readId: read?.id ?? "", meetingId: meeting.id, status })
-                  }
+                  onClick={() => rsvp.fire({ meetingId: meeting.id, status })}
                 >
                   {label}
                 </button>

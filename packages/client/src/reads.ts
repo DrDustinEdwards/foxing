@@ -1,19 +1,12 @@
-// Reads and seats (CONTRACT.md in @foxing/types). A write refetches the reads it changed; the read's page is the one place a seat's
+// Reads and seats. A write refetches the reads it changed; the read's page is the one place a seat's
 // view of it lives, so every seat and schedule write invalidates it.
 import type * as W from "@foxing/types";
 import { type QueryKey, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
+import { path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
-
-const enc = encodeURIComponent;
-
-function search(params: object): string {
-  const pairs = Object.entries(params).filter(([, v]) => v !== undefined && v !== false);
-  const text = new URLSearchParams(pairs.map(([k, v]) => [k, String(v)])).toString();
-  return text ? `?${text}` : "";
-}
 
 /** GET /reads: the one search over listed reads, a page at a time. */
 export function useReads(query: Omit<W.ReadsQuery, "cursor"> = {}) {
@@ -21,7 +14,7 @@ export function useReads(query: Omit<W.ReadsQuery, "cursor"> = {}) {
   return useInfiniteQuery({
     queryKey: keys.readsList(query),
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadsPage>(`/reads${search({ ...query, cursor: pageParam })}`),
+      api.get<W.ReadsPage>(`/reads${qs({ ...query, cursor: pageParam })}`),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -63,7 +56,7 @@ export function useReadPage<S extends W.ReadPage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.readPage(idOrSlug, code),
-      queryFn: () => api.get<W.ReadPage>(`/reads/${enc(idOrSlug)}${search({ code })}`),
+      queryFn: () => api.get<W.ReadPage>(path`/reads/${idOrSlug}` + qs({ code })),
     },
     seed,
   );
@@ -73,7 +66,7 @@ type OfRead = { readId: string };
 type OfSeat = { readId: string; userId: string };
 const all = (): QueryKey[] => [keys.reads];
 const pages = (): QueryKey[] => [keys.readPages];
-/** A read is a row of the account page's hand-over list too, so making, publishing or deleting one rereads it. */
+/** A read is a row of the account page's hand-over list too, so making, publishing, handing over, or deleting one rereads it. */
 const readsAndHandover = (): QueryKey[] => [keys.reads, keys.accountClubs];
 
 export function useCreateRead() {
@@ -87,7 +80,7 @@ export function useCreateRead() {
 export function useUpdateRead() {
   const api = useApi();
   return useWrite<OfRead & W.UpdateReadInput, { read: W.ReadInfo }>({
-    write: ({ readId, ...fields }) => api.patch(`/reads/${readId}`, fields),
+    write: ({ readId, ...fields }) => api.patch(path`/reads/${readId}`, fields),
     invalidates: all,
   });
 }
@@ -96,7 +89,7 @@ export function useUpdateRead() {
 export function useDeleteRead() {
   const api = useApi();
   return useWrite<OfRead, { ok: true }>({
-    write: ({ readId }) => api.delete(`/reads/${readId}`),
+    write: ({ readId }) => api.delete(path`/reads/${readId}`),
     invalidates: readsAndHandover,
   });
 }
@@ -104,7 +97,7 @@ export function useDeleteRead() {
 function useReadMove<R>(move: string, invalidates = all) {
   const api = useApi();
   return useWrite<OfRead, R>({
-    write: ({ readId }) => api.post(`/reads/${readId}/${move}`),
+    write: ({ readId }) => api.post(path`/reads/${readId}/${move}`),
     invalidates,
   });
 }
@@ -118,7 +111,7 @@ export const useRotateInviteCode = () => useReadMove<{ joinCode: string }>("invi
 export function usePauseRead() {
   const api = useApi();
   return useWrite<OfRead & W.PauseReadInput, { chapters: W.ReadChapterItem[] }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/pause`, input),
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/pause`, input),
     invalidates: pages,
   });
 }
@@ -126,8 +119,8 @@ export function usePauseRead() {
 export function useHandOverRead() {
   const api = useApi();
   return useWrite<OfRead & W.HandOverReadInput, { read: W.ReadInfo }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/hand-over`, input),
-    invalidates: all,
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/hand-over`, input),
+    invalidates: readsAndHandover,
   });
 }
 
@@ -135,15 +128,15 @@ export function useHandOverRead() {
 export function useStartNextRead() {
   const api = useApi();
   return useWrite<OfRead & W.NextReadInput, { read: W.ReadInfo }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/next`, input),
-    invalidates: all,
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/next`, input),
+    invalidates: readsAndHandover,
   });
 }
 
 export function useSetSchedule() {
   const api = useApi();
   return useWrite<OfRead & W.SetScheduleInput, { chapters: W.ReadChapterItem[] }>({
-    write: ({ readId, ...input }) => api.put(`/reads/${readId}/schedule`, input),
+    write: ({ readId, ...input }) => api.put(path`/reads/${readId}/schedule`, input),
     invalidates: pages,
   });
 }
@@ -155,7 +148,7 @@ export function useUpdateReadChapter() {
     { chapter: W.ReadChapterItem; intro: string | null }
   >({
     write: ({ readId, chapterId, ...input }) =>
-      api.patch(`/reads/${readId}/chapters/${chapterId}`, input),
+      api.patch(path`/reads/${readId}/chapters/${chapterId}`, input),
     invalidates: pages,
   });
 }
@@ -166,7 +159,7 @@ export function useUpdateReadChapter() {
 export function useJoinRead() {
   const api = useApi();
   return useWrite<OfRead & W.JoinReadInput, W.JoinResult>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/join`, input),
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/join`, input),
     invalidates: all,
   });
 }
@@ -176,7 +169,7 @@ export function useInvitePreview(code: string) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "invite", code],
-    queryFn: () => api.get<W.JoinPreview & W.InvitePreview>(`/join/${enc(code)}`),
+    queryFn: () => api.get<W.JoinPreview & W.InvitePreview>(path`/join/${code}`),
     enabled: code.length > 0,
     retry: false,
   });
@@ -188,7 +181,7 @@ export function useJoinByCode() {
     { code: string } & W.JoinReadInput,
     W.JoinResult & { club: { id: string; slug: string | null } }
   >({
-    write: ({ code, ...input }) => api.post(`/join/${enc(code)}`, input),
+    write: ({ code, ...input }) => api.post(path`/join/${code}`, input),
     invalidates: () => [keys.reads],
   });
 }
@@ -196,7 +189,7 @@ export function useJoinByCode() {
 export function useUpdateSeat() {
   const api = useApi();
   return useWrite<OfRead & W.JoinReadInput, { seat: W.MySeat }>({
-    write: ({ readId, ...input }) => api.patch(`/reads/${readId}/seats/me`, input),
+    write: ({ readId, ...input }) => api.patch(path`/reads/${readId}/seats/me`, input),
     invalidates: pages,
   });
 }
@@ -206,7 +199,7 @@ export function useLeaveRead() {
   const api = useApi();
   return useWrite<OfRead & { keepWriting?: boolean }, { ok: true }>({
     write: ({ readId, keepWriting = true }) =>
-      api.delete(`/reads/${readId}/seats/me${keepWriting ? "" : "?keepWriting=0"}`),
+      api.delete(path`/reads/${readId}/seats/me` + qs({ keepWriting: keepWriting ? null : 0 })),
     invalidates: all,
   });
 }
@@ -217,7 +210,7 @@ export function useReadPeople(readId: string, status?: W.SeatStatus) {
   return useInfiniteQuery({
     queryKey: keys.readPeople(readId, status),
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadPeoplePage>(`/reads/${readId}/people${search({ status, cursor: pageParam })}`),
+      api.get<W.ReadPeoplePage>(path`/reads/${readId}/people` + qs({ status, cursor: pageParam })),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
@@ -227,7 +220,7 @@ function useSeatMove<V extends OfSeat, R>(move: string) {
   const api = useApi();
   return useWrite<V, R>({
     write: ({ readId, userId, ...input }) =>
-      api.post(`/reads/${readId}/seats/${userId}/${move}`, input),
+      api.post(path`/reads/${readId}/seats/${userId}/${move}`, input),
     invalidates: all,
   });
 }
@@ -246,7 +239,7 @@ export function useReadReports(readId: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: keys.readReports(readId),
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadReportsPage>(`/reads/${readId}/reports${search({ cursor: pageParam })}`),
+      api.get<W.ReadReportsPage>(path`/reads/${readId}/reports` + qs({ cursor: pageParam })),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled,
@@ -258,7 +251,7 @@ export function useCloseReadReport() {
   const api = useApi();
   return useWrite<OfRead & { reportId: string } & W.CloseReadReportInput, { ok: true }>({
     write: ({ readId, reportId, ...input }) =>
-      api.post(`/reads/${readId}/reports/${reportId}`, input),
+      api.post(path`/reads/${readId}/reports/${reportId}`, input),
     invalidates: all,
   });
 }
@@ -268,7 +261,7 @@ export function useReadEmails(readId: string, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: keys.readEmails(readId),
-    queryFn: () => api.get<W.ReadEmails>(`/reads/${readId}/emails`),
+    queryFn: () => api.get<W.ReadEmails>(path`/reads/${readId}/emails`),
     enabled,
   });
 }
@@ -277,6 +270,7 @@ export function useReadEmails(readId: string, enabled = true) {
 export function useExportReadEmails() {
   const api = useApi();
   return useWrite<OfRead, string>({
-    write: ({ readId }) => api.postText(`/reads/${readId}/emails/export`),
+    write: ({ readId }) =>
+      api.file("POST", path`/reads/${readId}/emails/export`).then((r) => r.text()),
   });
 }

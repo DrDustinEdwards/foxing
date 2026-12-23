@@ -8,13 +8,13 @@ import {
   useRealtimeKitMeeting,
   useRealtimeKitSelector,
 } from "@cloudflare/realtimekit-react-native";
-import { leaveCall, type RoomOver, useCallState, useStartCall } from "@foxing/client/video-call";
+import { type RoomOver, useCallState, useStartCall } from "@foxing/client/video-call";
 import { roomReportTarget } from "@foxing/client/video-rooms";
 import type { RoomJoin } from "@foxing/types";
 import { useKeepAwake } from "expo-keep-awake";
 import { type ReactNode, useEffect, useState } from "react";
 import { NativeModules, Platform, View } from "react-native";
-import { confirmAct, Heading, Line } from "@/components/reads/lead-ui";
+import { confirmAct, Heading, Line } from "@/components/ui/form-parts";
 import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
 
@@ -42,7 +42,7 @@ export function VideoCall(props: Props) {
     props.call.token,
     props.onOver,
   );
-  // Read in the SDK (ReactHooks): it stops Android's notification when it hears the call end, but stops listening as this screen
+  // Read in the SDK (ReactHooks, 2.1.0): it stops Android's notification when it hears the call end, but stops listening as this screen
   // goes away, before the call is left. So the notification is taken down here.
   useEffect(
     () => () => {
@@ -68,11 +68,19 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
     onOver,
   );
   const ownTrack = useRealtimeKitSelector((m) => m.self.videoTrack);
+  const [failed, setFailed] = useState(false);
   if (wait) return <Waiting>{wait}</Waiting>;
+
+  /** Asks the call to do something, and says so when it did not. */
+  const ask = (act: () => unknown) => () => {
+    setFailed(false);
+    void (async () => act())().catch(() => setFailed(true));
+  };
 
   return (
     <View style={{ gap: 14 }}>
       <Line tone="dim">{clock}</Line>
+      {failed ? <Line tone="crit">That did not work. Try again.</Line> : null}
 
       {call.host && waiting.length > 0 ? (
         <View style={{ gap: 8 }} accessibilityLiveRegion="polite">
@@ -85,13 +93,13 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
               <Button
                 label="Let in"
                 accessibilityLabel={`Let ${p.name} in`}
-                onPress={() => meeting.participants.acceptWaitingRoomRequest(p.id)}
+                onPress={ask(() => meeting.participants.acceptWaitingRoomRequest(p.id))}
               />
               <Button
                 quiet
                 label="Turn away"
                 accessibilityLabel={`Turn ${p.name} away`}
-                onPress={() => void meeting.participants.rejectWaitingRoomRequest(p.id)}
+                onPress={ask(() => meeting.participants.rejectWaitingRoomRequest(p.id))}
               />
             </View>
           ))}
@@ -112,12 +120,12 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
               name={`${p.name}${p.audioEnabled ? "" : " (muted)"}`}
               track={p.videoEnabled ? p.videoTrack : undefined}
             >
-              {call.host ? (
+              {call.host && p.audioEnabled ? (
                 <Button
                   quiet
                   label="Mute"
                   accessibilityLabel={`Mute ${p.name}`}
-                  onPress={() => void p.disableAudio()}
+                  onPress={ask(() => p.disableAudio())}
                 />
               ) : null}
               {onRemove && userId ? (
@@ -153,21 +161,21 @@ function Call({ call, meetingId, onRemove, onOver, onEnd }: Props) {
         <Button
           quiet={!micOn}
           label={micOn ? "Mute microphone" : "Turn microphone on"}
-          onPress={() => void (micOn ? meeting.self.disableAudio() : meeting.self.enableAudio())}
+          onPress={ask(() => (micOn ? meeting.self.disableAudio() : meeting.self.enableAudio()))}
         />
         <Button
           quiet={!camOn}
           label={camOn ? "Turn camera off" : "Turn camera on"}
-          onPress={() => void (camOn ? meeting.self.disableVideo() : meeting.self.enableVideo())}
+          onPress={ask(() => (camOn ? meeting.self.disableVideo() : meeting.self.enableVideo()))}
         />
         {call.host ? (
           <Button
             quiet
             label="Mute everyone"
-            onPress={() => void meeting.participants.disableAllAudio(true)}
+            onPress={ask(() => meeting.participants.disableAllAudio(true))}
           />
         ) : null}
-        <Button quiet label="Leave" onPress={() => leaveCall(meeting)} />
+        <Button quiet label="Leave" onPress={ask(() => meeting.leave())} />
         {onEnd ? (
           <Button
             quiet

@@ -7,10 +7,10 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web",
     "build": "npx eas-cli@18.12.3 build",
     "update": "npx eas-cli@18.12.3 update",
     "postinstall": "node scripts/patch-readium.mjs",
+    "type-check": "expo customize tsconfig.json && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@tanstack/react-query": "5.108.4",
     "babel-preset-expo": "58.0.28",
     "better-auth": "1.7.31",
+    "entities": "8.1.0",
     "expo": "58.1.1",
     "expo-age-range": "58.0.3",
     "expo-asset": "58.0.21",

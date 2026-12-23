@@ -1,31 +1,34 @@
 import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Newspaper, UserPlus } from "phosphor-react-native";
 import { BackHeader } from "@/components/ui/back-header";
 import { NotificationBell } from "@/components/ui/notification-bell";
 import { Fonts } from "@/constants/fonts";
-import { TrendingBookCard } from "@/components/feed/trending-book-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionLabel } from "@/components/ui/section-label";
+import { BookRow } from "@/components/book/book-row";
+import { ErrorState } from "@/components/ui/error-state";
+import { Button } from "@/components/ui/button";
 
-export function FeedListEmpty({ error }: { error: string | null }) {
+export function FeedListEmpty({
+  feed,
+  onFindReaders,
+}: {
+  feed: { error: unknown; refetch: () => unknown };
+  onFindReaders: () => void;
+}) {
   const colors = useColors();
-  if (error) {
-    return (
-      <EmptyState
-        icon={<Newspaper color={colors.error} size={32} weight="regular" />}
-        title="Couldn't load feed"
-        body={error}
-      />
-    );
-  }
+  if (feed.error) return <ErrorState query={feed} />;
   return (
     <EmptyState
       icon={<Newspaper color={colors.brandSubtleText} size={32} weight="regular" />}
       title="Your feed is quiet"
-    />
+      body="What the readers you follow do shows here."
+    >
+      <Button label="Find readers" onPress={onFindReaders} />
+    </EmptyState>
   );
 }
 
@@ -66,7 +69,7 @@ export function FeedHeader() {
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push("/discover-readers" as never)}
+          onPress={() => router.push("/discover-readers")}
           hitSlop={6}
           accessibilityLabel="Find readers"
           className="px-3 py-1 rounded-full border"
@@ -127,24 +130,12 @@ export function PopularSection({
         </Pressable>
       ) : null}
 
-      <SectionLabel style={{ marginBottom: 8 }}>Popular on Foxing this month</SectionLabel>
-      {trending.length === 0 ? (
-        <View className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-          <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textTertiary }}>
-            Nothing popular yet.
-          </Text>
-        </View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 10, paddingRight: 12 }}
-        >
-          {trending.map((b) => (
-            <TrendingBookCard key={b.id} book={b} onPress={onPressBook} />
-          ))}
-        </ScrollView>
-      )}
+      <BookRow
+        title="Popular on Foxing this month"
+        inset={0}
+        books={trending}
+        onOpen={onPressBook}
+      />
 
       {sectionLabel ? (
         <View style={{ marginTop: 18, marginBottom: 6 }}>

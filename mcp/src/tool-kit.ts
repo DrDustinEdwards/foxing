@@ -6,6 +6,7 @@ import {
   adminSchemas,
   confirmLine,
   encodeOffsetCursor,
+  offsetOf,
   STALE_CONFIRM,
   toolResults,
   type ApiCallResult,
@@ -14,7 +15,7 @@ import {
 } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import { z } from "zod";
 
-import { ApiLegError, callAdmin, type ApiEnv } from "./api-client";
+import { ApiLegError, callAdmin, type ApiEnv, type Query } from "./api-client";
 
 export type ToolEnv = Partial<ApiEnv> & Partial<AuditEnv> & { ADMIN_EMAIL?: string };
 
@@ -24,7 +25,7 @@ export type ToolDefinition = KitToolDefinition<ToolEnv>;
 export const READER_DATA = "foxing-reader-data";
 
 const results = toolResults();
-export const { ok, said, inputError } = results;
+export const { ok, inputError } = results;
 export const refusal = (result: ApiCallResult) => results.refusal(result, "The Foxing admin API");
 const wrapperFailure = (cause: unknown) => results.wrapperFailure(cause, "the Foxing admin API");
 const { confirmationFor, isConfirmed } = adminConfirm({
@@ -56,21 +57,37 @@ export function single(
   });
 }
 
+/** The page a tool's `limit` and `cursor` ask the admin API for. */
+export const pageQuery = (args: Record<string, unknown>) => ({
+  limit: args.limit as number | undefined,
+  offset: args.cursor ? offsetOf(args) : undefined,
+});
+
+/** The API's page, its next offset as the cursor a client passes back. */
+export function cursorPage(data: unknown): Record<string, unknown> {
+  const { next_offset: next, ...rest } = (data ?? {}) as Record<string, unknown>;
+  return { ...rest, next_cursor: typeof next === "number" ? encodeOffsetCursor(next) : null };
+}
+
+/** The arguments that were passed, under the API's names. */
+export const renamed = (args: Record<string, unknown>, map: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(map)
+      .filter(([from]) => args[from] !== undefined)
+      .map(([from, to]) => [to, args[from]]),
+  );
+
 export function apiPageResult(
   env: ToolEnv,
   path: string,
-  query: Record<string, string | number | undefined>,
+  query: Query,
   outside: string | null,
   signal?: AbortSignal,
 ) {
   return guarded(async () => {
     const result = await callAdmin(env, "GET", path, { signal, query });
     if (!result.ok) return refusal(result);
-    const { next_offset: next, ...rest } = (result.data ?? {}) as Record<string, unknown>;
-    return ok(
-      { ...rest, next_cursor: typeof next === "number" ? encodeOffsetCursor(next) : null },
-      outside,
-    );
+    return ok(cursorPage(result.data), outside);
   });
 }
 
@@ -95,7 +112,7 @@ export async function confirmed(
     expires_at: issued.expiresAt,
     preview,
   };
-  return said(pending, confirmLine(tool));
+  return results.said(pending, confirmLine(tool));
 }
 
 /** Applies field edits with a PATCH, then a second POST (publish or staff pick); a refused second step is prefixed with `partial` when the edits stood. */
@@ -149,13 +166,6 @@ export const limitSchema = z
 
 export const apiPage = z.looseObject({
   items: z.array(record),
-  has_more: z.boolean(),
-  next_cursor: z.string().nullable(),
-});
-
-export const localPage = z.object({
-  items: z.array(z.unknown()),
-  total: z.number().int(),
   has_more: z.boolean(),
   next_cursor: z.string().nullable(),
 });

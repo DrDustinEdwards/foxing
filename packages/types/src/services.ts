@@ -1,16 +1,14 @@
-// Around a read: Today, money, uploads and releases, the AI helper, reports, the account (CONTRACT.md).
+// Around a read: Today, money, uploads and releases, the AI helper, reports, the account.
 import type { BookRef, NextCursor, ProfileSummary, ReportReason, ReportTarget } from "./common";
 import type { Locator } from "./reader";
 import type {
   BookChapter,
   JoinReadInput,
   MyReadCard,
-  ReadBookKind,
   ReadChapterItem,
   ReadPrice,
   ReadRef,
   ReadState,
-  ReaderChapter,
   SeatRole,
 } from "./reads";
 
@@ -49,31 +47,25 @@ export type NotificationCategory =
   | "milestones"
   | "messages";
 
-export type ReadNotificationType =
-  | "chapter_open"
-  | "leader_note"
-  | "read_starting"
-  | "seat_confirmed"
-  | "seat_approved"
-  | "seat_invited"
-  | "payment_problem"
-  | "read_changed"
-  | "chapter_not_ready"
-  | "read_cancelled"; // codespell:ignore
-
-/** A notification's `data`: where a tap goes. */
-export interface NotificationTarget {
+/** A notification's `data`: where a tap goes. A type and not an interface, so a phone that knows no more than "an object" takes it. */
+export type NotificationTarget = {
   readId?: string;
   /** The group a poll, meeting, announcement or reply is in: a read or a book club. */
   clubId?: string;
+  /** `clubId` is a book club. */
+  isClub?: true;
   chapterId?: string;
   threadId?: string;
+  meetingId?: string;
   orderId?: string;
   /** A one-to-one conversation. */
   conversationId?: string;
+  /** What a reaction was given to. */
+  targetType?: string;
+  targetId?: string;
   /** A page of the reader's own that no read or club leads to. */
   page?: "payouts" | "admin/reports";
-}
+};
 
 export interface ReadNotificationPrefs {
   categories: Partial<Record<NotificationCategory, boolean>>;
@@ -102,12 +94,6 @@ export interface ReadProfileFields {
   notificationPrefs: ReadNotificationPrefs;
 }
 
-export interface RegisterPushInput {
-  /** The Expo push token, as today. */
-  token: string;
-  platform: "ios" | "android";
-}
-
 // Money
 
 export type OrderStatus =
@@ -132,7 +118,7 @@ export interface Order {
   provider: "stripe" | "apple" | "google";
   /** The store took the money for something that had ended by then: the buyer asks the store for it back. An "expired" store order without this may still be paid. */
   storeOwesRefund: boolean;
-  /** The price of one seat, or of Plus for its period. */
+  /** The price of one seat, or of Plus for its period; "share" is one person's part of a meeting's cost. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */
   seatCount: number;
@@ -258,13 +244,9 @@ export interface UploadItem {
   createdAt: number;
 }
 
-export interface AiAllowedInput {
-  aiAllowed: boolean;
-}
-
 export type RightsBasis = "own_work" | "licensed" | "public_domain";
 
-export interface RightsInput {
+interface RightsInput {
   basis: RightsBasis;
   statement: string;
 }
@@ -328,23 +310,6 @@ export interface ReleaseChapterText {
   html: string;
 }
 
-/** GET /books/:id/reader. The file is GET /books/:id/file on the phone, /reader-assets/<slug>/ on the web. */
-export interface BookReaderPage {
-  book: BookRef & {
-    language: string;
-    kind: ReadBookKind | "upload";
-    aiAllowed: boolean;
-    /** Changes when the file does: the ETag of GET /books/:id/file. */
-    fileVersion: string;
-  };
-  initialLocator: Locator | null;
-  /** Every chapter's title; the files hold only those open to this viewer. */
-  chapters: BookChapter[];
-  progress: ReaderChapter[];
-  /** The viewer's active seats in reads of this book. */
-  reads: (ReadRef & { role: SeatRole; chapters: ReadChapterItem[] })[];
-}
-
 // The AI helper and the dictionary
 
 export type CompanionAction =
@@ -381,14 +346,6 @@ export interface CompanionDone {
   nearLimit: boolean;
 }
 
-/** One stored summary per chapter and version of its text. Server and model only; no endpoint returns it. */
-export interface ChapterDigest {
-  chapterId: string;
-  textHash: string;
-  summary: string;
-  characters: { name: string; description: string }[];
-}
-
 export interface DictionarySense {
   partOfSpeech: string;
   definition: string;
@@ -404,12 +361,12 @@ export interface DictionaryEntry {
    * leaf, leave) and the selection's other spelling ("But": the surname). `url` is each one's own source page.
    */
   related: { word: string; url: string; senses: DictionarySense[] }[];
-  credit: { source: string; license: string; url: string };
+  credit: { source: string; license: string; licenseUrl: string; url: string };
 }
 
 // Safety
 
-export interface ReportInput {
+interface ReportInput {
   targetType: ReportTarget;
   targetId: string;
   reason: ReportReason;
@@ -439,19 +396,9 @@ export interface CloseReadReportInput {
   action: "remove" | "dismiss";
 }
 
-export interface AdminReport extends ReadReport {
-  note: string | null;
-  reporter: ProfileSummary | null;
-  read: ReadRef | null;
-}
-
-export interface CloseAdminReportInput {
-  action: "remove" | "suspend" | "dismiss";
-}
-
 // Account
 
-/** GET /account/reads: what deleting the account does to each read the person leads. */
+/** What deleting the account does to a read the person leads. */
 export interface AccountRead {
   read: ReadRef;
   state: ReadState;
@@ -459,12 +406,8 @@ export interface AccountRead {
   /** `keep` is a finished read of the leader's own release: nothing to hand over or cancel, and it goes with the account. */
   outcome: "hand_over" | "cancel" | "keep";
   /** Who may take it over; empty when nobody may. */
-  candidates: { userId: string; name: string; role: SeatRole }[];
+  candidates: { userId: string; name: string; username: string | null; role: SeatRole }[];
   suggested: string | null;
+  /** What its readers are given back if it is canceled. */
   refundCents: number;
-}
-
-export interface DeleteAccountInput {
-  /** Read id to its new leader, or null to cancel the read with refunds. */
-  successors: Record<string, string | null>;
 }

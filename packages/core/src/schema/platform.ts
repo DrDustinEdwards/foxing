@@ -1,4 +1,4 @@
-// notifications are written only by core event handlers; admin_audit_log records every admin/operator write.
+// admin_audit_log records every admin/operator write.
 import { sqliteTable, text, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
@@ -24,6 +24,7 @@ export const notifications = sqliteTable(
     index("notifications_created_idx").on(t.createdAt),
     index("notifications_deliver_idx").on(t.deliverAt),
     uniqueIndex("notifications_dedupe_uq").on(t.userId, t.dedupeKey),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt, t.id),
   ],
 );
 
@@ -47,14 +48,18 @@ export const announcements = sqliteTable(
   (t) => [index("announcements_active_idx").on(t.isActive, t.placement)],
 );
 
-export const adminAuditLog = sqliteTable("admin_audit_log", {
-  id: idPk(),
-  action: text("action").notNull(),
-  params: json<Record<string, unknown>>("params"),
-  actor: text("actor"),
-  sourceIp: text("source_ip"),
-  performedAt: ts("performed_at").notNull(),
-});
+export const adminAuditLog = sqliteTable(
+  "admin_audit_log",
+  {
+    id: idPk(),
+    action: text("action").notNull(),
+    params: json<Record<string, unknown>>("params"),
+    actor: text("actor"),
+    sourceIp: text("source_ip"),
+    performedAt: ts("performed_at").notNull(),
+  },
+  (t) => [index("admin_audit_log_at_idx").on(t.performedAt)],
+);
 
 export const pushTokens = sqliteTable(
   "push_tokens",
@@ -65,7 +70,7 @@ export const pushTokens = sqliteTable(
     createdAt: createdAt(),
     lastSeenAt: ts("last_seen_at"),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.token] })],
+  (t) => [primaryKey({ columns: [t.userId, t.token] }), index("push_tokens_token_idx").on(t.token)],
 );
 
 // An Expo ticket waiting for its receipt, where a token Apple or Google has dropped first shows (about 15 minutes after the send).

@@ -4,17 +4,13 @@ import { Flame } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionBlock } from "@/components/ui/section-label";
+import { CARD } from "@/components/ui/card";
 
-export function StreakCard({
-  streak,
-  colors,
-}: {
-  streak: W.Streak | null;
-  colors: ReturnType<typeof useColors>;
-}) {
+export function StreakCard({ streak }: { streak: W.Streak | null }) {
+  const colors = useColors();
   return (
     <SectionBlock title="Streak" inset={0}>
-      <View className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
+      <View className={`${CARD} p-4`}>
         <View className="flex-row items-center">
           <Flame color={colors.brandUi} size={42} weight="fill" />
           <View style={{ marginLeft: 14, flex: 1 }}>

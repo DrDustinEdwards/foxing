@@ -4,13 +4,13 @@ import {
   ROOM_QUIET,
   ROOM_RULES,
   roomLine,
-  useLiveRoomStatus,
   useRoomDoor,
   useRoomStatus,
 } from "@foxing/client/video-rooms";
 import { useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, View } from "react-native";
-import { Heading, Line, Problem } from "@/components/reads/lead-ui";
+import { AdultStep } from "@/components/reads/pay";
+import { Heading, Line, Problem } from "@/components/ui/form-parts";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
 import { ErrorScreen } from "@/components/ui/error-state";
@@ -22,9 +22,9 @@ import { useColors } from "@/constants/colors";
 export default function RoomScreen() {
   const colors = useColors();
   const { meetingId } = useLocalSearchParams<{ meetingId: string }>();
-  const query = useRoomStatus(meetingId);
-  const status = useLiveRoomStatus(meetingId);
   const door = useRoomDoor(meetingId);
+  const query = useRoomStatus(meetingId, undefined, !door.call);
+  const status = query.data;
 
   if (query.isPending)
     return (
@@ -63,6 +63,7 @@ export default function RoomScreen() {
                 <Line key={rule}>{rule}</Line>
               ))}
             </View>
+            {status.refusal?.code === "adult_required" ? <AdultStep words="A video room" /> : null}
             {mayEnter(status) && door.open ? (
               <Button
                 label={status.state === "open" ? "Join the call" : "Open the room"}

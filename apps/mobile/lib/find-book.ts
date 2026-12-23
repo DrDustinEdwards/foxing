@@ -1,13 +1,16 @@
 import type * as W from "@foxing/types";
 import { api } from "@/lib/api";
 
+/** Letters and numbers of any script, with accents taken off, so "Les Misérables" meets "Les Miserables". */
 const norm = (s: string) =>
   s
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** The catalog's book whose title begins with this one, by an author of this surname when one is known; or null. */
+/** The catalog's book of this title, else one whose title goes on after it, by an author of this surname when one is known; or null. */
 export async function findCatalogBook(
   rawTitle: string,
   author: string | null,
@@ -18,14 +21,37 @@ export async function findCatalogBook(
     norm(author ?? "")
       .split(" ")
       .pop() ?? "";
-  // A title with no a-z0-9 (non-Latin, punctuation) would match any book by that surname.
+  // A title of punctuation alone would match any book by that surname.
   if (!title) return null;
   const page = await api.get<W.SearchPage>(
     `/search?q=${encodeURIComponent(`${title} ${surname}`.trim())}`,
   );
+  const theirs = page.books.filter((b) => !surname || norm(b.author).split(" ").includes(surname));
   return (
-    page.books.find(
-      (b) => norm(b.title).startsWith(title) && (!surname || norm(b.author).includes(surname)),
-    ) ?? null
+    theirs.find((b) => norm(b.title) === title) ??
+    // The catalog's title may carry a subtitle.
+    theirs.find((b) => norm(b.title.split(/[:;(]/)[0]!) === title) ??
+    null
   );
+}
+
+/** The title a shop's or a book site's link to one book spells out; null when it names none. */
+export function titleFromBookUrl(input: string): string | null {
+  const link = input.trim();
+  let parts: string[];
+  try {
+    const { pathname } = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`);
+    parts = pathname.split("/").map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  // Amazon's path is /Title-Words/dp/ISBN/ref=..., so the title is what comes before the store's own number.
+  const shop = parts.findIndex((p) => p === "dp" || p === "gp");
+  const slug = (shop > 0 ? parts.slice(0, shop) : parts).filter(Boolean).pop() ?? "";
+  const title = slug
+    .replace(/\.html?$/i, "")
+    .replace(/^\d+[._-]/, "")
+    .replace(/[\s._-]+/g, " ")
+    .trim();
+  return /\p{L}/u.test(title) ? title : null;
 }

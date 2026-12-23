@@ -1,10 +1,10 @@
 import { Screen } from "@/components/ui/screen";
-import { View, Text, Pressable } from "react-native";
-import { CaretUp, Sparkle } from "phosphor-react-native";
+import { View, Text, Pressable, type ViewProps } from "react-native";
+import { CaretUp, Moon, Sparkle } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import type { MenuInitialView } from "@/components/reader/menu-sheet";
 import { FromWriter } from "@/components/reader/from-writer";
+import type { MenuView } from "@/components/reader/menu-sheet";
 import { ProgressSlider } from "@/components/reader/progress-slider";
 import type { SleepTimerOption } from "@/components/reader/sleep-timer-sheet";
 import { formatRemaining } from "@/components/reader/reader-screen-helpers";
@@ -12,6 +12,7 @@ import { formatRemaining } from "@/components/reader/reader-screen-helpers";
 export function ReaderBottomBar({
   bookId,
   chromeBg,
+  touches,
   isTablet,
   progress,
   chapterTitle,
@@ -19,13 +20,14 @@ export function ReaderBottomBar({
   presenceCount,
   sleepTimer,
   sleepRemainingMs,
-  isPdf,
   onJump,
   onOpenClub,
   onOpenMenu,
 }: {
   bookId: string;
   chromeBg: string;
+  /** Keep the bar up while it is touched. */
+  touches: ViewProps;
   isTablet: boolean;
   progress: number;
   chapterTitle: string;
@@ -33,12 +35,13 @@ export function ReaderBottomBar({
   presenceCount: number;
   sleepTimer: SleepTimerOption | null;
   sleepRemainingMs: number | null;
-  isPdf: boolean;
   onJump: (fraction: number) => void;
   onOpenClub: () => void;
-  onOpenMenu: (view: MenuInitialView) => void;
+  onOpenMenu: (view: MenuView) => void;
 }) {
   const colors = useColors();
+  const sleepLeft =
+    sleepTimer?.kind === "minutes" ? formatRemaining(sleepRemainingMs ?? 0) : "End of chapter";
   return (
     <Screen
       bare
@@ -47,6 +50,7 @@ export function ReaderBottomBar({
       className="absolute bottom-0 left-0 right-0"
     >
       <View
+        {...touches}
         style={{
           backgroundColor: chromeBg,
           borderTopWidth: 1,
@@ -57,16 +61,11 @@ export function ReaderBottomBar({
         }}
       >
         <FromWriter bookId={bookId} />
-        <ProgressSlider
-          value={progress}
-          onSlidingComplete={(fraction) => {
-            onJump(fraction);
-          }}
-        />
+        <ProgressSlider value={progress} onSlidingComplete={onJump} />
         <View className="flex-row items-center" style={{ marginTop: 8 }}>
           {clubName !== null ? (
             <Pressable
-              onPress={() => onOpenClub()}
+              onPress={onOpenClub}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`${clubName} club panel`}
@@ -112,8 +111,6 @@ export function ReaderBottomBar({
               </Text>
             </Pressable>
           ) : null}
-          {/* Chapter label on the left, a prominent percent read-out on
-                  the right so progress is legible at a glance. */}
           <Text
             numberOfLines={1}
             style={{
@@ -138,60 +135,26 @@ export function ReaderBottomBar({
           </Text>
           {sleepTimer ? (
             <View
+              accessible
+              accessibilityLabel={`Sleep timer: ${sleepLeft}`}
+              className="flex-row items-center"
               style={{
+                gap: 4,
                 marginRight: 8,
                 paddingHorizontal: 6,
                 paddingVertical: 2,
                 borderRadius: 4,
                 backgroundColor: colors.bgSelected,
               }}
-              accessibilityLabel="Sleep timer active"
             >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 11,
-                  color: colors.brandText,
-                }}
-              >
-                {sleepTimer.kind === "end_of_chapter"
-                  ? "EOC"
-                  : sleepRemainingMs != null
-                    ? formatRemaining(sleepRemainingMs)
-                    : sleepTimer.kind === "minutes"
-                      ? `${sleepTimer.minutes}:00`
-                      : ""}
+              <Moon color={colors.brandText} size={12} weight="fill" />
+              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
+                {sleepLeft}
               </Text>
             </View>
           ) : null}
-          {isPdf ? (
-            <View
-              style={{
-                marginRight: 8,
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                borderRadius: 4,
-                backgroundColor: colors.bgSelected,
-              }}
-              accessibilityLabel="PDF mode"
-            >
-              <Text
-                style={{
-                  fontFamily: Fonts.uiMedium,
-                  fontSize: 9,
-                  color: colors.brandText,
-                  letterSpacing: 0.6,
-                }}
-              >
-                PDF
-              </Text>
-            </View>
-          ) : null}
-          {/* Companion button: opens the This book and chapter tools. */}
           <Pressable
-            onPress={() => {
-              onOpenMenu("companion");
-            }}
+            onPress={() => onOpenMenu("companion")}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Companion"
@@ -218,9 +181,7 @@ export function ReaderBottomBar({
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => {
-              onOpenMenu("secondary");
-            }}
+            onPress={() => onOpenMenu("secondary")}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="More actions"

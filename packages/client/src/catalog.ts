@@ -1,7 +1,8 @@
 // Catalog hooks. All but recommendations are the same for every reader.
 import type * as W from "@foxing/types";
+import { useDebounced } from "capsomer/react/form-hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { qs } from "./http";
+import { qs, path } from "./http";
 import { type CatalogQuery, keys } from "./keys";
 import { useApi } from "./provider";
 import { useSeededQuery } from "capsomer/react/data";
@@ -21,15 +22,25 @@ export function useBrowse(query: CatalogQuery) {
   });
 }
 
-export function useSearch(q: string, query: CatalogQuery = {}) {
+/** Search as the reader types: it waits for a pause, asks for nothing under two characters, and keeps the last answer up while the next loads. */
+export function useSearch(q: string) {
   const api = useApi();
-  const term = q.trim();
-  return useQuery({
-    queryKey: keys.search(term, query),
-    queryFn: () => api.get<W.SearchPage>(`/search${qs({ q: term, ...query })}`),
-    enabled: term.length > 0,
+  const typed = q.trim().length < 2 ? "" : q.trim();
+  const term = useDebounced(typed, 250);
+  const { data, error, isError, isFetching, refetch } = useQuery({
+    queryKey: keys.search(term),
+    queryFn: ({ signal }) => api.get<W.SearchPage>(`/search${qs({ q: term })}`, signal),
+    enabled: term !== "",
     placeholderData: keepPreviousData,
   });
+  return {
+    data: typed ? data : undefined,
+    error,
+    isError,
+    refetch,
+    /** The answer to what is typed now is still to come. */
+    isFetching: typed !== term || isFetching,
+  };
 }
 
 export function useBookPage<S extends W.BookPage | undefined = undefined>(
@@ -40,7 +51,7 @@ export function useBookPage<S extends W.BookPage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.book(idOrSlug),
-      queryFn: () => api.get<W.BookPage>(`/books/${encodeURIComponent(idOrSlug)}`),
+      queryFn: () => api.get<W.BookPage>(path`/books/${idOrSlug}`),
     },
     seed,
   );
@@ -51,7 +62,7 @@ export function useAuthor<S extends W.AuthorPage | undefined = undefined>(slug: 
   return useSeededQuery(
     {
       queryKey: keys.author(slug),
-      queryFn: () => api.get<W.AuthorPage>(`/authors/${encodeURIComponent(slug)}`),
+      queryFn: () => api.get<W.AuthorPage>(path`/authors/${slug}`),
     },
     seed,
   );
@@ -71,7 +82,7 @@ export function useRecommendations<S extends W.Recommendations | undefined = und
 export function useRefreshRecommendations() {
   const api = useApi();
   return useWrite<void, W.Recommendations>({
-    write: () => api.get<W.Recommendations>("/recommendations?refresh=1"),
+    write: () => api.post<W.Recommendations>("/recommendations"),
     invalidates: () => [keys.recommendations],
   });
 }
@@ -90,7 +101,7 @@ export function usePickClub(slug: string) {
   const api = useApi();
   return useQuery({
     queryKey: keys.pickClub(slug),
-    queryFn: () => api.get<W.PickClubPage>(`/picks/${encodeURIComponent(slug)}`),
+    queryFn: () => api.get<W.PickClubPage>(path`/picks/${slug}`),
   });
 }
 
@@ -103,7 +114,7 @@ export function useAward(slug: string) {
   const api = useApi();
   return useQuery({
     queryKey: keys.award(slug),
-    queryFn: () => api.get<W.AwardDetail>(`/awards/${encodeURIComponent(slug)}`),
+    queryFn: () => api.get<W.AwardDetail>(path`/awards/${slug}`),
   });
 }
 

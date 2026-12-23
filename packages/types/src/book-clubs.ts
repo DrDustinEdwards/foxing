@@ -1,7 +1,7 @@
 // Book clubs. A club is a standing group that reads one book after another: each book is a read that belongs to the club, and the
 // club's members get a seat in it. A club's own seats, talk, polls and people use the read routes with the club's id
 // (`/reads/:id/join`, `/reads/:id/threads`, `/reads/:id/people` and the rest); only what is the club's alone is here.
-import type { BuyLink } from "./catalog";
+import type { BuyLink, GenreSlug } from "./catalog";
 import type { BookRef, ProfileSummary } from "./common";
 import type {
   CreateReadInput,
@@ -9,9 +9,11 @@ import type {
   ReadCard,
   ReadPageChapter,
   ReadPeoplePage,
+  ReadRef,
   ReadPrice,
+  SetPrice,
 } from "./reads";
-import type { ReadMeeting, ReadNote, ReadPoll, ReadPostItem, ReadThreadItem } from "./talk";
+import type { ReadMeeting, ReadNote, ReadPoll, ReadPostItem, ReadThreadsPage } from "./talk";
 
 /** The club a read belongs to. */
 export interface BookClubRef {
@@ -42,7 +44,7 @@ export interface BookClubCard extends BookClubRef {
   /** What every member may do; the rest is the leaders' alone. */
   memberCan: ClubMemberCan[];
   /** The kinds of book the club reads, as genre slugs (`GENRES`); it is found by them. */
-  genres: string[];
+  genres: GenreSlug[];
   /** The club's dues: once, or each month or year. Null: joining is free. */
   price: ReadPrice | null;
   /** What the club is reading now, newest first; empty between books. */
@@ -110,7 +112,7 @@ export interface BookClubPublicPage {
 }
 
 /** GET /clubs/:idOrSlug for a member. */
-export interface BookClubMemberPage {
+export interface BookClubMemberPage extends ReadThreadsPage {
   view: "member";
   club: BookClubCard;
   /** Whether the club can be given money: its leader can be paid. */
@@ -121,7 +123,6 @@ export interface BookClubMemberPage {
   readBefore: ReadCard[];
   /** The first page of members; the rest is GET /reads/:id/people with the club's id. */
   people: ReadPeoplePage;
-  threads: ReadThreadItem[];
   /** The next book is chosen by a poll here. */
   polls: ReadPoll[];
   meetings: ReadMeeting[];
@@ -153,7 +154,7 @@ export interface WantedBook {
 }
 
 /** A book the club has not read that fits what its members read. */
-export interface SuggestedForClub {
+interface SuggestedForClub {
   book: BookRef;
   reason: string;
 }
@@ -209,10 +210,10 @@ export interface CreateBookClubInput {
   /** Shown once to a new member. */
   welcome?: string;
   /** Up to three genre slugs the club is found by. */
-  genres?: string[];
+  genres?: GenreSlug[];
   /** Asked of a person who joins; the answers go to the leaders. Up to five. */
   joinQuestions?: string[];
-  price?: ReadPrice;
+  price?: SetPrice<"once" | "monthly" | "yearly">;
 }
 
 /** Null clears a field. */
@@ -224,7 +225,7 @@ export type UpdateBookClubInput = Partial<
   about?: string | null;
   coverUrl?: string | null;
   goalBooks?: number | null;
-  price?: ReadPrice | null;
+  price?: SetPrice<"once" | "monthly" | "yearly"> | null;
   websiteUrl?: string | null;
   shopUrl?: string | null;
 };
@@ -256,14 +257,16 @@ export interface ReadKeepsake {
 export interface ClubYear {
   club: { id: string; slug: string | null; name: string };
   year: number;
-  books: { read: { slug: string | null; title: string }; book: BookRef; finished: boolean }[];
+  /** The year the club was made: there is none before it. */
+  firstYear: number;
+  books: { read: ReadRef; book: BookRef; finished: boolean }[];
   members: number;
   meetings: number;
   posts: number;
   notes: number;
   /** The chapter whose thread drew the most posts. */
   mostArgued: {
-    readSlug: string | null;
+    readId: string;
     chapterId: string;
     chapterTitle: string;
     bookTitle: string;
@@ -289,7 +292,7 @@ export interface MeetingPrepChapter {
   chapter: ReadPageChapter;
   /** The leaders' shared notes in it, in book order. */
   leaderNotes: ReadNote[] | null;
-  /** The members' shared notes in it, in book order: the first page; `moreNotes` says the chapter's own page has more. */
+  /** The members' shared notes in it, in book order: the first page; `moreNotes` says the chapter's own page has more notes or talk. */
   groupNotes: ReadNote[] | null;
   moreNotes: boolean;
   /** What was asked and said in the chapter's own talk: its top posts, oldest first. */

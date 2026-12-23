@@ -4,12 +4,21 @@ import { useChapterPage, useUpdateReadChapter } from "@foxing/client";
 import { type LeaderPage, useScheduleDraft } from "@foxing/client/lead";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Check, Line, Problem, confirmAct, useNow, whenText } from "@/components/reads/lead-ui";
+import {
+  Check,
+  confirmAct,
+  inputStyle,
+  Line,
+  Problem,
+  useNow,
+  whenText,
+} from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
-import { inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { momentFrom, momentText } from "@foxing/client/read-form";
+import { MomentPicker } from "@/components/ui/moment-field";
+import { ErrorState } from "@/components/ui/error-state";
 
 function IntroEditor({
   readId,
@@ -31,9 +40,8 @@ function IntroEditor({
   const [typed, setTyped] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  if (saved === undefined && chapter.isPending) return <Line tone="dim">Loading...</Line>;
-  if (saved === undefined && !chapter.data)
-    return <Problem error="The intro did not load. Pull down to try again." />;
+  if (saved === undefined && chapter.isPending) return <Line tone="dim">Loading…</Line>;
+  if (saved === undefined && !chapter.data) return <ErrorState query={chapter} />;
 
   async function save() {
     setDone(false);
@@ -62,7 +70,7 @@ function IntroEditor({
       />
       <View className="flex-row items-center" style={{ gap: 12 }}>
         <Button
-          label={update.pending ? "Saving..." : "Save intro"}
+          label={update.pending ? "Saving…" : "Save intro"}
           quiet
           disabled={update.pending || typed === null}
           onPress={() => void save()}
@@ -93,8 +101,7 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
     now: useNow(),
     toText: momentText,
     fromText: momentFrom,
-    dateProblem:
-      "One of the dates is not a date. Write each as YYYY-MM-DD HH:MM, like 2027-01-15 06:00, and save again.",
+    dateProblem: "One of the dates is not a date. Choose it again.",
   });
   const { book, rows, over, busy, undated, saved, savedIntros, save, change } = draft;
   const hasIntro = (id: string) =>
@@ -120,12 +127,12 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
         Tick the chapters in the read.{" "}
         {read.selfPaced
           ? "This read is self-paced: every chapter is open from the day it is published."
-          : "Dates are on your clock, written YYYY-MM-DD HH:MM on a 24-hour clock; each reader sees them on theirs."}
+          : "Dates are on your clock; each reader sees them on theirs."}
       </Line>
       {book.isError ? (
         <Problem error="The book's chapters did not load. Pull down to try again." />
       ) : null}
-      {book.isPending ? <Line tone="dim">Loading the book's chapters...</Line> : null}
+      {book.isPending ? <Line tone="dim">Loading the book's chapters…</Line> : null}
       {rows.map(({ id, title, was, opened, on, at, fact, introOpen }) => {
         return (
           <View
@@ -142,17 +149,12 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
             {opened ? (
               <Line tone="dim">Opened{was?.opensAt ? ` ${whenText(was.opensAt)}` : ""}</Line>
             ) : on && !read.selfPaced ? (
-              <TextInput
-                value={at}
-                onChangeText={(text) => change(id, { at: text })}
-                editable={!over && !busy}
-                accessibilityLabel={`${title} opens`}
-                accessibilityHint="Year, month, day, then hour and minute"
-                placeholder="YYYY-MM-DD HH:MM"
-                placeholderTextColor={colors.textTertiary}
-                keyboardType="numbers-and-punctuation"
-                maxLength={16}
-                style={[inputStyle(colors), { width: "62%" }]}
+              <MomentPicker
+                label={`${title} opens`}
+                optional
+                value={momentFrom(at)}
+                disabled={over || busy}
+                onChange={(next) => change(id, { at: momentText(next) })}
               />
             ) : null}
             {was && !on && hasIntro(id) ? (
@@ -201,7 +203,7 @@ function Chapters({ page, isLeader, bookId }: Props & { bookId: string }) {
       {over ? null : (
         <View className="flex-row flex-wrap items-center" style={{ gap: 10 }}>
           <Button
-            label={draft.saving ? "Saving..." : "Save the schedule"}
+            label={draft.saving ? "Saving…" : "Save the schedule"}
             disabled={busy}
             onPress={() => void save(false)}
           />

@@ -1,44 +1,26 @@
 // One-to-one messages (messages.ts in @foxing/types). Its own entry, not part of the barrel: only the messages pages load it.
 // A conversation has no live socket: an open one asks again every quarter minute, and whenever its window is looked at again.
 import type * as W from "@foxing/types";
-import { focusManager, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useSeededQuery } from "capsomer/react/data";
-import { useEffect, useState } from "react";
-import { qs } from "./http";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
-import { useWrite } from "./query";
+import { useClockedQuery, useWrite } from "./query";
 
-const all = ["messages"] as const;
-const one = (id: string) => [...all, "one", id] as const;
+const one = (id: string) => [...keys.messages, "one", id] as const;
 const ASK_AGAIN_MS = 15_000;
-
-/** Asks again on a clock while the page is in view (`live` is the phone's word that its screen is the one in front). */
-function useAskAgain<Q extends { refetch: () => unknown }>(
-  query: Q,
-  everyMs: number,
-  live = true,
-): Q {
-  const { refetch } = query;
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => {
-      if (focusManager.isFocused()) void refetch();
-    }, everyMs);
-    return () => clearInterval(timer);
-  }, [refetch, everyMs, live]);
-  return query;
-}
 
 /** The reader's conversations and their two switches. */
 export function useMessages<S extends W.MessagesPage | undefined = undefined>(seed?: S) {
   const api = useApi();
-  return useAskAgain(
-    useSeededQuery(
-      { queryKey: [...all, "list"], queryFn: () => api.get<W.MessagesPage>("/messages") },
-      seed,
-    ),
+  return useClockedQuery(
+    {
+      queryKey: [...keys.messages, "list"],
+      queryFn: () => api.get<W.MessagesPage>("/messages"),
+    },
     ASK_AGAIN_MS * 4,
+    seed,
   );
 }
 
@@ -52,13 +34,13 @@ export function useConversation<S extends W.ConversationPage | undefined = undef
   live = true,
 ) {
   const api = useApi();
-  return useAskAgain(
-    useSeededQuery(
-      { queryKey: one(id), queryFn: () => api.get<W.ConversationPage>(`/messages/${id}`) },
-      seed,
-    ),
-    ASK_AGAIN_MS,
-    live,
+  return useClockedQuery(
+    {
+      queryKey: one(id),
+      queryFn: () => api.get<W.ConversationPage>(path`/messages/${id}`),
+    },
+    live && ASK_AGAIN_MS,
+    seed,
   );
 }
 
@@ -95,7 +77,7 @@ const once = <T extends { id: string }>(rows: T[]) =>
 /** The reader's conversations past the first page: `conversations` is the whole list so far, and `more` loads the next page. */
 export function useAllConversations(page: W.MessagesPage | undefined) {
   const api = useApi();
-  const more = useEarlier([...all, "list"], page?.nextCursor ?? null, (cursor) =>
+  const more = useEarlier([...keys.messages, "list"], page?.nextCursor ?? null, (cursor) =>
     api.get<W.MessagesPage>(`/messages${qs({ cursor })}`),
   );
   return {
@@ -124,7 +106,7 @@ export function useConversationMessages(page: W.ConversationPage) {
   const api = useApi();
   const id = page.conversation.id;
   const more = useEarlier(one(id), page.nextCursor, (cursor) =>
-    api.get<W.ConversationPage>(`/messages/${id}${qs({ cursor })}`),
+    api.get<W.ConversationPage>(path`/messages/${id}` + qs({ cursor })),
   );
   // The newest page is asked for again and again; what it had before is kept as it changes.
   const [last, setLast] = useState(page);
@@ -144,7 +126,7 @@ export function useConversationMessages(page: W.ConversationPage) {
 export function useMessagePeople(enabled = true) {
   const api = useApi();
   return useQuery({
-    queryKey: [...all, "people"],
+    queryKey: [...keys.messages, "people"],
     enabled,
     queryFn: () => api.get<W.MessagePeople>("/messages/people"),
   });
@@ -154,9 +136,9 @@ export function useMessagePeople(enabled = true) {
 export function useMessageWith(userId: string, enabled = true) {
   const api = useApi();
   return useQuery({
-    queryKey: [...all, "with", userId],
+    queryKey: [...keys.messages, "with", userId],
     enabled,
-    queryFn: () => api.get<W.MessageWith>(`/messages/with/${encodeURIComponent(userId)}`),
+    queryFn: () => api.get<W.MessageWith>(path`/messages/with/${userId}`),
   });
 }
 
@@ -167,15 +149,15 @@ export function useStartMessage() {
   const api = useApi();
   return useWrite<W.StartMessageInput, Sent>({
     write: (input) => api.post("/messages", input),
-    invalidates: () => [all],
+    invalidates: () => [keys.messages],
   });
 }
 
 export function useSendMessage() {
   const api = useApi();
   return useWrite<{ conversationId: string; body: string }, Sent>({
-    write: ({ conversationId, body }) => api.post(`/messages/${conversationId}`, { body }),
-    invalidates: () => [all],
+    write: ({ conversationId, body }) => api.post(path`/messages/${conversationId}`, { body }),
+    invalidates: () => [keys.messages],
   });
 }
 
@@ -184,8 +166,8 @@ export function useAnswerRequest() {
   const api = useApi();
   return useWrite<{ conversationId: string; accept: boolean }>({
     write: ({ conversationId, accept }) =>
-      api.post(`/messages/${conversationId}/${accept ? "accept" : "decline"}`),
-    invalidates: () => [all],
+      api.post(path`/messages/${conversationId}/${accept ? "accept" : "decline"}`),
+    invalidates: () => [keys.messages],
   });
 }
 
@@ -193,8 +175,8 @@ export function useAnswerRequest() {
 export function useRemoveMessage() {
   const api = useApi();
   return useWrite<{ messageId: string }>({
-    write: ({ messageId }) => api.delete(`/messages/sent/${messageId}`),
-    invalidates: () => [all],
+    write: ({ messageId }) => api.delete(path`/messages/sent/${messageId}`),
+    invalidates: () => [keys.messages],
   });
 }
 
@@ -203,7 +185,7 @@ export function useSetMessagesOn() {
   const api = useApi();
   return useWrite<{ on: boolean }, { on: boolean }>({
     write: (input) => api.put("/me/messages", input),
-    invalidates: () => [all, keys.me],
+    invalidates: () => [keys.messages, keys.me],
   });
 }
 

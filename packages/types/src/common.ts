@@ -2,28 +2,23 @@ export type ShelfStatus = "want" | "reading" | "finished" | "paused" | "abandone
 
 export type Visibility = "private" | "friends" | "public";
 
-export type ReactionTarget =
-  | "annotation"
-  | "club_post"
-  | "club_thread"
-  | "diary_entry"
-  | "reading_list"
-  | "journal_post";
+export const REACTION_TARGETS = ["annotation", "club_post", "diary_entry", "reading_list"] as const;
+export type ReactionTarget = (typeof REACTION_TARGETS)[number];
 
-export type ReportTarget =
-  | "club_post"
-  | "club_thread"
-  | "annotation"
-  | "profile"
-  | "book_review"
-  | "reader_list"
-  | "ai_answer"
-  | "read"
-  | "video_call"
-  | "message";
+export const REPORT_TARGETS = [
+  "club_post",
+  "club_thread",
+  "annotation",
+  "profile",
+  "book_review",
+  "reader_list",
+  "ai_answer", // a companion answer, reported by the reader it was written for
+  "read", // the read itself: it is about its leader, so it goes to the admin alone
+  "video_call", // a person in a meeting's video room; the id is "<meeting id>:<their user id>"
+  "message", // a one-to-one message, reported by the reader it was sent to: it goes to the admin alone
+] as const;
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "child_safety" | "other";
-
-export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
 
 export interface ProfileSummary {
   id: string;
@@ -51,5 +46,17 @@ export interface BookRef {
   coverUrl: string | null;
 }
 
-/** `<ms>.<id>` of the last row, for `?cursor=`, or null on the last page. A page is 50 rows. */
+/** An opaque string for `?cursor=`, or null on the last page. */
 export type NextCursor = string | null;
+
+/** The highlight colors, named so a highlight looks the same wherever it is opened. */
+export const HIGHLIGHT_COLORS = [
+  "amber",
+  "auburn",
+  "yellow",
+  "sage",
+  "cobalt",
+  "crimson",
+  "purple",
+] as const;
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];

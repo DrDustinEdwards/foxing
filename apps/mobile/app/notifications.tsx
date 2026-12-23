@@ -1,61 +1,105 @@
-import { useMarkNotificationsRead, useNotifications } from "@foxing/client";
+import { keys, useMarkNotificationsRead, useNotificationPages } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { useCallback, useMemo } from "react";
-import { View, Text, Pressable, FlatList, ActivityIndicator, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  UserPlus,
-  ChatCircleDots,
-  Heart,
-  Trophy,
   Bell,
-  UsersThree,
+  BookOpen,
   CalendarBlank,
   ChartBar,
+  ChatCircleDots,
+  EnvelopeSimple,
+  Flag,
+  Gift,
+  Heart,
+  type Icon,
   Megaphone,
+  Money,
+  Trophy,
+  UserPlus,
+  UsersThree,
 } from "phosphor-react-native";
+import { ActivityIndicator, Pressable, SectionList, Text, View } from "react-native";
+import { BackHeader } from "@/components/ui/back-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { notificationRoute } from "@/lib/notification-route";
+import { Problem, ShowMore } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
+import { Screen } from "@/components/ui/screen";
+import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { notificationRoute } from "@/lib/notification-route";
 import { relativeTime } from "@/lib/relative-time";
-import { SectionLabel } from "@/components/ui/section-label";
-import { BackHeader } from "@/components/ui/back-header";
-import { Screen } from "@/components/ui/screen";
 
-type BucketKey = "today" | "week" | "earlier";
-const BUCKETS: Array<{ key: BucketKey; label: string }> = [
-  { key: "today", label: "Today" },
-  { key: "week", label: "This Week" },
-  { key: "earlier", label: "Earlier" },
-];
+/** What each kind (core's notificationTypeValues) is about; a kind with none of these is a bell. */
+const ICONS: Record<string, Icon> = {
+  new_follower: UserPlus,
+  club_request: UsersThree,
+  club_approval: UsersThree,
+  club_ownership: UsersThree,
+  seat_confirmed: UsersThree,
+  seat_approved: UsersThree,
+  seat_invited: UsersThree,
+  thread_reply: ChatCircleDots,
+  post_reply: ChatCircleDots,
+  mention: ChatCircleDots,
+  message_request: EnvelopeSimple,
+  message: EnvelopeSimple,
+  poll: ChartBar,
+  meeting_reminder: CalendarBlank,
+  read_changed: CalendarBlank,
+  read_cancelled: CalendarBlank,
+  announcement: Megaphone,
+  leader_note: Megaphone,
+  reaction: Heart,
+  badge_earned: Trophy,
+  goal_met: Trophy,
+  chapter_open: BookOpen,
+  chapter_not_ready: BookOpen,
+  read_starting: BookOpen,
+  payment_problem: Money,
+  payout_problem: Money,
+  money_back: Money,
+  money_received: Money,
+  gift_claimed: Gift,
+  report_received: Flag,
+  report_urgent: Flag,
+};
+
+/** Today and the week before it are the reader's own days, from midnight. */
+function sections(rows: W.NotificationItem[]) {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const week = new Date(today);
+  week.setDate(week.getDate() - 6);
+  return [
+    { title: "Today", data: rows.filter((n) => n.createdAt >= today) },
+    {
+      title: "This week",
+      data: rows.filter((n) => n.createdAt < today && n.createdAt >= week.getTime()),
+    },
+    { title: "Earlier", data: rows.filter((n) => n.createdAt < week.getTime()) },
+  ].filter((s) => s.data.length > 0);
+}
 
 export default function NotificationsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const notifications = useNotifications();
+  const query = useNotificationPages();
   const markRead = useMarkNotificationsRead();
-  const rows = useMemo(() => notifications.data?.notifications ?? [], [notifications.data]);
-  const unreadCount = notifications.data?.unread ?? 0;
+  const pull = usePull([keys.notifications]);
+  const pages = query.data?.pages;
 
-  const onTap = useCallback(
-    (n: W.NotificationItem) => {
-      if (!n.isRead) markRead.fire({ ids: [n.id] });
-      const route = notificationRoute(n);
-      if (route) router.push(route as never);
-    },
-    [markRead, router],
-  );
-
-  const onMarkAll = useCallback(() => markRead.fire(), [markRead]);
-
-  const buckets = useMemo(() => groupByBucket(rows), [rows]);
+  const open = (n: W.NotificationItem) => {
+    if (!n.isRead) markRead.fire({ ids: [n.id] });
+    const route = notificationRoute(n);
+    if (route) router.push(route);
+  };
 
   return (
     <Screen>
       <BackHeader title="Notifications">
-        {unreadCount > 0 ? (
-          <Pressable onPress={onMarkAll} hitSlop={8} accessibilityRole="button">
+        {pages?.[0]?.unread ? (
+          <Pressable onPress={() => markRead.fire()} hitSlop={8} accessibilityRole="button">
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
               Mark all read
             </Text>
@@ -63,58 +107,55 @@ export default function NotificationsScreen() {
         ) : null}
       </BackHeader>
 
-      {notifications.isPending ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brandUi} />
-        </View>
-      ) : notifications.isError && !notifications.data ? (
-        <ErrorState onRetry={() => void notifications.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState />
+      {query.isPending ? (
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+      ) : !pages ? (
+        <ErrorState query={query} />
       ) : (
-        <FlatList
-          data={flattenBuckets(buckets)}
-          keyExtractor={(item) =>
-            item.kind === "header" ? `h:${item.bucket}` : `n:${item.row.id}`
-          }
-          renderItem={({ item }) =>
-            item.kind === "header" ? (
-              <SectionLabel style={{ marginTop: 16, marginBottom: 6, paddingHorizontal: 16 }}>
-                {item.label}
-              </SectionLabel>
-            ) : (
-              <NotificationRowView row={item.row} onPress={() => onTap(item.row)} />
-            )
-          }
-          contentContainerStyle={{ paddingBottom: 32 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={notifications.isRefetching}
-              onRefresh={() => void notifications.refetch()}
-              tintColor={colors.brandUi}
-              colors={[colors.brandUi]}
+        <SectionList
+          sections={sections(pages.flatMap((p) => p.notifications))}
+          keyExtractor={(n) => n.id}
+          renderItem={({ item }) => <Row n={item} onPress={() => open(item)} />}
+          renderSectionHeader={({ section }) => (
+            <SectionLabel style={{ marginTop: 16, marginBottom: 6 }}>{section.title}</SectionLabel>
+          )}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 12, paddingBottom: 32 }}
+          ListHeaderComponent={<Problem error={markRead.error} />}
+          ListEmptyComponent={
+            <EmptyState
+              icon={<Bell color={colors.brandSubtleText} size={28} />}
+              title="You're all caught up."
             />
           }
+          ListFooterComponent={<ShowMore list={query} />}
+          onEndReached={() => {
+            if (query.hasNextPage && !query.isFetching) void query.fetchNextPage();
+          }}
+          refreshControl={pull}
         />
       )}
     </Screen>
   );
 }
 
-function NotificationRowView({ row, onPress }: { row: W.NotificationItem; onPress: () => void }) {
+function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
   const colors = useColors();
-  const Icon = iconFor(row.type);
-  const unread = !row.isRead;
+  const Kind = ICONS[n.type] ?? Bell;
+  const when = relativeTime(n.createdAt);
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={[n.isRead ? null : "Unread", n.title, n.body, when]
+        .filter(Boolean)
+        .join(". ")}
       onPress={onPress}
-      className="flex-row items-start mx-3 mb-2 p-3 rounded-2xl border"
+      className="flex-row items-start mb-2 p-3 rounded-2xl border"
       style={{
         borderColor: colors.borderSubtle,
-        backgroundColor: unread ? colors.bgSelected : colors.bgSurface,
-        borderLeftWidth: unread ? 3 : 1,
-        borderLeftColor: unread ? colors.brandUi : colors.borderSubtle,
+        backgroundColor: n.isRead ? colors.bgSurface : colors.bgSelected,
+        borderLeftWidth: n.isRead ? 1 : 3,
+        borderLeftColor: n.isRead ? colors.borderSubtle : colors.brandUi,
       }}
     >
       <View
@@ -128,17 +169,16 @@ function NotificationRowView({ row, onPress }: { row: W.NotificationItem; onPres
           marginRight: 12,
         }}
       >
-        {/* oxlint-disable-next-line react/static-components -- iconFor returns one of the module's icon components, never a new one */}
-        <Icon color={colors.brandSubtleText} size={18} weight="regular" />
+        <Kind color={colors.brandSubtleText} size={18} />
       </View>
       <View style={{ flex: 1 }}>
         <Text
           style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {row.title}
+          {n.title}
         </Text>
-        {row.body ? (
+        {n.body ? (
           <Text
             style={{
               fontFamily: Fonts.body,
@@ -149,106 +189,15 @@ function NotificationRowView({ row, onPress }: { row: W.NotificationItem; onPres
             }}
             numberOfLines={2}
           >
-            {row.body}
+            {n.body}
           </Text>
         ) : null}
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textTertiary, marginTop: 4 }}
+          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
         >
-          {relativeTime(row.createdAt)}
+          {when}
         </Text>
       </View>
     </Pressable>
   );
-}
-
-function EmptyState() {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 32,
-      }}
-    >
-      <View
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: 32,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors.brandSubtle,
-          marginBottom: 16,
-        }}
-      >
-        <Bell color={colors.brandSubtleText} size={28} weight="regular" />
-      </View>
-      <Text
-        style={{
-          fontFamily: Fonts.display,
-          fontSize: 18,
-          color: colors.textPrimary,
-          textAlign: "center",
-        }}
-      >
-        You're all caught up.
-      </Text>
-    </View>
-  );
-}
-
-function iconFor(type: string) {
-  switch (type) {
-    case "new_follower":
-      return UserPlus;
-    case "thread_reply":
-    case "post_reply":
-      return ChatCircleDots;
-    case "reaction":
-      return Heart;
-    case "goal_met":
-      return Trophy;
-    case "club_request":
-    case "club_approval":
-      return UsersThree;
-    case "announcement":
-      return Megaphone;
-    case "poll":
-      return ChartBar;
-    case "meeting_reminder":
-      return CalendarBlank;
-    default:
-      return Bell;
-  }
-}
-
-function groupByBucket(rows: W.NotificationItem[]): Record<BucketKey, W.NotificationItem[]> {
-  const now = Date.now();
-  const dayMs = 86_400_000;
-  const out: Record<BucketKey, W.NotificationItem[]> = { today: [], week: [], earlier: [] };
-  for (const r of rows) {
-    const age = now - r.createdAt;
-    if (age < dayMs) out.today.push(r);
-    else if (age < dayMs * 7) out.week.push(r);
-    else out.earlier.push(r);
-  }
-  return out;
-}
-
-type ListItem =
-  | { kind: "header"; bucket: BucketKey; label: string }
-  | { kind: "row"; row: W.NotificationItem };
-
-function flattenBuckets(buckets: Record<BucketKey, W.NotificationItem[]>): ListItem[] {
-  const out: ListItem[] = [];
-  for (const b of BUCKETS) {
-    const list = buckets[b.key];
-    if (list.length === 0) continue;
-    out.push({ kind: "header", bucket: b.key, label: b.label });
-    for (const r of list) out.push({ kind: "row", row: r });
-  }
-  return out;
 }

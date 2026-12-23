@@ -1,6 +1,7 @@
 // The notices about a reader's own money: a card that failed, money returned, a donation or a gift taken up, a leader's payouts or
 // sale in trouble. Each is a statement, so it is written in the batch that records the money itself.
 import { sql, type SQL } from "drizzle-orm";
+import { DISPUTE_FEE_CENTS } from "../billing/config";
 import type { Db } from "../db";
 import type { NotificationType } from "../enums";
 import { notifications } from "../schema";
@@ -39,6 +40,23 @@ export function moneyBackNotice(
     body: sql`${`${amount} for `} || ${clubName(to.clubId, to.kind === "plus" ? "Foxing Plus" : undefined)} || ' has been returned to you.'`,
     data: to.clubId ? { readId: to.clubId } : {},
     dedupeKey: `money_back:${to.paymentId}:${refundedCents}`,
+  });
+}
+
+/** To the buyer of something that ended early and was paid for in a phone app: only its store can give the money back. */
+export function askStoreNotice(
+  db: Db,
+  order: { id: string; clubId: string | null; provider: string },
+  userId: string,
+) {
+  const store = order.provider === "apple" ? "Apple" : "Google Play";
+  return noticeStmt(db, {
+    userId,
+    type: "money_back",
+    title: "You can ask for your money back",
+    body: sql`${clubName(order.clubId)} || ${` has ended for you. You paid in the app, so ask ${store} for the refund.`}`,
+    data: order.clubId ? { readId: order.clubId } : {},
+    dedupeKey: `ask_store:${order.id}`,
   });
 }
 
@@ -96,7 +114,7 @@ export function saleDisputedNotice(
   sale: { leaderId: string | null; clubId: string; disputeId: string; isAccepted: boolean },
 ) {
   const rest = sale.isAccepted
-    ? ". It is too small to contest, so it has gone back."
+    ? `. It is too small to contest, so it has gone back. The bank's ${dollars(DISPUTE_FEE_CENTS)} fee and your share come out of what you earn next.`
     : ". Your share of it waits until the bank decides.";
   return noticeStmt(db, {
     userId: sale.leaderId ?? sql`(SELECT creator_id FROM clubs WHERE id = ${sale.clubId})`,

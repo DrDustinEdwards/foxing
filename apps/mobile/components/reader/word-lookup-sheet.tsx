@@ -1,20 +1,20 @@
-import { type CompanionRequest, useDictionary } from "@foxing/client";
+import { useDictionary } from "@foxing/client";
 import type { DictionarySense } from "@foxing/types";
-import { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import { Linking, Text, View } from "react-native";
+import { Button } from "@/components/ui/button";
+import { Line } from "@/components/ui/form-parts";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { CompanionSheet } from "./companion-sheet";
 
 const SENSES_SHOWN = 6;
-const LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 /**
  * A tapped word: the free dictionary's entry first (Wiktionary's, with its credit), and the Plus companion
  * for "More about this word". Either answer can go to the reader's vocabulary.
  */
 export function WordLookupSheet({
-  visible,
   word,
   sentence,
   bookId,
@@ -22,7 +22,6 @@ export function WordLookupSheet({
   onSaveWord,
   onClose,
 }: {
-  visible: boolean;
   word: string;
   sentence: string;
   bookId: string;
@@ -31,24 +30,26 @@ export function WordLookupSheet({
   onClose: () => void;
 }) {
   const colors = useColors();
-  const { data, isPending, isError } = useDictionary(visible ? word : null);
-  const entry = data?.entry;
+  const dictionary = useDictionary(word);
+  const entry = dictionary.data?.entry;
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!visible) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
-    setMore(false);
-    setSaved(false);
-  }, [visible, word]);
-
-  const request: CompanionRequest | null = more
-    ? { action: "word_lookup", bookId, readId, selection: { text: word } }
-    : null;
-  const save = (definition: string) => {
-    setSaved(true);
-    onSaveWord({ word, definition, contextSentence: sentence });
-  };
+  // One word is saved once, with whichever meaning the reader chose.
+  const save = (definition: string) =>
+    saved ? (
+      <Line tone="dim" accessibilityLiveRegion="polite">
+        Saved to your vocabulary.
+      </Line>
+    ) : (
+      <Button
+        quiet
+        label="Save to vocabulary"
+        onPress={() => {
+          setSaved(true);
+          onSaveWord({ word, definition, contextSentence: sentence });
+        }}
+      />
+    );
 
   const dim = { fontFamily: Fonts.ui, fontSize: 13, lineHeight: 19, color: colors.textTertiary };
   const link = { fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandText };
@@ -71,20 +72,22 @@ export function WordLookupSheet({
 
   return (
     <CompanionSheet
-      visible={visible}
       title={`Look up “${word}”`}
-      request={request}
+      request={more ? { action: "word_lookup", bookId, readId, selection: { text: word } } : null}
       onClose={onClose}
-      onAnswer={save}
+      under={save}
     >
       <View style={{ gap: 10, marginBottom: 16 }} accessibilityLiveRegion="polite">
-        {isPending ? <Text style={dim}>Looking up…</Text> : null}
-        {isError ? (
-          <Text accessibilityRole="alert" style={dim}>
-            Could not look that up. Try again.
-          </Text>
+        {dictionary.isPending ? <Text style={dim}>Looking up…</Text> : null}
+        {dictionary.isError ? (
+          <>
+            <Line tone="crit">Could not look that up.</Line>
+            <Button quiet label="Try again" onPress={() => void dictionary.refetch()} />
+          </>
         ) : null}
-        {data && !entry ? <Text style={dim}>No dictionary entry for “{word.trim()}”.</Text> : null}
+        {dictionary.data && !entry ? (
+          <Text style={dim}>No dictionary entry for “{word}”.</Text>
+        ) : null}
         {entry ? (
           <>
             {senses(entry.senses)}
@@ -113,28 +116,16 @@ export function WordLookupSheet({
               <Text
                 accessibilityRole="link"
                 className="underline"
-                onPress={() => void Linking.openURL(LICENSE_URL)}
+                onPress={() => void Linking.openURL(entry.credit.licenseUrl)}
               >
                 {entry.credit.license}
               </Text>
               .
             </Text>
-            {entry.senses[0] && !saved ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => save(entry.senses[0].definition)}
-                hitSlop={8}
-              >
-                <Text style={link}>Save to vocabulary</Text>
-              </Pressable>
-            ) : null}
+            {entry.senses[0] && !more ? save(entry.senses[0].definition) : null}
           </>
         ) : null}
-        {more ? null : (
-          <Pressable accessibilityRole="button" onPress={() => setMore(true)} hitSlop={8}>
-            <Text style={link}>More about this word</Text>
-          </Pressable>
-        )}
+        {more ? null : <Button quiet label="More about this word" onPress={() => setMore(true)} />}
       </View>
     </CompanionSheet>
   );

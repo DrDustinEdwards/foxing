@@ -3,12 +3,15 @@
 // it is stored: the page's Content-Security-Policy is the second layer, not the only one.
 //
 // Removed: script, iframe, frame, frameset, object, embed, applet, base, form, meta refresh,
-// and SVG animate and set (they can rewrite an href after the check). Every on* attribute,
-// srcdoc, action and formaction go too, and any link or source whose scheme is not http, https,
-// mailto, tel, a data: image (not SVG), or none at all (a relative link or a fragment).
+// SVG animate and set (they can rewrite an href after the check), processing instructions, and
+// a doctype's own declarations (an entity can hold markup nothing here would see). Every on*
+// attribute, srcdoc, action and formaction go too. An address may be relative or a data: image
+// (not SVG); a link the reader follows may also be http, https, mailto or tel. Nothing else may
+// name another site, which would learn who opened the book.
 // The file is rewritten token by token as it is read, never held whole; attribute and text bytes pass through as written.
 import { Parser } from "htmlparser2";
 import { decodeHTML } from "entities";
+import { localName } from "./epub-package";
 import { BookFileError, UNREADABLE } from "./zip";
 
 const DROP_ELEMENTS = new Set([
@@ -25,7 +28,8 @@ const DROP_ELEMENTS = new Set([
   "set",
 ]);
 const DROP_ATTRIBUTES = new Set(["srcdoc", "action", "formaction", "ping"]);
-const SAFE_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
+const LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
+const ADDRESSES = new Set(["href", "src", "srcset", "poster", "data", "background"]);
 const SAFE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif);/i;
 
 // The parser holds every open element, one tag's attributes and one unfinished token; a crafted file would make each huge.
@@ -33,26 +37,22 @@ const MAX_DEPTH = 5000;
 const MAX_ATTRIBUTES = 1000;
 const MAX_TOKEN_CHARS = 8 * 1024 * 1024;
 
-function localName(name: string): string {
-  return name.slice(name.lastIndexOf(":") + 1).toLowerCase();
-}
-
-function urlAllowed(raw: string): boolean {
+function urlAllowed(raw: string, isLink: boolean): boolean {
   // eslint-disable-next-line no-control-regex
   const value = decodeHTML(raw).replace(/[\u0000- \u007f-\u009f�]/g, "");
+  if (/^[\\/]{2}/.test(value)) return isLink;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value);
   if (!scheme) return true;
   const name = scheme[1].toLowerCase();
-  return SAFE_SCHEMES.has(name) || (name === "data" && SAFE_DATA.test(value));
+  return (isLink && LINK_SCHEMES.has(name)) || (name === "data" && SAFE_DATA.test(value));
 }
 
-function attributeAllowed(name: string, value: string): boolean {
+function attributeAllowed(tag: string, name: string, value: string): boolean {
   const local = localName(name);
   if (local.startsWith("on") || DROP_ATTRIBUTES.has(local)) return false;
-  if (local === "href" || local === "src" || local === "poster" || local === "data") {
-    return urlAllowed(value);
-  }
-  return true;
+  if (!ADDRESSES.has(local)) return true;
+  if (local === "srcset") return value.split(",").every((one) => urlAllowed(one, false));
+  return urlAllowed(value, local === "href" && (tag === "a" || tag === "area"));
 }
 
 /** `onText` is given the readable text, style sheets left out; a tag between two pieces arrives as a space. */
@@ -68,6 +68,7 @@ export async function* cleanBookMarkup(
   let skipDepth = 0;
   let pending: string | null = null; // an open tag not yet written, so <br/> stays self-closing
   let inCdata = false;
+  let inSubset = false; // inside a doctype's own declarations, which end where the first element opens
 
   const flush = () => {
     if (pending !== null) {
@@ -84,8 +85,11 @@ export async function* cleanBookMarkup(
       },
       onprocessinginstruction(_name, data) {
         unfinished = 0;
-        if (skipDepth) return;
+        if (skipDepth || inSubset || !/^(?:\?xml\s|!doctype\s)/i.test(data)) return;
         flush();
+        const subset = data.startsWith("!") ? data.indexOf("[") : -1;
+        inSubset = subset >= 0;
+        if (inSubset) data = data.slice(0, subset).trimEnd();
         // htmlparser2 hands over `?xml version="1.0"?` without its closing "?"; a declaration without it is not
         // XML, and the reader's DOMParser refuses the whole page.
         out.push("<", data.startsWith("?") && !data.endsWith("?") ? `${data}?` : data, ">");
@@ -98,12 +102,15 @@ export async function* cleanBookMarkup(
           skipDepth++;
           return;
         }
+        inSubset = false;
         const local = localName(name);
         inStyle = local === "style";
         onText?.(" ");
         const refresh =
           local === "meta" &&
-          /refresh/i.test(`${attrs["http-equiv"] ?? ""}${attrs["content"] ?? ""}`);
+          Object.entries(attrs).some(
+            ([key, value]) => localName(key) === "http-equiv" && /refresh/i.test(decodeHTML(value)),
+          );
         if (DROP_ELEMENTS.has(local) || refresh) {
           skipDepth = 1;
           return;
@@ -111,7 +118,8 @@ export async function* cleanBookMarkup(
         flush();
         let tag = `<${name}`;
         for (const [key, value] of Object.entries(attrs)) {
-          if (attributeAllowed(key, value)) tag += ` ${key}="${value.replaceAll('"', "&quot;")}"`;
+          if (attributeAllowed(local, key, value))
+            tag += ` ${key}="${value.replaceAll('"', "&quot;")}"`;
         }
         pending = tag;
       },
@@ -131,27 +139,24 @@ export async function* cleanBookMarkup(
           out.push("</", name, ">");
         }
       },
+      // Written out as escaped text: a page served as HTML has no CDATA, and what one holds would run there as markup.
       oncdatastart() {
-        if (skipDepth) return;
-        flush();
         inCdata = true;
-        out.push("<![CDATA[");
       },
       oncdataend() {
-        if (!inCdata) return;
         inCdata = false;
-        out.push("]]>");
       },
-      ontext(text) {
+      ontext(raw) {
         unfinished = 0;
-        if (skipDepth) return;
+        if (skipDepth || inSubset) return;
         flush();
+        const text = inCdata ? raw.replaceAll("&", "&amp;").replaceAll("<", "&lt;") : raw;
         out.push(text);
         if (!inStyle) onText?.(text);
       },
       oncomment(text) {
         unfinished = 0;
-        if (skipDepth) return;
+        if (skipDepth || inSubset) return;
         flush();
         out.push("<!--", text, "-->");
       },

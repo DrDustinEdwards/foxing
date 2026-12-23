@@ -1,7 +1,8 @@
 name: restore-drill
 
 # The weekly restore drill (devkit's restore-drill.yml): d1-dump restores the newest complete nightly
-# dump from foxing-backups into a scratch SQLite file and checks it. The token reads that bucket only.
+# dump from foxing-backups into a scratch SQLite file and checks it. The token is
+# the deploy token, which can do far more than read that bucket.
 
 on:
   schedule:

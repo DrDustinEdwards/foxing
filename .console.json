@@ -2,7 +2,9 @@
   "files": [
     "apps/web/app/**/*.{ts,tsx}",
     "apps/web/workers/**/*.ts",
+    "apps/mobile/**/*.{ts,tsx}",
     "packages/api/src/**/*.ts",
+    "packages/client/src/**/*.{ts,tsx}",
     "packages/core/src/**/*.ts"
   ],
   "ignore": [
@@ -15,8 +17,13 @@
     "**/node_modules/**"
   ],
   "baseline": {
-    "measured_at": "d24324c",
-    "calls": 0,
-    "files": {}
+    "measured_at": "367fe0d8",
+    "calls": 5,
+    "files": {
+      "apps/mobile/app/reader/[id].tsx": 1,
+      "apps/mobile/components/reader/readium-reader.tsx": 1,
+      "packages/client/src/read-talk.ts": 1,
+      "packages/client/src/video-call.ts": 2
+    }
   }
 }

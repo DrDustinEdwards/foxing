@@ -1,8 +1,9 @@
 import { useReaction } from "@foxing/client";
-import { Pressable, Text } from "react-native";
-import { BookmarkSimple } from "phosphor-react-native";
+import { Pressable, Text, View } from "react-native";
+import { Heart } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Problem } from "@/components/ui/form-parts";
 
 interface Props {
   listId: string;
@@ -15,24 +16,27 @@ export function ListLikeButton({ listId, liked, count }: Props) {
   const reaction = useReaction();
   const color = liked ? colors.brandUi : colors.textTertiary;
   return (
-    <Pressable
-      onPress={() => reaction.fire({ targetType: "reading_list", targetId: listId, on: !liked })}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityState={{ selected: liked }}
-      accessibilityLabel={liked ? "Unlike this list" : "Like this list"}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        paddingHorizontal: 6,
-        paddingVertical: 4,
-      }}
-    >
-      <BookmarkSimple color={color} size={16} weight={liked ? "fill" : "regular"} />
-      {count > 0 ? (
-        <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color }}>{count}</Text>
-      ) : null}
-    </Pressable>
+    <View style={{ alignItems: "flex-end" }}>
+      <Pressable
+        onPress={() => reaction.fire({ targetType: "reading_list", targetId: listId, on: !liked })}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityState={{ selected: liked }}
+        accessibilityLabel={liked ? "Unlike this list" : "Like this list"}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          paddingHorizontal: 6,
+          paddingVertical: 4,
+        }}
+      >
+        <Heart color={color} size={16} weight={liked ? "fill" : "regular"} />
+        {count > 0 ? (
+          <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color }}>{count}</Text>
+        ) : null}
+      </Pressable>
+      <Problem error={reaction.error} />
+    </View>
   );
 }

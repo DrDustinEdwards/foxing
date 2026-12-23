@@ -1,10 +1,12 @@
 // diary_entries is THE rating + review home. Creating an entry emits 'reviewed' (review text) or 'rated', RESPECTING visibility: a private
 // entry emits NO event. It never emits 'finished': library status already emits finished_book, so the diary must not double-count.
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import { getBookById } from "../repositories/catalog";
 import * as diaryRepo from "../repositories/diary";
 import { forgetHeld } from "../repositories/safety";
+import { activityEvents } from "../schema";
 import type { CreateDiaryInput, UpdateDiaryInput } from "../validators/social";
 import { domainErrors } from "./errors";
 import { changeHeld, queueHeld, screen } from "./screen";
@@ -14,10 +16,14 @@ function hasText(s: string | null | undefined): s is string {
   return typeof s === "string" && s.trim().length > 0;
 }
 
+/** The read the rating is shared with; set by read-ratings.ts alone, once it has checked the seat. */
+type InRead = { clubId?: string | null };
+
 export async function createEntry(
   db: Db,
   actor: EventActor,
-  input: CreateDiaryInput,
+  input: CreateDiaryInput & InRead,
+  queued: { id?: string; now?: Date } = {},
 ): Promise<diaryRepo.DiaryEntry> {
   const title = (await getBookById(db, input.bookId, actor.userId))?.title;
   if (title === undefined) throw domainErrors.notFound("Book not found.");
@@ -25,16 +31,12 @@ export async function createEntry(
   const visibility = input.visibility ?? "private";
   if (visibility !== "private") assertAllowed(input.review);
   const hold = visibility === "private" ? null : await screen(actor.screen, input.review);
-  const entry = await diaryRepo.createEntry(db, actor.userId, {
-    heldAt: hold?.at,
-    bookId: input.bookId,
-    logDate: input.logDate,
-    ratingHalf: input.ratingHalf ?? null,
-    review: input.review ?? null,
-    containsSpoilers: input.containsSpoilers,
-    visibility,
-    bookTitle: title,
-  });
+  const entry = await diaryRepo.createEntry(
+    db,
+    actor.userId,
+    { ...input, visibility, heldAt: hold?.at, bookTitle: title },
+    queued,
+  );
 
   await queueHeld(db, actor.userId, hold, {
     type: "book_review",
@@ -74,12 +76,17 @@ async function requireOwnedEntry(
   return entry;
 }
 
+/** The feed's line about an entry or a reading list, which says what the thing itself says to the people it is shown to. */
+export const feedLine = (thing: { id: string; userId: string }) =>
+  and(eq(activityEvents.userId, thing.userId), eq(activityEvents.targetId, thing.id));
+
 // Editing does NOT re-emit a feed event (it would spam the feed); the rating aggregate is recomputed because the rating may have changed.
 export async function updateEntry(
   db: Db,
   actor: EventActor,
   entryId: string,
-  patch: UpdateDiaryInput,
+  patch: UpdateDiaryInput & InRead,
+  now?: Date,
 ): Promise<diaryRepo.DiaryEntry> {
   const entry = await requireOwnedEntry(db, actor, entryId);
   // Text already stored is checked only on its way out of private.
@@ -89,10 +96,13 @@ export async function updateEntry(
   if (checked) assertAllowed(review);
   // A review the screen already holds stays held; one made private again is nobody's to hold.
   const hold = checked && !entry.heldAt ? await screen(actor.screen, review) : null;
-  const updated = await diaryRepo.updateEntry(db, entryId, {
-    ...patch,
-    heldAt: shared ? (hold?.at ?? entry.heldAt) : null,
-  });
+  const updated = await diaryRepo.updateEntry(
+    db,
+    actor.userId,
+    entryId,
+    { ...patch, heldAt: shared ? (hold?.at ?? entry.heldAt) : null },
+    now,
+  );
   if (!updated) throw domainErrors.notFound("Diary entry not found.");
   await queueHeld(db, actor.userId, hold, {
     type: "book_review",
@@ -101,13 +111,21 @@ export async function updateEntry(
     text: review ?? "",
   });
   await changeHeld(db, actor.userId, "book_review", entry, { shared, text: review ?? "" });
+  await db
+    .update(activityEvents)
+    .set({
+      visibility: updated.heldAt ? "private" : updated.visibility,
+      data: sql`json_set(${activityEvents.data}, '$.ratingHalf', ${updated.ratingHalf})`,
+    })
+    .where(feedLine(updated));
   await diaryRepo.recomputeBookRating(db, entry.bookId);
   return updated;
 }
 
 export async function deleteEntry(db: Db, actor: EventActor, entryId: string): Promise<void> {
   const entry = await requireOwnedEntry(db, actor, entryId);
-  await diaryRepo.deleteEntry(db, entryId);
+  await diaryRepo.deleteEntry(db, actor.userId, entryId);
+  await db.delete(activityEvents).where(feedLine(entry));
   await forgetHeld(db, "book_review", entry);
   await diaryRepo.recomputeBookRating(db, entry.bookId);
 }

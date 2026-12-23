@@ -47,7 +47,7 @@ describe("a seat", () => {
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader", { ownCopy: true, shareEmail: true });
     expect(f.asked.sessions[0]).toMatchObject({
-      line: { name: "Seat in Read r1", amountCents: 1000, currency: "usd", monthly: false },
+      line: { name: "Seat in Read r1", amountCents: 1000, currency: "usd", interval: null },
       quantity: 1,
       trialDays: null,
       idempotencyKey: `checkout:${orderId}`,
@@ -201,6 +201,17 @@ describe("a seat", () => {
     expect(await sweep(f, new Date(Date.now() + 26 * 60 * 60_000))).toMatchObject({
       ordersExpired: 1,
     });
+    // Someone who was asked in keeps the invitation.
+    await seedRead("r2");
+    await db().insert(schema.clubMembers).values({
+      clubId: "r2",
+      userId: "a",
+      status: "invited",
+      invitedBy: "leader",
+    });
+    await startSeat(f, "r2", "a");
+    await sweep(f, later);
+    expect((await seatOf("r2", "a")).status).toBe("invited");
   });
 
   it("is refunded to someone removed while they were paying", async () => {
@@ -390,7 +401,7 @@ describe("a monthly seat", () => {
     await seedRead("r1", { priceKind: "monthly" });
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader");
-    expect(f.asked.sessions[0].line).toMatchObject({ monthly: true });
+    expect(f.asked.sessions[0].line).toMatchObject({ interval: "month" });
     await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
     await invoice(f, "invoice.paid", "in_1", orderId);
     await sweep(f);

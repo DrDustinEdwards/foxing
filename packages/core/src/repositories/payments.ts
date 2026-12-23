@@ -4,7 +4,6 @@ import {
   and,
   desc,
   eq,
-  exists,
   gt,
   gte,
   inArray,
@@ -16,16 +15,10 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { olderThan } from "@dustinedwards/site-runtime/d1";
 import type { Db } from "../db";
-import {
-  clubMembers,
-  clubs,
-  leaderAccounts,
-  orderPayments,
-  orders,
-  profiles,
-  user,
-} from "../schema";
+import { running } from "./clubs";
+import { clubMembers, clubs, leaderAccounts, orderPayments, orders, user } from "../schema";
 import type { LeaderAccountRow, Order, OrderPayment, Stmt } from "./orders";
 
 // Leaders' accounts
@@ -114,43 +107,38 @@ export async function setReadTransfer(db: Db, clubId: string, transfer: "leader"
 
 // What the five-minute job clears before it settles
 
-/** Dated reads no leader has finished or canceled that still have a monthly seat charging. */
-export async function listReadsStillCharging(db: Db) {
-  const charging = db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.clubId, clubs.id),
-        isNotNull(orders.stripeSubscriptionId),
-        inArray(orders.status, ["paid", "past_due"]),
-      ),
-    );
+/** The dated reads no leader has finished or canceled whose last chapter opened by `lastOpened`: readState says which are over. */
+export async function listReadsToFinish(db: Db, lastOpened: Date) {
   return db
     .select()
     .from(clubs)
     .where(
       and(
-        isNotNull(clubs.publishedAt),
-        isNull(clubs.finishedAt),
-        isNull(clubs.cancelledAt),
+        running,
         eq(clubs.selfPaced, false),
-        exists(charging),
+        eq(clubs.isWriter, false),
+        sql`(SELECT max(opens_at) FROM read_chapters WHERE club_id = ${clubs.id}) <= ${lastOpened.getTime()}`,
       ),
     );
 }
 
-/** A held seat whose time to pay has passed goes back to `left`. */
+/** A held seat whose time to pay has passed goes back: to `invited` when the person was asked in, else to `left`. */
 export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
   const rows = await db
     .update(clubMembers)
-    .set({ status: "left", payBy: null })
+    .set({
+      status: sql`CASE WHEN ${clubMembers.invitedBy} IS NULL THEN 'left' ELSE 'invited' END`,
+      payBy: null,
+    })
     .where(and(eq(clubMembers.status, "pending_payment"), lt(clubMembers.payBy, now)))
     .returning({ userId: clubMembers.userId });
   return rows.length;
 }
 
-/** A checkout Stripe never told us had expired: its session cannot outlive 24 hours. Invoices keep their own due date. */
+/**
+ * A checkout whose end nobody reported. A card's page shuts after CHECKOUT_MS, but the report of its payment can come hours late, and
+ * one that finds the order closed is refunded, so the order waits a day. Invoices keep their own due date.
+ */
 export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
   const rows = await db
     .update(orders)
@@ -324,6 +312,7 @@ export async function listPaymentsToReverse(db: Db, limit: number) {
     .where(
       and(
         isNotNull(orderPayments.settledAt),
+        gt(orderPayments.refundedCents, 0),
         sql`${share} > 0`,
         sql`(${orderPayments.reversedCents} + ${orderPayments.debtCents} - ${orderPayments.disputeFeeCents}) * ${orderPayments.amountCents}
             < (${share} + ${orderPayments.cardFeeCents}) * ${orderPayments.refundedCents}`,
@@ -393,53 +382,12 @@ export function refundedStmts(
 
 // The nightly compare
 
-export async function listPaymentsSince(db: Db, since: Date, limit: number) {
-  return db
-    .select()
-    .from(orderPayments)
-    .where(
-      sql`${orderPayments.paidAt} >= ${since.getTime()} AND stripe_payment_intent_id IS NOT NULL`,
-    )
-    .orderBy(desc(orderPayments.paidAt))
-    .limit(limit);
-}
-
-export async function listLiveSubscriptions(db: Db, limit: number): Promise<Order[]> {
-  return db
-    .select()
-    .from(orders)
-    .where(
-      and(
-        eq(orders.provider, "stripe"),
-        isNotNull(orders.stripeSubscriptionId),
-        or(eq(orders.status, "paid"), eq(orders.status, "past_due")),
-      ),
-    )
-    .orderBy(orders.updatedAt)
-    .limit(limit);
-}
-
-/** Readers whose Plus was bought at Stripe before orders existed: on Plus, with a Stripe customer and no Stripe Plus order. */
-export async function listPlusWithoutOrder(db: Db, limit: number) {
-  return db
-    .select({ id: profiles.id, customerId: profiles.stripeCustomerId })
-    .from(profiles)
-    .where(
-      and(
-        eq(profiles.subscriptionTier, "plus"),
-        isNotNull(profiles.stripeCustomerId),
-        sql`NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = ${profiles.id} AND o.kind = 'plus' AND o.status IN ('paid', 'past_due'))`,
-      ),
-    )
-    .limit(limit);
-}
-
 // A read's or a club's money, for its leader
 
 export async function listOrdersForRead(
   db: Db,
   clubId: string,
-  before: number | null,
+  before: { at: number; id: string } | null,
   limit: number,
 ): Promise<Order[]> {
   return db
@@ -449,10 +397,10 @@ export async function listOrdersForRead(
       and(
         eq(orders.clubId, clubId),
         sql`${orders.status} NOT IN ('pending', 'expired')`,
-        before === null ? undefined : lt(orders.createdAt, new Date(before)),
+        before ? olderThan(orders.createdAt, orders.id, new Date(before.at), before.id) : undefined,
       ),
     )
-    .orderBy(desc(orders.createdAt))
+    .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(limit);
 }
 
@@ -469,7 +417,8 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
       .where(
         and(
           ofRead,
-          inArray(orders.status, ["paid", "past_due"]),
+          // A disputed order's seat is still held while the bank decides.
+          inArray(orders.status, ["paid", "past_due", "disputed"]),
           or(eq(orders.kind, "seat"), isNotNull(orders.forUserId)),
           // Of the months a reader has bought ahead in a phone app, one seat.
           sql`NOT (orders.kind = 'seat' AND orders.provider != 'stripe' AND EXISTS (SELECT 1 FROM orders o WHERE o.club_id = orders.club_id AND o.user_id = orders.user_id

@@ -1,4 +1,5 @@
-// Stripe is the source of truth; profiles carries the projected tier/status (written only by the webhook). billing_events is the
+// Stripe and the phone stores are the source of truth; profiles carries the tier and status their orders give (repositories/plus.ts).
+// billing_events is the
 // idempotency ledger: one row per event id, so a duplicate delivery is a no-op.
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -21,7 +22,7 @@ export const orders = sqliteTable(
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: a school that is not a user
     kind: text("kind").notNull(), // seat | plus | gift | ticket | give | book
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
-    priceKind: text("price_kind").notNull(), // once | monthly | group
+    priceKind: text("price_kind").notNull(), // once | monthly | yearly | annual | group
     seatCount: integer("seat_count").notNull().default(1),
     amountCents: integer("amount_cents").notNull(),
     feeCents: integer("fee_cents").notNull().default(0), // Foxing's share
@@ -57,6 +58,9 @@ export const orders = sqliteTable(
       .on(t.userId, t.meetingId)
       .where(sql`status = 'pending' AND meeting_id IS NOT NULL`),
     index("orders_book_idx").on(t.bookId),
+    index("orders_meeting_idx").on(t.meetingId),
+    index("orders_for_user_idx").on(t.forUserId),
+    index("orders_invoice_idx").on(t.invoiceRef),
     uniqueIndex("orders_pending_book_uq")
       .on(t.userId, t.bookId)
       .where(sql`status = 'pending' AND book_id IS NOT NULL`),
@@ -69,6 +73,7 @@ export const orders = sqliteTable(
     uniqueIndex("orders_pending_plus_uq")
       .on(t.userId)
       .where(sql`status = 'pending' AND kind = 'plus'`),
+    index("orders_status_idx").on(t.status, t.updatedAt),
   ],
 );
 
@@ -111,6 +116,12 @@ export const orderPayments = sqliteTable(
     index("order_payments_leader_account_idx").on(t.leaderAccount),
     uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
     uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
+    index("order_payments_unsettled_idx")
+      .on(t.triedAt, t.paidAt)
+      .where(sql`settled_at IS NULL`),
+    index("order_payments_refunded_idx")
+      .on(t.triedAt, t.paidAt)
+      .where(sql`refunded_cents > 0`),
   ],
 );
 

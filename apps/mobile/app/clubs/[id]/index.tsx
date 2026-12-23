@@ -4,14 +4,14 @@ import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { GENRES } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Share, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ClubLeading, type ClubLeaderPage } from "@/components/clubs/club-leading";
 import { GiveSection } from "@/components/clubs/give-section";
 import { ClubRecord, ClubWantList } from "@/components/clubs/club-shelf";
 import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { LeadPeople } from "@/components/reads/lead-people";
-import { Line } from "@/components/reads/lead-ui";
+import { Line } from "@/components/ui/form-parts";
 import { ListCard } from "@/components/reads/list-card";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { Bell, Leave, Members } from "@/components/reads/members";
@@ -24,7 +24,11 @@ import { memberCount, readRow } from "@/lib/club-words";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { usePriceLine } from "@/lib/store";
-import { bookClubUrl } from "@/lib/web-url";
+import { shareText } from "@/lib/share-file";
+import { webPage } from "@/lib/web-url";
+
+const clubLink = (club: { id: string; slug: string | null }) =>
+  webPage(`clubs/${club.slug ?? club.id}`);
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
 
@@ -65,7 +69,7 @@ export default function ClubScreen() {
             {club.leader ? (
               <Text
                 accessibilityRole="link"
-                onPress={() => router.push(`/u/${club.leader!.username}` as never)}
+                onPress={() => router.push(`/u/${club.leader!.username}`)}
                 style={{
                   fontFamily: Fonts.ui,
                   fontSize: 13,
@@ -93,13 +97,7 @@ export default function ClubScreen() {
                       .join(" · ")}
                   </Line>
                 ) : null}
-                <Join
-                  {...club}
-                  what="club"
-                  url={`https://${bookClubUrl(club)}`}
-                  seat={page.seat}
-                  code={code}
-                />
+                <Join {...club} what="club" url={clubLink(club)} seat={page.seat} code={code} />
                 <Reads label="Now reading" reads={club.reading} none="Between books" />
                 <GetTheBooks page={page} />
               </>
@@ -154,17 +152,9 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       {leading ? <ClubLeading page={page as ClubLeaderPage} viewerId={viewerId} /> : null}
       <View className="flex-row flex-wrap" style={{ gap: 10, marginTop: 12 }}>
         {!leads && club.visibility === "public" ? (
-          <Button
-            label="Share"
-            quiet
-            onPress={() => void Share.share({ message: `https://${bookClubUrl(club)}` })}
-          />
+          <Button label="Share" quiet onPress={() => shareText(clubLink(club))} />
         ) : null}
-        <Button
-          label="Our year"
-          quiet
-          onPress={() => router.push(`/clubs/${club.id}/year` as never)}
-        />
+        <Button label="Our year" quiet onPress={() => router.push(`/clubs/${club.id}/year`)} />
       </View>
 
       <Reads label="Now reading" reads={club.reading} none="Between books" />
@@ -173,6 +163,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       <ThreadsSection
         readId={club.id}
         threads={page.threads}
+        nextCursor={page.nextCursor}
         canWrite={may("post")}
         leads={leads}
       />

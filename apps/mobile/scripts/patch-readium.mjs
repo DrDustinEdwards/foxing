@@ -50,10 +50,12 @@ function resolveTargetFile() {
 
 function main() {
   const target = resolveTargetFile();
-  if (!target || !existsSync(target)) {
-    console.log("[patch-readium] target file not found; skipping");
+  if (!target) {
+    console.log("[patch-readium] react-native-readium is not installed; nothing to patch");
     return;
   }
+  // Upstream moved the file: going on would ship a reader without the patch.
+  if (!existsSync(target)) throw new Error(`[patch-readium] ${target} is gone`);
   let contents = readFileSync(target, "utf8");
   const applied = [];
   const skipped = [];

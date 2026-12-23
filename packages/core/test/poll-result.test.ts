@@ -60,9 +60,10 @@ describe("computeIrv", () => {
   });
 
   it("breaks an elimination tie by removing the later-listed option first", () => {
-    // a=2, b=1, c=1: b and c are tied for last; the later-listed (c) is eliminated first.
+    // a=2, b=1, c=1: b and c are tied for last; the later-listed (c) is eliminated first, and its ballot names nobody else.
     const r = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c"]]);
     expect(r.rounds[0].eliminatedId).toBe("c");
+    expect(r.rounds.at(-1)?.exhausted).toBe(1);
   });
 
   it("calls it a tie when everything left stands level, rather than crowning the first listed", () => {
@@ -70,13 +71,6 @@ describe("computeIrv", () => {
     const two = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c", "b"]]);
     expect(two.rounds).toHaveLength(2);
     expect(two.isTie).toBe(true);
-  });
-
-  it("counts exhausted ballots when a ballot has no surviving preference", () => {
-    // Round 1: a=2, b=1, c=1 -> eliminate c. c had no next pick -> exhausts.
-    const r = computeIrv(OPTS, [["a"], ["a"], ["b"], ["c"]]);
-    const last = r.rounds[r.rounds.length - 1];
-    expect(last.exhausted).toBeGreaterThanOrEqual(1);
   });
 
   it("returns no winner for an empty ballot set", () => {

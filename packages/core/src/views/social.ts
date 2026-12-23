@@ -10,10 +10,11 @@ import * as diaryRepo from "../repositories/diary";
 import * as libraryRepo from "../repositories/library";
 import * as profilesRepo from "../repositories/profiles";
 import * as reactionsRepo from "../repositories/reactions";
+import * as recapRepo from "../repositories/recap";
 import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
 import { finishedSpread } from "./library";
-import { isPublicPref } from "./visibility";
+import { hasPublicProfile, isPublicPref } from "../domain/visibility";
 import { bookRefs, ms } from "./wire";
 
 export async function feed(db: Db, viewerId: string, cursor: string | null): Promise<W.FeedPage> {
@@ -87,6 +88,7 @@ export async function profilePage(
     return {
       isPrivate: true,
       profile: {
+        id: profile.id,
         username: profile.username,
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
@@ -120,11 +122,9 @@ export async function profilePage(
     socialRepo.countFollowers(db, profile.id),
     socialRepo.countFollowing(db, profile.id),
     viewerId ? socialRepo.isFollowing(db, viewerId, profile.id) : false,
-    viewerId
-      ? socialRepo.listCloseFriendIds(db, viewerId).then((ids) => ids.includes(profile.id))
-      : false,
+    viewerId ? socialRepo.isCloseFriend(db, viewerId, profile.id) : false,
     showProgress ? libraryRepo.listCurrentlyReading(db, profile.id, viewerId, 6) : [],
-    libraryRepo.countFinishedBooks(db, profile.id, viewerId),
+    showProgress ? libraryRepo.countFinishedBooks(db, profile.id, viewerId) : null,
     annotationsRepo.countHighlights(db, profile.id, true),
     libraryRepo.listPublicShelves(db, profile.id, viewerId),
     showProgress ? libraryRepo.listFinishedBooks(db, profile.id, viewerId, 8) : [],
@@ -188,12 +188,13 @@ export async function profilePage(
 
 export async function diary(db: Db, userId: string): Promise<W.DiaryEntry[]> {
   const all = ["private", "friends", "public"];
-  const entries = await diaryRepo.listEntriesForUser(db, userId, userId, all, { limit: 100 });
+  // The whole of it: the page counts, sorts, and filters what one person wrote, and marks a book they logged before.
+  const entries = await diaryRepo.listEntriesForUser(db, userId, userId, all);
   return diaryEntries(db, entries);
 }
 
 /** One diary entry, or null when the viewer may not see it (author: all; close friend: friends and public; else public),
- *  or when its author's profile is private: like the profile page, a private profile shows nothing to anyone but its owner. */
+ *  or when the screen holds it, or its author's profile is private. */
 export async function diaryEntry(
   db: Db,
   entryId: string,
@@ -201,15 +202,17 @@ export async function diaryEntry(
 ): Promise<W.DiaryEntry | null> {
   const entry = await diaryRepo.getEntryById(db, entryId);
   if (!entry || (await safetyRepo.hasBlocked(db, viewerId, entry.userId))) return null;
-  if (viewerId !== entry.userId) {
-    const owner = await profilesRepo.getProfileById(db, entry.userId);
-    if (!owner || !isPublicPref(owner.visibility?.profile)) return null;
-  }
+  if (viewerId !== entry.userId && (entry.heldAt || !(await hasPublicProfile(db, entry.userId))))
+    return null;
   const visible = await socialDomain.visibleVisibilitiesFor(db, entry.userId, viewerId);
   if (!visible.includes(entry.visibility)) return null;
   if (!(await catalogRepo.getBookById(db, entry.bookId, viewerId))) return null;
   return (await diaryEntries(db, [entry]))[0] ?? null;
 }
+
+/** Those of the ids that still have a profile, in the ids' order. */
+const picker = (summaries: Map<string, W.ProfileSummary>) => (ids: string[]) =>
+  ids.flatMap((id) => summaries.get(id) ?? []);
 
 export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
   const [followingIds, followerIds, closeFriendIds] = await Promise.all([
@@ -222,8 +225,7 @@ export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
     ...followerIds,
     ...closeFriendIds,
   ]);
-  const pick = (ids: string[]) =>
-    ids.map((id) => summaries.get(id)).filter((p): p is W.ProfileSummary => !!p);
+  const pick = picker(summaries);
   const following = new Set(followingIds);
   const close = new Set(closeFriendIds);
   return {
@@ -236,7 +238,7 @@ export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
 export async function blocked(db: Db, viewerId: string): Promise<W.ProfileSummary[]> {
   const ids = await safetyRepo.listBlockedIds(db, viewerId);
   const summaries = await profilesRepo.getProfileSummaries(db, ids);
-  return ids.map((id) => summaries.get(id)).filter((p) => p !== undefined);
+  return picker(summaries)(ids);
 }
 
 export async function myLists(db: Db, userId: string): Promise<W.MyList[]> {
@@ -263,7 +265,7 @@ export async function listPage(
   const list = await socialRepo.getListById(db, listId);
   if (!list || (await safetyRepo.hasBlocked(db, viewerId, list.userId))) return null;
   const isOwner = viewerId === list.userId;
-  if (!list.isPublic && !isOwner) return null;
+  if (!isOwner && !(list.isPublic && (await hasPublicProfile(db, list.userId)))) return null;
 
   const [entries, owner, likeCount, liked] = await Promise.all([
     socialRepo.listBooks(db, list.id, viewerId),
@@ -310,9 +312,16 @@ export async function recap(
   if ("username" in target && viewerId !== p.id && !isPublicPref(p.visibility?.profile)) {
     return null;
   }
-  const [recap, spread] = await Promise.all([
+  const [recap, spread, mostHighlighted] = await Promise.all([
     recapDomain.getRecap(db, p.id, viewerId, year, p.timezone ?? null),
     finishedSpread(db, p.id, viewerId, year, p.timezone ?? null),
+    viewerId === p.id ? recapRepo.mostHighlightedInYear(db, p.id, year, p.timezone ?? null) : null,
   ]);
-  return { recap, displayName: p.displayName ?? p.username, username: p.username, ...spread };
+  return {
+    recap,
+    displayName: p.displayName ?? p.username,
+    username: p.username,
+    ...spread,
+    mostHighlighted,
+  };
 }

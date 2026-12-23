@@ -7,8 +7,8 @@ import type { SeatBilling } from "./club-guards";
 import * as clubMoney from "./club-money";
 import * as orders from "./orders";
 import type { Money } from "./orders";
-import { refundable } from "./refund-rule";
-import { readState } from "./reads";
+import { refundFacts, refundable } from "./refund-rule";
+import { FINISHES_AFTER_MS, finishedAtMs, readState } from "./reads";
 import { each, leaderLeaves } from "./settle";
 
 export function seatBilling(m: Money, isAdmin: (email: string) => boolean): SeatBilling {
@@ -53,31 +53,34 @@ async function stopSeatBilling(m: Money, clubId: string, userId: string): Promis
 
 /** What canceling the read now would give back to its readers in all: shown to a leader before they cancel or delete their account. */
 async function refundOnCancel(db: Db, clubId: string): Promise<number> {
-  const club = await clubsRepo.getClubById(db, clubId);
-  if (!club) return 0;
   const now = new Date();
   const live = await ordersRepo.listLiveOrdersForRead(db, clubId);
   const payments = await ordersRepo.listPayments(
     db,
     live.map((o) => o.id),
   );
-  const known = { club, clock: await ordersRepo.readClock(db, clubId, now) };
-  let cents = 0;
-  for (const order of live) {
-    // Newest first, so the first payment found for an order is its newest.
-    const payment = payments.find((p) => p.orderId === order.id) ?? null;
-    if (order.provider === "stripe")
-      cents += await refundable(db, order, payment, "canceled", now, known);
-  }
-  return cents;
+  const facts = refundFacts(db, now);
+  const back = await Promise.all(
+    live
+      .filter((order) => order.provider === "stripe")
+      .map((order) => {
+        // Newest first, so the first payment found for an order is its newest.
+        const payment = payments.find((p) => p.orderId === order.id) ?? null;
+        return refundable(db, order, payment, "canceled", now, facts);
+      }),
+  );
+  return back.reduce((sum, cents) => sum + cents, 0);
 }
 
 /**
- * A dated read finishes by itself two weeks after its last chapter opens: its monthly seats stop charging then, as if its leader had
- * finished it. Run with the five-minute job.
+ * A dated read finishes by itself two weeks after its last chapter opens: it is marked finished on that day and its monthly seats
+ * stop charging, as if its leader had finished it. Run with the five-minute job.
  */
 export async function finishEndedReads(m: Money, now = new Date()): Promise<number> {
-  const reads = await paymentsRepo.listReadsStillCharging(m.db);
+  const reads = await paymentsRepo.listReadsToFinish(
+    m.db,
+    new Date(now.getTime() - FINISHES_AFTER_MS),
+  );
   const spans = await chapterSpans(
     m.db,
     reads.map((r) => r.id),
@@ -90,7 +93,9 @@ export async function finishEndedReads(m: Money, now = new Date()): Promise<numb
     (r) => r.id,
     async (read) => {
       await orders.closeReadBilling(m, read.id, "finished");
-      await clubsRepo.updateClub(m.db, read.id, { finishedAt: now });
+      await clubsRepo.updateClub(m.db, read.id, {
+        finishedAt: new Date(finishedAtMs(read, spans.get(read.id)) ?? now),
+      });
       finished += 1;
     },
   );

@@ -5,6 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
 import { bellAllows } from "../domain/push";
+import { bookClubIds } from "../repositories/clubs";
 import { getBookById } from "../repositories/catalog/books";
 import { activityEvents, clubMembers, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
@@ -45,7 +46,10 @@ export type EmitResult = {
 
 export type EventHandlers = Record<string, (actor: EventActor, payload: unknown) => EmitResult>;
 
-const handlers: EventHandlers = {
+/** News of a read for the people named. */
+type ToReaders = { recipientIds: string[]; readId: string; readTitle: string };
+
+const handlers = {
   "profile.onboarded": (_actor, payload) => {
     const { username } = payload as { username: string };
     return {
@@ -85,13 +89,10 @@ const handlers: EventHandlers = {
 
   ...clubHandlers,
 
-  // emit no event at all, so the domain never calls these for a private entry). The feed
-  // resolver later filters by that stored visibility per viewer.
-
   "follow.created": (_actor, payload) => {
     // Notification to the followed user; there is no feed activity for a follow (the
     // followed user sees it as a new_follower item, sourced from notifications).
-    const { followingId } = payload as { followingId: string; followerName?: string };
+    const { followingId } = payload as { followingId: string };
     return {
       notifications: [
         {
@@ -153,65 +154,35 @@ const handlers: EventHandlers = {
   },
 
   // A read's own events. Titles name the read only: nothing a gate could hide is ever in a notification.
-  "read.seat.confirmed": (actor, payload) => {
-    const { readId, readTitle } = payload as { readId: string; readTitle: string };
+  "read.seat.confirmed": (_actor, payload) => {
+    const { recipientIds, readId, readTitle } = payload as ToReaders;
     return {
-      notifications: [
-        {
-          userId: actor.userId,
-          type: "seat_confirmed",
-          title: `You have a seat in ${readTitle}`,
-          data: { readId },
-          dedupeKey: `seat:${readId}`,
-        },
-      ],
+      notifications: recipientIds.map((userId) => ({
+        userId,
+        type: "seat_confirmed" as const,
+        title: `You have a seat in ${readTitle}`,
+        data: { readId },
+        // Told again to someone who left and came back, but once for one day's seat.
+        dedupeKey: `seat:${readId}:${new Date().toISOString().slice(0, 10)}`,
+      })),
     };
   },
 
   "read.seat.invited": (_actor, payload) => {
-    const { userId, readId, readTitle } = payload as {
-      userId: string;
-      readId: string;
-      readTitle: string;
-    };
+    const { recipientIds, readId, readTitle } = payload as ToReaders;
     return {
-      notifications: [
-        {
-          userId,
-          type: "seat_invited",
-          title: `You are invited to ${readTitle}`,
-          data: { readId },
-          dedupeKey: `invited:${readId}`,
-        },
-      ],
-    };
-  },
-
-  "read.seat.approved": (_actor, payload) => {
-    const { userId, readId, readTitle } = payload as {
-      userId: string;
-      readId: string;
-      readTitle: string;
-    };
-    return {
-      notifications: [
-        {
-          userId,
-          type: "seat_approved",
-          title: `Your seat in ${readTitle} was approved`,
-          data: { readId },
-          dedupeKey: `seat:${readId}`,
-        },
-      ],
+      notifications: recipientIds.map((userId) => ({
+        userId,
+        type: "seat_invited" as const,
+        title: `You are invited to ${readTitle}`,
+        data: { readId },
+        dedupeKey: `invited:${readId}`,
+      })),
     };
   },
 
   "read.changed": (_actor, payload) => {
-    const { recipientIds, readId, readTitle } = payload as {
-      recipientIds: string[];
-      readId: string;
-      readTitle: string;
-    };
+    const { recipientIds, readId, readTitle } = payload as ToReaders;
     return {
       notifications: recipientIds.map((userId) => ({
         userId,
@@ -262,7 +233,7 @@ const handlers: EventHandlers = {
       ],
     };
   },
-};
+} satisfies EventHandlers;
 
 /** Leaves out what a reader's bell on that group quiets. A notification names its group as `clubId` or `readId`. */
 async function pastTheBell(db: Db, all: NotificationWrite[]): Promise<NotificationWrite[]> {
@@ -282,16 +253,16 @@ async function pastTheBell(db: Db, all: NotificationWrite[]): Promise<Notificati
 
 export async function emit(
   db: Db,
-  event: string,
+  event: keyof typeof handlers,
   actor: EventActor,
   payload?: unknown,
 ): Promise<void> {
-  const handler = handlers[event];
-  if (!handler) return; // unregistered events are a no-op in the skeleton
-
-  const result = handler(actor, payload);
+  const result: EmitResult = handlers[event](actor, payload);
   const stmts: BatchItem<"sqlite">[] = [];
   const told = await pastTheBell(db, result.notifications ?? []);
+  // A tap opens a book club's page or a read's, so a notice says which its `clubId` is.
+  const groupIds = [...new Set(told.flatMap((n) => (n.data?.clubId as string | undefined) ?? []))];
+  const bookClubs = await bookClubIds(db, groupIds);
 
   // An upload is its reader's alone: nothing about it goes on the feed.
   const bookId = result.activity?.bookId;
@@ -316,7 +287,9 @@ export async function emit(
           type: n.type,
           title: n.title,
           body: n.body ?? null,
-          data: n.data ?? null,
+          data: bookClubs.has(n.data?.clubId as string)
+            ? { ...n.data, isClub: true }
+            : (n.data ?? null),
           dedupeKey: n.dedupeKey ?? null,
           pushedAt: n.folded ? new Date() : null,
         })

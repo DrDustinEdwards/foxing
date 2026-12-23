@@ -1,13 +1,15 @@
 // A book's chapter list in D1: filled from the book's stored files (or typed, for a listing), read in book order, edited by whoever
 // owns the list. Ids never change, so notes, threads and reading records hang off them; a chapter in use is merged, never deleted.
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { and, asc, eq, gt, or, sql } from "drizzle-orm";
 import type { BookChapter, BookChapters, SetBookChaptersInput } from "@foxing/types";
-import { chunked, inList, rowsPerInsert, type Db } from "../db";
+import { inList, insertChunks, type Db } from "../db";
 import {
   annotations,
   bookChapters,
   type ChapterSpan,
   books,
+  clubMeetings,
   clubPosts,
   clubThreads,
   readChapters,
@@ -24,7 +26,7 @@ import { bookAccess, mayOpenChapter } from "./read-gate";
 export type BookChapterRow = typeof bookChapters.$inferSelect;
 type BookRow = typeof books.$inferSelect;
 
-/** The most chapters a person may type or keep in a list (a read's limit, design check finding 17). */
+/** The most chapters a person may type or keep in a list: a read's own limit. */
 export const CHAPTER_LIMIT = 400;
 // A book's own contents are kept whole up to this many: Le Morte d'Arthur has 534, and a chapter left out would leave its pages in none.
 export const FILE_CHAPTER_LIMIT = 1000;
@@ -87,12 +89,9 @@ export async function fillChapters(db: Db, bookId: string, read: ReadBookFile): 
           },
         ],
   );
-  // The table has 14 columns; Drizzle names every one in a multi-row insert.
   // One trip to the database for the whole book: a long one is dozens of statements.
   const writes = [
-    ...chunked(fresh, rowsPerInsert(14)).map((rows) =>
-      db.insert(bookChapters).values(rows).onConflictDoNothing(),
-    ),
+    ...insertChunks(fresh, (rows) => db.insert(bookChapters).values(rows).onConflictDoNothing()),
     ...found.flatMap((c, i) => {
       const id = stored.get(placeKey(c));
       return id
@@ -131,8 +130,10 @@ export async function ensureChapters(
   }
   try {
     await fillChapters(db, book.id, storedBookReader(bucket, book.slug));
-  } catch {
-    return rows; // files not stored in the reader's layout: the book has no chapter list yet
+  } catch (err) {
+    // Files not stored in the reader's layout: the book has no chapter list yet.
+    logEvent("chapters_not_filled", { bookId: book.id, error: err }, { level: "warn" });
+    return rows;
   }
   return listChapters(db, book.id);
 }
@@ -223,7 +224,7 @@ export async function bookChapterList(
 const chapterInUse = () =>
   new DomainError(
     "chapter_in_use",
-    "That chapter has notes, talk or reading records. Merge it into the one beside it instead.",
+    "That chapter has notes, talk, meetings, or reading records. Merge it into the one beside it instead.",
     409,
   );
 
@@ -238,6 +239,8 @@ async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
       OR EXISTS (SELECT 1 FROM ${clubThreads} WHERE ${inList(clubThreads.chapterId, chapterIds)})
       OR EXISTS (SELECT 1 FROM ${readerChapters} WHERE ${inList(readerChapters.chapterId, chapterIds)})
       OR EXISTS (SELECT 1 FROM ${readChapters} WHERE ${inList(readChapters.chapterId, chapterIds)})
+      OR EXISTS (SELECT 1 FROM ${clubMeetings}
+        WHERE ${or(inList(clubMeetings.fromChapterId, chapterIds), inList(clubMeetings.toChapterId, chapterIds))})
     ) AS used`);
   return !!row?.used;
 }
@@ -369,6 +372,15 @@ export async function mergeChapter(
       .update(annotations)
       .set({ chapterId: intoChapterId })
       .where(eq(annotations.chapterId, chapterId)),
+    // Meetings that begin or end their run at this chapter begin or end it at the neighbor.
+    db
+      .update(clubMeetings)
+      .set({ fromChapterId: intoChapterId })
+      .where(eq(clubMeetings.fromChapterId, chapterId)),
+    db
+      .update(clubMeetings)
+      .set({ toChapterId: intoChapterId })
+      .where(eq(clubMeetings.toChapterId, chapterId)),
     // A reader with a record of both chapters keeps the earliest of each time, and a reveal; a record of this one alone moves over.
     db
       .update(readerChapters)

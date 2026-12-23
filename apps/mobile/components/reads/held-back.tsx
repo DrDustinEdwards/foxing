@@ -1,6 +1,6 @@
 import { useFinishChapter, useRevealChapter } from "@foxing/client";
 import { Text, View } from "react-native";
-import { Problem } from "@/components/reads/lead-ui";
+import { Problem } from "@/components/ui/form-parts";
 import type { NotePlace } from "@/components/reads/note-list";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";

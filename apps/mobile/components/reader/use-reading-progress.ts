@@ -1,144 +1,95 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { decodeLocator } from "@/components/reader/readium-helpers";
+import {
+  averageSpeed,
+  closeStretch,
+  resume,
+  startTally,
+  turnPage,
+} from "@/components/reader/reading-tally";
 import type { useReaderWrites } from "@/lib/reader-data";
+import { setUserPrefs } from "@/lib/user-prefs";
 
-// Position and reading stretches are queued on the device (they survive a crash
-// or no signal) through refs, so the timers always see the latest values. A stretch
-// is logged every five minutes, when the app leaves the foreground, and on close;
-// coming back to the front starts a new one.
+interface Page {
+  spot: string;
+  fraction: number | null;
+}
+
+// Where the reader is, and how much they read. Both are queued on the device (they survive a crash or no signal): the place as pages
+// are turned, and a stretch of reading every five minutes, when the app leaves the foreground, and on close.
 export function useReadingProgress({
-  book,
-  userId,
   writes,
-  setProgress,
   recordPosition,
 }: {
-  book: { id: string } | null;
-  userId: string | null;
   writes: ReturnType<typeof useReaderWrites>;
-  setProgress: Dispatch<SetStateAction<number>>;
-  recordPosition: (cfi: string, progress: number) => void;
+  recordPosition: (spot: string, progress: number) => void;
 }) {
-  const stretchStartRef = useRef<number>(0);
-  const positionRef = useRef<{ cfi: string | null; percentage: number }>({
-    cfi: null,
-    percentage: 0,
-  });
-  // The same cfi as positionRef, as state, so the bookmark button follows the page.
-  const [currentCfi, setCurrentCfi] = useState<string | null>(null);
-  const lastSaveRef = useRef<number>(0);
+  const [currentSpot, setCurrentSpot] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  // The last page the reader stayed on, which is the place to save; null until they leave the page the book opened at.
+  const pageRef = useRef<Page | null>(null);
+  const savedAtRef = useRef(0);
+  const tallyRef = useRef(startTally(0));
+  // The timers and the cleanup run long after the render that made them, so they save through the latest one's writes.
   const writesRef = useRef(writes);
-  const lastLocationTimeRef = useRef<number>(0);
-  const lastPageWordsRef = useRef<number>(0);
-  const wpmSamplesRef = useRef<number[]>([]);
-  const pagesReadRef = useRef<number>(0);
-  // The set-interval / cleanup paths fire saveProgress on a stale closure
-  // (book is null at first render). Route through a ref so they always
-  // call the latest version that closes over the current `book`.
-  const saveProgressRef = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    writesRef.current = writes;
+  });
+
+  /** Queues the place, and says whether there was one to queue. */
+  const [saveProgress] = useState(() => (): boolean => {
+    const progressLocator = decodeLocator(pageRef.current?.spot);
+    if (!progressLocator) return false;
+    const { fraction } = pageRef.current!;
+    writesRef.current.saveBook({
+      progress: progressLocator,
+      ...(fraction === null ? {} : { progressPct: Math.round(fraction * 1000) / 10 }),
+    });
+    return true;
+  });
 
   useEffect(() => {
-    startClocks();
-    const t = setInterval(() => {
-      saveProgressRef.current();
-      logStretch();
-    }, 5 * 60_000);
+    tallyRef.current = startTally(Date.now());
+    savedAtRef.current = Date.now();
+    const save = () => {
+      saveProgress();
+      // Sessions are append-only, and the server counts the day toward the streak.
+      const { session, tally } = closeStretch(tallyRef.current, Date.now());
+      tallyRef.current = tally;
+      if (session) writesRef.current.logSession(session);
+    };
+    const t = setInterval(save, 5 * 60_000);
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        stretchStartRef.current = Date.now();
-        return;
-      }
-      saveProgressRef.current();
-      logStretch();
+      if (state === "active") tallyRef.current = resume(tallyRef.current, Date.now());
+      else save();
     });
     return () => {
       clearInterval(t);
       sub.remove();
-      saveProgressRef.current();
-      logStretch();
+      save();
     };
-  }, []);
+  }, [saveProgress]);
 
-  function startClocks() {
+  function onPlace(spot: string, fraction: number | null) {
+    setCurrentSpot(spot);
+    if (fraction !== null) setProgress(fraction);
+  }
+
+  function onSettle(page: Page & { words: number; jumped: boolean }) {
     const now = Date.now();
-    stretchStartRef.current = now;
-    lastSaveRef.current = now;
-    lastLocationTimeRef.current = now;
-  }
-
-  function saveProgress() {
-    if (!book || !userId || !positionRef.current.cfi) return;
-    const locator = decodeLocator(positionRef.current.cfi);
-    if (!locator) return;
-    writesRef.current.saveBook({
-      progress: locator as unknown as Record<string, unknown>,
-      progressPct: Math.round(positionRef.current.percentage * 1000) / 10,
-    });
-  }
-
-  useLayoutEffect(() => {
-    writesRef.current = writes;
-    saveProgressRef.current = saveProgress;
-  });
-
-  // Logs the stretch since the last one as a reading session (sessions are append-only,
-  // and the server counts the day toward the streak). Reads refs only, so the
-  // mount-effect timers can call it. A stretch with no page turns is not reading.
-  function logStretch() {
-    const startedAt = stretchStartRef.current;
-    const pagesRead = pagesReadRef.current;
-    stretchStartRef.current = Date.now();
-    pagesReadRef.current = 0;
-    if (pagesRead === 0) return;
-    const samples = wpmSamplesRef.current;
-    writesRef.current.logSession({
-      startedAt,
-      endedAt: Date.now(),
-      pagesRead,
-      avgWpm:
-        samples.length > 0 ? Math.round(samples.reduce((a, b) => a + b, 0) / samples.length) : null,
-      lastWpm: samples.length > 0 ? Math.round(samples[samples.length - 1]) : null,
-    });
-  }
-
-  function onLocation(cfi: string, percentage: number, pageWordCount?: number) {
-    positionRef.current = { cfi, percentage };
-    setCurrentCfi(cfi);
-    setProgress(percentage);
-    // The wrapper suppresses the initial relocate and debounces bursts, so
-    // every call here is a real navigation the heartbeat can count.
-    pagesReadRef.current += 1;
-
-    recordPosition(cfi, percentage);
-
-    const now = Date.now();
-    const prevWords = lastPageWordsRef.current;
-    const elapsedSec = (now - lastLocationTimeRef.current) / 1000;
-    if (prevWords > 0 && elapsedSec > 5 && elapsedSec < 600) {
-      const sample = (prevWords / elapsedSec) * 60;
-      if (sample > 30 && sample < 1500) {
-        wpmSamplesRef.current = [...wpmSamplesRef.current.slice(-4), sample];
-        const avg = wpmSamplesRef.current.reduce((a, b) => a + b, 0) / wpmSamplesRef.current.length;
-        const rounded = Math.round(avg);
-        import("@/lib/user-prefs").then((m) => m.setCalibratedWpm(rounded)).catch(() => {});
-      }
-    }
-    lastLocationTimeRef.current = now;
-    if (pageWordCount && pageWordCount > 0) lastPageWordsRef.current = pageWordCount;
-
-    if (Date.now() - lastSaveRef.current >= 5000) {
-      lastSaveRef.current = Date.now();
+    pageRef.current = page;
+    recordPosition(page.spot, page.fraction ?? progress);
+    const before = tallyRef.current;
+    tallyRef.current = turnPage(before, now, page.words, page.jumped);
+    const speed = averageSpeed(tallyRef.current);
+    if (speed !== null && tallyRef.current.speeds !== before.speeds)
+      void setUserPrefs({ calibratedWpm: speed });
+    if (now - savedAtRef.current >= 5000) {
+      savedAtRef.current = now;
       saveProgress();
     }
   }
 
-  return { positionRef, currentCfi, saveProgressRef, onLocation };
+  return { currentSpot, progress, setProgress, saveProgress, onPlace, onSettle };
 }

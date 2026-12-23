@@ -10,9 +10,9 @@ import {
   chapterDocument,
   cleanMarkup,
 } from "../src/domain/release-text";
+import { PNG as PICTURE_BYTES } from "./release-fixtures";
 
-const PNG =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const PNG = PICTURE_BYTES.toString("base64");
 const PICTURE = `data:image/png;base64,${PNG}`;
 
 const html = (content: string) => chapterBody({ format: "html", content });
@@ -45,7 +45,7 @@ async function docx(body: string, parts: Record<string, string | Uint8Array> = {
   return zip.generateAsync({ type: "arraybuffer" });
 }
 const word = async (body: string, parts?: Record<string, string | Uint8Array>) =>
-  (await chapterBody({ format: "docx", bytes: await docx(body, parts) })).body;
+  chapterBody({ format: "docx", bytes: await docx(body, parts) });
 const p = (text: string, pPr = "") =>
   `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ""}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
 const rels = (inner: string) =>
@@ -53,25 +53,24 @@ const rels = (inner: string) =>
 
 describe("HTML intake", () => {
   it("keeps plain markup as well-formed XHTML that cleanBookMarkup leaves alone", async () => {
-    const { body, words } = await html(
+    const body = await html(
       `<h2 id="one">One &amp; two</h2><p>A <em>fine</em>&nbsp;day<br>and <a href="https://example.com/?a=1&b=2">a link</a>.</p><hr><img src="${PICTURE}" alt='The "sea"' width="10">`,
     );
     expect(body).toBe(
       `<h2 id="one">One &amp; two</h2><p>A <em>fine</em>\u00a0day<br/>and <a href="https://example.com/?a=1&amp;b=2">a link</a>.</p><hr/><img src="${PICTURE}" alt="The &quot;sea&quot;" width="10"/>`,
     );
     expect(await cleanMarkup(body)).toBe(body);
-    expect(words).toBe(9);
   });
 
   it("drops what can run or load, with its content, and unwraps what it does not know", async () => {
-    const { body } = await html(
+    const body = await html(
       `<script>alert(1)</script><style>p{background:url(https://evil.example/x)}</style><p onclick="steal()" style="background:url(https://evil.example/y)" class="big">Hi <font color="red">there</font> <blink>you</blink></p><iframe src="https://evil.example"></iframe><svg><text>svg</text></svg><form><input value="x">form</form><video src="https://evil.example/v.mp4">video</video><link rel="stylesheet" href="https://evil.example/s.css">`,
     );
     expect(body).toBe("<p>Hi there you</p>");
   });
 
   it("keeps a link only to the web, to mail or inside the chapter", async () => {
-    const { body } = await html(
+    const body = await html(
       `<p><a href="javascript:alert(1)">a</a><a href=" JaVaScRiPt:alert(1)">b</a><a href="data:text/html,x">c</a><a href="/account">d</a><a href="mailto:w@example.com">e</a><a href="#note-1">f</a><a href="HTTPS://example.com">g</a></p>`,
     );
     expect(body).toBe(
@@ -79,23 +78,21 @@ describe("HTML intake", () => {
     );
   });
 
-  it("refuses a chapter with a picture that is not inside the file", async () => {
-    const message =
-      "A picture here is linked from another site. Put the picture in the file itself.";
-    for (const img of [
-      `<img src="https://tracker.example/pixel.gif">`,
-      `<img src="pictures/a.png">`,
-      `<img src="//example.com/a.png">`,
-      `<img>`,
-      `<img src="data:image/svg+xml;base64,PHN2Zy8+">`,
-      `<img src="data:text/html;base64,PHN2Zy8+">`,
-      `<img src="${PICTURE}" srcset="https://tracker.example/2x.png 2x">`,
+  it("refuses a chapter with a picture that is not inside the file, and says which it is", async () => {
+    for (const [img, says] of [
+      [`<img src="https://tracker.example/pixel.gif">`, "linked from another site"],
+      [`<img src="//example.com/a.png">`, "linked from another site"],
+      [`<img src="${PICTURE}" srcset="https://tracker.example/2x.png 2x">`, "linked from another"],
+      [`<img src="pictures/a.png">`, "not in the file"],
+      [`<img>`, "not in the file"],
+      [`<img src="data:image/svg+xml;base64,PHN2Zy8+">`, "PNG, JPEG, GIF, or WebP"],
+      [`<img src="data:text/html;base64,PHN2Zy8+">`, "PNG, JPEG, GIF, or WebP"],
     ])
-      expect(await refusal(html(`<p>Text</p>${img}`))).toBe(message);
+      expect(await refusal(html(`<p>Text</p>${img}`))).toContain(says);
   });
 
   it("keeps only attributes that say what the text is", async () => {
-    const { body } = await html(
+    const body = await html(
       `<table data-x="1"><tr><td colspan="2" rowspan="x" bgcolor="red">a</td></tr></table><ol start="3" type="a"><li lang="fr" dir="rtl" title="t" id="9bad" tabindex="0">b</li></ol><p epub:type="footnote" aria-label="x">c</p>`,
     );
     expect(body).toBe(
@@ -109,13 +106,13 @@ describe("HTML intake", () => {
     expect(await refusal(html(`<p>${"word ".repeat(CHAPTER_MAX_BYTES / 5 + 1)}</p>`))).toMatch(
       /over 2 MB/,
     );
-    expect((await html(`<img src="${PICTURE}">`)).body).toBe(`<img src="${PICTURE}" alt=""/>`);
+    expect(await html(`<img src="${PICTURE}">`)).toBe(`<img src="${PICTURE}" alt=""/>`);
   });
 });
 
 describe("Markdown intake", () => {
   it("renders through Prelum, without its page furniture", async () => {
-    const { body, words } = await markdown(
+    const body = await markdown(
       `## The Storm\n\n"It's here," she said -- *quietly*.\n\n---\n\n> A letter\n\n- one\n- two\n\nA note.[^1]\n\n[^1]: The note.\n`,
     );
     expect(body).toContain(`<h2 id="the-storm">The Storm</h2>`);
@@ -127,27 +124,29 @@ describe("Markdown intake", () => {
     expect(body).toContain(`<li id="user-content-fn-1">`);
     expect(body).not.toMatch(/class=|heading-anchor|aria-|data-/);
     expect(await cleanMarkup(body)).toBe(body);
-    expect(words).toBe(18);
   });
 
   it("keeps a picture written into the file and refuses any other", async () => {
-    const { body } = await markdown(`Before.\n\n![The harbour](${PICTURE})\n\n![""](${PICTURE})`);
+    const body = await markdown(`Before.\n\n![The harbour](${PICTURE})\n\n![""](${PICTURE})`);
     expect(body).toContain(`<p><img src="${PICTURE}" alt="The harbour"/></p>`);
     expect(body).toContain(`<p><img src="${PICTURE}" alt=""/></p>`);
     expect(await refusal(markdown("![A map](https://example.com/map.png)"))).toMatch(
       /linked from another site/,
     );
-    expect(await refusal(markdown("![A map](map.png)"))).toMatch(/linked from another site/);
+    expect(await refusal(markdown("![A map](map.png)"))).toMatch(/not in the file/);
+    // An address in a code sample is text, and a picture held in an <img> is no link.
+    expect(await markdown('Use `<img src="https://example.com/x.png">`.')).toContain("&lt;img");
+    expect(await markdown(`Hi <img alt="x" src="${PICTURE}">`)).toContain("Hi");
     expect(await refusal(markdown('Hi <img src="https://tracker.example/x.png">'))).toMatch(
       /linked from another site/,
     );
     expect(await refusal(markdown("![x](data:image/svg+xml;base64,PHN2Zy8+)"))).toMatch(
-      /linked from another site/,
+      /PNG, JPEG, GIF, or WebP/,
     );
   });
 
   it("drops raw HTML and unsafe links", async () => {
-    const { body } = await markdown(
+    const body = await markdown(
       `Text <script>alert(1)</script> <b onclick="x()">bold</b> [bad](javascript:alert(1)) [good](https://example.com)`,
     );
     expect(body).not.toMatch(/<script|onclick|href="javascript/);
@@ -233,32 +232,35 @@ describe("Word intake", () => {
     );
   });
 
-  it("keeps a picture stored in the file, with its description, and skips one that is not", async () => {
+  it("keeps a picture stored in the file, with its description, and refuses any other", async () => {
     const drawing = (id: string, descr: string) =>
       `<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture 1" descr="${descr}"/><a:graphic><a:graphicData><a:blip r:embed="${id}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    const parts = {
+      "word/media/image1.png": Buffer.from(PNG, "base64"),
+      "word/media/image4.JPG": Buffer.from(PNG, "base64"),
+      "word/media/image3.emf": Buffer.from("x"),
+      "word/_rels/document.xml.rels": rels(
+        `<Relationship Id="rId1" Target="media/image1.png"/>` +
+          `<Relationship Id="rId2" Target="https://tracker.example/p.png" TargetMode="External"/>` +
+          `<Relationship Id="rId3" Target="media/image3.emf"/>` +
+          `<Relationship Id="rId4" Target="/word/media/image4.JPG"/>`,
+      ),
+    };
     const body = await word(
       p("Look:") +
         drawing("rId1", "A &quot;map&quot;") +
-        drawing("rId2", "remote") +
-        drawing("rId3", "vector") +
         `<w:p><w:r><w:pict><v:shape><v:imagedata r:id="rId4" o:title="old"/></v:shape></w:pict></w:r></w:p>` +
         `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:docPr descr="chosen"/><a:blip r:embed="rId1"/></w:drawing></mc:Choice><mc:Fallback><w:pict><v:imagedata r:id="rId1"/></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>`,
-      {
-        "word/media/image1.png": Buffer.from(PNG, "base64"),
-        "word/media/image4.JPG": Buffer.from(PNG, "base64"),
-        "word/media/image3.emf": Buffer.from("x"),
-        "word/_rels/document.xml.rels": rels(
-          `<Relationship Id="rId1" Target="media/image1.png"/>` +
-            `<Relationship Id="rId2" Target="https://tracker.example/p.png" TargetMode="External"/>` +
-            `<Relationship Id="rId3" Target="media/image3.emf"/>` +
-            `<Relationship Id="rId4" Target="/word/media/image4.JPG"/>`,
-        ),
-      },
+      parts,
     );
     expect(body).toBe(
       `<p>Look:</p><p><img src="${PICTURE}" alt="A &quot;map&quot;"/></p>` +
         `<p><img src="data:image/jpeg;base64,${PNG}" alt="old"/></p>` +
         `<p><img src="${PICTURE}" alt="chosen"/></p>`,
+    );
+    expect(await refusal(word(drawing("rId2", "remote"), parts))).toMatch(/another site/);
+    expect(await refusal(word(drawing("rId3", "vector"), parts))).toMatch(
+      /PNG, JPEG, GIF, or WebP/,
     );
   });
 
@@ -329,7 +331,7 @@ describe("Word intake", () => {
 
 describe("the stored file", () => {
   it("is a well-formed XHTML document that gives its body back unchanged", async () => {
-    const { body } = await html(
+    const body = await html(
       `<h2>One</h2><p>A <em>b</em> &amp; c<br>d</p><img src="${PICTURE}" alt="x">`,
     );
     const document = chapterDocument({ title: 'Storm & "Calm" <1>', language: "en-GB", body });
@@ -381,7 +383,7 @@ describe("the stored file", () => {
   });
 
   it("gives back a body that itself mentions a body tag in its text", async () => {
-    const { body } = await html("<p>&lt;body&gt;\n&lt;/body&gt; and\n</p>");
+    const body = await html("<p>&lt;body&gt;\n&lt;/body&gt; and\n</p>");
     expect(chapterBodyOf(chapterDocument({ title: "T", language: "en", body }))).toBe(body);
   });
 });

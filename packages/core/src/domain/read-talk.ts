@@ -7,8 +7,8 @@ import {
   likeContains,
   olderThan,
 } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import type { Db } from "../db";
+import { and, asc, desc, eq, gt, isNull, or, sql, type SQL } from "drizzle-orm";
+import { inList, type Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -19,7 +19,7 @@ import { isBookClub, memberMay } from "./book-clubs";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
 import { queueHeld, screen } from "./screen";
-import { markSeen, unreadThreads } from "./talk-marks";
+import { markSeen, namedIn, unreadThreads } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
 type Thread = clubsRepo.ClubThread;
@@ -36,6 +36,45 @@ export function threadAccess(gate: ReadGate, thread: Pick<Thread, "chapterId">) 
   return { read: answers.group, write: answers.group && answers.write };
 }
 
+export type TalkNotice = { userId: string; type: "thread_reply" | "post_reply" | "mention" };
+
+/**
+ * Tells the people a piece of writing answers (`notify`) and those it names with @, each once and only while they may read its
+ * thread: someone who has left the read hears nothing more of it.
+ */
+export async function tellOf(
+  db: Db,
+  actor: EventActor,
+  thread: Pick<Thread, "id" | "clubId" | "chapterId" | "title">,
+  gate: ReadGate,
+  content: string,
+  notify: TalkNotice[] = [],
+) {
+  const mayRead = async (userId: string) => {
+    const theirs = await readGate(db, userId, thread.clubId);
+    return !!theirs && threadAccess(theirs, thread).read;
+  };
+  const told: TalkNotice[] = [];
+  for (const one of notify) if (await mayRead(one.userId)) told.push(one);
+  const named = await namedIn(db, {
+    readId: thread.clubId,
+    chapterId: thread.chapterId,
+    authorId: actor.userId,
+    leads: gate.leads,
+    content,
+    mayRead,
+  });
+  for (const userId of named)
+    if (!told.some((n) => n.userId === userId)) told.push({ userId, type: "mention" });
+  if (told.length > 0)
+    await emit(db, "club.post.created", actor, {
+      notify: told,
+      clubId: thread.clubId,
+      threadId: thread.id,
+      threadTitle: thread.title,
+    });
+}
+
 export async function openThread(db: Db, viewerId: string, threadId: string) {
   const thread = await clubsRepo.getThreadById(db, threadId);
   const gate = thread && !thread.isRemoved ? await readGate(db, viewerId, thread.clubId) : null;
@@ -45,8 +84,9 @@ export async function openThread(db: Db, viewerId: string, threadId: string) {
   // So does one the screen holds, to all but its writer and the leaders, who answer for it from their reports.
   if (thread.heldAt && thread.authorId !== viewerId && !gate.leads)
     throw domainErrors.notFound("Thread not found.");
-  // Nor is a general thread started by someone the viewer blocked. A chapter's thread is nobody's.
-  if (!thread.chapterId && (await hasBlocked(db, viewerId, thread.authorId)))
+  // Nor is a general thread started by someone the viewer blocked, unless they lead the read and answer for it. A chapter's thread is
+  // nobody's.
+  if (!thread.chapterId && !gate.leads && (await hasBlocked(db, viewerId, thread.authorId)))
     throw domainErrors.notFound("Thread not found.");
   return { thread, gate, ...threadAccess(gate, thread) };
 }
@@ -69,14 +109,17 @@ async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.
       .from(clubPosts)
       .where(
         and(
-          sql`${clubPosts.threadId} IN (SELECT value FROM json_each(${JSON.stringify(rows.map((t) => t.id))}))`,
+          inList(
+            clubPosts.threadId,
+            rows.map((t) => t.id),
+          ),
           eq(clubPosts.isRemoved, false),
           isNull(clubPosts.heldAt),
         ),
       )
       .groupBy(clubPosts.threadId),
   ]);
-  const postCount = new Map(counts.map((c) => [c.threadId, Number(c.n)]));
+  const postCount = new Map(counts.map((c) => [c.threadId, c.n]));
   return rows.map((t) => ({
     id: t.id,
     title: t.title,
@@ -158,36 +201,38 @@ export async function readThreads(
   const gate = await readGate(db, viewerId, readId);
   if (!gate?.talk) throw domainErrors.notFound("Read not found.");
   const after = decodeCursor(cursor);
-  const rows = await db
-    .select()
-    .from(clubThreads)
-    .where(
+  const threads = (which: SQL | undefined) =>
+    db
+      .select()
+      .from(clubThreads)
+      .where(
+        and(
+          eq(clubThreads.clubId, readId),
+          isNull(clubThreads.chapterId),
+          eq(clubThreads.isRemoved, false),
+          notHeld(clubThreads.heldAt, clubThreads.authorId, viewerId),
+          q ? mentions(q) : undefined,
+          gate.leads ? undefined : notBlocked(db, viewerId, clubThreads.authorId),
+          which,
+        ),
+      )
+      .orderBy(desc(clubThreads.createdAt), desc(clubThreads.id));
+  // Pinned threads all come with the first page; the pages are the rest, newest first.
+  const [pinned, rows] = await Promise.all([
+    after ? [] : threads(eq(clubThreads.isPinned, true)),
+    threads(
       and(
-        eq(clubThreads.clubId, readId),
-        isNull(clubThreads.chapterId),
-        eq(clubThreads.isRemoved, false),
-        notHeld(clubThreads.heldAt, clubThreads.authorId, viewerId),
-        q ? mentions(q) : undefined,
-        // Pinned threads all come with the first page; the pages after it are the rest, newest first.
+        eq(clubThreads.isPinned, false),
         after
-          ? and(
-              eq(clubThreads.isPinned, false),
-              olderThan(clubThreads.createdAt, clubThreads.id, new Date(after.at), after.id),
-            )
+          ? olderThan(clubThreads.createdAt, clubThreads.id, new Date(after.at), after.id)
           : undefined,
-        notBlocked(db, viewerId, clubThreads.authorId),
       ),
-    )
-    .orderBy(
-      after ? sql`0` : desc(clubThreads.isPinned),
-      desc(clubThreads.createdAt),
-      desc(clubThreads.id),
-    )
-    .limit(PAGE + 1);
+    ).limit(PAGE + 1),
+  ]);
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   return {
-    threads: await threadItems(db, page, viewerId),
+    threads: await threadItems(db, [...pinned, ...page], viewerId),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -201,28 +246,34 @@ export async function threadPage(
 ): Promise<W.ReadThreadPage> {
   const { thread, write } = await openThread(db, viewerId, threadId);
   const after = decodeCursor(cursor);
-  const rows = await db
-    .select()
-    .from(clubPosts)
-    .where(
+  const written = (which: SQL | undefined) =>
+    db
+      .select()
+      .from(clubPosts)
+      .where(
+        and(
+          eq(clubPosts.threadId, thread.id),
+          eq(clubPosts.isRemoved, false),
+          notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
+          notBlocked(db, viewerId, clubPosts.authorId),
+          which,
+        ),
+      )
+      .orderBy(asc(clubPosts.createdAt), asc(clubPosts.id));
+  const [pinned, rows] = await Promise.all([
+    after ? [] : written(eq(clubPosts.isPinned, true)),
+    written(
       and(
-        eq(clubPosts.threadId, thread.id),
-        eq(clubPosts.isRemoved, false),
-        notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
+        eq(clubPosts.isPinned, false),
         after
-          ? and(
-              eq(clubPosts.isPinned, false),
-              or(
-                gt(clubPosts.createdAt, new Date(after.at)),
-                and(eq(clubPosts.createdAt, new Date(after.at)), gt(clubPosts.id, after.id)),
-              ),
+          ? or(
+              gt(clubPosts.createdAt, new Date(after.at)),
+              and(eq(clubPosts.createdAt, new Date(after.at)), gt(clubPosts.id, after.id)),
             )
           : undefined,
-        notBlocked(db, viewerId, clubPosts.authorId),
       ),
-    )
-    .orderBy(after ? sql`0` : desc(clubPosts.isPinned), asc(clubPosts.createdAt), asc(clubPosts.id))
-    .limit(PAGE + 1);
+    ).limit(PAGE + 1),
+  ]);
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   await markSeen(db, viewerId, thread.clubId, thread.id);
@@ -230,7 +281,7 @@ export async function threadPage(
     read: await readRef(db, thread.clubId),
     thread: (await threadItems(db, [thread], viewerId))[0],
     canWrite: write,
-    posts: await postItems(db, viewerId, page),
+    posts: await postItems(db, viewerId, [...pinned, ...page]),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -245,15 +296,8 @@ export async function chapterThread(
   chapterId: string,
 ): Promise<Thread | null> {
   const [row] = await db
-    .select({
-      threadId: readChapters.threadId,
-      title: bookChapters.title,
-      bookId: bookChapters.bookId,
-      creatorId: clubs.creatorId,
-    })
+    .select({ threadId: readChapters.threadId })
     .from(readChapters)
-    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
-    .innerJoin(clubs, eq(clubs.id, readChapters.clubId))
     .where(and(eq(readChapters.clubId, readId), eq(readChapters.chapterId, chapterId)));
   if (!row) return null;
   if (row.threadId) return clubsRepo.getThreadById(db, row.threadId);
@@ -329,12 +373,8 @@ export async function createThread(
     title: input.title,
     hasSpoilers: input.hasSpoilers,
     heldAt: hold?.at,
+    body: input.body,
   });
-  if (input.body)
-    await clubsRepo.createPost(db, thread.id, actor.userId, {
-      content: input.body,
-      hasSpoiler: input.hasSpoilers,
-    });
   await queueHeld(db, actor.userId, hold, {
     type: "club_thread",
     id: thread.id,
@@ -349,7 +389,7 @@ export async function createThread(
       threadTitle: thread.title,
       threadId: thread.id,
     });
-  }
+  } else if (input.body && !hold) await tellOf(db, actor, thread, gate, input.body);
   return {
     thread: (await threadItems(db, [thread], actor.userId))[0],
     readId,

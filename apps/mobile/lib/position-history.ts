@@ -1,18 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
+import { readerKey } from "@/lib/api";
 
 export interface PositionEntry {
-  cfi: string;
+  spot: string;
   chapter: string | null;
   timestamp: number;
   progress: number;
 }
 
-const KEY_PREFIX = "foxing.position-history.";
 const MAX_ENTRIES = 50;
 
-function key(bookId: string): string {
-  return `${KEY_PREFIX}${bookId}`;
-}
+const key = (bookId: string) => readerKey(`position-history.${bookId}`);
 
 export async function loadHistory(bookId: string): Promise<PositionEntry[]> {
   try {
@@ -30,7 +29,7 @@ export async function saveHistory(bookId: string, history: PositionEntry[]): Pro
     const trimmed = history.slice(-MAX_ENTRIES);
     await AsyncStorage.setItem(key(bookId), JSON.stringify(trimmed));
   } catch (e) {
-    console.warn("[position-history] save failed:", e instanceof Error ? e.message : e);
+    Sentry.captureException(e);
   }
 }
 
@@ -42,7 +41,7 @@ export async function clearHistory(bookId: string): Promise<void> {
 
 export function appendEntry(history: PositionEntry[], entry: PositionEntry): PositionEntry[] {
   const last = history[history.length - 1];
-  if (last && last.cfi === entry.cfi) {
+  if (last && last.spot === entry.spot) {
     const out = history.slice(0, -1);
     out.push(entry);
     return out;

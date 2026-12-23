@@ -2,19 +2,27 @@ import { useColors } from "@/constants/colors";
 import { Pressable, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 
+const compact = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 export function StatTile({
   value,
   label,
   onPress,
 }: {
-  value: number;
+  /** Not here yet when it is undefined, which is not none. */
+  value: number | undefined;
   label: string;
   onPress?: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessible
+      accessibilityRole={onPress ? "button" : undefined}
+      disabled={!onPress}
       onPress={onPress}
       style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 4 }}
     >
@@ -25,7 +33,7 @@ export function StatTile({
           color: colors.textPrimary,
         }}
       >
-        {formatStat(value)}
+        {value === undefined ? "…" : compact.format(value)}
       </Text>
       <Text
         style={{
@@ -44,9 +52,4 @@ export function StatTile({
 export function Divider() {
   const colors = useColors();
   return <View style={{ width: 1, backgroundColor: colors.borderSubtle, marginVertical: 4 }} />;
-}
-
-function formatStat(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
-  return String(n);
 }

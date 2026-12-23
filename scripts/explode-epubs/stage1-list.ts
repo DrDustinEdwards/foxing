@@ -41,13 +41,15 @@ function d1Query(sql: string): Array<Record<string, unknown>> {
 function main() {
   console.log("[stage1] querying D1 for readable catalog books...");
   const rows = d1Query(SQL);
-  const work = rows
-    .map((r) => ({ slug: String(r.slug), epubUrl: String(r.epub_url) }))
-    .filter((r) => r.slug && r.epubUrl.startsWith("http"));
+  const books = rows.map((r) => ({ slug: String(r.slug), epubUrl: String(r.epub_url) }));
+  const work = books.filter((b) => b.epubUrl.startsWith("http"));
+  const dropped = books.filter((b) => !work.includes(b)).map((b) => b.slug);
 
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(resolve(OUT_DIR, "work.json"), JSON.stringify(work, null, 2));
   console.log(`[stage1] wrote ${work.length} books to reports/work.json`);
+  if (dropped.length)
+    console.warn(`[stage1] left out ${dropped.length} with no web address: ${dropped.join(", ")}`);
 }
 
 main();

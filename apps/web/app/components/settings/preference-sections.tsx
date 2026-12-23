@@ -236,7 +236,7 @@ export function NotificationsSection({ initial }: { initial: ReadNotificationPre
           {NOTIFICATION_CATEGORIES.map((cat) => (
             <ToggleRow
               key={cat}
-              label={NOTIFICATION_LABELS[cat].label}
+              label={NOTIFICATION_LABELS[cat]}
               caption="Alert"
               checked={categories[cat] ?? false}
               onChange={(on) => setCategories((c) => ({ ...c, [cat]: on }))}

@@ -1,4 +1,5 @@
 import { useWriterAt } from "@foxing/client/writers";
+import type { Href } from "expo-router";
 import { isNotFound } from "@/components/ui/error-state";
 
 type Query = { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
@@ -9,7 +10,7 @@ type Query = { isPending: boolean; isError: boolean; error: unknown; refetch: ()
  */
 export function useWriterInstead<Q extends Query>(query: Q, id: string, chapterId = "") {
   const at = useWriterAt(id, chapterId, query.isError && isNotFound(query.error));
-  const path = !at.data
+  const path: Href | null = !at.data
     ? null
     : at.data.bookId
       ? `/reader/${at.data.bookId}?chapter=${encodeURIComponent(chapterId)}`

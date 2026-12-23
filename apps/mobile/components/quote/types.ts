@@ -1,4 +1,4 @@
-export type CardType = "quote" | "finished" | "reading" | "club_invite";
+export type CardType = "quote" | "finished" | "reading";
 export type TemplateId = "minimal" | "ornate" | "dark" | "sepia";
 
 export interface TemplateDef {

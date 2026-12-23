@@ -2,10 +2,10 @@ import * as releaseBooks from "./release-books";
 import * as releaseChapters from "./release-chapters";
 import * as releaseFiles from "./release-files";
 export * from "./account";
+export { accountReads, type ClubSuccessors } from "./read-handover";
 export * from "./onboarding";
 export * from "./text";
 export * from "./word-filter";
-export * as libraryDomain from "./library";
 export { changeBookStatus } from "./library";
 
 export * from "./errors";
@@ -31,7 +31,7 @@ export { requireActive, requireLeader, requireModerator, requireRead } from "./c
 export { startBookCheckout } from "./book-sale";
 export * as clubMeetingsDomain from "./club-meetings";
 export * as clubMoneyDomain from "./club-money";
-export * as clubPollsMeetingsDomain from "./club-polls-meetings";
+export * as clubPollsDomain from "./club-polls";
 export * as clubSweeps from "./club-sweeps";
 export * as reportNotices from "./report-notices";
 export * as meetingCalendar from "./meeting-calendar";
@@ -45,8 +45,7 @@ export * as reactionsDomain from "./reactions";
 export * as recapDomain from "./recap";
 export type { Recap, RecapBook } from "./recap";
 
-export * as recommendationsDomain from "./recommendations";
-export { getRecommendations, rankCandidates } from "./recommendations";
+export { getRecommendations, groupRecommendations, rankCandidates } from "./recommendations";
 export type {
   Recommendation,
   RecommendationSet,
@@ -60,18 +59,17 @@ export * as syncDomain from "./sync";
 export { resolveSyncOp } from "./sync";
 export type { SyncDecision, SyncOpResult, SyncPull } from "./sync";
 
-export * as pushDomain from "./push";
 export * as dailyMessage from "./daily-message";
 export { planDelivery } from "./push";
 export type { NotificationPrefs, DeliveryPlan, PushCategory } from "./push";
 export * as membership from "./membership";
 export { isActiveMember } from "./membership";
+export * as ageDomain from "./age";
 export * as ordersDomain from "./orders";
 export { finishEndedReads, seatBilling } from "./seat-billing";
 export * as leaderDomain from "./leader";
 export * as orderEvents from "./order-events";
 export { type RevenueCatEvent, endPaidTime, handleRevenueCatEvent } from "./store-events";
-export * as pollResult from "./poll-result";
 export {
   computeIrv,
   computePlurality,

@@ -3,11 +3,13 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { View } from "react-native";
+import type { HighlightColor } from "@foxing/core/enums";
 import { useFlushOnUnmount } from "./use-flush-on-unmount";
 import { ensureBookFile } from "@/lib/book-file";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -24,472 +26,354 @@ import {
   type DecorationActivatedEvent,
 } from "react-native-readium";
 
-import type { HighlightColor } from "@/components/reader/floating-pill";
 import type {
+  PassagePillState,
+  ReaderChapterPlace,
   ReaderRef,
   ReaderSettings,
-  PassageCommentMarker,
-  ReaderRect,
+  TocItem,
+  WordPillState,
 } from "@/components/reader/reader-types";
-import { forgetBook, getChapterContent } from "@/lib/epub-content";
+import { Colors, highlightPalette } from "@/constants/colors";
+import { forgetBook, getChapterText } from "@/lib/epub-content";
 import {
   chapterWordsPerPage,
   closestPosition,
   decodeLocator,
   encodeLocator,
+  sameFile,
   settingsToReadiumPreferences,
-  splitSentences,
   tocFromLinks,
   toSoftTint,
 } from "./readium-helpers";
 
-const HIGHLIGHTS_GROUP = "highlights";
-const TTS_SENTENCE_GROUP = "tts-sentence";
 const PASSAGE_COMMENT_GROUP = "passage-comment-markers";
-const POPULAR_HIGHLIGHTS_GROUP = "popular-highlights";
+// A non-empty array makes EpubReaderFragment install our ActionMode.Callback, which scripts/patch-readium.mjs makes return false so
+// Android shows no toolbar.
+const SELECTION_ACTIONS: SelectionAction[] = [{ id: "highlight", label: "Highlight" }];
+
+/** The places of these that are in the chapter on the page: Readium looks for a decoration's words in that chapter only. */
+const marksIn = (href: string | null, spots: string[], style: Decoration["style"]): Decoration[] =>
+  spots.flatMap((spot, i) => {
+    const locator = decodeLocator(spot);
+    return locator && href && sameFile(locator.href, href)
+      ? [{ id: String(i), locator, style }]
+      : [];
+  });
 
 interface ReadiumReaderProps {
   bookKey: string;
-  initialCfi?: string;
+  initialSpot?: string;
   initialSettings: ReaderSettings;
-  onReady?: () => void;
-  onError?: (message: string) => void;
-  onLocationChange?: (
-    cfi: string,
-    fraction: number,
-    pageWordCount?: number,
-    pageText?: string,
-  ) => void;
-  onChapterChange?: (chapter: { title: string }) => void;
-  onWordTapped?: (
-    word: string,
-    surroundingText: string,
-    cfi: string | null,
-    rect: ReaderRect,
-  ) => void;
-  onPassageSelected?: (text: string, cfi: string | null, rect: ReaderRect) => void;
-  onTap?: () => void;
-  onPassageCommentTapped?: (cfi: string | null, passageText: string) => void;
+  onReady: () => void;
+  onError: (message: string) => void;
+  /** The page changed; `fraction` is null where the book does not say how far in it is. */
+  onPlace: (spot: string, fraction: number | null) => void;
+  /** The reader stayed on a page other than the one the book opened at. */
+  onSettle: (page: {
+    spot: string;
+    fraction: number | null;
+    words: number;
+    jumped: boolean;
+  }) => void;
+  onChapterChange: (chapter: ReaderChapterPlace) => void;
+  onWordTapped: (word: WordPillState) => void;
+  onPassageSelected: (passage: PassagePillState) => void;
+  onTap: () => void;
+  onPassageCommentTapped: (passage: PassagePillState) => void;
 }
 
-export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(function ReadiumReader(
-  {
-    bookKey,
-    initialCfi,
-    initialSettings,
-    onReady,
-    onError,
-    onLocationChange,
-    onChapterChange,
-    onWordTapped,
-    onPassageSelected,
-    onTap,
-    onPassageCommentTapped,
-  },
-  ref,
-) {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const viewRef = useRef<ReadiumViewRef>(null);
-  const [highlights, setHighlights] = useState<Decoration[]>([]);
-  const [sentenceDecoration, setSentenceDecoration] = useState<Decoration | null>(null);
-  const [readiumPrefs, setReadiumPrefs] = useState<Preferences>(() =>
-    settingsToReadiumPreferences(initialSettings),
-  );
-  // The Kotlin navigator's text locator search only covers the rendered chapter, so decorations are re-derived against the active chapter href.
-  const [commentMarkers, setCommentMarkers] = useState<PassageCommentMarker[]>([]);
-  const commentMarkersRef = useRef<PassageCommentMarker[]>([]);
-  const highlightColorKeysRef = useRef(new Map<string, HighlightColor>());
-  const [commentColor, setCommentColor] = useState<string>("#A33B20");
-  const [popularMarkers, setPopularMarkers] = useState<
-    Array<{ text?: string; cfi: string; count: number }>
-  >([]);
-  const [popularColor, setPopularColor] = useState<string>("#9E9E9E");
-  // State form of the Locator href so decoration memos rebuild; currentLocatorRef stays the source for non-render reads.
-  const [currentHref, setCurrentHref] = useState<string | null>(null);
-  // Readium cannot open an HTTPS URL (the native side silently stays loading), so download first and mount ReadiumView once the file is local.
-  const [localUri, setLocalUri] = useState<string | null>(null);
+export const ReadiumReader = forwardRef<ReaderRef, ReadiumReaderProps>(
+  function ReadiumReader(props, ref) {
+    const { bookKey, initialSpot, initialSettings } = props;
+    // Read through a ref: the callbacks change every render, and an effect that ran again for them would remount ReadiumView at
+    // initialLocation (chapter 1 with no saved position).
+    const host = useRef(props);
+    useLayoutEffect(() => {
+      host.current = props;
+    });
+    const viewRef = useRef<ReadiumViewRef>(null);
+    const [highlights, setHighlights] = useState<ReadonlyMap<string, HighlightColor>>(new Map());
+    const [palette, setPalette] = useState(() => highlightPalette(Colors.light));
+    const [comments, setComments] = useState<{ marks: PassagePillState[]; color: string }>();
+    const [popular, setPopular] = useState<{ spots: string[]; color: string }>();
+    const [sentence, setSentence] = useState<Locator | null>(null);
+    const [preferences, setPreferences] = useState<Preferences>(() =>
+      settingsToReadiumPreferences(initialSettings),
+    );
+    // As state too, so the marks follow the chapter.
+    const [currentHref, setCurrentHref] = useState<string | null>(null);
+    // Readium cannot open an HTTPS URL (the native side silently stays loading), so download first and mount ReadiumView once the file is local.
+    const [localUri, setLocalUri] = useState<string | null>(null);
 
-  // Mirror host callbacks through refs: their identity changes every render, and a re-fired download effect would remount ReadiumView at initialLocation (chapter 1 with no saved position).
-  const onReadyRef = useRef(onReady);
-  const onErrorRef = useRef(onError);
-  const onLocationChangeRef = useRef(onLocationChange);
-  const onChapterChangeRef = useRef(onChapterChange);
-  const onWordTappedRef = useRef(onWordTapped);
-  const onPassageSelectedRef = useRef(onPassageSelected);
-  const onPassageCommentTappedRef = useRef(onPassageCommentTapped);
-  const onTapRef = useRef(onTap);
-  onReadyRef.current = onReady;
-  onErrorRef.current = onError;
-  onLocationChangeRef.current = onLocationChange;
-  onChapterChangeRef.current = onChapterChange;
-  onWordTappedRef.current = onWordTapped;
-  onPassageSelectedRef.current = onPassageSelected;
-  onPassageCommentTappedRef.current = onPassageCommentTapped;
-  onTapRef.current = onTap;
+    // Once: publication-ready never reaches us on some builds, so the first place reported counts too.
+    const readyFiredRef = useRef(false);
+    const fireReadyOnce = useCallback(() => {
+      if (readyFiredRef.current) return;
+      readyFiredRef.current = true;
+      host.current.onReady();
+    }, []);
+    const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const settledRef = useRef<string | null>(null);
+    const currentLocatorRef = useRef<Locator | null>(null);
+    const jumpedRef = useRef(false);
+    const tocRef = useRef<TocItem[]>([]);
+    const positionsRef = useRef<Locator[]>([]);
+    // Words on one page of the current chapter, for the reading-speed samples.
+    const pageWordsRef = useRef<{ href: string; words: number } | null>(null);
 
-  // Single-shot onReady; handleLocationChange is a fallback for builds where publication-ready never reaches us. Never reset: resetting on host re-renders caused the jump to chapter 1.
-  const readyFiredRef = useRef(false);
-  const fireReadyOnce = useCallback(() => {
-    if (readyFiredRef.current) return;
-    readyFiredRef.current = true;
-    onReadyRef.current?.();
-  }, []);
-  const highlightPaletteRef = useRef<Record<HighlightColor, string>>({
-    amber: "#FFC107",
-    auburn: "#A33B20",
-    yellow: "#FFEB3B",
-    sage: "#9CCC65",
-    cobalt: "#3B5BDB",
-    crimson: "#D32F2F",
-    purple: "#9C27B0",
-  });
-  const lastSavedLocatorRef = useRef<string | null>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentLocatorRef = useRef<Locator | null>(null);
-  const tocRef = useRef<Array<{ label: string; href: string; cfi: string | null }>>([]);
-  const chapterSentencesRef = useRef<string[]>([]);
-  const positionsRef = useRef<Locator[]>([]);
-  // Words on one page of the current chapter (chapter words / its positions), for the reading-speed samples.
-  const pageWordsRef = useRef<{ href: string; words: number } | null>(null);
-
-  const initialLocator = useMemo(() => decodeLocator(initialCfi), [initialCfi]);
-
-  // Text-based locators only paint when the comment's chapter is rendered; the memo recomputes when currentHref changes.
-  const passageCommentDecorations: Decoration[] = useMemo(() => {
-    if (!currentHref || commentMarkers.length === 0) return [];
-    const type = currentLocatorRef.current?.type ?? "application/xhtml+xml";
-    return commentMarkers.map((m, i) => ({
-      id: `pc-${i}-${m.passageText.length}`,
-      locator: {
-        href: currentHref,
-        type,
-        text: { highlight: m.passageText.slice(0, 200) },
-      },
-      style: {
-        type: "underline",
-        tint: commentColor,
-      },
-    }));
-  }, [commentMarkers, commentColor, currentHref]);
-
-  const popularHighlightDecorations: Decoration[] = useMemo(() => {
-    if (!currentHref || popularMarkers.length === 0) return [];
-    const type = currentLocatorRef.current?.type ?? "application/xhtml+xml";
-    const softTint = toSoftTint(popularColor);
-    return popularMarkers
-      .filter((m) => m.text && m.text.trim().length > 0)
-      .map((m, i) => ({
-        id: `ph-${i}-${m.text?.length ?? 0}`,
-        locator: {
-          href: currentHref,
-          type,
-          text: { highlight: (m.text ?? "").slice(0, 200) },
-        },
-        style: {
-          type: "highlight",
-          tint: softTint,
-        },
-      }));
-  }, [popularMarkers, popularColor, currentHref]);
-
-  const decorations: DecorationGroup[] = useMemo(() => {
-    const groups: DecorationGroup[] = [{ name: HIGHLIGHTS_GROUP, decorations: highlights }];
-    if (popularHighlightDecorations.length > 0) {
-      groups.push({
-        name: POPULAR_HIGHLIGHTS_GROUP,
-        decorations: popularHighlightDecorations,
-      });
-    }
-    if (passageCommentDecorations.length > 0) {
-      groups.push({
-        name: PASSAGE_COMMENT_GROUP,
-        decorations: passageCommentDecorations,
-      });
-    }
-    if (sentenceDecoration) {
-      groups.push({ name: TTS_SENTENCE_GROUP, decorations: [sentenceDecoration] });
-    }
-    return groups;
-  }, [highlights, popularHighlightDecorations, passageCommentDecorations, sentenceDecoration]);
-
-  const flushLocator = useCallback((locator: Locator) => {
-    const serialized = encodeLocator(locator);
-    if (serialized === lastSavedLocatorRef.current) return;
-    lastSavedLocatorRef.current = serialized;
-    const progression = locator.locations?.totalProgression ?? 0;
-    const pageWords =
-      pageWordsRef.current?.href === locator.href ? pageWordsRef.current.words : undefined;
-    onLocationChangeRef.current?.(serialized, progression, pageWords, locator.text?.highlight);
-  }, []);
-
-  useFlushOnUnmount(saveTimerRef, currentLocatorRef, flushLocator);
-
-  // Skip the first onLocationChange: Readium emits an initial relocate that would overwrite a saved place with chapter 1.
-  const firstLocationChangeRef = useRef(true);
-
-  const handleLocationChange = useCallback(
-    (locator: Locator) => {
-      const hrefChanged = currentLocatorRef.current?.href !== locator.href;
-      currentLocatorRef.current = locator;
-      setCurrentHref((prev) => (prev === locator.href ? prev : locator.href));
-      fireReadyOnce();
-      if (hrefChanged) {
-        chapterSentencesRef.current = [];
-        setSentenceDecoration(null);
-        const href = locator.href;
-        void chapterWordsPerPage(bookKey, href, positionsRef.current).then((words) => {
-          if (words > 0 && currentLocatorRef.current?.href === href) {
-            pageWordsRef.current = { href, words };
-          }
-        });
-      }
-      if (locator.title) {
-        onChapterChangeRef.current?.({ title: locator.title });
-      }
-      if (firstLocationChangeRef.current) {
-        firstLocationChangeRef.current = false;
-        return;
-      }
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => flushLocator(locator), 1500);
-    },
-    [flushLocator, fireReadyOnce, bookKey],
-  );
-
-  const handlePublicationReady = useCallback(
-    (event: PublicationReadyEvent) => {
-      tocRef.current = tocFromLinks(event.tableOfContents ?? []);
-      positionsRef.current = event.positions ?? [];
-      fireReadyOnce();
-    },
-    [fireReadyOnce],
-  );
-
-  useEffect(() => {
-    let canceled = false;
-    void (async () => {
-      try {
-        forgetBook(bookKey);
-        const uri = await ensureBookFile(bookKey);
-        if (!canceled) setLocalUri(uri);
-      } catch (e) {
-        if (canceled) return;
-        const message = e instanceof Error ? e.message : "EPUB download failed";
-        console.warn("[readium-reader] local download failed:", message);
-        onErrorRef.current?.(message);
-      }
-    })();
-    return () => {
-      canceled = true;
-    };
-  }, [bookKey]);
-
-  // Safety net: surface the canvas 10s after the file is local even if no ready event fired, rather than lock on the loading overlay.
-  useEffect(() => {
-    if (!localUri) return;
-    const t = setTimeout(() => {
-      if (!readyFiredRef.current) {
-        console.warn("[readium-reader] ready-event timeout; falling back");
-        fireReadyOnce();
-      }
-    }, 10_000);
-    return () => clearTimeout(t);
-  }, [fireReadyOnce, localUri]);
-
-  const handleSelectionChange = useCallback(
-    (event: SelectionEvent) => {
-      const text = event.selectedText;
-      if (!text || !event.locator) return;
-      const cfi = encodeLocator(event.locator);
-      // Bottom-anchored so the pill never overlaps Android's top selection bar.
-      const rect: ReaderRect = {
-        x: screenWidth / 2,
-        y: screenHeight - 80,
-        width: 0,
-        height: 0,
-      };
-      const trimmed = text.trim();
-      const isSingleWord = trimmed.length > 0 && !/\s/.test(trimmed) && trimmed.length <= 50;
-      if (isSingleWord && onWordTappedRef.current) {
-        const before = event.locator.text?.before ?? "";
-        const highlight = event.locator.text?.highlight ?? trimmed;
-        const after = event.locator.text?.after ?? "";
-        const surroundingText = `${before}${highlight}${after}`.trim();
-        onWordTappedRef.current(trimmed, surroundingText, cfi, rect);
-        return;
-      }
-      onPassageSelectedRef.current?.(text, cfi, rect);
-    },
-    [screenWidth, screenHeight],
-  );
-
-  const handleDecorationActivated = useCallback((event: DecorationActivatedEvent) => {
-    // Only comment markers open a sheet; ignore activations from other decoration groups.
-    if (event.group !== PASSAGE_COMMENT_GROUP) return;
-    const passageText = event.decoration.locator.text?.highlight ?? "";
-    const index = Number(event.decoration.id.split("-")[1]);
-    onPassageCommentTappedRef.current?.(commentMarkersRef.current[index]?.cfi ?? null, passageText);
-  }, []);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      prev: () => viewRef.current?.goBackward(),
-      next: () => viewRef.current?.goForward(),
-      goTo: (cfi: string) => {
-        const locator = decodeLocator(cfi);
-        if (locator) viewRef.current?.goTo(locator);
-      },
-      applySettings: (s: ReaderSettings) => {
-        setReadiumPrefs(settingsToReadiumPreferences(s));
-      },
-      addHighlight: (cfi: string, color: HighlightColor) => {
-        const locator = decodeLocator(cfi);
-        if (!locator) return;
-        highlightColorKeysRef.current.set(cfi, color);
-        setHighlights((prev) => {
-          const next = prev.filter((d) => d.id !== cfi);
-          return [
-            ...next,
-            {
-              id: cfi,
-              locator,
-              style: {
-                type: "highlight",
-                tint: highlightPaletteRef.current[color] ?? "#FFEB3B",
-              },
-            },
-          ];
-        });
-      },
-      removeHighlight: (cfi: string) => {
-        highlightColorKeysRef.current.delete(cfi);
-        setHighlights((prev) => prev.filter((d) => d.id !== cfi));
-      },
-      setHighlightColors: (map: Record<HighlightColor, string>) => {
-        highlightPaletteRef.current = map;
-        setHighlights((prev) =>
-          prev.map((d) => {
-            const colorKey = highlightColorKeysRef.current.get(d.id);
-            if (!colorKey) return d;
-            return { ...d, style: { ...d.style, tint: map[colorKey] } };
+    const decorations: DecorationGroup[] = useMemo(
+      () => [
+        {
+          name: "highlights",
+          decorations: [...highlights].flatMap(([id, color]) => {
+            const locator = decodeLocator(id);
+            return locator
+              ? [{ id, locator, style: { type: "highlight", tint: palette[color] } }]
+              : [];
           }),
-        );
-      },
-      setPassageComments: (comments: PassageCommentMarker[], colorHex?: string) => {
-        const valid = comments.filter((m) => m.passageText.trim().length > 0);
-        commentMarkersRef.current = valid;
-        setCommentMarkers(valid);
-        if (colorHex) setCommentColor(colorHex);
-      },
-      setPopularHighlights: (
-        list: Array<{ text?: string; cfi: string; count: number }>,
-        colorHex?: string,
-      ) => {
-        setPopularMarkers(list);
-        if (colorHex) setPopularColor(colorHex);
-      },
-      getChapterText: async () => {
-        const href = currentLocatorRef.current?.href;
-        if (!href) return "";
-        const { text } = await getChapterContent(bookKey, href);
-        chapterSentencesRef.current = splitSentences(text);
-        return text;
-      },
-      getToc: async () => tocRef.current,
-      jumpToProgress: (fraction: number) => {
-        const closest = closestPosition(positionsRef.current, fraction);
-        if (!closest) return;
-        viewRef.current?.goTo(closest);
-      },
-      highlightSentence: (index: number | null) => {
-        if (index === null) {
-          setSentenceDecoration(null);
-          return;
+        },
+        {
+          name: "popular-highlights",
+          decorations: popular
+            ? marksIn(currentHref, popular.spots, {
+                type: "highlight",
+                tint: toSoftTint(popular.color),
+              })
+            : [],
+        },
+        {
+          name: PASSAGE_COMMENT_GROUP,
+          decorations: comments
+            ? marksIn(
+                currentHref,
+                comments.marks.map((m) => m.spot),
+                { type: "underline", tint: comments.color },
+              )
+            : [],
+        },
+        {
+          name: "tts-sentence",
+          decorations: sentence
+            ? [
+                {
+                  id: sentence.text?.highlight ?? "",
+                  locator: sentence,
+                  style: { type: "highlight", tint: palette.yellow },
+                },
+              ]
+            : [],
+        },
+      ],
+      [highlights, palette, popular, comments, sentence, currentHref],
+    );
+
+    const settle = useCallback((locator: Locator) => {
+      const spot = encodeLocator(locator);
+      const jumped = jumpedRef.current;
+      jumpedRef.current = false;
+      if (spot === settledRef.current) return;
+      settledRef.current = spot;
+      host.current.onSettle({
+        spot,
+        fraction: locator.locations?.totalProgression ?? null,
+        words: pageWordsRef.current?.href === locator.href ? pageWordsRef.current.words : 0,
+        jumped,
+      });
+    }, []);
+
+    useFlushOnUnmount(settleTimerRef, currentLocatorRef, settle);
+
+    const measurePage = useCallback(async () => {
+      const href = currentLocatorRef.current?.href;
+      if (!href) return;
+      const words = await chapterWordsPerPage(bookKey, href, positionsRef.current);
+      if (words > 0 && currentLocatorRef.current?.href === href) {
+        pageWordsRef.current = { href, words };
+      }
+    }, [bookKey]);
+
+    const handleLocationChange = useCallback(
+      (locator: Locator) => {
+        const previous = currentLocatorRef.current;
+        currentLocatorRef.current = locator;
+        setCurrentHref(locator.href);
+        fireReadyOnce();
+        if (previous?.href !== locator.href) {
+          setSentence((spoken) => (spoken?.href === locator.href ? spoken : null));
+          void measurePage();
         }
-        const sentence = chapterSentencesRef.current[index - 1];
-        const currentLoc = currentLocatorRef.current;
-        if (!sentence || !currentLoc) return;
-        // Text-based locator: Readium matches text.highlight against the rendered page; before/after windows are not available from the chapter parser.
-        setSentenceDecoration({
-          id: `tts-${index}`,
-          locator: {
-            href: currentLoc.href,
-            type: currentLoc.type,
-            text: { highlight: sentence },
-          },
-          style: {
-            type: "highlight",
-            tint: "#FFE082",
-          },
-        });
+        if (previous?.href !== locator.href || previous?.title !== locator.title) {
+          host.current.onChapterChange({
+            href: locator.href,
+            title: locator.title ?? "",
+            jumped: jumpedRef.current,
+          });
+        }
+        host.current.onPlace(encodeLocator(locator), locator.locations?.totalProgression ?? null);
+        // The first place is where the book opened, which is not a page read, and saving it would write chapter 1 over a saved place.
+        if (!previous) return;
+        if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = setTimeout(() => {
+          settleTimerRef.current = null;
+          settle(locator);
+        }, 1500);
       },
-    }),
-    [bookKey],
-  );
+      [settle, fireReadyOnce, measurePage],
+    );
 
-  // Single short tap with tight tolerance so swipes and long-presses pass through to Readium; onTap read via ref keeps the gesture stable.
-  const tapGesture = useMemo(
-    () =>
-      Gesture.Tap()
-        .maxDuration(250)
-        .maxDistance(10)
-        .onEnd((_e, success) => {
-          if (success) onTapRef.current?.();
-        })
-        .runOnJS(true),
-    [],
-  );
+    const handlePublicationReady = useCallback(
+      (event: PublicationReadyEvent) => {
+        tocRef.current = tocFromLinks(event.tableOfContents);
+        positionsRef.current = event.positions;
+        // On Android the first place can come before the positions do.
+        void measurePage();
+        fireReadyOnce();
+      },
+      [fireReadyOnce, measurePage],
+    );
 
-  // Long-press (500ms) raises the selection threshold, composed with tapGesture via Race.
-  // Android's native long-press timer runs in parallel (~400ms), so selection can still start earlier on some devices.
-  const longPressGesture = useMemo(
-    () => Gesture.LongPress().minDuration(500).maxDistance(10).runOnJS(true),
-    [],
-  );
+    useEffect(() => {
+      let canceled = false;
+      void (async () => {
+        try {
+          forgetBook();
+          const uri = await ensureBookFile(bookKey);
+          if (!canceled) setLocalUri(uri);
+        } catch (e) {
+          if (canceled) return;
+          const message = e instanceof Error ? e.message : "EPUB download failed";
+          console.warn("[readium-reader] local download failed:", message);
+          host.current.onError(message);
+        }
+      })();
+      return () => {
+        canceled = true;
+      };
+    }, [bookKey]);
 
-  const composedGesture = useMemo(
-    () => Gesture.Race(tapGesture, longPressGesture),
-    [tapGesture, longPressGesture],
-  );
+    // Safety net: surface the canvas 10s after the file is local even if no ready event fired, rather than lock on the loading overlay.
+    useEffect(() => {
+      if (!localUri) return;
+      const t = setTimeout(fireReadyOnce, 10_000);
+      return () => clearTimeout(t);
+    }, [fireReadyOnce, localUri]);
 
-  // Stable ReadiumView props: new file/preferences identity would reload the publication to initialLocation.
-  const file = useMemo(
-    () => (localUri ? { url: localUri, initialLocation: initialLocator } : null),
-    [localUri, initialLocator],
-  );
-  const preferencesProp = useMemo(() => readiumPrefs, [readiumPrefs]);
-  // A non-empty selectionActions array makes EpubReaderFragment install our ActionMode.Callback, which scripts/patch-readium.mjs makes return false so Android shows no toolbar; the Highlight handler below is a fallback.
-  const selectionActions = useMemo<SelectionAction[]>(
-    () => [{ id: "highlight", label: "Highlight" }],
-    [],
-  );
+    const handleSelectionChange = useCallback((event: SelectionEvent) => {
+      const text = event.selectedText?.trim();
+      if (!text || !event.locator) return;
+      const spot = encodeLocator(event.locator);
+      if (/\s/.test(text) || text.length > 50) {
+        host.current.onPassageSelected({ text, spot });
+        return;
+      }
+      const { before = "", highlight = text, after = "" } = event.locator.text ?? {};
+      host.current.onWordTapped({
+        text,
+        spot,
+        surroundingText: `${before}${highlight}${after}`.trim(),
+      });
+    }, []);
 
-  // No internal loading overlay: the host renders "Loading book…" and covers the empty View until the EPUB is downloaded.
-  if (!file) {
-    return <View style={{ flex: 1, backgroundColor: initialSettings.theme.background }} />;
-  }
+    const handleDecorationActivated = useCallback(
+      (event: DecorationActivatedEvent) => {
+        // Only comment markers open a sheet; ignore activations from other decoration groups.
+        const mark =
+          event.group === PASSAGE_COMMENT_GROUP && comments?.marks[Number(event.decoration.id)];
+        if (mark) host.current.onPassageCommentTapped(mark);
+      },
+      [comments],
+    );
 
-  return (
-    <View style={{ flex: 1, backgroundColor: initialSettings.theme.background }}>
-      <GestureDetector gesture={composedGesture}>
-        <View style={{ flex: 1 }}>
-          <ReadiumView
-            ref={viewRef}
-            file={file}
-            preferences={preferencesProp}
-            decorations={decorations}
-            selectionActions={selectionActions}
-            onLocationChange={handleLocationChange}
-            onPublicationReady={handlePublicationReady}
-            onSelectionChange={handleSelectionChange}
-            onDecorationActivated={handleDecorationActivated}
-            style={{ flex: 1 }}
-          />
-        </View>
-      </GestureDetector>
-    </View>
-  );
-});
+    useImperativeHandle(ref, () => {
+      const jumpTo = (locator: Locator | null | undefined) => {
+        if (!locator) return;
+        jumpedRef.current = true;
+        viewRef.current?.goTo(locator);
+      };
+      return {
+        goTo: (spot) => jumpTo(decodeLocator(spot)),
+        jumpToProgress: (fraction) => jumpTo(closestPosition(positionsRef.current, fraction)),
+        applySettings: (s) => setPreferences(settingsToReadiumPreferences(s)),
+        addHighlight: (spot, color) => setHighlights((all) => new Map(all).set(spot, color)),
+        removeHighlight: (spot) =>
+          setHighlights((all) => new Map([...all].filter(([id]) => id !== spot))),
+        setHighlightColors: setPalette,
+        setPassageComments: (marks, color) => setComments({ marks, color }),
+        setPopularHighlights: (spots, color) => setPopular({ spots, color }),
+        // By its words alone: the chapter's text does not say where on the page they are.
+        highlightSentence: (words) => {
+          const at = currentLocatorRef.current;
+          setSentence(
+            words && at ? { href: at.href, type: at.type, text: { highlight: words } } : null,
+          );
+        },
+        getChapterText: async () => {
+          const at = currentLocatorRef.current;
+          if (!at) return { text: "", progression: 0 };
+          const text = await getChapterText(bookKey, at.href);
+          return { text, progression: at.locations?.progression ?? 0 };
+        },
+        nextChapterText: async () => {
+          const positions = positionsRef.current;
+          const here = currentLocatorRef.current?.href;
+          const files = [...new Set(positions.map((p) => p.href))];
+          for (const href of here ? files.slice(files.indexOf(here) + 1) : []) {
+            const text = await getChapterText(bookKey, href);
+            const start = positions.find((p) => p.href === href);
+            if (!text || !start) continue;
+            viewRef.current?.goTo(start);
+            // The sentence marked next is in this chapter, though the page has yet to turn to it.
+            handleLocationChange(start);
+            return { text, progression: 0 };
+          }
+          return null;
+        },
+        getToc: () => tocRef.current,
+      };
+    }, [bookKey, handleLocationChange]);
 
-ReadiumReader.displayName = "ReadiumReader";
+    // Single short tap with tight tolerance so swipes and long-presses pass through to Readium.
+    const tapGesture = useMemo(
+      () =>
+        Gesture.Tap()
+          .maxDuration(250)
+          .maxDistance(10)
+          .onEnd((_e, success) => {
+            if (success) host.current.onTap();
+          })
+          .runOnJS(true),
+      [],
+    );
+
+    // A new `file` would reload the publication at initialLocation.
+    const file = useMemo(
+      () => (localUri ? { url: localUri, initialLocation: decodeLocator(initialSpot) } : null),
+      [localUri, initialSpot],
+    );
+
+    // No internal loading overlay: the host renders "Loading book…" and covers the empty View until the EPUB is downloaded.
+    return (
+      <View style={{ flex: 1, backgroundColor: initialSettings.theme.background }}>
+        {file ? (
+          <GestureDetector gesture={tapGesture}>
+            <View style={{ flex: 1 }}>
+              <ReadiumView
+                ref={viewRef}
+                file={file}
+                preferences={preferences}
+                decorations={decorations}
+                selectionActions={SELECTION_ACTIONS}
+                onLocationChange={handleLocationChange}
+                onPublicationReady={handlePublicationReady}
+                onSelectionChange={handleSelectionChange}
+                onDecorationActivated={handleDecorationActivated}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </GestureDetector>
+        ) : null}
+      </View>
+    );
+  },
+);

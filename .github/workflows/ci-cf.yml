@@ -1,6 +1,6 @@
-name: CI (cf rebuild)
+name: CI (web)
 
-# The Cloudflare workspaces (packages/core, packages/api, apps/web). A push to main runs it only when they change.
+# The web app and the packages it is built from. A push to main runs it only when they change.
 on:
   push:
     branches: [main]
@@ -17,6 +17,8 @@ on:
       - "package.json"
       # A lockfile change alone (a git dependency's pin) changes what is built and deployed.
       - "package-lock.json"
+      # So does the Node version.
+      - ".nvmrc"
   # Every pull request, with no paths filter: these jobs are required checks, and a required check whose workflow a
   # paths filter skips stays Pending and blocks the merge (GitHub Docs, "Troubleshooting required status checks").
   # GitHub's auto-merge waits only for required checks, so they must run on every pull request (2026-11-27).
@@ -51,29 +53,10 @@ jobs:
       # Placeholder IDs are fine for local D1 (miniflare) and typegen.
       - name: Stage wrangler config
         run: cp apps/web/wrangler.jsonc.example apps/web/wrangler.jsonc
-      - name: Cloudflare typegen
-        run: npm exec -w web -- wrangler types
-      # The four typechecks are independent (none reads another's output), so they run at once on the
-      # runner's cores. Each one's output goes to a file and is printed in order afterward, a failure
-      # is named, and the step fails if any of them did.
-      - name: Typecheck (core, api, client, web)
-        run: |
-          mkdir -p "$RUNNER_TEMP/tc"
-          declare -A pid
-          npm exec -w @foxing/core -- tsc --noEmit > "$RUNNER_TEMP/tc/core.log" 2>&1 & pid[core]=$!
-          npm exec -w @foxing/api -- tsc --noEmit > "$RUNNER_TEMP/tc/api.log" 2>&1 & pid[api]=$!
-          npm exec -w @foxing/client -- tsc --noEmit > "$RUNNER_TEMP/tc/client.log" 2>&1 & pid[client]=$!
-          npm run type-check -w web > "$RUNNER_TEMP/tc/web.log" 2>&1 & pid[web]=$!
-          fail=0
-          for name in core api client web; do
-            if wait "${pid[$name]}"; then status=ok; else status=FAILED; fail=1; fi
-            echo "::group::Typecheck $name ($status)"
-            cat "$RUNNER_TEMP/tc/$name.log"
-            echo "::endgroup::"
-            if [ "$status" = FAILED ]; then echo "::error::Typecheck $name failed"; fi
-          done
-          exit "$fail"
-      # Oxlint over web, packages and the admin MCP (oxlint.config.ts), after the typechecks: its
+      # Every workspace and scripts/. The web app's part writes the Worker types the packages and the lint read.
+      - name: Type check
+        run: npm run type-check
+      # Oxlint over the whole repository (oxlint.config.ts), after the type check: its
       # type-aware rules read the typegen output, and the MCP's own install and wrangler types.
       - name: Admin MCP install and typegen (for the type-aware lint)
         working-directory: mcp
@@ -85,8 +68,6 @@ jobs:
         run: npm run lint
       - name: Format check
         run: npm run format:check
-      - name: Drizzle migration check
-        run: npm exec -w @foxing/core -- drizzle-kit check
       # Raw console.* calls in server code against .console.json's baseline (a rise fails; log
       # through site-runtime ./log), and the migrations against packages/core/migrations-manifest.json
       # (an applied one edited or gone, or a new one that drops or renames without `-- contract:`, fails).
@@ -96,14 +77,14 @@ jobs:
       # asResponse: false (without it a signed-in reader reads as signed out; site-runtime-session-check).
       - name: Session reads go through sessionLookup
         run: npm run check:session -w web
-      - name: Unit tests (core)
-        run: npm run test -w @foxing/core
+      - name: Unit tests (core and client)
+        run: npm run test -w @foxing/core -w @foxing/client
       - name: Integration tests (web, local D1)
         run: npm run test -w web
 
-  # devkit's shared deploy (worker-deploy.yml): it records the D1 Time Travel bookmark, applies the pending
-  # D1 migrations that only add (devkit-migrations --apply; a drop, rename or row delete is refused with the
-  # command to run it by hand) and builds (pre-deploy), deploys with DEPLOY_SHA set to this commit, waits for /health to
+  # devkit's shared deploy (worker-deploy.yml): it records the D1 Time Travel bookmark, builds, then applies
+  # the pending D1 migrations that only add (pre-deploy: devkit-migrations --apply; a drop, rename or row delete is
+  # refused with the command to run it by hand), so a build that fails leaves the live database alone, deploys with DEPLOY_SHA set to this commit, waits for /health to
   # report it, checks the home page answers, and rolls the deploy back if it does not. A rollback never
   # undoes a migration; the bookmark in the run's summary does. Dormant until CF_DEPLOY is 'true'.
   # The staged wrangler.jsonc carries the real IDs and BETTER_AUTH_URL, which the build bakes in.
@@ -120,7 +101,11 @@ jobs:
       # signs the unsubscribe links in notification emails.
       generated-secrets: ADMIN_IDLE_SECRET EMAIL_LINK_SECRET
       health-url: https://foxing.app/health
-      verify-command: node "$DEVKIT_DIR/bin/verify-deploy.mjs" https://foxing.app
+      # The home page, the catalog, a book, its reader, and the public API, and a /health that does not say fail.
+      verify-command: >-
+        node "$DEVKIT_DIR/bin/verify-deploy.mjs" https://foxing.app --health /health
+        --page / --page /books --page /books/sailing-alone-around-the-world-slocum
+        --page /read/sailing-alone-around-the-world-slocum --page "/api/v1/books?limit=1"
       working-directory: apps/web
       keep-assets: build/client
       pre-deploy: >-
@@ -128,8 +113,8 @@ jobs:
         -e "s|<KV_NAMESPACE_ID>|${{ vars.KV_NAMESPACE_ID }}|"
         -e "s|https://<your-worker>.workers.dev|${{ vars.BETTER_AUTH_URL }}|"
         wrangler.jsonc.example > wrangler.jsonc &&
-        npx devkit-migrations ../../packages/core/migrations --apply foxing &&
-        npm run build
+        npm run build &&
+        npx devkit-migrations ../../packages/core/migrations --apply foxing
       sha-var: DEPLOY_SHA
       d1-database: foxing
       # Gradual rollout (D4): the new version takes 10% of traffic for 10 minutes before the live gate judges it and it
@@ -143,10 +128,61 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+  # The browser specs against this pull request's own build, with a fresh local D1 and an account and passkey made for
+  # the run, so a broken page or sign-in is seen before it is live. It holds no secret and reaches nothing live. The
+  # specs tagged @live need the real books, dictionary, or edge, and run in the e2e job after the deploy.
+  browser:
+    name: Browser check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      PLAYWRIGHT_BASE_URL: http://localhost:4173
+      E2E_EMAIL: e2e@foxing.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      # The Turnstile pair is Cloudflare's published test pair that always refuses, as the live check refuses a robot.
+      - name: Build with local settings and seed the local D1
+        run: |
+          cp wrangler.jsonc.example wrangler.jsonc
+          cat > .dev.vars <<EOF
+          BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+          BETTER_AUTH_URL=$PLAYWRIGHT_BASE_URL
+          GOOGLE_CLIENT_ID=local
+          GOOGLE_CLIENT_SECRET=local
+          TURNSTILE_SITE_KEY=2x00000000000000000000AB
+          TURNSTILE_SECRET_KEY=2x0000000000000000000000000000000AA
+          EOF
+          npm run build
+          npx wrangler d1 migrations apply foxing --local
+          npm run seed
+      - name: Browser specs
+        run: |
+          npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors "$PLAYWRIGHT_BASE_URL/books"
+          E2E_PASSKEY_PRIVATE_KEY=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0)
+          export E2E_PASSKEY_PRIVATE_KEY
+          E2E_D1_LOCAL=true node scripts/seed-e2e-user.mjs
+          npx playwright test --project=public --project=authed --grep-invert @live
+      - name: Show the server's log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/preview.log"
+
   e2e:
-    # Public catalog flows (browse, book page, misspelled-author fuzzy, WCAG AA) and
-    # the signed-in flows (auth.setup.ts signs in through the real form, then the
-    # authed project runs) both run against the just-deployed site, after its live gate, backed by the
+    # Every browser spec, public (browse, search, a book's page, the reader, WCAG AA) and signed in (auth.setup.ts signs
+    # in with a passkey on the real login page), against the just-deployed site after its live gate, backed by the
     # real D1. The signed-in specs need the persistent e2e account (E2E_EMAIL, seeded once
     # via apps/web/scripts/seed-e2e-user.mjs) and its passkey (E2E_PASSKEY_PRIVATE_KEY, set
     # by apps/web/scripts/seed-e2e-passkeys.mjs).

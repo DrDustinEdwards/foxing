@@ -9,7 +9,7 @@ import {
   cancelMeetingInput,
   chapterNotes,
   clubMeetingsDomain,
-  clubPollsMeetingsDomain,
+  clubPollsDomain,
   clubsRepo,
   createMeetingInput,
   createPollInput,
@@ -30,7 +30,14 @@ import {
   votePollInput,
 } from "@foxing/core";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import {
+  actorOf,
+  parseJson,
+  parseOptionalJson,
+  queryText,
+  readFile,
+  requireSession,
+} from "../http";
 import { readBilling } from "./reads";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -47,6 +54,19 @@ export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMe
     logEvent("read_broadcast_failed", { read_id: readId, error: err }, { level: "error" });
   }
 }
+
+/** Closes the live sockets of people whose seat ended, by the same rule: the write stands whatever the room does. */
+export const disconnect = (c: Context<Env>, seats: { readId: string; userId: string }[]) =>
+  Promise.all(
+    seats.map(({ readId, userId }) =>
+      c
+        .get("hub")
+        .disconnect(readId, userId)
+        .catch((error: unknown) =>
+          logEvent("read_disconnect_failed", { read_id: readId, error }, { level: "error" }),
+        ),
+    ),
+  );
 
 // A seat is checked before the upgrade, so nobody without one gets a socket into the read's room.
 readTalkRoutes.get("/reads/:id/live", async (c) => {
@@ -79,7 +99,6 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"),
   return c.json({ chapter: page.chapter });
 });
 
-// Further pages of a chapter's group notes; the first comes with the chapter page.
 readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createPostInput);
@@ -89,19 +108,20 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), 
     c.req.param("id"),
     c.req.param("chapterId"),
     input,
+    c.env.MEDIA,
   );
   await tellRead(c, readId, live);
   return c.json({ post, threadId }, 201);
 });
 
+// Further pages of a chapter's group notes; the first comes with the chapter page.
 readTalkRoutes.get("/reads/:id/chapters/:chapterId/notes", async (c) => {
   const session = requireSession(c);
   const db = c.get("db");
   const gate = await readGate(db, session.id, c.req.param("id"));
   const chapterId = c.req.param("chapterId");
   const notes = gate?.answers(chapterId).group
-    ? (await chapterNotes(db, session.id, gate, chapterId, c.req.query("cursor") || undefined))
-        .group
+    ? (await chapterNotes(db, session.id, gate, chapterId, queryText(c, "cursor"))).group
     : null;
   if (!notes) throw errors.notFound("Chapter not found.");
   return c.json(notes);
@@ -114,7 +134,7 @@ readTalkRoutes.get("/reads/:id/threads", async (c) => {
       c.get("db"),
       session.id,
       c.req.param("id"),
-      c.req.query("cursor") || undefined,
+      queryText(c, "cursor"),
       c.req.query("q")?.trim().slice(0, 120) || undefined,
     ),
   );
@@ -136,12 +156,7 @@ readTalkRoutes.post("/reads/:id/threads", rateLimit("write"), async (c) => {
 readTalkRoutes.get("/threads/:id", async (c) => {
   const session = requireSession(c);
   return c.json(
-    await readTalk.threadPage(
-      c.get("db"),
-      session.id,
-      c.req.param("id"),
-      c.req.query("cursor") || undefined,
-    ),
+    await readTalk.threadPage(c.get("db"), session.id, c.req.param("id"), queryText(c, "cursor")),
   );
 });
 
@@ -153,6 +168,7 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
     actor,
     c.req.param("id"),
     input,
+    c.env.MEDIA,
   );
   await tellRead(c, readId, live);
   return c.json({ post }, 201);
@@ -162,9 +178,8 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
 readTalkRoutes.post("/posts/photos", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.env.MEDIA) throw errors.serviceUnavailable("Pictures are not set up.");
-  if (Number(c.req.header("Content-Length")) > postPhotos.PHOTO_MAX_BYTES)
-    throw errors.tooLarge("That picture is over 5 MB.");
-  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, c.req.raw.body), 201);
+  const bytes = new Uint8Array(await readFile(c, postPhotos.PHOTO_MAX_BYTES));
+  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, bytes), 201);
 });
 
 readTalkRoutes.get("/posts/:id/photo", async (c) => {
@@ -224,7 +239,7 @@ readTalkRoutes.post("/reads/:id/polls", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const db = c.get("db");
   const input = await parseJson(c, createPollInput);
-  const made = await clubPollsMeetingsDomain.createPoll(db, actor, c.req.param("id"), input);
+  const made = await clubPollsDomain.createPoll(db, actor, c.req.param("id"), input);
   const [poll] = await views.readPolls(db, [made], actor.userId);
   return c.json({ poll }, 201);
 });
@@ -232,7 +247,7 @@ readTalkRoutes.post("/reads/:id/polls", rateLimit("write"), async (c) => {
 readTalkRoutes.post("/polls/:id/vote", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const { ranks } = await parseJson(c, votePollInput);
-  const { readId, live } = await clubPollsMeetingsDomain.votePoll(
+  const { readId, live } = await clubPollsDomain.votePoll(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -244,7 +259,7 @@ readTalkRoutes.post("/polls/:id/vote", rateLimit("write"), async (c) => {
 
 readTalkRoutes.post("/polls/:id/close", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const { readId, result, live } = await clubPollsMeetingsDomain.closePoll(
+  const { readId, result, live } = await clubPollsDomain.closePoll(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -294,7 +309,7 @@ readTalkRoutes.post("/meetings/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const db = c.get("db");
   // The body is optional: without one, only this meeting is called off.
-  const { scope } = cancelMeetingInput.parse(await c.req.json().catch(() => ({})));
+  const { scope } = await parseOptionalJson(c, cancelMeetingInput);
   const called = await clubMeetingsDomain.cancelMeeting(
     db,
     actor,

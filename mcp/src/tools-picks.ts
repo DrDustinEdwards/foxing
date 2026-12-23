@@ -1,21 +1,25 @@
 // Foxing Admin tools for Book of the Month and club picks.
 import { z } from "zod";
 import { callAdmin } from "./api-client";
-import { READ_ONLY, offsetOf, pageOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
+import { READ_ONLY } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
+  apiPage,
+  apiPageResult,
   confirmSchema,
   confirmationFields,
   confirmed,
+  cursorPage,
   cursorSchema,
   guarded,
   patchThenPost,
   idSchema,
   inputError,
   limitSchema,
-  localPage,
   ok,
+  pageQuery,
   refusal,
+  renamed,
   single,
   type ToolDefinition,
 } from "./tool-kit";
@@ -24,7 +28,7 @@ const yearSchema = z.number().int().min(2000).max(2100);
 const monthSchema = z.number().int().min(1).max(12);
 
 const botmFields = {
-  book_id: z.string().min(1).max(100).nullable().optional().describe("The book's id, or null."),
+  book_id: idSchema("book").nullable().optional(),
   category: z.string().max(200).nullable().optional(),
   curator_note: z.string().max(5000).nullable().optional().describe("Foxing's note on the pick."),
   bookshop_url: z
@@ -41,8 +45,8 @@ const botmFields = {
     .describe("Amazon link."),
 };
 
-function botmBody(args: Record<string, unknown>): Record<string, unknown> {
-  const map: Record<string, string> = {
+const botmBody = (args: Record<string, unknown>) =>
+  renamed(args, {
     book_id: "bookId",
     year: "year",
     month: "month",
@@ -50,12 +54,17 @@ function botmBody(args: Record<string, unknown>): Record<string, unknown> {
     curator_note: "curatorNote",
     bookshop_url: "bookshopUrl",
     amazon_url: "amazonUrl",
-  };
-  const body: Record<string, unknown> = {};
-  for (const [from, to] of Object.entries(map)) {
-    if (args[from] !== undefined) body[to] = args[from];
-  }
-  return body;
+  });
+
+/** The fields an action does not use, refused so a preview never leaves out something the caller passed. */
+function unused(args: Record<string, unknown>, action: string): string[] {
+  const used =
+    action === "create"
+      ? ["year", "month", ...Object.keys(botmFields)]
+      : action === "update"
+        ? ["botm_id", "year", "month", ...Object.keys(botmFields)]
+        : ["botm_id"];
+  return Object.keys(args).filter((key) => ![...used, "action", "confirm"].includes(key));
 }
 
 export const picksTools: ToolDefinition[] = [
@@ -72,14 +81,13 @@ export const picksTools: ToolDefinition[] = [
         "Writes nothing; foxing_set_book_of_month changes an entry.",
       inputSchema: z.strictObject({
         action: z.enum(["list", "get"]),
-        botm_id: z.string().min(1).max(100).optional().describe("For get."),
+        botm_id: idSchema("entry").optional(),
         limit: limitSchema,
         cursor: cursorSchema,
       }),
       outputSchema: z
         .looseObject({
           items: z.array(z.unknown()).optional(),
-          total: z.number().int().optional(),
           has_more: z.boolean().optional(),
           next_cursor: z.string().nullable().optional(),
           id: z.string().optional(),
@@ -90,10 +98,7 @@ export const picksTools: ToolDefinition[] = [
     handler: (env, args, signal) =>
       guarded(async () => {
         if (args.action === "list") {
-          const result = await callAdmin(env, "GET", "/botm", { signal });
-          if (!result.ok) return refusal(result);
-          const items = ((result.data as { items?: unknown[] })?.items ?? []) as unknown[];
-          return ok(pageOf(items, (args.limit as number) ?? 20, offsetOf(args)));
+          return apiPageResult(env, "/botm", pageQuery(args), null, signal);
         }
         if (!args.botm_id)
           return inputError("Action get needs botm_id. Call action list for the ids.");
@@ -116,7 +121,7 @@ export const picksTools: ToolDefinition[] = [
         "Deleting an entry stays in the admin screen.",
       inputSchema: z.strictObject({
         action: z.enum(["create", "update", "publish", "unpublish"]),
-        botm_id: z.string().min(1).max(100).optional().describe("For update, publish, unpublish."),
+        botm_id: idSchema("entry").optional(),
         year: yearSchema.optional().describe("For create (required) or update."),
         month: monthSchema.optional().describe("For create (required) or update. 1 to 12."),
         ...botmFields,
@@ -145,6 +150,12 @@ export const picksTools: ToolDefinition[] = [
       guarded(async () => {
         const action = args.action as string;
         const tool = "foxing_set_book_of_month";
+        const extra = unused(args, action);
+        if (extra.length) {
+          return inputError(
+            `Action ${action} does not use ${extra.join(", ")}. Nothing was changed.`,
+          );
+        }
         if (action === "create") {
           if (args.year === undefined || args.month === undefined) {
             return inputError("Action create needs year and month.");
@@ -156,7 +167,9 @@ export const picksTools: ToolDefinition[] = [
           });
         }
         if (!args.botm_id) {
-          return inputError(`Action ${action} needs botm_id. Call action list for the ids.`);
+          return inputError(
+            `Action ${action} needs botm_id. Call foxing_read_book_of_month with action list for the ids.`,
+          );
         }
         const id = encodeURIComponent(String(args.botm_id));
         if (action === "update") {
@@ -181,15 +194,15 @@ export const picksTools: ToolDefinition[] = [
     config: {
       title: "Review celebrity book club picks",
       description:
-        "The celebrity book clubs Foxing follows (foxing.app/book-clubs) and their picks, newest first, " +
-        "a page at a time. Each pick has its club, book, month, isPublished, notes, curatorQuote and " +
+        "The celebrity book clubs Foxing follows (foxing.app/picks) and their picks, newest first, " +
+        "a page at a time. Each pick has its club, book, month, isPublished, notes, curatorQuote, and " +
         "category. Pass club_id to see one club's picks. Use a pick's id with foxing_publish_club_pick.",
       inputSchema: z.strictObject({
-        club_id: z.string().min(1).max(100).optional().describe("Optional. One club's id."),
+        club_id: idSchema("club").optional(),
         limit: limitSchema,
         cursor: cursorSchema,
       }),
-      outputSchema: z.object({ clubs: z.array(z.unknown()), picks: localPage }),
+      outputSchema: z.object({ clubs: z.array(z.unknown()), picks: apiPage }),
       annotations: READ_ONLY,
     },
     handler: (env, args, signal) =>
@@ -198,14 +211,13 @@ export const picksTools: ToolDefinition[] = [
         if (!clubs.ok) return refusal(clubs);
         const picks = await callAdmin(env, "GET", "/picks", {
           signal,
-          query: { club_id: args.club_id as string | undefined },
+          query: { club_id: args.club_id as string | undefined, ...pageQuery(args) },
         });
         if (!picks.ok) return refusal(picks);
-        const items = ((picks.data as { items?: unknown[] })?.items ?? []) as unknown[];
         return ok(
           {
             clubs: (clubs.data as { items?: unknown[] })?.items ?? [],
-            picks: pageOf(items, (args.limit as number) ?? 20, offsetOf(args)),
+            picks: cursorPage(picks.data),
           },
           READER_DATA,
         );
@@ -218,8 +230,8 @@ export const picksTools: ToolDefinition[] = [
     config: {
       title: "Publish or edit a celebrity pick",
       description:
-        "Edits one celebrity book club pick and/or publishes or unpublishes it on foxing.app/book-clubs. " +
-        "Pass any of notes, curator_quote and category to change them (null clears one), and publish " +
+        "Edits one celebrity book club pick and/or publishes or unpublishes it on foxing.app/picks. " +
+        "Pass any of notes, curator_quote, and category to change them (null clears one), and publish " +
         "true or false to show or hide the pick. Edits are applied before the publish change.",
       inputSchema: z.strictObject({
         pick_id: idSchema("pick"),
@@ -247,13 +259,14 @@ export const picksTools: ToolDefinition[] = [
     handler: (env, args, signal) =>
       guarded(async () => {
         const id = encodeURIComponent(String(args.pick_id));
-        const edits: Record<string, unknown> = {};
-        if (args.notes !== undefined) edits.notes = args.notes;
-        if (args.curator_quote !== undefined) edits.curatorQuote = args.curator_quote;
-        if (args.category !== undefined) edits.category = args.category;
+        const edits = renamed(args, {
+          notes: "notes",
+          curator_quote: "curatorQuote",
+          category: "category",
+        });
         if (Object.keys(edits).length === 0 && args.publish === undefined) {
           return inputError(
-            "Nothing to change. Pass publish, or at least one of notes, curator_quote or category.",
+            "Nothing to change. Pass publish, or at least one of notes, curator_quote, or category.",
           );
         }
         const preview = { pick_id: args.pick_id, fields: edits, publish: args.publish ?? null };

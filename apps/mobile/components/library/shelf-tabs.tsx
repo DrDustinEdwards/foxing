@@ -46,7 +46,7 @@ export function ShelfTabs({
             label={s.name}
             active={active}
             onPress={() => onSelectShelf({ kind: "custom", shelfId: s.id, label: s.name })}
-            onLongPress={() => onLongPressShelf(s)}
+            hold={{ label: "Delete shelf", onPress: () => onLongPressShelf(s) }}
           />
         );
       })}

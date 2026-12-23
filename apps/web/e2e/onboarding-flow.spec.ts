@@ -51,7 +51,7 @@ async function deleteAccount(baseURL: string, cookieHeader: string) {
   }
 }
 
-test.describe("onboarding (ephemeral account)", () => {
+test.describe("onboarding (ephemeral account)", { tag: "@live" }, () => {
   test("signs in, walks the two-step flow through visible UI, and lands on the book with reading set", async ({
     page,
     baseURL,

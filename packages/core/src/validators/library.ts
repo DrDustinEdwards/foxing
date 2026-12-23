@@ -4,10 +4,9 @@ import { goalPeriod, goalType, userBookStatus } from "../enums";
 export const setStatusInput = z.object({
   status: userBookStatus,
 });
-export type SetStatusInput = z.infer<typeof setStatusInput>;
 
 export const createShelfInput = z.object({
-  name: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).optional(),
   isPublic: z.boolean().optional(),
 });
@@ -16,7 +15,6 @@ export type CreateShelfInput = z.infer<typeof createShelfInput>;
 export const shelfBookInput = z.object({
   bookId: z.string().min(1),
 });
-export type ShelfBookInput = z.infer<typeof shelfBookInput>;
 
 export const createGoalInput = z
   .object({
@@ -38,7 +36,7 @@ export const createGoalInput = z
 export type CreateGoalInput = z.infer<typeof createGoalInput>;
 
 // Editing a goal changes only its target (its period is intrinsic; to move the period
-// you delete and recreate). Type is optional so a books/pages goal can be retargeted.
+// you delete and recreate). Type is optional and changes nothing: only books are counted.
 export const updateGoalInput = z.object({
   target: z.number().int().positive(),
   type: goalType.optional(),
@@ -48,7 +46,6 @@ export type UpdateGoalInput = z.infer<typeof updateGoalInput>;
 export const updateVocabularyInput = z.object({
   mastered: z.boolean(),
 });
-export type UpdateVocabularyInput = z.infer<typeof updateVocabularyInput>;
 
 /** A Goodreads or StoryGraph file goes up a few books at a time, so one request stays small. */
 export const importShelfInput = z.object({
@@ -72,4 +69,3 @@ export const importShelfInput = z.object({
   /** A book club the reader is in: the books they want to read go on its want list too. */
   clubId: z.string().min(1).optional(),
 });
-export type ImportShelfInput = z.infer<typeof importShelfInput>;

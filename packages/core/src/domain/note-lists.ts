@@ -7,13 +7,14 @@ import { inList, type Db } from "../db";
 import type * as catalogRepo from "../repositories/catalog";
 import type { Annotation } from "../repositories/annotations";
 import * as readerSocial from "../repositories/reader-social";
+import * as socialRepo from "../repositories/social";
 import { notBlocked, notHeld } from "../repositories/safety";
 import { annotations, bookChapters, books, clubMembers } from "../schema";
 import type { ClubMemberRole } from "../enums";
 import { hrefKey } from "./chapter-position";
 import { bookKind } from "./chapters";
 import { domainErrors } from "./errors";
-import { canModerate, holdsSeat } from "./membership";
+import { canModerate, isActiveMember } from "./membership";
 import { readGate, type ReadGate } from "./read-gate";
 import { toReadNotes } from "./read-notes";
 import { locatorPlace, reachedChapterIds } from "./reader-chapters";
@@ -21,8 +22,10 @@ import { locatorPlace, reachedChapterIds } from "./reader-chapters";
 type Book = NonNullable<Awaited<ReturnType<typeof catalogRepo.getBookById>>>;
 
 const PAGE = 50;
-/** A chapter page shows this many of the group's notes at most in one go; book order needs them all in hand. */
-const CHAPTER_NOTES_LIMIT = 500;
+/** A book shows this many of the reader's friends' notes at most: the newest. */
+const FRIENDS_NOTES = 500;
+/** The reader draws a book's notes all at once, so they come many to a page. */
+const BOOK_PAGE = 250;
 
 /** The people leading a read: their shared notes are the chapter's guidance. */
 async function leaderIds(db: Db, readId: string): Promise<string[]> {
@@ -31,7 +34,7 @@ async function leaderIds(db: Db, readId: string): Promise<string[]> {
     .from(clubMembers)
     .where(eq(clubMembers.clubId, readId));
   return rows
-    .filter((m) => holdsSeat(m.status) && canModerate(m.role as ClubMemberRole))
+    .filter((m) => isActiveMember(m.status) && canModerate(m.role as ClubMemberRole))
     .map((m) => m.userId);
 }
 
@@ -50,9 +53,12 @@ export async function maySeeSharedNote(
 }
 
 /** Where a note sits in its chapter: by the chapter's pieces, then how far down the file. A note with no position comes last. */
-function inBookOrder(rows: Annotation[], spans: { href: string }[] | null): Annotation[] {
+function inBookOrder<Row extends Pick<Annotation, "locator" | "createdAt">>(
+  rows: Row[],
+  spans: { href: string }[] | null,
+): Row[] {
   const fileAt = new Map((spans ?? []).map((s, i) => [hrefKey(s.href), i]));
-  const place = (r: Annotation): [number, number] => {
+  const place = (r: Row): [number, number] => {
     const at = locatorPlace(r.locator);
     return at ? [fileAt.get(hrefKey(at.href)) ?? Infinity, at.progression ?? 0] : [Infinity, 0];
   };
@@ -67,22 +73,40 @@ function inBookOrder(rows: Annotation[], spans: { href: string }[] | null): Anno
     .map((x) => x.row);
 }
 
-/** The notes shared with a read in some chapters, replies included, the viewer's blocks applied. */
-function sharedIn(db: Db, viewerId: string | null, readId: string, chapterIds: string[]) {
+/** Where each note shared with a read in a chapter sits, replies included, the viewer's blocks applied: enough to put them in order. */
+function placesIn(db: Db, viewerId: string, readId: string, chapterId: string) {
   return db
-    .select()
+    .select({
+      id: annotations.id,
+      userId: annotations.userId,
+      parentId: annotations.parentId,
+      isPinned: annotations.isPinned,
+      locator: annotations.locator,
+      createdAt: annotations.createdAt,
+    })
     .from(annotations)
     .where(
       and(
         eq(annotations.clubId, readId),
-        inList(annotations.chapterId, chapterIds),
+        eq(annotations.chapterId, chapterId),
         isNull(annotations.removedAt),
         notHeld(annotations.heldAt, annotations.userId, viewerId),
         notBlocked(db, viewerId, annotations.userId),
       ),
     )
-    .orderBy(desc(annotations.isPinned), asc(annotations.createdAt))
-    .limit(CHAPTER_NOTES_LIMIT);
+    .orderBy(asc(annotations.createdAt));
+}
+
+/** These notes in full, in the order given. */
+async function notesInOrder(db: Db, viewerId: string, places: { id: string }[]) {
+  const ids = places.map((p) => p.id);
+  const rows = await db.select().from(annotations).where(inList(annotations.id, ids));
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return toReadNotes(
+    db,
+    viewerId,
+    rows.sort((a, b) => at.get(a.id)! - at.get(b.id)!),
+  );
 }
 
 /**
@@ -99,7 +123,7 @@ export async function chapterNotes(
   const answers = gate.answers(chapterId);
   if (!answers.guidance) return { leader: null, group: null };
   const [rows, leaders, [chapter]] = await Promise.all([
-    sharedIn(db, viewerId, gate.readId, [chapterId]),
+    placesIn(db, viewerId, gate.readId, chapterId),
     leaderIds(db, gate.readId),
     db
       .select({ spans: bookChapters.spans })
@@ -107,10 +131,11 @@ export async function chapterNotes(
       .where(eq(bookChapters.id, chapterId)),
   ]);
   // Pinned notes first, then book order; each note is followed by its answers, oldest first.
-  const replies = new Map<string, Annotation[]>();
+  type Place = (typeof rows)[number];
+  const replies = new Map<string, Place[]>();
   for (const r of rows)
     if (r.parentId) replies.set(r.parentId, [...(replies.get(r.parentId) ?? []), r]);
-  const ordered = (list: Annotation[]): Annotation[] =>
+  const ordered = (list: Place[]): Place[] =>
     [
       ...inBookOrder(
         list.filter((r) => r.isPinned),
@@ -122,11 +147,11 @@ export async function chapterNotes(
       ),
     ].flatMap((r) => [r, ...(replies.get(r.id) ?? []).filter(shown)]);
   // An answer under a leader's note is the group's talk unless a leader wrote it: it waits until that talk is open to the viewer.
-  const shown = (reply: Annotation) =>
+  const shown = (reply: Place) =>
     answers.group || reply.userId === viewerId || leaders.includes(reply.userId);
   const top = rows.filter((r) => !r.parentId);
   const byLeader = ordered(top.filter((r) => leaders.includes(r.userId)));
-  const leader = cursor ? [] : await toReadNotes(db, viewerId, byLeader);
+  const leader = cursor ? [] : await notesInOrder(db, viewerId, byLeader);
   if (!answers.group) return { leader, group: null };
   const byGroup = ordered(top.filter((r) => !leaders.includes(r.userId)));
   const from = cursor ? Math.max(0, Number.parseInt(cursor, 10) || 0) : 0;
@@ -134,14 +159,11 @@ export async function chapterNotes(
   return {
     leader,
     group: {
-      notes: await toReadNotes(db, viewerId, page),
+      notes: await notesInOrder(db, viewerId, page),
       nextCursor: from + PAGE < byGroup.length ? String(from + PAGE) : null,
     },
   };
 }
-
-/** A read's own copy holds this many notes at most. */
-const KEEPSAKE_LIMIT = 1000;
 
 /**
  * A read's own copy of its book: each chapter whose group notes the gate opens to this viewer, with every note shared there in
@@ -176,8 +198,7 @@ export async function keepsakeNotes(
         notBlocked(db, viewerId, annotations.userId),
       ),
     )
-    .orderBy(asc(annotations.createdAt))
-    .limit(KEEPSAKE_LIMIT);
+    .orderBy(asc(annotations.createdAt));
   const wire = new Map((await toReadNotes(db, viewerId, rows)).map((n) => [n.id, n]));
   const chapters = open.map((c) => {
     const here = rows.filter((r) => r.chapterId === c.id);
@@ -221,7 +242,7 @@ export async function myBookNotes(
  */
 async function friendsNotes(db: Db, viewerId: string, bookId: string, chapterId?: string) {
   const [friends, reached] = await Promise.all([
-    readerSocial.closeFriendAuthorIds(db, viewerId),
+    socialRepo.listCloseFriendOfIds(db, viewerId),
     reachedChapterIds(db, viewerId, bookId),
   ]);
   if (friends.length === 0) return [];
@@ -243,7 +264,7 @@ async function friendsNotes(db: Db, viewerId: string, bookId: string, chapterId?
       ),
     )
     .orderBy(desc(annotations.createdAt))
-    .limit(CHAPTER_NOTES_LIMIT);
+    .limit(FRIENDS_NOTES);
   const open = new Set(reached);
   return toReadNotes(
     db,
@@ -290,6 +311,8 @@ export async function bookNotes(
   const open = new Set(inScope.filter((id) => gate.answers(id).group));
   if (first && guided.some((id) => gate.answers(id).write)) out.talk = [...open];
   const leaders = await leaderIds(db, gate.readId);
+  // Nobody whose notes this viewer may see: with both lists empty the filter below would let every note through.
+  if (leaders.length === 0 && open.size === 0) return out;
   const after = decodeCursor(query.cursor);
   const rows = await db
     .select()
@@ -302,10 +325,7 @@ export async function bookNotes(
         isNull(annotations.heldAt),
         ne(annotations.userId, viewerId),
         // The leaders' notes come with the guidance; anyone else's only where the group's talk is open.
-        or(
-          leaders.length > 0 ? inArray(annotations.userId, leaders) : undefined,
-          open.size > 0 ? inList(annotations.chapterId, [...open]) : undefined,
-        ),
+        or(inList(annotations.userId, leaders), inList(annotations.chapterId, [...open])),
         after
           ? olderThan(annotations.createdAt, annotations.id, new Date(after.at), after.id)
           : undefined,
@@ -313,13 +333,13 @@ export async function bookNotes(
       ),
     )
     .orderBy(desc(annotations.createdAt), desc(annotations.id))
-    .limit(PAGE + 1);
-  const page = rows.slice(0, PAGE);
+    .limit(BOOK_PAGE + 1);
+  const page = rows.slice(0, BOOK_PAGE);
   const notes = await toReadNotes(db, viewerId, page);
   out.leader = notes.filter((n) => n.author && leaders.includes(n.author.id));
   out.group = notes.filter((n) => !n.author || !leaders.includes(n.author.id));
   const last = page[page.length - 1];
-  out.nextCursor = rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null;
+  out.nextCursor = rows.length > BOOK_PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null;
   return out;
 }
 

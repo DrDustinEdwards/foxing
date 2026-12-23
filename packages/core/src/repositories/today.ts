@@ -1,8 +1,8 @@
 // What Today and the daily message are worked out from: each seat's read, its chapters with the reader's record of them on their
 // current trip through the book, and what the leaders have added. Read only.
-import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, asc, eq, gt, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
-import type { Db } from "../db";
+import { type Db, inList } from "../db";
+import { SEATED } from "../domain/membership";
 import type { NotificationPrefs } from "../domain/push";
 import {
   annotations,
@@ -17,19 +17,11 @@ import {
   readerChapters,
   readThroughs,
 } from "../schema";
+import { running } from "./clubs";
 
-/** A seat that can open the read: paid up, or behind on a payment that is still being retried. */
-const SEATED = ["active", "past_due"];
 /** A seat that waits on the reader: an invitation to answer or a payment to make. */
 const WAITING = ["invited", "pending_payment"];
 const LEADING = ["owner", "moderator"];
-
-/** Published and neither finished nor canceled. */
-const running = and(
-  isNotNull(clubs.publishedAt),
-  isNull(clubs.finishedAt),
-  isNull(clubs.cancelledAt), // codespell:ignore
-);
 
 /** A writer's page that anyone may open. */
 const openPage = and(
@@ -71,30 +63,10 @@ export async function seatedReads(db: Db, userIds: string[]): Promise<SeatRead[]
     .orderBy(asc(clubMembers.joinedAt));
 }
 
-export type WaitingRead = {
-  read: typeof clubs.$inferSelect;
-  role: string;
-  status: string;
-  seatsTaken: number;
-  firstOpensAt: Date | null;
-  bookSourceType: string | null;
-};
-
-/** The reads waiting on this person, an invitation to answer or a seat to pay for, with what a card of each shows. */
-export async function waitingReads(db: Db, userId: string): Promise<WaitingRead[]> {
+/** The reads waiting on this person, an invitation to answer or a seat to pay for, each with their seat. */
+export async function waitingReads(db: Db, userId: string) {
   return db
-    .select({
-      read: clubs,
-      role: clubMembers.role,
-      status: clubMembers.status,
-      seatsTaken: sql<number>`(SELECT count(*) FROM club_members s WHERE s.club_id = ${clubs.id}
-        AND s.status IN ('active', 'past_due'))`,
-      firstOpensAt: sql<Date | null>`(SELECT min(rc.opens_at) FROM read_chapters rc
-        WHERE rc.club_id = ${clubs.id})`.mapWith(readChapters.opensAt),
-      bookSourceType: sql<
-        string | null
-      >`(SELECT b.source_type FROM books b WHERE b.id = ${clubs.currentBookId})`,
-    })
+    .select({ read: clubs, seat: { role: clubMembers.role, status: clubMembers.status } })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
     .where(and(eq(clubMembers.userId, userId), inList(clubMembers.status, WAITING), running));
@@ -160,7 +132,14 @@ export async function seatChapters(db: Db, userIds: string[]): Promise<SeatChapt
     .orderBy(asc(readChapters.clubId), asc(readChapters.position));
 }
 
-export type LeaderNoteCount = { readId: string; chapterId: string; count: number; newest: Date };
+export type LeaderNoteCount = {
+  readId: string;
+  chapterId: string;
+  count: number;
+  newest: Date;
+  /** The ids of who wrote them, with a comma between. */
+  authors: string;
+};
 
 /** How many notes the leader and co-leaders have shared on each open chapter of these reads. Counts only: never their text. */
 export async function leaderNoteCounts(
@@ -175,6 +154,7 @@ export async function leaderNoteCounts(
       chapterId: readChapters.chapterId,
       count: sql<number>`count(*)`,
       newest: sql<Date>`max(${annotations.createdAt})`.mapWith(annotations.createdAt),
+      authors: sql<string>`group_concat(DISTINCT ${annotations.userId})`,
     })
     .from(annotations)
     .innerJoin(
@@ -184,6 +164,7 @@ export async function leaderNoteCounts(
         eq(readChapters.chapterId, annotations.chapterId),
       ),
     )
+    .innerJoin(clubs, eq(clubs.id, annotations.clubId))
     .innerJoin(
       clubMembers,
       and(
@@ -199,7 +180,8 @@ export async function leaderNoteCounts(
         eq(annotations.visibility, "read"),
         isNull(annotations.removedAt),
         isNull(annotations.heldAt),
-        lte(readChapters.opensAt, new Date(nowMs)),
+        // A self-paced read's chapters have no dates, and all of them are open.
+        or(eq(clubs.selfPaced, true), lte(readChapters.opensAt, new Date(nowMs))),
       ),
     )
     .groupBy(readChapters.clubId, readChapters.chapterId);

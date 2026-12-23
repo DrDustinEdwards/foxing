@@ -1,23 +1,60 @@
-import { useMyLists } from "@foxing/client";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { count } from "@foxing/client/read-words";
+import { keys, useCreateList, useMyLists } from "@foxing/client";
+import type { MyList } from "@foxing/types";
 import { useRouter } from "expo-router";
-import { Plus, Eye, EyeSlash } from "phosphor-react-native";
+import { Eye, EyeSlash, ListBullets, Plus } from "phosphor-react-native";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import { ListSheet } from "@/components/lists/list-sheet";
+import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Line } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
+import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { BackHeader } from "@/components/ui/back-header";
-import { Screen } from "@/components/ui/screen";
+
+function Row({ l }: { l: MyList }) {
+  const colors = useColors();
+  const router = useRouter();
+  const Audience = l.isPublic ? Eye : EyeSlash;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push(`/lists/${l.id}`)}
+      className={`${CARD} p-4`}
+      style={{ gap: 4 }}
+    >
+      <Line tone="strong" size={15} style={{ fontFamily: Fonts.uiMedium }} numberOfLines={1}>
+        {l.title}
+      </Line>
+      {l.description ? <Line numberOfLines={1}>{l.description}</Line> : null}
+      <View className="flex-row items-center" style={{ gap: 6 }}>
+        <Audience color={l.isPublic ? colors.info : colors.textTertiary} size={14} />
+        <Line tone="dim" size={11}>
+          {l.isPublic ? "Public" : "Private"} · {count(l.bookCount, "book")}
+        </Line>
+      </View>
+    </Pressable>
+  );
+}
 
 export default function MyListsScreen() {
   const colors = useColors();
   const router = useRouter();
   const lists = useMyLists();
-  const rows = lists.data ?? [];
+  const create = useCreateList();
+  const pull = usePull([keys.myLists]);
+  const [making, setMaking] = useState(false);
 
   return (
     <Screen>
       <BackHeader title="My lists">
         <Pressable
-          onPress={() => router.push("/lists/new" as never)}
+          onPress={() => setMaking(true)}
           hitSlop={10}
           className="p-2"
           accessibilityRole="button"
@@ -28,75 +65,39 @@ export default function MyListsScreen() {
       </BackHeader>
 
       {lists.isPending ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.brandUi} />
-        </View>
-      ) : rows.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 14,
-              color: colors.textTertiary,
-              textAlign: "center",
-            }}
-          >
-            {lists.error ? "Could not load your lists." : "No lists yet."}
-          </Text>
-        </View>
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+      ) : !lists.data ? (
+        <ErrorState query={lists} />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-          {rows.map((l) => (
-            <Pressable
-              accessibilityRole="button"
-              key={l.id}
-              onPress={() => router.push(`/lists/${l.id}` as never)}
-              className="p-4 mb-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+        <FlatList
+          data={lists.data}
+          keyExtractor={(l) => l.id}
+          renderItem={({ item }) => <Row l={item} />}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 48, gap: 12 }}
+          refreshControl={pull}
+          ListEmptyComponent={
+            <EmptyState
+              icon={<ListBullets color={colors.brandSubtleText} size={28} />}
+              title="No lists yet."
             >
-              <View className="flex-row items-center" style={{ gap: 8, marginBottom: 4 }}>
-                <Text
-                  style={{
-                    flex: 1,
-                    fontFamily: Fonts.uiMedium,
-                    fontSize: 15,
-                    color: colors.textPrimary,
-                  }}
-                  numberOfLines={1}
-                >
-                  {l.title}
-                </Text>
-                {l.isPublic ? (
-                  <Eye color={colors.info} size={14} />
-                ) : (
-                  <EyeSlash color={colors.textTertiary} size={14} />
-                )}
-              </View>
-              {l.description ? (
-                <Text
-                  style={{
-                    fontFamily: Fonts.body,
-                    fontSize: 13,
-                    color: colors.textSecondary,
-                    marginBottom: 6,
-                  }}
-                  numberOfLines={1}
-                >
-                  {l.description}
-                </Text>
-              ) : null}
-              <Text
-                style={{
-                  fontFamily: Fonts.mono,
-                  fontSize: 11,
-                  color: colors.textTertiary,
-                }}
-              >
-                {l.bookCount} book{l.bookCount === 1 ? "" : "s"}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+              <Button label="Make a list" onPress={() => setMaking(true)} />
+            </EmptyState>
+          }
+        />
       )}
+      {making ? (
+        <ListSheet
+          write={create}
+          onClose={() => setMaking(false)}
+          onSave={(input) =>
+            void create.run(input).then((made) => {
+              if (!made) return;
+              setMaking(false);
+              router.push(`/lists/${made.list.id}`);
+            })
+          }
+        />
+      ) : null}
     </Screen>
   );
 }

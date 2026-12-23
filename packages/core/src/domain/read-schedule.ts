@@ -1,22 +1,25 @@
 // A read's schedule: which chapters are in it and when each opens. Dates are exact instants, so a chapter opens at the same moment for
 // everyone; the read's time zone and opening time only say which instant a date means. Only unopened chapters move.
+import type { SetScheduleInput } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import * as readsRepo from "../repositories/reads";
 import { bookChapters } from "../schema";
-import type { SetScheduleInput } from "../validators/reads";
 import { requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
+import { DAY_MS } from "../time";
+import { chapterIsOpen } from "./read-gate";
 import { assertAllowed } from "./word-filter";
 
 type Read = clubsRepo.Club;
-const DAY_MS = 86_400_000;
 
-/** The instant a wall-clock date and time name in a time zone. */
-export function zonedInstant(ymd: string, hhmm: string, timeZone: string): Date {
-  const wall = Date.parse(`${ymd}T${hhmm}:00Z`);
+/** The calendar day (YYYY-MM-DD) an instant falls on in a time zone. */
+export const dayOf = (at: Date, timeZone: string) => at.toLocaleDateString("en-CA", { timeZone });
+
+/** What the clocks of a time zone show at an instant, to the minute, as if they were UTC. */
+function zoneClock(timeZone: string): (ms: number) => number {
   const format = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
@@ -26,10 +29,16 @@ export function zonedInstant(ymd: string, hhmm: string, timeZone: string): Date 
     hour: "2-digit",
     minute: "2-digit",
   });
-  const shownAt = (ms: number) => {
+  return (ms) => {
     const part = Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, Number(p.value)]));
     return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute);
   };
+}
+
+/** The instant a wall-clock date and time name in a time zone. */
+export function zonedInstant(ymd: string, hhmm: string, timeZone: string): Date {
+  const wall = Date.parse(`${ymd}T${hhmm}:00Z`);
+  const shownAt = zoneClock(timeZone);
   // Twice, so a date just past a clock change takes the offset in force on that date.
   let guess = wall;
   for (let i = 0; i < 2; i++) guess = wall - (shownAt(guess) - guess);
@@ -62,8 +71,36 @@ export function paceDates(
   return dates;
 }
 
-const isOpened = (read: Read, opensAt: Date | null, now: Date) =>
-  !!read.publishedAt && (read.selfPaced || (opensAt !== null && opensAt <= now));
+type Dated = { chapterId: string; opensAt: Date | null };
+
+/**
+ * Chapters in book order given their dates by pace, those that have opened keeping their own. One before the last opened chapter opens
+ * with the next opened one, so a later chapter never opens first; the rest are spaced from the later of the start date and now.
+ */
+function byPace(chapters: Dated[], opened: (c: Dated) => boolean, read: Read, now: Date): Dated[] {
+  const start = chapters.map(opened).lastIndexOf(true) + 1;
+  const dates = paceDates(chapters.length - start, read, now);
+  return chapters.map(({ chapterId }, i) => ({
+    chapterId,
+    opensAt:
+      i < start ? (chapters.slice(i).find(opened)?.opensAt ?? null) : (dates[i - start] ?? null),
+  }));
+}
+
+/** The schedule of a read that is over is as it was. */
+function requireRunning(read: Read) {
+  if (read.cancelledAt || read.finishedAt)
+    throw domainErrors.conflict("This read is over, so its schedule stays as it is.");
+}
+
+/** Stores the schedule and tells the seats, when it is not the one already stored. */
+async function putSchedule(db: Db, actor: EventActor, read: Read, before: Dated[], rows: Dated[]) {
+  const key = (list: Dated[]) =>
+    list.map((c) => `${c.chapterId} ${c.opensAt?.getTime() ?? ""}`).join();
+  if (key(before) === key(rows)) return;
+  await readsRepo.writeSchedule(db, read.id, rows);
+  await tellSeats(db, actor, read);
+}
 
 /** Tells every seat but the one who made the change that the schedule moved. A draft has nobody to tell. */
 async function tellSeats(db: Db, actor: EventActor, read: Read): Promise<void> {
@@ -75,23 +112,19 @@ async function tellSeats(db: Db, actor: EventActor, read: Read): Promise<void> {
 
 /**
  * The read's start day, opening time, pace or time zone changed: every unopened chapter is spaced again by the pace, from the later
- * of the start date and now. A read with no start date, a self-paced one and a canceled one keep the dates they have.
+ * of the start date and now. A read with no start date, a self-paced one and one that is over keep the dates they have.
  */
 export async function respace(db: Db, actor: EventActor, read: Read, now = new Date()) {
-  if (!read.startsOn || read.selfPaced || read.cancelledAt) return;
+  if (!read.startsOn || read.selfPaced || read.cancelledAt || read.finishedAt) return;
   const chapters = await readsRepo.listReadChapters(db, read.id);
-  const unopened = chapters.filter((c) => !isOpened(read, c.opensAt, now));
-  if (unopened.length === 0) return;
-  const dates = paceDates(unopened.length, read, now);
-  await readsRepo.writeSchedule(
+  const opened = new Set<Dated>(chapters.filter((c) => chapterIsOpen(read, c, now)));
+  await putSchedule(
     db,
-    read.id,
-    chapters.map((c) => {
-      const at = unopened.indexOf(c);
-      return { chapterId: c.chapterId, opensAt: at < 0 ? c.opensAt : dates[at] };
-    }),
+    actor,
+    read,
+    chapters,
+    byPace(chapters, (c) => opened.has(c), read, now),
   );
-  await tellSeats(db, actor, read);
 }
 
 /**
@@ -107,6 +140,7 @@ export async function setSchedule(
 ): Promise<void> {
   await requireModerator(db, readId, actor.userId);
   const read = await requireClub(db, readId);
+  requireRunning(read);
   if (!read.currentBookId) throw domainErrors.validation("Choose the read's book first.");
   const wanted =
     "chapters" in input
@@ -127,31 +161,27 @@ export async function setSchedule(
   if (places.some((p, i) => p === undefined || (i > 0 && p <= (places[i - 1] ?? Infinity)))) {
     throw domainErrors.validation("List this book's chapters once each, in the book's order.");
   }
+  const before = await readsRepo.listReadChapters(db, readId);
   const opened = new Map(
-    (await readsRepo.listReadChapters(db, readId))
-      .filter((c) => isOpened(read, c.opensAt, now))
-      .map((c) => [c.chapterId, c.opensAt]),
+    before.filter((c) => chapterIsOpen(read, c, now)).map((c) => [c.chapterId, c.opensAt]),
   );
   const asked = new Set(wanted.map((c) => c.chapterId));
   if ([...opened.keys()].some((id) => !asked.has(id))) {
     throw domainErrors.conflict("A chapter that has opened stays in the read.");
   }
-  // By pace, the unopened chapters are spaced from the later of the start date and now.
-  const unopened = wanted.filter((c) => !opened.has(c.chapterId));
-  const byPace =
-    "chapterIds" in input && !read.selfPaced ? paceDates(unopened.length, read, now) : null;
-  const rows = wanted.map((c) => ({
+  const kept = wanted.map((c) => ({
     chapterId: c.chapterId,
-    opensAt: opened.has(c.chapterId)
-      ? (opened.get(c.chapterId) ?? null)
-      : (byPace?.[unopened.indexOf(c)] ?? c.opensAt),
+    opensAt: opened.has(c.chapterId) ? (opened.get(c.chapterId) ?? null) : c.opensAt,
   }));
+  const rows =
+    "chapterIds" in input && !read.selfPaced
+      ? byPace(kept, (c) => opened.has(c.chapterId), read, now)
+      : kept;
   const dated = rows.flatMap((r) => (r.opensAt ? [r.opensAt.getTime()] : []));
   if (dated.some((t, i) => i > 0 && t < dated[i - 1])) {
     throw domainErrors.validation("Chapters open in the book's order.");
   }
-  await readsRepo.writeSchedule(db, readId, rows);
-  await tellSeats(db, actor, read);
+  await putSchedule(db, actor, read, before, rows);
 }
 
 /** A chapter's intro, and its date while it has not opened. */
@@ -170,7 +200,8 @@ export async function updateReadChapter(
   if (at < 0) throw domainErrors.notFound("Chapter not found.");
   const opensAt = patch.opensAt == null ? patch.opensAt : new Date(patch.opensAt);
   if (opensAt !== undefined) {
-    if (isOpened(read, chapters[at].opensAt, now)) {
+    requireRunning(read);
+    if (chapterIsOpen(read, chapters[at], now)) {
       throw domainErrors.conflict("A chapter that has opened keeps its date.");
     }
     const before = chapters
@@ -192,7 +223,7 @@ export async function updateReadChapter(
   }
 }
 
-/** Every chapter that has not opened moves by a number of days; an open chapter never closes. */
+/** Every chapter that has not opened moves by a number of days on the read's own calendar, at the same time of day; an open chapter never closes. */
 export async function pauseRead(
   db: Db,
   actor: EventActor,
@@ -201,6 +232,18 @@ export async function pauseRead(
   now = new Date(),
 ): Promise<void> {
   await requireModerator(db, readId, actor.userId);
-  await readsRepo.moveUnopened(db, readId, now, days);
-  await tellSeats(db, actor, await requireClub(db, readId));
+  const read = await requireClub(db, readId);
+  requireRunning(read);
+  const shownAt = zoneClock(read.timezone);
+  const later = (at: Date) => {
+    const wall = new Date(shownAt(at.getTime()) + days * DAY_MS).toISOString();
+    const minute = zonedInstant(wall.slice(0, 10), wall.slice(11, 16), read.timezone);
+    return new Date(minute.getTime() + (at.getTime() % 60_000));
+  };
+  const chapters = await readsRepo.listReadChapters(db, readId);
+  const rows = chapters.map(({ chapterId, opensAt }) => ({
+    chapterId,
+    opensAt: opensAt && opensAt > now ? later(opensAt) : opensAt,
+  }));
+  await putSchedule(db, actor, read, chapters, rows);
 }

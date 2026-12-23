@@ -1,3 +1,4 @@
+import { count } from "@foxing/client/read-words";
 import { keys, usePublishRead, useReadPage } from "@foxing/client";
 import { type LeaderPage, leadFacts } from "@foxing/client/lead";
 import type { ReadLeading, ReadState } from "@foxing/types";
@@ -9,7 +10,7 @@ import { LeadDetails } from "@/components/reads/lead-details";
 import { LeadPeople } from "@/components/reads/lead-people";
 import { LeadReports } from "@/components/reads/lead-reports";
 import { LeadSchedule } from "@/components/reads/lead-schedule";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
@@ -30,7 +31,7 @@ const NEEDS: Record<ReadLeading["publishNeeds"][number], string> = {
     "On the website, say on your book's page that it is not in Amazon's KDP Select, which allows it nowhere else.",
   chapters: "Add its chapters, under Schedule.",
   payouts: "A read with a price needs your payouts set up.",
-  adult: "A read with a price needs you to confirm you are 18 or over, under Payouts.",
+  adult: "A read with a price needs you to confirm you are 18 or older, under Payouts.",
 };
 
 const CARD =
@@ -59,7 +60,7 @@ function Publish({
             <Line key={need}>{NEEDS[need]}</Line>
           ))}
           {needs.includes("payouts") || needs.includes("adult") ? (
-            <Button label="Payouts" quiet onPress={() => router.push("/payouts" as never)} />
+            <Button label="Payouts" quiet onPress={() => router.push("/payouts")} />
           ) : null}
         </>
       ) : (
@@ -97,13 +98,13 @@ function Lead({ page }: { page: LeaderPage }) {
   return (
     <>
       <Line tone="dim">
-        {state} · {read.seatsTaken} {read.seatsTaken === 1 ? "seat" : "seats"} taken
+        {state} · {count(read.seatsTaken, "seat")} taken
         {read.publishedAt ? " · " : null}
         {read.publishedAt ? (
           <Text
             accessibilityRole="link"
             style={{ color: colors.brandText }}
-            onPress={() => router.push(`/reads/${read.id}` as never)}
+            onPress={() => router.push(`/reads/${read.id}`)}
           >
             See it as a reader
           </Text>
@@ -138,7 +139,7 @@ function Lead({ page }: { page: LeaderPage }) {
   );
 }
 
-/** A read as the people leading it work on it: its schedule, its people and its details. */
+/** A read as the people leading it work on it. */
 export default function LeadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const readPage = useReadPage(id ?? "");

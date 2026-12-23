@@ -52,7 +52,12 @@ export function buyLinks(book: BuyableBook, cfg: AffiliateConfig = {}): BuyLink[
     bookshop = cfg.bookshopId ? withParam(base, "aid", cfg.bookshopId) : base;
   }
   if (bookshop)
-    links.push({ retailer: "bookshop", label: "Bookshop.org", url: bookshop, sponsored: true });
+    links.push({
+      retailer: "bookshop",
+      label: "Bookshop.org",
+      url: bookshop,
+      sponsored: !!cfg.bookshopId,
+    });
 
   // Amazon: stored canonical, or /dp from an ISBN-10, or a keyword search. Tag appended.
   let amazon: string | null = book.amazonUrl ?? null;
@@ -62,7 +67,7 @@ export function buyLinks(book: BuyableBook, cfg: AffiliateConfig = {}): BuyLink[
   if (!amazon && search) amazon = `https://www.amazon.com/s?k=${search}&i=stripbooks`;
   if (amazon) {
     const url = cfg.amazonTag ? withParam(amazon, "tag", cfg.amazonTag) : amazon;
-    links.push({ retailer: "amazon", label: "Amazon", url, sponsored: true });
+    links.push({ retailer: "amazon", label: "Amazon", url, sponsored: !!cfg.amazonTag });
   }
 
   // Library: WorldCat search (not affiliate). Only when we can build a query.

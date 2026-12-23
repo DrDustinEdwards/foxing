@@ -1,47 +1,59 @@
-import { Text, Pressable, ScrollView } from "react-native";
 import type * as W from "@foxing/types";
+import { FlatList, Pressable, Text } from "react-native";
+import { CoverBox } from "@/components/book/cover-box";
+import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { CoverBox } from "@/components/book/cover-box";
-import { SectionHeading } from "@/components/book/book-detail-parts";
 
+/** A shelf of covers to swipe along, each opening its book. Nothing when there are none. */
 export function BookRow({
   title,
   books,
+  width = 110,
+  inset,
   onOpen,
 }: {
   title: string;
-  books: W.BookCard[];
+  books: Pick<W.BookCard, "slug" | "title" | "author" | "coverUrl">[];
+  /** Of a cover. */
+  width?: number;
+  /** The page's side margin; 0 inside a page that has its own. */
+  inset?: number;
   onOpen: (slug: string) => void;
 }) {
   const colors = useColors();
   if (books.length === 0) return null;
   return (
-    <>
-      <SectionHeading>{title}</SectionHeading>
-      <ScrollView
+    <SectionBlock title={title} inset={inset}>
+      <FlatList
         horizontal
+        data={books}
+        keyExtractor={(b) => b.slug}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}
-      >
-        {books.map((b) => (
+        contentContainerStyle={{ paddingHorizontal: inset ?? 16, gap: 10 }}
+        renderItem={({ item: b }) => (
           <Pressable
-            key={b.id}
             onPress={() => onOpen(b.slug)}
             accessibilityRole="link"
             accessibilityLabel={`${b.title} by ${b.author}`}
-            style={{ width: 100 }}
+            style={{ width }}
           >
-            <CoverBox uri={b.coverUrl} width={100} height={150} style={{ marginBottom: 6 }} />
+            <CoverBox uri={b.coverUrl} width={width} style={{ marginBottom: 6 }} />
             <Text
-              style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textPrimary }}
+              style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}
               numberOfLines={2}
             >
               {b.title}
             </Text>
+            <Text
+              style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
+              numberOfLines={1}
+            >
+              {b.author}
+            </Text>
           </Pressable>
-        ))}
-      </ScrollView>
-    </>
+        )}
+      />
+    </SectionBlock>
   );
 }

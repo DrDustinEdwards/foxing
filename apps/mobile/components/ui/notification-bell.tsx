@@ -13,7 +13,7 @@ export function NotificationBell() {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push("/notifications" as never)}
+      onPress={() => router.push("/notifications")}
       hitSlop={10}
       accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
       style={{ padding: 4 }}

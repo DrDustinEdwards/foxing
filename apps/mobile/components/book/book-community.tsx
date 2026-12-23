@@ -5,13 +5,7 @@ import type * as W from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { SectionHeading } from "@/components/book/book-detail-parts";
-
-function pacingLabel(p: string | null | undefined): string {
-  if (p === "slow") return "Slow-paced";
-  if (p === "fast") return "Fast-paced";
-  if (p === "medium") return "Medium-paced";
-  return "";
-}
+import { CARD } from "@/components/ui/card";
 
 export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: W.BookPage }) {
   const colors = useColors();
@@ -77,14 +71,6 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
             ))}
           </ScrollView>
         ) : null}
-        {book.pacing ? (
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
-            Most readers say:{" "}
-            <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary }}>
-              {pacingLabel(book.pacing)}
-            </Text>
-          </Text>
-        ) : null}
       </View>
 
       {book.contentWarnings && book.contentWarnings.length > 0 ? (
@@ -96,7 +82,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
               showContentWarnings ? "Hide content warnings" : "Show content warnings"
             }
             accessibilityState={{ expanded: showContentWarnings }}
-            className="flex-row items-center justify-between px-4 py-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+            className={`${CARD} flex-row items-center justify-between px-4 py-3`}
           >
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
               Content warnings
@@ -108,7 +94,7 @@ export function BookCommunity({ book, page }: { book: W.BookPage["book"]; page: 
             )}
           </Pressable>
           {showContentWarnings ? (
-            <View className="mt-2 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
+            <View className={`${CARD} mt-2 p-3`}>
               {book.contentWarnings.map((w) => (
                 <Text
                   key={w}

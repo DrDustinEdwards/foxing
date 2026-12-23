@@ -1,9 +1,10 @@
-// The one file that talks to Stripe, with fetch and SubtleCrypto (the SDK was 238 KB of the Worker for a handful of calls).
-// Routes depend on the BillingClient interface; tests inject a stub.
+// What Foxing asks of Stripe about buyers; connect.ts is the leaders' side. Every call goes through stripe-call.ts, with fetch and
+// SubtleCrypto (the SDK was 238 KB of the Worker for a handful of calls). Routes depend on the BillingClient interface; tests inject a stub.
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import type { BillingPlan, BillingPriceConfig } from "./config";
 import { type ConnectClient, connectCalls } from "./connect";
+import { DomainError, domainErrors } from "../domain/errors";
 import { StripeError, id, stripeCaller } from "./stripe-call";
 import { pickCurrentSubscription } from "./webhook";
 
@@ -12,8 +13,8 @@ export type CheckoutLine =
   | { priceId: string }
   | (Pick<BillingInvoiceArgs, "amountCents" | "currency" | "taxCode"> & {
       name: string;
-      monthly: boolean;
-      yearly?: boolean;
+      /** How often it is charged again; null for a thing paid for once. */
+      interval: "month" | "year" | null;
     });
 
 export type BillingCheckoutArgs = {
@@ -130,18 +131,10 @@ export type StripeBillingConfig = {
   tax: boolean;
 };
 
-/** Thrown by the not-configured stub so the API answers 503 rather than a raw 500. */
-export class BillingNotConfiguredError extends Error {
-  constructor() {
-    super("Billing is not configured (Stripe secrets / price ids are unset).");
-    this.name = "BillingNotConfiguredError";
-  }
-}
-
-/** Stand-in used when Stripe secrets are absent: every method throws. */
+/** Stand-in used when Stripe secrets are absent: every method throws, and the API answers 503. */
 export function notConfiguredBilling(): BillingClient {
   const fail = (): never => {
-    throw new BillingNotConfiguredError();
+    throw new DomainError("unavailable", "Payments are not available right now.", 503);
   };
   return new Proxy({} as BillingClient, { get: () => fail });
 }
@@ -179,20 +172,29 @@ const WEBHOOK_TOLERANCE_SECONDS = 300;
 export function createStripeBilling(config: StripeBillingConfig): BillingClient {
   const call = stripeCaller(config.secretKey);
   const automaticTax = config.tax ? { automatic_tax: { enabled: true } } : {};
-  /** A request Stripe may plainly refuse because the thing is already gone, paid or closed: false then, and the work goes on. */
+  /**
+   * A request Stripe may plainly refuse because the thing is already gone, paid or closed: false then, and the work goes on. A
+   * request Foxing wrote wrongly says nothing about the thing, so it throws (https://docs.stripe.com/error-codes).
+   */
   const unlessRefused = async (request: Promise<unknown>): Promise<boolean> => {
     try {
       await request;
       return true;
     } catch (err) {
-      if (!(err instanceof StripeError && err.refused)) throw err;
+      if (!(err instanceof StripeError && err.refused) || err.stripeCode?.startsWith("parameter"))
+        throw err;
       return false;
     }
   };
+  /** A request that can only be refused because Stripe does not know the thing. */
+  const unlessMissing = (request: Promise<unknown>) =>
+    request.catch((err) => {
+      if (!(err instanceof StripeError && err.stripeCode === "resource_missing")) throw err;
+    });
   /** A subscription's invoices in one state (https://docs.stripe.com/api/invoices/list); none when Stripe no longer knows it. */
   const invoices = async (subscriptionId: string, status: "open" | "paid") => {
     let found: { id: string; amount_paid: number }[] = [];
-    await unlessRefused(
+    await unlessMissing(
       call<{ data: typeof found }>("GET", "invoices", {
         subscription: subscriptionId,
         status,
@@ -203,13 +205,13 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
   };
   return {
     async createCheckoutSession(a) {
-      const monthly = "priceId" in a.line || a.line.monthly;
+      const recurring = "priceId" in a.line || a.line.interval !== null;
       const metadata = { order_id: a.orderId };
       const session = await call<{ id: string; url?: string }>(
         "POST",
         "checkout/sessions",
         {
-          mode: monthly ? "subscription" : "payment",
+          mode: recurring ? "subscription" : "payment",
           // Cards (and their wallets) say yes or no at once; a bank debit says days after the seat was let go. This API version
           // refuses `payment_method_types` (https://docs.stripe.com/changelog/endive/2026-09-30/remove-payment-method-types-checkout-sessions).
           allowed_payment_method_types: ["card"],
@@ -222,15 +224,13 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                     unit_amount: a.line.amountCents,
                     tax_behavior: "exclusive",
                     product_data: { name: a.line.name, tax_code: a.line.taxCode },
-                    ...(a.line.monthly
-                      ? { recurring: { interval: a.line.yearly ? "year" : "month" } }
-                      : {}),
+                    ...(a.line.interval ? { recurring: { interval: a.line.interval } } : {}),
                   },
                   quantity: a.quantity,
                 },
           ],
           metadata,
-          ...(monthly
+          ...(recurring
             ? {
                 subscription_data: {
                   metadata,
@@ -349,12 +349,11 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       const signedBy = await Promise.all(
         config.webhookSecrets.map(async (secret) => {
           const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
-          let ok = false;
-          for (const [k, v] of parts) if (k === "v1" && (await safeEqual(v, expected))) ok = true;
-          return ok;
+          const matches = parts.map(async ([k, v]) => k === "v1" && safeEqual(v, expected));
+          return (await Promise.all(matches)).includes(true);
         }),
       );
-      const invalid = () => new Error("Stripe webhook signature is not valid.");
+      const invalid = () => domainErrors.forbidden("Invalid signature.");
       if (!signedBy.includes(true)) throw invalid();
       if (Math.abs(Date.now() / 1000 - Number(t)) > WEBHOOK_TOLERANCE_SECONDS) throw invalid();
       const event = JSON.parse(payload) as {
@@ -449,7 +448,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
 
     // https://docs.stripe.com/api/customers/delete
     async deleteCustomer(customerId) {
-      await unlessRefused(call("DELETE", `customers/${id(customerId)}`));
+      await unlessMissing(call("DELETE", `customers/${id(customerId)}`));
     },
 
     // An invoice no longer names its payment; its invoice payments do

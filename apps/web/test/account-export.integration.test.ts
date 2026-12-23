@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { ACCOUNT_EXPORT_KEYS, createDb, deleteAccount, exportAccount, schema } from "@foxing/core";
 import { describe, expect, it } from "vitest";
-import { noMoney } from "./test-api";
+import { noMoney, seedBook, seedUser } from "./test-api";
 
 // Structural check on the export payload, run against the real (local) D1 schema.
 // It calls the core export function directly with a user id: no forged session, no
@@ -42,5 +42,52 @@ describe("account export payload", () => {
     await deleteAccount(db, "buyer", {}, noMoney());
     const kept = await db.select().from(schema.orders);
     expect(kept.map((o) => [o.id, o.userId, o.amountCents])).toEqual([["order-1", null, 799]]);
+  });
+
+  it("leaves what others took part in when a member's account goes, and nothing of the member", async () => {
+    const db = createDb(env.DB);
+    for (const id of ["lead", "gone", "stays"]) await seedUser(id);
+    await seedBook("b1");
+    await db.insert(schema.readingLists).values({ id: "want", userId: "gone", title: "Want" });
+    await db.insert(schema.clubs).values({
+      id: "c1",
+      name: "The read",
+      creatorId: "lead",
+      currentBookId: "b1",
+      publishedAt: new Date(),
+      wantListId: "want",
+    });
+    const mine = { clubId: "c1", authorId: "gone" };
+    await db.insert(schema.clubThreads).values([
+      { id: "answered", title: "Answered", ...mine },
+      { id: "alone", title: "Alone", ...mine },
+    ]);
+    await db.insert(schema.clubPosts).values([
+      { id: "p1", threadId: "answered", authorId: "gone", content: "mine" },
+      { id: "p2", threadId: "answered", authorId: "stays", content: "theirs", parentPostId: "p1" },
+    ]);
+    await db
+      .insert(schema.clubPolls)
+      .values({ id: "poll", clubId: "c1", createdBy: "gone", title: "Next?", options: [] });
+    const note = { bookId: "b1", clubId: "c1", type: "note", visibility: "club" };
+    await db
+      .insert(schema.annotations)
+      .values([{ id: "n1", userId: "gone", body: "mine", ...note }]);
+    await db
+      .insert(schema.annotations)
+      .values([{ id: "n2", userId: "stays", body: "theirs", parentId: "n1", ...note }]);
+    expect((await exportAccount(db, "gone")).readingLists).toEqual([]);
+
+    await deleteAccount(db, "gone", {}, noMoney());
+    const threads = await db.select().from(schema.clubThreads);
+    expect(threads.map((t) => [t.id, t.authorId])).toEqual([["answered", "lead"]]);
+    const posts = await db.select().from(schema.clubPosts);
+    expect(posts.map((p) => [p.id, p.parentPostId])).toEqual([["p2", null]]);
+    expect((await db.select().from(schema.clubPolls))[0].createdBy).toBe("lead");
+    expect((await db.select().from(schema.readingLists))[0].userId).toBe("lead");
+    const notes = await db.select().from(schema.annotations);
+    expect(notes.map((n) => n.id)).toEqual(["n2"]);
+    const changes = await db.select().from(schema.syncChanges);
+    expect(changes.filter((c) => c.userId === "gone")).toEqual([]);
   });
 });

@@ -376,6 +376,21 @@ describe("email copies (core -> local D1, stub mailer)", () => {
     expect(mailer.sent.map((m) => m.type)).toEqual(["payment_problem"]);
   });
 
+  it("emails a reader whose phones are all gone, and keeps their other choices when one is turned off", async () => {
+    await seed({ tokens: ["dead-1"], notifType: "chapter_open", prefs: { quietHours: null } });
+    const mailer = stubMailer();
+    expect(await push.sweepPushDeliveries(db(), deps(mailer))).toMatchObject({ emailed: 1 });
+    expect(await db().select().from(schema.pushTokens)).toEqual([]);
+
+    await push.setEmailCategory(db(), "u1", "follows", false);
+    await push.setEmailCategory(db(), "u1", "reads", true);
+    const [{ notificationPrefs }] = await db().select().from(schema.profiles);
+    expect(notificationPrefs).toEqual({
+      quietHours: null,
+      emailCategories: { follows: false, reads: true },
+    });
+  });
+
   it("an email that fails is tried again a quarter of an hour on; a suppressed address is given up", async () => {
     await seed({ tokens: [], notifType: "chapter_open" });
     const failing = stubMailer(new Error("E_DAILY_LIMIT_EXCEEDED"));

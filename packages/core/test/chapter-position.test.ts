@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapterAt, chapterByTitle, chapterSpans, joinSpans } from "../src/domain/chapter-position";
+import { chapterAt, chapterSpans, joinSpans } from "../src/domain/chapter-position";
 
 const chapter = (id: string, href: string | null, startProgression = 0, isBody = true) => ({
   id,
@@ -113,17 +113,5 @@ describe("joinSpans", () => {
       { href: "b.xhtml", from: 0, to: 1, weight: 1000 },
       { href: "c.xhtml", from: 0, to: 0.2, weight: 200 },
     ]);
-  });
-});
-
-describe("chapterByTitle", () => {
-  const list = ["Chapter 1", "Ch. 2: The Sea", "Anna", "Anna", "Chapter"].map((title) => ({
-    title,
-  }));
-  it("ignores case, punctuation and the word chapter, and refuses a tie", () => {
-    expect(chapterByTitle(list, "ch.1")).toBe(list[0]);
-    expect(chapterByTitle(list, "CHAPTER 2 - the sea")).toBe(list[1]);
-    for (const title of ["anna", "chapter", "Chapter 9", ""])
-      expect(chapterByTitle(list, title)).toBeNull();
   });
 });

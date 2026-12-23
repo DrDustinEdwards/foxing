@@ -127,8 +127,15 @@ export async function fraudWarningStmts(
   const found = await ordersRepo.getPaymentByIntent(db, intent.paymentIntentId);
   if (!found) return unknownPayment(m, "fraud_warning", intent.paymentIntentId);
   const { order, payment } = found;
-  // A large one is a person's to decide.
-  if (payment.amountCents > DISPUTE_FEE_CENTS) return [];
+  if (payment.amountCents > DISPUTE_FEE_CENTS) {
+    // A large one is a person's to decide.
+    logEvent(
+      "billing_fraud_warning",
+      { orderId: order.id, paymentId: payment.id, paymentIntentId: intent.paymentIntentId },
+      { level: "error" },
+    );
+    return [];
+  }
   // The bank suspects the card was used without its owner: the money goes back before a dispute and its fee can come.
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
   const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);

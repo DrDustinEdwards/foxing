@@ -46,21 +46,21 @@ describe("every request", () => {
   });
 
   test("the token appears in no tool output", async () => {
-    foxing.reply({ status: 403, body: { code: "forbidden", detail: "Admin only." } });
-    const outputs = [
-      await call("foxing_get_health"),
-      await call("foxing_find_user", { query: "a" }),
-    ];
-    for (const out of outputs) assert.ok(!JSON.stringify(out).includes(TOKEN));
+    foxing.reply({ throws: new Error(`refused Bearer ${TOKEN}`) });
+    const out = await call("foxing_find_user", { query: "a" });
+    assert.equal(out.isError, true);
+    assert.ok(!JSON.stringify(out).includes(TOKEN));
   });
 });
 
 describe("reader data (rule 12.5)", () => {
   test("12.5: reader-written text is marked as data", async () => {
-    foxing.reply({ body: { items: [], has_more: false, next_offset: null } });
-    const out = await call("foxing_find_user", { query: "x" });
-    assert.ok(out.content[0].text.startsWith(OUTSIDE_DATA_NOTICE));
-    assert.match(out.content[0].text, /<data label="foxing-reader-data">/);
+    for (const name of ["foxing_find_user", "foxing_inspect_book"]) {
+      foxing.reply({ body: { items: [], has_more: false, next_offset: null } });
+      const out = await call(name, { query: "x" });
+      assert.ok(out.content[0].text.startsWith(OUTSIDE_DATA_NOTICE));
+      assert.match(out.content[0].text, /<data label="foxing-reader-data">/);
+    }
   });
 });
 
@@ -93,10 +93,13 @@ describe("refusals", () => {
     assert.ok(!out.content[0].text.includes("connection reset"));
   });
 
-  test("a missing operator token refuses before any request", async () => {
-    env.ADMIN_OPERATOR_TOKEN = "short";
-    const out = await call("foxing_get_health");
-    assert.match(out.content[0].text, /\(unconfigured\)/);
+  test("a missing or short operator token refuses before any request", async () => {
+    for (const token of [undefined, "short"]) {
+      env.ADMIN_OPERATOR_TOKEN = token;
+      const read = await call("foxing_get_health");
+      const write = await call("foxing_edit_book", { book_id: "b1", title: "X" });
+      for (const out of [read, write]) assert.match(out.content[0].text, /\(unconfigured\)/);
+    }
     assert.equal(foxing.calls.length, 0);
   });
 });
@@ -185,17 +188,23 @@ describe("what each tool sends", () => {
     assert.equal(path(2), "POST /api/v1/admin/botm/m1/publish");
     assert.deepEqual(foxing.calls[2].body, { on: false });
 
-    foxing.reply({ body: { items: [1, 2, 3] } });
+    foxing.reply({ body: { items: [1, 2], has_more: true, next_offset: 2 } });
     const page = await call("foxing_read_book_of_month", { action: "list", limit: 2 });
+    assert.equal(path(3), "GET /api/v1/admin/botm?limit=2");
     assert.deepEqual(page.structuredContent, {
       items: [1, 2],
-      total: 3,
       has_more: true,
       next_cursor: encodeOffsetCursor(2),
     });
   });
 
-  test("an edit with nothing to change and a create with no month send nothing", async () => {
+  test("an edit with nothing to change, a create with no month, and a field the action ignores send nothing", async () => {
+    const publish = await call("foxing_set_book_of_month", {
+      action: "publish",
+      botm_id: "m1",
+      category: "Classics",
+    });
+    assert.match(publish.content[0].text, /does not use category/);
     const edit = await call("foxing_edit_book", { book_id: "b1" });
     const create = await call("foxing_set_book_of_month", { action: "create", year: 2026 });
     assert.equal(edit.isError, true);
@@ -206,17 +215,16 @@ describe("what each tool sends", () => {
   test("foxing_review_club_picks reads the clubs and one club's picks, paged", async () => {
     foxing.reply(
       { body: { items: [{ id: "c1" }] } },
-      { body: { items: [{ id: "p1" }, { id: "p2" }] } },
+      { body: { items: [{ id: "p1" }], has_more: true, next_offset: 1 } },
     );
     const out = await call("foxing_review_club_picks", { club_id: "c1", limit: 1 });
     assert.equal(path(0), "GET /api/v1/admin/pick-clubs");
-    assert.equal(path(1), "GET /api/v1/admin/picks?club_id=c1");
+    assert.equal(path(1), "GET /api/v1/admin/picks?club_id=c1&limit=1");
     assert.deepEqual(out.structuredContent, {
       notice: OUTSIDE_DATA_NOTICE,
       clubs: [{ id: "c1" }],
       picks: {
         items: [{ id: "p1" }],
-        total: 2,
         has_more: true,
         next_cursor: encodeOffsetCursor(1),
       },
@@ -256,7 +264,7 @@ describe("health, moderation and catalog health", () => {
     assert.equal(path(1), "GET /api/v1/admin/not-found?days=7&limit=10");
     assert.deepEqual(out.structuredContent?.notFound, {
       days: 7,
-      totalHits: 7,
+      listedHits: 7,
       top: [
         { path: "/old", hits: 5 },
         { path: "/x", hits: 2 },

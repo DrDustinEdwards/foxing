@@ -1,10 +1,10 @@
 // Opening a checkout: the order is claimed here and its Stripe session opened. What is bought is the caller's (orders.ts for a seat
 // or Plus, club-money.ts for a ticket, a shared cost, a gift or a donation).
+import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
 import type * as W from "@foxing/types";
 import {
   type BillingClient,
   CHECKOUT_MS,
-  SEAT_HOLD_MS,
   type Store,
   StripeError,
   storePriceCents,
@@ -23,6 +23,8 @@ import { readState } from "./reads";
 
 export const checkoutOpen = () =>
   domainErrors.conflict("A checkout is already open. Finish it, or try again in half an hour.");
+
+const outOfDate = () => domainErrors.conflict("That checkout was out of date. Try again.");
 
 /** Whether a read or club takes money at all. One currency for now: the card fee Stripe reports and a leader's debt are both counted in Foxing's own. */
 export const sells = (club: Club) =>
@@ -51,11 +53,12 @@ export async function sellsFor(
  * someone outside the club, and a read that has finished, by its leader or by its dates.
  */
 export async function requireOpenTo(db: Db, club: Club, userId: string, now: Date): Promise<void> {
-  if (club.creatorId !== userId && (await blockedWithLeaders(db, userId, club.id)))
+  if (club.creatorId !== userId && (await blockedWithLeaders(db, [userId], club.id)).size > 0)
     throw domainErrors.notFound("Read not found.");
   if (club.clubId && club.creatorId !== userId && !(await isClubMember(db, club, userId)))
     throw domainErrors.forbidden("Join its book club to read with it.");
   const span = (await chapterSpans(db, [club.id])).get(club.id);
+  if (club.cancelledAt) throw domainErrors.conflict("This read was canceled.");
   if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
     throw domainErrors.conflict("This read has finished.");
 }
@@ -135,54 +138,62 @@ export async function openCheckout(
     ) {
       await m.client.expireCheckoutSession(order.stripeCheckoutId);
       await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-      throw domainErrors.conflict("That checkout was out of date. Try again.");
+      throw outOfDate();
     }
-    if (err instanceof StripeError && err.refused)
+    if (err instanceof StripeError && err.refused) {
       await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+      // Stripe was never reached when the order was made, and by now its half hour is too short to open.
+      if (err.param === "expires_at") throw outOfDate();
+    }
     throw err;
   }
 }
 
+/** Whether an order's checkout may still be open and paid. */
+export const payable = (order: Order, now: Date) =>
+  order.status === "pending" && order.createdAt.getTime() + CHECKOUT_MS > now.getTime();
+
 /**
- * A new pending order. A book's is claimed, so the one already open is found; a meeting's second tab is refused by the unique index on
- * its pending orders.
+ * A new pending order, or the one already open for the same thing: a book's is claimed, and a gift or donation of the same amount
+ * is found again. A meeting's second tab is refused by the unique index on its pending orders.
  */
-export async function newOrder(
-  db: Db,
-  values: Parameters<typeof claimOrder>[1],
-  now: Date,
-): ReturnType<typeof claimOrder> {
+export async function newOrder(db: Db, values: NewOrder, now: Date): Promise<Order> {
   if (values.bookId) return claimOrder(db, values, now);
-  return ordersRepo.insertOrder(db, values).catch(() => {
-    throw checkoutOpen();
+  if (!values.meetingId) {
+    const open = await ordersRepo.getPendingOrder(db, values.userId, values);
+    if (open && payable(open, now) && same(open, values)) return open;
+  }
+  return ordersRepo.insertOrder(db, values).catch((err) => {
+    throw isUniqueViolation(err) ? checkoutOpen() : err;
   });
 }
 
+type NewOrder = Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string };
+
+const same = (o: Order, values: NewOrder) =>
+  o.priceKind === values.priceKind &&
+  o.provider === (values.provider ?? "stripe") &&
+  o.seatCount === (values.seatCount ?? 1) &&
+  o.amountCents === values.amountCents;
+
 /** The buyer's pending order for this thing, made now or found: the unique index on pending orders is the claim. */
-export async function claimOrder(
-  db: Db,
-  values: Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string },
-  now: Date,
-): Promise<Order> {
-  const same = (o: Order) =>
-    o.priceKind === values.priceKind &&
-    o.provider === (values.provider ?? "stripe") &&
-    o.seatCount === (values.seatCount ?? 1) &&
-    o.amountCents === values.amountCents;
+export async function claimOrder(db: Db, values: NewOrder, now: Date): Promise<Order> {
   const open = await ordersRepo.getPendingOrder(db, values.userId, values);
   if (open) {
-    const fresh = open.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
-    if (fresh && same(open)) return open;
     // A different choice while the first session can still be paid would let both be paid.
-    if (fresh) throw checkoutOpen();
+    if (payable(open, now)) {
+      if (same(open, values)) return open;
+      throw checkoutOpen();
+    }
     await ordersRepo.setOrder(db, open.id, { status: "expired" }, "pending");
   }
   try {
     return await ordersRepo.insertOrder(db, { ...values, createdAt: now, updatedAt: now });
-  } catch {
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
     // Lost a race with the buyer's other tab, which holds the claim now.
     const theirs = await ordersRepo.getPendingOrder(db, values.userId, values);
-    if (theirs && same(theirs)) return theirs;
+    if (theirs && same(theirs, values)) return theirs;
     throw checkoutOpen();
   }
 }

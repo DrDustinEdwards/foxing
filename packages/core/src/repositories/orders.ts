@@ -2,8 +2,10 @@
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
 import { type SQL, and, desc, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { nanoid } from "nanoid";
 import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
+import { DAY_MS } from "../time";
 import {
   bookChapters,
   books,
@@ -11,10 +13,10 @@ import {
   clubMembers,
   clubs,
   leaderAccounts,
-  notifications,
   orderPayments,
   orders,
   readChapters,
+  notifications,
 } from "../schema";
 
 export type Order = typeof orders.$inferSelect;
@@ -117,11 +119,11 @@ export async function listTickets(db: Db, clubId: string, userId: string): Promi
     );
 }
 
-/** The buyer's open checkout for one thing: a finished ebook, a read's seat, or Plus when neither is named. */
+/** The buyer's newest open checkout for one thing: a finished ebook, Plus, or in a read its seat, a gift or a donation. */
 export async function getPendingOrder(
   db: Db,
   userId: string,
-  { bookId, clubId }: { bookId?: string | null; clubId?: string | null },
+  { bookId, clubId, kind }: Pick<typeof orders.$inferInsert, "bookId" | "clubId" | "kind">,
 ) {
   const [row] = await db
     .select()
@@ -130,13 +132,11 @@ export async function getPendingOrder(
       and(
         eq(orders.userId, userId),
         eq(orders.status, "pending"),
-        bookId
-          ? eq(orders.bookId, bookId)
-          : clubId
-            ? and(eq(orders.kind, "seat"), eq(orders.clubId, clubId))
-            : eq(orders.kind, "plus"),
+        eq(orders.kind, kind),
+        bookId ? eq(orders.bookId, bookId) : clubId ? eq(orders.clubId, clubId) : undefined,
       ),
     )
+    .orderBy(desc(orders.createdAt))
     .limit(1);
   return row ?? null;
 }
@@ -232,10 +232,9 @@ export function setOrderStmt(
 
 /** When a failing subscription's time is up: PAST_DUE_DAYS into the period its failed charge was for. */
 export function graceOver(periodEnd: Date | null, priceKind: string | null, now: Date) {
-  const DAY = 24 * 60 * 60_000;
   return (
     !!periodEnd &&
-    periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(priceKind)) * DAY <= now.getTime()
+    periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(priceKind)) * DAY_MS <= now.getTime()
   );
 }
 
@@ -252,11 +251,11 @@ export async function listOverdue(db: Db, now: Date) {
     })
     .from(orders)
     .where(and(eq(orders.status, "past_due"), isNotNull(orders.stripeSubscriptionId)))
-    .orderBy(orders.updatedAt)
-    .limit(200);
+    .orderBy(orders.updatedAt);
   return rows
     .map(({ order, paid }) => ({ order, paid: !!paid }))
-    .filter(({ order, paid }) => !paid || graceOver(order.periodEnd, order.priceKind, now));
+    .filter(({ order, paid }) => !paid || graceOver(order.periodEnd, order.priceKind, now))
+    .slice(0, 200);
 }
 
 export async function listPayments(db: Db, orderIds: string[]): Promise<OrderPayment[]> {
@@ -426,16 +425,13 @@ export function paidStmts(
     else if (order.userId) {
       stmts.push(seatPaidStmt(db, { ...order, clubId: order.clubId, userId: order.userId }, now));
       if (order.status === "pending")
+        // Only someone the statement above seated: a buyer removed while they paid gets their money back instead.
         stmts.push(
           db
             .insert(notifications)
-            .values({
-              userId: order.userId,
-              type: "seat_confirmed",
-              title: "Your seat is confirmed",
-              data: { readId: order.clubId, orderId: order.id },
-              dedupeKey: `seat_confirmed:${order.id}`,
-            })
+            .select(sql`SELECT ${nanoid()}, user_id, 'seat_confirmed', 'Your seat is confirmed', NULL,
+              ${JSON.stringify({ readId: order.clubId, orderId: order.id })}, 0, NULL, NULL, NULL, ${`seat_confirmed:${order.id}`}, ${now.getTime()}
+              FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'active'`)
             .onConflictDoNothing(),
         );
     }

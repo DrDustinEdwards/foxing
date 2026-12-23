@@ -1,9 +1,10 @@
 // What a reader has done with each chapter on a trip through a book (a read_throughs row). Reached: a saved position is in the
 // chapter. Finished: a saved position is in its last twentieth, or in the next chapter when this one was already reached, or the
 // reader said so. Jumping ahead finishes nothing, and times only ever move earlier.
+import { nanoid } from "nanoid";
 import { and, desc, eq, isNotNull, lt, sql } from "drizzle-orm";
 import type { ReaderChapter } from "@foxing/types";
-import { chunked, inList, rowsPerInsert, type Db } from "../db";
+import { inList, insertChunks, type Db } from "../db";
 import { getUserBook } from "../repositories/library";
 import { bookChapters, books, readThroughs, readerChapters } from "../schema";
 import { chapterAt, FINISHED_AT, hrefKey } from "./chapter-position";
@@ -44,11 +45,12 @@ async function currentTrip(db: Db, userId: string, bookId: string, now: Date): P
     .orderBy(sql`${readThroughs.finishedAt} IS NOT NULL`, desc(readThroughs.startedAt))
     .limit(1);
   if (last) return last.id;
-  const [made] = await db
-    .insert(readThroughs)
-    .values({ userId, bookId, startedAt: now })
-    .returning({ id: readThroughs.id });
-  return made.id;
+  // Only while there is none: two devices can ask at the same moment, and both answer with the one trip.
+  await db.run(sql`
+    INSERT INTO read_throughs (id, user_id, book_id, started_at, progress_pct)
+    SELECT ${nanoid()}, ${userId}, ${bookId}, ${now.getTime()}, 0
+    WHERE NOT EXISTS (SELECT 1 FROM read_throughs WHERE user_id = ${userId} AND book_id = ${bookId})`);
+  return currentTrip(db, userId, bookId, now);
 }
 
 type Mark = { chapterId: string; reachedAt?: Date; finishedAt?: Date; revealedAt?: Date };
@@ -65,11 +67,11 @@ async function mark(
     sql.raw(
       `min(coalesce(${column}, excluded.${column}), coalesce(excluded.${column}, ${column}))`,
     );
-  for (const rows of chunked(marks, rowsPerInsert(8)))
-    await db
+  for (const insert of insertChunks(marks, (some) =>
+    db
       .insert(readerChapters)
       .values(
-        rows.map((m) => ({
+        some.map((m) => ({
           readThroughId: key.tripId,
           chapterId: m.chapterId,
           userId: key.userId,
@@ -87,7 +89,9 @@ async function mark(
           finishedAt: earliest("finished_at"),
           revealedAt: earliest("revealed_at"),
         },
-      });
+      }),
+  ))
+    await insert;
   const rows = await db
     .select()
     .from(readerChapters)
@@ -251,8 +255,11 @@ export async function syncReaderChapter(
     .where(and(eq(bookChapters.id, payload.chapterId), eq(bookChapters.bookId, payload.bookId)));
   if (!found || !(await maySeeBook(db, userId, found.book)))
     throw domainErrors.notFound("Chapter not found.");
+  // The earliest time wins for good, so a phone with a wrong clock is held between the day Foxing had the book and now.
   const at = (ms?: number) =>
-    ms === undefined ? undefined : new Date(Math.min(ms, now.getTime()));
+    ms === undefined
+      ? undefined
+      : new Date(Math.min(Math.max(ms, found.book.createdAt.getTime()), now.getTime()));
   const tripId = await currentTrip(db, userId, payload.bookId, now);
   await mark(
     db,
@@ -266,25 +273,6 @@ export async function syncReaderChapter(
     ],
     payload.finishedAt === undefined ? "position" : "done",
   );
-}
-
-/** The reader's records on their current trip through the book. */
-export async function readerProgress(
-  db: Db,
-  userId: string,
-  bookId: string,
-): Promise<ReaderChapter[]> {
-  const rows = await db
-    .select()
-    .from(readerChapters)
-    .where(
-      eq(
-        readerChapters.readThroughId,
-        sql`(SELECT id FROM read_throughs WHERE user_id = ${userId} AND book_id = ${bookId}
-             ORDER BY finished_at IS NOT NULL, started_at DESC LIMIT 1)`,
-      ),
-    );
-  return rows.map(toReaderChapter);
 }
 
 /** Chapters the reader has finished on any trip through the book. A reveal ("Show me anyway") never counts. */

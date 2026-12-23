@@ -1,28 +1,23 @@
-// Offline sync contract: the mobile client queues single-owner writes (annotations, user_books/progress, sessions, vocabulary, diary) and
+// Offline sync contract: the mobile client queues single-owner writes (annotations, user_books/progress, sessions, vocabulary, diary, reader chapters) and
 // flushes them to POST /api/v1/sync; GET ?since= pulls changes. Clubs/social are online-only. The server scopes to the session user and
 // never trusts payload.user_id.
 import { z } from "zod";
-import { diaryVisibility, userBookStatus } from "../enums";
+import { userBookStatus } from "../enums";
+import { locatorFits } from "./annotation";
 import { readerChapterPayload } from "./chapters";
+import { createDiaryInput, pastMs } from "./social";
 
-export const syncResourceValues = [
+const syncResource = z.enum([
   "annotation",
   "user_book",
   "session",
   "vocabulary",
   "diary",
   "reader_chapter",
-] as const;
-export const syncResource = z.enum(syncResourceValues);
-export type SyncResource = z.infer<typeof syncResource>;
+]);
 
-export const syncVerbValues = ["create", "update", "delete"] as const;
-export const syncVerb = z.enum(syncVerbValues);
-export type SyncVerb = z.infer<typeof syncVerb>;
-
-// A Readium Locator envelope; the mobile reader carries its epubjs CFI in locator.locations.fragment until the Readium reader lands.
-// Locator-shaped from day one so no uninterpretable position is ever written.
-const locator = z.record(z.string(), z.unknown());
+/** A place in a book: a Readium Locator, whatever shape the app that wrote it knew. */
+const locator = z.record(z.string(), z.unknown()).refine(locatorFits);
 
 // A queued note is a SaveNoteInput (validators/notes.ts), or the fields of an UpdateNoteInput for a change; domain/sync.ts checks it
 // there, once it knows which of the two the op is.
@@ -31,52 +26,46 @@ const annotationPayload = z.record(z.string(), z.unknown());
 const userBookPayload = z.object({
   bookId: z.string().min(1),
   status: userBookStatus.optional(),
-  progress: locator.nullable().optional(), // Readium Locator
+  progress: locator.nullable().optional(),
   progressPct: z.number().min(0).max(100).optional(),
   startedAt: z.number().int().nullable().optional(),
   finishedAt: z.number().int().nullable().optional(),
   pausedAt: z.number().int().nullable().optional(),
-  pausedNote: z.string().nullable().optional(),
+  pausedNote: z.string().max(2000).nullable().optional(),
   abandonedAt: z.number().int().nullable().optional(),
-  moodTags: z.array(z.string()).nullable().optional(),
-  personalNotes: z.string().nullable().optional(),
+  moodTags: z.array(z.string().max(60)).max(50).nullable().optional(),
+  personalNotes: z.string().max(20_000).nullable().optional(),
 });
 
-const sessionPayload = z.object({
-  bookId: z.string().min(1),
-  startedAt: z.number().int(),
-  endedAt: z.number().int().nullable().optional(),
-  pagesRead: z.number().int().min(0).optional(),
-  avgWpm: z.number().nullable().optional(),
-  lastWpm: z.number().nullable().optional(),
-});
+/** One sitting: it ends after it began, and within a day. */
+const sessionPayload = z
+  .object({
+    bookId: z.string().min(1),
+    startedAt: pastMs,
+    endedAt: z.number().int().nullable().optional(),
+    pagesRead: z.number().int().min(0).max(5000).optional(),
+    avgWpm: z.number().min(0).nullable().optional(),
+    lastWpm: z.number().min(0).nullable().optional(),
+  })
+  .refine((s) => !s.endedAt || (s.endedAt >= s.startedAt && s.endedAt - s.startedAt <= 86_400_000));
 
 const vocabularyPayload = z.object({
   bookId: z.string().min(1).nullable().optional(),
-  word: z.string().min(1),
-  definition: z.string().min(1),
-  contextSentence: z.string().nullable().optional(),
-  aiContext: z.string().nullable().optional(),
+  word: z.string().min(1).max(200),
+  definition: z.string().min(1).max(20_000),
+  contextSentence: z.string().max(20_000).nullable().optional(),
+  aiContext: z.string().max(20_000).nullable().optional(),
   mastered: z.boolean().optional(),
   lookedUpAt: z.number().int().optional(),
-});
-
-const diaryPayload = z.object({
-  bookId: z.string().min(1),
-  logDate: z.number().int().optional(),
-  ratingHalf: z.number().int().min(1).max(10).nullable().optional(),
-  review: z.string().nullable().optional(),
-  containsSpoilers: z.boolean().optional(),
-  visibility: diaryVisibility.optional(),
 });
 
 // One queued op. id is a client-generated nanoid: for id-keyed resources it IS the row
 // PK (so a replayed create is idempotent). user_book is keyed by (user, bookId) instead;
 // its id is carried only to correlate the per-op result.
-export const syncOp = z.object({
+const syncOp = z.object({
   id: z.string().min(1).max(64),
   resource: syncResource,
-  verb: syncVerb,
+  verb: z.enum(["create", "update", "delete"]),
   payload: z.record(z.string(), z.unknown()).optional(),
   clientTs: z.number().int().min(0),
 });
@@ -85,13 +74,12 @@ export type SyncOp = z.infer<typeof syncOp>;
 export const syncPushInput = z.object({
   ops: z.array(syncOp).max(500),
 });
-export type SyncPushInput = z.infer<typeof syncPushInput>;
 
 export const syncPayloadSchemas = {
   annotation: annotationPayload,
   user_book: userBookPayload,
   session: sessionPayload,
   vocabulary: vocabularyPayload,
-  diary: diaryPayload,
+  diary: createDiaryInput,
   reader_chapter: readerChapterPayload,
 } as const;

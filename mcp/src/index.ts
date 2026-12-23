@@ -9,6 +9,7 @@
 import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { privateRobotsResponse } from "@drdustinedwards/site-helpers/robots";
 import { adminMcpWorker, type AdminMcpEnv } from "@dustinedwards/site-runtime/admin-mcp";
+import { SECURITY_TXT_EXPIRES } from "@dustinedwards/site-runtime/security-txt";
 import { foxingMcp } from "@dustinedwards/site-runtime/sites";
 
 import type { ApiEnv } from "./api-client";
@@ -23,9 +24,9 @@ export default adminMcpWorker<Env>({
   name: "Foxing Admin",
   server: SERVER,
   site: foxingMcp,
-  securityTxt: { contact: "hello@foxing.app", expires: "2027-09-28T00:00:00Z" },
+  securityTxt: { contact: "hello@foxing.app", expires: SECURITY_TXT_EXPIRES },
   about: `<p>Foxing Admin runs foxing.app: the platform snapshot, readers, the catalog and
-staff picks, Book of the Month, celebrity picks and the admin audit log. It cannot
+staff picks, Book of the Month, celebrity picks, and the admin audit log. It cannot
 write Journal posts; Carrel owns writing.</p>
 <p>It will always be able to read. Changes need the box below.</p>`,
   // The service binding is checked by presence only: a request over it would be an admin API call.

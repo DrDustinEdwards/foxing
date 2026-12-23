@@ -2,7 +2,8 @@
 // reader, in the reader's own folder, so sign-out deletes it with the book files.
 
 import { keys } from "@foxing/client";
-import { dehydrate, hydrate, type DehydratedState } from "@tanstack/react-query";
+import * as Sentry from "@sentry/react-native";
+import { dehydrate, hydrate, type DehydratedState, type QueryKey } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -22,6 +23,8 @@ const KEPT: readonly (readonly string[])[] = [
 // Kept pages stay loaded while the app runs; otherwise one nobody is looking at is dropped after five minutes, and the next save would lose it.
 for (const root of KEPT) queryClient.setQueryDefaults(root, { gcTime: Number.POSITIVE_INFINITY });
 
+const isKept = (key: QueryKey) => KEPT.some((root) => root.every((part, i) => key[i] === part));
+
 async function read(file: string): Promise<DehydratedState | null> {
   if (!(await FileSystem.getInfoAsync(file)).exists) return null;
   try {
@@ -35,12 +38,10 @@ async function read(file: string): Promise<DehydratedState | null> {
 async function save(dir: string, file: string): Promise<void> {
   const pages = dehydrate(queryClient, {
     // A page whose last refresh failed still has its data, and is kept.
-    shouldDehydrateQuery: (q) =>
-      q.state.data !== undefined &&
-      KEPT.some((root) => root.every((part, i) => q.queryKey[i] === part)),
+    shouldDehydrateQuery: (q) => q.state.data !== undefined && isKept(q.queryKey),
     shouldDehydrateMutation: () => false,
   });
-  // Nothing loaded means the reader signed out a moment ago: their folder is gone and stays gone.
+  // Nothing loaded means the reader signed out a moment ago: their folder is about to go and stays gone.
   if (pages.queries.length === 0) return;
   // Restored as good but due a refresh, so a saved reading position is replaced by the server's as soon as there is a connection.
   for (const q of pages.queries)
@@ -57,6 +58,10 @@ async function save(dir: string, file: string): Promise<void> {
   await FileSystem.deleteAsync(file, { idempotent: true });
   await FileSystem.moveAsync({ from: `${file}.new`, to: file });
 }
+
+let saving: Promise<void> = Promise.resolve();
+/** Settles once the last save has ended, so sign-out does not delete the folder under it. */
+export const pagesSaved = () => saving;
 
 // Whose pages are loaded now. A sign-in that ended without a sign-out (expired) leaves them loaded for the next reader.
 let loadedFor: string | null = null;
@@ -75,7 +80,10 @@ export function useSavedPages(userId: string | null): void {
     const saveNow = () => {
       if (timer) clearTimeout(timer);
       timer = null;
-      void save(dir, file).catch(() => {});
+      saving = saving
+        // Waited for the save before it: by now another reader's pages may be the ones loaded.
+        .then(() => (loadedFor === userId ? save(dir, file) : undefined))
+        .catch((error) => void Sentry.captureException(error));
     };
     void read(file).then((pages) => {
       if (ended) return;
@@ -83,6 +91,7 @@ export function useSavedPages(userId: string | null): void {
       if (pages) hydrate(queryClient, pages);
       const cache = queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== "updated" || event.action.type !== "success") return;
+        if (!isKept(event.query.queryKey)) return;
         if (timer) clearTimeout(timer);
         timer = setTimeout(saveNow, 5000);
       });

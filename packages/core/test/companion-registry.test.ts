@@ -119,10 +119,21 @@ describe("what the reader has read", () => {
   });
 });
 
+describe("leader notes in the reading", () => {
+  it("keep to their share of the cap, the newest kept whole", () => {
+    const leaderNotes = ["one", "two"].map((chapter) => ({ chapter, text: "n".repeat(300) }));
+    const fitted = fitReading({ digests: [], open: null, leaderNotes, unread: 0 }, 2000);
+    expect(fitted.leaderNotes.map((n) => [n.chapter, n.text.length])).toEqual([
+      ["one", 94],
+      ["two", 300],
+    ]);
+  });
+});
+
 describe("model-role resolution", () => {
   it("resolves every role to a pinned model id, never a family alias", () => {
     for (const model of Object.values(MODELS)) {
-      expect(model).not.toMatch(/^(sonnet|opus|haiku)$/);
+      expect(model).toMatch(/^claude-[a-z]+-\d+(-\d+)*$/);
     }
   });
 });
@@ -143,7 +154,7 @@ describe("call cost", () => {
       cacheWrite: 50_000,
       cacheWrite1h: 0,
     });
-    // Sonnet 5.5: 100 x $2 + 200,000 reads x $0.10 + 50,000 writes x $2.50 per million = $0.1452, rounded up.
+    // 100 x $2 + 200,000 reads x $0.10 + 50,000 writes x $2.50 per million = $0.1452, rounded up.
     expect(uncached).toBe(1);
     expect(cached).toBe(15);
   });

@@ -8,7 +8,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { PickScreen } from "@/components/book/pick-screen";
-import { Choice, Line, Problem } from "@/components/reads/lead-ui";
+import { Choice, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 
 /** Shelves, finish dates, ratings, and reviews from a Goodreads or StoryGraph file. */
@@ -29,15 +29,13 @@ export default function ImportScreen() {
     setStopped(false);
     let rows: ReturnType<typeof readShelfFile>;
     try {
-      const pick = await DocumentPicker.getDocumentAsync({
-        type: ["text/csv", "text/comma-separated-values", "*/*"],
-        copyToCacheDirectory: true,
-      });
+      // Any file can be picked: phones disagree on what type a .csv is, and what is in it is checked here.
+      const pick = await DocumentPicker.getDocumentAsync();
       const uri = pick.canceled ? null : pick.assets[0]?.uri;
       if (!uri) return;
       rows = readShelfFile(await new File(uri).text());
     } catch {
-      rows = null;
+      return setProblem("That file could not be opened. Choose it again.");
     }
     if (!rows?.length)
       return setProblem(
@@ -53,12 +51,20 @@ export default function ImportScreen() {
     setProblem(sent.error);
     setSaid(shelfImportWords(sent.result));
     setStopped(sent.error !== null);
-    for (const queryKey of [keys.library, keys.reads])
+    for (const queryKey of [
+      keys.library,
+      keys.reads,
+      keys.diary,
+      keys.goals,
+      keys.streak,
+      keys.stats,
+      keys.today,
+    ])
       void queryClient.invalidateQueries({ queryKey });
   }
 
   return (
-    <PickScreen title="Import your books" loading={false}>
+    <PickScreen title="Import your books">
       <Line size={14}>
         Bring your shelves, finish dates, ratings, and reviews from Goodreads or StoryGraph. Reviews
         come in private. Books Foxing does not carry are kept on your shelves too.

@@ -1,33 +1,24 @@
-import { chunked, type Db, rowsPerInsert } from "../db";
-import { announcements, notifications, profiles } from "../schema";
-import { and, desc, eq, getTableColumns } from "drizzle-orm";
+import type { Db } from "../db";
+import { notificationType } from "../enums";
+import { announcements, profiles } from "../schema";
+import { and, desc, eq, sql } from "drizzle-orm";
 
-/** One notification per onboarded user, chunked so a large audience never exceeds D1's bound-parameter limit (db.ts). */
-
-export async function broadcastNotification(
+/**
+ * A notice from Foxing to one reader, or to every reader who is not suspended. One statement, so it reaches all of them or none. A type
+ * push never sends is written as settled: left waiting, a broadcast would fill the push sweep for hours. Returns how many got it.
+ */
+export async function sendNotice(
   db: Db,
   input: { type: string; title: string; body?: string | null },
+  userId?: string,
 ): Promise<number> {
-  const recipients = await db
-    .select({ id: profiles.id })
-    .from(profiles)
-    .where(eq(profiles.isSuspended, false));
-  const now = new Date();
-  const rows = recipients.map((r) => ({
-    userId: r.id,
-    type: input.type,
-    title: input.title,
-    body: input.body ?? null,
-    createdAt: now,
-  }));
-  // Eight columns a row, each a bound parameter: twelve rows an INSERT.
-  for (const chunk of chunked(
-    rows,
-    rowsPerInsert(Object.keys(getTableColumns(notifications)).length),
-  )) {
-    await db.insert(notifications).values(chunk);
-  }
-  return rows.length;
+  const now = Date.now();
+  const { meta } = await db.run(sql`
+    INSERT INTO notifications (id, user_id, type, title, body, is_read, pushed_at, created_at)
+    SELECT lower(hex(randomblob(12))), id, ${input.type}, ${input.title}, ${input.body ?? null}, 0,
+      ${notificationType.safeParse(input.type).success ? null : now}, ${now}
+    FROM profiles WHERE ${userId ? eq(profiles.id, userId) : eq(profiles.isSuspended, false)}`);
+  return meta.changes;
 }
 
 export type Announcement = typeof announcements.$inferSelect;
@@ -52,11 +43,6 @@ export async function getActiveAnnouncement(
     (a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt >= now),
   );
   return live ?? null;
-}
-
-export async function getAnnouncement(db: Db, id: string): Promise<Announcement | null> {
-  const [row] = await db.select().from(announcements).where(eq(announcements.id, id)).limit(1);
-  return row ?? null;
 }
 
 export type AnnouncementInput = {
@@ -96,13 +82,19 @@ export async function updateAnnouncement(
   db: Db,
   id: string,
   input: Partial<AnnouncementInput>,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(announcements)
     .set({ ...input, updatedAt: new Date() })
-    .where(eq(announcements.id, id));
+    .where(eq(announcements.id, id))
+    .returning({ id: announcements.id });
+  return rows.length > 0;
 }
 
-export async function deleteAnnouncement(db: Db, id: string): Promise<void> {
-  await db.delete(announcements).where(eq(announcements.id, id));
+export async function deleteAnnouncement(db: Db, id: string): Promise<boolean> {
+  const rows = await db
+    .delete(announcements)
+    .where(eq(announcements.id, id))
+    .returning({ id: announcements.id });
+  return rows.length > 0;
 }

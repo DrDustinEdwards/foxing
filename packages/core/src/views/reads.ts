@@ -2,23 +2,18 @@
 // price and seats taken, and nothing else: no intros, talk, polls, meetings or people. A link-only read is "not found" without its
 // code. What the gate holds back is left out of the answer.
 import type * as W from "@foxing/types";
-import {
-  decodeCursor,
-  encodeCursor,
-  likeContains,
-  olderThan,
-} from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
+import { and, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
-import { chunked, type Db } from "../db";
+import { type Db, inList, likeContains, olderThan } from "../db";
 import type { SeatBilling } from "../domain/club-guards";
 import { bookKind } from "../domain/chapters";
 import { isBookClub, isClubMember } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
-import { readGate } from "../domain/read-gate";
+import { type ReadGate, readGate } from "../domain/read-gate";
 import { readThreads } from "../domain/read-talk";
 import { talkCounts } from "./read-progress";
-import { isJoinable, publishNeeds, readState } from "../domain/reads";
+import { FINISHES_AFTER_MS, isJoinable, publishNeeds, readState } from "../domain/reads";
 import { booksLike, booksOfGenre } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -48,40 +43,39 @@ export async function booksOf(
   db: Db,
   reads: Pick<Read, "currentBookId">[],
 ): Promise<Map<string, Book>> {
-  const ids = [...new Set(reads.flatMap((r) => (r.currentBookId ? [r.currentBookId] : [])))];
-  const found = new Map<string, Book>();
-  for (const chunk of chunked(ids)) {
-    for (const b of await db.select().from(books).where(inArray(books.id, chunk))) {
-      found.set(b.id, b);
-    }
-  }
-  return found;
+  const ids = reads.flatMap((r) => r.currentBookId ?? []);
+  if (ids.length === 0) return new Map();
+  const rows = await db.select().from(books).where(inList(books.id, ids));
+  return new Map(rows.map((b) => [b.id, b]));
 }
 
 /** The book clubs a set of reads belong to. */
-export async function readClubs(
+async function readClubs(
   db: Db,
   reads: Pick<Read, "clubId">[],
 ): Promise<Map<string, W.BookClubRef>> {
-  const ids = [...new Set(reads.flatMap((r) => (r.clubId ? [r.clubId] : [])))];
-  const found = new Map<string, W.BookClubRef>();
-  for (const chunk of chunked(ids)) {
-    const rows = await db
-      .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
-      .from(clubs)
-      .where(and(inArray(clubs.id, chunk), isNull(clubs.deletedAt)));
-    for (const c of rows) found.set(c.id, c);
-  }
-  return found;
+  const ids = reads.flatMap((r) => r.clubId ?? []);
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
+    .from(clubs)
+    .where(and(inList(clubs.id, ids), isNull(clubs.deletedAt)));
+  return new Map(rows.map((c) => [c.id, c]));
 }
 
 /** Reads as cards: all a list, or a person without a seat, sees of one. */
-export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Promise<W.ReadCard[]> {
+export async function readCards(
+  db: Db,
+  reads: Read[],
+  nowMs = Date.now(),
+  /** Their books, when the caller has them. */
+  known?: Map<string, Book>,
+): Promise<W.ReadCard[]> {
   const ids = reads.map((r) => r.id);
   const [seats, spans, bookRows, leaders, ownClubs] = await Promise.all([
     clubsRepo.countActiveMembersFor(db, ids),
     readsRepo.chapterSpans(db, ids),
-    booksOf(db, reads),
+    known ?? booksOf(db, reads),
     getProfileSummaries(
       db,
       reads.map((r) => r.creatorId),
@@ -132,13 +126,12 @@ export async function readCards(db: Db, reads: Read[], nowMs = Date.now()): Prom
   });
 }
 
-async function buysOf(db: Db, read: Read, affiliate?: AffiliateConfig): Promise<W.BuyLink[]> {
-  const book = (await booksOf(db, [read])).get(read.currentBookId ?? "");
-  return book && readBookKind(book) === "listing" ? buyLinks(book, affiliate) : [];
-}
+const buysOf = (book: Book | undefined, affiliate?: AffiliateConfig): W.BuyLink[] =>
+  book && readBookKind(book) === "listing" ? buyLinks(book, affiliate) : [];
 
 export async function readInfo(db: Db, read: Read, affiliate?: AffiliateConfig) {
-  const [[card], buys] = await Promise.all([readCards(db, [read]), buysOf(db, read, affiliate)]);
+  const books = await booksOf(db, [read]);
+  const [card] = await readCards(db, [read], Date.now(), books);
   const info: W.ReadInfo = {
     ...card,
     memberApproval: read.memberApproval,
@@ -149,13 +142,24 @@ export async function readInfo(db: Db, read: Read, affiliate?: AffiliateConfig) 
     timezone: read.timezone,
     openTime: read.openTime,
     pace: read.pace ?? null,
-    buys,
+    buys: buysOf(books.get(read.currentBookId ?? ""), affiliate),
     createdAt: read.createdAt.getTime(),
     publishedAt: ms(read.publishedAt),
     finishedAt: ms(read.finishedAt),
     cancelledAt: ms(read.cancelledAt),
   };
   return info;
+}
+
+/** `readState` (domain/reads.ts) of a published read, in SQL. */
+function inState(state: NonNullable<W.ReadsQuery["state"]>, nowMs: number): SQL {
+  const dates = sql`FROM read_chapters WHERE club_id = ${clubs.id}`;
+  const over = sql`(${clubs.finishedAt} IS NOT NULL OR (${clubs.selfPaced} = 0
+    AND NOT EXISTS (SELECT 1 ${dates} AND opens_at IS NULL)
+    AND coalesce((SELECT max(opens_at) ${dates}), ${nowMs}) <= ${nowMs - FINISHES_AFTER_MS}))`;
+  const begun = sql`(${clubs.selfPaced} = 1 OR EXISTS (SELECT 1 ${dates} AND opens_at <= ${nowMs}))`;
+  if (state === "finished") return over;
+  return state === "running" ? sql`NOT ${over} AND ${begun}` : sql`NOT ${over} AND NOT ${begun}`;
 }
 
 /** GET /reads: listed reads only, newest first. A book club and what it reads are found under book clubs, never here. */
@@ -177,7 +181,8 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
               inArray(clubs.currentBookId, booksLike(db, query.q)),
             )
           : undefined,
-        query.genre ? inArray(clubs.currentBookId, booksOfGenre(db, query.genre)) : undefined,
+        query.state && inState(query.state, Date.now()),
+        query.genre ? inArray(clubs.currentBookId, booksOfGenre(query.genre)) : undefined,
         query.bookId ? eq(clubs.currentBookId, query.bookId) : undefined,
         query.freeOnly ? or(isNull(clubs.priceCents), eq(clubs.priceKind, "group")) : undefined,
         after ? olderThan(clubs.createdAt, clubs.id, new Date(after.at), after.id) : undefined,
@@ -187,10 +192,8 @@ export async function listedReads(db: Db, query: W.ReadsQuery): Promise<W.ReadsP
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
   const last = rows.length > PAGE ? page[page.length - 1] : undefined;
-  const cards = await readCards(db, page);
   return {
-    // The state is worked out from dates, so it is matched after the rows are read: a page may hold fewer than 50.
-    reads: query.state ? cards.filter((c) => c.state === query.state) : cards,
+    reads: await readCards(db, page),
     nextCursor: last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -247,20 +250,19 @@ export async function readChapterItems(
   db: Db,
   read: Read,
   seat: Seat,
-  nowMs = Date.now(),
+  gate: ReadGate,
 ): Promise<W.ReadPageChapter[]> {
-  const [chapters, finished, talk, records, gate] = await Promise.all([
+  const [chapters, finished, talk, records] = await Promise.all([
     readsRepo.listReadChapters(db, read.id),
     readsRepo.finishedCounts(db, read.id),
     talkCounts(db, read.id),
     read.currentBookId
       ? readsRepo.chapterRecords(db, seat.userId, read.currentBookId)
       : new Map<string, readsRepo.ChapterRecord>(),
-    readGate(db, seat.userId, read.id, new Date(nowMs)),
   ]);
-  if (!gate) return [];
   return chapters.map((c) => {
     const record = records.get(c.chapterId);
+    const answers = gate.answers(c.chapterId);
     return {
       chapterId: c.chapterId,
       title: c.title,
@@ -269,9 +271,9 @@ export async function readChapterItems(
       finishedAt: ms(record?.finishedAt),
       revealedAt: ms(record?.revealedAt),
       isOpen: gate.isOpen(c.chapterId),
-      gate: gate.answers(c.chapterId),
+      gate: answers,
       finishedCount: finished.get(c.chapterId) ?? 0,
-      waiting: gate.answers(c.chapterId).group ? 0 : (talk.get(c.chapterId) ?? 0),
+      waiting: answers.group ? 0 : (talk.get(c.chapterId) ?? 0),
     };
   });
 }
@@ -316,12 +318,13 @@ export async function joinPreview(
   read: Read,
   affiliate?: AffiliateConfig,
 ): Promise<W.JoinPreview> {
-  const [[card], chapters, buys] = await Promise.all([
-    readCards(db, [read]),
+  const books = await booksOf(db, [read]);
+  const [[card], chapters] = await Promise.all([
+    readCards(db, [read], Date.now(), books),
     readsRepo.listReadChapters(db, read.id),
-    buysOf(db, read, affiliate),
   ]);
   return {
+    isClub: isBookClub(read),
     read: card,
     chapters: chapters.map((c) => ({
       chapterId: c.chapterId,
@@ -329,7 +332,7 @@ export async function joinPreview(
       opensAt: ms(c.opensAt),
     })),
     memberApproval: read.memberApproval,
-    buys,
+    buys: buysOf(books.get(read.currentBookId ?? ""), affiliate),
   };
 }
 
@@ -339,7 +342,7 @@ async function leading(db: Db, read: Read, billing: SeatBilling): Promise<W.Read
     readsRepo.countOpenReports(db, read.id),
     readsRepo.listReadChapters(db, read.id),
     readsRepo.finishedCounts(db, read.id),
-    publishNeeds(db, read, billing),
+    read.publishedAt ? [] : publishNeeds(db, read, billing),
   ]);
   return {
     // Co-leaders see and share the code; only the leader makes a new one.
@@ -352,7 +355,7 @@ async function leading(db: Db, read: Read, billing: SeatBilling): Promise<W.Read
       isReady: c.status === "ready",
       finishedCount: finished.get(c.chapterId) ?? 0,
     })),
-    publishNeeds: read.publishedAt ? [] : needs,
+    publishNeeds: needs,
   };
 }
 
@@ -365,8 +368,7 @@ export async function readPage(
   viewerId: string | null,
   opts: ReadPageOptions,
 ): Promise<W.ReadPage | null> {
-  const read =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const read = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   // A book club or a writer's page is not a read: views.bookClubPage and views.writerPage are theirs.
   if (!read || isBookClub(read) || read.isWriter) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, read.id, viewerId) : null;
@@ -388,10 +390,14 @@ export async function readPage(
   }
 
   const nowMs = Date.now();
-  const [info, chapters, threads, polls, meetings] = await Promise.all([
+  const [info, chapters, mine, lead, threads, polls, meetings] = await Promise.all([
     readInfo(db, read, opts.affiliate),
-    readChapterItems(db, read, seat, nowMs),
-    readThreads(db, viewerId, read.id).then((page) => page.threads),
+    readGate(db, viewerId, read.id, new Date(nowMs)).then((gate) =>
+      gate ? readChapterItems(db, read, seat, gate) : [],
+    ),
+    mySeat(db, seat),
+    leads ? leading(db, read, opts.billing) : null,
+    readThreads(db, viewerId, read.id),
     clubsRepo.listPolls(db, read.id).then((rows) => readPolls(db, rows, viewerId)),
     clubsRepo.listMeetings(db, read.id).then((rows) => readMeetings(db, rows, viewerId)),
   ]);
@@ -399,11 +405,11 @@ export async function readPage(
     view: "seat",
     read: info,
     chapters,
-    seat: await mySeat(db, seat),
+    seat: mine,
     streak: read.selfPaced ? null : streakOf(chapters, nowMs),
-    threads,
+    ...threads,
     polls,
     meetings,
-    leading: leads ? await leading(db, read, opts.billing) : null,
+    leading: lead,
   };
 }

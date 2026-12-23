@@ -1,37 +1,29 @@
 // What the reads and seats routes accept (the shapes are in @foxing/types, src/reads.ts).
+import type * as W from "@foxing/types";
 import { z } from "zod";
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import { clubVisibility, groupBell } from "../enums";
 import { GENRE_SLUGS } from "../repositories/catalog/facets";
+import { timezone } from "./profile";
 import { webUrl } from "./web-url";
+import { wire } from "./wire";
 
-/** A note, intro or post holds 5,000 characters. */
-export const READ_TEXT_MAX = 5000;
+/** What a leader writes about a read holds this many characters: the about, the rules, the welcome, and a chapter's intro. */
+const READ_TEXT_MAX = 5000;
 export const READ_CHAPTER_LIMIT = 400;
-export const READ_SEAT_LIMIT = 2000;
+const READ_SEAT_LIMIT = 2000;
 /** How many questions a leader may ask of a person who joins. */
-export const READ_QUESTION_LIMIT = 5;
+const READ_QUESTION_LIMIT = 5;
 
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-const timezone = z
-  .string()
-  .max(64)
-  .refine((tz) => {
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone: tz });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "unknown time zone");
+const ymd = z.iso.date();
+const hhmm = z.iso.time({ precision: -1 });
 const pace = z.object({
   chaptersPerOpening: z.number().int().min(1).max(50),
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
 });
 const price = z.object({
   cents: z.number().int().min(100).max(1_000_000),
-  currency: z.string().length(3).toLowerCase(),
+  currency: z.string().toLowerCase().pipe(z.literal("usd")), // the one currency Foxing sells in (domain/checkout.ts)
   kind: z.enum(["once", "monthly"]),
 });
 
@@ -60,26 +52,24 @@ export const createReadInput = z
   .partial()
   .required({ title: true, timezone: true });
 
-export const updateReadInput = z
-  .object({
-    ...readFields,
-    about: readFields.about.nullable(),
-    coverUrl: readFields.coverUrl.nullable(),
-    seatLimit: readFields.seatLimit.nullable(),
-    startsOn: ymd.nullable(),
-    pace: pace.nullable(),
-    price: price.nullable(),
-    rules: readFields.rules.nullable(),
-    welcome: readFields.welcome.nullable(),
-  })
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
-export type UpdateReadInput = z.infer<typeof updateReadInput>;
+export const updateReadInput = wire<W.UpdateReadInput>()(
+  z
+    .object({
+      ...readFields,
+      about: readFields.about.nullable(),
+      coverUrl: readFields.coverUrl.nullable(),
+      seatLimit: readFields.seatLimit.nullable(),
+      startsOn: ymd.nullable(),
+      pace: pace.nullable(),
+      price: price.nullable(),
+      rules: readFields.rules.nullable(),
+      welcome: readFields.welcome.nullable(),
+    })
+    .partial()
+    .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" }),
+);
 
-/** How many questions a leader may ask of a person who joins. */
-export const JOIN_QUESTION_LIMIT = 5;
-
-/** A book club's own fields; the rest of a read's are its reads'. */
+/** The fields a book club has itself; a book, a schedule, and seats belong to the reads it starts. */
 const clubFields = {
   /** A club's dues: once, or each month or year. */
   price: price.extend({ kind: z.enum(["once", "monthly", "yearly"]) }),
@@ -91,9 +81,9 @@ const clubFields = {
   goalBooks: z.number().int().min(1).max(366),
   adultsOnly: readFields.adultsOnly,
   memberCan: z.array(z.enum(CLUB_MEMBER_CAN)).max(CLUB_MEMBER_CAN.length),
-  rules: z.string().trim().min(1).max(5000),
-  welcome: z.string().trim().min(1).max(5000),
-  joinQuestions: z.array(z.string().trim().min(1).max(200)).max(JOIN_QUESTION_LIMIT),
+  rules: readFields.rules,
+  welcome: readFields.welcome,
+  joinQuestions: readFields.joinQuestions,
   genres: z.array(z.enum(GENRE_SLUGS)).max(3),
 };
 /** POST /meetings/:id/host: left out, the person asking takes the turn. */
@@ -109,24 +99,27 @@ export const addWantedInput = z.object({
   pitch: z.string().trim().max(500).optional(),
 });
 export const createBookClubInput = z.object(clubFields).partial().required({ name: true });
-export const updateBookClubInput = z
-  .object({
-    ...clubFields,
-    price: clubFields.price.nullable(),
-    about: clubFields.about.nullable(),
-    coverUrl: clubFields.coverUrl.nullable(),
-    goalBooks: clubFields.goalBooks.nullable(),
-    rules: clubFields.rules.nullable(),
-    welcome: clubFields.welcome.nullable(),
-    // The club's own shop and site. Its page shows them once Foxing has verified the club.
-    shopUrl: webUrl(300).nullable(),
-    websiteUrl: webUrl(300).nullable(),
-  })
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
-export type UpdateBookClubInput = z.infer<typeof updateBookClubInput>;
-/** "Pick our next book": any of a read's fields, and the book. The club decides who may see it. */
-/** A club's read takes its seats and its mark for adults from the club, so naming either here is refused, not ignored. */
+export const updateBookClubInput = wire<W.UpdateBookClubInput>()(
+  z
+    .object({
+      ...clubFields,
+      price: clubFields.price.nullable(),
+      about: clubFields.about.nullable(),
+      coverUrl: clubFields.coverUrl.nullable(),
+      goalBooks: clubFields.goalBooks.nullable(),
+      rules: clubFields.rules.nullable(),
+      welcome: clubFields.welcome.nullable(),
+      // The club's own shop and site. Its page shows them once Foxing has verified the club.
+      shopUrl: webUrl(300).nullable(),
+      websiteUrl: webUrl(300).nullable(),
+    })
+    .partial()
+    .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" }),
+);
+/**
+ * "Pick our next book": any of a read's fields, and the book. Who may see it, its seats, and its mark for adults come from the club, so
+ * naming one here is refused, not ignored.
+ */
 export const startClubReadInput = z
   .strictObject(readFields)
   .omit({ visibility: true, seatLimit: true, adultsOnly: true })
@@ -135,15 +128,16 @@ export const startClubReadInput = z
   .extend({ fromPollId: z.string().min(1).optional() });
 
 const chapterIds = z.array(z.string().min(1)).max(READ_CHAPTER_LIMIT);
-export const setScheduleInput = z.union([
-  z.object({ chapterIds }),
-  z.object({
-    chapters: z
-      .array(z.object({ chapterId: z.string().min(1), opensAt: z.number().int().nullable() }))
-      .max(READ_CHAPTER_LIMIT),
-  }),
-]);
-export type SetScheduleInput = z.infer<typeof setScheduleInput>;
+export const setScheduleInput = wire<W.SetScheduleInput>()(
+  z.union([
+    z.object({ chapterIds }),
+    z.object({
+      chapters: z
+        .array(z.object({ chapterId: z.string().min(1), opensAt: z.number().int().nullable() }))
+        .max(READ_CHAPTER_LIMIT),
+    }),
+  ]),
+);
 
 export const updateReadChapterInput = z
   .object({
@@ -159,16 +153,17 @@ export const nextReadInput = z.object({
   bookId: z.string().min(1).optional(),
 });
 
-export const joinReadInput = z
-  .object({
-    ownCopy: z.boolean(),
-    shareEmail: z.boolean(),
-    answers: z.array(z.string().trim().max(1000)).max(JOIN_QUESTION_LIMIT),
-    agreeRules: z.boolean(),
-    notify: groupBell,
-  })
-  .partial();
-export type JoinReadInput = z.infer<typeof joinReadInput>;
+export const joinReadInput = wire<W.JoinReadInput>()(
+  z
+    .object({
+      ownCopy: z.boolean(),
+      shareEmail: z.boolean(),
+      answers: z.array(z.string().trim().max(1000)).max(READ_QUESTION_LIMIT),
+      agreeRules: z.boolean(),
+      notify: groupBell,
+    })
+    .partial(),
+);
 
 export const inviteInput = z.object({
   usernames: z.array(z.string().trim().min(1).max(60)).min(1).max(50),

@@ -1,16 +1,17 @@
-// The book's file on this phone. It comes from the API with the reader's sign-in, sits in that reader's own folder,
-// and is checked against the server at each open: a changed book is fetched again, one no longer theirs is deleted.
+// The book's file on this phone. It comes from the API with the reader's sign-in and sits in that reader's own folder. A copy already
+// here opens at once and is checked against the server meanwhile: a changed book is fetched for the next open, one no longer theirs
+// is deleted.
 
 import { onlineManager } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
 
 import { bookFilePath } from "@foxing/client";
 
-import { API_URL, sessionHeaders } from "@/lib/api";
+import { sessionHeaders } from "@/lib/api";
+import { webPage } from "./web-url";
 
-const ROOT = `${FileSystem.documentDirectory}books/`;
-// Where files sat before they were kept per reader.
-const OLD_ROOT = `${FileSystem.documentDirectory}epubs/`;
+// Among the caches, since every file here can be fetched again: the phone's backup leaves them out, a reader's own uploads included.
+const ROOT = `${FileSystem.cacheDirectory}books/`;
 
 /** The folder that holds everything this phone keeps for one reader. */
 export function readerFolder(userId: string): string {
@@ -27,16 +28,14 @@ export function bookFileKey(userId: string, bookId: string): string {
   return `${userId}/${bookId}`;
 }
 
-// Downloads still running after their open stopped waiting, by side file; and how many times the phone was cleared,
-// so one that ends after a sign-out keeps nothing.
+// Downloads under way, by side file; and how many times the phone was cleared, so one that ends after a sign-out keeps nothing.
 const running = new Set<string>();
 let cleared = 0;
 
 /** Deletes every book file on this phone, at sign-out. */
 export async function clearBookFiles(): Promise<void> {
   cleared++;
-  await FileSystem.deleteAsync(ROOT, { idempotent: true });
-  await FileSystem.deleteAsync(OLD_ROOT, { idempotent: true });
+  await remove(ROOT);
 }
 
 // Returns the file:// URI of the book, since ReadiumView only accepts local paths. Callers opening the same book share one fetch.
@@ -65,16 +64,10 @@ async function install(from: string, to: string, etag: string | undefined): Prom
   else await remove(`${to}.etag`);
 }
 
-let oldRootGone = false;
-
 async function fetchBookFile(key: string): Promise<string> {
   const file = bookFileOnPhone(key);
   const dir = file.slice(0, file.lastIndexOf("/") + 1);
   const next = `${file}.next`;
-  if (!oldRootGone) {
-    oldRootGone = true;
-    await remove(OLD_ROOT).catch(() => {});
-  }
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
   // Side files an earlier run of the app left unfinished; one still being written is left alone.
   for (const name of await FileSystem.readDirectoryAsync(dir)) {
@@ -82,7 +75,7 @@ async function fetchBookFile(key: string): Promise<string> {
     if (name.endsWith(".part") && path.startsWith(`${file}.`) && !running.has(path))
       await remove(path);
   }
-  // A download that finished after an earlier open stopped waiting for it. It was not swapped in then, under an open book.
+  // What the last open's check brought. It was not swapped in then, under an open book.
   if ((await FileSystem.getInfoAsync(next)).exists)
     await install(
       next,
@@ -91,68 +84,51 @@ async function fetchBookFile(key: string): Promise<string> {
     );
   await remove(`${next}.etag`);
 
-  const have = (await FileSystem.getInfoAsync(file)).exists;
-  // Offline, the copy already here opens as it is.
-  if (have && !onlineManager.isOnline()) return file;
+  if ((await FileSystem.getInfoAsync(file)).exists) {
+    // A check that fails takes nothing away from a book already here.
+    if (onlineManager.isOnline()) void download(key).catch(() => {});
+    return file;
+  }
+  // A download can hang without failing (a body cut off on Android never settles), so the wait has an end.
+  if ((await Promise.race([download(key), wait(120_000)])) === null)
+    throw new Error("The book took too long to download.");
+  return file;
+}
 
-  const etag = have ? await FileSystem.readAsStringAsync(`${file}.etag`).catch(() => null) : null;
+/** Asks the server for the book, or whether our copy is still the book. A new copy waits beside one that is here, which may be open. */
+async function download(key: string): Promise<void> {
+  const file = bookFileOnPhone(key);
+  const have = async () => (await FileSystem.getInfoAsync(file)).exists;
+  const etag = (await have())
+    ? await FileSystem.readAsStringAsync(`${file}.etag`).catch(() => null)
+    : null;
   // Into a side file: a "not changed" answer has no body, and must not replace the copy.
   const part = `${file}.${Date.now()}.part`;
   const at = cleared;
-  // The sign-in is read inside the download, so a failure there is handled like any failed download.
-  const answer = sessionHeaders().then((signIn) =>
-    FileSystem.downloadAsync(
-      `${API_URL}/api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`,
-      part,
-      {
-        headers: { ...signIn, ...(etag ? { "If-None-Match": etag } : {}) },
-      },
-    ),
-  );
-  // Header names arrive in whatever case the phone's network layer gives them.
-  const etagOf = (result: FileSystem.FileSystemDownloadResult) =>
-    Object.entries(result.headers).find(([name]) => name.toLowerCase() === "etag")?.[1];
-  let result: FileSystem.FileSystemDownloadResult | null;
+  running.add(part);
   try {
-    // A download can hang without failing (a body cut off on Android never settles), so the wait has an end:
-    // short when a copy is here to open, long for a first download.
-    result = await Promise.race([answer, wait(have ? 8000 : 120_000)]);
-  } catch (e) {
-    if (have) return file;
-    throw e;
-  }
-  if (!result) {
-    // Still running: if it ends well, keep it for the next open.
-    running.add(part);
-    void answer
-      .then(async (late) => {
-        if (late.status !== 200 || at !== cleared) return remove(part);
-        await install(part, next, etagOf(late));
-      })
-      .catch(() => {})
-      .finally(() => running.delete(part));
-    if (have) return file;
-    throw new Error("The book took too long to download.");
-  }
-  // The reader signed out while it downloaded: nothing is kept.
-  if (at !== cleared) {
+    const result = await FileSystem.downloadAsync(
+      webPage(`api/v1${bookFilePath(key.slice(key.indexOf("/") + 1))}`),
+      part,
+      { headers: { ...(await sessionHeaders()), ...(etag ? { "If-None-Match": etag } : {}) } },
+    );
+    if (at !== cleared) throw new Error("You signed out while the book was downloading.");
+    // Header names arrive in whatever case the phone's network layer gives them.
+    const header = (wanted: string) =>
+      Object.entries(result.headers).find(([name]) => name.toLowerCase() === wanted)?.[1];
+    // A hotel's sign-in page is answered with 200 too, and is no book.
+    if (result.status === 200 && header("content-type")?.startsWith("application/epub+zip"))
+      return await install(part, (await have()) ? `${file}.next` : file, header("etag"));
+    if (result.status === 304) return;
+    // The server says this reader may not open it any more.
+    if (result.status === 403 || result.status === 404) {
+      await remove(file);
+      await remove(`${file}.etag`);
+      throw new Error("This book is not on your shelf any more.");
+    }
+    throw new Error("The book could not be downloaded. Try again in a moment.");
+  } finally {
+    running.delete(part);
     await remove(part);
-    throw new Error("Signed out.");
   }
-  if (result.status === 200) {
-    await install(part, file, etagOf(result));
-    return file;
-  }
-  await remove(part);
-  if (result.status === 304 && have) return file;
-  // The server says this reader may not open it any more.
-  if (result.status === 403 || result.status === 404) {
-    await remove(file);
-    await remove(`${file}.etag`);
-    // A download of it still running must not bring it back at the next open.
-    cleared++;
-  }
-  // A server having a bad moment does not take away a book already here.
-  if (have && (result.status >= 500 || result.status === 429)) return file;
-  throw new Error(`download failed: HTTP ${result.status}`);
 }

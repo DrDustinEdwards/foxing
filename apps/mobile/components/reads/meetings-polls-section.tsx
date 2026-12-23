@@ -2,7 +2,7 @@ import { splitMeetings } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
-import { Line, useNow } from "@/components/reads/lead-ui";
+import { Line, useNow } from "@/components/ui/form-parts";
 import { MeetingCard } from "@/components/reads/meeting-card";
 import { MeetingForm } from "@/components/reads/meeting-form";
 import { PollCard } from "@/components/reads/poll-card";
@@ -43,7 +43,7 @@ function Section<T extends { id: string }>({
       {before.length > 0 ? (
         <Button
           quiet
-          label={open ? `Hide ${beforeLabel}` : `${beforeLabel} (${before.length})`}
+          label={open ? `Hide ${beforeLabel.toLowerCase()}` : `${beforeLabel} (${before.length})`}
           onPress={() => setOpen(!open)}
         />
       ) : null}
@@ -94,7 +94,7 @@ export function MeetingsPollsSection({
         }
         now={upcoming}
         before={past}
-        beforeLabel="past meetings"
+        beforeLabel="Past meetings"
         row={(m, over) => (
           <MeetingCard key={m.id} readId={readId} m={m} past={over} owner={owner} />
         )}
@@ -105,7 +105,7 @@ export function MeetingsPollsSection({
         add={canPoll ? { label: "New poll", onPress: () => setForm("poll") } : undefined}
         now={polls.filter((p) => !p.isClosed)}
         before={polls.filter((p) => p.isClosed)}
-        beforeLabel="closed polls"
+        beforeLabel="Closed polls"
         row={(p) => (
           <PollCard
             // A vote cast on another screen arrives as a new `myVote`: the ballot starts again from it.

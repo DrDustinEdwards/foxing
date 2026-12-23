@@ -17,6 +17,7 @@ import {
 import { seedBook, seedUser } from "./test-api";
 
 type Read = { read: W.ReadInfo };
+type Chapters = { chapters: W.ReadChapterItem[] };
 const status = async (readId: string, userId: string) => (await seatOf(readId, userId))?.status;
 const page = (readId: string, user?: string, code?: string) =>
   api<W.ReadPage>(`/reads/${readId}${code ? `?code=${code}` : ""}`, { user });
@@ -57,7 +58,7 @@ describe("a read's life", () => {
     expect((await post(`/reads/${id}/publish`, "lead")).status).toBe(422); // no book
     await patch(`/reads/${id}`, "lead", { bookId: "book" });
     expect((await post(`/reads/${id}/publish`, "lead")).status).toBe(422); // no chapters
-    const scheduled = await api<{ chapters: W.ReadChapterItem[] }>(`/reads/${id}/schedule`, {
+    const scheduled = await api<Chapters>(`/reads/${id}/schedule`, {
       method: "PUT",
       user: "lead",
       body: { chapters: [{ chapterId: "book-1", opensAt: Date.now() + DAY }] },
@@ -152,11 +153,31 @@ describe("a read's life", () => {
     expect(after[0].opensAt).toBe(before[0].opensAt);
     expect(after[1].opensAt).toBe((before[1].opensAt ?? 0) + 7 * DAY);
     expect(after[2].opensAt).toBeNull();
+    // Over a change of the clocks a chapter keeps its time of day, and with nothing left to move nobody is told.
+    const opensAt = (iso: string) =>
+      db()
+        .update(schema.readChapters)
+        .set({ opensAt: new Date(iso) })
+        .where(eq(schema.readChapters.chapterId, "book-2"));
+    await setRead(id, { timezone: "America/Chicago" });
+    await opensAt("2030-03-05T14:00:00Z");
+    const moved = await post<Chapters>(`/reads/${id}/pause`, "lead", { days: 7 });
+    expect(moved.body.chapters[1].opensAt).toBe(Date.parse("2030-03-12T13:00:00Z"));
+    await setRead(id, { finishedAt: new Date() });
+    expect((await post(`/reads/${id}/pause`, "lead", { days: 7 })).status).toBe(409);
+  });
+
+  it("dates by pace a chapter left without one, in the book's order even before chapters already open", async () => {
+    const id = await seedRead("lead", "book", [null, -1, null], { startsOn: "2020-01-06" });
+    await patch(`/reads/${id}`, "lead", { openTime: "09:30" });
+    const { chapters } = (await page(id, "lead")).body as W.ReadSeatPage;
+    expect(chapters.map((c) => c.isOpen)).toEqual([true, true, false]);
+    expect(chapters[0].opensAt).toBe(chapters[1].opensAt);
   });
 
   it("by pace, a read that has started is spaced on from now, so nothing opens at once", async () => {
     const id = await seedRead("lead", "book", [-1, 30, 31], { startsOn: "2020-01-06" });
-    const put = await api<{ chapters: W.ReadChapterItem[] }>(`/reads/${id}/schedule`, {
+    const put = await api<Chapters>(`/reads/${id}/schedule`, {
       method: "PUT",
       user: "lead",
       body: { chapterIds: ["book-1", "book-2", "book-3"] },
@@ -233,7 +254,9 @@ describe("a read's life", () => {
     expect(finished.body.read).toMatchObject({ state: "finished", canJoin: false });
     expect((await post(`/reads/${id}/join`, "bob")).status).toBe(409);
     expect((await page(id, "ann")).body.view).toBe("seat");
-    await patch(`/reads/${id}`, "lead", { selfPaced: true });
+    // A published read keeps the way it opens.
+    expect((await patch(`/reads/${id}`, "lead", { selfPaced: true })).status).toBe(409);
+    await setRead(id, { selfPaced: true });
     expect((await post(`/reads/${id}/join`, "bob")).status).toBe(201);
   });
 
@@ -326,7 +349,7 @@ describe("what a read shows", () => {
       const { body } = await page(id, viewer);
       expect(body.view).toBe("public");
       expect(Object.keys(body).sort()).toEqual(
-        ["buys", "chapters", "memberApproval", "read", "seat", "view"].sort(),
+        ["buys", "chapters", "isClub", "memberApproval", "read", "seat", "view"].sort(),
       );
       expect(JSON.stringify(body)).not.toContain("Hello");
     }
@@ -628,8 +651,12 @@ describe("seat moves", () => {
     const csv = await post(`/reads/${id}/emails/export`, "lead");
     expect(csv.text).toContain("ann@example.com");
     expect(csv.text).not.toContain("bob@example.com");
-    const [row] = await db().select().from(schema.adminAuditLog);
-    expect(row).toMatchObject({ action: "read.emails.export", actor: "lead" });
+    // Each look and each file is written down: whose addresses were seen is a record, not a guess.
+    const seen = await db().select().from(schema.adminAuditLog);
+    expect(seen.map((r) => `${r.actor} ${r.action}`).sort()).toEqual([
+      "lead read.emails.export",
+      "lead read.emails.read",
+    ]);
     expect((await post(`/reads/${id}/emails/export`, "co")).status).toBe(403);
 
     // The reader unticks it, or leaves: the address is gone from the leader's list at once.
@@ -748,12 +775,11 @@ describe("the leader changes", () => {
       .values({ id: "t", clubId: id, authorId: "lead", title: "Hello" });
     await db().insert(schema.clubPosts).values({ threadId: "t", authorId: "ann", content: "Hi." });
 
-    const reads = (await api<{ reads: W.AccountRead[] }>("/account/reads", { user: "lead" })).body
-      .reads;
-    const of = (readId: string) => reads.find((r) => r.read.id === readId);
-    expect(of(id)).toMatchObject({ outcome: "hand_over", suggested: "co", isPaid: false });
+    const { body } = await api<{ clubs: W.ClubHandover[] }>("/account/clubs", { user: "lead" });
+    const of = (readId: string) => body.clubs.find((r) => r.clubId === readId);
+    expect(of(id)).toMatchObject({ outcome: "hand_over", suggested: "co", refundCents: 0 });
     expect(of(id)?.candidates.map((c) => c.userId)).toEqual(["co", "ann"]);
-    expect(of(draft)).toMatchObject({ outcome: "cancel", candidates: [], state: "draft" });
+    expect(of(draft)).toMatchObject({ outcome: "cancel", candidates: [] });
     expect(of(alone)).toMatchObject({ outcome: "cancel", candidates: [] });
 
     const del = (successors: Record<string, string | null>) =>

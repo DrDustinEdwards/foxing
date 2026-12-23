@@ -11,7 +11,7 @@ export const WEB_ANALYTICS_BEACON = JSON.stringify({
   spa: 2,
 });
 export const PREVIEW_ORIGIN = "https://foxing.dustin-edwards.workers.dev";
-export const COVER_ORIGIN = "https://covers.foxing.app";
+export { COVER_ORIGIN } from "@foxing/core/origins";
 export const OG_CACHE_ORIGIN = "https://og.foxing.app";
 export const FONT_CACHE_ORIGIN = "https://fontcache.foxing.app";
 

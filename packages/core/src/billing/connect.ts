@@ -11,7 +11,13 @@ export type LeaderAccountState = {
   currency: string | null;
 };
 
-export type LeaderPayout = { id: string; amountCents: number; status: string; arrivesAt: number };
+export type LeaderPayout = {
+  id: string;
+  amountCents: number;
+  status: string;
+  sentAt: number;
+  arrivesAt: number;
+};
 
 export interface ConnectClient {
   /**
@@ -58,6 +64,7 @@ export interface ConnectClient {
     accountId: string,
     currency: string,
   ): Promise<{ availableCents: number; pendingCents: number }>;
+  /** Newest first, 50 at a time: more than a month of the daily job can send (https://docs.stripe.com/api/payouts/list). */
   listLeaderPayouts(
     accountId: string,
     after: string | null,
@@ -222,7 +229,13 @@ export function connectCalls(call: StripeCall): ConnectClient {
     async listLeaderPayouts(accountId, after) {
       const page = await call<{
         has_more: boolean;
-        data: { id: string; amount: number; status: string; arrival_date: number }[];
+        data: {
+          id: string;
+          amount: number;
+          status: string;
+          created: number;
+          arrival_date: number;
+        }[];
       }>(
         "GET",
         "payouts",
@@ -234,6 +247,7 @@ export function connectCalls(call: StripeCall): ConnectClient {
           id: p.id,
           amountCents: p.amount,
           status: p.status,
+          sentAt: p.created * 1000,
           arrivesAt: p.arrival_date * 1000,
         })),
         nextCursor: page.has_more ? (page.data.at(-1)?.id ?? null) : null,

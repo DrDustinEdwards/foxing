@@ -127,7 +127,7 @@ function Meeting({
                     key={status}
                     type="button"
                     disabled={rsvp.pending}
-                    onClick={() => void rsvp.run({ readId, meetingId: m.id, status })}
+                    onClick={() => void rsvp.run({ meetingId: m.id, status })}
                     aria-pressed={mine}
                     className="cap-chip"
                   >
@@ -146,7 +146,7 @@ function Meeting({
                   onSubmit={(e) => {
                     e.preventDefault();
                     const bringing = String(new FormData(e.currentTarget).get("bringing") ?? "");
-                    void rsvp.run({ readId, meetingId: m.id, status: "going", bringing });
+                    void rsvp.run({ meetingId: m.id, status: "going", bringing });
                   }}
                 >
                   <input

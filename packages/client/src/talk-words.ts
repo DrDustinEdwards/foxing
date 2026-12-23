@@ -19,9 +19,8 @@ import type {
   RsvpAnswer,
   WithFriends,
 } from "@foxing/types";
-import { personName } from "./read-words";
+import { personName, count } from "./read-words";
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const line = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 
 // Meetings

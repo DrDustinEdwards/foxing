@@ -1,17 +1,18 @@
 // Public Journal reads are published-only.
-import { toDate } from "@dustinedwards/site-runtime/time";
 import { pageEnvelope } from "capsomer/behavior/pagination";
-import { and, asc, desc, eq, getTableColumns, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, isNotNull, lte, type SQL, sql } from "drizzle-orm";
 import { clampPageSize } from "./page-size";
 import type { Db } from "../../db";
 import { journalPosts, journalSlugRedirects, profiles } from "../../schema";
+
+const live = eq(journalPosts.isPublished, true);
 
 export type JournalPost = typeof journalPosts.$inferSelect;
 
 /** The focal point Carrel set on the cover's media file ("XxY"), or null, so a cropped cover keeps it in view. */
 const coverFocus = sql<
   string | null
->`(SELECT m.focus FROM media m WHERE substr(${journalPosts.coverImageUrl}, -length('/media/' || m.key)) = '/media/' || m.key)`;
+>`(SELECT m.focus FROM media m WHERE m.key = substr(${journalPosts.coverImageUrl}, instr(${journalPosts.coverImageUrl}, '/media/') + 7))`;
 
 export type JournalCard = {
   slug: string;
@@ -47,19 +48,25 @@ export type JournalListResult = {
   pageCount: number;
 };
 
-export async function listPublishedPosts(
+export function listPublishedPosts(
   db: Db,
   opts: { page?: number; pageSize?: number } = {},
 ): Promise<JournalListResult> {
-  const pageSize = clampPageSize(opts.pageSize, 48, 12);
-  const where = eq(journalPosts.isPublished, true);
+  return listPosts(db, live, opts.page, clampPageSize(opts.pageSize, 48, 12));
+}
 
+async function listPosts(
+  db: Db,
+  where: SQL | undefined,
+  asked: number | undefined,
+  pageSize: number,
+): Promise<JournalListResult> {
   const [counted] = await db
     .select({ n: sql<number>`count(*)` })
     .from(journalPosts)
     .where(where);
   const { page, perPage, pageCount, total, offset } = pageEnvelope(
-    opts.page ?? 1,
+    asked ?? 1,
     pageSize,
     Number(counted?.n ?? 0),
   );
@@ -82,7 +89,7 @@ export async function getPostBySlug(
   const rows = await db
     .select({ ...getTableColumns(journalPosts), coverFocus })
     .from(journalPosts)
-    .where(and(eq(journalPosts.slug, slug), eq(journalPosts.isPublished, true)))
+    .where(and(eq(journalPosts.slug, slug), live))
     .limit(1);
   return rows[0] ?? null;
 }
@@ -93,7 +100,7 @@ export async function getJournalSlugRedirect(db: Db, slug: string): Promise<stri
     .select({ toSlug: journalSlugRedirects.toSlug })
     .from(journalSlugRedirects)
     .innerJoin(journalPosts, eq(journalPosts.slug, journalSlugRedirects.toSlug))
-    .where(and(eq(journalSlugRedirects.fromSlug, slug), eq(journalPosts.isPublished, true)))
+    .where(and(eq(journalSlugRedirects.fromSlug, slug), live))
     .limit(1);
   return row?.toSlug ?? null;
 }
@@ -118,7 +125,7 @@ export async function listJournalSeriesParts(db: Db, series: string): Promise<Jo
   return db
     .select({ ...CARD_COLUMNS, seriesPart: journalPosts.seriesPart })
     .from(journalPosts)
-    .where(and(eq(journalPosts.series, series), eq(journalPosts.isPublished, true)))
+    .where(and(eq(journalPosts.series, series), live))
     .orderBy(
       sql`${journalPosts.seriesPart} IS NULL`,
       asc(journalPosts.seriesPart),
@@ -135,13 +142,7 @@ export async function listSitemapSeries(
       updatedAt: sql<number>`MAX(${journalPosts.updatedAt})`,
     })
     .from(journalPosts)
-    .where(
-      and(
-        isNotNull(journalPosts.series),
-        eq(journalPosts.isPublished, true),
-        eq(journalPosts.noindex, false),
-      ),
-    )
+    .where(and(isNotNull(journalPosts.series), live, eq(journalPosts.noindex, false)))
     .groupBy(journalPosts.series)
     .orderBy(asc(journalPosts.series));
   return rows.flatMap((r) =>
@@ -177,7 +178,7 @@ export async function listPublishedSlugs(
     .select({ slug: journalPosts.slug, updatedAt: journalPosts.updatedAt })
     .from(journalPosts)
     // A post Carrel marked noindex stays on the Journal but out of the sitemap.
-    .where(and(eq(journalPosts.isPublished, true), eq(journalPosts.noindex, false)))
+    .where(and(live, eq(journalPosts.noindex, false)))
     .orderBy(desc(journalPosts.publishedAt));
   return rows.map((r) => ({ slug: r.slug, updatedAt: r.updatedAt ?? new Date(0) }));
 }
@@ -186,7 +187,7 @@ export async function listRssPosts(db: Db, limit = 30): Promise<JournalPost[]> {
   return db
     .select()
     .from(journalPosts)
-    .where(eq(journalPosts.isPublished, true))
+    .where(live)
     .orderBy(desc(journalPosts.publishedAt))
     .limit(limit);
 }
@@ -208,67 +209,25 @@ export async function listSitemapTags(db: Db): Promise<Array<{ tag: string; upda
   const rows = await db.all<{ tag: string; updated_at: number }>(sql`
     SELECT je.value AS tag, MAX(journal_posts.updated_at) AS updated_at
     FROM journal_posts, json_each(journal_posts.tags) je
-    WHERE journal_posts.is_published = 1 AND je.value IS NOT NULL AND je.value != ''
+    WHERE journal_posts.is_published = 1 AND journal_posts.noindex = 0 AND je.value IS NOT NULL AND je.value != ''
     GROUP BY je.value
     ORDER BY tag ASC
   `);
   return rows.map((r) => ({ tag: r.tag, updatedAt: new Date(Number(r.updated_at)) }));
 }
 
-export async function listPostsByTag(
+export function listPostsByTag(
   db: Db,
   tag: string,
   opts: { page?: number; pageSize?: number } = {},
 ): Promise<JournalListResult> {
-  const pageSize = clampPageSize(opts.pageSize, 48, 24);
-  const where = sql`journal_posts.is_published = 1
-    AND EXISTS (SELECT 1 FROM json_each(journal_posts.tags) je WHERE je.value = ${tag})`;
-
-  const [{ n }] = await db.all<{ n: number }>(sql`
-    SELECT COUNT(*) AS n FROM journal_posts WHERE ${where}
-  `);
-  const { page, perPage, pageCount, total, offset } = pageEnvelope(
-    opts.page ?? 1,
-    pageSize,
-    Number(n),
+  return listPosts(
+    db,
+    and(
+      live,
+      sql`EXISTS (SELECT 1 FROM json_each(${journalPosts.tags}) je WHERE je.value = ${tag})`,
+    ),
+    opts.page,
+    clampPageSize(opts.pageSize, 48, 24),
   );
-
-  const rows = await db.all<{
-    slug: string;
-    title: string;
-    excerpt: string | null;
-    cover_image_url: string | null;
-    cover_image_alt: string | null;
-    cover_focus: string | null;
-    tags: string;
-    featured: number;
-    published_at: number | null;
-    reading_time_minutes: number | null;
-  }>(sql`
-    SELECT slug, title, excerpt, cover_image_url, cover_image_alt, ${coverFocus} AS cover_focus,
-           tags, featured, published_at, reading_time_minutes
-    FROM journal_posts
-    WHERE ${where}
-    ORDER BY featured DESC, published_at DESC
-    LIMIT ${perPage} OFFSET ${offset}
-  `);
-
-  return {
-    posts: rows.map((r) => ({
-      slug: r.slug,
-      title: r.title,
-      excerpt: r.excerpt,
-      coverImageUrl: r.cover_image_url,
-      coverImageAlt: r.cover_image_alt,
-      coverFocus: r.cover_focus,
-      tags: JSON.parse(r.tags) as string[],
-      featured: !!r.featured,
-      publishedAt: toDate(r.published_at),
-      readingTimeMinutes: r.reading_time_minutes,
-    })),
-    total,
-    page,
-    pageSize: perPage,
-    pageCount,
-  };
 }

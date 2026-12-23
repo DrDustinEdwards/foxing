@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
-import { Check, confirmAct, Line, Problem, TextField, whenText } from "@/components/reads/lead-ui";
+import { Check, confirmAct, Line, Problem, TextField, whenText } from "@/components/ui/form-parts";
 import { MeetingForm } from "@/components/reads/meeting-form";
 import { MeetingMoney } from "@/components/reads/meeting-money";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,7 @@ import { Pill } from "@/components/ui/pill";
 import { RoomEntry } from "@/components/video/room-entry";
 import { shareFromApi } from "@/lib/share-file";
 import { webUrlOrNull } from "@/lib/web-url";
-
-const CARD =
-  "p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+import { CARD } from "@/components/ui/card";
 
 /** The meeting as a calendar file, handed to whichever calendar the reader picks. */
 const toCalendar = (m: ReadMeeting) =>
@@ -99,7 +97,7 @@ export function MeetingCard({
 
   async function talk() {
     const threadId = m.threadId ?? (await thread.run(at))?.threadId;
-    if (threadId) router.push(`/reads/thread/${threadId}` as never);
+    if (threadId) router.push(`/reads/thread/${threadId}`);
   }
   const callOff = (scope?: "following") =>
     confirmAct({
@@ -112,7 +110,7 @@ export function MeetingCard({
     });
 
   return (
-    <View className={CARD} style={{ gap: 8 }}>
+    <View className={`${CARD} p-3 mb-2`} style={{ gap: 8 }}>
       <View>
         <Line tone="strong" size={15}>
           {m.title}
@@ -172,7 +170,7 @@ export function MeetingCard({
             <Button
               quiet
               label="Get ready for it"
-              onPress={() => router.push(`/meetings/${m.id}` as never)}
+              onPress={() => router.push(`/meetings/${m.id}`)}
             />
             <Button
               quiet
@@ -196,12 +194,14 @@ export function MeetingCard({
             {m.canChange ? (
               <>
                 <Button quiet label="Change" onPress={() => setSheet("change")} />
-                <Button
-                  quiet
-                  label="Call off"
-                  disabled={cancel.pending}
-                  onPress={() => callOff()}
-                />
+                {past ? null : (
+                  <Button
+                    quiet
+                    label="Call off"
+                    disabled={cancel.pending}
+                    onPress={() => callOff()}
+                  />
+                )}
                 {m.repeat && !past ? (
                   <Button
                     quiet

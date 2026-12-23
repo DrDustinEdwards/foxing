@@ -1,8 +1,7 @@
 // Which chapter a reading position is in. Only the position's file and its fraction of that file are used: web and phone count
 // `position` and `totalProgression` differently, so neither may decide anything here.
+import type { Locator } from "@foxing/types";
 import type { ChapterSpan } from "../schema";
-import type { Locator } from "../validators/annotation";
-import { normalizeText } from "./text";
 
 /** A position this far through its chapter has finished it. */
 export const FINISHED_AT = 0.95;
@@ -112,20 +111,6 @@ export function chapterAt<T extends { spans: ChapterSpan[] | null }>(
     return { chapter, through: total > 0 ? Math.min(1, done / total) : (at + 1) / spans.length };
   }
   return null;
-}
-
-function titleKey(title: string): string {
-  return normalizeText(title).replace(/^(?:chapter|ch)(?=\s|\d|$)\s*/, "");
-}
-
-/** The one chapter with this title, ignoring case, punctuation and "Chapter" or "Ch."; null when none or several have it. */
-export function chapterByTitle<T extends { title: string }>(
-  chapters: readonly T[],
-  title: string,
-): T | null {
-  const key = titleKey(title);
-  const matches = key ? chapters.filter((c) => titleKey(c.title) === key) : [];
-  return matches.length === 1 ? matches[0] : null;
 }
 
 /** How far through the whole book a Readium locator is, in percent to one decimal; null when it does not say. */

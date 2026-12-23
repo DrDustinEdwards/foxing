@@ -4,18 +4,18 @@ import { Hono } from "hono";
 import { parseJson, requireSession, SYNC_BODY_MAX_BYTES } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { tellRead } from "./read-talk";
 
 export const syncRoutes = new Hono<Env>();
 
-syncRoutes.post("/sync", rateLimit("write"), async (c) => {
+syncRoutes.post("/sync", rateLimit("sync"), async (c) => {
   const session = requireSession(c);
   const { ops } = await parseJson(c, syncPushInput, SYNC_BODY_MAX_BYTES);
-  const results = await syncDomain.applySync(
-    c.get("db"),
-    session.id,
-    ops,
-    c.get("structuredCompanion"),
-  );
+  const results = await syncDomain.applySync(c.get("db"), session.id, ops, {
+    screen: c.get("structuredCompanion"),
+    bucket: c.env.MEDIA,
+    noteChanged: (at) => tellRead(c, at.readId, { t: "note", chapterId: at.chapterId }),
+  });
   return c.json({ results });
 });
 

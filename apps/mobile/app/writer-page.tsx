@@ -1,4 +1,5 @@
 // The writer's own settings for their page: what it says, the membership, what it earned, who follows, and the writers they recommend.
+import { webPage } from "@/lib/web-url";
 import { keys, useMe } from "@foxing/client";
 import { cents } from "@foxing/client/read-form";
 import { personName } from "@foxing/client/read-words";
@@ -16,7 +17,7 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { LeadEmails } from "@/components/lead/lead-emails";
-import { Check, Choice, Heading, Line, Problem, TextField } from "@/components/reads/lead-ui";
+import { Check, Choice, Heading, Line, Problem, TextField } from "@/components/ui/form-parts";
 import { AdultStep } from "@/components/reads/pay";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ function Settings({ page }: Pick<MyWriterPage, "page">) {
           <Line tone="dim">
             {MEMBERSHIP_WORDS.what} {MEMBERSHIP_WORDS.terms} It needs your payouts set up.
           </Line>
-          <Button quiet label="Payouts" onPress={() => router.push("/payouts" as never)} />
+          <Button quiet label="Payouts" onPress={() => router.push("/payouts")} />
         </View>
       ) : page?.price ? (
         <Line tone="crit">{MEMBERSHIP_WORDS.ends}</Line>
@@ -118,7 +119,7 @@ function Recommendations({ recommends }: Pick<MyWriterPage, "recommends">) {
             tone="link"
             size={15}
             style={{ flex: 1 }}
-            onPress={() => router.push(`/writers/${w.username}` as never)}
+            onPress={() => router.push(`/writers/${w.username}`)}
           >
             {personName(w)}
           </Line>
@@ -178,13 +179,13 @@ export default function MyWriterPageScreen() {
                 <Button
                   quiet
                   label="See it as readers do"
-                  onPress={() => router.push(`/writers/${username}` as never)}
+                  onPress={() => router.push(`/writers/${username}`)}
                 />
               ) : null}
               <Button
                 quiet
                 label="Write on foxing.app"
-                onPress={() => void Linking.openURL("https://foxing.app/write")}
+                onPress={() => void Linking.openURL(webPage("write"))}
               />
             </View>
           </View>

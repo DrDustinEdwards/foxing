@@ -1,30 +1,30 @@
 // Seats: every move a row of `club_members` makes (membership.ts holds the pure rules). Each write commits to D1 and emits; the
 // route then closes the live sockets of a seat that stopped being one. A paid seat is never made active here: it waits in
 // `pending_payment` until Stripe says paid (order-events.ts).
-import { toDate } from "@dustinedwards/site-runtime/time";
+import type { JoinReadInput } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db";
-import type { ClubMemberRole, ClubMemberStatus } from "../enums";
+import type { ClubMemberStatus } from "../enums";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { blockedWithLeaders, forgetHeld } from "../repositories/safety";
 import { annotations, clubPosts, clubThreads } from "../schema";
-import type { JoinReadInput } from "../validators/reads";
 import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
 import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 import { isJoinable, readState } from "./reads";
+import { each } from "./settle";
 import { assertAllowed } from "./word-filter";
 
 type Seat = clubsRepo.ClubMember;
 type Read = clubsRepo.Club;
 
 /** A person sits in at most this many unfinished reads. */
-export const JOINED_LIMIT = 50;
+const JOINED_LIMIT = 50;
 
 /** The box is the reader's own, unticked until they tick it, and only for someone who has confirmed they are 18. */
 async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Date) {
@@ -43,6 +43,9 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
 
 /** A class: one payer bought its seats, and readers join free with the code until those are used. */
 const isClass = (read: Read) => read.priceKind === "group";
+
+/** How many seats a read has, null for no limit. The leader's own seat is not one a class's payer bought. */
+const seatsIn = (read: Read) => (isClass(read) ? read.seatsPaid + 1 : read.maxMembers);
 
 /**
  * Joins a read, or accepts an invitation to it. A free seat is active at once, or waits for the leader or for room. A priced seat
@@ -69,7 +72,7 @@ export async function joinRead(
     throw domainErrors.notFound("Read not found.");
   }
   // A block between this person and anyone leading it, either way: the read is not there for them, and nothing says why.
-  if (await blockedWithLeaders(db, actor.userId, readId)) {
+  if ((await blockedWithLeaders(db, [actor.userId], readId)).size > 0) {
     throw domainErrors.notFound("Read not found.");
   }
   if (read.clubId && !inClub) throw domainErrors.forbidden("Join its book club to read with it.");
@@ -90,9 +93,8 @@ export async function joinRead(
   const asked = answersTo(read, input, existing);
 
   const taken = await clubsRepo.countActiveMembers(db, readId);
-  // The leader's own seat is not one the class's payer bought.
-  if (isClass(read) && taken - 1 >= read.seatsPaid) throw domainErrors.readFull();
-  const status = membership.resolveJoinStatus(
+  if (isClass(read) && taken >= read.seatsPaid + 1) throw domainErrors.readFull();
+  let status = membership.resolveJoinStatus(
     {
       memberApproval: read.memberApproval,
       maxMembers: read.maxMembers,
@@ -101,20 +103,49 @@ export async function joinRead(
     },
     await takenWithLine(db, read, taken, now),
   );
+  // They wait in line first, and get the seat only while there is one: two people can ask for the last at the same moment.
+  const seats = status === "active" || status === "pending_payment" ? seatsIn(read) : null;
+  const line = status === "requested" ? status : "waitlisted";
   await clubsRepo.upsertMembership(db, readId, actor.userId, {
-    status,
+    status: line,
     role: "member",
-    requestedAt: status === "requested" || status === "waitlisted" ? now : null,
-    joinedAt: status === "active" ? now : null,
+    requestedAt: now,
   });
-  const seat = await clubsRepo.setMemberStatus(db, readId, actor.userId, status, {
-    ...choices,
-    ...asked,
-    payBy: status === "pending_payment" ? new Date(now.getTime() + membership.SEAT_HOLD_MS) : null,
-  });
+  const answered = { ...choices, ...asked, payBy: null };
+  let seat = await clubsRepo.setMemberStatus(
+    db,
+    readId,
+    actor.userId,
+    status,
+    {
+      ...answered,
+      ...(status !== line && { requestedAt: null }),
+      ...(status === "active" && { joinedAt: now }),
+      ...(status === "pending_payment" && {
+        payBy: new Date(now.getTime() + membership.SEAT_HOLD_MS),
+      }),
+    },
+    undefined,
+    seats,
+  );
+  if (!seat) {
+    status = "waitlisted";
+    seat = await clubsRepo.setMemberStatus(
+      db,
+      readId,
+      actor.userId,
+      isClass(read) ? "left" : status,
+      answered,
+    );
+    if (isClass(read)) throw domainErrors.readFull();
+  }
 
   if (status === "active") {
-    await emit(db, "read.seat.confirmed", actor, { readId, readTitle: read.name });
+    await emit(db, "read.seat.confirmed", actor, {
+      recipientIds: [actor.userId],
+      readId,
+      readTitle: read.name,
+    });
     await emit(db, "club.member.joined", actor, {
       clubId: readId,
       clubName: read.name,
@@ -164,15 +195,14 @@ export async function joinAsks(
   viewerId: string,
   code?: string,
 ): Promise<W.JoinAsks> {
-  const read =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const read = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   const seat = read && (await clubsRepo.getMembership(db, read.id, viewerId));
   const hidden =
     !read?.publishedAt ||
     read.isForum ||
     seat?.status === "banned" ||
     (read.visibility === "private" && !seat && code !== read.joinCode);
-  if (hidden || (await blockedWithLeaders(db, viewerId, read.id)))
+  if (hidden || (await blockedWithLeaders(db, [viewerId], read.id)).size > 0)
     throw domainErrors.notFound("Read not found.");
   return {
     rules: read.rules,
@@ -247,7 +277,7 @@ async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
     .select({ id: clubThreads.id })
     .from(clubThreads)
     .where(inArray(clubThreads.clubId, readIds));
-  await db
+  const posts = await db
     .update(clubPosts)
     .set({ isRemoved: true, removedAt: new Date(), removedBy: userId })
     .where(
@@ -256,7 +286,9 @@ async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
         eq(clubPosts.isRemoved, false),
         inArray(clubPosts.threadId, mine),
       ),
-    );
+    )
+    .returning({ id: clubPosts.id, heldAt: clubPosts.heldAt });
+  for (const post of posts) await forgetHeld(db, "club_post", post);
   // Each note leaves the read as well, so its keepsake, its year and the screen's queue stop holding it.
   const notes = and(eq(annotations.userId, userId), inArray(annotations.clubId, readIds));
   const held = await db
@@ -266,7 +298,7 @@ async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
   for (const note of held) await forgetHeld(db, "annotation", note);
   await db
     .update(annotations)
-    .set({ visibility: "private", clubId: null, isPinned: false, heldAt: null })
+    .set({ visibility: "private", clubId: null, parentId: null, isPinned: false, heldAt: null })
     .where(notes);
 }
 
@@ -288,10 +320,9 @@ export async function approveSeat(
   now = new Date(),
 ): Promise<Seat> {
   await waiting(db, actor, readId, targetUserId);
-  const read = await requireClub(db, readId);
-  if (!(await hasRoom(db, read, now, false))) throw domainErrors.readFull();
-  const seat = await giveSeat(db, read, targetUserId, now);
-  if (!seat) throw domainErrors.conflict("That person is not waiting for a seat.");
+  // They are waiting, so the only thing in the way is a full read.
+  const seat = await giveSeat(db, await requireClub(db, readId), targetUserId, now);
+  if (!seat) throw domainErrors.readFull();
   return seat;
 }
 
@@ -310,18 +341,9 @@ export async function requireRoom(db: Db, read: Read, seat: Seat | null, now: Da
   if ((await takenWithLine(db, read, taken, now)) >= read.maxMembers) throw domainErrors.readFull();
 }
 
-/** Whether one more person fits. `counting`: seats held for people let in and still to pay count as taken. */
-async function hasRoom(db: Db, read: Read, now: Date, counting: boolean): Promise<boolean> {
-  const held = counting ? await clubsRepo.countHeldSeats(db, read.id, now) : 0;
-  const taken = (await clubsRepo.countActiveMembers(db, read.id)) + held;
-  return isClass(read)
-    ? taken - 1 < read.seatsPaid
-    : read.maxMembers == null || taken < read.maxMembers;
-}
-
 /**
- * Seats a waiting person and tells them. Null when the read is full, or when they are no longer waiting. `freed`: a seat opened
- * and they were next in line.
+ * Seats a waiting person and tells them. Null when the read is full, seats held for people let in and still to pay included, or
+ * when they are no longer waiting. `freed`: a seat opened and they were next in line.
  */
 async function giveSeat(
   db: Db,
@@ -330,7 +352,6 @@ async function giveSeat(
   now: Date,
   freed = false,
 ): Promise<Seat | null> {
-  if (!(await hasRoom(db, read, now, freed))) return null;
   const status = membership.approvedStatus(!!read.priceCents && !isClass(read));
   const seat = await clubsRepo.setMemberStatus(
     db,
@@ -343,6 +364,7 @@ async function giveSeat(
         status === "pending_payment" ? new Date(now.getTime() + membership.APPROVED_PAY_MS) : null,
     },
     ["requested", "waitlisted"],
+    seatsIn(read),
   );
   if (!seat) return null;
   if (status === "active") await memberJoined(db, read, userId, now);
@@ -368,24 +390,32 @@ async function giveSeat(
  */
 export async function seatTheWaiting(db: Db, now = new Date()): Promise<number> {
   let seated = 0;
-  const closed = new Set<string>();
-  for (const { readId, userId } of await clubsRepo.listWaitlisted(db)) {
-    if (closed.has(readId)) continue;
-    const read = await requireClub(db, readId);
-    const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
-    // A read that stopped taking readers, or whose leader now approves each one, seats nobody by itself.
-    const open = !read.memberApproval && isJoinable(read, readState(read, span, now.getTime()));
-    if (!open || !(await hasRoom(db, read, now, true))) {
-      closed.add(readId);
-      continue;
-    }
-    // What joining asks of a person is asked again now: they keep their place in line until it holds.
-    const may =
-      !(await blockedWithLeaders(db, userId, readId)) &&
-      (!read.adultsOnly || !!(await getProfileById(db, userId))?.adultConfirmedAt) &&
-      (await readsRepo.countOpenReads(db, userId)).joined < JOINED_LIMIT;
-    if (may && (await giveSeat(db, read, userId, now, true))) seated += 1;
-  }
+  const waiting = await clubsRepo.listWaitlisted(db);
+  const readIds = [...new Set(waiting.map((w) => w.readId))];
+  const spans = await readsRepo.chapterSpans(db, readIds);
+  await each(
+    "seat_waiting",
+    readIds,
+    (readId) => readId,
+    async (readId) => {
+      const read = await requireClub(db, readId);
+      // A read that stopped taking readers, or whose leader now approves each one, seats nobody by itself.
+      const state = readState(read, spans.get(readId), now.getTime());
+      if (read.memberApproval || !isJoinable(read, state)) return;
+      const inLine = waiting.filter((w) => w.readId === readId).map((w) => w.userId);
+      const blocked = await blockedWithLeaders(db, inLine, readId);
+      for (const userId of inLine) {
+        // What joining asks of a person is asked again now: they keep their place in line until it holds.
+        const may =
+          !blocked.has(userId) &&
+          (!read.adultsOnly || !!(await getProfileById(db, userId))?.adultConfirmedAt) &&
+          (await readsRepo.countOpenReads(db, userId)).joined < JOINED_LIMIT;
+        if (!may) continue;
+        if (!(await giveSeat(db, read, userId, now, true))) return;
+        seated += 1;
+      }
+    },
+  );
   return seated;
 }
 
@@ -400,95 +430,4 @@ export async function declineSeat(
   await clubsRepo.setMemberStatus(db, readId, targetUserId, "left");
 }
 
-/** The leader acts on anyone but themselves; a co-leader on readers only. */
-async function actOn(db: Db, actor: EventActor, readId: string, targetUserId: string) {
-  const by = await requireModerator(db, readId, actor.userId);
-  const target = await clubsRepo.getMembership(db, readId, targetUserId);
-  if (!target) throw domainErrors.notFound("That person is not in this read.");
-  if (!membership.canActOn(by.role as ClubMemberRole, target.role as ClubMemberRole)) {
-    throw domainErrors.forbidden("You cannot do that to a leader of this read.");
-  }
-  return target;
-}
-
-/**
- * Removes a person ("Removed" on screen). A paying reader gets the unopened share back. Removed from a book club, they are removed
- * from what it is reading: `gone` is every read they lost, for the route to close their live sockets.
- */
-export async function banSeat(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  targetUserId: string,
-  reason: string | undefined,
-  billing: SeatBilling,
-): Promise<{ seat: Seat; gone: string[] }> {
-  const target = await actOn(db, actor, readId, targetUserId);
-  const read = await requireClub(db, readId);
-  await requireFreeToGo(db, read, targetUserId);
-  // The money goes back first: a removal whose refund Stripe could not make has not happened, and is asked again.
-  if (membership.isActiveMember(target.status)) await billing.refundSeat(readId, targetUserId);
-  const seat = await clubsRepo.setMemberStatus(db, readId, targetUserId, "banned", {
-    role: "member",
-    bannedAt: new Date(),
-    bannedBy: actor.userId,
-    banReason: reason ?? null,
-    payBy: null,
-    shareEmail: false,
-    shareEmailAt: null,
-  });
-  const gone = [readId, ...(await memberLeft(db, read, targetUserId, "banned", billing))];
-  return { seat: seat as Seat, gone };
-}
-
-/** Lifts a ban: back to `left`, never straight to a seat, so a paid seat is paid for again. */
-export async function unbanSeat(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  targetUserId: string,
-): Promise<Seat> {
-  await requireModerator(db, readId, actor.userId);
-  const target = await clubsRepo.getMembership(db, readId, targetUserId);
-  if (!target || !membership.canUnban(target.status)) {
-    throw domainErrors.conflict("That person was not removed.");
-  }
-  const seat = await clubsRepo.setMemberStatus(db, readId, targetUserId, "left", {
-    bannedAt: null,
-    bannedBy: null,
-    banReason: null,
-  });
-  return seat as Seat;
-}
-
-export async function muteSeat(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  targetUserId: string,
-  minutes: number,
-  nowMs: number,
-): Promise<Seat> {
-  await actOn(db, actor, readId, targetUserId);
-  const until = toDate(membership.muteUntil(nowMs, minutes));
-  return (await clubsRepo.setMemberMute(db, readId, targetUserId, until, actor.userId)) as Seat;
-}
-
-/** The leader makes a seat a co-leader, or a reader again. */
-export async function setSeatRole(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  targetUserId: string,
-  newRole: ClubMemberRole,
-): Promise<Seat> {
-  const by = await requireActive(db, readId, actor.userId);
-  const target = await clubsRepo.getMembership(db, readId, targetUserId);
-  if (!target || !membership.isActiveMember(target.status)) {
-    throw domainErrors.notFound("That person has no seat in this read.");
-  }
-  if (!membership.canSetRole(by.role as ClubMemberRole, target.role as ClubMemberRole, newRole)) {
-    throw domainErrors.forbidden("Only the read's leader can change roles.");
-  }
-  return (await clubsRepo.setMemberRole(db, readId, targetUserId, newRole)) as Seat;
-}
+export * from "./seat-moves";

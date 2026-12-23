@@ -1,4 +1,4 @@
-// A meeting's video room (rebuild-plan.md section 5, "built-in video rooms"). The server decides who comes in; a screen shows what it says.
+// A meeting's video room. The server decides who comes in; a screen shows what it says.
 import type { MeetingKind } from "./clubs";
 
 /**
@@ -27,8 +27,11 @@ export interface RoomStatus {
   endsAt: number;
   /** The person who made the meeting, while they still lead: only they open the room, let people in and close it. */
   isHost: boolean;
-  /** Null when this person may come in once the room is open. */
-  refusal: { code: RoomRefusalCode; message: string } | null;
+  /** Why this person may not come in: a full room, and for the host a used-up month or no Plus, are said here too. */
+  refusal: {
+    code: Exclude<RoomRefusalCode, "video_not_set_up">;
+    message: string;
+  } | null;
 }
 
 /** What `POST /meetings/:id/room/join` answers: the one token the browser's video SDK joins with. */

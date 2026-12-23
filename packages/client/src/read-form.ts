@@ -1,6 +1,12 @@
 // The read's form, for the web and the phone: its fields as they are typed, checked, turned into what the API takes, and cut down
 // to what its leader changed. Each app only gathers the fields (the web from a FormData, the phone from its state).
-import type { CreateReadInput, ReadInfo, ReadPrice, UpdateReadInput } from "@foxing/types";
+import type {
+  CreateReadInput,
+  ReadInfo,
+  ReadPrice,
+  SetPrice,
+  UpdateReadInput,
+} from "@foxing/types";
 
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
@@ -24,8 +30,7 @@ export interface ReadFields {
   /** For adults: joining takes the 18-or-over confirm. */
   adultsOnly: boolean;
   seatLimit: string;
-  /** "yearly" is a club's dues only. */
-  priceKind: "free" | "once" | "monthly" | "yearly";
+  priceKind: "free" | "once" | "monthly";
   /** US dollars, as typed: 5 or 5.50. */
   priceDollars: string;
   /** Asked of a person who joins: one question on each line. */
@@ -54,7 +59,11 @@ export const NEW_READ: ReadFields = {
   welcome: "",
 };
 
+const setPrice = (p: ReadPrice | null): SetPrice | null =>
+  p?.kind === "once" || p?.kind === "monthly" ? { ...p, kind: p.kind } : null;
+
 export function fieldsOfRead(read: ReadInfo): ReadFields {
+  const price = setPrice(read.price);
   return {
     title: read.title,
     about: read.about ?? "",
@@ -69,8 +78,8 @@ export function fieldsOfRead(read: ReadInfo): ReadFields {
     adultsOnly: read.adultsOnly,
     seatLimit: read.seatLimit === null ? "" : String(read.seatLimit),
     // A class's price is its group's and is not set here: its form shows Free and, left alone, sends nothing.
-    priceKind: read.price && read.price.kind !== "group" ? read.price.kind : "free",
-    priceDollars: read.price && read.price.kind !== "group" ? String(read.price.cents / 100) : "",
+    priceKind: price?.kind ?? "free",
+    priceDollars: price ? dollars(price.cents) : "",
     joinQuestions: read.joinQuestions.join("\n"),
     rules: read.rules ?? "",
     welcome: read.welcome ?? "",
@@ -122,10 +131,13 @@ export const within = (n: number, least: number, most: number) => n >= least && 
 export const cents = (text: string) =>
   /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim()) * 100) : Number.NaN;
 
+/** Cents as a price box shows them: 5, or 5.50. */
+export const dollars = (n: number) => (n % 100 ? (n / 100).toFixed(2) : String(n / 100));
+
 /** What a seat costs, from the dollars typed, or why that is not a price. */
-export const priceFrom = <K extends ReadPrice["kind"]>(kind: K, dollars: string) =>
-  within(cents(dollars), 100, 1_000_000)
-    ? { cents: cents(dollars), currency: "usd", kind }
+export const priceFrom = <K extends ReadPrice["kind"]>(kind: K, typed: string) =>
+  within(cents(typed), 100, 1_000_000)
+    ? { cents: cents(typed), currency: "usd", kind }
     : "The price is in US dollars, from 1 to 10000, like 5 or 5.50.";
 
 export const JOINING_HELP = {

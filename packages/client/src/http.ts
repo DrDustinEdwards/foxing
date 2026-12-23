@@ -17,7 +17,7 @@ export class ApiError extends Error {
 
 export const OFFLINE_MESSAGE = "Could not reach the server. Check your connection and try again.";
 
-export interface ApiClientOptions {
+interface ApiClientOptions {
   baseUrl?: string;
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
   fetch?: typeof fetch;
@@ -40,8 +40,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     path: string,
     body?: Body,
     signal?: AbortSignal,
+    accept = "application/json",
   ): Promise<Response> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { Accept: accept };
     const raw = isBlob(body);
     if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
     Object.assign(headers, await opts.headers?.());
@@ -67,10 +68,15 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     signal?: AbortSignal,
   ): Promise<T> {
     const res = await send(method, path, body, signal);
-    const data = (await res.json().catch(() => null)) as T | null;
+    const text = await res.text().catch(() => null);
+    const data = parsed(text);
     if (!res.ok) throw problemError(res.status, data);
     // A body-less success (204) is still a success: callers test the result for truth.
-    return (data ?? {}) as T;
+    if (text === "") return {} as T;
+    // A captive portal's page, or an answer cut off on its way: whether the write was kept is not known.
+    if (data === undefined)
+      throw new ApiError(res.status, "http_error", "The answer did not arrive whole. Try again.");
+    return data as T;
   }
 
   async function stream(
@@ -79,24 +85,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     onEvent: (event: string, data: string) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const headers: Record<string, string> = {
-      Accept: "text/event-stream",
-      "Content-Type": "application/json",
-    };
-    Object.assign(headers, await opts.headers?.());
-    let res: Response;
-    try {
-      res = await doFetch(`${base}${path}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-        credentials: opts.credentials,
-        signal,
-      });
-    } catch (err) {
-      if (signal?.aborted) throw err;
-      throw new ApiError(0, "network", OFFLINE_MESSAGE);
-    }
+    const res = await send("POST", path, body, signal, "text/event-stream");
     if (!res.ok || !res.body) {
       throw problemError(res.status, await res.json().catch(() => null));
     }
@@ -111,11 +100,11 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     put: <T>(path: string, body?: Body) => request<T>("PUT", path, body),
     patch: <T>(path: string, body: Body) => request<T>("PATCH", path, body),
     delete: <T>(path: string, body?: Body) => request<T>("DELETE", path, body),
-    /** A POST answered with a file's text (a CSV), not JSON. */
-    postText: async (path: string): Promise<string> => {
-      const res = await send("POST", path, {});
+    /** An answer that is a file (a CSV, a book), not JSON. */
+    file: async (method: "GET" | "POST", path: string): Promise<Response> => {
+      const res = await send(method, path, method === "POST" ? {} : undefined);
       if (!res.ok) throw problemError(res.status, await res.json().catch(() => null));
-      return res.text();
+      return res;
     },
     stream,
     socket: (path: string): WebSocket => {
@@ -126,12 +115,26 @@ export function createApiClient(opts: ApiClientOptions = {}) {
   };
 }
 
+/** An answer's JSON; undefined when it is not JSON. */
+function parsed(text: string | null): unknown {
+  try {
+    return JSON.parse(text ?? "");
+  } catch {
+    return undefined;
+  }
+}
+
+/** An API address: path`/reads/${id}/join`. Every value is encoded, so an id or a code from a link stays one segment. */
+export const path = (parts: TemplateStringsArray, ...values: (string | number)[]) =>
+  String.raw({ raw: parts }, ...values.map(encodeURIComponent));
+
 export type ApiClient = ReturnType<typeof createApiClient>;
 
+/** A query string; what is empty or false is left out. */
 export function qs(params: Record<string, string | number | boolean | null | undefined>): string {
   const entries = Object.entries(params).filter(
     (e): e is [string, string | number | boolean] =>
-      e[1] !== undefined && e[1] !== null && e[1] !== "",
+      e[1] !== undefined && e[1] !== null && e[1] !== "" && e[1] !== false,
   );
   if (entries.length === 0) return "";
   return `?${entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&")}`;
@@ -150,7 +153,7 @@ export function failedRequestMessage(error: unknown): string | null {
   return OFFLINE_MESSAGE;
 }
 
-/** The API's refusal as an ApiError, read from RFC 9457 problem details (`code`, `detail`, extension members as `details`); this package carries no site-runtime dependency. */
+/** The API's refusal as an ApiError, read from RFC 9457 problem details (`code`, `detail`, extension members as `details`). */
 function problemError(status: number, body: unknown): ApiError {
   const fallback = `Request failed (${status}). Try again.`;
   if (!body || typeof body !== "object" || Array.isArray(body))

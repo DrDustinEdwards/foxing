@@ -6,7 +6,7 @@ const SLUG = "sailing-alone-around-the-world-slocum";
 // Plain English that any stretch of prose has and that the dictionary must hold.
 const WORDS = "the|and|was|that|with|from";
 
-test("a word in the book opens its definition", async ({ page }) => {
+test("a word in the book opens its definition", { tag: "@live" }, async ({ page }) => {
   await page.goto(`/read/${SLUG}`);
   // The signed-in reader may resume anywhere in the book, so look for the word on whatever page is showing.
   let spot: { x: number; y: number } | null = null;

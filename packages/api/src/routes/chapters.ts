@@ -24,7 +24,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { parseJson, parseOptionalJson, requireSession } from "../http";
+import { hasVersion, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit, requireAdmin } from "./admin-shared";
@@ -87,7 +87,7 @@ chapterRoutes.put("/books/:id/chapters/:chapterId/finished", rateLimit("write"),
 
 // The book as one EPUB, for the phone. Packed from the stored files as it is sent; the ETag is the stored book's version. A viewer
 // holding only some chapters of a release gets a book of those chapters.
-chapterRoutes.get("/books/:id/file", async (c) => {
+chapterRoutes.get("/books/:id/file", rateLimit("read"), async (c) => {
   const session = requireSession(c);
   const book = await bookOf(c);
   const db = c.get("db");
@@ -102,17 +102,13 @@ chapterRoutes.get("/books/:id/file", async (c) => {
   if (!file) throw errors.notFound("Book not found.");
   const etag = `"${file.version}"`;
   const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
-  if (c.req.header("If-None-Match") === etag) return c.body(null, 304, headers);
+  if (hasVersion(c, etag)) return c.body(null, 304, headers);
   return c.body(file.body(), 200, { ...headers, "Content-Type": "application/epub+zip" });
 });
 
-chapterRoutes.get("/listings", async (c) => {
+chapterRoutes.get("/listings", rateLimit("read"), async (c) => {
   requireSession(c);
-  const q = z
-    .string()
-    .max(200)
-    .parse(c.req.query("q") ?? "");
-  return c.json({ listings: await searchListings(c.get("db"), q) });
+  return c.json({ listings: await searchListings(c.get("db"), queryText(c, "q") ?? "") });
 });
 
 chapterRoutes.post("/listings", rateLimit("write"), async (c) => {

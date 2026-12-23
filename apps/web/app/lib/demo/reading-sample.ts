@@ -66,6 +66,7 @@ export function sampleYear(now = new Date()) {
     username: "sample",
     monthly,
     genres: GENRES,
+    mostHighlighted: null,
   };
   return { ...page, year, years: [year] };
 }

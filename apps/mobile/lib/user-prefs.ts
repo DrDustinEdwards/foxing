@@ -1,37 +1,36 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
+import { readerKey } from "@/lib/api";
 
-const PREFS_KEY = "user_prefs_v1";
-const WPM_KEY = "user_calibrated_wpm";
-
-type SpeedUnit = "wpm" | "pages_per_hour";
-
+/** The reader's own settings that live on the phone, and the pace it has measured. */
 export interface UserPrefs {
-  speedUnit: SpeedUnit;
+  speedUnit: "wpm" | "pages_per_hour";
+  /** The screen stays on while a book is open. */
+  keepAwake: boolean;
+  calibratedWpm: number | null;
 }
 
-export const DEFAULT_USER_PREFS: UserPrefs = { speedUnit: "wpm" };
+export const DEFAULT_USER_PREFS: UserPrefs = {
+  speedUnit: "wpm",
+  keepAwake: false,
+  calibratedWpm: null,
+};
 
 export async function getUserPrefs(): Promise<UserPrefs> {
   try {
-    const raw = await AsyncStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_USER_PREFS;
-    return { ...DEFAULT_USER_PREFS, ...(JSON.parse(raw) as Partial<UserPrefs>) };
-  } catch {
+    const raw = await AsyncStorage.getItem(readerKey("settings"));
+    return { ...DEFAULT_USER_PREFS, ...(raw ? (JSON.parse(raw) as Partial<UserPrefs>) : {}) };
+  } catch (error) {
+    Sentry.captureException(error);
     return DEFAULT_USER_PREFS;
   }
 }
 
-export async function setUserPrefs(next: UserPrefs): Promise<void> {
-  await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next));
-}
-
-export async function getCalibratedWpm(): Promise<number | null> {
-  const raw = await AsyncStorage.getItem(WPM_KEY);
-  if (!raw) return null;
-  const n = parseInt(raw, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-export async function setCalibratedWpm(wpm: number): Promise<void> {
-  await AsyncStorage.setItem(WPM_KEY, String(Math.round(wpm)));
+export async function setUserPrefs(change: Partial<UserPrefs>): Promise<void> {
+  try {
+    const next = { ...(await getUserPrefs()), ...change };
+    await AsyncStorage.setItem(readerKey("settings"), JSON.stringify(next));
+  } catch (error) {
+    Sentry.captureException(error);
+  }
 }

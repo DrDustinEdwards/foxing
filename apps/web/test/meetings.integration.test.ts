@@ -89,6 +89,20 @@ describe("the meeting page", () => {
     expect((await change(id, "lead", { title: "Back on" })).status).toBe(409);
   });
 
+  it("moves by whole weeks at the same time of day where the club is, across a clock change", async () => {
+    await db()
+      .update(schema.clubs)
+      .set({ timezone: "America/Chicago" })
+      .where(eq(schema.clubs.id, clubId));
+    // 7 pm in Chicago, a week before its clocks go forward on 13 March 2033.
+    const evening = Date.UTC(2033, 2, 8, 1);
+    const { id } = (await meet({ meetingDate: evening, endDate: evening + 3_600_000 })).body
+      .meeting;
+    const { meeting } = (await change(id, "lead", { weeksLater: 1 })).body;
+    expect(meeting.meetingDate).toBe(Date.UTC(2033, 2, 15, 0));
+    expect(meeting.endDate).toBe(Date.UTC(2033, 2, 15, 1));
+  });
+
   it("keeps a limit: the next person waits, and takes the place that opens", async () => {
     const id = (await meet({ rsvpLimit: 1 })).body.meeting.id;
     expect((await answer(id, "ann", "going")).body.status).toBe("going");

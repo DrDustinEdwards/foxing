@@ -1,16 +1,24 @@
 // Foxing Plus by the store's own billing: the two plans at the store's prices, and "Restore" for a reader who bought it on another
-// phone. Nothing shows where the store does not sell it in the app.
+// phone. Where the store does not sell it in the app, that is said.
+import { webPage } from "@/lib/web-url";
 import { keys, useMe } from "@foxing/client";
 import { TRIAL_DAYS } from "@foxing/core/billing/config";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import type { PurchasesStoreProduct } from "react-native-purchases";
 import { AdultStep } from "@/components/reads/pay";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
-import { openStore, STORE_NAME, usePlusProducts, useStoreProducts } from "@/lib/store";
+import {
+  openStore,
+  STORE_NAME,
+  STORE_NAME_FIRST,
+  usePlusProducts,
+  useStoreProducts,
+} from "@/lib/store";
+import { useAdult } from "@/lib/store-age";
 import { useStorePurchase } from "@/lib/store-buy";
 
 const PLANS = { yearly: "a year", monthly: "a month" } as const;
@@ -22,35 +30,58 @@ const hasTrial = (p: PurchasesStoreProduct) =>
 export function BuyPlus({ onBought }: { onBought: () => void }) {
   const colors = useColors();
   const me = useMe().data;
+  const adult = useAdult();
   const plans = usePlusProducts();
   // Google Play names a subscription and its plans apart ("plus:monthly"); it is asked for by its own name and answers with every plan.
   const ids = plans ? [...new Set(Object.values(plans).map((id) => id.split(":")[0]))] : [];
-  const products = useStoreProducts(ids, "SUBSCRIPTION").data ?? [];
+  const store = useStoreProducts(ids, "SUBSCRIPTION");
   const { purchase, buying, problem, setProblem } = useStorePurchase();
   const queries = useQueryClient();
   const [restoring, setRestoring] = useState(false);
-  if (!plans || !me) return null;
-  if (!me.profile?.adultConfirmedAt) return <AdultStep words="Buying Plus" />;
+  const [paid, setPaid] = useState(false);
+  const isPlus = me?.profile?.subscriptionTier === "plus";
 
-  /** The store tells Foxing itself, which takes a moment: the account is read again as it does. */
-  function bought() {
-    for (const wait of [2_000, 8_000, 30_000])
-      setTimeout(() => void queries.invalidateQueries({ queryKey: keys.me }), wait);
-    onBought();
-  }
+  // The store tells Foxing itself, which takes a moment: the account is read again until it has.
+  useEffect(() => {
+    if (!paid) return;
+    if (isPlus) {
+      onBought();
+      return;
+    }
+    const again = setInterval(() => void queries.invalidateQueries({ queryKey: keys.me }), 3000);
+    return () => clearInterval(again);
+  }, [paid, isPlus, queries, onBought]);
+
+  if (!me) return null;
+  if (!plans)
+    return (
+      <Line tone="dim" style={{ marginBottom: 12 }}>
+        Foxing Plus cannot be bought in this app.
+      </Line>
+    );
+  if (!adult) return <AdultStep words="Buying Plus" />;
+  if (paid)
+    return (
+      <Line accessibilityLiveRegion="polite" style={{ textAlign: "center", marginBottom: 12 }}>
+        {`${STORE_NAME_FIRST} has it. Plus turns on as soon as that reaches Foxing.`}
+      </Line>
+    );
+
   async function buy(product: PurchasesStoreProduct) {
     const how = await purchase(product);
-    if (how === "unsure")
+    if (how === "sent") setPaid(true);
+    else if (how === "approval")
+      setProblem(`${STORE_NAME_FIRST} is waiting for this payment to be approved.`);
+    else if (how)
       setProblem(`The payment did not finish. Look in ${STORE_NAME} before you try again.`);
-    else if (how) bought();
   }
   async function restore() {
     setRestoring(true);
     setProblem(null);
     try {
       const { activeSubscriptions } = await (await openStore(me!.user.id)).restorePurchases();
-      if (activeSubscriptions.length > 0) bought();
-      else setProblem(`${STORE_NAME} has no Foxing Plus on this account.`);
+      if (activeSubscriptions.some((id) => ids.includes(id.split(":")[0]!))) setPaid(true);
+      else setProblem(`${STORE_NAME_FIRST} has no Foxing Plus on this account.`);
     } catch {
       setProblem("That did not work. Try again in a moment.");
     }
@@ -60,13 +91,13 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
     <Text
       accessibilityRole="link"
       style={{ color: colors.brandText }}
-      onPress={() => void Linking.openURL(`https://foxing.app/${path}`)}
+      onPress={() => void Linking.openURL(webPage(path))}
     >
       {label}
     </Text>
   );
   const offered = (["yearly", "monthly"] as const).flatMap((plan) => {
-    const product = products.find((p) => p.identifier === plans[plan]);
+    const product = store.data?.find((p) => p.identifier === plans[plan]);
     return product ? [{ plan, product }] : [];
   });
 
@@ -81,6 +112,12 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
           onPress={() => void buy(product)}
         />
       ))}
+      {offered.length === 0 && !store.isPending ? (
+        <>
+          <Line tone="crit">{`${STORE_NAME_FIRST} did not send its prices.`}</Line>
+          <Button quiet label="Try again" onPress={() => void store.refetch()} />
+        </>
+      ) : null}
       {offered.some(({ product }) => hasTrial(product)) ? (
         <Line tone="dim">{`The first ${TRIAL_DAYS} days are free if you are new to Plus.`}</Line>
       ) : null}

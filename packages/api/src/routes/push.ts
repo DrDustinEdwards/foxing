@@ -10,7 +10,7 @@ import {
 } from "@foxing/core";
 import { Hono } from "hono";
 import { errors } from "../error";
-import { parseJson, requireSession } from "../http";
+import { parseJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -31,8 +31,9 @@ pushRoutes.delete("/push/:token", rateLimit("write"), async (c) => {
 
 pushRoutes.get("/notifications", async (c) => {
   const session = requireSession(c);
-  const cursor = c.req.query("cursor");
-  return c.json(await views.notifications(c.get("db"), session.id, { cursor: cursor ?? null }));
+  return c.json(
+    await views.notifications(c.get("db"), session.id, { cursor: queryText(c, "cursor") }),
+  );
 });
 
 pushRoutes.post("/notifications/read", rateLimit("write"), async (c) => {
@@ -46,8 +47,7 @@ pushRoutes.post("/notifications/read", rateLimit("write"), async (c) => {
 pushRoutes.patch("/me/notification-prefs", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { quietHours, ...changed } = await parseJson(c, notificationPrefsInput);
-  const stored =
-    (await profilesRepo.getProfileById(c.get("db"), session.id))?.notificationPrefs ?? {};
+  const stored = c.get("profile")?.notificationPrefs ?? {};
   await profilesRepo.setNotificationPrefs(c.get("db"), session.id, {
     ...stored,
     ...changed,

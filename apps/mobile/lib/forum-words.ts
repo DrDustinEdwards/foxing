@@ -1,23 +1,21 @@
 // A book's talk page (its forum) on the phone: the words of a chapter's row, and where its screens lead.
+import { count } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
-
-/** Where a book's name goes: its page, or for a writer's release, which has none, the book itself. */
-export const bookPath = (book: Pick<W.BookRef, "id" | "slug">) =>
-  book.slug.includes("_") ? `/reader/${book.id}` : `/book/${book.slug}`;
+import type { Href } from "expo-router";
 
 /** `id` is the book's id or slug. */
-export const bookTalkPath = (id: string) => `/book/${id}/talk`;
+export const bookTalkPath = (id: string): `/book/${string}/talk` => `/book/${id}/talk`;
 
 /** A chapter's thread is found by asking for it: the server makes it on first need, or refuses a chapter not yet reached. */
-export const forumChapterPath = (id: string, chapterId: string) =>
+export const forumChapterPath = (id: string, chapterId: string): Href =>
   `${bookTalkPath(id)}?chapter=${encodeURIComponent(chapterId)}`;
 
 /** Under a chapter's title. A closed chapter says nothing of how much is in it. */
 export const chapterLine = (c: Pick<W.ForumChapter, "open" | "postCount">) =>
-  !c.open ? "Opens when you get here" : c.postCount === 1 ? "1 post" : `${c.postCount} posts`;
+  !c.open ? "Opens when you get here" : count(c.postCount, "post");
 
 /** Where a thread came from: the book's talk page for a forum's thread, else its read. */
-export const threadHome = (read: W.ReadRef) =>
+export const threadHome = (read: W.ReadRef): Href =>
   read.bookSlug ? bookTalkPath(read.bookSlug) : `/reads/${read.id}`;
 
 /** The small line over a thread's posts. */

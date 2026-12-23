@@ -10,7 +10,7 @@ import {
 } from "@foxing/core";
 import { Hono } from "hono";
 import { errors } from "../error";
-import { actorOf, parseJson, requireSession } from "../http";
+import { actorOf, parseJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -28,9 +28,8 @@ socialRoutes.delete("/follows/:userId", rateLimit("write"), async (c) => {
   return c.json({ ok: true });
 });
 
-// A social / privacy control, not a Plus feature: it is the audience for friends-only
+// Close friends are a social and privacy control, not a Plus feature: they are the audience for friends-only
 // diary entries, activity, and shared annotations, all part of the free social layer.
-
 socialRoutes.put("/close-friends/:userId", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   await socialDomain.addCloseFriend(c.get("db"), actor, c.req.param("userId"));
@@ -123,8 +122,7 @@ socialRoutes.get("/lists/:id", async (c) => {
 
 socialRoutes.get("/feed", async (c) => {
   const session = requireSession(c);
-  const cursor = c.req.query("cursor");
-  return c.json(await views.feed(c.get("db"), session.id, cursor ?? null));
+  return c.json(await views.feed(c.get("db"), session.id, queryText(c, "cursor") ?? null));
 });
 
 socialRoutes.get("/recap/:year", async (c) => {

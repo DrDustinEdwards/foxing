@@ -6,10 +6,10 @@ import { useRouter } from "expo-router";
 import { expoPushToken, onNotificationTap } from "@/lib/local-notifications";
 import { notificationRoute } from "@/lib/notification-route";
 
-/** The token this device last registered, kept so sign-out can take it off the account. */
 /** A seat that is taken, not one asked for, offered or waiting on payment. */
 const SEATED = new Set<string>(["active", "past_due"]);
 
+/** The token this device last registered, kept so sign-out can take it off the account. */
 export const PUSH_TOKEN_KEY = "push_token";
 
 /**
@@ -40,7 +40,7 @@ export function usePushSignUp(signedIn: boolean) {
         type: typeof data.type === "string" ? data.type : "",
         data,
       });
-      if (route) router.push(route as never);
+      if (route) router.push(route);
     });
   }, [signedIn, router]);
 }

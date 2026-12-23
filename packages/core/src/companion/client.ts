@@ -20,17 +20,21 @@ export type CompanionCallArgs = {
   timeoutMs?: number;
 };
 
-/** The model's own safeguards declined the request. Asking again changes nothing, so the reader is told so in plain words. */
-export class CompanionRefused extends Error {
-  constructor() {
-    super("The model declined the request.");
-    this.name = "CompanionRefused";
+/** A model call that gave no whole reply. `refusal`, the model's own safeguards declining, and `truncated` come again on a second try. */
+export class CompanionFailed extends Error {
+  constructor(readonly kind: string) {
+    super(`The model call did not finish (${kind}).`);
+    this.name = "CompanionFailed";
   }
 }
 
-/** A streamed reply: text deltas, then one `done`. Throws when the reply did not finish (`CompanionRefused` when the model declined), so nothing stores or caches cut-off text as complete. */
+export const failedAs = (err: unknown, ...kinds: string[]): boolean =>
+  err instanceof CompanionFailed && kinds.includes(err.kind);
+
+/** A streamed reply: text deltas, then one `done`. Throws `CompanionFailed` when the reply did not finish, so nothing stores or caches cut-off text as complete. */
 export type CompanionCaller = (args: CompanionCallArgs) => AsyncIterable<CompanionStreamEvent>;
 
+/** Throws `CompanionFailed` too. */
 export type StructuredCaller = (
   args: CompanionCallArgs,
   schema: Record<string, unknown>,

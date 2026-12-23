@@ -7,15 +7,7 @@ import {
 } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import type * as W from "@foxing/types";
-import { useRef } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  type ScrollViewInstance,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { Screen } from "@/components/ui/screen";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
@@ -23,6 +15,8 @@ import { Fonts } from "@/constants/fonts";
 import { ErrorScreen, isNotFound } from "@/components/ui/error-state";
 import { usePosts } from "@/components/reads/posts";
 import { ReportButton } from "@/components/safety/report-button";
+import { confirmAct, Problem } from "@/components/ui/form-parts";
+import { useToNewest } from "@/components/ui/pull-scroll";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/api";
@@ -55,7 +49,7 @@ export default function ThreadScreen() {
 function SeatThread({ page }: { page: W.ReadThreadPage }) {
   const read = useReadPage(page.read.id);
   // A book club's page is not a read's: asked for only once the read is not found.
-  const club = useBookClubPage(page.read.id, undefined, undefined, read.isError).data;
+  const club = useBookClubPage(page.read.id, undefined, undefined, isNotFound(read.error)).data;
   const leads =
     read.data?.view === "seat"
       ? read.data.leading !== null
@@ -73,17 +67,11 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
   const own = viewerId !== null && thread.author?.id === viewerId;
   const pin = usePinThread();
   const remove = useRemoveThread();
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { scroll, toNewest } = useToNewest();
   // A thread that is gone for you (taken down, or started by someone you blocked) is left, for its read or the book's talk page.
-  const leave = () =>
-    router.canGoBack() ? router.back() : router.replace(threadHome(read) as never);
-  const posts = usePosts(page, {
-    leads,
-    onSent: () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300),
-    onBlocked: leave,
-  });
+  const leave = () => (router.canGoBack() ? router.back() : router.replace(threadHome(read)));
+  const posts = usePosts(page, { leads, onSent: toNewest, onBlocked: leave });
   const takeDown = own ? "Delete thread" : "Take down thread";
-  const failed = remove.error ?? pin.error;
 
   return (
     <Screen>
@@ -115,7 +103,7 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
       </BackHeader>
 
       <ScrollView
-        ref={scrollRef}
+        {...scroll}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, paddingTop: 8 }}
       >
@@ -136,26 +124,19 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
               quiet
               disabled={remove.pending}
               onPress={() =>
-                Alert.alert(`${takeDown}?`, "Its posts go with it.", [
-                  { text: "Cancel", style: "cancel" },
-                  {
-                    text: takeDown,
-                    style: "destructive",
-                    onPress: () => void remove.run(at).then((done) => done && leave()),
-                  },
-                ])
+                confirmAct({
+                  title: `${takeDown}?`,
+                  body: ["Its posts go with it."],
+                  action: takeDown,
+                  cancelLabel: "Keep it",
+                  destructive: true,
+                  perform: () => void remove.run(at).then((done) => done && leave()),
+                })
               }
             />
           ) : null}
         </View>
-        {failed ? (
-          <Text
-            accessibilityRole="alert"
-            style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, marginBottom: 12 }}
-          >
-            {failed}
-          </Text>
-        ) : null}
+        <Problem error={remove.error ?? pin.error} />
         {posts.list}
       </ScrollView>
 

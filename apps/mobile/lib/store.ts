@@ -21,6 +21,7 @@ export const STORE_NAME_FIRST = OS === "ios" ? "The App Store" : STORE_NAME;
 /** Whether this build can take a payment by its store's billing. */
 export const storeSells = !!KEY;
 
+/** Whose account the store's library is on: null before it is first opened, empty after a sign-out. */
 let account: string | null = null;
 
 /** The store's library, on this reader's account: its report of a sale names the reader by their Foxing id. */
@@ -30,6 +31,13 @@ export async function openStore(userId: string): Promise<typeof Purchases> {
   else if (account !== userId) await Purchases.logIn(userId);
   account = userId;
   return Purchases;
+}
+
+/** At sign-out: the store's library lets go of the reader it was opened for. */
+export async function closeStore(): Promise<void> {
+  if (account === null) return;
+  account = "";
+  await Purchases.logOut();
 }
 
 /** The country of the store account on this phone, by the store's own code; null until the store has said. */
@@ -60,11 +68,12 @@ export function usePlusProducts(): { monthly: string; yearly: string } | null {
     : null;
 }
 
-const paid = (price: ReadPrice | null): price is ReadPrice => !!price && price.kind !== "group";
+export const isPaid = (price: ReadPrice | null): price is ReadPrice =>
+  !!price && price.kind !== "group";
 
 /** What this app sells a seat at, in cents: more than the website, since the store keeps a part. Null for what it does not sell. */
 export const appCents = (price: ReadPrice | null) =>
-  storeSells && paid(price) ? storePriceCents(price.cents) : null;
+  storeSells && isPaid(price) ? storePriceCents(price.cents) : null;
 
 /** A time paid for in an app ends by itself, so it is "for a month" and never "a month". */
 export const PAID_TIME = { once: "", monthly: " for a month", yearly: " for a year", group: "" };
@@ -79,7 +88,7 @@ export function priceLine(
   link: boolean,
   country: string | null = null,
 ): string | null {
-  if (!paid(price)) return "Free";
+  if (!isPaid(price)) return "Free";
   const cents = appCents(price);
   if (cents !== null) return appMoney(cents, country) + PAID_TIME[price.kind];
   return link ? priceWords(price) : null;

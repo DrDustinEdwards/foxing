@@ -1,7 +1,8 @@
 // A leader's payouts: Stripe's own form and page hold the bank and tax details; Foxing shows the state and the totals.
 import { Hono } from "hono";
+import { z } from "zod";
 import { leaderDomain } from "@foxing/core";
-import { requireSession } from "../http";
+import { queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { money, origin } from "./billing";
@@ -29,7 +30,16 @@ leaderRoutes.post("/me/leader/dashboard", rateLimit("write"), async (c) =>
 
 leaderRoutes.get("/me/leader/payouts", async (c) =>
   c.json(
-    await leaderDomain.getPayouts(money(c), requireSession(c).id, c.req.query("cursor") ?? null),
+    await leaderDomain.getPayouts(
+      money(c),
+      requireSession(c).id,
+      // Stripe's own payout id, sent back to it.
+      z
+        .string()
+        .regex(/^po_\w{1,100}$/)
+        .optional()
+        .parse(c.req.query("cursor")) ?? null,
+    ),
   ),
 );
 
@@ -39,7 +49,7 @@ leaderRoutes.get("/reads/:id/earnings", async (c) =>
       money(c),
       requireSession(c).id,
       c.req.param("id"),
-      c.req.query("cursor") ?? null,
+      queryText(c, "cursor") ?? null,
     ),
   ),
 );

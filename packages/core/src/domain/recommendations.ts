@@ -4,10 +4,16 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
 import { checkProse } from "@dustinedwards/site-runtime/prose";
-import { MODELS, estimateCostCents, reserveCents, type StructuredCaller } from "../companion";
+import {
+  MODELS,
+  aiAllowed,
+  estimateCostCents,
+  reserveCents,
+  type StructuredCaller,
+} from "../companion";
 import type { Db } from "../db";
 import { catalogRepo, companionRepo, diaryRepo, libraryRepo, profilesRepo } from "../repositories";
-import type { RecCandidate } from "../repositories";
+import type { RecCandidate, SignalBook } from "../repositories";
 
 export interface Recommendation {
   bookId: string;
@@ -55,7 +61,10 @@ export interface RankedRec {
 // cache is per reader, survives the candidate list changing, is re-resolved against the
 // current pool on every read, and costs nothing against the monthly quota on a hit.
 const AI_CACHE_TTL = 7 * 24 * 60 * 60; // 7 days
+/** After an answer with too few usable picks, the model is not asked again for this long. */
+const AI_MISS_TTL = 60 * 60;
 const RATED_HIGH = 7; // rating_half >= 7 (3.5 stars) counts as "liked"
+const RATED_LOW = 4; // 2 stars or fewer: finishing it says nothing for its author or genres
 const TARGET = 16;
 const AI_CANDIDATES = 40;
 
@@ -70,7 +79,6 @@ export function rankCandidates(
 
   const ranked = candidates.map((c) => {
     let score = 0;
-    let reason = "Loved by readers";
     let pri = 0;
     const bump = (p: number, r: string) => {
       if (p > pri) {
@@ -84,6 +92,7 @@ export function rankCandidates(
 
     const rating = c.weightedRating ?? 0;
     const rc = c.ratingCount ?? 0;
+    let reason = rc > 0 && rating >= RATED_HIGH / 2 ? "Loved by readers" : "From Foxing's classics";
     score += Math.min(2, (rating / 5) * 2) * Math.min(1, Math.log10(rc + 1) / 2);
 
     if (isAward) {
@@ -168,23 +177,22 @@ function selectAiPicks(
   return out.length ? out : null;
 }
 
-function buildSignals(
+export function buildSignals(
   favoriteGenres: string[],
-  finished: Array<{ title: string; author: string; subjects: string[] | null }>,
-  rated: Array<{
-    title: string;
-    author: string;
-    subjects: string[] | null;
-    ratingHalf: number | null;
-  }>,
+  finished: SignalBook[],
+  rated: (SignalBook & { ratingHalf: number | null })[],
 ): RankSignals {
-  const authors = new Set<string>();
+  // An author the reader comes back to: two books finished, or one rated highly.
+  const authors = new Map<string, { name: string; books: Set<string>; high: boolean }>();
   const behaviorGenres = new Map<string, string>(); // lower -> display
   const exampleByAuthor: Record<string, { title: string; rated: boolean }> = {};
 
-  const note = (author: string, title: string, subjects: string[] | null, rated: boolean) => {
+  const note = ({ bookId, author, title, subjects }: SignalBook, rated: boolean) => {
     const lc = author.toLowerCase();
-    authors.add(lc);
+    const known = authors.get(lc) ?? { name: author, books: new Set(), high: false };
+    known.books.add(bookId);
+    known.high ||= rated;
+    authors.set(lc, known);
     const ex = exampleByAuthor[lc];
     if (!ex || (rated && !ex.rated)) exampleByAuthor[lc] = { title, rated };
     for (const s of subjects ?? []) {
@@ -193,15 +201,22 @@ function buildSignals(
     }
   };
 
-  for (const f of finished) note(f.author, f.title, f.subjects, false);
-  for (const r of rated) {
-    if ((r.ratingHalf ?? 0) >= RATED_HIGH) note(r.author, r.title, r.subjects, true);
-  }
+  const liked = rated.filter((r) => (r.ratingHalf ?? 0) >= RATED_HIGH);
+  const likedIds = new Set(liked.map((r) => r.bookId));
+  const low = new Set(
+    rated.flatMap((r) =>
+      (r.ratingHalf ?? 10) <= RATED_LOW && !likedIds.has(r.bookId) ? [r.bookId] : [],
+    ),
+  );
+  for (const f of finished) if (!low.has(f.bookId)) note(f, false);
+  for (const r of liked) note(r, true);
 
   return {
     favoriteGenres,
     behaviorGenres: [...behaviorGenres.values()],
-    favoriteAuthors: [...authors],
+    favoriteAuthors: [...authors.values()]
+      .filter((a) => a.high || a.books.size > 1)
+      .map((a) => a.name),
     exampleByAuthor,
   };
 }
@@ -267,7 +282,7 @@ async function aiOverlay(
   if (!refresh) {
     const cached = await kv.get(recsCacheKey);
     if (cached) {
-      const resolved = resolveCached(cached, byId);
+      const resolved = resolveCached(cached, byId, dataRanked);
       if (resolved) return resolved;
     }
   }
@@ -314,7 +329,10 @@ async function aiOverlay(
   const { value } = run;
 
   const selection = selectAiPicks(value, allowed);
-  if (!selection || selection.length < 6) return null;
+  if (!selection || selection.length < 6) {
+    await kv.put(recsCacheKey, "[]", { expirationTtl: AI_MISS_TTL });
+    return null;
+  }
 
   const recs = padTo(
     selection
@@ -333,17 +351,23 @@ async function aiOverlay(
   return recs;
 }
 
-function resolveCached(cached: string, byId: Map<string, RankedRec>): Recommendation[] | null {
+/** The stored picks against today's candidates; empty for a stored miss, null when too few are left to show. */
+function resolveCached(
+  cached: string,
+  byId: Map<string, RankedRec>,
+  dataRanked: RankedRec[],
+): Recommendation[] | null {
   try {
     const parsed = JSON.parse(cached) as Array<{ bookId: string; reason: string }>;
     if (!Array.isArray(parsed)) return null;
+    if (parsed.length === 0) return [];
     const recs = parsed
       .map(({ bookId, reason }) => {
         const r = byId.get(bookId);
         return r ? { ...toRec(r), reason } : null;
       })
       .filter((r): r is Recommendation => r !== null);
-    return recs.length >= 6 ? recs.slice(0, TARGET) : null;
+    return recs.length >= 6 ? padTo(recs, dataRanked) : null;
   } catch {
     return null;
   }
@@ -399,7 +423,7 @@ async function rankFor(
           candidates.map((c) => c.id),
         ),
   );
-  return { signals, ranked: rankCandidates(candidates, signals, awardIds) };
+  return rankCandidates(candidates, signals, awardIds);
 }
 
 /**
@@ -413,17 +437,16 @@ export async function groupRecommendations(
   limit: number,
 ): Promise<Recommendation[]> {
   const [profiles, finished, rated] = await Promise.all([
-    Promise.all(userIds.map((id) => profilesRepo.getProfileById(db, id))),
-    Promise.all(userIds.map((id) => libraryRepo.listFinishedForSignals(db, id))),
-    Promise.all(userIds.map((id) => diaryRepo.listRatedForSignals(db, id))),
+    profilesRepo.listFavoriteGenres(db, userIds),
+    libraryRepo.listFinishedForSignals(db, userIds),
+    diaryRepo.listRatedForSignals(db, userIds),
   ]);
-  const read = [...finished.flat(), ...rated.flat()];
-  const { ranked } = await rankFor(
+  const ranked = await rankFor(
     db,
-    [...new Set(profiles.flatMap((p) => normalizeGenres(p?.favoriteGenres)))],
-    finished.flat(),
-    rated.flat(),
-    new Set([...exclude, ...read.map((b) => b.bookId)]),
+    [...new Set(profiles.flatMap(normalizeGenres))],
+    finished,
+    rated,
+    new Set([...exclude, ...[...finished, ...rated].map((b) => b.bookId)]),
   );
   return ranked.slice(0, limit).map((r) => ({ ...toRec(r), reason: "Fits what this club reads" }));
 }
@@ -436,19 +459,13 @@ export async function getRecommendations(
   const [profile, ownedIds, finished, rated] = await Promise.all([
     profilesRepo.getProfileById(db, userId),
     libraryRepo.listOwnedBookIds(db, userId),
-    libraryRepo.listFinishedForSignals(db, userId),
-    diaryRepo.listRatedForSignals(db, userId),
+    libraryRepo.listFinishedForSignals(db, [userId]),
+    diaryRepo.listRatedForSignals(db, [userId]),
   ]);
 
   const favoriteGenres = normalizeGenres(profile?.favoriteGenres);
   const isPlus = profile?.subscriptionTier === "plus";
-  const { signals, ranked: dataRanked } = await rankFor(
-    db,
-    favoriteGenres,
-    finished,
-    rated,
-    new Set(ownedIds),
-  );
+  const dataRanked = await rankFor(db, favoriteGenres, finished, rated, new Set(ownedIds));
   if (dataRanked.length === 0) {
     return { recommendations: [], aiPersonalized: false, isPlus };
   }
@@ -456,7 +473,10 @@ export async function getRecommendations(
 
   if (isPlus && deps.caller) {
     try {
-      const profilePrompt = buildProfilePrompt(favoriteGenres, finished, rated, signals);
+      // The model is told only of books whose writer or uploader lets AI near them.
+      const [read, liked] = [finished.filter(aiAllowed), rated.filter(aiAllowed)];
+      const told = buildSignals(favoriteGenres, read, liked);
+      const profilePrompt = buildProfilePrompt(favoriteGenres, read, liked, told);
       const ai = await aiOverlay(db, userId, deps, dataRanked, profilePrompt);
       if (ai && ai.length) return { recommendations: ai, aiPersonalized: true, isPlus };
     } catch (err) {

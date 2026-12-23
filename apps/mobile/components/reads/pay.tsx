@@ -1,11 +1,11 @@
-// Paying in the app, by the store's own sheet: the button with the store's price, the once-only "18 or over", and what became of it.
-import { useCancelOrder, useMe, useRefundOrder } from "@foxing/client";
+// Paying in the app, by the store's own sheet: the button with the store's price, the once-only "18 or older", and what became of it.
+import { useCancelOrder, useRefundOrder } from "@foxing/client";
 import { money, priceWords } from "@foxing/client/read-words";
 import { storeProduct } from "@foxing/core/billing/config";
 import type { Order, ReadPrice } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
-import { Line, Problem } from "@/components/reads/lead-ui";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import {
   appCents,
@@ -16,7 +16,7 @@ import {
   useStoreCountry,
   useStoreProducts,
 } from "@/lib/store";
-import { useConfirmAdultHere } from "@/lib/store-age";
+import { useConfirmAdultHere, useAdult } from "@/lib/store-age";
 import { useStoreBuy, type Waiting } from "@/lib/store-buy";
 
 /** Asked once: the server refuses it where the app store says the reader is under 18. `words` is what needs it. */
@@ -24,9 +24,9 @@ export function AdultStep({ words, onDone }: { words: string; onDone?: () => voi
   const confirm = useConfirmAdultHere();
   return (
     <View style={{ gap: 8 }}>
-      <Line size={14}>{words} needs you to be 18 or over.</Line>
+      <Line size={14}>{words} needs you to be 18 or older.</Line>
       <Button
-        label="I am 18 or over"
+        label="I am 18 or older"
         disabled={confirm.pending}
         onPress={() => void confirm.run().then((done) => done && onDone?.())}
       />
@@ -69,13 +69,14 @@ export function Pay({
   /** Another way to pay for the same thing, offered only while no payment is on its way. */
   otherWay?: ReactNode;
 }) {
-  const adult = !!useMe().data?.profile?.adultConfirmedAt;
+  const adult = useAdult();
   const products = useStoreProducts([storeProduct(cents)], "NON_SUBSCRIPTION");
   const pay = useStoreBuy(path, storeProduct(cents));
   const country = useStoreCountry();
   const [starting, setStarting] = useState(false);
   const product = products.data?.[0];
 
+  if (adult === null) return null;
   if (!adult) return <AdultStep words="Paying" />;
 
   async function start() {
@@ -143,11 +144,15 @@ export function SeatPayment({
   const cents = appCents(price);
   return (
     <View style={{ gap: 10 }}>
-      <Line>
-        {again && order.endsAtPeriodEnd
-          ? until && `Your place is paid for until ${until}.`
-          : `You pay ${priceWords(order.price as ReadPrice)}.${again && until ? ` Paid until ${until}.` : ""}`}
-      </Line>
+      {again && order.endsAtPeriodEnd ? (
+        until ? (
+          <Line>Your place is paid for until {until}.</Line>
+        ) : null
+      ) : (
+        <Line>
+          {`You ${again ? "pay" : "paid"} ${priceWords(order.price as ReadPrice)}.${again && until ? ` Paid until ${until}.` : ""}`}
+        </Line>
+      )}
       {again && order.provider !== "stripe" && cents !== null && price && price.kind !== "once" ? (
         <Pay
           path={`/reads/${order.readId}/checkout`}

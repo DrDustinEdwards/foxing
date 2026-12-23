@@ -1,10 +1,24 @@
-import { likeContains } from "@dustinedwards/site-runtime/d1";
 // Club data access: no permission logic and no event emission (domain/reads.ts); writes run after the domain layer authorized them,
 // and this file never touches a Durable Object. Threads and posts are in clubs-threads.ts, polls and meetings in
 // clubs-events.ts (re-exported below).
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { customAlphabet, nanoid } from "nanoid";
-import { chunked, type Db } from "../db";
+import { type Db, inList, insertChunks, likeContains } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import { SEATED } from "../domain/membership";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
@@ -35,80 +49,97 @@ export function generateJoinCode(): string {
   return makeJoinCode();
 }
 
-/** What anyone may be shown in a list: public, published and not canceled. A draft is its leader's alone. */
-const listed = and(
-  eq(clubs.visibility, "public"),
+/** Published, not called off and not closed: the groups the timed jobs work for. */
+export const live = and(
   isNotNull(clubs.publishedAt),
-  isNull(clubs.cancelledAt),
-  eq(clubs.isWriter, false),
+  isNull(clubs.cancelledAt), // codespell:ignore
   isNull(clubs.deletedAt),
 );
+/** Live, and its leader has not finished it. */
+export const running = and(live, isNull(clubs.finishedAt));
+/** What anyone may be shown in a list: public and live, never a writer's page or a book's forum. */
+export const listed = and(
+  live,
+  eq(clubs.visibility, "public"),
+  eq(clubs.isWriter, false),
+  eq(clubs.isForum, false),
+);
+/** The `isBookClub` of domain/book-clubs.ts, in SQL. */
+export const isBookClub = and(
+  isNotNull(clubs.publishedAt),
+  isNull(clubs.currentBookId),
+  isNull(clubs.clubId),
+  eq(clubs.isWriter, false),
+);
+
+/** Which of these groups are book clubs. The rest are reads. */
+export async function bookClubIds(db: Db, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(and(inArray(clubs.id, ids), isBookClub));
+  return new Set(rows.map((r) => r.id));
+}
 
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
 export async function searchClubs(
   db: Db,
   query: string,
   limit = 4,
-): Promise<{ id: string; slug: string; name: string }[]> {
+): Promise<{ id: string; slug: string; name: string; kind: "club" | "read" }[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const rows = await db
-    .select({ id: clubs.id, slug: clubs.slug, name: clubs.name })
+    .select({
+      id: clubs.id,
+      slug: clubs.slug,
+      name: clubs.name,
+      kind: sql<"club" | "read">`CASE WHEN ${isBookClub} THEN 'club' ELSE 'read' END`,
+    })
     .from(clubs)
     .where(and(likeContains(clubs.name, q), listed, isNotNull(clubs.slug)))
+    .orderBy(desc(clubs.updatedAt), desc(clubs.id))
     .limit(limit);
-  return rows.filter((r): r is { id: string; slug: string; name: string } => r.slug != null);
+  return rows.flatMap(({ slug, ...r }) => (slug ? [{ ...r, slug }] : []));
 }
 
+/** Its leader's seat, and a seat waiting for each person invited, are written with it. With no `publishedAt` it is a draft. */
 export async function createClub(
   db: Db,
   creatorId: string,
-  input: {
-    name: string;
-    description?: string;
-    coverUrl?: string;
-    visibility?: string;
-    memberApproval?: boolean;
-    maxMembers?: number;
-    currentBookId?: string;
-    /** Left out, the read is a draft. */
-    publishedAt?: Date;
-    isWriter?: boolean;
-  },
+  input: Partial<typeof clubs.$inferInsert> & { name: string },
+  invite: string[] = [],
 ): Promise<Club> {
   const id = nanoid();
   const now = new Date();
-  const [club] = await db
-    .insert(clubs)
-    .values({
-      id,
-      name: input.name,
-      slug: await uniqueSlug(input.name, { fallback: "club" }),
-      description: input.description ?? null,
-      coverUrl: input.coverUrl ?? null,
-      creatorId,
-      currentBookId: input.currentBookId ?? null,
-      visibility: input.visibility ?? "public",
-      memberApproval: input.memberApproval ?? false,
-      maxMembers: input.maxMembers ?? null,
-      joinCode: generateJoinCode(),
-      publishedAt: input.publishedAt ?? null,
-      isWriter: input.isWriter ?? false,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .returning();
-  await db.insert(clubMembers).values({
+  const owner = { clubId: id, userId: creatorId, status: "active", role: "owner", joinedAt: now };
+  const invited = invite.map((userId) => ({
     clubId: id,
-    userId: creatorId,
-    status: "active",
-    role: "owner",
-    joinedAt: now,
-  });
+    userId,
+    status: "invited",
+    invitedBy: creatorId,
+  }));
+  const [[club]] = await db.batch([
+    db
+      .insert(clubs)
+      .values({
+        ...input,
+        id,
+        slug: await uniqueSlug(input.name, { fallback: "club" }),
+        creatorId,
+        joinCode: generateJoinCode(),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning(),
+    db.insert(clubMembers).values(owner),
+    ...insertChunks(invited, (rows) => db.insert(clubMembers).values(rows)),
+  ]);
   return club;
 }
 
-/** A club its leader closed is gone to every lookup here; only book-clubs.ts, which restores it, reads past this. */
+/** A club its leader closed cannot be found by id, address or code; only book-clubs.ts, which restores it, reads past this. */
 const open = isNull(clubs.deletedAt);
 
 export async function getClubById(db: Db, id: string): Promise<Club | null> {
@@ -120,13 +151,13 @@ export async function getClubById(db: Db, id: string): Promise<Club | null> {
   return row ?? null;
 }
 
-export async function getClubBySlug(db: Db, slug: string): Promise<Club | null> {
-  const [row] = await db
+/** A page's address names a club or read by its slug, or by its id. */
+export async function getClubByIdOrSlug(db: Db, idOrSlug: string): Promise<Club | null> {
+  const rows = await db
     .select()
     .from(clubs)
-    .where(and(eq(clubs.slug, slug), open))
-    .limit(1);
-  return row ?? null;
+    .where(and(or(eq(clubs.id, idOrSlug), eq(clubs.slug, idOrSlug)), open));
+  return rows.find((r) => r.id === idOrSlug) ?? rows[0] ?? null;
 }
 
 export async function getClubByJoinCode(db: Db, code: string): Promise<Club | null> {
@@ -151,16 +182,6 @@ export async function listPublicClubsReading(db: Db, bookId: string, limit = 3):
     .limit(limit);
 }
 
-export async function listClubsForUser(db: Db, userId: string): Promise<Club[]> {
-  return db
-    .select({ club: clubs })
-    .from(clubMembers)
-    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(and(eq(clubMembers.userId, userId), inArray(clubMembers.status, SEATED)))
-    .orderBy(desc(clubs.updatedAt))
-    .then((rows) => rows.map((r) => r.club));
-}
-
 export async function updateClub(
   db: Db,
   id: string,
@@ -180,9 +201,10 @@ export async function rotateJoinCode(db: Db, id: string): Promise<string> {
   return code;
 }
 
-export async function deleteClub(db: Db, id: string): Promise<void> {
-  // FK cascade removes members/threads/posts/polls/meetings.
-  await db.delete(clubs).where(eq(clubs.id, id));
+/** Deletes for good, by cascade, members, threads, posts, polls and meetings with it. False when there was no such club. */
+export async function deleteClub(db: Db, id: string): Promise<boolean> {
+  const rows = await db.delete(clubs).where(eq(clubs.id, id)).returning({ id: clubs.id });
+  return rows.length > 0;
 }
 
 export async function getMembership(
@@ -220,20 +242,17 @@ export async function countActiveMembersFor(
   db: Db,
   clubIds: string[],
 ): Promise<Map<string, number>> {
-  const map = new Map<string, number>();
-  if (clubIds.length === 0) return map;
-  for (const chunk of chunked(clubIds)) {
-    const rows = await db
-      .select({ clubId: clubMembers.clubId, n: sql<number>`count(*)` })
-      .from(clubMembers)
-      .where(and(inArray(clubMembers.clubId, chunk), inArray(clubMembers.status, SEATED)))
-      .groupBy(clubMembers.clubId);
-    for (const r of rows) map.set(r.clubId, r.n);
-  }
-  return map;
+  if (clubIds.length === 0) return new Map();
+  const rows = await db
+    .select({ clubId: clubMembers.clubId, n: count() })
+    .from(clubMembers)
+    .where(and(inList(clubMembers.clubId, clubIds), inArray(clubMembers.status, SEATED)))
+    .groupBy(clubMembers.clubId);
+  return new Map(rows.map((r) => [r.clubId, r.n]));
 }
 
-export async function upsertMembership(
+/** The statement itself, to await or to batch. */
+export function upsertMembership(
   db: Db,
   clubId: string,
   userId: string,
@@ -244,8 +263,8 @@ export async function upsertMembership(
     requestedAt?: Date | null;
     joinedAt?: Date | null;
   },
-): Promise<ClubMember> {
-  const [row] = await db
+) {
+  return db
     .insert(clubMembers)
     .values({
       clubId,
@@ -264,13 +283,15 @@ export async function upsertMembership(
         joinedAt: values.joinedAt ?? null,
         // A person who comes back goes to the end of the line, not to the place they once held.
         requestedAt: values.requestedAt ?? null,
+        ...(values.invitedBy && { invitedBy: values.invitedBy }),
       },
-    })
-    .returning();
-  return row;
+    });
 }
 
-/** `from` makes the change only while the seat is still in one of those states: a ban, a decline or a leave in the meantime stands. */
+/**
+ * `from` makes the change only while the seat is still in one of those states: a ban, a decline or a leave in the meantime stands.
+ * `seats` makes it only while fewer than that many are taken, counted by the write itself, so two people cannot both get the last.
+ */
 export async function setMemberStatus(
   db: Db,
   clubId: string,
@@ -278,7 +299,22 @@ export async function setMemberStatus(
   status: ClubMemberStatus,
   extra: Partial<typeof clubMembers.$inferInsert> = {},
   from?: ClubMemberStatus[],
+  seats: number | null = null,
 ): Promise<ClubMember | null> {
+  const others = alias(clubMembers, "others");
+  const taken = db
+    .select({ n: sql`count(*)` })
+    .from(others)
+    .where(
+      and(
+        eq(others.clubId, clubId),
+        ne(others.userId, userId),
+        or(
+          inArray(others.status, SEATED),
+          and(eq(others.status, "pending_payment"), gt(others.payBy, new Date())),
+        ),
+      ),
+    );
   const [row] = await db
     .update(clubMembers)
     // The leader's leave to see the earnings goes with the seat, and does not come back with a new one.
@@ -292,6 +328,7 @@ export async function setMemberStatus(
         eq(clubMembers.clubId, clubId),
         eq(clubMembers.userId, userId),
         from && inArray(clubMembers.status, from),
+        seats === null ? undefined : sql`${taken} < ${seats}`,
       ),
     )
     .returning();
@@ -333,28 +370,22 @@ export async function listWaitlisted(db: Db): Promise<{ readId: string; userId: 
     .select({ readId: clubMembers.clubId, userId: clubMembers.userId })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
-    .where(
-      and(
-        eq(clubMembers.status, "waitlisted"),
-        isNotNull(clubs.publishedAt),
-        isNull(clubs.finishedAt),
-        isNull(clubs.cancelledAt), // codespell:ignore
-      ),
-    )
+    .where(and(eq(clubMembers.status, "waitlisted"), running))
     .orderBy(asc(clubMembers.requestedAt));
 }
 
-export async function listActiveMemberIds(
-  db: Db,
-  clubId: string,
-  exclude?: string,
-): Promise<string[]> {
+async function memberIds(db: Db, clubId: string, statuses: readonly ClubMemberStatus[]) {
   const rows = await db
     .select({ userId: clubMembers.userId })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED)));
-  return rows.map((r) => r.userId).filter((id) => id !== exclude);
+    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, statuses)));
+  return rows.map((r) => r.userId);
 }
+
+export const listActiveMemberIds = async (db: Db, clubId: string, exclude?: string) =>
+  (await memberIds(db, clubId, SEATED)).filter((id) => id !== exclude);
+
+export const listInvitedIds = (db: Db, clubId: string) => memberIds(db, clubId, ["invited"]);
 
 export * from "./clubs-events";
 export * from "./clubs-threads";

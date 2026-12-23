@@ -1,18 +1,17 @@
 // A read's or a book club's meetings, by the gate: a seat sees them and answers; the people leading, the member who started one in
 // a book club, and its host change it or call it off. Each change raises the meeting's revision and tells the people it touches.
-import type { MeetingRepeat } from "@foxing/types";
+import type { MeetingRepeat, CreateMeetingInput, UpdateMeetingInput } from "@foxing/types";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { emit, type EventActor } from "../events";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { bookChapters, clubs, clubThreads } from "../schema";
-import type { CreateMeetingInput, UpdateMeetingInput } from "../validators/clubs";
 import { clubLets, isBookClub } from "./book-clubs";
-import { requireClub, requireModerator, type SeatBilling } from "./club-guards";
+import { mayEnd, requireClub, requireModerator, seatIn, type SeatBilling } from "./club-guards";
 import { requireFreeRsvp } from "./club-money";
-import { mayEnd, seatIn } from "./club-polls-meetings";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
+import { tellHost } from "./meeting-host";
 import { knownZone } from "./push";
 import { zonedInstant } from "./read-schedule";
 import { assertMayHost } from "./video-rooms";
@@ -78,7 +77,7 @@ function repeatOf(first: Date, repeat: MeetingRepeat, n: number, timeZone: strin
 async function checked(
   db: Db,
   club: Club,
-  input: UpdateMeetingInput,
+  input: Omit<UpdateMeetingInput, "weeksLater">,
   was?: Meeting,
 ): Promise<Partial<clubsRepo.MeetingValues>> {
   assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
@@ -147,7 +146,9 @@ async function chapterRun(db: Db, read: Club, from: string, to: string) {
 /** Everyone seated but the person acting and, for a meeting already answered, the people who said they are not coming. */
 async function tell(db: Db, actor: EventActor, club: Club, meeting: Meeting, news?: string) {
   let recipientIds = await clubsRepo.listActiveMemberIds(db, club.id, actor.userId);
-  if (news) {
+  // A new meeting's host is told that it is theirs (tellHost), which says as much.
+  if (!news) recipientIds = recipientIds.filter((id) => id !== meeting.hostId);
+  else {
     const out = new Set(
       (await clubsRepo.listRsvps(db, meeting.id))
         .filter((r) => r.status === "not_going")
@@ -202,7 +203,10 @@ export async function createMeeting(
     };
   }).map((row) => ({ ...row, isRecurring: !!seriesId }));
   const [meeting] = await clubsRepo.createMeetings(db, readId, actor.userId, rows);
-  if (!past) await tell(db, actor, club, meeting);
+  if (!past) {
+    await tellHost(db, actor, club, meeting);
+    await tell(db, actor, club, meeting);
+  }
   return meeting;
 }
 
@@ -223,14 +227,21 @@ export async function updateMeeting(
   db: Db,
   actor: EventActor,
   meetingId: string,
-  input: UpdateMeetingInput,
+  { weeksLater, ...input }: UpdateMeetingInput,
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
+  const club = await requireClub(db, meeting.clubId);
+  if (weeksLater)
+    input.meetingDate = repeatOf(
+      meeting.meetingDate,
+      "weekly",
+      weeksLater,
+      knownZone(actor.timezone ?? club.timezone),
+    ).getTime();
   if (input.meetingDate !== undefined && +input.meetingDate !== meeting.meetingDate.getTime())
     await leadersOnceBegun(db, actor.userId, meeting);
   if (meeting.isCancelled) throw domainErrors.conflict("This meeting was called off.");
-  const club = await requireClub(db, meeting.clubId);
   const set = await checked(db, club, input, meeting);
   const moved = set.meetingDate ? set.meetingDate.getTime() - meeting.meetingDate.getTime() : 0;
   const length =
@@ -251,7 +262,7 @@ export async function updateMeeting(
       ...shared
     } = set;
     for (const later of await clubsRepo.listFollowing(db, meeting)) {
-      if (later.id === meeting.id) continue;
+      if (later.id === meeting.id || later.isCancelled) continue;
       const starts = new Date(later.meetingDate.getTime() + moved);
       const ends =
         length === undefined
@@ -268,6 +279,7 @@ export async function updateMeeting(
     }
   }
   const upcoming = changed.meetingDate.getTime() > Date.now();
+  if (upcoming && changed.hostId !== meeting.hostId) await tellHost(db, actor, club, changed);
   if (
     upcoming &&
     WHERE_AND_WHEN.some(
@@ -307,30 +319,25 @@ export async function cancelMeeting(
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
   if (!meeting.isCancelled) await leadersOnceBegun(db, actor.userId, meeting);
-  // Asking again finishes the refunds that failed.
-  if (meeting.isCancelled) {
-    await billing.closeMeetingBilling(meeting.id);
-    return meeting;
-  }
+  const all = scope === "following" ? await clubsRepo.listFollowing(db, meeting) : [meeting];
   const off = { isCancelled: true, cancelledAt: new Date() };
-  const rest = scope === "following" ? await clubsRepo.listFollowing(db, meeting) : [];
-  for (const later of rest)
-    if (later.id !== meeting.id) await clubsRepo.updateMeeting(db, later.id, off);
-  const called = await clubsRepo.updateMeeting(db, meeting.id, off);
-  // Called off first, so nothing more is sold for them; then every ticket and share goes back.
-  for (const gone of new Set([meeting.id, ...rest.map((m) => m.id)]))
-    await billing.closeMeetingBilling(gone);
-  if (meeting.meetingDate.getTime() > Date.now()) {
-    const club = await requireClub(db, meeting.clubId);
+  const now = all.filter((m) => !m.isCancelled);
+  for (const each of now) Object.assign(each, await clubsRepo.updateMeeting(db, each.id, off));
+  if (now.length > 0 && meeting.meetingDate.getTime() > Date.now())
     await tell(
       db,
       actor,
-      club,
-      called,
-      rest.length > 1 ? "Meetings called off" : "A meeting was called off",
+      await requireClub(db, meeting.clubId),
+      now[0],
+      now.length > 1 ? "Meetings called off" : "A meeting was called off",
     );
-  }
-  return called;
+  // Called off first, so nothing more is sold for them; then every ticket and share goes back. Each meeting is tried, the first
+  // failure is then thrown, and asking again finishes the refunds that failed.
+  const failed: unknown[] = [];
+  for (const { id } of all)
+    await billing.closeMeetingBilling(id).catch((err: unknown) => failed.push(err));
+  if (failed.length > 0) throw failed[0];
+  return all.find((m) => m.id === meeting.id) ?? meeting;
 }
 
 /** An answer, and what the person is bringing. "going" past the limit joins the waiting list; a place given up goes to its first. */
@@ -369,7 +376,7 @@ export async function markAttended(
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
   const seat = await clubsRepo.getMembership(db, meeting.clubId, input.userId);
-  if (!seat) throw domainErrors.validation("That person is not a member.");
+  if (!isActiveMember(seat?.status)) throw domainErrors.validation("That person is not a member.");
   await clubsRepo.setAttended(db, meetingId, input.userId, input.attended);
   return meeting;
 }
@@ -417,7 +424,7 @@ export async function discussable(db: Db, club: Club) {
     ? await db
         .select({ id: bookChapters.id, bookId: bookChapters.bookId, title: bookChapters.title })
         .from(bookChapters)
-        .where(and(inArray(bookChapters.bookId, bookIds), eq(bookChapters.isBody, true)))
+        .where(and(inList(bookChapters.bookId, bookIds), eq(bookChapters.isBody, true)))
         .orderBy(bookChapters.position)
     : [];
   return reads.map((r) => ({

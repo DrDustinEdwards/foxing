@@ -1,6 +1,6 @@
 // Foxing Admin tools for the catalog: inspect, edit and check books.
 import { z } from "zod";
-import { READ_ONLY, offsetOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
+import { READ_ONLY } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
   apiPage,
@@ -15,9 +15,30 @@ import {
   inputError,
   limitSchema,
   ok,
+  pageQuery,
   querySchema,
+  renamed,
   type ToolDefinition,
 } from "./tool-kit";
+
+/** The genre slugs the admin API takes (GENRES in packages/types); test/wrapper.test.ts holds the two lists equal. */
+export const GENRES = [
+  "literary-fiction",
+  "mystery",
+  "adventure",
+  "fantasy",
+  "drama",
+  "romance",
+  "science-fiction",
+  "children",
+  "biography",
+  "historical-fiction",
+  "philosophy",
+  "poetry",
+  "short-stories",
+  "humor",
+  "horror",
+] as const;
 
 export const catalogTools: ToolDefinition[] = [
   {
@@ -27,7 +48,7 @@ export const catalogTools: ToolDefinition[] = [
       title: "Find catalog books",
       description:
         "Searches the catalog by title or author, most recently updated first, a page at a time. Each " +
-        "has id, title, author, slug (its page is foxing.app/books/<slug>), sourceType, isStaffPick and " +
+        "has id, title, author, slug (its page is foxing.app/books/<slug>), sourceType, isStaffPick, and " +
         "publicationYear. Use the id with foxing_edit_book or foxing_set_book_of_month.",
       inputSchema: z.strictObject({ query: querySchema, limit: limitSchema, cursor: cursorSchema }),
       outputSchema: apiPage,
@@ -39,10 +60,9 @@ export const catalogTools: ToolDefinition[] = [
         "/books",
         {
           q: args.query as string | undefined,
-          limit: args.limit as number | undefined,
-          offset: args.cursor ? offsetOf(args) : undefined,
+          ...pageQuery(args),
         },
-        null,
+        READER_DATA,
         signal,
       ),
   },
@@ -54,7 +74,7 @@ export const catalogTools: ToolDefinition[] = [
       title: "Edit a book's metadata or staff pick",
       description:
         "Corrects one catalog book and reports what was applied. Pass any of title, author, " +
-        "description, publication_year, publisher and subjects to change those fields (null clears an " +
+        "description, publication_year, publisher, and subjects to change those fields (null clears an " +
         "optional one), and/or staff_pick to feature or unfeature it with an optional note. Fields left " +
         "out are not touched. The admin API validates every field and records the change in Foxing's " +
         "admin audit log.",
@@ -66,9 +86,10 @@ export const catalogTools: ToolDefinition[] = [
         publication_year: z.number().int().nullable().optional(),
         publisher: z.string().max(500).nullable().optional(),
         subjects: z
-          .array(z.string().regex(/^[a-z-]{1,40}$/))
+          .array(z.enum(GENRES))
           .nullable()
-          .optional(),
+          .optional()
+          .describe("Foxing's genres, replacing the book's list."),
         staff_pick: z
           .strictObject({
             on: z.boolean().describe("true features the book as a staff pick, false removes it."),
@@ -95,23 +116,19 @@ export const catalogTools: ToolDefinition[] = [
     handler: (env, args, signal) =>
       guarded(async () => {
         const id = encodeURIComponent(String(args.book_id));
-        const fields: Record<string, unknown> = {};
-        const map: Record<string, string> = {
+        const fields = renamed(args, {
           title: "title",
           author: "author",
           description: "description",
           publication_year: "publicationYear",
           publisher: "publisher",
           subjects: "subjects",
-        };
-        for (const [from, to] of Object.entries(map)) {
-          if (args[from] !== undefined) fields[to] = args[from];
-        }
+        });
         const pick = args.staff_pick as { on: boolean; note?: string | null } | undefined;
         if (Object.keys(fields).length === 0 && !pick) {
           return inputError(
             "Nothing to change. Pass at least one of title, author, description, publication_year, " +
-              "publisher, subjects or staff_pick.",
+              "publisher, subjects, or staff_pick.",
           );
         }
         const preview = { book_id: args.book_id, fields, staff_pick: pick ?? null };
@@ -143,11 +160,11 @@ export const catalogTools: ToolDefinition[] = [
       description:
         "Audits every book in the catalog for data problems and returns counts for all checks plus the " +
         "affected books, errors first, a page at a time. Checks: missing_cover, cover_not_hosted (cover " +
-        "is not on Foxing's covers host), missing_description, missing_epub, missing_year and " +
+        "is not on Foxing's covers host), missing_description, missing_epub, missing_year, and " +
         "missing_subjects (these four only for catalog books, not reader-added community ones), " +
         "invalid_isbn (wrong length or failing check digit), isbn_mismatch (ISBN-10 and ISBN-13 are " +
         "different editions), duplicate_isbn, duplicate_gutenberg_id, duplicate_title_author (a " +
-        "possible duplicate: case, accents, punctuation and a leading article are ignored), " +
+        "possible duplicate: case, accents, punctuation, and a leading article are ignored), " +
         "bad_retailer_link (a Bookshop.org or Amazon link that is not an https link to that retailer). " +
         "Also counts published Book of the Month entries and celebrity picks with no book " +
         "(publishedWithoutBook). Start with no arguments for the counts; pass check to list one " +
@@ -194,8 +211,7 @@ export const catalogTools: ToolDefinition[] = [
         "/catalog-health",
         {
           check: args.check as string | undefined,
-          limit: args.limit as number | undefined,
-          offset: args.cursor ? offsetOf(args) : undefined,
+          ...pageQuery(args),
         },
         READER_DATA,
         signal,

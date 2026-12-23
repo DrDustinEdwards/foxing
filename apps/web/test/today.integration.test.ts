@@ -200,6 +200,7 @@ describe("Today and the daily message (api -> core -> D1)", () => {
 
   it("leaves out a read the viewer has no seat in, and lists one that waits on them", async () => {
     await seat("ann", "r1", "invited");
+    await db().update(schema.readChapters).set({ opensAt: new Date() });
     const page = (await (await call("/today", { user: "ann" })).json()) as TodayPage;
     expect(page.reads).toEqual([]);
     expect(page.waiting).toHaveLength(1);

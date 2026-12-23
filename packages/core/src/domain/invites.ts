@@ -1,15 +1,14 @@
 // Inviting people by username to a read or a book club. An invitation is a seat row in "invited": the person is told, sees the read
 // even when it is link-only, and joins past the leader's approval. Nothing here says why a name could not be invited.
-import type { Db } from "../db";
+import { and, eq } from "drizzle-orm";
+import { inList, type Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
-import { getProfileByUsername } from "../repositories/profiles";
 import { blockedWithLeaders } from "../repositories/safety";
+import { clubMembers, profiles } from "../schema";
 import { requireClub, requireModerator } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canJoinFrom } from "./membership";
-
-export const INVITES_AT_ONCE = 50;
 
 /**
  * The people leading invite by username, many at once. A name is passed over, without a reason, when nobody has it, when the person
@@ -23,35 +22,39 @@ export async function inviteByUsername(
 ): Promise<{ invited: string[]; skipped: string[] }> {
   await requireModerator(db, readId, actor.userId);
   const read = await requireClub(db, readId);
-  if (!read.publishedAt || read.cancelledAt || read.isForum)
-    throw domainErrors.conflict("Publish it before you invite people.");
+  if (read.isForum) throw domainErrors.conflict("A book's forum is open to everyone already.");
+  if (read.cancelledAt) throw domainErrors.conflict("This read was canceled.");
+  if (!read.publishedAt) throw domainErrors.conflict("Publish it before you invite people.");
   if (read.clubId) throw domainErrors.conflict("Its book club's members are seated already.");
-  const invited: string[] = [];
-  const skipped: string[] = [];
-  for (const name of new Set(usernames.map((u) => u.trim().replace(/^@/, "").toLowerCase()))) {
-    if (!name) continue;
-    const person = await getProfileByUsername(db, name);
-    const seat = person && (await clubsRepo.getMembership(db, readId, person.id));
-    const may =
-      !!person &&
-      person.id !== actor.userId &&
-      (!seat || (canJoinFrom(seat.status) && seat.status !== "invited")) &&
-      !(await blockedWithLeaders(db, person.id, readId));
-    if (!may) {
-      skipped.push(name);
-      continue;
-    }
-    await clubsRepo.upsertMembership(db, readId, person.id, {
-      status: "invited",
-      role: "member",
-      invitedBy: actor.userId,
-    });
+  const names = [...new Set(usernames.map((u) => u.trim().replace(/^@/, "").toLowerCase()))].filter(
+    Boolean,
+  );
+  const people = await db
+    .select({ id: profiles.id, username: profiles.username, status: clubMembers.status })
+    .from(profiles)
+    .leftJoin(clubMembers, and(eq(clubMembers.userId, profiles.id), eq(clubMembers.clubId, readId)))
+    .where(inList(profiles.username, names));
+  const blocked = await blockedWithLeaders(
+    db,
+    people.map((p) => p.id),
+    readId,
+  );
+  const asked = people.filter(
+    (p) =>
+      p.id !== actor.userId &&
+      (!p.status || (canJoinFrom(p.status) && p.status !== "invited")) &&
+      !blocked.has(p.id),
+  );
+  const seat = { status: "invited", role: "member", invitedBy: actor.userId } as const;
+  const writes = asked.map((p) => clubsRepo.upsertMembership(db, readId, p.id, seat));
+  if (writes.length > 0) {
+    await db.batch(writes as [(typeof writes)[0], ...typeof writes]);
     await emit(db, "read.seat.invited", actor, {
-      userId: person.id,
+      recipientIds: asked.map((p) => p.id),
       readId,
       readTitle: read.name,
     });
-    invited.push(name);
   }
-  return { invited, skipped };
+  const invited = names.filter((name) => asked.some((p) => p.username === name));
+  return { invited, skipped: names.filter((name) => !invited.includes(name)) };
 }
