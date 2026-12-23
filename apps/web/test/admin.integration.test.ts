@@ -3,7 +3,7 @@ import { createDb, schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
 // The admin surface is gated on ADMIN_EMAIL and CO_OWNER_EMAILS (vitest.config.ts) and every mutation is audited.
 // The x-test-user stub stands in for the Better Auth session.
@@ -174,8 +174,15 @@ describe("admin write surface gate + audit log", () => {
   it("verifies a club, and takes it back, for an admin alone", async () => {
     const db = createDb(env.DB);
     await db.delete(schema.clubs);
-    await db.insert(schema.clubs).values({ id: "c1", name: "C", creatorId: "reader" });
-    const verified = async () => (await db.select().from(schema.clubs))[0].isVerified;
+    await db.insert(schema.clubs).values([
+      { id: "c1", name: "C", creatorId: "reader" },
+      { id: "f1", name: "A book's talk page", creatorId: "admin", isForum: true },
+    ]);
+    const verified = async () =>
+      (await db.select().from(schema.clubs).where(eq(schema.clubs.id, "c1")))[0].isVerified;
+    // A book's talk page is a row here too, and no club.
+    const listed = await call("/admin/clubs", { headers: { "x-test-user": "admin" } });
+    expect(((await listed.json()) as Page<{ id: string }>).items.map((c) => c.id)).toEqual(["c1"]);
     expect((await post("/admin/clubs/c1/verify", "reader", { on: true })).status).toBe(403);
     expect((await post("/admin/clubs/gone/verify", "admin", { on: true })).status).toBe(404);
     expect(await verified()).toBe(false);
@@ -537,6 +544,14 @@ describe("admin operator bearer", () => {
     expect(await ids("/admin/picks?club_id=ec&limit=2")).toEqual(["a", "b", 2]);
     expect(await ids("/admin/picks?club_id=ec&limit=2&offset=2")).toEqual(["c", null]);
     expect(await ids("/admin/botm?limit=1")).toEqual(["m2", 1]);
+    // A month has one pick.
+    await seedBook("botm-book");
+    const taken = await post("/admin/botm", "admin", {
+      bookId: "botm-book",
+      year: 2026,
+      month: 2,
+    });
+    expect(taken.status).toBe(409);
   });
 
   it("answers 404 for an unknown user and 422 for a bad limit", async () => {
