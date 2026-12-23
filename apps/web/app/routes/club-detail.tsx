@@ -8,6 +8,7 @@ import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
+import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
 import { GiveSection } from "~/components/clubs/club-money";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
@@ -20,16 +21,20 @@ import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
+import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, reader, userId, url } = await openPage(context, request);
+  const { env, db, reader, userId, url } = await openPage(context, request);
   // A link-only club opens to a person who is not in it only with its code.
   const code = url.searchParams.get("code") ?? undefined;
-  const page = await views.bookClubPage(db, params.slug, userId, code);
+  const page = await views.bookClubPage(db, params.slug, userId, {
+    code,
+    affiliate: affiliateConfig(env),
+  });
   // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
   if (!reader) {
     if (page?.club.visibility !== "public") throw redirect(signInFrom(request));
@@ -96,6 +101,7 @@ function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null 
           ))}
         </div>
       )}
+      <GetTheBook page={props.page} />
       {signIn ? (
         <SignInToJoin href={signIn} />
       ) : (
@@ -153,6 +159,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
                 ))}
               </div>
             )}
+            <GetTheBook page={page} />
             {leads ? <PickBook clubId={club.id} slug={club.slug ?? club.id} /> : null}
           </section>
           <ThreadsSection
@@ -244,6 +251,7 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
               personName(null)
             )}{" "}
             · {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
+            <ClubMark club={club} />
           </p>
         </div>
         {page.view === "member" ? (

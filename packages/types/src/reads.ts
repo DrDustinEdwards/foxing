@@ -478,5 +478,11 @@ export interface SetSeatRoleInput {
 
 /** Current seats whose reader ticked the box. The leader only, never a co-leader. */
 export interface ReadEmails {
-  emails: { userId: string; name: string; email: string; sharedAt: number }[];
+  emails: {
+    userId: string;
+    name: string;
+    email: string;
+    sharedAt: number;
+    joinedAt: number | null;
+  }[];
 }

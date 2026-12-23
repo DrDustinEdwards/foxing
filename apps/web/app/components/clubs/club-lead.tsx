@@ -15,6 +15,7 @@ import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
 import { ClubFields, clubFieldsFrom } from "./club-fields";
+import { ClubOwnLinks } from "./club-links";
 
 // The book search is the heaviest thing on the club's page and only its leaders use it, so it loads on demand.
 const BookCombobox = lazy(() =>
@@ -154,6 +155,8 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
       {leading.joinCode ? (
         <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
       ) : null}
+
+      <ClubOwnLinks club={club} leading={leading} isLeader={isLeader} />
 
       {isLeader ? (
         <>

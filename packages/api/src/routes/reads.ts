@@ -46,7 +46,7 @@ export const readRoutes = new Hono<Env>();
 export const readBilling = (c: Context<Env>) =>
   seatBilling(money(c), (email) => isAdminEmail(c.env, email));
 
-const affiliateOf = (c: Context<Env>) => ({
+export const affiliateOf = (c: Context<Env>) => ({
   bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
   amazonTag: c.env.AMAZON_ASSOC_TAG || null,
 });
@@ -417,8 +417,9 @@ readRoutes.post("/reads/:id/emails/export", rateLimit("write"), async (c) => {
     name: e.name,
     email: e.email,
     shared: new Date(e.sharedAt).toISOString(),
+    joined: e.joinedAt ? new Date(e.joinedAt).toISOString() : "",
   }));
-  return c.body(recordsCsv(rows, ["name", "email", "shared"]), 200, {
+  return c.body(recordsCsv(rows, ["name", "email", "shared", "joined"]), 200, {
     "Content-Type": CSV_CONTENT_TYPE,
     "Content-Disposition": `attachment; filename="read-${readId}-emails.csv"`,
     "Cache-Control": "private, no-store",

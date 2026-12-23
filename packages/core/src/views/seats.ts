@@ -2,7 +2,7 @@
 // each person's progress. An email address goes to the leader alone, and only for a current seat whose reader ticked the box.
 import type * as W from "@foxing/types";
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db";
 import { canModerate, SEATED } from "../domain/membership";
 import { orderViews } from "../domain/orders";
@@ -125,26 +125,50 @@ export async function readPeople(
   };
 }
 
-/** The addresses the leader may see: current seats whose reader ticked the box. */
-export async function readEmails(db: Db, readId: string, leaderId: string): Promise<W.ReadEmails> {
-  const rows = await db
+/** Current seats with each person's name, oldest first. */
+function seated(db: Db, clubId: string, ...only: (SQL | undefined)[]) {
+  return db
     .select({
       userId: clubMembers.userId,
       name: sql<string>`coalesce(${profiles.displayName}, ${profiles.username}, ${user.name})`,
+      username: profiles.username,
       email: user.email,
+      role: clubMembers.role,
       sharedAt: clubMembers.shareEmailAt,
+      joinedAt: clubMembers.joinedAt,
     })
     .from(clubMembers)
     .innerJoin(user, eq(user.id, clubMembers.userId))
     .leftJoin(profiles, eq(profiles.id, clubMembers.userId))
-    .where(
-      and(
-        eq(clubMembers.clubId, readId),
-        eq(clubMembers.shareEmail, true),
-        inArray(clubMembers.status, SEATED),
-        ne(clubMembers.userId, leaderId),
-      ),
-    )
-    .orderBy(clubMembers.shareEmailAt);
-  return { emails: rows.map((r) => ({ ...r, sharedAt: ms(r.sharedAt) ?? 0 })) };
+    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.status, SEATED), ...only));
+}
+
+/** Current seats whose reader ticked the box, for the leader alone. */
+export async function readEmails(db: Db, readId: string, leaderId: string): Promise<W.ReadEmails> {
+  const rows = await seated(
+    db,
+    readId,
+    eq(clubMembers.shareEmail, true),
+    ne(clubMembers.userId, leaderId),
+  ).orderBy(clubMembers.shareEmailAt);
+  return {
+    emails: rows.map(({ userId, name, email, sharedAt, joinedAt }) => ({
+      userId,
+      name,
+      email,
+      sharedAt: ms(sharedAt) ?? 0,
+      joinedAt: ms(joinedAt),
+    })),
+  };
+}
+
+/** The leaders' file of who is in a book club: a name, a username, the role and the day each joined. No email is in it. */
+export async function clubMembersFile(db: Db, clubId: string) {
+  const rows = await seated(db, clubId).orderBy(clubMembers.joinedAt);
+  return rows.map((r) => ({
+    name: r.name,
+    username: r.username ?? "",
+    role: r.role === "owner" ? "leader" : r.role === "moderator" ? "co-leader" : "member",
+    joined: r.joinedAt?.toISOString().slice(0, 10) ?? "",
+  }));
 }

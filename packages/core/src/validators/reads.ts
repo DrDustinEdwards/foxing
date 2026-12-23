@@ -116,6 +116,9 @@ export const updateBookClubInput = z
     goalBooks: clubFields.goalBooks.nullable(),
     rules: clubFields.rules.nullable(),
     welcome: clubFields.welcome.nullable(),
+    // The club's own shop and site. Its page shows them once Foxing has verified the club.
+    shopUrl: webUrl(300).nullable(),
+    websiteUrl: webUrl(300).nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });

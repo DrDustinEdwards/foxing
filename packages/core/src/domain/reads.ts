@@ -76,8 +76,9 @@ export async function usableBook(db: Db, userId: string, bookId: string): Promis
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
 }
 
-/** A read's changes; a book club's own row may also take yearly dues (validators: updateBookClubInput). */
-type ReadPatch = Omit<UpdateReadInput, "price"> & Pick<UpdateBookClubInput, "price">;
+/** A read's changes; a book club's own row may also take yearly dues and its own links (validators: updateBookClubInput). */
+type ReadPatch = Omit<UpdateReadInput, "price"> &
+  Pick<UpdateBookClubInput, "price" | "shopUrl" | "websiteUrl">;
 
 function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const { price } = input;
@@ -98,6 +99,8 @@ function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
     joinQuestions: input.joinQuestions,
     rules: input.rules,
     welcome: input.welcome,
+    shopUrl: input.shopUrl,
+    websiteUrl: input.websiteUrl,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,

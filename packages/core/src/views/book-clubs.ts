@@ -2,6 +2,7 @@
 // reading, and nothing else: no talk, polls or people. A link-only club is "not found" without its code.
 import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
+import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import type { Db } from "../db";
 import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
@@ -12,7 +13,7 @@ import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
 import { forYou } from "./finding";
-import { readCards, withSeats } from "./reads";
+import { booksOf, readCards, withSeats } from "./reads";
 import { mySeat, readPeople } from "./seats";
 
 type Row = clubsRepo.Club;
@@ -58,6 +59,9 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
             }
           : null,
       reading: reads[i],
+      isVerified: r.isVerified,
+      websiteUrl: r.isVerified ? r.websiteUrl : null,
+      shopUrl: r.isVerified ? r.shopUrl : null,
     };
   });
 }
@@ -114,6 +118,44 @@ export async function bookClubCard(db: Db, club: Row): Promise<W.BookClubCard> {
   return (await cards(db, [club]))[0];
 }
 
+/** Where to get each book the club is reading, one entry a book. */
+async function getTheBook(
+  db: Db,
+  reading: W.ReadCard[],
+  affiliate?: AffiliateConfig,
+): Promise<W.ClubBookLinks[]> {
+  const rows = await booksOf(
+    db,
+    reading.map((r) => ({ currentBookId: r.book?.id ?? null })),
+  );
+  return [...rows.values()].map((b) => ({
+    bookId: b.id,
+    title: b.title,
+    links: buyLinks(b, affiliate),
+  }));
+}
+
+const day = (at: Date | null) => at?.toISOString().slice(0, 10) ?? "";
+
+/** The leaders' file of what the club has read and is reading, oldest first. */
+export async function clubBooksFile(db: Db, clubId: string) {
+  const reads = await clubReads(db, clubId);
+  const rows = [...reads.reading, ...reads.before].sort(
+    (a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0),
+  );
+  const found = await booksOf(db, rows);
+  const reading = new Set(reads.reading.map((r) => r.id));
+  return rows.map((r) => {
+    const book = found.get(r.currentBookId ?? "");
+    return {
+      title: book?.title ?? r.name,
+      author: book?.author ?? "",
+      started: r.startsOn ?? day(r.publishedAt),
+      status: reading.has(r.id) ? "reading" : "finished",
+    };
+  });
+}
+
 /**
  * Where a row's page is, for the web's two addresses: a book club's at /clubs/:slug, a read's at /reads/:slug. Each page asks this
  * only when its own view found nothing, and sends the visitor to the other. A row the visitor could not find on their own (link-only
@@ -137,18 +179,24 @@ export async function bookClubPage(
   db: Db,
   idOrSlug: string,
   viewerId: string | null,
-  code?: string,
+  opts: { code?: string; affiliate?: AffiliateConfig } = {},
 ): Promise<W.BookClubPage | null> {
   const club =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
   if (!club || !isBookClub(club)) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, club.id, viewerId) : null;
   const card = await bookClubCard(db, club);
+  const links = await getTheBook(db, card.reading, opts.affiliate);
 
   if (!seat || !viewerId || !isActiveMember(seat.status)) {
     const known = !!seat && seat.status !== "banned" && seat.status !== "left";
-    if (club.visibility === "private" && !known && code !== club.joinCode) return null;
-    return { view: "public", club: card, seat: seat ? await mySeat(db, seat) : null };
+    if (club.visibility === "private" && !known && opts.code !== club.joinCode) return null;
+    return {
+      view: "public",
+      club: card,
+      seat: seat ? await mySeat(db, seat) : null,
+      getTheBook: links,
+    };
   }
 
   const leads = canModerate(seat.role as W.SeatRole);
@@ -164,6 +212,7 @@ export async function bookClubPage(
     view: "member",
     club: card,
     seat: await mySeat(db, seat),
+    getTheBook: links,
     readBefore: await readCards(db, reads.before),
     people,
     threads,
@@ -175,6 +224,8 @@ export async function bookClubPage(
       joinQuestions: club.joinQuestions ?? [],
       joinCode: club.joinCode,
       waiting: (statuses.get("requested") ?? 0) + (statuses.get("waitlisted") ?? 0),
+      websiteUrl: club.websiteUrl,
+      shopUrl: club.shopUrl,
       drafts: await readCards(db, reads.drafts),
     },
   };
