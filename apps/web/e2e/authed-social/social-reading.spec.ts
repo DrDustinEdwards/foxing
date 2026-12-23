@@ -328,7 +328,7 @@ test.describe("social reading: three-reader gate", () => {
     await tapOpen(bPassage, attribution);
 
     // Reply via the visible composer in the popover.
-    const replyText = `reply-${Date.now().toString(36)}`;
+    const replyText = `I noticed that too. Read ${Date.now().toString(36)}.`;
     await attribution.getByPlaceholder(/reply to this passage/i).fill(replyText);
     await attribution.getByRole("button", { name: /^reply$/i }).click();
     await expect(attribution.getByText(replyText)).toBeVisible();
