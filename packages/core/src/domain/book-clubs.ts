@@ -103,21 +103,23 @@ export async function startClubRead(
   actor: EventActor,
   clubId: string,
   input: z.infer<typeof startClubReadInput>,
-  opts: { billing: SeatBilling; bucket?: R2Bucket; now?: Date },
+  opts: { billing: Pick<SeatBilling, "payoutsEnabled">; bucket?: R2Bucket; now?: Date },
 ): Promise<Row> {
   const club = await requireBookClub(db, clubId);
   await requireModerator(db, clubId, actor.userId);
   const now = opts.now ?? new Date();
+  const { fromPollId, ...fields } = input;
+  if (fromPollId) await requireWinner(db, clubId, fromPollId, input.bookId);
   const [book] = await db.select().from(books).where(eq(books.id, input.bookId));
   if (!book) throw domainErrors.notFound("Book not found.");
   const made = await createRead(db, actor, {
-    ...input,
+    ...fields,
     title: input.title ?? book.title,
     timezone: input.timezone ?? club.timezone,
     selfPaced: input.selfPaced ?? true,
     visibility: club.visibility as "public" | "private",
   });
-  let read = (await clubsRepo.updateClub(db, made.id, { clubId })) ?? made;
+  let read = (await clubsRepo.updateClub(db, made.id, { clubId, fromPollId })) ?? made;
   await seatMembers(db, read, await clubsRepo.listActiveMemberIds(db, clubId, actor.userId), now);
   if (!read.selfPaced) return read;
   const chapters = (await ensureChapters(db, opts.bucket, book))
@@ -132,6 +134,20 @@ export async function startClubRead(
     read = await publishRead(db, actor, read.id, opts.billing, now);
   }
   return read;
+}
+
+/** "Start this book" from a poll: the poll is this club's, it is closed, the book is one of its choices and it has started nothing yet. */
+async function requireWinner(db: Db, clubId: string, pollId: string, bookId: string) {
+  const poll = await clubsRepo.getPollById(db, pollId);
+  if (poll?.clubId !== clubId || !(poll.options ?? []).some((o) => o.bookId === bookId))
+    throw domainErrors.notFound("Poll not found.");
+  if (!poll.isClosed) throw domainErrors.conflict("Close the poll first.");
+  const [started] = await db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(eq(clubs.fromPollId, pollId))
+    .limit(1);
+  if (started) throw domainErrors.conflict("This poll has already started a book.");
 }
 
 /** The club's unfinished reads, drafts included: where a member's seat follows their place in the club. */

@@ -8,15 +8,9 @@ import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { FormError } from "../ui";
-import { must } from "~/lib/read-form";
+import { must, toField } from "~/lib/read-form";
 
 const LeadQuestions = lazy(() => import("./lead-questions"));
-
-/** A moment as a datetime-local field holds it, on the browser's clock. */
-function toField(at: number | null): string {
-  if (at === null) return "";
-  return new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 
 function IntroEditor({
   readId,

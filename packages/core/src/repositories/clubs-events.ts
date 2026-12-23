@@ -8,7 +8,8 @@ export type NewClubPoll = {
   title: string;
   description?: string;
   pollType?: string;
-  options: { id: string; label: string; bookId?: string }[];
+  maxChoices?: number;
+  options: { id: string; label: string; bookId?: string; startsAt?: number }[];
   closesAt?: number;
 };
 
@@ -28,6 +29,7 @@ export async function createPoll(
       pollType: input.pollType ?? "single",
       options: input.options,
       closesAt: toDate(input.closesAt),
+      maxChoices: input.maxChoices ?? null,
     })
     .returning();
   return row;

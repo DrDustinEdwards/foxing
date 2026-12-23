@@ -43,6 +43,7 @@ const pollOptionInput = z.object({
   id: z.string().min(1).max(64),
   label: z.string().min(1).max(240),
   bookId: z.string().min(1).optional(),
+  startsAt: z.number().int().optional(), // a date choice, epoch ms
 });
 
 export const createPollInput = z
@@ -50,8 +51,13 @@ export const createPollInput = z
     title: z.string().min(1).max(240),
     description: z.string().max(4000).optional(),
     pollType: pollType.optional(),
+    maxChoices: z.number().int().min(2).max(20).optional(),
     options: z.array(pollOptionInput).min(2).max(20),
     closesAt: z.number().int().optional(), // epoch ms
+  })
+  .refine((v) => !v.maxChoices || (v.pollType ?? "single") === "single", {
+    message: "Pick several is not a ranked poll.",
+    path: ["maxChoices"],
   })
   .refine((v) => new Set(v.options.map((o) => o.id)).size === v.options.length, {
     message: "option ids must be unique",

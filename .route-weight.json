@@ -42,7 +42,7 @@
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages"
     },
     "routes/demos/stats": {
-      "budget_bytes": 259000,
+      "budget_bytes": 259100,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages"
     },
     "routes/demos/year": {

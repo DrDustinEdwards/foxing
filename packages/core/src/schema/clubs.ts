@@ -16,7 +16,7 @@ import { bookChapters, books } from "./catalog";
 import { readingLists } from "./social";
 
 type Pace = { chaptersPerOpening: number; weekdays: number[] }; // ISO weekdays, 1 is Monday
-type PollOption = { id: string; label: string; bookId?: string };
+type PollOption = { id: string; label: string; bookId?: string; startsAt?: number };
 
 export const clubs = sqliteTable(
   "clubs",

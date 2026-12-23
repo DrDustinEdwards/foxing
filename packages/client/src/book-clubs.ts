@@ -113,6 +113,7 @@ export function useStartClubRead() {
   const api = useApi();
   return useWrite<{ clubId: string } & W.StartClubReadInput, { read: W.ReadInfo }>({
     write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/reads`, input),
-    invalidates: reads,
+    // A poll that started this read shows it, so the club's page is asked again too.
+    invalidates: () => [...reads(), keys.readPages],
   });
 }

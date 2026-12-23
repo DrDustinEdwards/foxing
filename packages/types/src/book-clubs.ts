@@ -86,4 +86,6 @@ export type UpdateBookClubInput = Partial<Omit<CreateBookClubInput, "about" | "c
  */
 export type StartClubReadInput = Partial<Omit<CreateReadInput, "bookId" | "visibility">> & {
   bookId: string;
+  /** The closed poll this book won, so the poll shows what it started. */
+  fromPollId?: string;
 };

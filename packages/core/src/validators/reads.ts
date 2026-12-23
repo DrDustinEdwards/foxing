@@ -89,7 +89,8 @@ export const startClubReadInput = z
   .object(readFields)
   .omit({ visibility: true })
   .partial()
-  .required({ bookId: true });
+  .required({ bookId: true })
+  .extend({ fromPollId: z.string().min(1).optional() });
 
 const chapterIds = z.array(z.string().min(1)).max(READ_CHAPTER_LIMIT);
 export const setScheduleInput = z.union([
