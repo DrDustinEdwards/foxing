@@ -29,7 +29,7 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { requireActive, requireClub, requireLeader } from "./club-guards";
+import { requireActive, requireClub } from "./club-guards";
 export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
