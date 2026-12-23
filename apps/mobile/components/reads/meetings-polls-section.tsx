@@ -55,14 +55,15 @@ function Section<T extends { id: string }>({
   );
 }
 
-/** A read's or a book club's meetings and polls. In a read its leaders add one; in a book club any member does (`member`). */
+/** A read's or a book club's meetings and polls. In a read its leaders add one; in a book club, whoever the club lets. */
 export function MeetingsPollsSection({
   readId,
   meetings,
   polls,
   leads,
   member,
-  canWrite = true,
+  canMeet = leads,
+  canPoll = leads,
 }: {
   readId: string;
   meetings: W.ReadMeeting[];
@@ -70,10 +71,11 @@ export function MeetingsPollsSection({
   leads: boolean;
   /** In a book club: the reader, who may close a poll they started. */
   member?: string | null;
-  canWrite?: boolean;
+  /** May schedule a meeting, and start a poll. */
+  canMeet?: boolean;
+  canPoll?: boolean;
 }) {
   const club = member !== undefined;
-  const adds = canWrite && (leads || club);
   // The poll's form, or the meeting's, which a date poll's winner opens on its date.
   const [form, setForm] = useState<"poll" | { startsAt: number | null } | null>(null);
   const { upcoming, past } = splitMeetings(meetings, useNow());
@@ -85,7 +87,7 @@ export function MeetingsPollsSection({
         title="Meetings"
         none="No meetings scheduled."
         add={
-          adds ? { label: "New meeting", onPress: () => setForm({ startsAt: null }) } : undefined
+          canMeet ? { label: "New meeting", onPress: () => setForm({ startsAt: null }) } : undefined
         }
         now={upcoming}
         before={past}
@@ -95,7 +97,7 @@ export function MeetingsPollsSection({
       <Section
         title="Polls"
         none="No open polls."
-        add={adds ? { label: "New poll", onPress: () => setForm("poll") } : undefined}
+        add={canPoll ? { label: "New poll", onPress: () => setForm("poll") } : undefined}
         now={polls.filter((p) => !p.isClosed)}
         before={polls.filter((p) => p.isClosed)}
         beforeLabel="closed polls"

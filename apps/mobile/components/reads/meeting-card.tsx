@@ -19,8 +19,7 @@ import { MeetingForm } from "@/components/reads/meeting-form";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { RoomEntry } from "@/components/video/room-entry";
-import { API_URL, sessionHeaders } from "@/lib/api";
-import { sharePrivateFile } from "@/lib/share-file";
+import { shareFromApi } from "@/lib/share-file";
 import { webUrlOrNull } from "@/lib/web-url";
 
 const CARD =
@@ -28,14 +27,7 @@ const CARD =
 
 /** The meeting as a calendar file, handed to whichever calendar the reader picks. */
 const toCalendar = (m: ReadMeeting) =>
-  sharePrivateFile(`foxing-meeting-${m.id}.ics`, "text/calendar", "Add to calendar", async () => {
-    const res = await fetch(`${API_URL}/api/v1/meetings/${m.id}.ics`, {
-      credentials: "omit",
-      headers: await sessionHeaders(),
-    });
-    if (!res.ok) throw new Error(`calendar ${res.status}`);
-    return res.text();
-  });
+  shareFromApi(`/meetings/${m.id}.ics`, "text/calendar", "Add to calendar");
 
 /** What the reader brings, kept as they type until they save it. */
 function Bringing({

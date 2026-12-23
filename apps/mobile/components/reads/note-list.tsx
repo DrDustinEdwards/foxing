@@ -1,8 +1,9 @@
 import { useDeleteAnnotation, useLikeAnnotation, usePinNote, useSaveNote } from "@foxing/client";
-import { personName } from "@foxing/client/read-words";
+import { HELD_WORDS, personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { Line } from "@/components/reads/lead-ui";
 import { ReportButton } from "@/components/safety/report-button";
 import { Button } from "@/components/ui/button";
 import { inputStyle } from "@/components/ui/form-field";
@@ -106,6 +107,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}
       </Text>
+      {note.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
       <View className="flex-row flex-wrap items-center">
         {own
           ? null

@@ -17,7 +17,7 @@ export function useSeatLink(): boolean {
 }
 
 /** The reads a list may show here: all of them where a seat may be bought, else only the free ones. */
-export function useJoinable(reads: ReadCard[]): ReadCard[] {
+export function useJoinable<R extends ReadCard>(reads: R[]): R[] {
   const seatLink = useSeatLink();
   return seatLink ? reads : reads.filter((r) => !r.price || r.price.kind === "group");
 }

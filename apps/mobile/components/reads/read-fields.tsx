@@ -8,7 +8,7 @@ import { ListingForm } from "@/components/reads/listing-form";
 import { FieldLabel } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import type { ReadFields as Fields } from "@foxing/client/read-form";
+import { JOINING_HELP, type ReadFields as Fields } from "@foxing/client/read-form";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -181,34 +181,39 @@ export function ReadFields({
         </View>
       )}
 
-      <Choice
-        label="Who can find it"
-        value={fields.visibility}
-        onChange={(visibility) => edit({ visibility })}
-        options={[
-          { value: "public", label: "Listed: anyone can find it" },
-          { value: "private", label: "Link only: people you send the link to" },
-        ]}
-      />
-      <Check
-        label="Approve each reader before they join"
-        on={fields.memberApproval}
-        onChange={(memberApproval) => edit({ memberApproval })}
-      />
-      <Check
-        label="For adults: readers confirm they are 18 or over"
-        on={fields.adultsOnly}
-        onChange={(adultsOnly) => edit({ adultsOnly })}
-      />
-      <TextField
-        short
-        label="Seat limit"
-        help="Leave empty for no limit."
-        keyboardType="number-pad"
-        maxLength={4}
-        value={fields.seatLimit}
-        onChangeText={(seatLimit) => edit({ seatLimit })}
-      />
+      {/* Every member of a club has a seat in what it reads: who may find, join and fill it is the club's to say. */}
+      {read?.club ? null : (
+        <>
+          <Choice
+            label="Who can find it"
+            value={fields.visibility}
+            onChange={(visibility) => edit({ visibility })}
+            options={[
+              { value: "public", label: "Listed: anyone can find it" },
+              { value: "private", label: "Link only: people you send the link to" },
+            ]}
+          />
+          <Check
+            label="Approve each reader before they join"
+            on={fields.memberApproval}
+            onChange={(memberApproval) => edit({ memberApproval })}
+          />
+          <Check
+            label="For adults: readers confirm they are 18 or over"
+            on={fields.adultsOnly}
+            onChange={(adultsOnly) => edit({ adultsOnly })}
+          />
+          <TextField
+            short
+            label="Seat limit"
+            help="Leave empty for no limit."
+            keyboardType="number-pad"
+            maxLength={4}
+            value={fields.seatLimit}
+            onChangeText={(seatLimit) => edit({ seatLimit })}
+          />
+        </>
+      )}
 
       <Choice
         label="Price"
@@ -230,6 +235,49 @@ export function ReadFields({
           onChangeText={(priceDollars) => edit({ priceDollars })}
         />
       )}
+      {/* A book club's read is joined through the club, which has its own rules, questions and welcome. */}
+      {read?.club ? null : <JoiningFields fields={fields} help={JOINING_HELP} onChange={edit} />}
     </View>
+  );
+}
+
+type Joining = Pick<Fields, "rules" | "joinQuestions" | "welcome">;
+
+/** What joining asks and says, for a read and for a book club. */
+export function JoiningFields({
+  fields,
+  help,
+  onChange,
+}: {
+  fields: Joining;
+  help: Joining;
+  onChange: (change: Partial<Joining>) => void;
+}) {
+  return (
+    <>
+      <TextField
+        label="Rules"
+        help={help.rules}
+        tall={90}
+        maxLength={5000}
+        value={fields.rules}
+        onChangeText={(rules) => onChange({ rules })}
+      />
+      <TextField
+        label="Questions for people who join"
+        help={help.joinQuestions}
+        tall={90}
+        value={fields.joinQuestions}
+        onChangeText={(joinQuestions) => onChange({ joinQuestions })}
+      />
+      <TextField
+        label="Welcome"
+        help={help.welcome}
+        tall={90}
+        maxLength={5000}
+        value={fields.welcome}
+        onChangeText={(welcome) => onChange({ welcome })}
+      />
+    </>
   );
 }

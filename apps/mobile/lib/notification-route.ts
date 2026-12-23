@@ -10,12 +10,14 @@ export function notificationRoute(n: {
   switch (n.type) {
     case "thread_reply":
     case "post_reply":
+    case "mention":
     case "announcement": {
       const threadId = str("threadId");
       return threadId ? `/reads/thread/${threadId}` : null;
     }
     case "club_approval":
     case "club_request":
+    case "club_ownership":
     case "poll":
     case "meeting_reminder": {
       const clubId = str("clubId");
