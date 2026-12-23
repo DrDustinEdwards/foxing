@@ -65,6 +65,7 @@ annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
   const input = await parseJson(c, saveNoteInput);
   const { shared, ...result } = await saveNote(c.get("db"), profile, input, {
     bucket: c.env.MEDIA,
+    screen: c.get("structuredCompanion"),
   });
   await noteChanged(c, shared);
   return c.json(result, 201);
@@ -73,7 +74,9 @@ annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
 annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, updateNoteInput);
-  const saved = await updateNote(c.get("db"), session.id, c.req.param("id"), input);
+  const saved = await updateNote(c.get("db"), session.id, c.req.param("id"), input, {
+    screen: c.get("structuredCompanion"),
+  });
   if (!saved) throw errors.notFound("Note not found.");
   const { shared, ...result } = saved;
   await noteChanged(c, shared);

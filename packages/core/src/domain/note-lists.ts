@@ -7,7 +7,7 @@ import { inList, type Db } from "../db";
 import type * as catalogRepo from "../repositories/catalog";
 import type { Annotation } from "../repositories/annotations";
 import * as readerSocial from "../repositories/reader-social";
-import { notBlocked } from "../repositories/safety";
+import { notBlocked, notHeld } from "../repositories/safety";
 import { annotations, bookChapters, books, clubMembers } from "../schema";
 import type { ClubMemberRole } from "../enums";
 import { hrefKey } from "./chapter-position";
@@ -77,6 +77,7 @@ function sharedIn(db: Db, viewerId: string | null, readId: string, chapterIds: s
         eq(annotations.clubId, readId),
         inList(annotations.chapterId, chapterIds),
         isNull(annotations.removedAt),
+        notHeld(annotations.heldAt, annotations.userId, viewerId),
         notBlocked(db, viewerId, annotations.userId),
       ),
     )
@@ -179,6 +180,7 @@ async function friendsNotes(db: Db, viewerId: string, bookId: string, chapterId?
         eq(annotations.visibility, "friends"),
         isNull(annotations.clubId),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         inList(annotations.userId, friends),
         chapterId
           ? eq(annotations.chapterId, chapterId)
@@ -234,6 +236,7 @@ export async function bookNotes(
         eq(annotations.clubId, gate.readId),
         inList(annotations.chapterId, guided),
         isNull(annotations.removedAt),
+        isNull(annotations.heldAt),
         ne(annotations.userId, viewerId),
         // The leaders' notes come with the guidance; anyone else's only where the group's talk is open.
         or(

@@ -11,7 +11,6 @@
     "routes/diary",
     "routes/feed",
     "routes/find-next-book",
-    "routes/gift",
     "routes/goals",
     "routes/highlights",
     "routes/import",
@@ -35,15 +34,16 @@
     "routes/today",
     "routes/vocabulary",
     "routes/write",
-    "routes/year"
+    "routes/year",
+    "routes/gift"
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 256650,
+      "budget_bytes": 256750,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared route list and client hooks gained club money and the gift page"
     },
     "routes/demos/stats": {
-      "budget_bytes": 259150,
+      "budget_bytes": 259250,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared route list and client hooks gained club money and the gift page"
     },
     "routes/demos/year": {

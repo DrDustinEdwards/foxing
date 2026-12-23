@@ -259,8 +259,9 @@ export async function readReports(
   );
   const last = rows.at(-1);
   return {
-    reports: rows.map(({ reportedUserId, createdAt, ...r }) => ({
+    reports: rows.map(({ reportedUserId, createdAt, held, ...r }) => ({
       ...r,
+      ...(held ? { held: true } : {}),
       targetType: r.targetType as W.ReportTarget,
       reason: r.reason as W.ReportReason,
       reported: people.get(reportedUserId ?? "") ?? null,
