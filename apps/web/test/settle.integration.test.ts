@@ -634,7 +634,11 @@ describe("a class's order", () => {
     await seedRead("c1", { priceKind: "group", priceCents: 800 });
     const body = {
       seatCount: 30,
-      invoice: { payerName: "Lincoln High", payerEmail: "office@lincoln.example" },
+      invoice: {
+        payerName: "Lincoln High",
+        payerEmail: "office@lincoln.example",
+        payerZip: "78701",
+      },
     };
     expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(200);
     const again = { ...body, invoice: { ...body.invoice, payerEmail: "Office@Lincoln.example" } };

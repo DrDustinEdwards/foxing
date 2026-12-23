@@ -141,6 +141,12 @@ describe("what a group's polls and meetings do by the clock", () => {
       .insert(schema.clubPollVotes)
       .values({ pollId: "due", userId: "ann", ranks: ["b"] });
 
+    // A closed club's poll waits with it, in case the club comes back.
+    await db()
+      .update(schema.clubs)
+      .set({ deletedAt: new Date(NOW) });
+    expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(0);
+    await db().update(schema.clubs).set({ deletedAt: null });
     expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(1);
     expect(await clubSweeps.closeDuePolls(db(), NOW)).toBe(0);
     const polls = await db().select().from(schema.clubPolls);

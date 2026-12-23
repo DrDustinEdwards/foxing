@@ -36,7 +36,9 @@ const SYSTEM: Record<ScreenKind, string> = {
     "advertisement, scam or repeated promotion, someone's private details such as a home address or phone number, or encouragement " +
     "to self-harm. Answer clear for everything else. Strong opinions, swearing, disagreement, and frank talk about what happens in " +
     "a book, including violence, sex, racism and suicide as subjects of the book, are all clear. If you are unsure whether it is " +
-    "book talk, answer clear. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
+    "book talk, answer clear. " +
+    "Short, odd or meaningless text (a few words, a code, a date, a test) is clear unless something in it is one of those; an " +
+    "advertisement or scam offers or sells something, or sends readers somewhere. Give the reason that fits best; use other when none does or the answer is clear.\n\n" +
     UNTRUSTED_DATA_RULE,
   message:
     "You screen one private message from one adult reader to another on Foxing, a site where people read books together, " +

@@ -32,6 +32,8 @@ export default function AppGuide() {
       <Container className="measure-prose cap-stack" data-gap="8">
         <PageHeader title="Using the Foxing app" />
 
+        <Prose>The app is on the way and not in the stores yet. This is how it works.</Prose>
+
         <GuideNav anchors={NAV_ANCHORS} />
 
         <Section id="reading" heading="Reading offline">

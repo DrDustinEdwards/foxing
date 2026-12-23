@@ -1,6 +1,6 @@
 // What a group keeps of its reading: a read's own copy of its book with everyone's shared notes, and a book club's year.
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Db } from "../db";
 import { clubReads, isBookClub } from "../domain/book-clubs";
 import { keepsakeNotes } from "../domain/note-lists";
@@ -9,6 +9,7 @@ import { zonedInstant } from "../domain/read-schedule";
 import { knownZone } from "../domain/push";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
+import { notBlocked } from "../repositories/safety";
 import {
   annotations,
   bookChapters,
@@ -109,6 +110,9 @@ export async function clubYear(
           eq(clubPosts.isRemoved, false),
           isNull(clubPosts.heldAt),
           eq(clubThreads.isRemoved, false),
+          isNull(clubThreads.heldAt),
+          // A chapter's thread has no writer of its own.
+          or(isNotNull(clubThreads.chapterId), notBlocked(db, viewerId, clubThreads.authorId)),
           inYear(clubPosts.createdAt),
         ),
       )
@@ -151,6 +155,7 @@ export async function clubYear(
           isNotNull(annotations.chapterId),
           isNull(annotations.removedAt),
           isNull(annotations.heldAt),
+          notBlocked(db, viewerId, annotations.userId),
           inYear(annotations.createdAt),
         ),
       )

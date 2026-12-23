@@ -1,5 +1,6 @@
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, db, post, seedChapters, seedClub, wipe } from "./reads-seed";
 import { seedUser } from "./test-api";
@@ -125,6 +126,17 @@ describe("a book club's year", () => {
 
     // The line is in a chapter bob has not finished: he is told so, and not shown it.
     expect((await year("bob")).body.bestQuote).toEqual({ hidden: true });
+    // Nobody is named to someone who blocked them, and a discussion still waiting for a look is named to nobody.
+    await db().insert(schema.blocks).values({ blockerId: "bob", blockedId: "lead" });
+    expect((await year("bob")).body.longestThread).toBeNull();
+    await db().insert(schema.blocks).values({ blockerId: "lead", blockedId: "ann" });
+    await finish("lead", 1);
+    expect((await year("lead")).body.bestQuote).toBeNull();
+    await db()
+      .update(schema.clubThreads)
+      .set({ heldAt: new Date() })
+      .where(eq(schema.clubThreads.id, "t-long"));
+    expect((await year("ann")).body.longestThread).toMatchObject({ id: "t-short" });
     // Last year the club did not exist; a stranger sees no year at all.
     expect((await year("ann", YEAR - 1)).body).toMatchObject({
       books: [],
