@@ -15,7 +15,6 @@ import {
   ne,
   notInArray,
   sql,
-  isNull,
 } from "drizzle-orm";
 import { chunked, rowsPerInsert, type Db } from "../db";
 import { SEATED } from "../domain/membership";
