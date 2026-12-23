@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Dialog, DialogClose } from "capsomer/react/dialog";
 import { Link } from "capsomer/react/link";
 import { PlanChoice } from "capsomer/react/price-card";
+import { PLUS_FEATURES } from "~/lib/features";
 import planChoiceCss from "capsomer/plan-choice.css?url";
 
 type Plan = "monthly" | "annual";
@@ -19,16 +20,6 @@ const PLANS: Record<Plan, { label: string; price: string; note: string }> = {
   },
   monthly: { label: "Monthly", price: `$${monthly / 100}/month`, note: "" },
 };
-
-// Plus is the AI reading companion; everything social is free, so the paywall sells the AI, never clubs.
-const FEATURES = [
-  "Any passage explained, from what you have read so far",
-  "The story so far and who's who, with no spoilers",
-  "Your questions about the book answered",
-  "Passages translated side by side",
-  "Book recommendations with reasons",
-  "Quote card image export",
-];
 
 export function Paywall({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [plan, setPlan] = useState<Plan>("annual");
@@ -67,7 +58,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
 
         <ul className="cap-stack" data-gap="3">
-          {FEATURES.map((f) => (
+          {PLUS_FEATURES.map((f) => (
             <li key={f} className="fx-paywall-row-2">
               <span aria-hidden="true" className="fx-mark">
                 +
