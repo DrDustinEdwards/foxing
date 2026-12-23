@@ -18,10 +18,13 @@ export function notificationRoute(n: {
     case "club_approval":
     case "club_request":
     case "club_ownership":
-    case "poll":
-    case "meeting_reminder": {
+    case "poll": {
       const clubId = str("clubId");
       return clubId ? `/reads/${clubId}` : "/(tabs)/reads";
+    }
+    case "meeting_reminder": {
+      const meetingId = str("meetingId");
+      return meetingId ? `/meetings/${meetingId}` : "/(tabs)/reads";
     }
     case "message":
     case "message_request": {

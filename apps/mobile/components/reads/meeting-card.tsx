@@ -9,7 +9,7 @@ import {
   placesLine,
   WAITLISTED_WORDS,
 } from "@foxing/client/talk-words";
-import type { ReadMeeting } from "@foxing/types";
+import type { ReadMeeting, RsvpAnswer } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
@@ -47,6 +47,28 @@ function Bringing({
       <TextField label="Bringing something?" maxLength={200} value={text} onChangeText={setText} />
       {changed ? <Button quiet label="Save" disabled={busy} onPress={() => save(text)} /> : null}
     </View>
+  );
+}
+
+/** Going, maybe, or not, and that the reader is on the waiting list. */
+export function Answers({
+  m,
+  owner,
+  answer,
+}: {
+  m: ReadMeeting;
+  owner?: boolean;
+  answer: (status: RsvpAnswer) => void;
+}) {
+  return (
+    <>
+      <View className="flex-row flex-wrap" style={{ gap: 6 }}>
+        {meetingAnswers(m, owner).map((a) => (
+          <Pill key={a.status} label={a.label} active={a.mine} onPress={() => answer(a.status)} />
+        ))}
+      </View>
+      {m.myRsvp === "waitlisted" ? <Line>{WAITLISTED_WORDS}</Line> : null}
+    </>
   );
 }
 
@@ -115,17 +137,7 @@ export function MeetingCard({
           ) : null}
           {past ? null : (
             <>
-              <View className="flex-row flex-wrap" style={{ gap: 6 }}>
-                {meetingAnswers(m, owner).map((a) => (
-                  <Pill
-                    key={a.status}
-                    label={a.label}
-                    active={a.mine}
-                    onPress={() => rsvp.fire({ ...at, status: a.status })}
-                  />
-                ))}
-              </View>
-              {m.myRsvp === "waitlisted" ? <Line>{WAITLISTED_WORDS}</Line> : null}
+              <Answers m={m} owner={owner} answer={(status) => rsvp.fire({ ...at, status })} />
               {m.myRsvp === "going" ? (
                 <Bringing
                   key={m.myBringing}
@@ -157,6 +169,11 @@ export function MeetingCard({
           ) : null}
           <MeetingMoney m={m} owner={owner} />
           <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+            <Button
+              quiet
+              label="Get ready for it"
+              onPress={() => router.push(`/meetings/${m.id}` as never)}
+            />
             <Button
               quiet
               label={m.threadId ? "Open its thread" : "Start its thread"}

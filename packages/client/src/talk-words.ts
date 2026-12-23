@@ -6,6 +6,8 @@ import type {
   ClubRecordBook,
   GroupBell,
   MeetingPerson,
+  MeetingPrep,
+  NextHost,
   PollOption,
   ReadMeeting,
   ReadPageChapter,
@@ -60,6 +62,18 @@ export function meetingLine({ repeat, host, discusses: d }: ReadMeeting): string
 
 export const meetingPlace = (m: ReadMeeting) =>
   [m.locationName, m.locationAddress].filter(Boolean).join(", ");
+
+/** "7 of 10 have finished Chapter 12." */
+export const readyWords = (r: NonNullable<MeetingPrep["ready"]>) =>
+  `${r.finished} of ${r.of} have finished ${r.chapterTitle}.`;
+
+/** Whose turn it is to host, and why. */
+export const turnWords = (next: NextHost, mine: boolean) =>
+  `${mine ? "It is your turn to host" : `${next.name} is next to host`}${
+    next.hosted === 0
+      ? ": no meeting hosted yet."
+      : `: ${next.hosted} hosted, and the longest since a turn.`
+  }`;
 
 export const placesLine = ({ rsvpLimit, rsvps }: ReadMeeting) =>
   line(

@@ -1,5 +1,6 @@
 import { useReadLive, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
+import { meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { Link } from "capsomer/react/link";
@@ -35,9 +36,7 @@ function Ready({ page }: { page: MeetingPrep & { ready: NonNullable<MeetingPrep[
   const ahead = !meeting.isCancelled && meeting.meetingDate > now;
   return (
     <section className="cap-stack" data-gap="3" aria-label="Are we ready">
-      <p className="cap-text">
-        {ready.finished} of {ready.of} have finished {ready.chapterTitle}.
-      </p>
+      <p className="cap-text">{readyWords(ready)}</p>
       {ahead && meeting.canChange && ready.finished < ready.of ? (
         <div className="cap-cluster" data-gap="4" data-align="center">
           <button
@@ -73,12 +72,7 @@ function HostTurn({ page, viewerId }: { page: MeetingPrep; viewerId: string }) {
   const mine = nextHost.id === viewerId;
   return (
     <section className="cap-stack" data-gap="3" aria-label="Host">
-      <p className="cap-text">
-        {mine ? "It is your turn to host" : `${nextHost.name} is next to host`}
-        {nextHost.hosted === 0
-          ? ": no meeting hosted yet."
-          : `: ${nextHost.hosted} hosted, and the longest since a turn.`}
-      </p>
+      <p className="cap-text">{turnWords(nextHost, mine)}</p>
       <div className="cap-cluster" data-gap="4">
         {meeting.canChange && !mine ? (
           <button
@@ -191,7 +185,7 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
   const { meeting, place, read } = page;
   const rsvp = useRsvp();
   const home = `/${place.kind === "club" ? "clubs" : "reads"}/${place.slug}`;
-  const where = [meeting.locationName, meeting.locationAddress].filter(Boolean).join(", ");
+  const where = meetingPlace(meeting);
   const answer = meeting.myRsvp === "waitlisted" ? "going" : meeting.myRsvp;
   useReadLive(read?.id ?? "");
 
