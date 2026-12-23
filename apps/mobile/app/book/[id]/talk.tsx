@@ -1,23 +1,20 @@
-import { keys, useReadLive, useReadThreads } from "@foxing/client";
+import { keys, useReadLive } from "@foxing/client";
 import { useBookForum, useForumChapter } from "@foxing/client/book-clubs";
 import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { ThreadRow } from "@/components/reads/thread-row";
+import { ThreadsSection } from "@/components/reads/threads-section";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
-import { ShowMore } from "@/components/reads/lead-ui";
+import { Line } from "@/components/reads/lead-ui";
 import { ErrorScreen } from "@/components/ui/error-state";
-import { inputStyle } from "@/components/ui/form-field";
 import { Screen } from "@/components/ui/screen";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { chapterLine, forumChapterPath, isChapterClosed, noThreadsLine } from "@/lib/forum-words";
+import { chapterLine, forumChapterPath, isChapterClosed } from "@/lib/forum-words";
 
 const ROW =
   "flex-row items-center p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
@@ -89,57 +86,15 @@ function Talk({ bookId }: { bookId: string }) {
 }
 
 function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
-  const colors = useColors();
   const router = useRouter();
-  const [sheet, setSheet] = useState(false);
-  const [q, setQ] = useState("");
-  const asked = q.trim();
-  // The page carries the first threads; a search, or a list longer than that, is read a page at a time.
-  const paged = asked.length > 0 || page.nextCursor !== null;
-  const found = useReadThreads(page.forum.id, asked, paged);
-  const shown = found.data?.pages.flatMap((p) => p.threads) ?? (asked ? [] : page.threads);
-  const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
-  const openThread = (threadId: string) => {
-    setSheet(false);
-    router.push(`/reads/thread/${threadId}` as never);
-  };
-
   return (
     <View style={{ marginTop: 4 }}>
-      <Text style={small}>
+      <Line>
         Open to every reader. A chapter's talk opens when you have read that far, so nothing here
         gets ahead of you.
-      </Text>
+      </Line>
 
-      <View
-        className="flex-row items-center justify-between"
-        style={{ marginTop: 20, marginBottom: 10 }}
-      >
-        <SectionLabel>Discussions</SectionLabel>
-        {page.canWrite ? <Button label="New thread" quiet onPress={() => setSheet(true)} /> : null}
-      </View>
-      {page.threads.length > 0 || asked ? (
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          maxLength={120}
-          placeholder="Search the discussions"
-          placeholderTextColor={colors.textTertiary}
-          accessibilityLabel="Search the discussions"
-          returnKeyType="search"
-          autoCorrect={false}
-          style={{ ...inputStyle(colors), marginBottom: 10 }}
-        />
-      ) : null}
-      {shown.length === 0 ? (
-        <Text style={small} accessibilityLiveRegion="polite">
-          {noThreadsLine(asked ? found : null)}
-        </Text>
-      ) : null}
-      {shown.map((t) => (
-        <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
-      ))}
-      {paged ? <ShowMore list={found} /> : null}
+      <ThreadsSection readId={page.forum.id} threads={page.threads} canWrite={page.canWrite} />
 
       {page.chapters.length > 0 ? (
         <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapter by chapter</SectionLabel>
@@ -151,13 +106,6 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
           onOpen={() => router.push(forumChapterPath(bookId, c.chapterId) as never)}
         />
       ))}
-
-      <NewThreadSheet
-        visible={sheet}
-        clubId={page.forum.id}
-        onClose={() => setSheet(false)}
-        onPosted={openThread}
-      />
     </View>
   );
 }

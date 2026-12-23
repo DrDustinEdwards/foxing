@@ -2,7 +2,7 @@
 // member starts one and closes their own. A closed poll says how it came out, and in a club its winning book starts the next read.
 import { useClosePoll, useVotePoll } from "@foxing/client";
 import { useStartClubRead } from "@foxing/client/book-clubs";
-import { plural } from "@drdustinedwards/site-helpers/text";
+import { pollBallot, pollLine, pollOutcome, pressed } from "@foxing/client/talk-words";
 import type { ReadPoll } from "@foxing/types";
 import { ChartFrame } from "capsomer/react/chart-frame";
 import { Link } from "capsomer/react/link";
@@ -15,40 +15,23 @@ import { pollChart } from "~/lib/reading-charts";
 
 const PollForm = lazy(() => import("./poll-form"));
 
-/** A poll's own words for how it is voted on and when it ends. */
-function pollLine(poll: ReadPoll): string {
-  const how =
-    poll.pollType === "irv"
-      ? "Ranked choice"
-      : poll.maxChoices
-        ? `Pick up to ${poll.maxChoices}`
-        : "One choice each";
-  return `${how} · ${plural(poll.voteCount, "vote")} · votes are secret`;
-}
-
 /** The ballot of a ranked or pick-several poll: choose in order, then cast. A ranked ballot may stop short of ranking everything. */
 function Ballot({
   poll,
+  ballot: { ranked, most, help },
   pending,
   onCast,
 }: {
   poll: ReadPoll;
+  ballot: NonNullable<ReturnType<typeof pollBallot>>;
   pending: boolean;
   onCast: (ranks: string[]) => void;
 }) {
   const [picked, setPicked] = useState<string[]>(poll.myVote ?? []);
-  const ranked = poll.pollType === "irv";
-  const most = ranked ? poll.options.length : (poll.maxChoices ?? 1);
-  const toggle = (id: string) =>
-    setPicked((list) =>
-      list.includes(id) ? list.filter((x) => x !== id) : list.length < most ? [...list, id] : list,
-    );
   return (
     <div className="cap-stack" data-gap="3">
       <p className="cap-text" data-size="small" data-tone="muted">
-        {ranked
-          ? "Press the choices in the order you want them, best first. Press one again to take it out."
-          : `Choose up to ${most}.`}
+        {help}
       </p>
       <ul className="cap-stack" data-gap="2">
         {poll.options.map((o) => {
@@ -60,7 +43,7 @@ function Ballot({
                 className="cap-chip"
                 aria-pressed={place >= 0}
                 disabled={pending || (place < 0 && picked.length >= most)}
-                onClick={() => toggle(o.id)}
+                onClick={() => setPicked((list) => pressed(list, o.id, most))}
               >
                 {ranked && place >= 0 ? `${place + 1}. ` : ""}
                 {o.label}
@@ -87,35 +70,18 @@ function Ballot({
 
 /** How a closed poll came out, in words; a ranked poll also says who was struck out in each round. */
 function Outcome({ poll }: { poll: ReadPoll }) {
-  const result = poll.result;
-  if (!result) return null;
-  const name = (id: string | null) => poll.options.find((o) => o.id === id)?.label ?? "";
-  const last = result.rounds.at(-1)?.counts ?? {};
-  const top = Math.max(0, ...Object.values(last));
-  const tied = Object.keys(last).filter((id) => last[id] === top);
+  const outcome = pollOutcome(poll);
+  if (!outcome) return null;
   return (
     <div className="cap-stack" data-gap="2">
       <p className="cap-text" data-weight="strong" data-face="ui">
-        {result.winnerId === null
-          ? "Nobody voted."
-          : result.isTie
-            ? `A tie: ${tied.map(name).join(" and ")}.`
-            : `${name(result.winnerId)} won.`}
+        {outcome.words}
       </p>
-      {poll.pollType === "irv" && result.rounds.length > 1 ? (
+      {outcome.rounds.length > 0 ? (
         <ol className="cap-stack" data-gap="1">
-          {result.rounds.map((round, i) => (
-            <li
-              key={round.eliminatedId ?? "last"}
-              className="cap-text"
-              data-size="small"
-              data-tone="muted"
-            >
-              Round {i + 1}:{" "}
-              {Object.entries(round.counts)
-                .map(([id, n]) => `${name(id)} ${n}`)
-                .join(", ")}
-              .{round.eliminatedId ? ` ${name(round.eliminatedId)} is out.` : ""}
+          {outcome.rounds.map((words) => (
+            <li key={words} className="cap-text" data-size="small" data-tone="muted">
+              {words}
             </li>
           ))}
         </ol>
@@ -127,7 +93,6 @@ function Outcome({ poll }: { poll: ReadPoll }) {
 /** Under a closed poll: the read its winning book started, or for the club's leaders the way to start it or plan the winning date. */
 function Winner({ poll, clubId }: { poll: ReadPoll; clubId?: string }) {
   const start = useStartClubRead();
-  const result = poll.result;
   if (poll.started)
     return (
       <p className="cap-text" data-face="ui">
@@ -137,13 +102,8 @@ function Winner({ poll, clubId }: { poll: ReadPoll; clubId?: string }) {
         </Link>
       </p>
     );
-  if (!result?.winnerId || !clubId) return null;
-  const last = result.rounds.at(-1)?.counts ?? {};
-  const top = Math.max(0, ...Object.values(last));
-  // On a tie the leaders choose among the leaders of the vote.
-  const winners = poll.options.filter((o) =>
-    result.isTie ? last[o.id] === top : o.id === result.winnerId,
-  );
+  const winners = pollOutcome(poll)?.winners ?? [];
+  if (winners.length === 0 || !clubId) return null;
   return (
     <div className="cap-cluster" data-gap="3">
       {winners.map((o) =>
@@ -215,6 +175,7 @@ export function PollsSection({
           <link rel="stylesheet" href={pollCss} precedence="default" />
           {polls.map((poll) => {
             const total = Object.values(poll.tallies).reduce((a, b) => a + b, 0);
+            const ballot = pollBallot(poll);
             const books = poll.options.filter((o) => o.book);
             return (
               <div key={poll.id} className="cap-card cap-stack" data-gap="5">
@@ -259,7 +220,7 @@ export function PollsSection({
                     ))}
                   </p>
                 ) : null}
-                {poll.isClosed || !(poll.pollType === "irv" || poll.maxChoices) ? (
+                {poll.isClosed || !ballot ? (
                   <Poll
                     label={poll.title}
                     options={poll.options.map((opt) => ({
@@ -277,6 +238,7 @@ export function PollsSection({
                     // A vote cast on another screen arrives as a new `myVote`: the ballot starts again from it.
                     key={(poll.myVote ?? []).join()}
                     poll={poll}
+                    ballot={ballot}
                     pending={pending}
                     onCast={(ranks) => vote.fire({ readId, pollId: poll.id, ranks })}
                   />

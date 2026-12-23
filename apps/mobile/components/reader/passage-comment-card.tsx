@@ -1,4 +1,6 @@
+import { HELD_WORDS } from "@foxing/client/held-words";
 import type * as W from "@foxing/types";
+import { Line } from "@/components/reads/lead-ui";
 import { ChatCircleDots } from "phosphor-react-native";
 import { Pressable, Text, View } from "react-native";
 import { ReportButton } from "@/components/safety/report-button";
@@ -19,7 +21,8 @@ export function CommentCard({
   replies: W.ReadNote[];
   revealed: boolean;
   onToggleReveal: () => void;
-  onReply: () => void;
+  /** Left out where the note takes no answers. */
+  onReply?: () => void;
 }) {
   const colors = useColors();
   const name = comment.author?.displayName ?? comment.author?.username ?? "Reader";
@@ -52,19 +55,24 @@ export function CommentCard({
           accessibilityRole="button"
         />
 
-        <View className="flex-row items-center mt-3">
-          <Pressable
-            onPress={onReply}
-            accessibilityRole="button"
-            className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
-            style={{ borderColor: colors.borderSubtle }}
-          >
-            <ChatCircleDots color={colors.textTertiary} size={12} />
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textTertiary }}>
-              Reply
-            </Text>
-          </Pressable>
-        </View>
+        {comment.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
+        {onReply ? (
+          <View className="flex-row items-center mt-3">
+            <Pressable
+              onPress={onReply}
+              accessibilityRole="button"
+              className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
+              style={{ borderColor: colors.borderSubtle }}
+            >
+              <ChatCircleDots color={colors.textTertiary} size={12} />
+              <Text
+                style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textTertiary }}
+              >
+                Reply
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {replies.length > 0 ? (
           <View

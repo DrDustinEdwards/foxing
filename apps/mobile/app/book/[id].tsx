@@ -28,6 +28,7 @@ import { BookHero } from "@/components/book/book-hero";
 import { BookIdentity } from "@/components/book/book-identity";
 import { BookCommunity } from "@/components/book/book-community";
 import { BookSocialSections } from "@/components/book/book-social-sections";
+import { ReadTogether } from "@/components/book/read-together";
 import { BookReads } from "@/components/book/book-reads";
 import { BookRow } from "@/components/book/book-row";
 import { BookShareMenu } from "@/components/book/book-share-menu";
@@ -184,6 +185,7 @@ export default function BookDetail() {
           </View>
         </View>
 
+        <ReadTogether bookId={book.id} />
         <BookCommunity book={book} page={page} />
 
         {/* Where to Read, high up so read/library/buy options come before the AI cards. */}

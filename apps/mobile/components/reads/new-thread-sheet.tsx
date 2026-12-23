@@ -1,7 +1,8 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useCreateThread } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator, TextInput, Switch } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, TextInput } from "react-native";
+import { Check } from "@/components/reads/lead-ui";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -10,11 +11,14 @@ import { FieldLabel, inputStyle } from "@/components/ui/form-field";
 export function NewThreadSheet({
   visible,
   clubId,
+  leads,
   onClose,
   onPosted,
 }: {
   visible: boolean;
   clubId: string;
+  /** The people leading may announce it, which tells everyone here. */
+  leads?: boolean;
   onClose: () => void;
   onPosted: (threadId: string) => void;
 }) {
@@ -22,6 +26,7 @@ export function NewThreadSheet({
   const [title, setTitle] = useState("");
   const [opening, setOpening] = useState("");
   const [hasSpoilers, setHasSpoilers] = useState(false);
+  const [announce, setAnnounce] = useState(false);
   const createThread = useCreateThread();
   const resetCreateThread = createThread.reset;
   const busy = createThread.pending;
@@ -32,6 +37,7 @@ export function NewThreadSheet({
       setTitle("");
       setOpening("");
       setHasSpoilers(false);
+      setAnnounce(false);
       resetCreateThread();
     }
   }, [visible, resetCreateThread]);
@@ -43,9 +49,10 @@ export function NewThreadSheet({
       title: title.trim(),
       body: opening.trim() || undefined,
       hasSpoilers,
+      type: announce ? "announcement" : undefined,
     });
     if (res) onPosted(res.thread.id);
-  }, [busy, clubId, createThread, hasSpoilers, onPosted, opening, title]);
+  }, [announce, busy, clubId, createThread, hasSpoilers, onPosted, opening, title]);
 
   return (
     <SheetScaffold
@@ -97,15 +104,15 @@ export function NewThreadSheet({
         multiline
         style={{ ...inputStyle(colors), height: 160, textAlignVertical: "top" }}
       />
-      <View className="flex-row items-center justify-between mt-3 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-          Mark as containing spoilers
-        </Text>
-        <Switch
-          value={hasSpoilers}
-          onValueChange={setHasSpoilers}
-          trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
+      <View style={{ marginTop: 12 }}>
+        <Check
+          label="Gives something away: cover it until a reader asks"
+          on={hasSpoilers}
+          onChange={setHasSpoilers}
         />
+        {leads ? (
+          <Check label="Announce it: everyone here is told" on={announce} onChange={setAnnounce} />
+        ) : null}
       </View>
     </SheetScaffold>
   );

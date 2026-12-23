@@ -1,4 +1,5 @@
 // A book club's year: what it read, how much it met and talked, and what stood out. Nobody is ranked. A plain page with no script.
+import { likedLine, yearLine } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
@@ -41,13 +42,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             {page.club.name} in {page.year}
           </h1>
           <p className="cap-text" data-face="ui">
-            {[
-              plural(page.books.length, "book"),
-              plural(page.meetings, "meeting"),
-              plural(page.posts, "post"),
-              plural(page.notes, "shared note"),
-              plural(page.members, "member"),
-            ].join(" · ")}
+            {yearLine(page)}
           </p>
         </div>
 
@@ -93,8 +88,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
               <>
                 <blockquote className="fx-keepsake-quote">{quote.quote}</blockquote>
                 <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {quote.bookTitle}, {quote.chapterTitle} · shared by {quote.by} ·{" "}
-                  {plural(quote.likes, "like")}
+                  {likedLine(quote)}
                 </p>
               </>
             )}
