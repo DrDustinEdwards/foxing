@@ -6,15 +6,40 @@ export interface ClubPollItem {
   id: string;
   title: string;
   description: string | null;
+  /** `irv` is ranked choice: a ballot orders the options, and the last-placed is struck out round by round. */
   pollType: "single" | "irv";
-  options: { id: string; label: string; bookId?: string }[];
+  /** Set on a pick-several poll: how many options one ballot may choose. */
+  maxChoices: number | null;
+  options: PollOption[];
   closesAt: number | null;
+  /** Closed by a person, or past its closing time. */
   isClosed: boolean;
   createdBy: string;
-  /** First-preference counts by option id. */
+  /** Counts by option id: first choices, or every choice on a pick-several poll. */
   tallies: Record<string, number>;
   voteCount: number;
   myVote: string[] | null;
+  /** Once closed: who won and, for ranked choice, each round. Null while open. */
+  result: PollOutcome | null;
+  /** The read the winning book started in the club. */
+  started: { slug: string | null; title: string } | null;
+}
+
+/** One choice: plain words, a book of Foxing's (`book` is filled in by the server) or a date for a meeting. */
+export interface PollOption {
+  id: string;
+  label: string;
+  bookId?: string;
+  book?: { slug: string; author: string; coverUrl: string | null };
+  startsAt?: number;
+}
+
+export interface PollOutcome {
+  /** Null when nobody voted. */
+  winnerId: string | null;
+  /** The lead was shared; `winnerId` is then the first of them as listed, and nothing starts by itself. */
+  isTie: boolean;
+  rounds: { counts: Record<string, number>; eliminatedId: string | null; exhausted: number }[];
 }
 
 export interface ClubMeetingItem {

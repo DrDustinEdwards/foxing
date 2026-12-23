@@ -28,3 +28,9 @@ export function formFields(form: FormData): ReadFields {
     priceDollars: text("priceDollars"),
   };
 }
+
+/** A moment as a datetime-local field holds it, on the browser's clock; nothing for no moment. */
+export function toField(at: number | null): string {
+  if (at === null) return "";
+  return new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}

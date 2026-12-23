@@ -102,7 +102,9 @@ export function computeIrv(optionIds: readonly string[], ballots: readonly Ballo
 
     const leader = leaderByOrder(optionIds, counts, remaining);
     const majority = Math.floor(active / 2) + 1;
-    if (counts[leader] >= majority || remaining.size === 1) {
+    // When everything left stands level, striking one out by its place in the list would crown the other: it is a tie.
+    const level = [...remaining].every((id) => counts[id] === counts[leader]);
+    if (counts[leader] >= majority || level) {
       const top = counts[leader];
       const isTie = [...remaining].filter((id) => counts[id] === top).length > 1;
       rounds.push({ counts, eliminatedId: null, exhausted });
@@ -118,10 +120,24 @@ export function computeIrv(optionIds: readonly string[], ballots: readonly Ballo
   return { winnerId: null, isTie: false, finalCounts: {}, rounds };
 }
 
-export function computePollResult(
-  pollType: "single" | "irv",
-  optionIds: readonly string[],
-  ballots: readonly Ballot[],
-): PollResult {
-  return pollType === "irv" ? computeIrv(optionIds, ballots) : computePlurality(optionIds, ballots);
+/** A poll as the counting needs it. Pick several is a `single` poll with `maxChoices`: every chosen option gets a vote. */
+type Counted = { pollType: string; maxChoices: number | null; options: { id: string }[] | null };
+
+/** What a poll's screens show while it is open: first choices, or every choice on a pick-several poll. */
+export function talliesOf(poll: Counted, ballots: readonly Ballot[]): Record<string, number> {
+  const ids = (poll.options ?? []).map((o) => o.id);
+  if (!poll.maxChoices) return firstPreferenceTallies(ids, ballots);
+  const counts = Object.fromEntries(ids.map((id) => [id, 0]));
+  for (const ballot of ballots) for (const id of new Set(ballot)) if (id in counts) counts[id] += 1;
+  return counts;
+}
+
+/** The result of any poll, by its own kind. Each choice of a pick-several ballot counts as a ballot of its own. */
+export function resultOf(poll: Counted, ballots: readonly Ballot[]): PollResult {
+  const ids = (poll.options ?? []).map((o) => o.id);
+  if (poll.pollType === "irv") return computeIrv(ids, ballots);
+  return computePlurality(
+    ids,
+    poll.maxChoices ? ballots.flatMap((b) => [...new Set(b)].map((id) => [id])) : ballots,
+  );
 }

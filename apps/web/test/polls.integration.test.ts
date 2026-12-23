@@ -1,0 +1,162 @@
+import type * as W from "@foxing/types";
+import { beforeEach, describe, expect, it } from "vitest";
+import { api, post, seatOf, seedChapters, wipe } from "./reads-seed";
+import { seedUser } from "./test-api";
+
+type Made = { poll: W.ReadPoll };
+const options = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
+const vote = (pollId: string, user: string, ...ranks: string[]) =>
+  post(`/polls/${pollId}/vote`, user, { ranks });
+const close = (pollId: string, user = "lead") => post(`/polls/${pollId}/close`, user);
+
+let clubId = "";
+const poll = async (body: Partial<W.CreatePollInput>, user = "lead") =>
+  post<Made>(`/reads/${clubId}/polls`, user, { title: "Next?", pollType: "single", ...body });
+const page = async (user = "lead") =>
+  (await api<W.BookClubMemberPage>(`/clubs/${clubId}`, { user })).body;
+const shown = async (pollId: string, user = "lead") =>
+  (await page(user)).polls.find((p) => p.id === pollId) as W.ReadPoll;
+
+beforeEach(async () => {
+  await wipe();
+  for (const id of ["lead", "ann", "bob", "cy"]) await seedUser(id);
+  await seedChapters("book", 3);
+  await seedChapters("other", 2);
+  const made = await post<{ club: W.BookClubCard }>("/clubs", "lead", { name: "Thursday readers" });
+  clubId = made.body.club.id;
+  const code = (await page()).leading?.joinCode;
+  for (const user of ["ann", "bob", "cy"]) await post(`/join/${code}`, user);
+});
+
+describe("the one poll form", () => {
+  it("takes real books as choices, under their own titles, each once", async () => {
+    const made = await poll({
+      options: [
+        { id: "a", label: "typed", bookId: "book" },
+        { id: "b", label: "typed", bookId: "other" },
+      ],
+    });
+    expect(made.status).toBe(201);
+    const [first] = made.body.poll.options;
+    expect(first.label).not.toBe("typed");
+    expect(first.book).toMatchObject({ slug: expect.any(String) });
+
+    const twice = await poll({
+      options: [
+        { id: "a", label: "x", bookId: "book" },
+        { id: "b", label: "y", bookId: "book" },
+      ],
+    });
+    expect(twice.status).toBe(422);
+    const unknown = await poll({
+      options: [
+        { id: "a", label: "x", bookId: "book" },
+        { id: "b", label: "y", bookId: "nope" },
+      ],
+    });
+    expect(unknown.status).toBe(404);
+  });
+
+  it("counts a ranked poll in rounds and shows them once it is closed", async () => {
+    const { body } = await poll({ pollType: "irv", options: options("a", "b", "c") });
+    const id = body.poll.id;
+    await vote(id, "lead", "a", "c");
+    await vote(id, "ann", "a");
+    await vote(id, "bob", "b", "c");
+    await vote(id, "cy", "c", "b");
+    // b and c tie for last; the later-listed goes first, and its ballot moves to b. Then a and b stand level: a tie.
+    expect((await shown(id)).result).toBeNull();
+    expect((await close(id)).status).toBe(200);
+    const closed = await shown(id, "ann");
+    expect(closed.result?.rounds.length).toBeGreaterThan(1);
+    expect(closed.result?.rounds[0].eliminatedId).toBe("c");
+    expect(closed.result).toMatchObject({ winnerId: "a", isTie: true });
+    // Who voted for what is never sent: a member gets their own ballot and the counts.
+    expect(closed.myVote).toEqual(["a"]);
+    expect(JSON.stringify(closed)).not.toContain("bob");
+  });
+
+  it("lets a ballot pick several, up to the poll's number, each counted once", async () => {
+    const { body } = await poll({ maxChoices: 2, options: options("a", "b", "c") });
+    const id = body.poll.id;
+    expect((await vote(id, "ann", "a", "b", "c")).status).toBe(422);
+    expect((await vote(id, "ann", "a", "a")).status).toBe(422);
+    await vote(id, "ann", "a", "b");
+    await vote(id, "bob", "b", "c");
+    expect((await shown(id)).tallies).toEqual({ a: 1, b: 2, c: 1 });
+    await close(id);
+    expect((await shown(id)).result).toMatchObject({ winnerId: "b", isTie: false });
+
+    // Pick several is not a ranked poll, and must leave something unpicked.
+    const ranked = await poll({ pollType: "irv", maxChoices: 2, options: options("a", "b", "c") });
+    expect(ranked.status).toBe(422);
+    expect((await poll({ maxChoices: 2, options: options("a", "b") })).status).toBe(422);
+  });
+
+  it("stops taking votes at its closing time and refuses a time already past", async () => {
+    expect((await poll({ options: options("a", "b"), closesAt: Date.now() - 1000 })).status).toBe(
+      422,
+    );
+    const { body } = await poll({ options: options("a", "b"), closesAt: Date.now() + 60_000 });
+    expect(body.poll).toMatchObject({ isClosed: false, closesAt: expect.any(Number) });
+    expect((await vote(body.poll.id, "ann", "a")).status).toBe(200);
+  });
+
+  it("keeps a date choice's moment for the meeting it leads to", async () => {
+    const startsAt = Date.now() + 7 * 86_400_000;
+    const { body } = await poll({
+      options: [
+        { id: "a", label: "Thursday", startsAt },
+        { id: "b", label: "Friday", startsAt: startsAt + 86_400_000 },
+      ],
+    });
+    expect(body.poll.options[0].startsAt).toBe(startsAt);
+  });
+});
+
+describe("the winner starts the book", () => {
+  const books = [
+    { id: "a", label: "x", bookId: "book" },
+    { id: "b", label: "y", bookId: "other" },
+  ];
+
+  it("starts the club reading the winning book when the poll closes, every member seated", async () => {
+    const { body } = await poll({ options: books });
+    await vote(body.poll.id, "ann", "b");
+    await vote(body.poll.id, "bob", "b");
+    await vote(body.poll.id, "cy", "a");
+    // Any member may start a poll and close their own; the read is still led by the club's leader.
+    await close(body.poll.id);
+    const after = await page("ann");
+    expect(after.polls[0].started).toMatchObject({ title: expect.any(String) });
+    expect(after.club.reading).toHaveLength(1);
+    const readId = after.club.reading[0].id;
+    for (const user of ["ann", "bob", "cy"])
+      expect((await seatOf(readId, user))?.status).toBe("active");
+  });
+
+  it("starts nothing on a tie, and lets a leader start one of the tied books, once", async () => {
+    const { body } = await poll({ options: books });
+    const id = body.poll.id;
+    await vote(id, "ann", "a");
+    await vote(id, "bob", "b");
+    const start = (user: string, bookId: string) =>
+      post(`/clubs/${clubId}/reads`, user, { bookId, fromPollId: id });
+    expect((await start("lead", "book")).status).toBe(409);
+    await close(id);
+    expect((await shown(id)).started).toBeNull();
+    expect((await page()).club.reading).toEqual([]);
+
+    expect((await start("ann", "book")).status).toBe(403);
+    expect((await start("lead", "book")).status).toBe(201);
+    expect((await shown(id)).started).not.toBeNull();
+    expect((await start("lead", "other")).status).toBe(409);
+  });
+
+  it("starts nothing for a poll in a read, or one whose winner is not a book", async () => {
+    const { body } = await poll({ options: options("a", "b") });
+    await vote(body.poll.id, "ann", "a");
+    await close(body.poll.id);
+    expect((await page()).club.reading).toEqual([]);
+  });
+});

@@ -63,8 +63,9 @@ export * as pollResult from "./poll-result";
 export {
   computeIrv,
   computePlurality,
-  computePollResult,
   firstPreferenceTallies,
+  resultOf,
+  talliesOf,
 } from "./poll-result";
 export * as catalogHealthDomain from "./catalog-health";
 export { CATALOG_CHECK_NAMES } from "./catalog-health";
