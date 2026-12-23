@@ -80,3 +80,11 @@ export async function previewOrPerform(
   await audit(c, auditAction, done);
   return c.json({ ok: true, ...done });
 }
+
+/** An edit that names no field changes nothing, so it is refused, not reported as saved. */
+export const somethingIn = <S extends z.ZodType<object>>(schema: S) =>
+  schema.refine((patch) => Object.values(patch).some((v) => v !== undefined), "Nothing to change.");
+
+export function found(changed: boolean) {
+  if (!changed) throw errors.notFound("Nothing with that id.");
+}

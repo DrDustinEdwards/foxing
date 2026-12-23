@@ -36,6 +36,7 @@ export function ToggleRow({
       <input
         type="checkbox"
         role="switch"
+        aria-checked={on}
         aria-label={name ? `${label}: ${name}` : label}
         checked={on}
         disabled={off}

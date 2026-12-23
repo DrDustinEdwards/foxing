@@ -307,14 +307,6 @@ export async function listCurrentlyReading(
     .limit(limit);
 }
 
-export async function listOwnedBookIds(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ bookId: userBooks.bookId })
-    .from(userBooks)
-    .where(eq(userBooks.userId, userId));
-  return rows.map((r) => r.bookId);
-}
-
 export const signalBook = {
   bookId: books.id,
   title: books.title,

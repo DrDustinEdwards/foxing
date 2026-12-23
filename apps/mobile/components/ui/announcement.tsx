@@ -15,11 +15,7 @@ export function Announcement({ placement }: { placement: W.Announcement["placeme
       <Line tone="strong">{title}</Line>
       <Line size={14}>{body}</Line>
       {linkUrl ? (
-        <Button
-          label={linkLabel ?? "Read more"}
-          quiet
-          onPress={() => void Linking.openURL(linkUrl)}
-        />
+        <Button label={linkLabel} quiet onPress={() => void Linking.openURL(linkUrl)} />
       ) : null}
     </View>
   );

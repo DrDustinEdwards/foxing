@@ -2,14 +2,14 @@
 // co-leaders (moderator).
 import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import type { Db } from "../db";
+import { type Db, inList } from "../db";
 import type { ClubMemberRole } from "../enums";
 import * as clubsRepo from "../repositories/clubs";
-import { clubMembers } from "../schema";
+import { clubMembers, clubs } from "../schema";
 import { isBookClub } from "./book-clubs";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
-import { readGate } from "./read-gate";
+import { readGate, seatState } from "./read-gate";
 
 /** The payment moves a read or seat change sets off (seat-billing.ts); the routes pass them in, so a seat never changes money by itself. */
 export type SeatBilling = {
@@ -120,4 +120,16 @@ export async function seesMoney(db: Db, club: clubsRepo.Club, userId: string): P
   if (club.creatorId === userId) return true;
   const seat = await clubsRepo.getMembership(db, club.id, userId);
   return !!seat?.seesMoney && membership.isActiveMember(seat.status);
+}
+
+/** Which of these people may still hear a read's talk: anyone on a book's own talk page, and in a group whoever has a seat now. */
+export async function stillIn(db: Db, readId: string, userIds: string[]): Promise<Set<string>> {
+  const [read] = await db.select().from(clubs).where(eq(clubs.id, readId));
+  if (!read) return new Set();
+  if (read.isForum) return new Set(userIds);
+  const members = await db
+    .select()
+    .from(clubMembers)
+    .where(and(eq(clubMembers.clubId, readId), inList(clubMembers.userId, userIds)));
+  return new Set(members.filter((m) => seatState(read, m).seat).map((m) => m.userId));
 }

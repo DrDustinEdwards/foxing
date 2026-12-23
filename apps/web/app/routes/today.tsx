@@ -48,7 +48,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     page.then((t) => libraryRepo.listCurrentlyReading(db, user.id, user.id, t.reads.length + 1)),
     views.streak(db, user.id, Date.now(), profile),
     views.goals(db, user.id),
-    libraryRepo.listOwnedBookIds(db, user.id),
+    libraryRepo.libraryStatuses(db, user.id),
     suggestedBooks(env, user.id),
     views.feed(db, user.id, null).then(
       (feed) => feed.rows,
@@ -60,7 +60,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(today.reads.map((r) => r.read.book.id));
-  const known = new Set([...inReads, ...today.waiting.map((w) => w.book?.id), ...shelved]);
+  const known = new Set([
+    ...inReads,
+    ...today.waiting.map((w) => w.book?.id),
+    ...Object.keys(shelved),
+  ]);
   const firstName = personName(profile).split(/\s+/)[0];
   const tzHour = hourInZone(profile.timezone);
   // The year on the reader's own calendar, as their goal counts it.

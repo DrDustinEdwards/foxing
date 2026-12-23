@@ -7,11 +7,6 @@ export default defineConfig({
   ignorePatterns,
   // Capsomer's NativeSelect renders a native <select>, so a label around it labels a control.
   settings: { "jsx-a11y": { components: { NativeSelect: "select" } } },
-  rules: {
-    // It asks for aria-checked on a native checkbox with role="switch", which ARIA in HTML forbids: the box's own checked
-    // state is the switch's.
-    "jsx-a11y/role-has-required-aria-props": "off",
-  },
   overrides: [
     { files: ["scripts/**", "bin/**", "test/**"], ...node },
     {

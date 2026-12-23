@@ -22,7 +22,7 @@ the API answers; only these specs prove what a reader can do.
 
 ## Signed-in specs
 
-`auth.setup.ts` signs each account in by clicking "Sign in with a passkey" on the login page and saves the browser's own
+The `*.setup.ts` files sign each account in by clicking "Sign in with a passkey" on the login page and save the browser's own
 session under `e2e/.auth/`. The passkey sits in Chromium's virtual authenticator, the way a reader's sits in their phone or
 password manager. No cookie injection, no minted tokens, no header sessions. The accounts are lasting ones, seeded once in
 the target D1; `scripts/seed-e2e-passkeys.mjs` makes the key they share, `E2E_PASSKEY_PRIVATE_KEY`.

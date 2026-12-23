@@ -25,7 +25,7 @@ export async function announcements(db: Db): Promise<W.Announcement[]> {
     body: a.body,
     placement: a.placement as W.Announcement["placement"],
     linkUrl: a.linkUrl,
-    linkLabel: a.linkLabel,
+    linkLabel: a.linkLabel ?? "Read more",
   }));
 }
 

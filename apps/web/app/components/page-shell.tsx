@@ -7,7 +7,6 @@ import {
   SiteHeader,
   SiteTabs,
 } from "capsomer/react/site-header";
-import { Banner } from "capsomer/react/banner";
 import { useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
@@ -240,24 +239,20 @@ function Announcements() {
   const all = useRouteLoaderData<typeof RootLoader>("root")?.announcements ?? [];
   const { pathname } = useLocation();
   const here = all.filter((a) => PLACES[a.placement].test(pathname));
-  if (here.length === 0) return null;
-  return (
+  return here.length ? (
     <Container className="cap-stack py-3">
       {here.map((a) => (
-        <Banner key={a.id} tone="info" title={a.title}>
-          {a.body}
-          {a.linkUrl ? (
-            <>
-              {" "}
-              <a href={a.linkUrl} className="link">
-                {a.linkLabel ?? "Read more"}
-              </a>
-            </>
-          ) : null}
-        </Banner>
+        <p key={a.id} className="cap-banner" data-tone="info">
+          <b>{a.title}</b> {a.body}{" "}
+          {a.linkUrl && (
+            <a href={a.linkUrl} className="link">
+              {a.linkLabel}
+            </a>
+          )}
+        </p>
       ))}
     </Container>
-  );
+  ) : null;
 }
 
 export function PageShell({ children }: { children: React.ReactNode }) {

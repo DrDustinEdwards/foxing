@@ -3,15 +3,17 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { siteScript } from "@dustinedwards/devkit/vite/site-script";
 import { defineConfig } from "vitest/config";
 
-// Every suite under test/ runs in workerd (miniflare) with a local D1 that has the real migrations applied.
+// API integration tests run in workerd (miniflare) against a local D1 with the real
+// migrations applied, so the profiles round trip is exercised end to end in CI.
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(
     path.resolve(__dirname, "../../packages/core/migrations"),
   );
 
   return {
-    // The Worker entry (workers/app.ts) reads the React Router build; the security-headers test runs it
-    // against a stub build of the real root and server entry.
+    // The Worker entry (workers/app.ts) reads a per-build cache id and the React Router build;
+    // the security-headers test runs it against a stub build of the real root and server entry.
+    define: { __CACHE_VERSION__: JSON.stringify("test") },
     resolve: {
       alias: [
         // tsconfig's ~/ paths, for the real routes the stub build carries.
@@ -25,11 +27,12 @@ export default defineConfig(async () => {
     plugins: [
       siteScript({ toolbar: false }),
       cloudflareTest({
-        // Exports the classes the Durable Object bindings below run, and the Renderer the shared Worker reaches by its exports.
+        // A test-only entry that exports the ClubRoom class, so the CLUB_ROOM binding
+        // below is a real Durable Object (the app entry pulls in the React Router build).
         main: "./test/club-room-entry.ts",
         miniflare: {
           durableObjects: {
-            CLUB_ROOM: { className: "ClubRoom", useSQLite: true },
+            CLUB_ROOM: "ClubRoom",
             RATE_LIMITER: { className: "RateLimiter", useSQLite: true },
           },
           compatibilityDate: "2026-12-22",

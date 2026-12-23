@@ -27,7 +27,13 @@ export * as invites from "./invites";
 export * as postPhotos from "./post-photos";
 export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";
-export { requireActive, requireLeader, requireModerator, requireRead } from "./club-guards";
+export {
+  requireActive,
+  requireLeader,
+  requireModerator,
+  requireRead,
+  stillIn,
+} from "./club-guards";
 export { startBookCheckout } from "./book-sale";
 export * as clubMeetingsDomain from "./club-meetings";
 export * as clubMoneyDomain from "./club-money";

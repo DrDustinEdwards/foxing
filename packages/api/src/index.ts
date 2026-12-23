@@ -9,6 +9,7 @@ import { profileMw } from "./middleware/profile";
 import { sessionMw } from "./middleware/session";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
+import { adminNoticeRoutes } from "./routes/admin-notices";
 import { adminRoleRoutes } from "./routes/admin-roles";
 import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
@@ -108,6 +109,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", pushRoutes);
   app.route("/", adminRoutes);
   app.route("/", adminRoleRoutes);
+  app.route("/", adminNoticeRoutes);
 
   return app;
 }

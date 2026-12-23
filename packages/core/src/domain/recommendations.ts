@@ -443,16 +443,22 @@ export async function getRecommendations(
   userId: string,
   deps: RecDeps,
 ): Promise<RecommendationSet> {
-  const [profile, ownedIds, finished, rated] = await Promise.all([
+  const [profile, statuses, finished, rated] = await Promise.all([
     profilesRepo.getProfileById(db, userId),
-    libraryRepo.listOwnedBookIds(db, userId),
+    libraryRepo.libraryStatuses(db, userId),
     libraryRepo.listFinishedForSignals(db, [userId]),
     diaryRepo.listRatedForSignals(db, [userId]),
   ]);
 
   const favoriteGenres = normalizeGenres(profile?.favoriteGenres);
   const isPlus = profile?.subscriptionTier === "plus";
-  const dataRanked = await rankFor(db, favoriteGenres, finished, rated, new Set(ownedIds));
+  const dataRanked = await rankFor(
+    db,
+    favoriteGenres,
+    finished,
+    rated,
+    new Set(Object.keys(statuses)),
+  );
   if (dataRanked.length === 0) {
     return { recommendations: [], aiPersonalized: false, isPlus, canAsk: false };
   }

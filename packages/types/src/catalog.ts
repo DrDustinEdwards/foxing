@@ -227,5 +227,5 @@ export interface Announcement {
   body: string;
   placement: "banner" | "home" | "journal";
   linkUrl: string | null;
-  linkLabel: string | null;
+  linkLabel: string;
 }

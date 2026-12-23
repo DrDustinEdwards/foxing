@@ -218,6 +218,7 @@ export function TypographyControls({
         <input
           type="checkbox"
           role="switch"
+          aria-checked={settings.scroll}
           checked={settings.scroll}
           onChange={(e) => onChange({ scroll: e.target.checked })}
         />
