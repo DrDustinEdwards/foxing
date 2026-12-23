@@ -1,13 +1,14 @@
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { cloudflareContext } from "~/context";
 import { requireAdmin } from "~/lib/admin.server";
+import { ADMIN_GROUPS } from "~/lib/admin-features.server";
 import { FEATURE_SECTIONS, NOT_OPEN, PLUS_FEATURES } from "~/lib/features";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-features";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   await requireAdmin(context.get(cloudflareContext).env, request);
-  return null;
+  return { adminGroups: ADMIN_GROUPS };
 }
 
 export function meta() {
@@ -16,12 +17,13 @@ export function meta() {
 
 export const handle = { hydrate: true };
 
-/** Every feature, from the list /features draws: what readers have, and what is not open yet. */
-export default function AdminFeatures() {
+/** Every feature: what is not open yet, what readers have (the list /features draws), and Foxing's own. */
+export default function AdminFeatures({ loaderData }: Route.ComponentProps) {
   const groups = [
     { title: "Not open yet", items: NOT_OPEN.map((f) => `${f.text}. Needs: ${f.needs}.`) },
     ...FEATURE_SECTIONS.map((s) => ({ title: s.heading, items: s.items.map((f) => f.text) })),
     { title: "Foxing Plus", items: PLUS_FEATURES },
+    ...loaderData.adminGroups,
   ];
   return (
     <AdminShell title="Features">
