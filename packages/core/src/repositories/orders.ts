@@ -2,6 +2,7 @@
 // here is a conditional write ("paid where pending") that can be replayed, and a webhook's writes go in one batch with its event id.
 import { type SQL, and, desc, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
 import {
   billingEvents,
@@ -68,6 +69,14 @@ export async function getOrderByProviderRef(db: Db, provider: string, ref: strin
     .where(and(eq(orders.provider, provider), eq(orders.providerRef, ref)))
     .limit(1);
   return row ?? null;
+}
+
+/** A subscription's Stripe status as an order's. One Stripe has stopped retrying (`unpaid`) can still be paid, so it is past due. */
+export function statusOf(status: string): "paid" | "past_due" | typeof CANCELED | "pending" {
+  if (status === "active" || status === "trialing") return "paid";
+  if (status === "past_due" || status === "unpaid") return "past_due";
+  if (status === "incomplete") return "pending";
+  return CANCELED;
 }
 
 export async function listOrdersForUser(db: Db, userId: string): Promise<Order[]> {
@@ -210,6 +219,35 @@ export function setOrderStmt(
     .update(orders)
     .set({ ...values, updatedAt: new Date() })
     .where(and(eq(orders.id, id), inArray(orders.status, whereStatuses)));
+}
+
+/** When a failing subscription's time is up: PAST_DUE_DAYS into the period its failed charge was for. */
+export function graceOver(periodEnd: Date | null, priceKind: string | null, now: Date) {
+  const DAY = 24 * 60 * 60_000;
+  return (
+    !!periodEnd &&
+    periodEnd.getTime() + (PAST_DUE_DAYS - periodDays(priceKind)) * DAY <= now.getTime()
+  );
+}
+
+/**
+ * Subscriptions whose card is failing and that may be due to end: their time is up as last heard, or no payment of theirs is
+ * written down. `paid` says which; Stripe is asked before anything ends.
+ */
+export async function listOverdue(db: Db, now: Date) {
+  const rows = await db
+    .select({
+      order: orders,
+      // Spelled out: inside the subquery a bare `id` would be the payment's own.
+      paid: sql<number>`EXISTS (SELECT 1 FROM order_payments WHERE order_id = orders.id)`,
+    })
+    .from(orders)
+    .where(and(eq(orders.status, "past_due"), isNotNull(orders.stripeSubscriptionId)))
+    .orderBy(orders.updatedAt)
+    .limit(200);
+  return rows
+    .map(({ order, paid }) => ({ order, paid: !!paid }))
+    .filter(({ order, paid }) => !paid || graceOver(order.periodEnd, order.priceKind, now));
 }
 
 export async function listPayments(db: Db, orderIds: string[]): Promise<OrderPayment[]> {

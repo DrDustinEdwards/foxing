@@ -25,6 +25,10 @@ export function fakeStripe() {
     expired: [] as string[],
     invoices: [] as Call[],
     voided: [] as string[],
+    portals: [] as Parameters<BillingClient["createPortalSession"]>[0][],
+    paidDue: [] as string[][],
+    disputesClosed: [] as string[],
+    customersDeleted: [] as string[],
     ended: [] as { id: string; when: string }[],
     refunds: [] as Call[],
     transfers: [] as Call[],
@@ -45,6 +49,10 @@ export function fakeStripe() {
     /** As Stripe does, take a share back only from money the leader has available (`balanceCents`). Off, Stripe always can. */
     refuseReversal: false,
     refuseRefund: false,
+    /** The new card is declined for what is owed. */
+    cardRefused: false,
+    /** Subscriptions Stripe says have been paid money, whatever Foxing wrote down. */
+    paidBefore: new Set<string>(),
     /** Stripe is failing: a refund or stopping a subscription throws, as a timeout or a 500 does. */
     down: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
@@ -78,7 +86,8 @@ export function fakeStripe() {
     async expireCheckoutSession(id) {
       asked.expired.push(id);
     },
-    async createPortalSession() {
+    async createPortalSession(a) {
+      asked.portals.push(a);
       return { url: "https://stub.stripe/portal" };
     },
     async createInvoice(a) {
@@ -107,6 +116,12 @@ export function fakeStripe() {
     async endSubscription(id, when) {
       if (set.down) throw new Error("Stripe is down");
       asked.ended.push({ id, when });
+      // As at Stripe: one ended now reads as canceled from then on.
+      if (when === "now") {
+        set.subs.set(id, { ...set.subs.get(id), status: "canceled" });
+        if ((set.current?.id ?? "sub_plus") === id && set.current !== null)
+          set.current = { ...set.current, status: "canceled" };
+      }
     },
     async getInvoicePayment(invoiceId) {
       return `pi_${invoiceId}`;
@@ -120,6 +135,8 @@ export function fakeStripe() {
         transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
           ? `group_${paymentIntentId}`
           : null,
+        // As `paid` below names a checkout's payment.
+        orderId: paymentIntentId.replace(/^pi_/, ""),
       };
     },
     async createRefund(a) {
@@ -127,6 +144,9 @@ export function fakeStripe() {
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
       if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
+      // As Stripe does, a refund of nothing is refused.
+      if (a.amountCents <= 0)
+        throw new billing.StripeError(400, "parameter_invalid_integer", "POST refunds");
       asked.refunds.push(a);
       set.refunded.set(
         a.paymentIntentId,
@@ -184,6 +204,21 @@ export function fakeStripe() {
     },
     async createLeaderPayout(a) {
       asked.payouts.push(a);
+    },
+    async payWhatIsDue(_customerId, subscriptionIds) {
+      asked.paidDue.push(subscriptionIds);
+      return set.cardRefused
+        ? { paid: 0, owed: subscriptionIds.length }
+        : { paid: subscriptionIds.length, owed: 0 };
+    },
+    async hasPaid(id) {
+      return set.paidBefore.has(id);
+    },
+    async closeDispute(id) {
+      asked.disputesClosed.push(id);
+    },
+    async deleteCustomer(id) {
+      asked.customersDeleted.push(id);
     },
   };
   const api = testApi({

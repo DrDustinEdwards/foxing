@@ -41,12 +41,20 @@ billingRoutes.post("/billing/portal", rateLimit("write"), async (c) => {
   requireSession(c);
   const customerId = c.get("profile")?.stripeCustomerId;
   if (!customerId) throw errors.conflict("No billing account yet. Start a subscription first.");
+  // `card`: straight to Stripe's new-card step, and back to the page that pays what is owed with it.
+  const updateCard = c.req.query("card") === "1";
   return c.json(
-    await c
-      .get("billing")
-      .client.createPortalSession({ customerId, returnUrl: `${origin(c)}/settings` }),
+    await c.get("billing").client.createPortalSession({
+      customerId,
+      returnUrl: `${origin(c)}/settings${updateCard ? "?billing=card" : ""}`,
+      updateCard,
+    }),
   );
 });
+
+billingRoutes.post("/billing/pay-due", rateLimit("write"), async (c) =>
+  c.json(await ordersDomain.payWithNewCard(money(c), requireSession(c).id)),
+);
 
 billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {
   const adultConfirmedAt = await ordersDomain.confirmAdult(c.get("db"), requireSession(c).id);

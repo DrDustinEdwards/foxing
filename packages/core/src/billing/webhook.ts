@@ -1,9 +1,13 @@
 // Pure interpretation of a verified Stripe event into an intent the orders domain carries out. No SDK, no DB.
 import type { BillingEventLite } from "./client";
 
-/** Plus lasts through past_due: Stripe is still retrying the card then, and a failed charge alone is not a reason to take it away. It ends at unpaid or canceled, once the retries are spent. */
+/**
+ * Plus lasts while its payment is being retried: a failed charge alone is not a reason to take it away. `unpaid` is Stripe having
+ * stopped its own retries with the subscription still there to be paid, so it counts the same; Foxing ends an overdue one itself
+ * (order-events.ts, sweepPayments). It ends when the subscription is canceled.
+ */
 export function tierForStatus(status: string): "free" | "plus" {
-  return status === "active" || status === "trialing" || status === "past_due" ? "plus" : "free";
+  return ["active", "trialing", "past_due", "unpaid"].includes(status) ? "plus" : "free";
 }
 
 const ENDED = new Set(["canceled", "incomplete_expired"]);
@@ -35,9 +39,23 @@ export type BillingIntent =
       subscriptionId: string | null;
       customerId: string | null;
       amountCents: number;
+      /** Stripe had to try the card again before it paid (https://docs.stripe.com/api/invoices/object: attempt_count). */
+      retried: boolean;
     }
   | { op: "refund"; paymentIntentId: string; refundedCents: number }
-  | { op: "dispute"; paymentIntentId: string; lost: boolean | null }
+  | {
+      op: "dispute";
+      paymentIntentId: string;
+      disputeId: string;
+      /** Null while it is open. */
+      lost: boolean | null;
+      /** What the bank is asking back. */
+      amountCents: number | null;
+      /** The bank is only asking (an inquiry) and the charge can still be refunded, which ends the matter with no dispute fee. */
+      refundable: boolean;
+    }
+  // The card's bank suspects fraud and no dispute has come yet (https://docs.stripe.com/api/radar/early_fraud_warnings/object).
+  | { op: "fraud_warning"; paymentIntentId: string }
   | { op: "account"; accountId: string }
   | { op: "ignore" };
 
@@ -100,6 +118,7 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
         subscriptionId: str(details.subscription),
         customerId: str(o.customer),
         amountCents: typeof o.amount_paid === "number" ? o.amount_paid : 0,
+        retried: typeof o.attempt_count === "number" && o.attempt_count > 1,
       };
     }
     case "charge.refunded": {
@@ -110,9 +129,23 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
     case "charge.dispute.created":
     case "charge.dispute.closed": {
       const paymentIntentId = str(o.payment_intent);
-      if (!paymentIntentId) return { op: "ignore" };
+      const disputeId = str(o.id);
+      if (!paymentIntentId || !disputeId) return { op: "ignore" };
       const closed = event.type === "charge.dispute.closed";
-      return { op: "dispute", paymentIntentId, lost: closed ? o.status === "lost" : null };
+      return {
+        op: "dispute",
+        paymentIntentId,
+        disputeId,
+        lost: closed ? o.status === "lost" : null,
+        amountCents: typeof o.amount === "number" ? o.amount : null,
+        refundable: String(o.status).startsWith("warning") && o.is_charge_refundable === true,
+      };
+    }
+    case "radar.early_fraud_warning.created": {
+      const paymentIntentId = str(o.payment_intent);
+      return paymentIntentId && o.actionable === true
+        ? { op: "fraud_warning", paymentIntentId }
+        : { op: "ignore" };
     }
     case "account.updated":
       return event.account ? { op: "account", accountId: event.account } : { op: "ignore" };

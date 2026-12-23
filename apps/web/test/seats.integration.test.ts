@@ -1,5 +1,6 @@
 // A seat in a read: buying it, the leader's share, and every way its money comes back.
-import { ordersDomain, ordersRepo, schema, seatBilling } from "@foxing/core";
+import { ordersDomain, ordersRepo, paymentsRepo, schema, seatBilling } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
@@ -332,18 +333,26 @@ describe("a refund", () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${orderId}` });
+    await f.send("charge.dispute.created", { id: "dp_1", payment_intent: `pi_${orderId}` });
     expect((await orderOf(orderId)).status).toBe("disputed");
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${orderId}`, status: "lost" });
+    await f.send("charge.dispute.closed", {
+      id: "dp_1",
+      payment_intent: `pi_${orderId}`,
+      status: "lost",
+    });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
     expect((await orderOf(orderId)).status).toBe("refunded");
     await sweep(f);
     expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
 
     const won = await buySeat(f, "r1", "other");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${won}` });
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${won}`, status: "won" });
+    await f.send("charge.dispute.created", { id: "dp_2", payment_intent: `pi_${won}` });
+    await f.send("charge.dispute.closed", {
+      id: "dp_2",
+      payment_intent: `pi_${won}`,
+      status: "won",
+    });
     expect((await orderOf(won)).status).toBe("paid");
   });
 });
@@ -402,9 +411,21 @@ describe("a monthly seat", () => {
       (await db().select().from(schema.notifications)).filter((n) => n.type === "payment_problem"),
     ).toHaveLength(1);
 
+    // Their new card pays what the seat owes.
+    await db()
+      .update(schema.profiles)
+      .set({ stripeCustomerId: "cus_1" })
+      .where(eq(schema.profiles.id, "reader"));
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
     await invoice(f, "invoice.paid", "in_2", orderId);
     expect((await seatOf("r1", "reader")).status).toBe("active");
+    // The leader is shown what came in after a card failed.
+    expect(await paymentsRepo.sumOrdersForRead(db(), "r1")).toMatchObject({
+      grossCents: 2000,
+      recoveredCents: 1000,
+    });
 
     f.set.subs.set("sub_seat", { status: "canceled" });
     await f.send("customer.subscription.deleted", { id: "sub_seat", customer: "cus_1" });

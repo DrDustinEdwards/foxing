@@ -9,7 +9,7 @@ import {
   securityHistory,
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
-import { billing, createDb, views } from "@foxing/core";
+import { billing, createDb, plusRepo, views } from "@foxing/core";
 import { formatDate, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
@@ -71,6 +71,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tier: isPlus ? ("plus" as const) : ("free" as const),
     canUpgrade: !isPlus && billing.stripeSettings(env) !== null,
     subscriptionStatus: profile.subscriptionStatus,
+    plusByStripe: (await plusRepo.plusProvider(createDb(env.DB), user.id)) === "stripe",
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
     people,
@@ -151,6 +152,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <BillingSection
             tier={loaderData.tier}
             status={loaderData.subscriptionStatus}
+            byStripe={loaderData.plusByStripe}
             periodEndLabel={loaderData.periodEndLabel}
             onUpgrade={loaderData.canUpgrade ? () => setPaywallOpen(true) : null}
           />

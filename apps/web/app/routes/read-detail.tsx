@@ -20,6 +20,7 @@ import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { personName, readLine } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
+import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
@@ -184,12 +185,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
           </span>
         ) : null}
       </p>
-      {seat.status === "past_due" ? (
-        <p className="cap-text" data-tone="crit" role="status">
-          Your last payment for this seat did not go through. Your seat is kept while it is tried
-          again.
-        </p>
-      ) : null}
+      {seat.status === "past_due" ? <UpdateCard what="this seat" /> : null}
 
       <div className="fx-club-detail-grid">
         <div className="cap-stack" data-gap="7">

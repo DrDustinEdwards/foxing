@@ -1,10 +1,19 @@
 // After a payment: the leader's share is sent once and taken back once, whatever is retried, run twice or fails on the way, and a
 // payment that bought nothing goes back.
-import { billing, leaderDomain, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
+import {
+  billing,
+  leaderDomain,
+  orderEvents,
+  ordersDomain,
+  ordersRepo,
+  paymentsRepo,
+  schema,
+} from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
+  DAY,
   adult,
   buySeat,
   db,
@@ -37,6 +46,14 @@ async function subscribe(f: Fake) {
   await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
   return orderId;
 }
+
+/** One month's invoice of that seat, as Stripe's event carries it. */
+const month = (id: string) => ({
+  id,
+  customer: "cus_1",
+  amount_paid: 1000,
+  parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
+});
 
 /** The leader owes the 799 share of one refunded seat, which Stripe would not take back. */
 async function indebt(f: Fake) {
@@ -271,14 +288,26 @@ describe("a refund asked for twice", () => {
   });
 });
 
-describe("a monthly seat Stripe had given up on", () => {
-  it("is ended at Stripe, and its later events never end the seat bought again", async () => {
+describe("a monthly seat whose card keeps failing", () => {
+  it("keeps its seat for 27 days, is then ended at Stripe, and its later events never end the seat bought again", async () => {
     const f = fakeStripe();
     const old = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
     const changed = () =>
       f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
-    f.set.subs.set("sub_seat", { status: "unpaid" });
+    // The next month's charge failed and Stripe has stopped trying: the month it was for began today.
+    const failing = {
+      status: "unpaid",
+      currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400,
+    };
+    f.set.subs.set("sub_seat", failing);
     await changed();
+    expect(await orderOf(old)).toMatchObject({ status: "past_due" });
+    expect((await seatOf("r1", "reader")).status).toBe("past_due");
+    await sweep(f, new Date(Date.now() + 26 * DAY));
+    expect(f.asked.ended).toEqual([]);
+    // Before a second month would be charged, it is over.
+    await sweep(f, new Date(Date.now() + 27 * DAY + 60_000));
     expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
     expect(await orderOf(old)).toMatchObject({ status: ordersRepo.CANCELED });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
@@ -307,6 +336,200 @@ describe("a monthly seat Stripe had given up on", () => {
     });
     expect(await paymentsOf(old)).toHaveLength(payments);
     expect(f.asked.transfers).toHaveLength(transfers);
+  });
+
+  it("is left alone when the card has paid since, whatever Foxing last heard", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
+    f.set.subs.set("sub_seat", {
+      status: "past_due",
+      currentPeriodEnd: Math.floor(Date.now() / 1000),
+    });
+    await f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
+    // The retry went through, and its event never arrived.
+    f.set.subs.set("sub_seat", { status: "active" });
+    await sweep(f, new Date(Date.now() + DAY));
+    expect(f.asked.ended).toEqual([]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+  });
+});
+
+describe("a payment a bank is disputing", () => {
+  it("is not shared with the leader until the bank decides for Foxing", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const orderId = await pay(f, "r1", "reader");
+    const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBe(3000);
+    await sweep(f);
+    expect(f.asked.transfers).toEqual([]);
+    // Worth contesting: it is not given up.
+    expect(f.asked.disputesClosed).toEqual([]);
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBeNull();
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(1);
+  });
+
+  it("waits for its payment when Stripe sends it first", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    await adult("reader");
+    const orderId = await startSeat(f, "r1", "reader");
+    const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
+    const early = f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    // Refused, so that Stripe sends it again.
+    await expect(early).rejects.toThrow(/before its payment/);
+    await paid(f, orderId);
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBe(3000);
+  });
+
+  it("has its share held back from the leader's payout when it was already sent", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const orderId = await buySeat(f, "r1", "reader");
+    const [payment] = await paymentsOf(orderId);
+    const share = payment.amountCents - payment.cardFeeCents - payment.feeCents;
+    expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(0);
+    const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(share);
+    // The bank takes back half: half the share is taken back from the leader, and the seat stays.
+    await f.send("charge.dispute.closed", { ...dispute, amount: 1500, status: "lost" });
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 1500 });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+    await sweep(f);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: Math.ceil(share / 2) }]);
+    expect(await paymentsRepo.sumAwaitingReversal(db(), "leader")).toBe(0);
+  });
+
+  it("is given back at once when it is small: refunded while the bank only asks, accepted once it is a dispute", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    const asked = await buySeat(f, "r1", "reader");
+    await f.send("charge.dispute.created", {
+      id: "dp_1",
+      payment_intent: `pi_${asked}`,
+      amount: 1000,
+      status: "warning_needs_response",
+      is_charge_refundable: true,
+    });
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${asked}`, amountCents: 1000 }]);
+    expect(f.asked.disputesClosed).toEqual([]);
+
+    const disputed = await buySeat(f, "r1", "other");
+    await f.send("charge.dispute.created", {
+      id: "dp_2",
+      payment_intent: `pi_${disputed}`,
+      amount: 1000,
+      status: "needs_response",
+    });
+    expect(f.asked.disputesClosed).toEqual(["dp_2"]);
+    expect(f.asked.refunds).toHaveLength(1);
+  });
+
+  it("gives back only what is asked, once, however often the bank's question is delivered", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const orderId = await buySeat(f, "r1", "reader");
+    const inquiry = {
+      id: "dp_1",
+      payment_intent: `pi_${orderId}`,
+      amount: 1000,
+      status: "warning_needs_response",
+      is_charge_refundable: true,
+    };
+    await f.send("charge.dispute.created", inquiry);
+    await f.send("charge.dispute.created", inquiry);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
+    // Written down by the refund's own code, without waiting for Stripe's event.
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 1000 });
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+  });
+
+  it("is not marked by an opening that arrives after its end", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: 3000 });
+    const won = await pay(f, "r1", "reader");
+    const dispute = { id: "dp_1", payment_intent: `pi_${won}`, amount: 3000 };
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect(await orderOf(won)).toMatchObject({ status: "paid" });
+    expect((await paymentsOf(won))[0].disputedCents).toBeNull();
+    await sweep(f);
+    expect(f.asked.transfers).toHaveLength(1);
+
+    const lost = await pay(f, "r1", "other");
+    const second = { id: "dp_2", payment_intent: `pi_${lost}`, amount: 3000 };
+    await f.send("charge.dispute.closed", { ...second, status: "lost" });
+    await f.send("charge.dispute.created", { ...second, status: "needs_response" });
+    await f.send("charge.dispute.closed", { ...second, status: "lost" });
+    expect(await orderOf(lost)).toMatchObject({ status: "refunded", refundedCents: 3000 });
+    expect((await paymentsOf(lost))[0].disputedCents).toBeNull();
+    // A new dispute of the first payment is a new matter.
+    await f.send("charge.dispute.created", { ...dispute, id: "dp_3", status: "needs_response" });
+    expect(await orderOf(won)).toMatchObject({ status: "disputed" });
+  });
+
+  it("won after its monthly seat ended leaves the seat ended", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
+    const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    // The month ran out while the bank was deciding.
+    f.set.subs.set("sub_seat", { status: "canceled" });
+    await f.send("customer.subscription.deleted", { id: "sub_seat", customer: "cus_1" });
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+    expect((await seatOf("r1", "reader")).status).toBe("ended");
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+    expect((await paymentsOf(orderId))[0].disputedCents).toBeNull();
+  });
+
+  it("ends a monthly seat and its subscription when the bank gives the month back", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
+    const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 1000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    // No more months are charged while the bank decides; the seat is kept.
+    expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "period_end" }]);
+    expect((await seatOf("r1", "reader")).status).toBe("active");
+    await f.send("charge.dispute.closed", { ...dispute, status: "lost" });
+    expect(f.asked.ended[1]).toEqual({ id: "sub_seat", when: "now" });
+    expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
+    expect((await seatOf("r1", "reader")).status).toBe("ended");
+  });
+
+  it("is refunded before it comes when the bank warns of fraud on a small payment, and its subscription ends", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribe(f);
+    await f.send("invoice.paid", month("in_1"));
+    const warning = { id: "issfr_1", payment_intent: "pi_in_1", actionable: true };
+    await f.send("radar.early_fraud_warning.created", { ...warning, actionable: false });
+    expect(f.asked.refunds).toEqual([]);
+    await f.send("radar.early_fraud_warning.created", warning);
+    expect(f.asked.ended).toEqual([{ id: "sub_seat", when: "now" }]);
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_1", amountCents: 1000 }]);
+    expect((await orderOf(orderId)).stripeSubscriptionId).toBe("sub_seat");
+
+    // Stripe will not refund what a bank already holds: that is not a failure to try again for ever.
+    const held = await buySeat(f, "r1", "third");
+    f.set.refuseRefund = true;
+    await f.send("radar.early_fraud_warning.created", { ...warning, payment_intent: `pi_${held}` });
+    f.set.refuseRefund = false;
+    expect(await orderOf(held)).toMatchObject({ status: "paid", refundedCents: 0 });
+
+    // A large one is left for a person: Stripe's own rules may already be handling it.
+    await seedRead("r2", { priceCents: 3000 });
+    const big = await buySeat(f, "r2", "other");
+    await f.send("radar.early_fraud_warning.created", { ...warning, payment_intent: `pi_${big}` });
+    expect(f.asked.refunds).toHaveLength(1);
   });
 });
 
