@@ -3,9 +3,10 @@
 // Each write commits to D1, emits, and returns what to tell the read's open screens.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { ReadLiveMessage } from "@foxing/types";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
+import { visibleTo } from "../repositories/catalog/books";
 import * as clubsRepo from "../repositories/clubs";
 import { books, clubs } from "../schema";
 import { clubLets, isBookClub, startClubRead } from "./book-clubs";
@@ -32,7 +33,7 @@ async function bookTitles(db: Db, ids: string[]): Promise<Map<string, string>> {
   const rows = await db
     .select({ id: books.id, title: books.title })
     .from(books)
-    .where(and(inArray(books.id, ids), ne(books.sourceType, "upload")));
+    .where(and(inArray(books.id, ids), visibleTo(books.id, null)));
   return new Map(rows.map((r) => [r.id, r.title]));
 }
 

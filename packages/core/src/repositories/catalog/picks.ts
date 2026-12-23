@@ -3,6 +3,7 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { cachedRead } from "../../kv-cache";
+import { visibleTo } from "./books";
 
 export type ClubSummary = {
   slug: string;
@@ -118,7 +119,7 @@ export async function getClubBySlug(db: Db, slug: string): Promise<ClubDetail | 
     SELECT p.id, p.pick_year, p.pick_month, p.category, p.curator_quote, p.notes, p.official_url,
            b.slug AS b_slug, b.title, b.author, b.cover_url, b.publication_year
     FROM external_book_club_picks p
-    LEFT JOIN books b ON b.id = p.book_id
+    LEFT JOIN books b ON b.id = p.book_id AND ${visibleTo(sql`b.id`, null)}
     WHERE p.club_id = ${c.id} AND p.is_published = 1
     ORDER BY p.pick_year DESC NULLS LAST, p.pick_month DESC NULLS LAST, p.created_at DESC
   `);

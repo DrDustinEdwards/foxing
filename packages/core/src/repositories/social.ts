@@ -1,6 +1,6 @@
 // Social data access: follows, close_friends, reading lists and the activity_events feed query. No authorization or event emission (domain/social.ts).
 import { inList, olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import {
@@ -12,6 +12,7 @@ import {
   readingListBooks,
   readingLists,
 } from "../schema";
+import { visibleTo } from "./catalog/books";
 
 export type ReadingList = typeof readingLists.$inferSelect;
 export type ReadingListBook = typeof readingListBooks.$inferSelect;
@@ -206,11 +207,15 @@ export async function listSummariesForUser(db: Db, userId: string): Promise<List
   return [...map.entries()].map(([listId, v]) => ({ listId, ...v }));
 }
 
-export async function listBooks(db: Db, listId: string): Promise<ReadingListBook[]> {
+export async function listBooks(
+  db: Db,
+  listId: string,
+  viewerId: string | null,
+): Promise<ReadingListBook[]> {
   return db
     .select()
     .from(readingListBooks)
-    .where(eq(readingListBooks.listId, listId))
+    .where(and(eq(readingListBooks.listId, listId), visibleTo(readingListBooks.bookId, viewerId)))
     .orderBy(readingListBooks.position, readingListBooks.addedAt);
 }
 
@@ -247,14 +252,23 @@ export async function removeBookFromList(db: Db, listId: string, bookId: string)
 
 // Raw rows: visibility filtering per viewer happens in domain/social.ts (the pure resolver), so it stays unit-testable without D1.
 
+// A row about a book keeps its title after the book is deleted, when nothing says any more whether it was an upload: nobody is shown it.
+const ABOUT_A_BOOK = ["started_book", "finished_book", "rated", "reviewed"];
+const activityFor = (viewerId: string | null) =>
+  and(
+    visibleTo(activityEvents.bookId, viewerId),
+    or(isNotNull(activityEvents.bookId), notInArray(activityEvents.type, ABOUT_A_BOOK)),
+  );
+
 export async function listActivityByAuthors(
   db: Db,
+  viewerId: string,
   authorIds: string[],
   opts: { cursor?: { at: number; id: string } | null; limit?: number } = {},
 ): Promise<ActivityEvent[]> {
   if (authorIds.length === 0) return [];
   const limit = Math.min(opts.limit ?? 40, 100);
-  const conds = [inList(activityEvents.userId, authorIds)];
+  const conds = [inList(activityEvents.userId, authorIds), activityFor(viewerId)];
   if (opts.cursor)
     conds.push(
       olderThan(
@@ -275,6 +289,7 @@ export async function listActivityByAuthors(
 export async function listActivityForUser(
   db: Db,
   userId: string,
+  viewerId: string | null,
   allowedVisibilities: string[],
   opts: { limit?: number } = {},
 ): Promise<ActivityEvent[]> {
@@ -286,6 +301,7 @@ export async function listActivityForUser(
       and(
         eq(activityEvents.userId, userId),
         inArray(activityEvents.visibility, allowedVisibilities),
+        activityFor(viewerId),
       ),
     )
     .orderBy(desc(activityEvents.createdAt))

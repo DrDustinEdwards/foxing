@@ -18,6 +18,7 @@ import { requireProfile } from "~/lib/profile.server";
 import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
+import { bookHref } from "~/lib/book-href";
 
 function timeOfDay(hour: number): string {
   if (hour < 12) return "morning";
@@ -288,7 +289,7 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
   return (
     <section className="cap-card fx-home-card-2">
       <div className="fx-home-box">
-        <Link to={`/books/${reading.slug}`}>
+        <Link to={bookHref(reading.slug)}>
           <CoverImage
             src={reading.coverUrl}
             alt={`${reading.title} by ${reading.author}`}
@@ -300,7 +301,7 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
       <div className="cap-stack" data-gap="5">
         <div className="cap-stack" data-gap="2">
           <h2 className="fx-home-title-2">
-            <Link to={`/books/${reading.slug}`} className="hover-accent">
+            <Link to={bookHref(reading.slug)} className="hover-accent">
               {reading.title}
             </Link>
           </h2>
@@ -314,7 +315,7 @@ function ContinueReadingCard({ reading }: { reading: Entry | null }) {
           valueText={`${progress}% of ${reading.title} read`}
         />
         <div>
-          <Button to={`/books/${reading.slug}`} variant="secondary">
+          <Button to={bookHref(reading.slug)} variant="secondary">
             Open book
           </Button>
         </div>

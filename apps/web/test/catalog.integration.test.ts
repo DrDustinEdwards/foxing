@@ -136,20 +136,20 @@ describe("catalog browse + detail", () => {
   });
 
   it("resolves a book by slug, including community books (noindex pages)", async () => {
-    const community = await catalogRepo.getBookBySlug(db(), "a-modern-community-title");
+    const community = await catalogRepo.getPublicBook(db(), "a-modern-community-title");
     expect(community?.sourceType).toBe("community");
   });
 
   it("resolves a book by its id or its slug in one read, an id match first", async () => {
-    const bySlug = await catalogRepo.getBookByIdOrSlug(db(), "pride-and-prejudice-austen");
+    const bySlug = await catalogRepo.getBookByIdOrSlug(db(), "pride-and-prejudice-austen", null);
     expect(bySlug?.title).toBe("Pride and Prejudice");
-    const byId = await catalogRepo.getBookByIdOrSlug(db(), bySlug!.id);
+    const byId = await catalogRepo.getBookByIdOrSlug(db(), bySlug!.id, null);
     expect(byId?.slug).toBe("pride-and-prejudice-austen");
     // A slug that happens to equal another book's id still finds the book with that id.
-    const other = await catalogRepo.getBookBySlug(db(), "the-brothers-karamazov-dostoyevsky");
+    const other = await catalogRepo.getPublicBook(db(), "the-brothers-karamazov-dostoyevsky");
     await db().update(schema.books).set({ slug: other!.id }).where(eq(schema.books.id, bySlug!.id));
-    expect((await catalogRepo.getBookByIdOrSlug(db(), other!.id))?.id).toBe(other!.id);
-    expect(await catalogRepo.getBookByIdOrSlug(db(), "no-such-book")).toBeNull();
+    expect((await catalogRepo.getBookByIdOrSlug(db(), other!.id, null))?.id).toBe(other!.id);
+    expect(await catalogRepo.getBookByIdOrSlug(db(), "no-such-book", null)).toBeNull();
   });
 });
 

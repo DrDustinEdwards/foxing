@@ -21,7 +21,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   // The read whose notes are a layer here: the one the link names, when the reader holds a seat in it, else the first they hold.
   const asked = new URL(request.url).searchParams.get("read");
   const read = page.shareableClubs.find((r) => r.id === asked) ?? page.shareableClubs[0] ?? null;
-  const row = await catalogRepo.getBookById(db, page.book.id);
+  const row = await catalogRepo.getBookById(db, page.book.id, userId);
   if (!row) throw new Response("Not found", { status: 404 });
   // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
   const layers = await bookNotes(db, userId, row, { read: read?.id });

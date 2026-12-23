@@ -67,6 +67,7 @@ import {
   enqueueFactCheck,
   queue,
   runPushSweep,
+  runSteps,
   type CacheJobMessage,
 } from "./companion-jobs";
 import { hono } from "./hono-step";
@@ -141,19 +142,21 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "reader-backup": runReaderBackup,
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
-  "prune-activity": async (env) => {
-    await socialRepo.pruneActivity(createDb(env.DB));
-    await bookClubsDomain.clearClosedClubs(createDb(env.DB));
-  },
+  "prune-activity": (env) =>
+    runSteps([
+      () => socialRepo.pruneActivity(createDb(env.DB)),
+      () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
+    ]),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
-  "upload-sweep": async (env) => {
-    await sweepUploads(createDb(env.DB), env.MEDIA);
-    await reportCopiesRepo.sweepCopies(createDb(env.DB));
-    await postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA);
-  },
+  "upload-sweep": (env) =>
+    runSteps([
+      () => sweepUploads(createDb(env.DB), env.MEDIA),
+      () => reportCopiesRepo.sweepCopies(createDb(env.DB)),
+      () => postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA),
+    ]),
   "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
@@ -162,11 +165,16 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "page-dates": runPageDates,
   "club-picks": (env) => runClubPicks(env),
   "payment-sweep": (env) =>
-    withMoney(env, async (m) => ({
-      ...(await orderEvents.sweepPayments(m)),
-      readsFinished: await finishEndedReads(m),
-      paidTimeEnded: await endPaidTime(m.db),
-    })),
+    withMoney(env, async (m) =>
+      Object.assign(
+        {},
+        ...(await runSteps([
+          () => orderEvents.sweepPayments(m),
+          async () => ({ readsFinished: await finishEndedReads(m) }),
+          async () => ({ paidTimeEnded: await endPaidTime(m.db) }),
+        ])),
+      ),
+    ),
   "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
   "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),
 };

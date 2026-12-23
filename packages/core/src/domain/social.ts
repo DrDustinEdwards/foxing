@@ -12,11 +12,12 @@ import { eq } from "drizzle-orm";
 import type { ReadLiveMessage } from "@foxing/types";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
+import { getBooksByIds } from "../repositories/catalog";
 import * as companionRepo from "../repositories/companion";
 import * as notificationsRepo from "../repositories/notifications";
 import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
-import { books, user as authUser } from "../schema";
+import { user as authUser } from "../schema";
 import type { CreateReportInput } from "../validators/social";
 import { requireModerator } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
@@ -228,7 +229,7 @@ export async function updateList(
     assertAllowed(patch.title, patch.description);
     // Going public, everything already in the list is checked too.
     if (!before.isPublic) {
-      const notes = (await socialRepo.listBooks(db, listId)).map((b) => b.note);
+      const notes = (await socialRepo.listBooks(db, listId, actor.userId)).map((b) => b.note);
       assertAllowed(patch.title ?? before.title, patch.description ?? before.description, ...notes);
     }
   }
@@ -252,12 +253,9 @@ export async function addBookToList(
   input: Parameters<typeof socialRepo.addBookToList>[2],
 ): Promise<socialRepo.ReadingListBook> {
   const list = await requireOwnedList(db, actor, listId);
-  const [exists] = await db
-    .select({ id: books.id })
-    .from(books)
-    .where(eq(books.id, input.bookId))
-    .limit(1);
-  if (!exists) throw domainErrors.notFound("Book not found.");
+  // The list's page shows catalog books only.
+  if ((await getBooksByIds(db, [input.bookId])).length === 0)
+    throw domainErrors.notFound("Book not found.");
   if (list.isPublic) assertAllowed(input.note);
   return socialRepo.addBookToList(db, listId, input);
 }
@@ -289,7 +287,7 @@ export async function getFeed(
 
   const authorIds = [...new Set([...followingIds, ...closeFriendAuthorIds])];
   const [candidates, followerNotifs] = await Promise.all([
-    socialRepo.listActivityByAuthors(db, authorIds, { cursor, limit: limit * 3 }),
+    socialRepo.listActivityByAuthors(db, viewerId, authorIds, { cursor, limit: limit * 3 }),
     notificationsRepo.listForUser(db, viewerId, { cursor, limit, type: "new_follower" }),
   ]);
 

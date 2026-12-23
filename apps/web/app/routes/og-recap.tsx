@@ -1,28 +1,22 @@
 import { cardText } from "@dustinedwards/site-runtime/share-card";
 // OG image for a Year in Reading recap; only public profiles render, others 404 so crawlers get nothing to leak.
 import { cloudflareContext } from "~/context";
-import { sessionUserFromRequest } from "~/lib/auth.server";
 import { foxingCardHeader, ogCard } from "~/lib/og.server";
 import { createDb, views } from "@foxing/core";
 import type { Route } from "./+types/og-recap";
 import { OG_CACHE_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
 
-export async function loader({ context, request, params }: Route.LoaderArgs) {
+export async function loader({ context, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const year = Number(params.year);
   if (!Number.isInteger(year) || year < 2000 || year > 2100)
     throw new Response("Not found", { status: 404 });
-  const user = await sessionUserFromRequest(request, env);
-  const data = await views.recap(
-    createDb(env.DB),
-    { username: params.username },
-    year,
-    user?.id ?? null,
-  );
+  // One stored card serves everyone, so it is always the signed-out visitor's.
+  const data = await views.recap(createDb(env.DB), { username: params.username }, year, null);
   if (!data) throw new Response("Not found", { status: 404 });
 
   const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}&m=2`,
+    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}&m=3`,
   );
   const name = cardText(data.displayName);
   const top = data.recap.topBooks.slice(0, 3).map((b) => cardText(b.title));

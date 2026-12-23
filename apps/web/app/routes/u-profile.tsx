@@ -17,6 +17,7 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { absoluteUrl, buildMeta, noindexPageMeta } from "~/lib/seo";
 import { useNavigate } from "react-router";
 import type { Route } from "./+types/u-profile";
+import { bookHref } from "~/lib/book-href";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
@@ -170,7 +171,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
             <ul className="fx-u-profile-row-3">
               {currentlyReading.map((b) => (
                 <li key={b.bookId} className="fx-u-profile-item">
-                  <Link to={`/books/${b.slug}`} className="cap-stack" data-gap="3">
+                  <Link to={bookHref(b.slug)} className="cap-stack" data-gap="3">
                     <span className="block fx-u-profile-label-2">
                       {b.coverUrl ? (
                         <CoverPicture
@@ -301,7 +302,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                     <div className="fx-u-profile-row-4">
                       <p className="cap-title" data-size="5">
                         {d.book ? (
-                          <Link to={`/books/${d.book.slug}`} className="hover-accent">
+                          <Link to={bookHref(d.book.slug)} className="hover-accent">
                             {d.book.title}
                           </Link>
                         ) : (
@@ -407,7 +408,7 @@ function ProfileCovers({ books }: { books: CoverBook[] }) {
     <ul className="fx-u-profile-row-3">
       {books.map((b) => (
         <li key={b.bookId} className="fx-u-profile-item-3">
-          <Link to={`/books/${b.slug}`} className="cap-stack" data-gap="3">
+          <Link to={bookHref(b.slug)} className="cap-stack" data-gap="3">
             <span className="block fx-u-profile-label-2">
               {b.coverUrl ? (
                 <CoverPicture

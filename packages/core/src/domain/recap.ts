@@ -25,10 +25,11 @@ export type Recap = {
 export async function getRecap(
   db: Db,
   userId: string,
+  viewerId: string | null,
   year: number,
   timezone: string | null = null,
 ): Promise<Recap> {
-  const finishedRows = await recapRepo.listFinishedInYear(db, userId, year, timezone);
+  const finishedRows = await recapRepo.listFinishedInYear(db, userId, viewerId, year, timezone);
 
   // Overlay each finish with the user's latest rating for that book, all in one query.
   const ratings = await diaryRepo.latestRatingsForBooks(

@@ -1,6 +1,7 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import type { RecapPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import { bookHref } from "~/lib/book-href";
 
 export function YearNumbers({ recap }: { recap: RecapPage["recap"] }) {
   const stats = [
@@ -36,7 +37,7 @@ export function TopBooks({ books }: { books: RecapPage["recap"]["topBooks"] }) {
       <ol className="cap-stack" data-gap="3">
         {books.map((b) => (
           <li key={b.bookId} className="py-3 fx-year-card-2">
-            <Link to={`/books/${b.slug}`} className="fx-year-link">
+            <Link to={bookHref(b.slug)} className="fx-year-link">
               {b.title}
             </Link>
             <span className="fx-year-label">

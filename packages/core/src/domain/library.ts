@@ -1,24 +1,16 @@
 // changeBookStatus is the single write path for shelf status: it upserts user_books AND emits the events (reading -> started_book,
 // finished -> finished_book + books_finished streak total + goal_met), on the core write path so web and mobile feeds stay in parity.
-import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { emit, type EventActor } from "../events";
+import { getBookById } from "../repositories/catalog";
 import * as goalsRepo from "../repositories/goals";
 import * as libraryRepo from "../repositories/library";
 import * as profilesRepo from "../repositories/profiles";
-import { books } from "../schema";
+import { isPublicPref } from "../views/visibility";
 
-async function bookTitle(db: Db, bookId: string): Promise<string> {
-  const rows = await db
-    .select({ title: books.title })
-    .from(books)
-    .where(eq(books.id, bookId))
-    .limit(1);
-  return rows[0]?.title ?? "";
-}
-
-/** The events a shelf change writes. The sync path calls it too, for a change the reader made offline. */
+/** The events a shelf change writes; a reader who keeps their progress private is not announced. The sync path calls it
+ *  too, for a change the reader made offline. */
 export async function announceStatus(
   db: Db,
   actor: EventActor,
@@ -26,18 +18,16 @@ export async function announceStatus(
   status: UserBookStatus,
   wasFinished: boolean,
 ): Promise<void> {
-  if (status === "reading") {
-    const title = await bookTitle(db, bookId);
-    await emit(db, "library.status.reading", actor, { bookId, title });
-  } else if (status === "finished" && !wasFinished) {
-    const title = await bookTitle(db, bookId);
-    await emit(db, "library.status.finished", actor, { bookId, title });
-
+  if (status !== "reading" && (status !== "finished" || wasFinished)) return;
+  const [book, profile] = await Promise.all([
+    getBookById(db, bookId, actor.userId),
+    profilesRepo.getProfileById(db, actor.userId),
+  ]);
+  if (book && isPublicPref(profile?.visibility?.progress))
+    await emit(db, `library.status.${status}`, actor, { bookId, title: book.title });
+  if (status === "finished") {
     // goal_met: a books goal whose period is running and whose finished count now equals its target.
-    const [goals, profile] = await Promise.all([
-      goalsRepo.listGoals(db, actor.userId),
-      profilesRepo.getProfileById(db, actor.userId),
-    ]);
+    const goals = await goalsRepo.listGoals(db, actor.userId);
     const tz = profile?.timezone ?? null;
     const now = Date.now();
     for (const g of goals) {

@@ -1,13 +1,15 @@
 // What a companion request may draw on, worked out on the server from the reader's own records: the app sends a book, an action and
 // at most a selection, never a chapter or a place. Every answer here comes through the gate, so nothing a reader has not reached, and
 // no book that does not allow AI, can reach the model, selected text included.
+import { eq } from "drizzle-orm";
 import { chapterText } from "../domain/chapter-text";
 import { ensureChapters, listChapters } from "../domain/chapters";
 import { finishedChapterIds, savedPlace } from "../domain/reader-chapters";
 import { DomainError, domainErrors } from "../domain/errors";
 import { bookAccess, mayOpenChapter, readGate } from "../domain/read-gate";
 import type { Db } from "../db";
-import { type Book, getBookById } from "../repositories/catalog/books";
+import type { Book } from "../repositories/catalog/books";
+import { books } from "../schema";
 import type { StructuredCaller } from "./client";
 import { type DigestDeps, digestChapter, digestsFor } from "./digests";
 import { fitReading, OPEN_CAP_CHARS } from "./reading";
@@ -153,7 +155,7 @@ export async function digestQueuedChapter(
   bookId: string,
   chapterId: string,
 ): Promise<void> {
-  const book = await getBookById(db, bookId);
+  const [book] = await db.select().from(books).where(eq(books.id, bookId));
   const chapter = book && (await listChapters(db, book.id)).find((c) => c.id === chapterId);
   if (!book || !chapter || !aiAllowed(book)) return;
   await digestChapter(db, caller, book, chapter, await chapterText(bucket, book.slug, chapter));

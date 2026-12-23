@@ -1,6 +1,7 @@
 // A reader's own DRM-free EPUB: the file is stored as it came (R2 reader/<slug>/), then unpacked beside itself in the background.
-// It is a source_type 'upload' book that only its uploader can open. Every catalog read is scoped to source_type 'catalog', so an
-// upload never appears anywhere else. It has no epub_url until its files are ready, so nothing can open it before.
+// It is a source_type 'upload' book that only its uploader can open. Catalog reads are scoped to source_type 'catalog', and
+// every other read that shows a book to somebody carries `visibleTo` (repositories/catalog/books.ts). It has no epub_url until its
+// files are ready, so nothing can open it before.
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import type * as W from "@foxing/types";
 import { and, asc, count, eq, lt } from "drizzle-orm";
@@ -286,8 +287,9 @@ export async function removeUpload(
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.addedBy, userId), eq(books.sourceType, "upload")));
   if (!book) throw domainErrors.notFound("Book not found.");
-  await db.delete(books).where(eq(books.id, book.id)); // the row first: a failed delete leaves a book that still opens
+  // The files first: after a failed delete the book is still listed, so its reader can remove it again and no file is left behind.
   await deleteFiles(bucket, book.slug);
+  await db.delete(books).where(eq(books.id, book.id));
 }
 
 export const uploadsOf = (userId: string) =>

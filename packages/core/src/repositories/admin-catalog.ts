@@ -9,12 +9,16 @@ import {
 } from "../schema";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { likeContains } from "@dustinedwards/site-runtime/d1";
+import { visibleTo } from "./catalog/books";
 import {
   auditCatalog,
   summarize,
   type CatalogCheck,
   type HealthBook,
 } from "../domain/catalog-health";
+
+/** The books an admin runs: a reader's upload is not Foxing's to list, check or edit. */
+const inCatalog = visibleTo(books.id, null);
 
 export type AdminBookRow = {
   id: string;
@@ -43,7 +47,12 @@ export async function listBooksAdmin(
       publicationYear: books.publicationYear,
     })
     .from(books)
-    .where(q ? or(likeContains(books.title, q), likeContains(books.author, q)) : undefined)
+    .where(
+      and(
+        inCatalog,
+        q ? or(likeContains(books.title, q), likeContains(books.author, q)) : undefined,
+      ),
+    )
     .orderBy(desc(books.updatedAt))
     .limit(limit)
     .offset(opts.offset ?? 0);
@@ -78,7 +87,8 @@ export async function getCatalogHealth(
       amazonUrl: books.amazonUrl,
       bookshopUrl: books.bookshopUrl,
     })
-    .from(books);
+    .from(books)
+    .where(inCatalog);
   // The generated texts are the large rows; a caller that does not read the description check leaves them out.
   const generated = opts.skipAiText
     ? []
@@ -126,7 +136,7 @@ export async function updateBookAdmin(db: Db, id: string, patch: BookMetaPatch):
     await db
       .update(books)
       .set({ ...patch, updatedAt: new Date() })
-      .where(eq(books.id, id))
+      .where(and(eq(books.id, id), inCatalog))
       .run(),
   );
 }
@@ -141,7 +151,7 @@ export async function setBookStaffPick(
     await db
       .update(books)
       .set({ isStaffPick: on, staffPickNote: note ?? null, updatedAt: new Date() })
-      .where(eq(books.id, id))
+      .where(and(eq(books.id, id), inCatalog))
       .run(),
   );
 }

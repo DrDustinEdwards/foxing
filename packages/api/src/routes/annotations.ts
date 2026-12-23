@@ -36,7 +36,7 @@ const noteChanged = async (c: Context<Env>, at: { readId: string; chapterId: str
 annotationRoutes.get("/books/:id/notes", async (c) => {
   const db = c.get("db");
   const viewerId = c.get("session")?.id ?? null;
-  const book = await catalogRepo.getBookById(db, c.req.param("id"));
+  const book = await catalogRepo.getBookById(db, c.req.param("id"), viewerId);
   if (!book || !(await maySeeBook(db, viewerId, book))) throw errors.notFound("Book not found.");
   return c.json(
     await bookNotes(db, viewerId, book, {
@@ -104,7 +104,7 @@ annotationRoutes.put("/books/:bookId/progress", rateLimit("write"), async (c) =>
   const session = requireSession(c);
   const body = await parseJson(c, saveProgressInput.omit({ bookId: true }));
   const db = c.get("db");
-  const book = await catalogRepo.getBookById(db, c.req.param("bookId"));
+  const book = await catalogRepo.getBookById(db, c.req.param("bookId"), session.id);
   if (!book || !(await maySeeBook(db, session.id, book))) throw errors.notFound("Book not found.");
   const userBook = await libraryRepo.upsertProgress(db, session.id, { ...body, bookId: book.id });
   const chapters = await recordPlace(db, session.id, book, body.locator, new Date(), c.env.MEDIA);

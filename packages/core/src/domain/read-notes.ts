@@ -180,7 +180,7 @@ export async function saveNote(
 
   const parent = input.parentId ? await replyTarget(db, input.parentId) : null;
   const bookId = parent?.bookId ?? input.bookId;
-  const book = bookId ? await catalogRepo.getBookById(db, bookId) : null;
+  const book = bookId ? await catalogRepo.getBookById(db, bookId, userId) : null;
   if (bookId && !book) throw domainErrors.notFound("Book not found.");
   // A private note is allowed wherever the reader may open the text; a listing has no text here, so it is anyone's to keep notes on.
   // A note queued on a phone is the reader's own words: it is kept, private, even if the book has since closed to them.
@@ -280,7 +280,7 @@ export async function updateNote(
   if (!before) return null;
   const visibility = input.visibility ?? visibilityOf(before);
   const body = input.body === undefined ? before.body : input.body;
-  const book = before.bookId ? await catalogRepo.getBookById(db, before.bookId) : null;
+  const book = before.bookId ? await catalogRepo.getBookById(db, before.bookId, userId) : null;
   // A change of color or of the spoiler mark leaves who sees the note, and what it says, as they were: nothing to ask the gate.
   const same = input.body === undefined && input.visibility === undefined && !input.readId;
   const { audience, keptPrivate } = same

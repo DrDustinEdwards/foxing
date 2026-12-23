@@ -298,8 +298,9 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
       )
       .limit(1);
     if (seat) continue;
-    await db.update(bookChapters).set({ href: null }).where(eq(bookChapters.bookId, book.id));
+    // The files first: a failed delete leaves the book for the next sweep.
     await deleteFiles(bucket, book.slug);
+    await db.update(bookChapters).set({ href: null }).where(eq(bookChapters.bookId, book.id));
     swept++;
   }
   return swept;

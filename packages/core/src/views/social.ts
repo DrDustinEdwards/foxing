@@ -93,8 +93,8 @@ export async function profilePage(
     };
   }
 
-  // Currently-reading follows the owner's progress visibility: private means only the
-  // owner sees it.
+  // The books being read and finished follow the owner's progress visibility: private means only the
+  // owner sees them.
   const showProgress = isOwner || isPublicPref(profile.visibility?.progress);
   const allowed = await socialDomain.visibleVisibilitiesFor(db, profile.id, viewerId);
   const [
@@ -112,20 +112,20 @@ export async function profilePage(
     finishedBooks,
     publicHighlights,
   ] = await Promise.all([
-    diaryRepo.listEntriesForUser(db, profile.id, allowed, { limit: 30, own: isOwner }),
+    diaryRepo.listEntriesForUser(db, profile.id, viewerId, allowed, { limit: 30 }),
     socialRepo.listListsForUser(db, profile.id, { publicOnly: !isOwner }),
-    socialRepo.listActivityForUser(db, profile.id, allowed, { limit: 30 }),
+    socialRepo.listActivityForUser(db, profile.id, viewerId, allowed, { limit: 30 }),
     socialRepo.countFollowers(db, profile.id),
     socialRepo.countFollowing(db, profile.id),
     viewerId ? socialRepo.isFollowing(db, viewerId, profile.id) : false,
     viewerId
       ? socialRepo.listCloseFriendIds(db, viewerId).then((ids) => ids.includes(profile.id))
       : false,
-    showProgress ? libraryRepo.listCurrentlyReading(db, profile.id, 6) : [],
-    libraryRepo.countFinishedBooks(db, profile.id),
+    showProgress ? libraryRepo.listCurrentlyReading(db, profile.id, viewerId, 6) : [],
+    libraryRepo.countFinishedBooks(db, profile.id, viewerId),
     annotationsRepo.countHighlights(db, profile.id, true),
-    libraryRepo.listPublicShelves(db, profile.id),
-    libraryRepo.listFinishedBooks(db, profile.id, 8),
+    libraryRepo.listPublicShelves(db, profile.id, viewerId),
+    showProgress ? libraryRepo.listFinishedBooks(db, profile.id, viewerId, 8) : [],
     annotationsRepo.listPublicHighlights(db, profile.id, 6),
   ]);
 
@@ -183,10 +183,8 @@ export async function profilePage(
 }
 
 export async function diary(db: Db, userId: string): Promise<W.DiaryEntry[]> {
-  const entries = await diaryRepo.listEntriesForUser(db, userId, ["private", "friends", "public"], {
-    limit: 100,
-    own: true,
-  });
+  const all = ["private", "friends", "public"];
+  const entries = await diaryRepo.listEntriesForUser(db, userId, userId, all, { limit: 100 });
   return diaryEntries(db, entries);
 }
 
@@ -205,6 +203,7 @@ export async function diaryEntry(
   }
   const visible = await socialDomain.visibleVisibilitiesFor(db, entry.userId, viewerId);
   if (!visible.includes(entry.visibility)) return null;
+  if (!(await catalogRepo.getBookById(db, entry.bookId, viewerId))) return null;
   return (await diaryEntries(db, [entry]))[0] ?? null;
 }
 
@@ -263,7 +262,7 @@ export async function listPage(
   if (!list.isPublic && !isOwner) return null;
 
   const [entries, owner, likeCount, liked] = await Promise.all([
-    socialRepo.listBooks(db, list.id),
+    socialRepo.listBooks(db, list.id, viewerId),
     profilesRepo.getProfileSummaries(db, [list.userId]),
     reactionsRepo.countReactions(db, "reading_list", list.id, "like"),
     viewerId ? reactionsRepo.hasReacted(db, viewerId, "reading_list", list.id, "like") : false,
@@ -308,8 +307,8 @@ export async function recap(
     return null;
   }
   const [recap, spread] = await Promise.all([
-    recapDomain.getRecap(db, p.id, year, p.timezone ?? null),
-    finishedSpread(db, p.id, year, p.timezone ?? null),
+    recapDomain.getRecap(db, p.id, viewerId, year, p.timezone ?? null),
+    finishedSpread(db, p.id, viewerId, year, p.timezone ?? null),
   ]);
   return { recap, displayName: p.displayName ?? p.username, username: p.username, ...spread };
 }

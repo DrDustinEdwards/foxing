@@ -43,7 +43,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   const [streak, finished] = await Promise.all([
     views.streak(db, user.id),
-    libraryRepo.listFinishedInRangeForStats(db, user.id, firstSunday, todayUTC + dayMs),
+    libraryRepo.listFinishedInRangeForStats(db, user.id, user.id, firstSunday, todayUTC + dayMs),
   ]);
 
   const weeks = Array.from({ length: WEEKS }, (_, w) => ({
