@@ -52,6 +52,29 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "what-is-not-allowed",
+    title: "What is not allowed",
+    body: (
+      <>
+        <p>Nothing you post, and no name, picture or profile you use, may contain:</p>
+        <ul>
+          <li>threats, harassment or bullying;</li>
+          <li>hatred of people for who they are;</li>
+          <li>sexually explicit material, or any sexual material involving a minor;</li>
+          <li>encouragement of violence or self-harm;</li>
+          <li>another person's private information;</li>
+          <li>spam, scams or impersonation;</li>
+          <li>anything unlawful, or work you have no right to share.</li>
+        </ul>
+        <p>
+          Posts are checked by a filter before they appear. You can report any post, note or person,
+          and block anyone. Foxing removes what breaks these rules and can suspend or close the
+          account behind it.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "catalog-content",
     title: "Catalog content",
     body: (
@@ -78,9 +101,9 @@ const SECTIONS: LegalSection[] = [
     title: "Paid plans",
     body: (
       <p>
-        Foxing is free today. When paid plans are offered, they renew automatically until canceled,
-        you can cancel any time from settings, and refunds are at our discretion within seven days
-        of a charge.
+        Reading is free. Foxing Plus is a paid subscription that renews automatically until
+        canceled. You can cancel any time from settings. Refunds are at our discretion within seven
+        days of a charge.
       </p>
     ),
   },

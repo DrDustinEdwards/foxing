@@ -11,12 +11,14 @@
     "./book-clubs": "./src/book-clubs.ts",
     "./writers": "./src/writers.ts",
     "./read-words": "./src/read-words.ts",
-    "./read-form": "./src/read-form.ts"
+    "./read-form": "./src/read-form.ts",
+    "./shelf-file": "./src/shelf-file.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.0",
     "@foxing/types": "*",
     "capsomer": "github:DrDustinEdwards/capsomer#v1.4.0"
   },

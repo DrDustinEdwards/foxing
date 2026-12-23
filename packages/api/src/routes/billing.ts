@@ -18,6 +18,7 @@ import {
 import type { Context } from "hono";
 import { errors } from "../error";
 import { parseJson, requireSession } from "../http";
+import { z } from "zod";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -27,7 +28,9 @@ export const money = (c: Context<Env>) => ({ db: c.get("db"), client: c.get("bil
 export const origin = (c: Context<Env>) => new URL(c.req.url).origin;
 const buyer = (c: Context<Env>) => {
   const session = requireSession(c);
-  return { userId: session.id, email: session.email };
+  // A phone app names the store whose billing it pays by; the website names none and pays by card.
+  const store = z.enum(["apple", "google"]).optional().parse(c.req.query("store"));
+  return { userId: session.id, email: session.email, store };
 };
 
 billingRoutes.post("/billing/checkout", rateLimit("write"), async (c) => {

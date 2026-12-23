@@ -10,6 +10,7 @@ import { domainErrors } from "./errors";
 import { rankSuccessors } from "./membership";
 import { cancelRead, canTakeOver, handOverStatements, readState } from "./reads";
 import { releasesForExport } from "./release-books";
+import { importsOf } from "./shelf-import";
 import { uploadsOf } from "./uploads";
 import type { Db } from "../db";
 import { chapterSpans } from "../repositories/reads";
@@ -348,6 +349,7 @@ async function erasureStatements(
       .where(
         and(eq(books.addedBy, userId), eq(books.sourceType, "release"), isNull(books.withdrawnAt)),
       ),
+    db.delete(books).where(importsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];

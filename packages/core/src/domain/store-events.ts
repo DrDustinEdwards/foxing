@@ -1,8 +1,20 @@
-import { PLUS_ENTITLEMENT } from "../billing";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import {
+  PLUS_ENTITLEMENT,
+  STORE_FEE_MOST,
+  periodDays,
+  recurs,
+  storePaysAt,
+  storeProductCents,
+} from "../billing";
 import type { Db } from "../db";
-import { ordersRepo, plusRepo, profilesRepo } from "../repositories";
+import { boughtRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
+import type { Stmt } from "../repositories/orders";
+import { moneyBackStmts } from "./settle";
 
-// Plus bought in the phone app, reported by RevenueCat (https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields)
+// What is bought in the phone apps, reported by RevenueCat (https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields):
+// Plus, a subscription the store renews, and everything else (a seat, dues, a gift, a donation, an online meeting's ticket), each
+// one payment for an order the app asked for first.
 
 export type RevenueCatEvent = {
   id: string;
@@ -12,6 +24,12 @@ export type RevenueCatEvent = {
   store?: string;
   entitlement_ids?: string[] | null;
   original_transaction_id?: string;
+  transaction_id?: string;
+  product_id?: string;
+  /** In US dollars; the two below are the parts of it the store kept, as RevenueCat estimates them. */
+  price?: number | null;
+  tax_percentage?: number | null;
+  commission_percentage?: number | null;
   event_timestamp_ms: number;
   purchased_at_ms?: number | null;
   expiration_at_ms?: number | null;
@@ -54,7 +72,11 @@ export async function handleRevenueCatEvent(
   if (event.environment !== "PRODUCTION") return "ignored";
   if (await ordersRepo.eventSeen(db, event.id)) return "duplicate";
   const stmts =
-    event.type === "TRANSFER" ? transferStmts(db, event) : await orderStmts(db, event, now);
+    event.type === "TRANSFER"
+      ? transferStmts(db, event)
+      : storeProductCents(event.product_id) === null
+        ? await orderStmts(db, event, now)
+        : await saleStmts(db, event, now);
   if (!stmts) return "ignored";
   try {
     await ordersRepo.runBatch(db, [
@@ -116,4 +138,103 @@ function transferStmts(db: Db, event: RevenueCatEvent) {
     plusRepo.moveStoreOrdersStmt(db, from, to),
     ...[...from, to].map((userId) => plusRepo.plusTierStatusStmt(db, userId)),
   ];
+}
+
+const DAY = 24 * 60 * 60_000;
+
+/**
+ * A sale that is not Plus. The app asked for its order first (checkout.ts), at the price of the product the store then sold, and
+ * the sale pays the buyer's newest such order: what `paidStmts` writes for a card is written here. The payment is what the store
+ * pays Foxing, its fee and tax already out, so the leader's share is of that, and it waits until the store has paid
+ * (`payableAt`). A month or year bought this way ends on its date: the reader buys the next one, which starts where this one stops.
+ * A refund is the store's to give, and it takes back what the sale bought.
+ */
+async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stmt[] | null> {
+  const provider = STORES[event.store ?? ""];
+  const ref = event.transaction_id ?? event.original_transaction_id;
+  const cents = storeProductCents(event.product_id);
+  if (!provider || !ref || cents === null) return null;
+  if (event.type === "CANCELLATION" && event.cancel_reason === "CUSTOMER_SUPPORT") {
+    const order = await ordersRepo.getOrderByProviderRef(db, provider, ref);
+    const [payment] = order ? await ordersRepo.listPayments(db, [order.id]) : [];
+    // A refund heard of before its sale waits for it: RevenueCat sends it again.
+    if (!order || !payment) throw new Error(`The refund of ${ref} came before its sale.`);
+    return [
+      // First, while the payment still says it was kept: the months bought after a refunded one start that much sooner.
+      plusRepo.storeTimeBackStmt(db, order, payment.id, periodDays(order.priceKind) * DAY),
+      ...moneyBackStmts(db, order, payment, payment.amountCents, now),
+    ];
+  }
+  if (event.type !== "NON_RENEWING_PURCHASE" || !event.app_user_id) return null;
+  if (await ordersRepo.getOrderByProviderRef(db, provider, ref)) return null;
+  const found = await plusRepo.storeOrderToPay(db, event.app_user_id, provider, cents);
+  if (!found) {
+    // Money a store took for nothing Foxing knows of: a person looks, and the buyer asks the store for it back.
+    logEvent(
+      "billing_store_sale_unmatched",
+      { eventId: event.id, provider, ref },
+      { level: "error" },
+    );
+    return null;
+  }
+  const kept = (event.tax_percentage ?? 0) + (event.commission_percentage ?? STORE_FEE_MOST);
+  const sale = [
+    // One sale to an order: of two handled at once the second fails here, is sent again, and finds the next order.
+    ordersRepo.recordEvent(db, `store_paid:${found.id}`, event.type),
+    ordersRepo.insertPaymentStmt(db, found, {
+      amountCents: Math.max(0, Math.round((event.price ?? cents / 100) * 100 * (1 - kept))),
+      paidAt: now,
+      payableAt: storePaysAt(now),
+    }),
+  ];
+  // What can no longer be had buys nothing: the order stays closed with its payment, which no leader shares, and a person sees
+  // that the buyer is owed it, since only the store can give it back.
+  if (await plusRepo.storeOrderClosed(db, found, now)) {
+    logEvent("billing_store_refund_owed", { orderId: found.id, ref }, { level: "error" });
+    return [
+      ...sale,
+      ordersRepo.setOrderStmt(db, found.id, { status: "expired", providerRef: ref }, [
+        "pending",
+        "expired",
+      ]),
+    ];
+  }
+  // One the app gave up waiting for (a parent's approval can take days) is open again, in place of any other checkout the buyer
+  // has since opened for the same thing. Its held seat may be gone, so a full read can gain one reader this way.
+  const order = { ...found, status: "pending" };
+  const seat = order.kind === "seat" && recurs(order.priceKind) && order.clubId;
+  const until = seat ? await plusRepo.storeSeatEnd(db, seat, event.app_user_id) : null;
+  const next = until && until > now;
+  const from = seat ? (next ? until : now).getTime() : null;
+  const ids = { providerRef: ref };
+  return [
+    ...sale,
+    plusRepo.closeOtherCheckoutStmt(db, order),
+    ordersRepo.setOrderStmt(
+      db,
+      order.id,
+      {
+        status: "pending",
+        ...(from ? { periodEnd: new Date(from + periodDays(order.priceKind) * DAY) } : {}),
+        endsAtPeriodEnd: !!from,
+      },
+      ["pending", "expired"],
+    ),
+    // The next month of a seat already held gives nothing but its time: not again the club's reads its reader has since left.
+    ...(next
+      ? ordersRepo.paidStmts(db, order, ids, now)
+      : await boughtRepo.paidStmts(db, order, ids, now)),
+  ];
+}
+
+/** The time a claimed gift, or a seat bought in a phone app, paid for has run out: its seat ends, unless its reader has since paid again. */
+export async function endPaidTime(db: Db, now = new Date()): Promise<number> {
+  const over = await plusRepo.listPaidTimeOver(db, now);
+  for (const order of over) {
+    await ordersRepo.runBatch(db, [
+      ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
+      ...boughtRepo.endStmts(db, order),
+    ]);
+  }
+  return over.length;
 }

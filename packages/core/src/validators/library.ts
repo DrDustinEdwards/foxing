@@ -49,3 +49,25 @@ export const updateVocabularyInput = z.object({
   mastered: z.boolean(),
 });
 export type UpdateVocabularyInput = z.infer<typeof updateVocabularyInput>;
+
+/** A Goodreads or StoryGraph file goes up a few books at a time, so one request stays small. */
+export const importShelfInput = z.object({
+  rows: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(300),
+        author: z.string().trim().max(200),
+        isbn13: z
+          .string()
+          .regex(/^97[89]\d{10}$/)
+          .optional(),
+        status: userBookStatus,
+        finishedAt: z.number().int().positive().optional(),
+        ratingHalf: z.number().int().min(1).max(10).optional(),
+        review: z.string().max(20000).optional(),
+      }),
+    )
+    .min(1)
+    .max(25),
+});
+export type ImportShelfInput = z.infer<typeof importShelfInput>;

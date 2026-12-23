@@ -3,10 +3,10 @@
 import { eq } from "drizzle-orm";
 import { boughtRepo } from "../repositories";
 import { books } from "../schema";
-import type { OpenedCheckout } from "./checkout";
+import { type Buyer, type OpenedCheckout, priceFor } from "./checkout";
 import { type Ctx, sell } from "./club-money";
 import { domainErrors } from "./errors";
-import type { Buyer, Money } from "./orders";
+import type { Money } from "./orders";
 import { isOnPage, requireSupporter } from "./writer-page";
 import { writerRow } from "./writers";
 
@@ -28,7 +28,8 @@ export async function startBookCheckout(
     kind: "book",
     bookId,
     priceKind: "once",
-    amountCents: book.priceCents,
+    // A book is sold on the website alone: Apple lets a reader open here what they bought there.
+    amountCents: priceFor(buyer, book.priceCents, true),
     name: `Ebook: ${book.title}`,
   });
 }

@@ -66,7 +66,8 @@ async function refundOnCancel(db: Db, clubId: string): Promise<number> {
   for (const order of live) {
     // Newest first, so the first payment found for an order is its newest.
     const payment = payments.find((p) => p.orderId === order.id) ?? null;
-    cents += await refundable(db, order, payment, "canceled", now, known);
+    if (order.provider === "stripe")
+      cents += await refundable(db, order, payment, "canceled", now, known);
   }
   return cents;
 }

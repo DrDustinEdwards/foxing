@@ -2,6 +2,7 @@
 import type { Command } from "capsomer/behavior/command-menu";
 import { readStored, writeStored } from "capsomer/behavior/hooks";
 import { fetchSuggest } from "./book-suggest";
+import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "./record-links";
 
 export const SEARCH_BUTTON_LABEL = "Search the catalog";
 export const PALETTE_LABEL = "Search Foxing";
@@ -12,17 +13,25 @@ const RECENT_MAX = 6;
 
 const PUBLIC_LINKS = [
   { to: "/books", label: "Browse books" },
+  { to: "/awards", label: "Award winners" },
   { to: "/picks", label: "Celebrity picks" },
   { to: "/writers", label: "Writers" },
+  { to: "/book-of-the-month", label: "Book of the Month" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [
-  { to: "/lists", label: "Reading lists" },
-  { to: "/reads", label: "Reads" },
-  { to: "/people", label: "Readers" },
   { to: "/today", label: "Today" },
   { to: "/library", label: "Your library" },
   { to: "/write", label: "Your books" },
+  { to: "/find-next-book", label: "Find your next book" },
+  { to: "/clubs", label: "Clubs" },
+  { to: "/feed", label: "Friends" },
+  { to: "/people", label: "People" },
+  { to: "/reads", label: "Reads" },
+  { to: "/me", label: "Me" },
+  ...READING_LINKS,
+  VOCABULARY_LINK,
+  ...COLLECTION_LINKS,
   { to: "/settings", label: "Settings" },
 ];
 

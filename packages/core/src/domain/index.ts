@@ -61,7 +61,7 @@ export * as ordersDomain from "./orders";
 export { finishEndedReads, seatBilling } from "./seat-billing";
 export * as leaderDomain from "./leader";
 export * as orderEvents from "./order-events";
-export { type RevenueCatEvent, handleRevenueCatEvent } from "./store-events";
+export { type RevenueCatEvent, endPaidTime, handleRevenueCatEvent } from "./store-events";
 export * as pollResult from "./poll-result";
 export {
   computeIrv,
@@ -82,6 +82,7 @@ export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";
 export * from "./listings";
+export { importShelf } from "./shelf-import";
 export * from "./read-gate";
 export { bookFile, epubStream } from "./book-file";
 export { refreshCatalogContents } from "./stored-contents";

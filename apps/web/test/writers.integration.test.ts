@@ -556,6 +556,12 @@ describe("a writer's money", () => {
     await releasesDomain.withdrawReleaseAsAdmin(db(), book.id);
     expect(await opens("ann", book)).toEqual([false, false, false]);
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(200);
+    // With the writer and their page gone, their share is still taken back.
+    await sweep(f);
+    const [payment] = await paymentsOf(orderId);
+    expect(payment.reversedCents + payment.debtCents).toBeGreaterThanOrEqual(
+      payment.transferCents!,
+    );
     expect(await sweepFiles()).toBe(1);
   });
 
