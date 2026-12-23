@@ -10,13 +10,14 @@ import { AppState } from "react-native";
 import { queryClient } from "@/lib/api";
 import { readerFolder } from "@/lib/book-file";
 
-// The pages kept: the account, the shelf, and each opened book with its chapters and notes. Search results and the like are not.
+// The pages kept: the account, the shelf, what was bought, and each opened book with its chapters and notes. Search results and the like are not.
 const KEPT: readonly (readonly string[])[] = [
   keys.me,
   keys.library,
   keys.readerPages,
   ["books", "chapters"],
   keys.allAnnotations,
+  keys.orders,
 ];
 // Kept pages stay loaded while the app runs; otherwise one nobody is looking at is dropped after five minutes, and the next save would lose it.
 for (const root of KEPT) queryClient.setQueryDefaults(root, { gcTime: Number.POSITIVE_INFINITY });

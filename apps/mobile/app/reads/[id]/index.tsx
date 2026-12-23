@@ -18,6 +18,7 @@ import { Fonts } from "@/constants/fonts";
 import { isNotFound } from "@/components/ui/error-state";
 import { clubPath } from "@/lib/club-words";
 import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
+import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/forum-words";
 
@@ -36,15 +37,20 @@ export default function ReadScreen() {
   const linePrice = usePriceLine();
   const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
+  const writer = useWriterInstead(readPage, id ?? "");
+
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
 
   // A notification or an old link may name a book club by a read's address, which answers not found for a club.
   if (readPage.isError && isNotFound(readPage.error) && isClub.data)
     return <Redirect href={clubPath(isClub.data.club.id, code) as never} />;
+  if (writer.path) return <Redirect href={writer.path as never} />;
 
   return (
     <ReadFrame
-      query={isClub.isPending && readPage.isError ? { ...readPage, isPending: true } : readPage}
+      query={
+        isClub.isPending && readPage.isError ? { ...writer.query, isPending: true } : writer.query
+      }
       notFound="We couldn't find that read."
       title={(page) => page.read.title}
       refresh={[keys.readPages]}

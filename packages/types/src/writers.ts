@@ -54,6 +54,13 @@ export interface WriterPage {
   };
 }
 
+/** GET /writers/at/:pageId?chapter=: where a link that names a writer's page as a read leads, such as a notification's. */
+export interface WriterAt {
+  username: string;
+  /** The book the chapter is in; null when no chapter of this writer's was asked for. */
+  bookId: string | null;
+}
+
 /** A release in the lists of new and rising ones. */
 export interface WriterRelease {
   book: BookRef;
@@ -100,7 +107,7 @@ export interface ReleasePageInput {
   chapters: { chapterId: string; opensAt: number | null }[];
 }
 
-/** What the reader offers at the end of a chapter of a release on a writer's page. */
+/** GET /books/:id/writer: what the reader offers at the end of a chapter of a release on a writer's page. */
 export interface AfterChapter {
   writer: ProfileSummary;
   isFollowing: boolean;

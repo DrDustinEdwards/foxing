@@ -15,6 +15,33 @@ import { appCents, PAID_TIME, storeSells } from "@/lib/store";
 /** The amounts offered, each one of the store's price steps. */
 const AMOUNTS = [499, 999, 1999, 4999, 9999];
 
+/** A payment that buys nothing, to a club or a writer: one of the amounts, and the button. Only where `storeSells`. */
+export function GiveAmount({ readId, to }: { readId: string; to: string }) {
+  const [amount, setAmount] = useState(AMOUNTS[0]);
+  return (
+    <>
+      <View className="flex-row flex-wrap" style={{ gap: 6 }}>
+        {AMOUNTS.map((step) => (
+          <Pill
+            key={step}
+            label={money(step, "usd")}
+            active={step === amount}
+            onPress={() => setAmount(step)}
+          />
+        ))}
+      </View>
+      <Pay
+        key={amount}
+        path={`/reads/${readId}/give`}
+        input={{ amountCents: amount }}
+        cents={amount}
+        label={(paid) => `Give ${paid} to ${to}`}
+        thanks="Paid. Thank you."
+      />
+    </>
+  );
+}
+
 export function GiveSection({
   readId,
   price,
@@ -25,7 +52,6 @@ export function GiveSection({
   /** The leader approves each member, so a seat is not given but asked for. */
   memberApproval: boolean;
 }) {
-  const [amount, setAmount] = useState(AMOUNTS[0]);
   const gifts = useGifts(readId, !!price && price.kind !== "group").data ?? [];
   const cents = memberApproval ? null : appCents(price);
   if (!storeSells && gifts.length === 0) return null;
@@ -54,28 +80,7 @@ export function GiveSection({
           </Line>
         ),
       )}
-      {storeSells ? (
-        <>
-          <View className="flex-row flex-wrap" style={{ gap: 6 }}>
-            {AMOUNTS.map((step) => (
-              <Pill
-                key={step}
-                label={money(step, "usd")}
-                active={step === amount}
-                onPress={() => setAmount(step)}
-              />
-            ))}
-          </View>
-          <Pay
-            key={amount}
-            path={`/reads/${readId}/give`}
-            input={{ amountCents: amount }}
-            cents={amount}
-            label={(paid) => `Give ${paid} to the club`}
-            thanks="Paid. Thank you."
-          />
-        </>
-      ) : null}
+      {storeSells ? <GiveAmount readId={readId} to="the club" /> : null}
     </View>
   );
 }

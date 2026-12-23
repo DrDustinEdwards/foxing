@@ -124,6 +124,20 @@ function PublicProfile({ page }: { page: Extract<W.ProfilePage, { isPrivate: fal
             {profile.bio}
           </Text>
         ) : null}
+        {page.hasWriterPage ? (
+          <Text
+            accessibilityRole="link"
+            onPress={() => router.push(`/writers/${profile.username}` as never)}
+            style={{
+              fontFamily: Fonts.uiMedium,
+              fontSize: 14,
+              color: colors.brandText,
+              paddingTop: 12,
+            }}
+          >
+            Books by {profile.displayName ?? profile.username}
+          </Text>
+        ) : null}
         {!page.isOwner ? (
           <View
             style={{

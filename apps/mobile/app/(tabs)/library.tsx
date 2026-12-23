@@ -25,6 +25,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { ShelfTabs } from "@/components/library/shelf-tabs";
 import { LibraryEmptyState } from "@/components/library/library-empty-state";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
+import { BoughtBooks } from "@/components/library/bought-books";
 import { LibraryRow } from "@/components/library/library-row";
 import { BulkActionButton, BulkShelfPicker } from "@/components/library/bulk-actions";
 import { CreateShelfModal } from "@/components/library/library-modals";
@@ -311,6 +312,7 @@ export default function Library() {
             />
           ))
         )}
+        <BoughtBooks />
       </ScrollView>
 
       {/* Create shelf modal */}

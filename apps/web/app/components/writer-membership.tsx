@@ -1,6 +1,6 @@
 // What a visitor does on a writer's page: become a member or stop, share an email as a follower, and say they are 18 for a page for adults.
 import { personName, priceWords } from "@foxing/client/read-words";
-import { useShareEmail } from "@foxing/client/writers";
+import { isMember, MEMBERSHIP_WORDS, useShareEmail } from "@foxing/client/writers";
 import type { MySeat, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
@@ -30,7 +30,7 @@ function Member({ page, seat }: { page: WriterPage; seat: MySeat }) {
 /** `loginHref` is null for a signed-in reader. Shows nothing where there is no membership and never was one for this reader. */
 export function Membership({ page, loginHref }: { page: WriterPage; loginHref: string | null }) {
   const { seat, adult } = page.viewer;
-  const member = seat?.status === "active" || seat?.status === "past_due";
+  const member = seat && isMember(page);
   if (!page.price && !member) return null;
   return (
     <section className="cap-card cap-stack" data-gap="4">
@@ -42,7 +42,7 @@ export function Membership({ page, loginHref }: { page: WriterPage; loginHref: s
       ) : (
         <>
           <p className="cap-text">
-            Members read each chapter the day it opens. {priceWords(page.price)}.
+            {MEMBERSHIP_WORDS.what} {priceWords(page.price)}.
           </p>
           {loginHref ? (
             <Link to={loginHref} className="cap-btn" data-variant="primary">

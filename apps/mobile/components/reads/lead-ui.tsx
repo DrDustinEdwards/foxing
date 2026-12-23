@@ -16,9 +16,12 @@ import { FieldLabel, inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
+export const dayText = (at: number) =>
+  new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
 /** A moment on the phone's own clock. */
 export const whenText = (at: number) =>
-  `${new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}, ${new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  `${dayText(at)}, ${new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 
 export function Line({
   tone,

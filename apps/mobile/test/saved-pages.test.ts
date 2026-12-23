@@ -31,6 +31,7 @@ vi.mock("@foxing/client", () => ({
     library: ["library"],
     readerPages: ["books", "reader"],
     allAnnotations: ["annotations"],
+    orders: ["orders"],
   },
 }));
 vi.mock("react", () => ({ useEffect: (run: () => (() => void) | void) => void (cleanup = run()) }));

@@ -1,6 +1,6 @@
 // The writers' front page: releases by when their first chapter opened, and the ones rising now. The formula is on the page.
 import { personName } from "@foxing/client/read-words";
-import { useWritersIndex } from "@foxing/client/writers";
+import { useWritersIndex, WRITERS_WORDS } from "@foxing/client/writers";
 import { views } from "@foxing/core";
 import type { WriterRelease } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -78,13 +78,9 @@ export default function Writers({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container className="cap-stack" data-gap="8">
         <PageHeader title="Writers" actions={<ButtonLink to="/write">Share your own</ButtonLink>} />
-        {newest.length === 0 ? <EmptyState title="No writer has opened a book here yet." /> : null}
-        <Releases
-          title="Rising"
-          note="By readers who finished a chapter, plus the writer's new followers, over the last 14 days."
-          releases={rising}
-        />
-        <Releases title="New" note="By the day the first chapter opened." releases={newest} />
+        {newest.length === 0 ? <EmptyState title={WRITERS_WORDS.none} /> : null}
+        <Releases title="Rising" note={WRITERS_WORDS.rising} releases={rising} />
+        <Releases title="New" note={WRITERS_WORDS.newest} releases={newest} />
       </Container>
     </PageShell>
   );

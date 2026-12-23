@@ -95,6 +95,7 @@ export function Leave({
   note,
   order,
   price,
+  onLeft,
 }: {
   readId: string;
   label: string;
@@ -102,10 +103,12 @@ export function Leave({
   /** What the member pays for the seat. Leaving ends it and returns nothing, so the gentler ways out come first. */
   order: Order | null;
   price: ReadPrice | null;
+  /** Instead of the list of reads, for a page that is still there to a person who left. */
+  onLeft?: () => void;
 }) {
   const router = useRouter();
   const paid = order?.status === "paid" || order?.status === "past_due" ? order : null;
-  const left = () => router.replace("/(tabs)/reads");
+  const left = onLeft ?? (() => router.replace("/(tabs)/reads"));
   const leave = useLeaveRead();
   const [asking, setAsking] = useState(false);
   const [takeDown, setTakeDown] = useState(false);

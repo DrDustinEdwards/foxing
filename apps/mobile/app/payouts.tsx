@@ -12,14 +12,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { View } from "react-native";
-import { Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
+import { dayText, Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
 import { AdultStep } from "@/components/reads/pay";
 import { stripeUrlOrNull } from "@/lib/web-url";
-
-const dayText = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 function Paid() {
   const { list, payouts, first } = usePaidOut();

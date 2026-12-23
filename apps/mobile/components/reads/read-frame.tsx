@@ -16,6 +16,7 @@ export function ReadFrame<T>({
   scrollRef,
   keyboard,
   footer,
+  action,
   children,
 }: {
   query: {
@@ -33,6 +34,8 @@ export function ReadFrame<T>({
   keyboard?: boolean;
   /** Stays under the page: the box that writes a post. */
   footer?: ReactNode;
+  /** Beside the title. */
+  action?: (data: T) => ReactNode;
   children: (data: T) => ReactNode;
 }) {
   const colors = useColors();
@@ -49,7 +52,7 @@ export function ReadFrame<T>({
     return <ErrorScreen query={query} notFound={notFound} />;
   return (
     <Screen>
-      <BackHeader title={title(data)} />
+      <BackHeader title={title(data)}>{action?.(data)}</BackHeader>
       <PullScroll ref={scrollRef} refresh={refresh} inset={16} keyboard={keyboard}>
         {children(data)}
       </PullScroll>

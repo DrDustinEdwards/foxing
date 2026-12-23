@@ -4,11 +4,13 @@ import { CaretUp, Sparkle } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type { MenuInitialView } from "@/components/reader/menu-sheet";
+import { FromWriter } from "@/components/reader/from-writer";
 import { ProgressSlider } from "@/components/reader/progress-slider";
 import type { SleepTimerOption } from "@/components/reader/sleep-timer-sheet";
 import { formatRemaining } from "@/components/reader/reader-screen-helpers";
 
 export function ReaderBottomBar({
+  bookId,
   chromeBg,
   isTablet,
   progress,
@@ -22,6 +24,7 @@ export function ReaderBottomBar({
   onOpenClub,
   onOpenMenu,
 }: {
+  bookId: string;
   chromeBg: string;
   isTablet: boolean;
   progress: number;
@@ -53,6 +56,7 @@ export function ReaderBottomBar({
           paddingBottom: isTablet ? 16 : 12,
         }}
       >
+        <FromWriter bookId={bookId} />
         <ProgressSlider
           value={progress}
           onSlidingComplete={(fraction) => {

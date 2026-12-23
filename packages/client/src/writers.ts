@@ -1,6 +1,7 @@
 // Writers' pages (writers.ts in @foxing/types). Its own entry, not part of the barrel, so only the pages that show a writer load it. Joining,
 // paying, leaving and the shared emails are the read hooks with the page's id.
 import type * as W from "@foxing/types";
+import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -28,6 +29,31 @@ export function useWritersIndex<S extends W.WritersIndex | undefined = undefined
     { queryKey: keys.writersIndex, queryFn: () => api.get<W.WritersIndex>("/writers") },
     seed,
   );
+}
+
+/** For the phone, whose notifications and Today name a writer's page as a read. Asked only once no read answered to `pageId`. */
+export function useWriterAt(pageId: string, chapterId: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.writers, "at", pageId, chapterId],
+    queryFn: () =>
+      api.get<W.WriterAt>(
+        `/writers/at/${enc(pageId)}${chapterId ? `?chapter=${enc(chapterId)}` : ""}`,
+      ),
+    enabled,
+  });
+}
+
+/** The writer of the release being read. The website's loader has it with the book. */
+export function useAfterChapter(bookId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.writers, "after", bookId],
+    queryFn: () =>
+      api
+        .get<{ after: W.AfterChapter | null }>(`/books/${enc(bookId)}/writer`)
+        .then((r) => r.after),
+  });
 }
 
 export function useMyWriterPage<S extends W.MyWriterPage | undefined = undefined>(seed?: S) {
@@ -81,3 +107,53 @@ export function useBookCheckout(bookId: string) {
     invalidates: () => [keys.orders],
   });
 }
+
+export const WRITERS_WORDS = {
+  rising:
+    "By readers who finished a chapter, plus the writer's new followers, over the last 14 days.",
+  newest: "By the day the first chapter opened.",
+  none: "No writer has opened a book here yet.",
+};
+
+export const MEMBERSHIP_WORDS = {
+  what: "Members read each chapter the day it opens.",
+  terms: "Foxing keeps 10% after card fees.",
+  ends: "This ends the membership when you save. Nobody is charged again, and members read on to the end of the month they paid for.",
+};
+
+export const RECOMMEND_NOTE = "Your readers see them on your page and at the end of each chapter.";
+
+/** "3 members · 1 follower". */
+export const pageCounts = ({ members, followers }: NonNullable<W.MyWriterPage["page"]>) =>
+  `${members} ${members === 1 ? "member" : "members"} · ${followers} ${followers === 1 ? "follower" : "followers"}`;
+
+export const isMember = ({ viewer: { seat } }: W.WriterPage) =>
+  seat?.status === "active" || seat?.status === "past_due";
+
+/** Which chapters are free, and when the rest are. `members` is whether the page sells a membership. */
+export function freeWords(book: W.WriterBook, members: boolean): string {
+  const { freeChapters: n, freeAfterDays: days } = book;
+  if (days === 0) return "Every chapter is free as it opens.";
+  const first = n === 1 ? "The first chapter is free." : `The first ${n} chapters are free.`;
+  const who = members ? "members get them" : "they open";
+  if (days === null) return members ? `${first} The rest are for members.` : first;
+  return `${first} Later ones are free ${days} ${days === 1 ? "day" : "days"} after ${who}.`;
+}
+
+/**
+ * The day beside a chapter that is this viewer's: the writer and a member read it as it opens, anyone else when it is free. `at` null
+ * for a visitor is "members only". Nothing beside a chapter the viewer can already read, but for the writer, who sees every day.
+ */
+export function chapterDay(c: W.WriterChapter, page: W.WriterPage) {
+  if (c.isOpen && !page.viewer.isOwner) return null;
+  const own = page.viewer.isOwner || isMember(page);
+  return { own, at: own ? c.opensAt : c.freeAt };
+}
+
+/** The ebooks this reader bought and still has. They stay when a writer takes the book or their page away. */
+export const boughtBooks = (orders: W.Order[]) =>
+  orders.flatMap((order) =>
+    order.book && (order.status === "paid" || order.status === "disputed")
+      ? [{ order, book: order.book }]
+      : [],
+  );

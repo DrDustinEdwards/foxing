@@ -2,7 +2,7 @@
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { personName, priceWords } from "@foxing/client/read-words";
-import { useWriterPage } from "@foxing/client/writers";
+import { chapterDay, freeWords, useWriterPage } from "@foxing/client/writers";
 import { views } from "@foxing/core";
 import type { WriterBook, WriterPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
@@ -45,15 +45,6 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   });
 }
 
-function freeWords(book: WriterBook, members: boolean): string {
-  const { freeChapters: n, freeAfterDays: days } = book;
-  if (days === 0) return "Every chapter is free as it opens.";
-  const first = n === 1 ? "The first chapter is free." : `The first ${n} chapters are free.`;
-  const who = members ? "members get them" : "they open";
-  if (days === null) return members ? `${first} The rest are for members.` : first;
-  return `${first} Later ones are free ${days} ${days === 1 ? "day" : "days"} after ${who}.`;
-}
-
 function Book({
   book,
   page,
@@ -65,9 +56,6 @@ function Book({
 }) {
   const { viewer } = page;
   const members = !!page.price;
-  // The day that is theirs: the writer and a member read a chapter as it opens, anyone else when it is free.
-  const member =
-    viewer.isOwner || viewer.seat?.status === "active" || viewer.seat?.status === "past_due";
   return (
     <section className="cap-stack" data-gap="4">
       <div className="cap-stack" data-gap="2">
@@ -91,30 +79,33 @@ function Book({
         </p>
       ) : (
         <ol className="cap-stack" data-gap="2">
-          {book.chapters.map((c) => (
-            <li key={c.chapterId} className="fx-club-schedule-card-4">
-              {c.isOpen ? (
-                <Link to={`/read/${book.book.slug}?chapter=${c.chapterId}`}>{c.title}</Link>
-              ) : (
-                <span className="cap-text" data-tone="dim">
-                  {c.title}
-                </span>
-              )}
-              {c.isOpen && !viewer.isOwner ? null : (
-                <span className="fx-club-schedule-caps">
-                  {member ? (
-                    <Time at={c.opensAt} format="date" />
-                  ) : c.freeAt ? (
-                    <>
-                      Free <Time at={c.freeAt} format="date" />
-                    </>
-                  ) : (
-                    "Members"
-                  )}
-                </span>
-              )}
-            </li>
-          ))}
+          {book.chapters.map((c) => {
+            const day = chapterDay(c, page);
+            return (
+              <li key={c.chapterId} className="fx-club-schedule-card-4">
+                {c.isOpen ? (
+                  <Link to={`/read/${book.book.slug}?chapter=${c.chapterId}`}>{c.title}</Link>
+                ) : (
+                  <span className="cap-text" data-tone="dim">
+                    {c.title}
+                  </span>
+                )}
+                {day ? (
+                  <span className="fx-club-schedule-caps">
+                    {day.own ? (
+                      <Time at={day.at} format="date" />
+                    ) : day.at ? (
+                      <>
+                        Free <Time at={day.at} format="date" />
+                      </>
+                    ) : (
+                      "Members"
+                    )}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
         </ol>
       )}
     </section>
