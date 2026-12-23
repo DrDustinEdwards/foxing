@@ -167,7 +167,7 @@ describe("the winner starts the book", () => {
     );
     await file(
       "nav.xhtml",
-      `<html><body><nav epub:type="toc"><ol><li><a href="c1.xhtml">Chapter 1</a></li></ol></nav></body></html>`,
+      `<html><body><nav epub:type="toc"><ol><li><a href="c1.xhtml">The Fox Wakes</a></li></ol></nav></body></html>`,
     );
     await file("c1.xhtml", `<html><body><p>${"word ".repeat(300)}</p></body></html>`);
     await seedBook("fresh", { slug: "fresh-book", epubUrl: "/fresh.epub" });
@@ -182,10 +182,15 @@ describe("the winner starts the book", () => {
     await close(body.poll.id);
     const { reading } = (await page("ann")).club;
     const chapters = await createDb(env.DB)
-      .select()
+      .select({
+        bookId: schema.bookChapters.bookId,
+        title: schema.bookChapters.title,
+        href: schema.bookChapters.href,
+      })
       .from(schema.readChapters)
+      .innerJoin(schema.bookChapters, eq(schema.bookChapters.id, schema.readChapters.chapterId))
       .where(eq(schema.readChapters.clubId, reading[0].id));
-    expect(chapters).toHaveLength(1);
+    expect(chapters).toEqual([{ bookId: "fresh", title: "The Fox Wakes", href: "c1.xhtml" }]);
   });
 
   it("starts nothing on a tie, and lets a leader start one of the tied books, once", async () => {
