@@ -186,12 +186,17 @@ describe("the meeting page", () => {
     );
     expect((await meet({ discussesReadId: "nope", fromChapterId: one.id })).status).toBe(422);
 
-    // A read that was called off is no longer offered.
-    await setRead(reads[0].id, { cancelledAt: new Date() });
-    const left = await api<{ reads: W.MeetingRead[] }>(`/reads/${clubId}/meeting-reads`, {
-      user: "ann",
-    });
-    expect(left.body.reads).toEqual([]);
+    // Neither a draft nor a read that was called off is offered.
+    for (const off of [
+      { publishedAt: null },
+      { publishedAt: new Date(), cancelledAt: new Date() },
+    ]) {
+      await setRead(reads[0].id, off);
+      const left = await api<{ reads: W.MeetingRead[] }>(`/reads/${clubId}/meeting-reads`, {
+        user: "ann",
+      });
+      expect(left.body.reads).toEqual([]);
+    }
   });
 
   it("records a meeting that already happened, quietly, and who came", async () => {

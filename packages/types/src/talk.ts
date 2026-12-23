@@ -78,6 +78,11 @@ export interface BookNotes {
   group: ReadNote[];
   /** Notes the viewer's close friends shared with their friends, in the chapters the viewer has reached. First page only. */
   friends: ReadNote[];
+  /**
+   * The read's chapters whose talk is open to the viewer: only there may they answer a note. Null when they may answer nowhere (no
+   * read, a canceled one, or a leader muted them), and on every page after the first.
+   */
+  talk: string[] | null;
   /** Classics only. */
   popular: PopularHighlight[];
   nextCursor: NextCursor;

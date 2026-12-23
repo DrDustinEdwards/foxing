@@ -270,7 +270,15 @@ export async function bookNotes(
     first && viewerId ? friendsNotes(db, viewerId, book.id, query.chapter) : [],
     first && classic ? readerSocial.popularHighlights(db, book.id) : [],
   ]);
-  const out: W.BookNotes = { mine, leader: [], group: [], friends, popular, nextCursor: null };
+  const out: W.BookNotes = {
+    mine,
+    leader: [],
+    group: [],
+    friends,
+    talk: null,
+    popular,
+    nextCursor: null,
+  };
   if (!viewerId || !query.read) return out;
   const gate = await readGate(db, viewerId, query.read);
   if (!gate || gate.bookId !== book.id) throw domainErrors.notFound("Read not found.");
@@ -280,6 +288,7 @@ export async function bookNotes(
   const guided = inScope.filter((id) => gate.answers(id).guidance);
   if (guided.length === 0) return out;
   const open = new Set(inScope.filter((id) => gate.answers(id).group));
+  if (first && guided.some((id) => gate.answers(id).write)) out.talk = [...open];
   const leaders = await leaderIds(db, gate.readId);
   const after = decodeCursor(query.cursor);
   const rows = await db

@@ -21,6 +21,7 @@ export function splitLayers(layers: BookNotes) {
     annotations: mine.filter((n) => !n.parentId),
     others: shared.filter((n) => !n.parentId),
     replies: [...shared, ...mine].filter((n) => n.parentId),
+    talk: layers.talk,
     popular: layers.popular as ReaderPopular[],
   };
 }
