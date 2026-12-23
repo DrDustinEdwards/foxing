@@ -169,7 +169,6 @@ export function connectCalls(call: StripeCall): ConnectClient {
             ? {
                 type: "account_onboarding",
                 account_onboarding: {
-                  configurations: ["recipient"],
                   collection_options: { fields: "eventually_due" },
                   refresh_url: a.refreshUrl,
                   return_url: a.returnUrl,

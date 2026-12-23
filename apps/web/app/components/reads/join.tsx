@@ -1,9 +1,10 @@
-import { useConfirmAdult, useJoinByCode, useJoinRead, useSeatCheckout } from "@foxing/client";
+import { useJoinByCode, useJoinRead, useSeatCheckout } from "@foxing/client";
 import { priceWords } from "@foxing/client/read-words";
 import type { MySeat, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
 import { useJoinAsksForm } from "./join-asks";
+import { AdultStep } from "~/components/adult-step";
 
 export type JoinProps = {
   /** The read's or the book club's id. */
@@ -38,7 +39,6 @@ export function Join({
   ...p
 }: JoinProps) {
   const [confirmed, setConfirmed] = useState(p.adult);
-  const confirmAdult = useConfirmAdult();
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const checkout = useSeatCheckout(id);
@@ -78,20 +78,10 @@ export function Join({
   const paid = price && price.kind !== "group" ? price : null;
   if ((adultsOnly || paid) && !confirmed)
     return (
-      <div className="cap-stack" data-gap="3" data-align="start">
-        <p className="cap-text">
-          {adultsOnly ? `This ${what} is for adults.` : "Paying needs you to be 18 or over."}
-        </p>
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={confirmAdult.pending}
-          onClick={() => void confirmAdult.run().then((done) => done && setConfirmed(true))}
-        >
-          I am 18 or over
-        </button>
-        <FormError error={confirmAdult.error} />
-      </div>
+      <AdultStep
+        why={adultsOnly ? `This ${what} is for adults.` : "Paying needs you to be 18 or over."}
+        onConfirmed={() => setConfirmed(true)}
+      />
     );
   return (
     <div className="cap-stack" data-gap="3" data-align="start">

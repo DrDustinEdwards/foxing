@@ -24,7 +24,7 @@ import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../re
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
-import { owesAsks } from "./seats";
+import { owesAsks, requireRoom } from "./seats";
 import {
   type Buyer,
   type OpenedCheckout,
@@ -256,7 +256,6 @@ export async function startSeatCheckout(
     if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
       throw domainErrors.conflict("You already have a seat in this read.");
     if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
-    // Approval comes first; the leader's yes is what moves the seat to pending_payment.
     const approved = seat?.status === "pending_payment" || seat?.status === "invited";
     if (
       seat?.status === "requested" ||
@@ -267,6 +266,7 @@ export async function startSeatCheckout(
     // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
     if (!again && owesAsks(club, seat))
       throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
+    if (!again) await requireRoom(m.db, club, seat, now);
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group && !again) {

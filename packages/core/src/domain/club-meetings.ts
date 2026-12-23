@@ -8,7 +8,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { bookChapters, clubs, clubThreads } from "../schema";
 import type { CreateMeetingInput, UpdateMeetingInput } from "../validators/clubs";
 import { clubLets, isBookClub } from "./book-clubs";
-import { requireClub, type SeatBilling } from "./club-guards";
+import { requireClub, requireModerator, type SeatBilling } from "./club-guards";
 import { requireFreeRsvp } from "./club-money";
 import { mayEnd, seatIn } from "./club-polls-meetings";
 import { domainErrors } from "./errors";
@@ -34,6 +34,15 @@ async function found(db: Db, meetingId: string): Promise<Meeting> {
 async function mayChange(db: Db, userId: string, meeting: Meeting) {
   if (meeting.hostId === userId) await seatIn(db, userId, meeting.clubId, "post");
   else await mayEnd(db, userId, meeting.clubId, meeting.createdBy);
+}
+
+/**
+ * Calling off a meeting that has begun gives every ticket back, and so would moving it to a later day first. Its host alone can do
+ * neither.
+ */
+async function leadersOnceBegun(db: Db, userId: string, meeting: Meeting) {
+  if (meeting.meetingDate.getTime() <= Date.now())
+    await requireModerator(db, meeting.clubId, userId);
 }
 
 /** The same weekday and clock time `n` repeats on, in the time zone of whoever set the meeting. */
@@ -218,6 +227,8 @@ export async function updateMeeting(
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
+  if (input.meetingDate !== undefined && +input.meetingDate !== meeting.meetingDate.getTime())
+    await leadersOnceBegun(db, actor.userId, meeting);
   if (meeting.isCancelled) throw domainErrors.conflict("This meeting was called off.");
   const club = await requireClub(db, meeting.clubId);
   const set = await checked(db, club, input, meeting);
@@ -295,6 +306,7 @@ export async function cancelMeeting(
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
+  if (!meeting.isCancelled) await leadersOnceBegun(db, actor.userId, meeting);
   // Asking again finishes the refunds that failed.
   if (meeting.isCancelled) {
     await billing.closeMeetingBilling(meeting.id);

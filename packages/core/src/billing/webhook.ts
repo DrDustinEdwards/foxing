@@ -129,7 +129,9 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
           (sum: number, tax) => sum + num(obj(tax).amount),
           0,
         ),
-        retried: typeof o.attempt_count === "number" && o.attempt_count > 1,
+        retried:
+          (typeof o.attempt_count === "number" && o.attempt_count > 1) ||
+          obj(o.metadata).recovered === "1",
       };
     }
     case "charge.refunded": {
