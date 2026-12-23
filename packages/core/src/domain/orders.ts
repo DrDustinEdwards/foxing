@@ -303,11 +303,10 @@ export async function startSeatCheckout(
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
-  // The buyer closed the store's sheet: they may now pay another way. A sale that still comes opens the order again (store-events.ts),
-  // and goes to the newest asked for, so letting one go does not count as asking.
+  // The buyer closed the store's sheet, and may now pay another way. A sale that still comes opens the newest asked for again.
   if (order.provider !== "stripe" && order.status === "pending") {
-    const { updatedAt } = order;
-    await ordersRepo.setOrder(m.db, order.id, { status: "expired", updatedAt }, "pending");
+    const letGo = { status: "expired", updatedAt: order.updatedAt } as const;
+    await ordersRepo.setOrder(m.db, order.id, letGo, "pending");
     return getOrder(m.db, userId, orderId);
   }
   if (order.kind !== "seat" || !recurs(order.priceKind) || !order.stripeSubscriptionId)
