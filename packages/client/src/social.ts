@@ -31,7 +31,11 @@ export function useFeedPages() {
   });
 }
 
-export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): string {
+/** The newest few from people the reader follows; the feed also carries "started following you" rows, which are not. */
+export const fromFollowed = (rows: W.FeedRow[]) =>
+  rows.filter((r) => r.kind === "activity").slice(0, 3);
+
+export function activityText(row: { type: string; data: Record<string, unknown> }): string {
   const title = typeof row.data.title === "string" ? row.data.title : "a book";
   switch (row.type) {
     case "finished_book":
@@ -48,6 +52,8 @@ export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): str
       return "joined a club";
     case "list_created":
       return `created a list${typeof row.data.title === "string" ? `: ${row.data.title}` : ""}`;
+    case "profile_onboarded":
+      return "joined Foxing";
     default:
       return row.type.replace(/_/g, " ");
   }

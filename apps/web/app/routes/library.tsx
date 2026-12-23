@@ -10,6 +10,7 @@ import {
   useStreak,
   useUploadBook,
 } from "@foxing/client";
+import { views } from "@foxing/core";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -22,11 +23,13 @@ import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
 import { RemoveButton } from "~/components/remove-button";
 import { Container, EmptyState, FormError } from "~/components/ui";
-import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
+
+/** How many covers a tab draws at a time: an imported library can hold thousands. */
+const DRAWN = 60;
 
 const STATUS_TABS: { value: ShelfStatus; label: string }[] = [
   { value: "reading", label: "Reading" },
@@ -45,8 +48,14 @@ const EMPTY_COPY: Record<ShelfStatus, string> = {
 };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env, user } = await requireProfile(context, request);
-  return loadLibraryData(env, user.id);
+  const { db, user, profile } = await requireProfile(context, request);
+  const [library, shelves, goals, streak] = await Promise.all([
+    views.library(db, user.id),
+    views.shelves(db, user.id),
+    views.goals(db, user.id),
+    views.streak(db, user.id, Date.now(), profile),
+  ]);
+  return { library, shelves, goals, streak };
 }
 
 export function meta() {
@@ -59,6 +68,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   const goals = useGoals(loaderData.goals).data;
   const streak = useStreak(loaderData.streak).data;
   const [tab, setTab] = useState<ShelfStatus>("reading");
+  const [drawn, setDrawn] = useState(DRAWN);
 
   const counts = library.reduce<Record<string, number>>((acc, e) => {
     acc[e.status] = (acc[e.status] ?? 0) + 1;
@@ -116,7 +126,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                 </EmptyState>
               ) : (
                 <div className="fx-library-grid-2">
-                  {shown.map((e) => (
+                  {shown.slice(0, drawn).map((e) => (
                     <div
                       key={e.bookId}
                       className="cap-card cap-stack fx-library-card-2"
@@ -180,6 +190,11 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                   ))}
                 </div>
               )}
+              {shown.length > drawn ? (
+                <button type="button" className="cap-btn" onClick={() => setDrawn(drawn + DRAWN)}>
+                  Show more
+                </button>
+              ) : null}
             </div>
           </div>
 

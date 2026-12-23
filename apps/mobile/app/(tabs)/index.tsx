@@ -1,4 +1,5 @@
 import {
+  fromFollowed,
   keys,
   useDiscover,
   useFeed,
@@ -9,7 +10,7 @@ import {
   useStreak,
   useToday,
 } from "@foxing/client";
-import { fromLeader } from "@foxing/client/read-words";
+import { count, fromLeader, opensLine, timeOfDay } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -33,16 +34,6 @@ import { Fonts } from "@/constants/fonts";
 import { bookPath } from "@/lib/book-path";
 import { readerPath } from "@/lib/chapter-start";
 import { BookRow } from "@/components/book/book-row";
-
-function timeOfDay(hour: number): string {
-  if (hour < 12) return "morning";
-  if (hour < 18) return "afternoon";
-  return "evening";
-}
-
-/** On the phone's own clock: "Wednesday at 6:00 AM". */
-const formatOpens = (at: Date) =>
-  `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 
 export default function Today() {
   const colors = useColors();
@@ -79,8 +70,7 @@ export default function Today() {
   const openBook = (slug: string) => router.push(`/book/${slug}`);
   const recommended = recs.data?.recommendations ?? [];
   const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
-  // The feed also carries "started following you" rows, which are not from people the reader follows.
-  const friends = feed.data?.rows.filter((r) => r.kind !== "follower").slice(0, 3) ?? [];
+  const friends = fromFollowed(feed.data?.rows ?? []);
   const record = recordLine(streak.data, goals.data, year);
   // The reader's groups: under the book they read alone, or first when there is none.
   const groups = (
@@ -231,11 +221,9 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
   const lines = [
     fromLeader(t),
     t.continueWith
-      ? `${t.behind} earlier ${t.behind === 1 ? "chapter" : "chapters"} to read, from ${t.continueWith.title}.`
+      ? `${count(t.behind, "earlier chapter")} to read, from ${t.continueWith.title}.`
       : null,
-    t.nextOpensAt !== null
-      ? `${chapter ? "The next chapter opens" : "The first chapter opens"} ${formatOpens(new Date(t.nextOpensAt))}.`
-      : null,
+    opensLine(t),
     t.streak !== null && t.streak > 1 ? `${t.streak} chapters in a row` : null,
   ].filter((l): l is string => l !== null);
   return (

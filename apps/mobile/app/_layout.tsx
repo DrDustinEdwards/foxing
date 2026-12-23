@@ -17,7 +17,7 @@ import {
 } from "@expo-google-fonts/source-serif-4";
 import { DMSans_400Regular, DMSans_500Medium } from "@expo-google-fonts/dm-sans";
 import { DMMono_400Regular, DMMono_500Medium } from "@expo-google-fonts/dm-mono";
-import { FoxingDataProvider, useMe, useStreak, useUpdateMe } from "@foxing/client";
+import { FoxingDataProvider, useMe, useSavedTimezone, useStreak } from "@foxing/client";
 import { ErrorState } from "@/components/ui/error-state";
 import { api, authClient, queryClient, queueShelfStatus, syncNow } from "@/lib/api";
 import { setReminders } from "@/lib/local-notifications";
@@ -57,16 +57,7 @@ function RootLayout() {
   usePushSignUp(signedIn && onboarded === true);
 
   // Chapters open and reminders fire by the reader's own clock, so a phone that has moved says so.
-  const savedZone = me.data?.profile?.timezone;
-  const { fire: updateMe } = useUpdateMe();
-  const zoneSent = useRef<string | null>(null);
-  useEffect(() => {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    // Once a launch per zone: a refused save rolls the profile back and must not send again.
-    if (savedZone === undefined || !zone || savedZone === zone || zoneSent.current === zone) return;
-    zoneSent.current = zone;
-    updateMe({ timezone: zone });
-  }, [savedZone, updateMe]);
+  useSavedTimezone(me.data?.profile?.timezone);
 
   const [fontsLoaded, fontsError] = useFonts({
     Fraunces_600SemiBold,
