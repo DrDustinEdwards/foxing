@@ -115,10 +115,6 @@ function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null 
     </>
   );
 }
-}
-    </>
-  );
-}
 
 type MemberProps = { page: BookClubMemberPage; viewerId: string; origin: string };
 
