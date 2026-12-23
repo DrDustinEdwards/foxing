@@ -1,6 +1,6 @@
 // diary_entries is the single home for ratings and reviews (one entry per read-through, re-reads free); book and profile ratings
 // derive from the LATEST entry per (user, book). Events and authorization are in domain/diary.ts.
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import { books, diaryEntries } from "../schema";
@@ -18,6 +18,7 @@ export async function createEntry(
     containsSpoilers?: boolean;
     visibility?: string;
     bookTitle: string;
+    heldAt?: Date | null;
   },
 ): Promise<DiaryEntry> {
   const [row] = await db
@@ -30,6 +31,7 @@ export async function createEntry(
       review: input.review ?? null,
       containsSpoilers: input.containsSpoilers ?? false,
       visibility: input.visibility ?? "private",
+      heldAt: input.heldAt ?? null,
       slug: await uniqueSlug(input.bookTitle, { fallback: "entry" }),
     })
     .returning();
@@ -45,6 +47,7 @@ export async function updateEntry(
     review?: string | null;
     containsSpoilers?: boolean;
     visibility?: string;
+    heldAt?: Date | null;
   },
 ): Promise<DiaryEntry | null> {
   const set: Record<string, unknown> = { updatedAt: new Date() };
@@ -53,6 +56,7 @@ export async function updateEntry(
   if (patch.review !== undefined) set.review = patch.review;
   if (patch.containsSpoilers !== undefined) set.containsSpoilers = patch.containsSpoilers;
   if (patch.visibility !== undefined) set.visibility = patch.visibility;
+  if (patch.heldAt !== undefined) set.heldAt = patch.heldAt;
   const [row] = await db
     .update(diaryEntries)
     .set(set)
@@ -74,14 +78,19 @@ export async function listEntriesForUser(
   db: Db,
   userId: string,
   allowedVisibilities: string[],
-  opts: { limit?: number } = {},
+  opts: { limit?: number; own?: boolean } = {},
 ): Promise<DiaryEntry[]> {
   if (allowedVisibilities.length === 0) return [];
   const rows = await db
     .select()
     .from(diaryEntries)
     .where(
-      and(eq(diaryEntries.userId, userId), inArray(diaryEntries.visibility, allowedVisibilities)),
+      and(
+        eq(diaryEntries.userId, userId),
+        inArray(diaryEntries.visibility, allowedVisibilities),
+        // What the screen holds is its writer's alone to see.
+        opts.own ? undefined : isNull(diaryEntries.heldAt),
+      ),
     )
     .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.id))
     .limit(Math.min(opts.limit ?? 50, 100));
@@ -102,6 +111,7 @@ export async function listPublicReviewsForBook(
       and(
         eq(diaryEntries.bookId, bookId),
         eq(diaryEntries.visibility, "public"),
+        isNull(diaryEntries.heldAt),
         isNotNull(diaryEntries.review),
       ),
     )
