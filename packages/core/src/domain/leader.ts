@@ -5,7 +5,7 @@ import { logEvent } from "@dustinedwards/site-runtime/log";
 import { LEFT_PAYOUT_DAYS, MIN_PAYOUT_CENTS, PAYOUT_AT_LEAST_DAYS } from "../billing";
 import { leftLeadersRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
-import { seesMoney } from "./money-helper";
+import { seesMoney } from "./club-money";
 import { DomainError, domainErrors } from "./errors";
 import { leaderAccountStmts } from "./order-events";
 import { type Money, orderViews } from "./orders";

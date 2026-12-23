@@ -17,6 +17,7 @@ export default function MeetingForm({
   readId,
   meeting,
   startsAt,
+  video = false,
   onDone,
 }: {
   readId: string;
@@ -24,6 +25,8 @@ export default function MeetingForm({
   meeting?: ReadMeeting;
   /** A new meeting's date, when the page came with one (a date poll's winner). */
   startsAt?: string;
+  /** May ask for a Foxing video room. */
+  video?: boolean;
   onDone: () => void;
 }) {
   const create = useCreateMeeting();
@@ -82,7 +85,12 @@ export default function MeetingForm({
           ...fields,
           scope: form.get("scope") === "following" ? "following" : "one",
         })
-      : await create.run({ readId, ...fields, ...(repeat && { repeat }) });
+      : await create.run({
+          readId,
+          ...fields,
+          ...(repeat && { repeat }),
+          ...(form.get("videoRoom") === "on" && { videoRoom: true }),
+        });
     if (done) onDone();
   }
 
@@ -151,6 +159,17 @@ export default function MeetingForm({
             placeholder: "https://",
             defaultValue: meeting?.locationUrl ?? "",
           })}
+      {video && !meeting && kind !== "in_person" ? (
+        <div className="cap-field">
+          <label className="cap-text" data-size="small" data-face="ui">
+            <input type="checkbox" name="videoRoom" /> Hold it in a Foxing video room
+          </label>
+          <p className="cap-text" data-size="small" data-tone="muted">
+            Camera and microphone start off, nothing is recorded, and you let people in. Needs
+            Foxing Plus.
+          </p>
+        </div>
+      ) : null}
       <div className="cap-field">
         <label htmlFor={`${id}-host`}>Host (optional)</label>
         <select

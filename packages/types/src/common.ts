@@ -20,7 +20,7 @@ export type ReportTarget =
   | "ai_answer"
   | "read"
   | "video_call";
-export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "other";
+export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "child_safety" | "other";
 
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";
 

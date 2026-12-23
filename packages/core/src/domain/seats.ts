@@ -50,11 +50,31 @@ const lineFull = async (db: Db, read: Read, now: Date) =>
   (await takenWithLine(db, read, await clubsRepo.countActiveMembers(db, read.id), now)) >=
     read.maxMembers;
 
-/** Whether this person would be asked to wait, for the leader's yes or for a place. */
-export const mustQueue = async (db: Db, read: Read, seat: Seat | null, now: Date) =>
-  seat?.status === "requested" ||
-  seat?.status === "waitlisted" ||
-  (seat?.status !== "invited" && (read.memberApproval || (await lineFull(db, read, now))));
+/**
+ * A gift's holder who has to be let in, or to wait for a place, is put in the queue first: a link-only club offers no other way to
+ * ask.
+ */
+export async function queueFirst(
+  db: Db,
+  userId: string,
+  read: Read,
+  seat: Seat | null,
+  input: JoinReadInput,
+  now: Date,
+) {
+  if (seat?.status === "pending_payment" || seat?.status === "invited") return;
+  const queued = seat?.status === "requested" || seat?.status === "waitlisted";
+  if (!queued && !read.memberApproval && !(await lineFull(db, read, now))) return;
+  const { status } = await joinRead(db, { userId }, read.id, input, { viaCode: true, now });
+  if (status === "requested")
+    throw domainErrors.conflict(
+      "We asked the leader to let you in. Open this link again once they have.",
+    );
+  if (status === "waitlisted")
+    throw domainErrors.conflict(
+      "You are on the waiting list. Open this link again once a place is yours.",
+    );
+}
 
 /**
  * What a seat that was not got by joining still has to pass (paid for straight off, or given): the leader's yes, the rules and

@@ -71,6 +71,8 @@ export interface NotificationTarget {
   orderId?: string;
   /** A one-to-one conversation. */
   conversationId?: string;
+  /** A page of the reader's own that no read or club leads to. */
+  page?: "payouts" | "admin/reports";
 }
 
 export interface ReadNotificationPrefs {

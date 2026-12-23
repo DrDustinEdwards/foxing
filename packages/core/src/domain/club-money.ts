@@ -17,6 +17,7 @@ import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
+import { tellGiver } from "../repositories/money-notices";
 import { clubMeetings, clubMembers, orders } from "../schema";
 import {
   type OpenedCheckout,
@@ -29,10 +30,11 @@ import {
   sellsFor,
 } from "./checkout";
 import { requireActive, requireClub } from "./club-guards";
+export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
-import { joinRead, mustQueue, requireLetIn } from "./seats";
+import { queueFirst, requireLetIn } from "./seats";
 import type { JoinReadInput } from "../validators/reads";
 
 type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
@@ -354,23 +356,17 @@ export async function claimGift(
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) return { readId: club.id };
+    if (order.forUserId) {
+      // In case the first try claimed the gift and stopped before saying so.
+      await tellGiver(m.db, order, userId);
+      return { readId: club.id };
+    }
     throw domainErrors.conflict("You already have a seat here.");
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
-  if (seat?.status !== "pending_payment" && (await mustQueue(m.db, club, seat, now))) {
-    const queued = await joinRead(m.db, { userId }, club.id, input, { viaCode: true, now });
-    if (queued.status === "requested")
-      throw domainErrors.conflict(
-        "We asked the leader to let you in. Open this link again once they have.",
-      );
-    if (queued.status === "waitlisted")
-      throw domainErrors.conflict(
-        "You are on the waiting list. Open this link again once a place is yours.",
-      );
-  }
+  await queueFirst(m.db, userId, club, seat, input, now);
   const asked = await requireLetIn(m.db, club, seat, input, now);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
   const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
@@ -421,6 +417,7 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
+  await tellGiver(m.db, order, userId);
   return { readId: club.id };
 }
 

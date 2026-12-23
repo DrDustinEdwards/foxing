@@ -6,7 +6,6 @@ import {
   ageSignalInput,
   billingCheckoutInput,
   clubMoneyDomain,
-  moneyHelperDomain,
   giveInput,
   meetingMoneyInput,
   ordersDomain,
@@ -142,7 +141,7 @@ billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
 
 billingRoutes.put("/reads/:id/members/:userId/sees-money", rateLimit("write"), async (c) => {
   const { seesMoney } = await parseJson(c, seesMoneyInput);
-  await moneyHelperDomain.setSeesMoney(
+  await clubMoneyDomain.setSeesMoney(
     c.get("db"),
     requireSession(c).id,
     c.req.param("id"),

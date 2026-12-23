@@ -200,6 +200,7 @@ async function apiOf(
 type MyReads = {
   reads: {
     id: string;
+    title: string;
     state: string;
     book: { slug: string } | null;
     seat: { role: string; status: string };
@@ -215,9 +216,10 @@ const holds = (list: MyReads, readId?: string) =>
 
 /**
  * A leads a read of the book that has started, with every chapter open, and B holds a seat in it. Made once and found again on
- * later runs: A's own calls make, schedule and publish it, and B's own call joins it. Answers the title of its first open chapter.
+ * later runs, whatever it is called: A's own calls make, schedule and publish it, and B's own call joins it. Answers its title and
+ * the title of its first open chapter.
  */
-async function ensureRead(browser: Browser): Promise<string> {
+async function ensureRead(browser: Browser): Promise<{ title: string; chapter: string }> {
   const a = await apiOf(browser, "e2e/.auth/plus.json");
   const b = await apiOf(browser, "e2e/.auth/social-b.json");
   const book = (await a.get(`/books/${SLUG}/chapters`)) as {
@@ -226,8 +228,9 @@ async function ensureRead(browser: Browser): Promise<string> {
   };
   let read = holds((await a.get("/reads/mine")) as MyReads);
   if (!read) {
+    const title = "E2E social read";
     const made = (await a.send("POST", "/reads", {
-      title: "E2E social read",
+      title,
       about: "The shared-notes test reads here.",
       bookId: book.bookId,
       timezone: "America/Chicago",
@@ -235,6 +238,7 @@ async function ensureRead(browser: Browser): Promise<string> {
     })) as { read: { id: string } };
     read = {
       id: made.read.id,
+      title,
       state: "draft",
       book: { slug: SLUG },
       seat: { role: "owner", status: "active" },
@@ -270,7 +274,7 @@ async function ensureRead(browser: Browser): Promise<string> {
   expect(first, "the read has no open chapter").toBeDefined();
   await a.close();
   await b.close();
-  return first!.title;
+  return { title: read.title, chapter: first!.title };
 }
 
 // Tap a passage the way a reader does: a single click on its first line. Decorations
@@ -295,7 +299,7 @@ test.describe("social reading: three-reader gate", () => {
     // chapter, then A undoing its highlight.
     test.setTimeout(240_000);
 
-    const chapter = await ensureRead(browser);
+    const { title, chapter } = await ensureRead(browser);
     const a = await openReader(browser, "e2e/.auth/plus.json", chapter);
     // A passage A has not marked yet: one A already highlighted opens A's edit popover on
     // a click instead of a fresh selection.
@@ -350,10 +354,7 @@ test.describe("social reading: three-reader gate", () => {
     // The read keeps its own copy of the book: B's answer under A's shared passage is in it.
     const copy = await a.context().newPage();
     await copy.goto("/reads");
-    await copy
-      .getByRole("link", { name: /E2E social read/ })
-      .first()
-      .click();
+    await copy.getByRole("link", { name: title }).first().click();
     await copy.getByRole("link", { name: /^our copy/i }).click();
     await expect(copy.getByRole("heading", { level: 1, name: /^our copy of/i })).toBeVisible();
     await expect(copy.getByText(replyText)).toBeVisible();
