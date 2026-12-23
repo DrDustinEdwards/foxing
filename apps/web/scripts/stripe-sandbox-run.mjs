@@ -38,6 +38,7 @@ process.env.E2E_PASSKEY_PRIVATE_KEY ??= generateKeyPairSync("ec", { namedCurve: 
 const { d1, seedAccount } = await import("./e2e-account.mjs");
 const { signInWithPasskey } = await import("../e2e/passkey.ts");
 const { pay } = await import("./stripe-sandbox-pay.mjs");
+const { payout } = await import("./stripe-sandbox-payout.mjs");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let asked = 0;
@@ -144,13 +145,12 @@ async function eventsUntil(type, tries = 12) {
 }
 
 /** The five-minute job, the only place money moves after a payment. */
-async function sweep() {
-  const res = await fetch(
-    `${BASE}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("*/5 * * * *")}`,
-  );
-  if (!res.ok) throw new Error(`The five-minute job answered ${res.status}.`);
+async function job(cron) {
+  const res = await fetch(`${BASE}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(cron)}`);
+  if (!res.ok) throw new Error(`The scheduled jobs answered ${res.status}.`);
   await sleep(1500);
 }
+const sweep = () => job("*/5 * * * *");
 
 // What the app wrote down, read through its own API, and through D1 where no route shows it.
 const orderOf = async (name, id) => (await must(name, "GET", `/orders/${id}`)).order;
@@ -465,6 +465,13 @@ const scenarios = {
       start.status === 200 && !!start.json?.url,
       `${start.status}`,
     );
+  },
+
+  /** A leader is paid, when LEADER_ACCOUNT names a sandbox account that has been through Stripe's form. */
+  async payout() {
+    const account = process.env.LEADER_ACCOUNT;
+    if (!account) return console.log("  skip payout: LEADER_ACCOUNT is not set");
+    await payout({ account, run, must, buy, sweep, job, check, sql, orderOf, eventsUntil });
   },
 };
 
