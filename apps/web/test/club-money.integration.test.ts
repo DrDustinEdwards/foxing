@@ -643,7 +643,14 @@ describe("a seat nobody joined for", () => {
     await db().update(schema.clubs).set({ maxMembers: 1 }).where(eq(schema.clubs.id, "c1"));
     const said = { agreeRules: true, answers: ["The books"] };
     expect((await claim(said)).status).toBe(409);
+    // Waiting, so that the same link works once there is a place.
+    expect((await seatOf("c1", "gus"))?.status).toBe("waitlisted");
+    // A place frees: the line moves them up, and the link takes it.
     await db().update(schema.clubs).set({ maxMembers: null }).where(eq(schema.clubs.id, "c1"));
+    await db()
+      .update(schema.clubMembers)
+      .set({ status: "pending_payment" })
+      .where(eq(schema.clubMembers.userId, "gus"));
     expect((await claim(said)).status).toBe(200);
     expect(await seatOf("c1", "gus")).toMatchObject({
       status: "active",
@@ -672,6 +679,9 @@ describe("what goes with a seat, and who may call a meeting off", () => {
       .set({ hostId: "ann", meetingDate: new Date(Date.now() - DAY) })
       .where(eq(schema.clubMeetings.id, "m1"));
     expect((await post(f, "/meetings/m1/cancel", "ann")).status).toBe(403);
+    // Nor by moving it to a later day first.
+    const later = { meetingDate: Date.now() + DAY };
+    expect((await call(f, "PATCH", "/meetings/m1", "ann", later)).status).toBe(403);
     expect((await post(f, "/meetings/m1/cancel", "leader")).status).toBe(200);
   });
 });

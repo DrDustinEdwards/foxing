@@ -32,7 +32,7 @@ import { requireActive, requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
-import { requireLetIn } from "./seats";
+import { joinRead, mustQueue, requireLetIn } from "./seats";
 import type { JoinReadInput } from "../validators/reads";
 
 type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
@@ -360,6 +360,17 @@ export async function claimGift(
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
+  if (seat?.status !== "pending_payment" && (await mustQueue(m.db, club, seat, now))) {
+    const queued = await joinRead(m.db, { userId }, club.id, input, { viaCode: true, now });
+    if (queued.status === "requested")
+      throw domainErrors.conflict(
+        "We asked the leader to let you in. Open this link again once they have.",
+      );
+    if (queued.status === "waitlisted")
+      throw domainErrors.conflict(
+        "You are on the waiting list. Open this link again once a place is yours.",
+      );
+  }
   const asked = await requireLetIn(m.db, club, seat, input, now);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
   const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);

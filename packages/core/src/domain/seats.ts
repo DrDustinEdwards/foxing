@@ -2,7 +2,6 @@
 // route then closes the live sockets of a seat that stopped being one. A paid seat is never made active here: it waits in
 // `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
@@ -18,7 +17,9 @@ import { requireActive, requireClub, requireModerator, type SeatBilling } from "
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 import { isJoinable, readState } from "./reads";
-import { assertAllowed } from "./word-filter";
+import { answersTo } from "./join-asks";
+
+export { joinAsks } from "./join-asks";
 
 type Seat = clubsRepo.ClubMember;
 type Read = clubsRepo.Club;
@@ -44,6 +45,17 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
 /** A class: one payer bought its seats, and readers join free with the code until those are used. */
 const isClass = (read: Read) => read.priceKind === "group";
 
+const lineFull = async (db: Db, read: Read, now: Date) =>
+  read.maxMembers != null &&
+  (await takenWithLine(db, read, await clubsRepo.countActiveMembers(db, read.id), now)) >=
+    read.maxMembers;
+
+/** Whether this person would be asked to wait, for the leader's yes or for a place. */
+export const mustQueue = async (db: Db, read: Read, seat: Seat | null, now: Date) =>
+  seat?.status === "requested" ||
+  seat?.status === "waitlisted" ||
+  (seat?.status !== "invited" && (read.memberApproval || (await lineFull(db, read, now))));
+
 /**
  * What a seat that was not got by joining still has to pass (paid for straight off, or given): the leader's yes, the rules and
  * questions, and the waiting list. Nothing for a person already let in. Returns what to write on the seat.
@@ -59,9 +71,7 @@ export async function requireLetIn(
   if (read.memberApproval && seat?.status !== "invited")
     throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
   const asked = answersTo(read, input, seat);
-  const taken = await clubsRepo.countActiveMembers(db, read.id);
-  if (read.maxMembers != null && (await takenWithLine(db, read, taken, now)) >= read.maxMembers)
-    throw domainErrors.readFull();
+  if (await lineFull(db, read, now)) throw domainErrors.readFull();
   return asked;
 }
 
@@ -148,48 +158,6 @@ export async function joinRead(
     });
   }
   return seat as Seat;
-}
-
-/**
- * What a read or club asks of a person who joins: its rules agreed to, and an answer to each of the leader's questions. A person who
- * agreed before (they left and came back) is not asked to agree again.
- */
-function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
-  if (read.rules && !input.agreeRules && !existing?.rulesAgreedAt)
-    throw domainErrors.validation("Agree to the rules to join.");
-  const questions = read.joinQuestions ?? [];
-  const answers = questions.map((_, i) => input.answers?.[i]?.trim() ?? "");
-  if (answers.some((answer) => !answer))
-    throw domainErrors.validation("Answer the leader's questions to join.");
-  assertAllowed(...answers);
-  return {
-    ...(questions.length > 0 && { joinAnswers: answers }),
-    ...(read.rules && input.agreeRules && { rulesAgreedAt: new Date() }),
-  };
-}
-
-/** GET /reads/:id/joining: the rules and questions, for anyone who could join, and the welcome for a person with a seat. */
-export async function joinAsks(
-  db: Db,
-  idOrSlug: string,
-  viewerId: string,
-  code?: string,
-): Promise<W.JoinAsks> {
-  const read =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
-  const seat = read && (await clubsRepo.getMembership(db, read.id, viewerId));
-  const hidden =
-    !read?.publishedAt ||
-    read.isForum ||
-    seat?.status === "banned" ||
-    (read.visibility === "private" && !seat && code !== read.joinCode);
-  if (hidden || (await blockedWithLeaders(db, viewerId, read.id)))
-    throw domainErrors.notFound("Read not found.");
-  return {
-    rules: read.rules,
-    questions: read.joinQuestions ?? [],
-    welcome: membership.isActiveMember(seat?.status) ? read.welcome : null,
-  };
 }
 
 export async function joinByCode(

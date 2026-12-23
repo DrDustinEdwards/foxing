@@ -1,5 +1,6 @@
 // A club's money on its pages: a meeting's ticket or shared cost, a seat given to someone else, and a donation. Every payment
 // leaves for Stripe's checkout and comes back to the page it started from.
+import { useMe } from "@foxing/client";
 import {
   useClaimGift,
   useGifts,
@@ -13,6 +14,7 @@ import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
 import { useAsksFields } from "~/components/reads/join-asks";
+import { AdultStep } from "~/components/adult-step";
 
 const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
@@ -44,6 +46,7 @@ export function MeetingMoney({
   mayPay: boolean;
 }) {
   const m = meeting.money;
+  const underAge = useUnderAge();
   const set = useSetMeetingMoney(meeting.id);
   const checkout = useMeetingCheckout(meeting.id);
   const [open, setOpen] = useState(false);
@@ -146,6 +149,9 @@ export function MeetingMoney({
           </button>
         </form>
       ) : null}
+      {underAge && mayPay && m && !mine ? (
+        <AdultStep why="Paying needs you to be 18 or over." />
+      ) : null}
       <FormError
         error={
           unread ? "Enter each amount in dollars, like 8 or 8.50." : (checkout.error ?? set.error)
@@ -153,6 +159,12 @@ export function MeetingMoney({
       />
     </div>
   );
+}
+
+/** A member of a free club was never asked their age; every payment needs it. */
+function useUnderAge() {
+  const profile = useMe().data?.profile;
+  return !!profile && !profile.adultConfirmedAt;
 }
 
 /**
@@ -171,6 +183,7 @@ export function GiveSection({
   origin: string;
   memberApproval: boolean;
 }) {
+  const underAge = useUnderAge();
   const sells = !!price && price.kind !== "group";
   const gift = useGiftCheckout(readId);
   const gifts = useGifts(readId, sells);
@@ -188,6 +201,7 @@ export function GiveSection({
       <h2 className="cap-title" data-size="4">
         Give
       </h2>
+      {underAge ? <AdultStep why="Paying needs you to be 18 or over." /> : null}
       {sells ? (
         <div className="cap-stack" data-gap="3" data-align="start">
           {p.memberApproval ? null : (
