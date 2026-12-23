@@ -158,6 +158,9 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
   const viewerId = authClient.useSession().data?.user.id ?? null;
   const [now] = useState(() => Date.now());
   const muted = seat.mutedUntil !== null && seat.mutedUntil > now;
+  // What the leader lets members do; the leaders do all of it.
+  const may = (what: W.ClubMemberCan) =>
+    !muted && (leading !== null || club.memberCan.includes(what));
   const leave = useLeaveRead();
   useReadLive(club.id);
   const [writing, setWriting] = useState(false);
@@ -205,14 +208,15 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       {page.threads.map((t) => (
         <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
       ))}
-      {muted ? null : <Button label="New thread" quiet onPress={() => setWriting(true)} />}
+      {may("post") ? <Button label="New thread" quiet onPress={() => setWriting(true)} /> : null}
 
       <MeetingsPollsSection
         readId={club.id}
         meetings={page.meetings}
         polls={page.polls}
         leads={leading !== null}
-        adds={!muted}
+        adds={may("schedule")}
+        pollAdds={may("poll")}
         viewerId={viewerId}
       />
 

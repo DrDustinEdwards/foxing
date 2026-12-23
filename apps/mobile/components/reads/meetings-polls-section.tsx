@@ -17,6 +17,7 @@ export function MeetingsPollsSection({
   polls: allPolls,
   leads,
   adds = leads,
+  pollAdds = adds,
   viewerId = null,
 }: {
   readId: string;
@@ -24,6 +25,8 @@ export function MeetingsPollsSection({
   polls: W.ReadPoll[];
   leads: boolean;
   adds?: boolean;
+  /** A club's leader can let members add one of the two and not the other. */
+  pollAdds?: boolean;
   /** In a book club the member who started a poll may close it. */
   viewerId?: string | null;
 }) {
@@ -87,7 +90,7 @@ export function MeetingsPollsSection({
         style={{ marginTop: 16, marginBottom: 10 }}
       >
         <SectionLabel>Polls</SectionLabel>
-        {adds ? (
+        {pollAdds ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add a poll"
@@ -117,7 +120,7 @@ export function MeetingsPollsSection({
                 votePoll.fire({ readId: clubId, pollId, ranks: [optionId] })
               }
             />
-            {leads || (adds && p.createdBy === viewerId) ? (
+            {leads || (pollAdds && p.createdBy === viewerId) ? (
               <Pressable
                 onPress={() => closePoll.fire({ readId: clubId, pollId: p.id })}
                 accessibilityRole="button"
