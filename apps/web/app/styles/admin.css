@@ -112,19 +112,6 @@
 }
 
 .fx-reported-picture {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.fx-reported-picture img {
   max-width: min(24rem, 100%);
   max-height: 24rem;
-  filter: blur(24px);
-}
-
-.fx-reported-picture[aria-pressed="true"] img {
-  filter: none;
 }

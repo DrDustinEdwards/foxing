@@ -213,22 +213,23 @@ function ReportRow({
   );
 }
 
-/** Blurred until the admin asks to see it: a reported picture may be one nobody should meet by surprise. */
+/** Not fetched until the admin asks: a reported picture may be one nobody should meet by surprise. */
 function ReportedPicture({ id }: { id: string }) {
   const [shown, setShown] = useState(false);
   return (
-    <button
-      type="button"
-      className="fx-reported-picture"
-      aria-pressed={shown}
-      onClick={() => setShown((v) => !v)}
-    >
-      <img
-        src={`/api/v1/admin/reports/${id}/photo`}
-        alt={shown ? "The reported picture" : "The reported picture, blurred"}
-        loading="lazy"
-      />
-      <span>{shown ? "Blur the picture" : "Show the picture"}</span>
-    </button>
+    <div className="cap-stack" data-gap="3">
+      <div>
+        <AdminButton aria-expanded={shown} onClick={() => setShown((v) => !v)}>
+          {shown ? "Hide the picture" : "Show the picture"}
+        </AdminButton>
+      </div>
+      {shown ? (
+        <img
+          className="fx-reported-picture"
+          src={`/api/v1/admin/reports/${id}/photo`}
+          alt="What was reported"
+        />
+      ) : null}
+    </div>
   );
 }
