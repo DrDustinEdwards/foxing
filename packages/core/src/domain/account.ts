@@ -64,6 +64,7 @@ import {
   userBooks,
   verification,
   vocabulary,
+  writerRecommendations,
 } from "../schema";
 import { CANCELED } from "../repositories/orders";
 import { keepBeforeErasure } from "../repositories/report-copies";
@@ -185,6 +186,7 @@ const REGISTRY: Entry[] = [
   byColumn("reactions", reactions, reactions.userId),
   byEitherColumn("follows", follows, follows.followerId, follows.followingId),
   byColumn("closeFriends", closeFriends, closeFriends.userId),
+  byColumn("writerRecommendations", writerRecommendations, writerRecommendations.writerId),
   // Only the reader's own: who blocked or reported them is not theirs to see.
   byColumn("blocks", blocks, blocks.blockerId),
   // A held piece's report names its writer as its reporter: not theirs either.
@@ -387,6 +389,13 @@ async function erasureStatements(
       .where(and(eq(orders.forUserId, userId), eq(orders.kind, "gift"), eq(orders.status, "paid"))),
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
+    // Their own books close, as when a writer withdraws one: the daily clean-up deletes the files nobody has paid to read.
+    db
+      .update(books)
+      .set({ withdrawnAt: new Date(), withdrawnBy: "writer" })
+      .where(
+        and(eq(books.addedBy, userId), eq(books.sourceType, "release"), isNull(books.withdrawnAt)),
+      ),
     db.delete(books).where(importsOf(userId)),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),

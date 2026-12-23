@@ -15,12 +15,14 @@ const PUBLIC_LINKS = [
   { to: "/books", label: "Browse books" },
   { to: "/awards", label: "Award winners" },
   { to: "/picks", label: "Celebrity picks" },
+  { to: "/writers", label: "Writers" },
   { to: "/book-of-the-month", label: "Book of the Month" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [
   { to: "/today", label: "Today" },
   { to: "/library", label: "Your library" },
+  { to: "/write", label: "Your books" },
   { to: "/find-next-book", label: "Find your next book" },
   { to: "/clubs", label: "Clubs" },
   { to: "/feed", label: "Friends" },

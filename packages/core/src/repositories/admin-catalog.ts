@@ -260,6 +260,17 @@ export type AdminClubRow = {
   createdAt: Date;
 };
 
+/** What an admin lists and deletes as a club: a writer's page goes with its writer's account, never alone. */
+const notWriter = eq(clubs.isWriter, false);
+
+export async function hasClubAdmin(db: Db, id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: clubs.id })
+    .from(clubs)
+    .where(and(eq(clubs.id, id), notWriter));
+  return !!row;
+}
+
 export async function listClubsAdmin(
   db: Db,
   opts: { q?: string; limit?: number; offset?: number } = {},
@@ -276,7 +287,7 @@ export async function listClubsAdmin(
       createdAt: clubs.createdAt,
     })
     .from(clubs)
-    .where(q ? likeContains(clubs.name, q) : undefined)
+    .where(and(notWriter, q ? likeContains(clubs.name, q) : undefined))
     .orderBy(desc(clubs.createdAt))
     .limit(limit)
     .offset(opts.offset ?? 0);
@@ -303,5 +314,10 @@ export async function setClubVerified(
 }
 
 export async function deleteClubAdmin(db: Db, id: string): Promise<boolean> {
-  return changed(await db.delete(clubs).where(eq(clubs.id, id)).run());
+  return changed(
+    await db
+      .delete(clubs)
+      .where(and(eq(clubs.id, id), notWriter))
+      .run(),
+  );
 }

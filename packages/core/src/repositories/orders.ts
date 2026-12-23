@@ -5,6 +5,8 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { PAST_DUE_DAYS, periodDays } from "../billing/config";
 import { chunked, type Db } from "../db";
 import {
+  bookChapters,
+  books,
   billingEvents,
   clubMembers,
   clubs,
@@ -13,7 +15,6 @@ import {
   orderPayments,
   orders,
   readChapters,
-  readerChapters,
 } from "../schema";
 
 export type Order = typeof orders.$inferSelect;
@@ -116,8 +117,12 @@ export async function listTickets(db: Db, clubId: string, userId: string): Promi
     );
 }
 
-/** The buyer's open checkout for one thing: a read's seat, or Plus when `clubId` is null. */
-export async function getPendingOrder(db: Db, userId: string, clubId: string | null) {
+/** The buyer's open checkout for one thing: a finished ebook, a read's seat, or Plus when neither is named. */
+export async function getPendingOrder(
+  db: Db,
+  userId: string,
+  { bookId, clubId }: { bookId?: string | null; clubId?: string | null },
+) {
   const [row] = await db
     .select()
     .from(orders)
@@ -125,7 +130,11 @@ export async function getPendingOrder(db: Db, userId: string, clubId: string | n
       and(
         eq(orders.userId, userId),
         eq(orders.status, "pending"),
-        clubId ? and(eq(orders.kind, "seat"), eq(orders.clubId, clubId)) : eq(orders.kind, "plus"),
+        bookId
+          ? eq(orders.bookId, bookId)
+          : clubId
+            ? and(eq(orders.kind, "seat"), eq(orders.clubId, clubId))
+            : eq(orders.kind, "plus"),
       ),
     )
     .limit(1);
@@ -440,7 +449,12 @@ export function paidStmts(
         // its payment goes back. A class's order has no buyer to seat.
         status: sql`CASE WHEN ${order.priceKind} != 'group' AND (${order.userId} IS NULL OR EXISTS (
           SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'banned'
-        )) THEN 'expired' ELSE 'paid' END`,
+        )) OR (${order.kind} = 'book' AND (NOT EXISTS (
+          SELECT 1 FROM books WHERE id = ${order.bookId} AND free_chapters IS NOT NULL AND price_cents IS NOT NULL AND withdrawn_at IS NULL
+        ) OR EXISTS (
+          SELECT 1 FROM orders o WHERE o.kind = 'book' AND o.book_id = ${order.bookId} AND o.user_id = ${order.userId}
+            AND o.id != ${order.id} AND o.status IN ('paid', 'disputed')
+        ))) THEN 'expired' ELSE 'paid' END`,
         updatedAt: now,
       })
       .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),
@@ -460,30 +474,25 @@ export type ReadClock = {
   lastOpenedAt: number | null;
 };
 
+/**
+ * A chapter opened on its date, or when it was ready if that came later; one still a draft has not opened, and neither has one on a
+ * writer's page whose book is off the page (domain/writer-page.ts `isOnPage`).
+ */
 export async function readClock(db: Db, clubId: string, now: Date): Promise<ReadClock> {
+  const onPage = sql`(${clubs.isWriter} = 0 or (${books.freeChapters} is not null and ${books.withdrawnAt} is null))`;
+  const openedAt = sql`case when ${bookChapters.status} = 'ready' and ${onPage} then max(${readChapters.opensAt}, coalesce(${bookChapters.readyAt}, 0)) end`;
   const [row] = await db
     .select({
       chapters: sql<number>`count(*)`,
-      opened: sql<number>`coalesce(sum(case when ${readChapters.opensAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
+      opened: sql<number>`coalesce(sum(case when ${openedAt} <= ${now.getTime()} then 1 else 0 end), 0)`,
       lastOpenedAt: sql<
         number | null
-      >`max(case when ${readChapters.opensAt} <= ${now.getTime()} then ${readChapters.opensAt} end)`,
+      >`max(case when ${openedAt} <= ${now.getTime()} then ${openedAt} end)`,
     })
     .from(readChapters)
+    .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
+    .innerJoin(books, eq(books.id, bookChapters.bookId))
+    .innerJoin(clubs, eq(clubs.id, readChapters.clubId))
     .where(eq(readChapters.clubId, clubId));
   return row;
-}
-
-export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(distinct ${readerChapters.chapterId})` })
-    .from(readerChapters)
-    .where(
-      and(
-        eq(readerChapters.userId, userId),
-        eq(readerChapters.bookId, bookId),
-        isNotNull(readerChapters.finishedAt),
-      ),
-    );
-  return row?.n ?? 0;
 }

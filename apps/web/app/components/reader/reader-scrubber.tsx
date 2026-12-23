@@ -1,6 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import type { ReaderEngine } from "~/lib/reader/engine.client";
 
 const SEEK_INTERVAL_MS = 100;
+
+/** The page's left and right edges, which turn it. */
+export function PageEdges({ engine }: { engine: RefObject<ReaderEngine | null> }) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => engine.current?.prev()}
+        aria-label="Previous page"
+        className="fx-reader-view-btn"
+      />
+      <button
+        type="button"
+        onClick={() => engine.current?.next()}
+        aria-label="Next page"
+        className="fx-reader-view-btn-2"
+      />
+    </>
+  );
+}
 
 export function ProgressScrubber({
   pct,

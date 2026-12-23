@@ -180,12 +180,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
         payment,
         {
           cardFeeCents: paid.cardFeeCents,
-          ...splitPayment(
-            payment.amountCents,
-            paid.cardFeeCents,
-            shared,
-            sharePercent(order.priceKind),
-          ),
+          ...splitPayment(payment.amountCents, paid.cardFeeCents, shared, sharePercent(order)),
         },
         now,
       ),

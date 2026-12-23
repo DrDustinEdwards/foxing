@@ -128,9 +128,16 @@ export const PAST_DUE_DAYS = 27;
  */
 export const DISPUTE_FEE_CENTS = 1500;
 
+/** A writer keeps this share of a finished book sold on their page. */
+export const BOOK_SHARE_PERCENT = 80;
+
 /** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
-export const sharePercent = (priceKind: string) =>
-  priceKind === "share" ? 100 : LEADER_SHARE_PERCENT;
+export const sharePercent = (order: { kind: string; priceKind: string }) =>
+  order.priceKind === "share"
+    ? 100
+    : order.kind === "book"
+      ? BOOK_SHARE_PERCENT
+      : LEADER_SHARE_PERCENT;
 
 /** The least a card can be charged (Stripe's minimum for US dollars): what is left of a shared cost below it counts as covered. */
 export const MIN_CHARGE_CENTS = 50;
@@ -153,9 +160,14 @@ export function splitPayment(
 /**
  * What Stripe calls each thing sold, which is how it knows whether a state taxes it (https://docs.stripe.com/tax/tax-codes). A place
  * in a read, club or meeting is virtual admission: the code for a meeting in a place needs an address Stripe has checked. Plus's
- * code is on its product in Stripe.
+ * code is on its product in Stripe. A writer's page sells their writing: its membership is a digital book by subscription, and a
+ * finished ebook is a digital book.
  */
-export const taxCode = (kind: string) => (kind === "give" ? "txcd_90000001" : "txcd_50010005");
+export const taxCode = (kind: string, writers = false) => {
+  if (kind === "give") return "txcd_90000001";
+  if (kind === "book") return "txcd_10302000";
+  return writers && kind !== "ticket" ? "txcd_10302002" : "txcd_50010005";
+};
 
 type Taxed = { amountCents: number; taxCents: number };
 

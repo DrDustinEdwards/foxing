@@ -22,7 +22,7 @@ import { useState } from "react";
 import { FormError } from "../ui";
 import { AdultStep } from "~/components/adult-step";
 
-const leave = (order: CheckoutResult | undefined) => {
+export const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
 };
 const typed = (form: FormData, name: string) => String(form.get(name) ?? "");
@@ -179,14 +179,6 @@ export function GiveSection({
   const sells = !!price && price.kind !== "group";
   const gift = useGiftCheckout(readId);
   const gifts = useGifts(readId, sells);
-  const give = useGive(readId);
-
-  async function onGive(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    // An amount that cannot be read is sent as nothing, and the server says what it takes.
-    const amountCents = typedCents(typed(new FormData(e.currentTarget), "amount")) || 0;
-    leave(await give.run({ amountCents }));
-  }
 
   return (
     <section className="cap-stack" data-gap="4">
@@ -219,6 +211,24 @@ export function GiveSection({
           <FormError error={gift.error} />
         </div>
       ) : null}
+      <GiveForm readId={readId} label="Give to the club" />
+    </section>
+  );
+}
+
+/** An amount the giver chooses, for a club, a read or a writer's page. */
+export function GiveForm({ readId, label }: { readId: string; label: string }) {
+  const give = useGive(readId);
+
+  async function onGive(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    // An amount that cannot be read is sent as nothing, and the server says what it takes.
+    const amountCents = typedCents(typed(new FormData(e.currentTarget), "amount")) || 0;
+    leave(await give.run({ amountCents }));
+  }
+
+  return (
+    <>
       <form onSubmit={(e) => void onGive(e)} className="cap-cluster" data-gap="2">
         <input
           name="amount"
@@ -229,11 +239,11 @@ export function GiveSection({
           className="cap-input"
         />
         <button type="submit" className="cap-btn" disabled={give.pending}>
-          Give to the club
+          {label}
         </button>
       </form>
       <FormError error={give.error} />
-    </section>
+    </>
   );
 }
 

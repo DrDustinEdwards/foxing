@@ -164,6 +164,9 @@ describe("the gate on stored reads (local D1)", () => {
     sourceType: "release",
     addedBy: "writer",
     withdrawnBy: null,
+    withdrawnAt: null,
+    freeChapters: null,
+    freeAfterDays: null,
   };
 
   it("opens a chapter outside the schedule with the scheduled chapter it comes before, or the last one", async () => {

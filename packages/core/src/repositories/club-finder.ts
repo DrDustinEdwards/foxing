@@ -22,6 +22,7 @@ const listed = and(
   isNull(clubs.cancelledAt),
   isNull(clubs.deletedAt),
   eq(clubs.isForum, false),
+  eq(clubs.isWriter, false),
 );
 const kinds = {
   club: and(isNull(clubs.currentBookId), isNull(clubs.clubId)),
