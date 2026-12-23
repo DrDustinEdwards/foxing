@@ -16,6 +16,7 @@ import {
   and,
   desc,
   eq,
+  getTableColumns,
   gt,
   gte,
   inArray,
@@ -101,11 +102,12 @@ export async function closePoll(db: Db, id: string): Promise<ClubPoll | null> {
   return row ?? null;
 }
 
-/** Open polls whose closing time came in a span of time. */
+/** Open polls whose closing time came in a span of time. A closed club's wait with it. */
 export async function listPollsDue(db: Db, fromMs: number, toMs: number): Promise<ClubPoll[]> {
   return db
-    .select()
+    .select(getTableColumns(clubPolls))
     .from(clubPolls)
+    .innerJoin(clubs, and(eq(clubs.id, clubPolls.clubId), isNull(clubs.deletedAt)))
     .where(
       and(
         eq(clubPolls.isClosed, false),

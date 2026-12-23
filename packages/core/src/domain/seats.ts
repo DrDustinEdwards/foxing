@@ -3,14 +3,14 @@
 // `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type * as W from "@foxing/types";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
-import { blockedWithLeaders } from "../repositories/safety";
+import { blockedWithLeaders, forgetHeld } from "../repositories/safety";
 import { annotations, clubPosts, clubThreads } from "../schema";
 import type { JoinReadInput } from "../validators/reads";
 import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
@@ -247,16 +247,17 @@ async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
         inArray(clubPosts.threadId, mine),
       ),
     );
+  // Each note leaves the read as well, so its keepsake, its year and the screen's queue stop holding it.
+  const notes = and(eq(annotations.userId, userId), inArray(annotations.clubId, readIds));
+  const held = await db
+    .select({ id: annotations.id, heldAt: annotations.heldAt })
+    .from(annotations)
+    .where(and(notes, isNotNull(annotations.heldAt)));
+  for (const note of held) await forgetHeld(db, "annotation", note);
   await db
     .update(annotations)
-    .set({ visibility: "private" })
-    .where(
-      and(
-        eq(annotations.userId, userId),
-        inArray(annotations.clubId, readIds),
-        ne(annotations.visibility, "private"),
-      ),
-    );
+    .set({ visibility: "private", clubId: null, isPinned: false, heldAt: null })
+    .where(notes);
 }
 
 async function waiting(db: Db, actor: EventActor, readId: string, targetUserId: string) {

@@ -9,6 +9,7 @@ import {
   SEAT_HOLD_MS,
   periodDays,
   recurs,
+  taxCode,
   STORE_STEPS,
 } from "../billing";
 import type { Db } from "../db";
@@ -76,7 +77,13 @@ async function sell(
   if (!open) await placed?.(order);
   const back = clubPage(ctx.origin, club);
   return openCheckout(m, order, buyer, {
-    line: { name, amountCents: order.amountCents, currency: "usd", monthly: false },
+    line: {
+      name,
+      taxCode: taxCode(order.kind),
+      amountCents: order.amountCents,
+      currency: "usd",
+      monthly: false,
+    },
     trialDays: null,
     successUrl: `${back}?order=${order.id}`,
     cancelUrl: back,
@@ -141,10 +148,10 @@ export async function setMeetingMoney(
     // Its checkout is past its time: a payment that still arrives finds the order closed and goes back.
     await ordersRepo.setOrder(db, order.id, { status: "expired" }, "pending");
   }
-  if ((priceCents || costCents) && !(await payoutsEnabled(club.creatorId)))
-    throw domainErrors.payoutsRequired(
-      "The leader sets up payouts before a meeting can take money.",
-    );
+  if (priceCents && !sells(club))
+    throw domainErrors.conflict("Give the club or read a price before its meetings take money.");
+  if (priceCents && !(await payoutsEnabled(club.creatorId)))
+    throw domainErrors.payoutsRequired("The leader sets up payouts before it can take money.");
   const [row] = await db
     .update(clubMeetings)
     .set({ priceCents, costCents, costNote: costCents ? (input.costNote ?? null) : null })

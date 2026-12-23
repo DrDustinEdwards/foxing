@@ -1,0 +1,188 @@
+// What a reader can do on foxing.app today: the one list behind /features and the Plus paywall.
+// A change that ships something a reader can do adds its line here, and nothing is listed before it is live.
+// test/features.test.ts fails on a new page that is named neither here nor in NOT_FEATURES.
+
+interface Feature {
+  text: string;
+  /** The pages (paths in routes.ts) where a reader does it. */
+  pages: string[];
+}
+
+interface FeatureSection {
+  id: string;
+  label: string;
+  heading: string;
+  items: Feature[];
+}
+
+export const FEATURE_SECTIONS: FeatureSection[] = [
+  {
+    id: "read",
+    label: "Read",
+    heading: "Read the classics free",
+    items: [
+      {
+        text: "More than 1,400 public domain books, open to anyone, no account needed",
+        pages: ["books", "books/:slug", "read/:slug"],
+      },
+      { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
+      { text: "Free definitions for any word you select", pages: [] },
+      { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
+      { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },
+    ],
+  },
+  {
+    id: "find",
+    label: "Find",
+    heading: "Find your next one",
+    items: [
+      { text: "Search that forgives a misspelled author", pages: ["search"] },
+      { text: "Browse by genre, era, or length", pages: ["authors/:slug"] },
+      {
+        text: "Award winners and celebrity club picks",
+        pages: ["awards", "awards/:slug", "picks", "picks/:clubSlug"],
+      },
+      { text: "Suggestions from what you have read and liked", pages: ["find-next-book"] },
+      {
+        text: "Essays on the classics in the Journal",
+        pages: [
+          "journal",
+          "journal/:slug",
+          "journal/archive",
+          "journal/tag/:tag",
+          "journal/series/:series",
+          "journal/rss.xml",
+        ],
+      },
+    ],
+  },
+  {
+    id: "track",
+    label: "Track",
+    heading: "Keep the record",
+    items: [
+      {
+        text: "Want to read, reading, finished, paused, and abandoned, plus your own shelves",
+        pages: ["library", "shelves/:id"],
+      },
+      { text: "Bring your Goodreads or StoryGraph shelves with you", pages: ["import"] },
+      {
+        text: "A reading diary with ratings and reviews",
+        pages: ["diary", "diary/new", "diary/:id/edit"],
+      },
+      {
+        text: "Goals, streaks, stats, and your year in books",
+        pages: ["goals", "stats", "year/:year?", "u/:username/recap/:year"],
+      },
+      { text: "Lists you can share", pages: ["lists", "lists/new", "lists/:id", "lists/:id/edit"] },
+      { text: "A Today page for what you are reading now", pages: ["today"] },
+    ],
+  },
+  {
+    id: "together",
+    label: "Together",
+    heading: "Read with people",
+    items: [
+      {
+        text: "Free book clubs, public or by invitation, that read one book after another",
+        pages: ["clubs", "clubs/new", "clubs/:slug", "join/:code"],
+      },
+      {
+        text: "Group reads on a schedule, with talk for each chapter",
+        pages: [
+          "reads",
+          "reads/new",
+          "reads/:slug",
+          "reads/:slug/lead",
+          "reads/:slug/chapters/:chapterId",
+          "reads/:slug/t/:threadId",
+        ],
+      },
+      { text: "Spoilers stay covered until you reach that chapter", pages: [] },
+      { text: "Polls and meetings for your group", pages: [] },
+      {
+        text: "A discussion page for every book, locked by chapter",
+        pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
+      },
+      { text: "Share your margin notes with your group", pages: [] },
+      {
+        text: "Keep a read's book with everyone's notes, and look back on your club's year",
+        pages: ["reads/:slug/keepsake", "clubs/:slug/year/:year?"],
+      },
+      {
+        text: "Follow readers, see what friends finish, and keep a close friends list",
+        pages: ["people", "feed", "u/:username"],
+      },
+      { text: "Reporting, a word filter, and a person checking anything doubtful", pages: [] },
+    ],
+  },
+  {
+    id: "account",
+    label: "Yours",
+    heading: "Your account, your data",
+    items: [
+      { text: "Sign in with a passkey, no password", pages: ["signup", "passkey"] },
+      {
+        text: "Choose what you hear about, and set quiet hours",
+        pages: ["settings", "notifications"],
+      },
+      { text: "Download your data, or delete your account for good", pages: ["delete-account"] },
+    ],
+  },
+];
+
+/** What Foxing Plus adds. AI helps you through a book; it never writes or talks for you. */
+export const PLUS_FEATURES = [
+  "Any passage explained from what you have read, or put in plain English",
+  "The story so far and who's who, with no spoilers",
+  "Your questions about the book answered",
+  "Reasons behind your book suggestions",
+];
+
+/** Pages that are not something to advertise: sign-in steps, site information, admin, and pages not open yet. */
+export const NOT_FEATURES = [
+  "login",
+  "sign-in/confirm",
+  "email/confirm",
+  "email/unsubscribe",
+  "onboarding",
+  "me",
+  "home",
+  "guide",
+  "app-guide",
+  "about",
+  "features",
+  "privacy",
+  "terms",
+  "accessibility",
+  "support",
+  "book/:slug",
+  "og/site",
+  "og/book/:slug",
+  "og/recap/:username/:year",
+  "sitemap.xml",
+  "llms.txt",
+  "health",
+  "*",
+  "demos/stats",
+  "demos/year",
+  "demos/goals",
+  "admin",
+  "admin/*",
+  // Not listed until each is open and proven: the shop, writer releases, payouts for paid reads,
+  // Book of the Month (no pick published), and saved words (filled by the phone app only).
+  "shop",
+  "shop/thanks",
+  "shop/item/:id",
+  "shop/:theme",
+  "write",
+  "write/new",
+  "write/:id",
+  "payouts",
+  "book-of-the-month",
+  "vocabulary",
+  "clubs/:slug/t/:threadId",
+  // Gifted seats wait for paid reads to open; video rooms wait for their Cloudflare keys.
+  "gifts/:code",
+  "reads/:slug/meetings/:meetingId/room",
+];

@@ -74,7 +74,9 @@ export const orderPayments = sqliteTable(
     orderId: cascadeFk("order_id", () => orders.id),
     stripeInvoiceId: text("stripe_invoice_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
+    // Before sales tax, as is every other figure here except the card fee: the tax is the state's, never a leader's or Foxing's.
     amountCents: integer("amount_cents").notNull(),
+    taxCents: integer("tax_cents").notNull().default(0),
     feeCents: integer("fee_cents").notNull().default(0),
     cardFeeCents: integer("card_fee_cents").notNull().default(0),
     refundedCents: integer("refunded_cents").notNull().default(0),
