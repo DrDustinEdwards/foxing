@@ -131,8 +131,8 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
   const canWrite = useMayWrite(seat);
-  // What the leader lets members do; the leaders do all of it.
-  const may = (what: ClubMemberCan) => leads || club.memberCan.includes(what);
+  // What the leader lets members do, while they are not muted; the leaders do all of it.
+  const may = (what: ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));
   const navigate = useNavigate();
   useReadLive(club.id);
 
