@@ -187,6 +187,8 @@ The dictionary is free for every signed-in reader and makes no outside call: Wik
 
 `useReport`, `useBlock`, `useBlocks`, `REPORT_REASONS`, `/reports`, `/blocks` and `/admin/reports` are built on the `safety` branch under those names; question 4 lists what they still need.
 
+`held: true` on a `ReadPostItem`, `ReadThreadItem`, `ReadNote` or `DiaryEntry` means Foxing's screen is holding the piece for a person to look at. It is only ever sent to the piece's own writer, who is shown it marked as waiting; no one else is sent the piece at all. On a `ReadReport` it means nobody reported the piece: the screen held it, `dismiss` lets it through and `remove` takes it down.
+
 ## Account
 
 | Method | Path              | Request              | Response                                                                     | Who                                 | Hook               | Items     |

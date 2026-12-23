@@ -22,8 +22,8 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <p className="cap-text" data-size="small" data-tone="muted">
         {club ? "Members'" : "Readers'"} reports on what was written in this{" "}
-        {club ? "club" : "read"}. You are not told who reported. To remove the person as well, use{" "}
-        {club ? "Members" : "People"}.
+        {club ? "club" : "read"}, and writing Foxing's check held before anyone saw it. You are not
+        told who reported. To remove the person as well, use {club ? "Members" : "People"}.
       </p>
       {reports.length === 0 ? (
         <p className="cap-text" data-tone="dim">
@@ -67,7 +67,7 @@ export function LeadReports({ readId, club = false }: { readId: string; club?: b
                     close.fire({ readId, reportId: r.id, action: "dismiss" });
                   }}
                 >
-                  Let it stand
+                  {r.held ? "Let it through" : "Let it stand"}
                 </button>
               </div>
             </li>
