@@ -28,9 +28,8 @@ export interface ApiClientOptions {
 // A Blob (an uploaded EPUB, a picture) is sent as it is, under its own type; anything else is JSON.
 type Body = Record<string, unknown> | unknown[] | Blob | undefined;
 
-/** The phone's files have a Blob's methods without being one. */
-const isBlob = (body: Body): body is Blob =>
-  body instanceof Blob || (!!body && "arrayBuffer" in body);
+/** Told by its method: the phone's files have a Blob's methods without being one. */
+const isBlob = (body: Body): body is Blob => !!body && "arrayBuffer" in body;
 
 export function createApiClient(opts: ApiClientOptions = {}) {
   const base = `${opts.baseUrl ?? ""}/api/v1`;
