@@ -1,6 +1,7 @@
 import { useReleases } from "@foxing/client";
+import { count } from "@foxing/client/read-words";
 import { releasesDomain } from "@foxing/core";
-import { Link } from "react-router";
+import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
@@ -52,8 +53,7 @@ export default function Write({ loaderData }: Route.ComponentProps) {
                   {r.withdrawnAt ? <span className="badge ml-2">Withdrawn</span> : null}
                 </h2>
                 <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {r.chaptersReady} of {r.chapterCount}{" "}
-                  {r.chapterCount === 1 ? "chapter" : "chapters"} ready
+                  {r.chaptersReady} of {count(r.chapterCount, "chapter")} ready
                 </p>
                 {r.reads.length > 0 ? (
                   <p className="cap-text cap-cluster" data-size="small" data-face="ui" data-gap="3">
