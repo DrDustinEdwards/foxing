@@ -32,6 +32,14 @@ const post = (user: string, content: string) =>
 const postsSeenBy = async (user: string) =>
   (await json<{ posts: { id: string; held?: boolean }[] }>(call("/threads/t1", { user }))).posts;
 type Queue = { reports: { id: string; held?: boolean; reason: string; targetId: string }[] };
+const heldReview = () =>
+  json<{ entry: { id: string } }>(
+    call("/diary", {
+      method: "POST",
+      user: "bob",
+      body: { bookId: "b1", review: "SELL", visibility: "public" },
+    }),
+  );
 const leadersQueue = () => json<Queue>(call("/reads/c1/reports", { user: "ana" }));
 const answer = (id: string, action: "remove" | "dismiss") =>
   call(`/reads/c1/reports/${id}`, { method: "POST", user: "ana", body: { action } });
@@ -168,13 +176,7 @@ describe("the screen on shared writing", () => {
   });
 
   it("shows the person answering a held review as it now reads, and closes the question when it goes private", async () => {
-    const { entry } = await json<{ entry: { id: string } }>(
-      call("/diary", {
-        method: "POST",
-        user: "bob",
-        body: { bookId: "b1", review: "SELL", visibility: "public" },
-      }),
-    );
+    const { entry } = await heldReview();
     const change = (body: Record<string, unknown>) =>
       call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body });
     const open = () => db().select().from(schema.reports).where(eq(schema.reports.status, "open"));
@@ -192,13 +194,7 @@ describe("the screen on shared writing", () => {
   });
 
   it("holds a shared review and a shared note, and never reads a private one", async () => {
-    const { entry } = await json<{ entry: { id: string } }>(
-      call("/diary", {
-        method: "POST",
-        user: "bob",
-        body: { bookId: "b1", review: "SELL", visibility: "public" },
-      }),
-    );
+    const { entry } = await heldReview();
     const d = db();
     const review = async () =>
       (await d.select().from(schema.diaryEntries).where(eq(schema.diaryEntries.id, entry.id)))[0];
