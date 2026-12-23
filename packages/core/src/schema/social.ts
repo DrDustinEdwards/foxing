@@ -132,6 +132,15 @@ export const reportCopies = sqliteTable("report_copies", {
   keepUntil: ts("keep_until"),
 });
 
+/**
+ * What the nightly clean-up must not erase while a police or court request is open or an audit runs: a report by its id, or under
+ * the id `payers` the names and emails of everyone a school's class was billed to (repositories/kept-records.ts).
+ */
+export const keptRecords = sqliteTable("kept_records", {
+  id: text("id").primaryKey(),
+  createdAt: createdAt(),
+});
+
 export const readingLists = sqliteTable(
   "reading_lists",
   {

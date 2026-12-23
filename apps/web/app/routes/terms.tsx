@@ -2,7 +2,9 @@ import {
   DISPUTE_FEE_CENTS,
   LEADER_SHARE_PERCENT,
   MIN_PAYOUT_CENTS,
+  FINISH_REFUND_MS,
   SELF_PACED_REFUND_MS,
+  TRIAL_DAYS,
 } from "@foxing/core/billing/config";
 import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
@@ -74,9 +76,10 @@ const SECTIONS: LegalSection[] = [
           private information or work that isn't yours.
         </p>
         <p>
-          Posts are checked by a filter before they appear. You can report any post, note or person,
-          and block anyone. Foxing removes what breaks these rules and can suspend or close the
-          account behind it.
+          A word filter checks what you share. An AI model also reads posts, shared notes, reviews,
+          and messages before others see them, and hides one it is unsure about until a person looks
+          at it. You can report any post, note, or person, and block anyone. Foxing removes what
+          breaks these rules and can suspend or close the account behind it.
         </p>
       </>
     ),
@@ -179,9 +182,10 @@ const SECTIONS: LegalSection[] = [
     title: "Catalog content",
     body: (
       <p>
-        Books in the catalog are public-domain editions, primarily from Standard Ebooks and Project
-        Gutenberg, and you can read them on the web and in the app. Where copyright applies, we
-        honor it. Dictionary definitions come from Wiktionary, shortened, and are shared under the
+        The books in Foxing's own catalog that you can read here are public-domain editions,
+        primarily from Standard Ebooks and Project Gutenberg, on the web and in the app. Foxing also
+        lists other books, with links to where you can get them. Where copyright applies, we honor
+        it. Dictionary definitions come from Wiktionary, shortened, and are shared under the
         Creative Commons Attribution-ShareAlike 4.0 license; each one links to its source.
       </p>
     ),
@@ -202,7 +206,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Reading is free. Foxing Plus is a paid subscription that renews automatically until
-        canceled. You can cancel any time from settings. Refunds are at our discretion within seven
+        canceled. Your first Plus subscription starts with a {inWords(TRIAL_DAYS)}-day free trial.
+        You are charged when it ends unless you cancel first, and canceling before then costs
+        nothing. You can cancel any time from settings. Refunds are at our discretion within seven
         days of a charge.
       </p>
     ),
@@ -229,8 +235,18 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>A monthly seat: the month just paid, if no chapter has opened in it.</li>
           <li>
-            If the leader cancels the read or removes you after that, you get back the share for the
-            chapters that had not opened.
+            If the leader cancels a read with dated chapters or removes you after its second chapter
+            opens, you get back the share for the chapters that had not opened.
+          </li>
+          <li>
+            If the leader cancels a read at your own pace, or removes you, you get all your money
+            back if you have finished no more than one chapter. After that you get back the share
+            for the chapters you had not finished. A monthly seat gets back the whole month in its
+            first {REFUND_DAYS} days, and its unused days after that.
+          </li>
+          <li>
+            If the leader ends a read at your own pace within {FINISH_REFUND_MS / 86_400_000} days
+            of your payment, you are refunded the same way.
           </li>
         </ul>
         <p>
@@ -274,13 +290,13 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>As a leader you agree to:</p>
         <ul>
-          <li>describe the read honestly: the book, the dates, the price and what readers get;</li>
+          <li>describe the read honestly: the book, the dates, the price, and what readers get;</li>
           <li>lead it as described, and tell readers before any change;</li>
           <li>use only books and other material you have the right to share;</li>
           <li>keep the money on Foxing, and not ask readers to pay for the read anywhere else;</li>
           <li>
             use a reader's email address, where they chose to share it, only for that read, and
-            never sell it, pass it on or keep using it after the read ends;
+            never sell it, pass it on, or keep using it after the read ends;
           </li>
           <li>remove what breaks these terms in your read;</li>
           <li>never ask a reader under 18 for private contact, on Foxing or anywhere else.</li>
@@ -318,7 +334,8 @@ export const headers = staticPageHeaders;
 export function meta({ location }: Route.MetaArgs) {
   return buildMeta({
     title: "Terms of service",
-    description: "The agreement for using Foxing: your account, your content, and the catalog.",
+    description:
+      "The agreement for using Foxing: your account, what you post, paid reads, books you bring, and the catalog.",
     pathname: location.pathname,
   });
 }

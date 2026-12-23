@@ -1,22 +1,17 @@
 // Copies of child safety reports that outlive the accounts and the writing they name (schema/social.ts reportCopies).
-import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import { CHILD_SAFETY } from "../enums";
 import { reportCopies, reports } from "../schema";
-
-/** One year from the day it was sent (18 U.S.C. 2258A(h)). */
-function yearOn(from: Date): Date {
-  const until = new Date(from);
-  until.setUTCFullYear(until.getUTCFullYear() + 1);
-  return until;
-}
+import { notKept, yearsFrom } from "./kept-records";
 
 type Sent = { reference: string; at: Date };
 const sentFields = ({ reference, at }: Sent) => ({
   sentAt: at,
   sentReference: reference,
-  keepUntil: yearOn(at),
+  // One year from the day it was sent (18 U.S.C. 2258A(h)).
+  keepUntil: yearsFrom(at, 1),
 });
 
 const person = (
@@ -38,7 +33,8 @@ function copyReports(db: Db, where: SQL | undefined, sent?: Sent) {
 }
 
 /**
- * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies.
+ * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies, and the
+ * answered reports about it go with it.
  */
 export function keepBeforeErasure(db: Db, userId: string) {
   const theirs = and(
@@ -48,6 +44,15 @@ export function keepBeforeErasure(db: Db, userId: string) {
   return [
     copyReports(db, theirs),
     db.delete(reports).where(and(eq(reports.status, "open"), theirs)),
+    db
+      .delete(reports)
+      .where(
+        and(
+          ne(reports.status, "open"),
+          eq(reports.reportedUserId, userId),
+          notKept(db, reports.id),
+        ),
+      ),
   ] as const;
 }
 
@@ -93,9 +98,4 @@ export async function listCopies(db: Db) {
     .select()
     .from(reportCopies)
     .orderBy(desc(isNull(reportCopies.sentAt)), desc(reportCopies.sentAt));
-}
-
-/** Copies whose year is over. */
-export async function sweepCopies(db: Db, now = new Date()): Promise<void> {
-  await db.delete(reportCopies).where(lt(reportCopies.keepUntil, now));
 }

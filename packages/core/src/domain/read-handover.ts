@@ -209,6 +209,7 @@ export async function accountReads(
       }
     }
     const state = readState(read, spans.get(read.id), Date.now());
+    const due = await billing.refundsDue(read.id, state === "finished" ? "finished" : "canceled");
     out.push({
       read: { id: read.id, slug: read.slug, title: read.name },
       state,
@@ -221,7 +222,7 @@ export async function accountReads(
             : "cancel",
       candidates,
       suggested: candidates[0]?.userId ?? null,
-      refundCents: await billing.refundOnCancel(read.id),
+      refundCents: due.cents ?? 0,
     });
   }
   return out;

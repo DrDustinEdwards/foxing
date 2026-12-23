@@ -1,6 +1,7 @@
 // A read's own fields, its join link, and the ways it ends. The leader changes everything; a co-leader the About text.
 import { useReopenRead } from "@foxing/client/book-clubs";
 import {
+  useAskRefunds,
   useCancelRead,
   useDeleteRead,
   useFinishRead,
@@ -11,12 +12,13 @@ import {
 import { changedFields, fieldsOfRead, fieldsProblem } from "@foxing/client/read-form";
 import {
   type LeaderPage,
-  READ_ENDINGS,
+  ENDING_LABELS,
+  endingWords,
   leadFacts,
   type ReadEnding,
   readEndings,
 } from "@foxing/client/lead";
-import type { UpdateReadInput } from "@foxing/types";
+import type { RefundsDue, UpdateReadInput } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useBrowserZone } from "capsomer/react/hooks";
@@ -186,7 +188,16 @@ function Endings({ page }: { page: LeaderPage }) {
   const finish = useFinishRead();
   const cancel = useCancelRead();
   const remove = useDeleteRead();
-  const confirm = useConfirmAction<ReadEnding>();
+  const refunds = useAskRefunds();
+  const confirm = useConfirmAction<{ kind: ReadEnding; due: RefundsDue | null }>();
+
+  async function ask(kind: ReadEnding, button: HTMLElement) {
+    const due =
+      kind === "delete"
+        ? null
+        : await refunds(read.id, kind === "cancel" ? "canceled" : "finished");
+    confirm.ask({ kind, due }, button);
+  }
 
   async function perform(ending: ReadEnding) {
     const readId = read.id;
@@ -212,18 +223,18 @@ function Endings({ page }: { page: LeaderPage }) {
             type="button"
             className="cap-btn"
             data-variant={kind === "finish" ? undefined : "danger"}
-            onClick={(e) => confirm.ask(kind, e.currentTarget)}
+            onClick={(e) => void ask(kind, e.currentTarget)}
           >
-            {READ_ENDINGS[kind].action}
+            {ENDING_LABELS[kind]}
           </button>
         ))}
       </div>
       <FormError error={finish.error ?? cancel.error ?? remove.error} />
       <ConfirmDialog
         open={ending !== null}
-        {...READ_ENDINGS[ending ?? "finish"]}
+        {...endingWords(ending?.kind ?? "finish", read, ending?.due ?? null)}
         cancelLabel="Keep it"
-        perform={() => perform(ending ?? "finish")}
+        perform={() => perform(ending?.kind ?? "finish")}
         {...confirm.props}
       />
     </section>

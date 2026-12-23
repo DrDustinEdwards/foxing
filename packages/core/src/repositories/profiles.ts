@@ -204,3 +204,11 @@ export async function recordAiConsent(
     .set({ aiConsentAt: now })
     .where(and(eq(profiles.id, userId), isNull(profiles.aiConsentAt)));
 }
+
+/** The reader's one-time yes to an AI model reading what they share before others see it. The first yes is kept. */
+export async function recordShareConsent(db: Db, userId: string): Promise<void> {
+  await db
+    .update(profiles)
+    .set({ shareConsentAt: new Date() })
+    .where(and(eq(profiles.id, userId), isNull(profiles.shareConsentAt)));
+}

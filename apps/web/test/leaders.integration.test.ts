@@ -240,7 +240,8 @@ describe("a leader", () => {
     const router = createMemoryRouter([{ id: "root", path: "/", Component: Terms }]);
     const text = renderToStaticMarkup(createElement(RouterProvider, { router }))
       .replaceAll("&#x27;", "'")
-      .replaceAll(/<[^>]+>/g, "");
+      .replaceAll(/<[^>]+>/g, "")
+      .replaceAll(/\s+/g, " ");
     for (const promise of [
       "You get 90% of what is left and Foxing keeps 10%.",
       "can change the 90% share",
@@ -248,6 +249,9 @@ describe("a leader", () => {
       "the bank's $15 dispute fee",
       "in full for seven days, if you",
       "your money back within seven days if",
+      "all your money back if you have finished no more than one chapter. After that you get back the share for the chapters you had not finished.",
+      "within 30 days of your payment",
+      "starts with a seven-day free trial",
     ])
       expect(text).toContain(promise);
     expect(PAYOUT_AT_LEAST_DAYS).toBe(365); // "paid at least once a year"

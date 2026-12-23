@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useJoinByCode, useJoinRead } from "@foxing/client";
 import { useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
 import { priceWords } from "@foxing/client/read-words";
+import { refundTerms } from "@foxing/core/billing/config";
 import type { BuyLink, MySeat, ReadPrice } from "@foxing/types";
 import { useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
@@ -23,6 +24,7 @@ export function Join({
   what,
   url,
   price,
+  selfPaced,
   adultsOnly,
   canJoin,
   full,
@@ -35,6 +37,8 @@ export function Join({
   /** Its page on the website, where a place can also be paid for by card. */
   url: string;
   price: ReadPrice | null;
+  /** A read whose chapters are all open from the start. */
+  selfPaced?: boolean;
   adultsOnly: boolean;
   canJoin: boolean;
   /** Every place is taken: joining puts the person on the waiting list. */
@@ -140,6 +144,12 @@ export function Join({
         />
       )}
       {paid && !payNow ? <Line tone="dim">You pay {line} once you are in.</Line> : null}
+      {paid ? (
+        <Line tone="dim">
+          {refundTerms({ kind: "seat", priceKind: paid.kind, of: what, selfPaced })}
+          {cents === null ? "" : " What you pay for in the app is refunded by its store."}
+        </Line>
+      ) : null}
       <Problem error={asks.error ?? join.error ?? byCode.error} />
     </View>
   );

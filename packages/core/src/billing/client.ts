@@ -2,7 +2,7 @@
 // SubtleCrypto (the SDK was 238 KB of the Worker for a handful of calls). Routes depend on the BillingClient interface; tests inject a stub.
 import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
-import type { BillingPlan, BillingPriceConfig } from "./config";
+import { type BillingPlan, type BillingPriceConfig, TERMS_LINE } from "./config";
 import { type ConnectClient, connectCalls } from "./connect";
 import { DomainError, domainErrors } from "../domain/errors";
 import { StripeError, id, stripeCaller } from "./stripe-call";
@@ -29,6 +29,7 @@ export type BillingCheckoutArgs = {
   existingCustomerId: string | null;
   successUrl: string;
   cancelUrl: string;
+  refunds: string; // when the money can come back, said beside the pay button
   /** Stripe returns the same session for a repeated request with this key, so a retried call opens no second one. */
   idempotencyKey: string;
   /** Unix seconds the session stops accepting payment (Stripe allows 30 minutes to 24 hours). */
@@ -98,10 +99,7 @@ export interface BillingClient extends ConnectClient {
   getCurrentSubscription(customerId: string): Promise<BillingSubscriptionLite | null>;
   /** "now" first cancels the subscription's open invoices, so that nothing more can be paid for what has ended. */
   endSubscription(subscriptionId: string, when: "period_end" | "now"): Promise<void>;
-  /**
-   * After the customer saved a new card: makes it each subscription's card and pays what each still owes with it. Returns how
-   * many invoices were paid and how many are still owed: one the card is refused for stays open, and Stripe's event says so.
-   */
+  /** Makes a newly saved card each subscription's card and pays what each owes; an invoice it is refused for stays open, as `owed`. */
   payWhatIsDue(
     customerId: string,
     subscriptionIds: string[],
@@ -252,6 +250,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           success_url: a.successUrl,
           cancel_url: a.cancelUrl,
           expires_at: a.expiresAt,
+          custom_text: { submit: { message: `${TERMS_LINE} ${a.refunds}` } },
         },
         { idempotencyKey: a.idempotencyKey },
       );

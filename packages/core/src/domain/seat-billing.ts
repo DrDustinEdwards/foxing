@@ -1,5 +1,6 @@
 // The payment moves a read's and a seat's own changes set off, for the routes to pass to the reads, seats and account domains.
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import type { RefundsDue } from "@foxing/types";
 import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
 import { chapterSpans } from "../repositories/reads";
@@ -23,7 +24,7 @@ export function seatBilling(m: Money, isAdmin: (email: string) => boolean): Seat
       await stopSeatBilling(m, readId, userId);
     },
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
-    refundOnCancel: (readId) => refundOnCancel(m.db, readId),
+    refundsDue: (readId, why, userId) => refundsDue(m.db, readId, why, userId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
     refundTicket: (meetingId, userId) => clubMoney.refundTicket(m, meetingId, userId),
     closeMeetingBilling: (meetingId) => clubMoney.closeMeetingBilling(m, meetingId),
@@ -51,25 +52,39 @@ async function stopSeatBilling(m: Money, clubId: string, userId: string): Promis
     await m.client.endSubscription(order.stripeSubscriptionId, "now");
 }
 
-/** What canceling the read now would give back to its readers in all: shown to a leader before they cancel or delete their account. */
-async function refundOnCancel(db: Db, clubId: string): Promise<number> {
+/**
+ * What ending the read now would give back in all, or removing one reader from it: shown to a leader before they do it, or before
+ * they delete their account.
+ */
+async function refundsDue(
+  db: Db,
+  clubId: string,
+  why: Parameters<SeatBilling["refundsDue"]>[1],
+  userId?: string,
+): Promise<RefundsDue> {
   const now = new Date();
-  const live = await ordersRepo.listLiveOrdersForRead(db, clubId);
+  const seat = userId ? await ordersRepo.getSeatOrder(db, clubId, userId) : null;
+  const all = userId
+    ? [...(seat ? [seat] : []), ...(await ordersRepo.listTickets(db, clubId, userId))]
+    : await ordersRepo.listLiveOrdersForRead(db, clubId);
+  const live = all.filter((order) => order.status !== "pending" && order.kind !== "give");
   const payments = await ordersRepo.listPayments(
     db,
     live.map((o) => o.id),
   );
   const facts = refundFacts(db, now);
   const back = await Promise.all(
-    live
-      .filter((order) => order.provider === "stripe")
-      .map((order) => {
-        // Newest first, so the first payment found for an order is its newest.
-        const payment = payments.find((p) => p.orderId === order.id) ?? null;
-        return refundable(db, order, payment, "canceled", now, facts);
-      }),
+    live.map(async (order) => {
+      // Newest first, so the first payment found for an order is its newest.
+      const payment = payments.find((p) => p.orderId === order.id) ?? null;
+      const cents = await refundable(db, order, payment, why, now, facts);
+      return { cents, inApp: order.provider !== "stripe" };
+    }),
   );
-  return back.reduce((sum, cents) => sum + cents, 0);
+  return {
+    cents: back.length > 0 ? back.reduce((sum, b) => sum + (b.inApp ? 0 : b.cents), 0) : null,
+    inApp: back.some((b) => b.inApp && b.cents > 0),
+  };
 }
 
 /**

@@ -1,6 +1,13 @@
 import { expoClient } from "@better-auth/expo/client";
 import NetInfo from "@react-native-community/netinfo";
-import { createApiClient, createFoxingQueryClient, keys } from "@foxing/client";
+import {
+  type AskToShare,
+  createApiClient,
+  createFoxingQueryClient,
+  failedRequestMessage,
+  keys,
+} from "@foxing/client";
+import { SHARE_CONSENT } from "@foxing/client/sharing";
 import type { ShelfStatus } from "@foxing/types";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { emailOTPClient } from "better-auth/client/plugins";
@@ -9,7 +16,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Sentry from "@sentry/react-native";
 import { Alert, AppState } from "react-native";
 import { API_URL } from "./web-url";
-import { enqueue, flush, type SyncTransport } from "./sync-queue";
+import { enqueue, flush, type SyncOp, type SyncTransport } from "./sync-queue";
 
 export const authClient = createAuthClient({
   baseURL: API_URL,
@@ -48,7 +55,25 @@ const NativeWebSocket = WebSocket as unknown as new (
   options: { headers: Record<string, string> },
 ) => WebSocket;
 
+const askToShare: AskToShare = (privately) =>
+  new Promise((resolve) => {
+    Alert.alert(
+      SHARE_CONSENT.title,
+      SHARE_CONSENT.body,
+      [
+        {
+          text: SHARE_CONSENT.refuse(privately),
+          style: "cancel",
+          onPress: () => resolve(false),
+        },
+        { text: SHARE_CONSENT.agree, onPress: () => resolve(true) },
+      ],
+      { cancelable: false },
+    );
+  });
+
 export const api = createApiClient({
+  askToShare,
   baseUrl: API_URL,
   headers: sessionHeaders,
   credentials: "omit",
@@ -81,10 +106,33 @@ const KEPT_PRIVATE: Record<string, string> = {
 
 export const QUEUE = "sync_queue";
 
+/** Notes written before their writer was asked are private on the server. A yes sends each again, to be shared as it was meant. */
+async function askAndShare(ops: SyncOp[]) {
+  if (!(await askToShare(true))) return;
+  try {
+    await api.post("/me/share-consent");
+    for (const { id, resource, payload } of ops)
+      await enqueue(readerKey(QUEUE), { id, resource, verb: "update", payload });
+    await syncNow();
+  } catch (error) {
+    Alert.alert(
+      "Saved as private",
+      failedRequestMessage(error) ?? "This note could not be shared.",
+    );
+  }
+}
+
 async function sendQueue(): Promise<void> {
   if (!readerId()) return;
   try {
-    const { answered, keptPrivate, notDeleted } = await flush(readerKey(QUEUE), syncTransport);
+    const {
+      answered,
+      keptPrivate: kept,
+      notDeleted,
+    } = await flush(readerKey(QUEUE), syncTransport);
+    const unasked = kept.flatMap((k) => (k.why === "not_agreed" ? [k.op] : []));
+    if (unasked.length > 0) void askAndShare(unasked);
+    const keptPrivate = kept.flatMap((k) => (k.why === "not_agreed" ? [] : [k.why]));
     // A shared note the server kept private is said, never passed over in silence.
     const why =
       keptPrivate[0] && (KEPT_PRIVATE[keptPrivate[0]] ?? "This note could not be shared.");

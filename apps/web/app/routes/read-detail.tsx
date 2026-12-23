@@ -75,6 +75,7 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
           id={page.read.id}
           what="read"
           price={page.read.price}
+          selfPaced={page.read.selfPaced}
           adultsOnly={page.read.adultsOnly}
           canJoin={page.read.canJoin}
           full={page.read.full}

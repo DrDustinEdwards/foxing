@@ -38,7 +38,7 @@ export async function createPost(
     if (!gate.seat) throw domainErrors.forbidden("Pictures are for clubs and reads.");
     await assertOwnPhoto(db, bucket, actor.userId, input.imageKey);
   }
-  const hold = await screen(actor.screen, input.content);
+  const hold = await screen(db, actor, input.content);
   const post = await clubsRepo.createPost(db, thread.id, actor.userId, {
     ...input,
     heldAt: hold?.at,
@@ -108,9 +108,7 @@ export async function editPost(
   assertAllowed(input.content);
   // New words are read by the screen as a new post's are. One it already holds stays held.
   const hold =
-    !post.heldAt && input.content !== post.content
-      ? await screen(actor.screen, input.content)
-      : null;
+    !post.heldAt && input.content !== post.content ? await screen(db, actor, input.content) : null;
   const [row] = await db
     .update(clubPosts)
     .set({
