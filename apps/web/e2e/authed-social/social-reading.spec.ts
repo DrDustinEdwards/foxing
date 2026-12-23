@@ -285,7 +285,10 @@ test.describe("social reading: three-reader gate", () => {
     await toolbar.getByRole("button", { name: "Note", exact: true }).click();
     const note = "A note on the second passage.";
     await a.getByRole("textbox", { name: "Add a note" }).last().fill(note);
-    await a.getByRole("button", { name: "Save", exact: true }).click();
+    const save = a.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    // The mark is drawn before the server answers. The note box closes after, and until then a tap on a mark does nothing.
+    await expect(save).toHaveCount(0);
     await expect.poll(() => isMarked(second)).toBe(true);
     await tapOpen(own, edit);
     const box = edit.getByRole("textbox", { name: "Add a note" });
