@@ -235,11 +235,14 @@ describe("the reader's layers and my notes", () => {
     expect(before.mine.map((x) => x.body)).toEqual(["Mine"]);
     expect(before.leader.map((x) => x.body)).toEqual(["Guidance"]);
     expect(before.group).toEqual([]);
+    // The leader's note shows, and no answer is offered until the talk is open.
+    expect(before.replyIn).toEqual([]);
     expect(before.popular).toEqual([]);
 
     await finish("reader", ids[0]);
     const after = await bookNotes(db(), "reader", book, { read: "read" });
     expect(after.group.map((x) => x.body)).toEqual(["Group talk"]);
+    expect(after.replyIn).toEqual([ids[0]]);
     expect(after.leader.map((x) => x.body)).toEqual(["Guidance"]);
     await expect(bookNotes(db(), "reader", book, { read: "nope" })).rejects.toMatchObject({
       status: 404,

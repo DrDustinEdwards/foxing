@@ -193,6 +193,11 @@ export function AttributionPopover({
       ) : null}
 
       {/* A reply is to a read's group; a close friend's note has none. */}
+      {other.readId && !canReply ? (
+        <p className="cap-text" data-size="small" data-tone="muted">
+          Finish the chapter to join its talk.
+        </p>
+      ) : null}
       {canReply && other.readId ? (
         <div className="fx-reader-popovers-stack-2">
           <textarea

@@ -451,7 +451,7 @@ export function ReaderView(props: ReaderViewProps) {
           canvas={canvas}
           replies={replies.filter((c) => c.parentId === attribution.id)}
           revealed={revealed.has(attribution.id)}
-          canReply={canShare}
+          canReply={!!resolved?.replyIn.includes(attribution.chapterId ?? "")}
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => toggleLike(attribution)}
           onReply={(body) => postReply(attribution, body)}

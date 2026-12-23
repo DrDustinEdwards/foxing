@@ -245,7 +245,7 @@ async function ensureRead(browser: Browser): Promise<{ title: string; chapter: s
     };
   }
   type ReadPage = {
-    chapters: { title: string; isOpen: boolean; opensAt: number | null }[];
+    chapters: { id: string; title: string; isOpen: boolean; opensAt: number | null }[];
     leading: { joinCode: string | null } | null;
   };
   const page = (await a.get(`/reads/${read.id}`)) as ReadPage;
@@ -272,6 +272,8 @@ async function ensureRead(browser: Browser): Promise<{ title: string; chapter: s
   }
   const first = ((await a.get(`/reads/${read.id}`)) as ReadPage).chapters.find((c) => c.isOpen);
   expect(first, "the read has no open chapter").toBeDefined();
+  // B has not finished the chapter, so its talk is shut to them and no answer would be taken: B asks to see it, once.
+  await b.send("POST", `/reads/${read.id}/chapters/${first!.id}/reveal`);
   await a.close();
   await b.close();
   return { title: read.title, chapter: first!.title };
@@ -335,7 +337,8 @@ test.describe("social reading: three-reader gate", () => {
     const replyText = `I noticed that too. Read ${Date.now().toString(36)}.`;
     await attribution.getByPlaceholder(/reply to this passage/i).fill(replyText);
     await attribution.getByRole("button", { name: /^reply$/i }).click();
-    await expect(attribution.getByText(replyText)).toBeVisible();
+    await expect(attribution.getByRole("listitem").filter({ hasText: replyText })).toBeVisible();
+    await expect(attribution.getByPlaceholder(/reply to this passage/i)).toHaveValue("");
 
     const c = await openReader(browser, "e2e/.auth/social-c.json", chapter);
     // A reader with no seat has no read layer at all.

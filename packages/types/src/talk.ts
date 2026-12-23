@@ -76,6 +76,8 @@ export interface BookNotes {
   leader: ReadNote[];
   /** Notes from the chapters whose group talk is open to the viewer. */
   group: ReadNote[];
+  /** The read's chapters where the viewer may answer a note: its talk is open to them and they may write. */
+  replyIn: string[];
   /** Notes the viewer's close friends shared with their friends, in the chapters the viewer has reached. First page only. */
   friends: ReadNote[];
   /** Classics only. */
