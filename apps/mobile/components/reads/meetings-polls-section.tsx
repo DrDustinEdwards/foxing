@@ -1,162 +1,120 @@
-import { useClosePoll, useRsvp, useVotePoll } from "@foxing/client";
+import { splitMeetings } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
-import { View, Text, Pressable } from "react-native";
-import { Plus } from "phosphor-react-native";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { ClubMeetingCard } from "./club-meeting-card";
-import { ClubPollCard } from "./club-poll-card";
-import { AddMeetingModal, AddPollModal } from "./meeting-poll-modals";
+import { View } from "react-native";
+import { Line, useNow } from "@/components/reads/lead-ui";
+import { MeetingCard } from "@/components/reads/meeting-card";
+import { MeetingForm } from "@/components/reads/meeting-form";
+import { PollCard } from "@/components/reads/poll-card";
+import { PollForm } from "@/components/reads/poll-form";
+import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 
-/** A read's meetings and polls, as its seats see them; the people leading add and close them. In a book club any member adds one (`adds`). */
+/** How many of a list's settled ones show before "Show all": closed polls and past meetings only grow. */
+const FIRST = 3;
+
+function Section<T extends { id: string }>({
+  title,
+  none,
+  add,
+  now,
+  before,
+  beforeLabel,
+  row,
+}: {
+  title: string;
+  none: string;
+  /** The button that adds one, where the reader may. */
+  add?: { label: string; onPress: () => void };
+  now: T[];
+  before: T[];
+  beforeLabel: string;
+  row: (item: T, past: boolean) => React.ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? before : before.slice(0, FIRST);
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: 16, gap: 8 }}>
+      <SectionLabel>{title}</SectionLabel>
+      {now.length === 0 ? <Line tone="dim">{none}</Line> : null}
+      {now.map((item) => row(item, false))}
+      {add ? <Button quiet label={add.label} onPress={add.onPress} /> : null}
+      {before.length > 0 ? (
+        <Button
+          quiet
+          label={open ? `Hide ${beforeLabel}` : `${beforeLabel} (${before.length})`}
+          onPress={() => setOpen(!open)}
+        />
+      ) : null}
+      {open ? shown.map((item) => row(item, true)) : null}
+      {open && shown.length < before.length ? (
+        <Button quiet label="Show all" onPress={() => setAll(true)} />
+      ) : null}
+    </View>
+  );
+}
+
+/** A read's or a book club's meetings and polls. In a read its leaders add one; in a book club any member does (`member`). */
 export function MeetingsPollsSection({
   readId,
-  meetings: all,
-  polls: allPolls,
+  meetings,
+  polls,
   leads,
-  adds = leads,
-  viewerId = null,
+  member,
+  canWrite = true,
 }: {
   readId: string;
   meetings: W.ReadMeeting[];
   polls: W.ReadPoll[];
   leads: boolean;
-  adds?: boolean;
-  /** In a book club the member who started a poll may close it. */
-  viewerId?: string | null;
+  /** In a book club: the reader, who may close a poll they started. */
+  member?: string | null;
+  canWrite?: boolean;
 }) {
-  const colors = useColors();
-  const clubId = readId;
-  const rsvp = useRsvp();
-  const votePoll = useVotePoll();
-  const closePoll = useClosePoll();
-  const [addMeetingOpen, setAddMeetingOpen] = useState(false);
-  const [addPollOpen, setAddPollOpen] = useState(false);
-  const [now] = useState(() => Date.now());
-  const upcoming = all
-    .filter((m) => !m.isCancelled && (m.endDate ?? m.meetingDate) >= now)
-    .sort((a, b) => a.meetingDate - b.meetingDate);
-  const meetings = upcoming.slice(0, 5);
-  const openPolls = allPolls.filter((p) => !p.isClosed);
-  const polls = openPolls.slice(0, 3);
+  const club = member !== undefined;
+  const adds = canWrite && (leads || club);
+  // The poll's form, or the meeting's, which a date poll's winner opens on its date.
+  const [form, setForm] = useState<"poll" | { startsAt: number | null } | null>(null);
+  const { upcoming, past } = splitMeetings(meetings, useNow());
+  const done = () => setForm(null);
 
   return (
-    <View style={{ marginTop: 16 }}>
-      <View className="flex-row items-center justify-between" style={{ marginBottom: 10 }}>
-        <SectionLabel>Meetings</SectionLabel>
-        {adds ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add a meeting"
-            onPress={() => setAddMeetingOpen(true)}
-            hitSlop={10}
-          >
-            <Plus color={colors.brandUi} size={18} weight="bold" />
-          </Pressable>
-        ) : null}
-      </View>
-      {meetings.length === 0 ? (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 13,
-            color: colors.textTertiary,
-            marginBottom: 16,
-          }}
-        >
-          No upcoming meetings.
-        </Text>
-      ) : (
-        meetings.map((m) => (
-          <ClubMeetingCard
-            key={m.id}
-            m={m}
-            canRsvp
-            onRsvp={(meetingId, status) => rsvp.fire({ readId: clubId, meetingId, status })}
+    <>
+      <Section
+        title="Meetings"
+        none="No meetings scheduled."
+        add={
+          adds ? { label: "New meeting", onPress: () => setForm({ startsAt: null }) } : undefined
+        }
+        now={upcoming}
+        before={past}
+        beforeLabel="past meetings"
+        row={(m, over) => <MeetingCard key={m.id} readId={readId} m={m} past={over} />}
+      />
+      <Section
+        title="Polls"
+        none="No open polls."
+        add={adds ? { label: "New poll", onPress: () => setForm("poll") } : undefined}
+        now={polls.filter((p) => !p.isClosed)}
+        before={polls.filter((p) => p.isClosed)}
+        beforeLabel="closed polls"
+        row={(p) => (
+          <PollCard
+            // A vote cast on another screen arrives as a new `myVote`: the ballot starts again from it.
+            key={`${p.id} ${(p.myVote ?? []).join()}`}
+            readId={readId}
+            poll={p}
+            mayClose={leads || (club && p.createdBy === member)}
+            clubId={leads && club ? readId : undefined}
+            onPlan={(startsAt) => setForm({ startsAt })}
           />
-        ))
-      )}
-      {upcoming.length > meetings.length ? (
-        <MoreNote n={upcoming.length - meetings.length} />
+        )}
+      />
+      {form === "poll" ? <PollForm readId={readId} club={club} onDone={done} /> : null}
+      {form && form !== "poll" ? (
+        <MeetingForm readId={readId} startsAt={form.startsAt} onDone={done} />
       ) : null}
-
-      <View
-        className="flex-row items-center justify-between"
-        style={{ marginTop: 16, marginBottom: 10 }}
-      >
-        <SectionLabel>Polls</SectionLabel>
-        {adds ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add a poll"
-            onPress={() => setAddPollOpen(true)}
-            hitSlop={10}
-          >
-            <Plus color={colors.brandUi} size={18} weight="bold" />
-          </Pressable>
-        ) : null}
-      </View>
-      {polls.length === 0 ? (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 13,
-            color: colors.textTertiary,
-          }}
-        >
-          No active polls.
-        </Text>
-      ) : (
-        polls.map((p) => (
-          <View key={p.id}>
-            <ClubPollCard
-              p={p}
-              onVote={(pollId, optionId) =>
-                votePoll.fire({ readId: clubId, pollId, ranks: [optionId] })
-              }
-            />
-            {leads || (adds && p.createdBy === viewerId) ? (
-              <Pressable
-                onPress={() => closePoll.fire({ readId: clubId, pollId: p.id })}
-                accessibilityRole="button"
-                className="self-end mb-2"
-                hitSlop={6}
-              >
-                <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
-                  Close poll
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ))
-      )}
-      {openPolls.length > polls.length ? <MoreNote n={openPolls.length - polls.length} /> : null}
-
-      <AddMeetingModal
-        visible={addMeetingOpen}
-        onClose={() => setAddMeetingOpen(false)}
-        clubId={clubId}
-        onCreated={() => setAddMeetingOpen(false)}
-      />
-      <AddPollModal
-        visible={addPollOpen}
-        onClose={() => setAddPollOpen(false)}
-        clubId={clubId}
-        onCreated={() => setAddPollOpen(false)}
-      />
-    </View>
-  );
-}
-
-function MoreNote({ n }: { n: number }) {
-  const colors = useColors();
-  return (
-    <Text
-      style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginBottom: 8 }}
-    >
-      and {n} more
-    </Text>
+    </>
   );
 }

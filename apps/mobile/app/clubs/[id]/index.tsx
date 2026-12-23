@@ -11,9 +11,8 @@ import { LeadPeople } from "@/components/reads/lead-people";
 import { Line, Problem, confirmAct } from "@/components/reads/lead-ui";
 import { ListCard } from "@/components/reads/list-card";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
-import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { ThreadRow } from "@/components/reads/thread-row";
+import { ThreadsSection } from "@/components/reads/threads-section";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -153,18 +152,12 @@ function Member({ person }: { person: W.ReadPerson }) {
 }
 
 function MemberClub({ page }: { page: W.BookClubMemberPage }) {
-  const router = useRouter();
   const { club, seat, leading } = page;
   const viewerId = authClient.useSession().data?.user.id ?? null;
   const [now] = useState(() => Date.now());
   const muted = seat.mutedUntil !== null && seat.mutedUntil > now;
   const leave = useLeaveRead();
   useReadLive(club.id);
-  const [writing, setWriting] = useState(false);
-  const openThread = (threadId: string) => {
-    setWriting(false);
-    router.push(`/reads/thread/${threadId}` as never);
-  };
   const more = page.people.people.length < club.memberCount;
 
   return (
@@ -200,20 +193,20 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         </>
       )}
 
-      <SectionLabel style={LABEL}>Club talk</SectionLabel>
-      {page.threads.length === 0 ? <Line>No threads yet.</Line> : null}
-      {page.threads.map((t) => (
-        <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
-      ))}
-      {muted ? null : <Button label="New thread" quiet onPress={() => setWriting(true)} />}
+      <ThreadsSection
+        readId={club.id}
+        threads={page.threads}
+        canWrite={!muted}
+        leads={leading !== null}
+      />
 
       <MeetingsPollsSection
         readId={club.id}
         meetings={page.meetings}
         polls={page.polls}
         leads={leading !== null}
-        adds={!muted}
-        viewerId={viewerId}
+        member={viewerId}
+        canWrite={!muted}
       />
 
       {seat.role === "owner" ? null : (
@@ -236,13 +229,6 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
           <Problem error={leave.error} />
         </View>
       )}
-
-      <NewThreadSheet
-        visible={writing}
-        clubId={club.id}
-        onClose={() => setWriting(false)}
-        onPosted={openThread}
-      />
     </View>
   );
 }

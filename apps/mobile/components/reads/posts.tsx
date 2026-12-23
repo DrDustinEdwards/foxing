@@ -1,19 +1,37 @@
-import { useCreatePost, useLikePost, usePinPost, useRemovePost } from "@foxing/client";
+import { useCreatePost, usePinPost, useRemovePost } from "@foxing/client";
+import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
+import { personName } from "@foxing/client/read-words";
+import { threaded } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
-import { useRouter } from "expo-router";
-import { ChatCircleDots, PaperPlaneRight } from "phosphor-react-native";
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, Switch, Text, TextInput, View } from "react-native";
+import type { File } from "expo-file-system";
+import { ImageSquare, PaperPlaneRight } from "phosphor-react-native";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  type AlertButton,
+  Image,
+  Platform,
+  Pressable,
+  TextInput,
+  View,
+} from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { Check, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { PostCard } from "@/components/reads/post-card";
+import { Button } from "@/components/ui/button";
+import { inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
+import { pickPostPhoto } from "@/lib/post-photo";
+
+/** What the box is writing: a new post, an answer to one, or a change to the reader's own. */
+type Writing = { kind: "reply" | "edit"; post: W.ReadPostItem } | null;
 
 /**
  * A thread's posts and the box that answers them, for the thread's own screen and a chapter's page: `list` goes in the screen's
- * scroll, `composer` under it. `onSent` runs once a post is in; `onBlocked` when the reader blocks the thread's own writer. The
- * people leading (`leads`) pin a post and take one down.
+ * scroll, `composer` under it. `onSent` runs once a new post is in; `onBlocked` when the reader blocks the thread's own writer. The
+ * people leading (`leads`) pin a post, take one down and mark a good point.
  */
 export function usePosts(
   page: W.ReadThreadPage | null | undefined,
@@ -23,250 +41,215 @@ export function usePosts(
     leads = false,
   }: { onSent?: () => void; onBlocked?: () => void; leads?: boolean } = {},
 ) {
-  const colors = useColors();
-  const router = useRouter();
   const viewerId = authClient.useSession().data?.user.id ?? null;
-  const readId = page?.read.id ?? null;
-  const threadId = page?.thread.id ?? null;
-  const createPost = useCreatePost();
-  const removePost = useRemovePost();
-  const likePost = useLikePost();
-  const pinPost = usePinPost();
-  const posting = createPost.pending;
-  const [body, setBody] = useState("");
-  const [hasSpoilers, setHasSpoilers] = useState(false);
-  const [replyTo, setReplyTo] = useState<W.ReadPostItem | null>(null);
-  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const at = { readId: page?.read.id ?? "", threadId: page?.thread.id ?? "" };
+  const more = useMorePosts(at.threadId, page?.nextCursor ?? null);
+  const remove = useRemovePost();
+  const pin = usePinPost();
+  const [writing, setWriting] = useState<Writing>(null);
+  if (!page) return { list: null, composer: null };
 
-  const grouped = useMemo(() => {
-    const posts = page?.posts ?? [];
-    // A reply whose parent is not in the list (taken down, blocked, or on a later page) stands on its own.
-    const ids = new Set(posts.map((p) => p.id));
-    const topLevel = posts.filter((p) => !p.parentPostId || !ids.has(p.parentPostId));
-    const childrenByParent = new Map<string, W.ReadPostItem[]>();
-    for (const p of posts) {
-      if (p.parentPostId) {
-        const list = childrenByParent.get(p.parentPostId) ?? [];
-        list.push(p);
-        childrenByParent.set(p.parentPostId, list);
-      }
-    }
-    return topLevel.map((p) => ({ post: p, replies: childrenByParent.get(p.id) ?? [] }));
-  }, [page?.posts]);
+  const posts = [...page.posts, ...(more.data?.pages.flatMap((p) => p.posts) ?? [])];
 
-  const send = useCallback(async () => {
-    if (!threadId || !readId || !body.trim() || posting) return;
-    const ok = await createPost.run({
-      readId,
-      threadId,
-      parentPostId: replyTo?.id,
-      content: body.trim(),
-      hasSpoiler: hasSpoilers,
-    });
-    if (ok) {
-      setBody("");
-      setHasSpoilers(false);
-      setReplyTo(null);
-      onSent?.();
-    }
-  }, [body, createPost, hasSpoilers, onSent, posting, readId, replyTo, threadId]);
-
-  const openPostActions = (post: W.ReadPostItem) => {
-    const own = post.author?.id === viewerId;
-    if (!threadId || !readId || !viewerId || (!own && !leads)) return;
-    const at = { readId, threadId, postId: post.id };
-    Alert.alert(leads ? "This post" : "Delete this post?", undefined, [
+  function openActions(post: W.ReadPostItem, own: boolean) {
+    const to = { ...at, postId: post.id };
+    const actions: AlertButton[] = [
+      ...(own && page!.canWrite
+        ? [{ text: "Edit", onPress: () => setWriting({ kind: "edit", post }) }]
+        : []),
       ...(leads
         ? [
             {
               text: post.isPinned ? "Unpin" : "Pin",
-              onPress: () => pinPost.fire({ ...at, on: !post.isPinned }),
+              onPress: () => pin.fire({ ...to, on: !post.isPinned }),
             },
           ]
         : []),
-      {
-        text: own ? "Delete" : "Take down",
-        style: "destructive" as const,
-        onPress: () => removePost.fire(at),
-      },
-      { text: "Cancel", style: "cancel" as const },
-    ]);
+      { text: own ? "Delete" : "Take down", style: "destructive", onPress: () => remove.fire(to) },
+    ];
+    // Android draws three buttons at most, and closes on a tap outside.
+    if (Platform.OS === "ios" || actions.length < 3)
+      actions.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(own ? "Your post" : "This post", undefined, actions, { cancelable: true });
+  }
+
+  const card = (post: W.ReadPostItem, nested: boolean) => {
+    const own = viewerId !== null && post.author?.id === viewerId;
+    return (
+      <PostCard
+        key={post.id}
+        post={post}
+        at={at}
+        nested={nested}
+        own={own}
+        leads={leads}
+        onReply={page.canWrite ? () => setWriting({ kind: "reply", post }) : undefined}
+        onMore={own || leads ? () => openActions(post, own) : undefined}
+        onBlocked={post.author?.id === page.thread.author?.id ? onBlocked : undefined}
+      />
+    );
   };
-  const actionsFor = (post: W.ReadPostItem) =>
-    leads || (viewerId !== null && post.author?.id === viewerId)
-      ? () => openPostActions(post)
-      : undefined;
-
-  const toggleReveal = useCallback((postId: string) => {
-    setRevealed((prev) => {
-      const next = new Set(prev);
-      if (next.has(postId)) next.delete(postId);
-      else next.add(postId);
-      return next;
-    });
-  }, []);
-
-  if (!page) return { list: null, composer: null };
-  const canPost = page.canWrite;
-  const failed = createPost.error ?? likePost.error ?? removePost.error ?? pinPost.error;
-  const like = (post: W.ReadPostItem) =>
-    canPost && readId && threadId && post.author?.id !== viewerId
-      ? () => likePost.fire({ readId, threadId, postId: post.id, on: !post.likedByMe })
-      : undefined;
-  const blocked = (post: W.ReadPostItem) =>
-    post.author?.id === page.thread.author?.id ? onBlocked : undefined;
 
   const list = (
     <>
-      {grouped.length === 0 ? (
-        <View style={{ paddingVertical: 48, alignItems: "center" }}>
-          <ChatCircleDots color={colors.textTertiary} size={32} weight="regular" />
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 13,
-              color: colors.textTertiary,
-              marginTop: 12,
-            }}
-          >
-            Be the first to reply.
-          </Text>
+      {posts.length === 0 ? <Line tone="dim">No posts yet.</Line> : null}
+      {threaded(posts).map(({ post, replies }) => (
+        <View key={post.id}>
+          {card(post, false)}
+          {replies.length > 0 ? (
+            <View
+              accessibilityLabel={`Replies to ${personName(post.author)}`}
+              style={{ marginLeft: 24 }}
+            >
+              {replies.map((r) => card(r, true))}
+            </View>
+          ) : null}
         </View>
-      ) : (
-        grouped.map(({ post, replies }) => (
-          <View key={post.id}>
-            <PostCard
-              post={post}
-              revealed={revealed.has(post.id)}
-              canReply={canPost}
-              onToggleReveal={() => toggleReveal(post.id)}
-              onReply={() => setReplyTo(post)}
-              onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
-              onLongPress={actionsFor(post)}
-              onBlocked={blocked(post)}
-              onLike={like(post)}
-            />
-            {replies.length > 0 ? (
-              <View style={{ marginLeft: 24 }}>
-                {replies.map((r) => (
-                  <PostCard
-                    key={r.id}
-                    post={r}
-                    nested
-                    revealed={revealed.has(r.id)}
-                    canReply={false}
-                    onToggleReveal={() => toggleReveal(r.id)}
-                    onOpenAuthor={(username) => router.push(`/u/${username}` as never)}
-                    onLongPress={actionsFor(r)}
-                    onBlocked={blocked(r)}
-                    onLike={like(r)}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ))
-      )}
+      ))}
+      <ShowMore list={more} />
+      <Problem error={remove.error ?? pin.error} />
     </>
   );
-  const composer = canPost ? (
+  const composer = page.canWrite ? (
+    <Composer
+      // A change starts from the post's own words; an answer keeps what is already in the box.
+      key={writing?.kind === "edit" ? writing.post.id : "new"}
+      at={at}
+      writing={writing}
+      // A book's forum takes words only.
+      photos={!page.read.bookSlug}
+      onDone={(isNew) => {
+        setWriting(null);
+        if (isNew) onSent?.();
+      }}
+      onCancel={() => setWriting(null)}
+    />
+  ) : null;
+  return { list, composer };
+}
+
+function Composer({
+  at,
+  writing,
+  photos,
+  onDone,
+  onCancel,
+}: {
+  at: { readId: string; threadId: string };
+  writing: Writing;
+  photos: boolean;
+  onDone: (isNew: boolean) => void;
+  onCancel: () => void;
+}) {
+  const colors = useColors();
+  const create = useCreatePost();
+  const edit = useEditPost();
+  const sendPhoto = useSendPostPhoto();
+  const edited = writing?.kind === "edit" ? writing.post : null;
+  const [body, setBody] = useState(edited?.content ?? "");
+  const [hasSpoiler, setHasSpoiler] = useState(edited?.hasSpoiler ?? false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const pending = create.pending || edit.pending || sendPhoto.pending;
+  const content = body.trim();
+  const label = edited
+    ? "Change your post"
+    : writing
+      ? `Reply to ${personName(writing.post.author)}`
+      : null;
+
+  async function addPhoto() {
+    setPhotoError(null);
+    try {
+      const picked = await pickPostPhoto();
+      if (picked) setPhoto(picked);
+    } catch {
+      setPhotoError("That file is not a picture Foxing can read.");
+    }
+  }
+
+  async function send() {
+    if (!content || pending) return;
+    if (edited) {
+      if (await edit.run({ ...at, postId: edited.id, content, hasSpoiler })) onDone(false);
+      return;
+    }
+    const imageKey = photo ? (await sendPhoto.run(photo))?.imageKey : undefined;
+    if (photo && !imageKey) return;
+    const parentPostId = writing?.post.id;
+    if (!(await create.run({ ...at, content, hasSpoiler, imageKey, parentPostId }))) return;
+    setBody("");
+    setHasSpoiler(false);
+    setPhoto(null);
+    onDone(true);
+  }
+
+  return (
     <KeyboardStickyView>
       <View
-        className="border-t border-border-subtle-light dark:border-border-subtle-dark"
-        style={{ backgroundColor: colors.bgSurface, padding: 10 }}
+        className="border-t p-3 bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+        style={{ gap: 8 }}
       >
-        {replyTo ? (
-          <View
-            className="flex-row items-center justify-between px-2 py-1 mb-2 rounded-md"
-            style={{ backgroundColor: colors.bgSelected }}
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 11,
-                color: colors.textSecondary,
-                flex: 1,
-              }}
-              numberOfLines={1}
-            >
-              Replying to {replyTo.author?.displayName ?? replyTo.author?.username ?? "reader"}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={() => setReplyTo(null)} hitSlop={8}>
-              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
-                Cancel
-              </Text>
-            </Pressable>
+        {label ? (
+          <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
+            <Line style={{ flex: 1 }}>{label}</Line>
+            <Button quiet label="Cancel" onPress={onCancel} />
           </View>
         ) : null}
-        {failed ? (
-          <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.error, marginBottom: 6 }}
-          >
-            {failed}
-          </Text>
+        <Problem error={photoError ?? sendPhoto.error ?? create.error ?? edit.error} />
+        {photo ? (
+          <View className="flex-row items-center" style={{ gap: 10 }}>
+            <Image
+              source={{ uri: photo.uri }}
+              accessibilityLabel="The picture you are adding"
+              className="w-14 h-14 rounded-lg"
+            />
+            <Button quiet label="Remove the picture" onPress={() => setPhoto(null)} />
+          </View>
         ) : null}
         <View className="flex-row items-end gap-2">
           <TextInput
             value={body}
             onChangeText={setBody}
-            placeholder={replyTo ? "Write a reply…" : "Share your thoughts…"}
+            placeholder="Share your thoughts. @username tells that reader."
             placeholderTextColor={colors.textTertiary}
+            accessibilityLabel={label ?? "Add a reply"}
             multiline
-            style={{
-              flex: 1,
-              maxHeight: 140,
-              fontFamily: Fonts.body,
-              fontSize: 15,
-              color: colors.textPrimary,
-              backgroundColor: colors.bgBase,
-              borderColor: colors.borderSubtle,
-              borderWidth: 1,
-              borderRadius: 14,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}
+            autoFocus={edited !== null}
+            style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
           />
+          {photos && !edited ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add a picture"
+              hitSlop={6}
+              onPress={() => void addPhoto()}
+              className="w-10 h-10 items-center justify-center"
+            >
+              <ImageSquare color={colors.textSecondary} size={22} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => void send()}
-            disabled={!body.trim() || posting}
-            accessibilityLabel="Send"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: body.trim() ? colors.brandUi : colors.bgDisabled,
-              opacity: posting ? 0.7 : 1,
-            }}
+            disabled={!content || pending}
+            accessibilityLabel={edited ? "Save" : "Send"}
+            className="w-10 h-10 rounded-full items-center justify-center"
+            style={{ backgroundColor: content ? colors.brandUi : colors.bgDisabled }}
           >
-            {posting ? (
+            {pending ? (
               <ActivityIndicator color={colors.textOnBrand} size="small" />
             ) : (
-              <PaperPlaneRight color={colors.textOnBrand} size={16} weight="regular" />
+              <PaperPlaneRight color={colors.textOnBrand} size={16} />
             )}
           </Pressable>
         </View>
-        <View className="flex-row items-center mt-2">
-          <Switch
-            value={hasSpoilers}
-            onValueChange={setHasSpoilers}
-            trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
-          />
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 12,
-              color: colors.textSecondary,
-              marginLeft: 8,
-            }}
-          >
-            Contains spoilers
-          </Text>
-        </View>
+        <Check
+          label="Gives something away: cover it until a reader asks"
+          on={hasSpoiler}
+          onChange={setHasSpoiler}
+        />
       </View>
     </KeyboardStickyView>
-  ) : null;
-  return { list, composer };
+  );
 }

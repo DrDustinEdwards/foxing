@@ -1,128 +1,174 @@
+import { useLikePost } from "@foxing/client";
+import { HELD_WORDS, personName, REACTION_WORDS } from "@foxing/client/read-words";
+import { LEADER_REACTION, POST_REACTIONS, type PostReaction } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { Avatar } from "@/components/ui/avatar";
-import { useColors } from "@/constants/colors";
-import { Pressable, Text, View } from "react-native";
-import { Fonts } from "@/constants/fonts";
-import { relativeTime } from "@/lib/relative-time";
-import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
-import { ChatCircleDots, Heart } from "phosphor-react-native";
+import { useRouter } from "expo-router";
+import { DotsThree } from "phosphor-react-native";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { Line, Problem } from "@/components/reads/lead-ui";
+import { PostPhoto } from "@/components/reads/post-photo";
 import { ReportButton } from "@/components/safety/report-button";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Byline, SpoilerGate } from "@/components/ui/spoiler-gate";
+import { useColors } from "@/constants/colors";
+import { relativeTime } from "@/lib/relative-time";
+
+/** The reactions anyone gives, then "Good point", which the people leading give and everyone sees once given. */
+function Reactions({
+  post,
+  at,
+  leads,
+  own,
+}: {
+  post: W.ReadPostItem;
+  at: { readId: string; threadId: string };
+  leads: boolean;
+  own: boolean;
+}) {
+  const colors = useColors();
+  const react = useLikePost();
+  const [choosing, setChoosing] = useState(false);
+  const given = new Map(post.reactions.map((r) => [r.kind, r]));
+  const kinds: PostReaction[] = [...POST_REACTIONS, LEADER_REACTION];
+  const may = (kind: PostReaction) => !own && (kind !== LEADER_REACTION || leads);
+  // The ones given stay in view; the rest are behind React, so a page of posts is not a page of buttons.
+  const shown = kinds.filter((k) => given.has(k) || (choosing && may(k)));
+  return (
+    <>
+      {shown.map((kind) => {
+        const { mark, label } = REACTION_WORDS[kind];
+        const mine = given.get(kind)?.mine ?? false;
+        const count = given.get(kind)?.count ?? 0;
+        const disabled = !may(kind) || react.pending;
+        return (
+          <Pressable
+            key={kind}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mine, disabled }}
+            accessibilityLabel={count > 0 ? `${label}, ${count}` : label}
+            disabled={disabled}
+            hitSlop={6}
+            onPress={() => {
+              setChoosing(false);
+              react.fire({ ...at, postId: post.id, kind, on: !mine });
+            }}
+            className="px-3 py-1 rounded-full border"
+            style={{ borderColor: mine ? colors.borderBrand : colors.borderSubtle }}
+          >
+            <Line tone={mine ? "strong" : undefined}>
+              {mark}
+              {kind === LEADER_REACTION ? ` ${label}` : ""}
+              {count > 0 ? ` ${count}` : ""}
+            </Line>
+          </Pressable>
+        );
+      })}
+      {own ? null : (
+        <Button quiet label={choosing ? "Done" : "React"} onPress={() => setChoosing(!choosing)} />
+      )}
+      <Problem error={react.error} />
+    </>
+  );
+}
 
 export function PostCard({
   post,
+  at,
   nested,
-  revealed,
-  canReply,
-  onToggleReveal,
+  own,
+  leads,
   onReply,
-  onOpenAuthor,
-  onLongPress,
+  onMore,
   onBlocked,
-  onLike,
 }: {
   post: W.ReadPostItem;
+  at: { readId: string; threadId: string };
   nested?: boolean;
-  revealed: boolean;
-  canReply: boolean;
-  onToggleReveal: () => void;
+  own: boolean;
+  leads: boolean;
+  /** Set where the reader may write here. */
   onReply?: () => void;
-  onOpenAuthor: (username: string) => void;
-  onLongPress?: () => void;
+  /** Edit, pin, delete: whatever this reader may do to it; not set when that is nothing. */
+  onMore?: () => void;
   onBlocked?: () => void;
-  /** Set where the reader may like the post: a seat, on a post that is not their own. */
-  onLike?: () => void;
 }) {
   const colors = useColors();
-  const name = post.author?.displayName ?? post.author?.username ?? "Reader";
-  const hidden = post.hasSpoiler && !revealed;
+  const router = useRouter();
+  const [revealed, setRevealed] = useState(false);
+  const name = personName(post.author);
+  // A covered post stays covered until this reader asks; their own is theirs to see.
+  const hidden = post.hasSpoiler && !own && !revealed;
+  const openAuthor = () => post.author && router.push(`/u/${post.author.username}` as never);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      onLongPress={onLongPress}
-      delayLongPress={400}
-      accessibilityActions={
-        onLongPress ? [{ name: "post-actions", label: "Post actions" }] : undefined
-      }
-      onAccessibilityAction={onLongPress}
-      className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-      style={{ opacity: nested ? 0.98 : 1 }}
-    >
+    <View className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Open author profile"
-        onPress={() => post.author && onOpenAuthor(post.author.username)}
+        accessibilityLabel={`Open ${name}'s profile`}
+        onPress={openAuthor}
         hitSlop={4}
       >
         <Avatar profile={post.author} size={nested ? 32 : 36} style={{ marginRight: 10 }} />
       </Pressable>
       <View style={{ flex: 1 }}>
         <Byline
-          name={name}
-          meta={`${post.isPinned ? "Pinned · " : ""}${relativeTime(post.createdAt)}`}
-          onPressName={() => post.author && onOpenAuthor(post.author.username)}
+          name={own ? "You" : name}
+          meta={[
+            post.isPinned ? "Pinned" : null,
+            relativeTime(post.createdAt),
+            post.isEdited ? "edited" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          onPressName={openAuthor}
           action={
-            <ReportButton
-              person={post.author}
-              targetType="club_post"
-              targetId={post.id}
-              onBlocked={onBlocked}
-            />
+            <>
+              {onMore ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`More for the post by ${own ? "you" : name}`}
+                  hitSlop={10}
+                  onPress={onMore}
+                >
+                  <DotsThree color={colors.textTertiary} size={18} weight="bold" />
+                </Pressable>
+              ) : null}
+              <ReportButton
+                person={post.author}
+                targetType="club_post"
+                targetId={post.id}
+                onBlocked={onBlocked}
+              />
+            </>
           }
         />
 
         <SpoilerGate
           hidden={hidden}
-          gated={post.hasSpoiler}
+          gated={post.hasSpoiler && !own}
           body={post.content}
-          hiddenLabel="Spoiler, tap to reveal"
-          shownLabel="Spoiler shown, tap to hide"
-          onToggle={onToggleReveal}
+          hiddenLabel="Gives something away, tap to show"
+          shownLabel="Shown, tap to cover it"
+          onToggle={() => setRevealed(!revealed)}
+          accessibilityRole="button"
         />
+        {post.hasPhoto && !hidden ? <PostPhoto postId={post.id} by={name} /> : null}
+        {post.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
 
-        <View className="flex-row items-center mt-3 gap-1 flex-wrap">
-          {onLike || post.likeCount > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: post.likedByMe, disabled: !onLike }}
-              accessibilityLabel={`Like, ${post.likeCount}`}
-              disabled={!onLike}
-              onPress={onLike}
-              hitSlop={8}
-              className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
-              style={{ borderColor: post.likedByMe ? colors.borderBrand : colors.borderSubtle }}
-            >
-              <Heart
-                color={post.likedByMe ? colors.brandText : colors.textTertiary}
-                size={12}
-                weight={post.likedByMe ? "fill" : "regular"}
-              />
-              {post.likeCount > 0 ? (
-                <Text
-                  style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textTertiary }}
-                >
-                  {post.likeCount}
-                </Text>
-              ) : null}
-            </Pressable>
-          ) : null}
-          {onReply && canReply && !nested ? (
-            <Pressable
-              accessibilityRole="button"
+        <View className="flex-row items-center mt-3 gap-2 flex-wrap">
+          <Reactions post={post} at={at} leads={leads} own={own} />
+          {onReply ? (
+            <Button
+              quiet
+              label="Reply"
+              accessibilityLabel={`Reply to ${own ? "your post" : name}`}
               onPress={onReply}
-              className="flex-row items-center gap-1 px-2 py-1 rounded-full border"
-              style={{ borderColor: colors.borderSubtle }}
-            >
-              <ChatCircleDots color={colors.textTertiary} size={12} />
-              <Text
-                style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.textTertiary }}
-              >
-                Reply
-              </Text>
-            </Pressable>
+            />
           ) : null}
         </View>
       </View>
-    </Pressable>
+    </View>
   );
 }

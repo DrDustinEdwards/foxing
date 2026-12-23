@@ -12,8 +12,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
-import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
-import { ThreadRow } from "@/components/reads/thread-row";
+import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -278,13 +277,7 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const canWrite = read.state !== "cancelled" && !muted; // codespell:ignore
   const leave = useLeaveRead();
   const { presence, connected } = useReadLive(read.id);
-  const [sheet, setSheet] = useState<"thread" | null>(null);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
-  const openThread = (threadId: string) => {
-    setSheet(null);
-    router.push(`/reads/thread/${threadId}` as never);
-  };
-
   return (
     <View style={{ marginTop: 4 }}>
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
@@ -330,22 +323,14 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         />
       ))}
 
-      <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Talk</SectionLabel>
-      {page.threads.length === 0 ? <Text style={small}>No threads yet.</Text> : null}
-      {page.threads.map((t) => (
-        <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
-      ))}
-      {canWrite ? (
-        <View className="flex-row" style={{ marginTop: 8 }}>
-          <Button label="New thread" quiet onPress={() => setSheet("thread")} />
-        </View>
-      ) : null}
+      <ThreadsSection readId={read.id} threads={page.threads} canWrite={canWrite} leads={leads} />
 
       <MeetingsPollsSection
         readId={read.id}
         meetings={page.meetings}
         polls={page.polls}
         leads={leads}
+        canWrite={canWrite}
       />
 
       {seat.role === "owner" ? null : (
@@ -368,13 +353,6 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
           {leave.error ? <Text style={[small, { color: colors.error }]}>{leave.error}</Text> : null}
         </View>
       )}
-
-      <NewThreadSheet
-        visible={sheet === "thread"}
-        clubId={read.id}
-        onClose={() => setSheet(null)}
-        onPosted={openThread}
-      />
     </View>
   );
 }

@@ -1,0 +1,226 @@
+// One meeting: when and where, who hosts, who is coming and what they bring, the waiting list, and the way into its own thread. The
+// people who run it change it, call it off and tick who came.
+import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
+import {
+  answeredLines,
+  meetingAnswers,
+  meetingLine,
+  meetingPlace,
+  placesLine,
+  WAITLISTED_WORDS,
+} from "@foxing/client/talk-words";
+import type { ReadMeeting } from "@foxing/types";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Linking, View } from "react-native";
+import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
+import { Check, confirmAct, Line, Problem, TextField, whenText } from "@/components/reads/lead-ui";
+import { MeetingForm } from "@/components/reads/meeting-form";
+import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
+import { RoomEntry } from "@/components/video/room-entry";
+import { API_URL, sessionHeaders } from "@/lib/api";
+import { sharePrivateFile } from "@/lib/share-file";
+import { webUrlOrNull } from "@/lib/web-url";
+
+const CARD =
+  "p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+
+/** The meeting as a calendar file, handed to whichever calendar the reader picks. */
+const toCalendar = (m: ReadMeeting) =>
+  sharePrivateFile(`foxing-meeting-${m.id}.ics`, "text/calendar", "Add to calendar", async () => {
+    const res = await fetch(`${API_URL}/api/v1/meetings/${m.id}.ics`, {
+      credentials: "omit",
+      headers: await sessionHeaders(),
+    });
+    if (!res.ok) throw new Error(`calendar ${res.status}`);
+    return res.text();
+  });
+
+/** What the reader brings, kept as they type until they save it. */
+function Bringing({
+  m,
+  save,
+  busy,
+}: {
+  m: ReadMeeting;
+  save: (text: string) => void;
+  busy: boolean;
+}) {
+  const [text, setText] = useState(m.myBringing ?? "");
+  const changed = text.trim() !== (m.myBringing ?? "");
+  return (
+    <View style={{ gap: 6 }}>
+      <TextField label="Bringing something?" maxLength={200} value={text} onChangeText={setText} />
+      {changed ? <Button quiet label="Save" disabled={busy} onPress={() => save(text)} /> : null}
+    </View>
+  );
+}
+
+export function MeetingCard({
+  readId,
+  m,
+  past,
+}: {
+  readId: string;
+  m: ReadMeeting;
+  past: boolean;
+}) {
+  const router = useRouter();
+  const rsvp = useRsvp();
+  const cancel = useCancelMeeting();
+  const attended = useMarkAttended();
+  const thread = useMeetingThread();
+  const [sheet, setSheet] = useState<"change" | "questions" | null>(null);
+  const [calendarFailed, setCalendarFailed] = useState(false);
+  const at = { readId, meetingId: m.id };
+  const link = webUrlOrNull(m.locationUrl);
+  const place = meetingPlace(m);
+  const facts = meetingLine(m);
+  const { discusses } = m;
+
+  async function talk() {
+    const threadId = m.threadId ?? (await thread.run(at))?.threadId;
+    if (threadId) router.push(`/reads/thread/${threadId}` as never);
+  }
+  const callOff = (scope?: "following") =>
+    confirmAct({
+      title: scope ? "Call off this meeting and the later ones?" : "Call off this meeting?",
+      body: ["Everyone who answered is told."],
+      action: "Call off",
+      cancelLabel: "Keep it",
+      destructive: true,
+      perform: () => cancel.fire({ ...at, scope }),
+    });
+
+  return (
+    <View className={CARD} style={{ gap: 8 }}>
+      <View>
+        <Line tone="strong" size={15}>
+          {m.title}
+        </Line>
+        <Line tone="dim">
+          {whenText(m.meetingDate)}
+          {m.endDate ? ` to ${whenText(m.endDate)}` : ""}
+        </Line>
+        {facts ? <Line tone="dim">{facts}</Line> : null}
+        {place ? <Line>{place}</Line> : null}
+        {m.description ? <Line style={{ marginTop: 4 }}>{m.description}</Line> : null}
+      </View>
+
+      {m.isCancelled ? (
+        <Line tone="dim">Called off</Line>
+      ) : (
+        <>
+          {past ? null : m.videoRoom ? (
+            <RoomEntry meetingId={m.id} />
+          ) : link ? (
+            <Button label="Join the video call" onPress={() => void Linking.openURL(link)} />
+          ) : null}
+          {past ? null : (
+            <>
+              <View className="flex-row flex-wrap" style={{ gap: 6 }}>
+                {meetingAnswers(m).map((a) => (
+                  <Pill
+                    key={a.status}
+                    label={a.label}
+                    active={a.mine}
+                    onPress={() => rsvp.fire({ ...at, status: a.status })}
+                  />
+                ))}
+              </View>
+              {m.myRsvp === "waitlisted" ? <Line>{WAITLISTED_WORDS}</Line> : null}
+              {m.myRsvp === "going" ? (
+                <Bringing
+                  key={m.myBringing}
+                  m={m}
+                  busy={rsvp.pending}
+                  save={(bringing) => rsvp.fire({ ...at, status: "going", bringing })}
+                />
+              ) : null}
+            </>
+          )}
+          <View>
+            <Line tone="dim">{placesLine(m)}</Line>
+            {answeredLines(m).map((words) => (
+              <Line key={words}>{words}</Line>
+            ))}
+          </View>
+          {past && m.canChange && m.going.length + m.maybe.length > 0 ? (
+            <View>
+              <Line>Who came?</Line>
+              {[...m.going, ...m.maybe].map((p) => (
+                <Check
+                  key={p.id}
+                  label={p.name}
+                  on={!!p.attended}
+                  onChange={(came) => attended.fire({ ...at, userId: p.id, attended: came })}
+                />
+              ))}
+            </View>
+          ) : null}
+          <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+            <Button
+              quiet
+              label={m.threadId ? "Open its thread" : "Start its thread"}
+              disabled={thread.pending}
+              onPress={() => void talk()}
+            />
+            {past ? null : (
+              <Button
+                quiet
+                label="Add to calendar"
+                onPress={() => {
+                  setCalendarFailed(false);
+                  toCalendar(m).catch(() => setCalendarFailed(true));
+                }}
+              />
+            )}
+            {discusses?.canDraft && discusses.bookId ? (
+              <Button quiet label="Draft questions" onPress={() => setSheet("questions")} />
+            ) : null}
+            {m.canChange ? (
+              <>
+                <Button quiet label="Change" onPress={() => setSheet("change")} />
+                <Button
+                  quiet
+                  label="Call off"
+                  disabled={cancel.pending}
+                  onPress={() => callOff()}
+                />
+                {m.repeat && !past ? (
+                  <Button
+                    quiet
+                    label="Call off this and the later ones"
+                    disabled={cancel.pending}
+                    onPress={() => callOff("following")}
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </View>
+        </>
+      )}
+      <Problem
+        error={
+          calendarFailed
+            ? "The calendar file did not load. Try again."
+            : (rsvp.error ?? cancel.error ?? attended.error ?? thread.error)
+        }
+      />
+      {sheet === "change" ? (
+        <MeetingForm readId={readId} meeting={m} onDone={() => setSheet(null)} />
+      ) : null}
+      {discusses?.bookId ? (
+        <DiscussionStarterSheet
+          visible={sheet === "questions"}
+          readId={discusses.readId}
+          bookId={discusses.bookId}
+          chapterId={discusses.toChapterId}
+          meeting={{ ...at, fromChapterId: discusses.fromChapterId }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
