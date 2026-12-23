@@ -343,6 +343,7 @@ export async function createThread(
   if (thread.type === "announcement" && !hold) {
     await emit(db, "club.thread.announced", actor, {
       recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
+      clubId: readId,
       clubName: (await readRef(db, readId)).title,
       threadTitle: thread.title,
       threadId: thread.id,

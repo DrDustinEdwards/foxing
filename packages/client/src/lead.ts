@@ -194,7 +194,10 @@ export function useLeadPeople<At = void>({
     const state = p.leading?.status;
     if (state === "requested" || state === "waitlisted") {
       return [
-        { label: "Let in", run: fresh(() => approve.fire(seat)) },
+        {
+          label: state === "waitlisted" ? "Give a seat" : "Let in",
+          run: fresh(() => approve.fire(seat)),
+        },
         { label: "Decline", run: fresh(() => decline.fire(seat)) },
       ];
     }

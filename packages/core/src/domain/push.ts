@@ -26,6 +26,7 @@ export const PUSH_CATEGORIES = [
   "club_activity",
   "club_admin",
   "milestones",
+  "messages",
 ] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
@@ -39,6 +40,7 @@ const CATEGORY_DEFAULT: Record<PushCategory, boolean> = {
   club_activity: false, // poll churn is noisy
   club_admin: true,
   milestones: true,
+  messages: true,
 };
 
 const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
@@ -65,10 +67,28 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   club_ownership: "club_admin",
   goal_met: "milestones",
   badge_earned: "milestones",
+  message_request: "messages",
+  message: "messages",
 };
 
 export function pushCategoryFor(notificationType: string): PushCategory | null {
   return TYPE_TO_CATEGORY[notificationType] ?? null;
+}
+
+/** What a group says to everyone in it. The bell on a group quiets these; what touches a reader's own seat or money always comes. */
+const GROUP_TALK = new Set([
+  "announcement",
+  "poll",
+  "meeting_reminder",
+  "thread_reply",
+  "post_reply",
+]);
+const REPLIES = new Set(["thread_reply", "post_reply"]);
+
+/** Whether a group's bell lets a notification of this type through. */
+export function bellAllows(type: string, bell: string): boolean {
+  if (bell === "all" || !GROUP_TALK.has(type)) return true;
+  return bell === "replies" && REPLIES.has(type);
 }
 
 export function categoryEnabled(category: PushCategory, prefs?: NotificationPrefs | null): boolean {

@@ -46,7 +46,8 @@ export type NotificationCategory =
   | "reactions"
   | "club_activity"
   | "club_admin"
-  | "milestones";
+  | "milestones"
+  | "messages";
 
 export type ReadNotificationType =
   | "chapter_open"
@@ -63,9 +64,13 @@ export type ReadNotificationType =
 /** A notification's `data`: where a tap goes. */
 export interface NotificationTarget {
   readId?: string;
+  /** The group a poll, meeting, announcement or reply is in: a read or a book club. */
+  clubId?: string;
   chapterId?: string;
   threadId?: string;
   orderId?: string;
+  /** A one-to-one conversation. */
+  conversationId?: string;
 }
 
 export interface ReadNotificationPrefs {

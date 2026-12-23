@@ -68,7 +68,12 @@ export async function createPost(
     if (!notify.some((n) => n.userId === userId)) notify.push({ userId, type: "mention" });
   // Nobody is told of a post they cannot see yet.
   if (notify.length > 0 && !hold)
-    await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
+    await emit(db, "club.post.created", actor, {
+      notify,
+      clubId: thread.clubId,
+      threadId,
+      threadTitle: thread.title,
+    });
   return {
     post: (await postItems(db, actor.userId, [post]))[0],
     readId: thread.clubId,

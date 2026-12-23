@@ -110,6 +110,8 @@ export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as con
 export const meetingType = z.enum(meetingTypeValues);
 export const meetingKindValues = tuple(["meeting", "reading_hour", "writing_hour"] as const);
 export const meetingKind = z.enum(meetingKindValues);
+export const groupBell = z.enum(["all", "replies", "off"]);
+export type GroupBell = z.infer<typeof groupBell>;
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 /** A repeat makes this meeting and the next three. */
 export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
@@ -181,6 +183,8 @@ export const notificationTypeValues = tuple([
   "read_changed",
   "chapter_not_ready",
   "read_cancelled", // codespell:ignore
+  "message_request",
+  "message",
 ] as const);
 export const notificationType = z.enum(notificationTypeValues);
 export type NotificationType = z.infer<typeof notificationType>;

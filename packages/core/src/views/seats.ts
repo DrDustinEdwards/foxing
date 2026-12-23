@@ -2,7 +2,7 @@
 // each person's progress. An email address goes to the leader alone, and only for a current seat whose reader ticked the box.
 import type * as W from "@foxing/types";
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { canModerate, SEATED } from "../domain/membership";
 import { orderViews } from "../domain/orders";
@@ -31,6 +31,7 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
     shareEmail: seat.shareEmail,
     shareEmailAt: ms(seat.shareEmailAt),
     mutedUntil: ms(seat.mutedUntil),
+    notify: seat.notify as W.GroupBell,
     payBy: ms(seat.payBy),
     order: order?.kind === "seat" ? (await orderViews(db, [order], "buyer"))[0] : null,
     seesMoney: seat.seesMoney,
@@ -39,11 +40,13 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
 
 async function people(db: Db, readId: string, seats: Seat[], leads: boolean, viewerId?: string) {
   const ids = seats.map((s) => s.userId);
-  const [summaries, progress, shared] = await Promise.all([
+  const [summaries, progress, shared, group] = await Promise.all([
     getProfileSummaries(db, ids),
     leads ? readsRepo.progressByPerson(db, readId, ids) : null,
     viewerId ? sharedProgress(db, readId, ids, viewerId) : null,
+    leads ? clubsRepo.getClubById(db, readId) : null,
   ]);
+  const questions = group?.joinQuestions ?? [];
   return seats.map((s): W.ReadPerson => ({
     userId: s.userId,
     profile: summaries.get(s.userId) ?? null,
@@ -55,6 +58,9 @@ async function people(db: Db, readId: string, seats: Seat[], leads: boolean, vie
         status: s.status as W.SeatStatus,
         ownCopy: s.ownCopy,
         requestedAt: ms(s.requestedAt),
+        answers: questions
+          .map((question, i) => ({ question, answer: s.joinAnswers?.[i]?.trim() ?? "" }))
+          .filter((a) => a.answer),
         mutedUntil: ms(s.mutedUntil),
         bannedAt: ms(s.bannedAt),
         banReason: s.banReason,
@@ -82,6 +88,9 @@ export async function readPeople(
 ): Promise<W.ReadPeoplePage> {
   const leads = canModerate(viewer.role as W.SeatRole);
   const after = decodeCursor(query.cursor);
+  // People waiting are a line: whoever asked first is first. Every other list shows the newest first.
+  const line = leads && (query.status === "waitlisted" || query.status === "requested");
+  const [past, order] = line ? ([sql`>`, asc] as const) : ([sql`<`, desc] as const);
   const at = sql<number>`coalesce(${clubMembers.joinedAt}, ${clubMembers.requestedAt}, 0)`;
   const rows = await db
     .select({ seat: clubMembers, at })
@@ -96,11 +105,11 @@ export async function readPeople(
           : inArray(clubMembers.status, SEATED),
         leads ? undefined : notBlocked(db, viewer.userId, clubMembers.userId),
         after
-          ? sql`(${at} < ${after.at} OR (${at} = ${after.at} AND ${clubMembers.userId} < ${after.id}))`
+          ? sql`(${at} ${past} ${after.at} OR (${at} = ${after.at} AND ${clubMembers.userId} ${past} ${after.id}))`
           : undefined,
       ),
     )
-    .orderBy(desc(at), desc(clubMembers.userId))
+    .orderBy(order(at), order(clubMembers.userId))
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
   const last = rows.length > PAGE ? page[page.length - 1] : undefined;

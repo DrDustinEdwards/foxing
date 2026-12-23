@@ -139,6 +139,9 @@ export async function readInfo(db: Db, read: Read, affiliate?: AffiliateConfig) 
   const info: W.ReadInfo = {
     ...card,
     memberApproval: read.memberApproval,
+    joinQuestions: read.joinQuestions ?? [],
+    rules: read.rules,
+    welcome: read.welcome,
     seatLimit: read.maxMembers,
     timezone: read.timezone,
     openTime: read.openTime,

@@ -26,6 +26,9 @@ export function formFields(form: FormData): ReadFields {
     seatLimit: text("seatLimit"),
     priceKind: kind === "once" || kind === "monthly" || kind === "yearly" ? kind : "free",
     priceDollars: text("priceDollars"),
+    joinQuestions: text("joinQuestions"),
+    rules: text("rules"),
+    welcome: text("welcome"),
   };
 }
 

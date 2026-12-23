@@ -14,7 +14,7 @@ import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
 import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
-import { Leave, Members } from "~/components/reads/members";
+import { Bell, Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
@@ -153,7 +153,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
                 ))}
               </div>
             )}
-            {leads ? <PickBook clubId={club.id} /> : null}
+            {leads ? <PickBook clubId={club.id} slug={club.slug ?? club.id} /> : null}
           </section>
           <ThreadsSection
             readId={club.id}
@@ -205,6 +205,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             </section>
           ) : null}
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
+          <Bell readId={club.id} notify={seat.notify} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={club.id}

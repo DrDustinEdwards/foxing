@@ -7,7 +7,7 @@ import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
-import { Leave, Members } from "~/components/reads/members";
+import { Bell, Leave, Members } from "~/components/reads/members";
 import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
 import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
@@ -235,6 +235,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
           />
           <Members readId={read.id} title="Readers" />
           <Ratings readId={read.id} />
+          <Bell readId={read.id} notify={seat.notify} />
           {seat.role === "owner" ? null : (
             <Leave
               readId={read.id}

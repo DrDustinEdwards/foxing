@@ -124,34 +124,52 @@ export async function votePoll(
   return { readId: poll.clubId, live: { t: "tally", pollId, tallies } };
 }
 
-export async function closePoll(
-  db: Db,
-  actor: EventActor,
-  pollId: string,
-): Promise<{ readId: string; result: PollResult; live: Tally }> {
+export async function closePoll(db: Db, actor: EventActor, pollId: string): Promise<PollClosed> {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (!poll) throw domainErrors.notFound("Poll not found.");
   await mayEnd(db, actor.userId, poll.clubId, poll.createdBy);
-  if (poll.isClosed) throw domainErrors.conflict("This poll is already closed.");
+  const closed = await finishPoll(db, poll, actor.userId);
+  if (!closed) throw domainErrors.conflict("This poll is already closed.");
+  return closed;
+}
 
-  const votes = await clubsRepo.listVotes(db, pollId);
+type PollClosed = { readId: string; result: PollResult; live: Tally };
+
+/**
+ * Closes a poll and tells its group the result: the leader's button and the poll's own closing time both end here. Null when it
+ * was closed already, so two closings at once tell the group once. `closedBy` pressed the button and is not told.
+ */
+export async function finishPoll(
+  db: Db,
+  poll: clubsRepo.ClubPoll,
+  closedBy?: string,
+): Promise<PollClosed | null> {
+  if (!(await clubsRepo.closePoll(db, poll.id))) return null;
+  const votes = await clubsRepo.listVotes(db, poll.id);
   const result = resultOf(
     poll,
     votes.map((v) => v.ranks),
   );
-  await clubsRepo.closePoll(db, pollId);
-  await emit(db, "club.poll.closed", actor, {
-    recipientIds: await clubsRepo.listActiveMemberIds(db, poll.clubId, actor.userId),
-    clubId: poll.clubId,
-    pollId,
-    pollTitle: poll.title,
-    result,
-  });
+  await emit(
+    db,
+    "club.poll.closed",
+    { userId: closedBy ?? poll.createdBy },
+    {
+      recipientIds: await clubsRepo.listActiveMemberIds(db, poll.clubId, closedBy),
+      clubId: poll.clubId,
+      pollId: poll.id,
+      pollTitle: poll.title,
+      // Level at the top is a tie, whichever option is listed first.
+      winner: (poll.options ?? []).find((o) => o.id === result.winnerId)?.label ?? null,
+      isTie: result.isTie,
+      result,
+    },
+  );
   await startWinner(db, poll, result);
   return {
     readId: poll.clubId,
     result,
-    live: { t: "tally", pollId, tallies: result.finalCounts, closed: true },
+    live: { t: "tally", pollId: poll.id, tallies: result.finalCounts, closed: true },
   };
 }
 

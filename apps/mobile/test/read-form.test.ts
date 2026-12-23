@@ -23,6 +23,9 @@ const read = {
   pace: { chaptersPerOpening: 2, weekdays: [1, 3, 5] },
   visibility: "public",
   memberApproval: false,
+  joinQuestions: [],
+  rules: null,
+  welcome: null,
   seatLimit: 20,
   price: { cents: 500, currency: "usd", kind: "once" },
 } as unknown as ReadInfo;
