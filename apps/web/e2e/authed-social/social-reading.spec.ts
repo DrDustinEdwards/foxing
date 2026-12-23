@@ -1,15 +1,12 @@
 import { type Browser, type Frame, type Locator, type Page, expect, test } from "@playwright/test";
+import { readerPosition } from "../helpers";
+import { ensureRead, SLUG } from "./shared-read";
 
-// The three-reader gate on shared notes. Three real browser sessions, each signed in through the visible sign-in form:
+// The three-reader gate on shared notes. Three real browser sessions, each its own account's:
 //   A leads a read of the book and shares a highlight with it through the visible "Share with my read" control
 //   B holds a seat, sees A's highlight in the reader and answers it in the popover
 //   C holds no seat and never sees the highlight in any layer, nor the answer
 // "C never sees it" is the hard gate.
-//
-// The accounts come from scripts/seed-e2e-social.mjs. The read itself is made here, through A's and B's own calls to the site
-// (ensureRead): that is setup, and every step under test is a click or typing on a visible control.
-const SLUG = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
-
 // A paragraph of real prose rather than a heading, a byline or a one-line title.
 const MIN_WORDS = 8;
 
@@ -63,12 +60,6 @@ function frameParagraphs(line: number): FrameParagraph[] {
   });
 }
 
-// Where the reader stands (reader-view sets it on each position change), so a page turn
-// or a Contents jump is waited on by its landing, not by a timer.
-function position(page: Page): Promise<string | null> {
-  return page.getByTestId("reader-container").getAttribute("data-position");
-}
-
 // The shown page has landed: the frame on top at the center of the reading column is
 // fully faded in (Readium keeps a pool of frames and fades the shown one in) and holds text.
 async function waitForShownPage(page: Page): Promise<void> {
@@ -93,9 +84,11 @@ async function waitForShownPage(page: Page): Promise<void> {
 
 // Turn the page with the visible Next page control and wait for the turn to land.
 async function turnPage(page: Page): Promise<void> {
-  const from = await position(page);
+  const from = await readerPosition(page);
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect.poll(() => position(page), { message: "the page turn never landed" }).not.toBe(from);
+  await expect
+    .poll(() => readerPosition(page), { message: "the page turn never landed" })
+    .not.toBe(from);
   await waitForShownPage(page);
 }
 
@@ -160,7 +153,7 @@ async function openReader(browser: Browser, storageState: string, chapter: strin
   // "Opening book…" is the reader's status until the engine is ready.
   await expect(page.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
   await waitForShownPage(page);
-  const from = await position(page);
+  const from = await readerPosition(page);
   await page.getByRole("button", { name: "Contents" }).click();
   const toc = page.getByRole("navigation", { name: /table of contents/i });
   await expect(toc).toBeVisible();
@@ -170,112 +163,12 @@ async function openReader(browser: Browser, storageState: string, chapter: strin
   // of a resource (a reader whose saved place is that chapter's first page).
   await expect
     .poll(async () => {
-      const now = await position(page);
+      const now = await readerPosition(page);
       return now !== from || (now ?? "").endsWith("@0");
     })
     .toBe(true);
   await waitForShownPage(page);
   return page;
-}
-
-type Api = {
-  get: (path: string) => Promise<unknown>;
-  send: (method: string, path: string, data?: unknown) => Promise<unknown>;
-};
-
-// One reader's own calls to the site, each checked.
-async function apiOf(
-  browser: Browser,
-  storageState: string,
-): Promise<Api & { close: () => Promise<void> }> {
-  const ctx = await browser.newContext({ storageState });
-  const send = async (method: string, path: string, data?: unknown) => {
-    const res = await ctx.request.fetch(`/api/v1${path}`, { method, data });
-    expect(res.ok(), `${method} ${path} answered ${res.status()}: ${await res.text()}`).toBe(true);
-    return res.status() === 204 ? null : res.json();
-  };
-  return { get: (path) => send("GET", path), send, close: () => ctx.close() };
-}
-
-type MyReads = {
-  reads: {
-    id: string;
-    title: string;
-    state: string;
-    book: { slug: string } | null;
-    seat: { role: string; status: string };
-  }[];
-};
-const holds = (list: MyReads, readId?: string) =>
-  list.reads.find(
-    (r) =>
-      (readId ? r.id === readId : r.book?.slug === SLUG && r.seat.role === "owner") &&
-      r.seat.status === "active" &&
-      (r.state === "draft" || r.state === "open" || r.state === "running"),
-  );
-
-/**
- * A leads a read of the book that has started, with every chapter open, and B holds a seat in it. Made once and found again on
- * later runs, whatever it is called: A's own calls make, schedule and publish it, and B's own calls join it and mark its first open
- * chapter finished, which opens that chapter's talk to B. Answers its title and that chapter's title.
- */
-async function ensureRead(browser: Browser): Promise<{ title: string; chapter: string }> {
-  const a = await apiOf(browser, "e2e/.auth/plus.json");
-  const b = await apiOf(browser, "e2e/.auth/social-b.json");
-  const book = (await a.get(`/books/${SLUG}/chapters`)) as {
-    bookId: string;
-    chapters: { id: string; isBody: boolean }[];
-  };
-  let read = holds((await a.get("/reads/mine")) as MyReads);
-  if (!read) {
-    const title = "E2E social read";
-    const made = (await a.send("POST", "/reads", {
-      title,
-      about: "The shared-notes test reads here.",
-      bookId: book.bookId,
-      timezone: "America/Chicago",
-      visibility: "private",
-    })) as { read: { id: string } };
-    read = {
-      id: made.read.id,
-      title,
-      state: "draft",
-      book: { slug: SLUG },
-      seat: { role: "owner", status: "active" },
-    };
-  }
-  type ReadPage = {
-    chapters: { chapterId: string; title: string; isOpen: boolean; opensAt: number | null }[];
-    leading: { joinCode: string | null } | null;
-  };
-  const page = (await a.get(`/reads/${read.id}`)) as ReadPage;
-  if (!page.chapters.some((c) => c.opensAt !== null && c.opensAt <= Date.now())) {
-    const opened = Date.now() - 3_600_000;
-    await a.send("PUT", `/reads/${read.id}/schedule`, {
-      chapters: book.chapters
-        .filter((c) => c.isBody)
-        .map((c) => ({ chapterId: c.id, opensAt: opened })),
-    });
-  }
-  if (read.state === "draft") await a.send("POST", `/reads/${read.id}/publish`);
-  // The read is private, so B joins by its invite code, as a reader with the link would.
-  if (!holds((await b.get("/reads/mine")) as MyReads, read.id))
-    await b.send("POST", `/join/${page.leading?.joinCode}`);
-  // The highlights A shared and never removed, from runs that failed before their last step: enough of them cover every paragraph
-  // of the chapter, and the test then finds no unmarked passage.
-  const mine = (await a.get("/annotations?types=highlight")) as {
-    notes: { id: string; visibility: string; book: { slug: string } | null }[];
-  };
-  for (const n of mine.notes) {
-    if (n.book?.slug === SLUG && n.visibility === "read")
-      await a.send("DELETE", `/annotations/${n.id}`);
-  }
-  const first = ((await a.get(`/reads/${read.id}`)) as ReadPage).chapters.find((c) => c.isOpen);
-  expect(first, "the read has no open chapter").toBeDefined();
-  await b.send("PUT", `/books/${book.bookId}/chapters/${first!.chapterId}/finished`, {});
-  await a.close();
-  await b.close();
-  return { title: read.title, chapter: first!.title };
 }
 
 // Tap a passage the way a reader does: a single click on its first line. Decorations
@@ -313,10 +206,14 @@ test.describe("social reading: three-reader gate", () => {
     // "Share with my read" only shows to a reader with a seat in a read of this book: A leads one.
     await toolbar.getByRole("button", { name: /share with my read/i }).click();
     // Any color saves the highlight; with the toggle on it is shared with the read.
+    const saving = a.waitForRequest(
+      (r) => r.method() === "POST" && r.url().endsWith("/api/v1/annotations"),
+    );
     await toolbar
       .getByRole("button", { name: /highlight:/i })
       .first()
       .click();
+    const { id: highlight } = (await saving).postDataJSON() as { id: string };
     // The write surfaces through the visible saving indicator, never swallowed: wait for
     // it to settle, then confirm no error took its place.
     await expect(toolbar).toHaveCount(0);
@@ -344,6 +241,15 @@ test.describe("social reading: three-reader gate", () => {
     await expect(attribution.getByText(replyText)).toBeVisible();
 
     const c = await openReader(browser, "e2e/.auth/social-c.json", chapter);
+    // The reader draws the notes its page came with: B's holds A's highlight and the answer, C's neither.
+    for (const [reader, holds] of [
+      [b, true],
+      [c, false],
+    ] as const) {
+      const sent = await (await reader.request.get(`/read/${SLUG}`)).text();
+      expect(sent.includes(highlight)).toBe(holds);
+      expect(sent.includes(replyText)).toBe(holds);
+    }
     // A reader with no seat has no read layer at all.
     await expect(c.getByRole("button", { name: /^my read/i })).toHaveCount(0);
     // With every layer C has turned on, C still sees nothing of the read.
@@ -366,6 +272,8 @@ test.describe("social reading: three-reader gate", () => {
     await expect(copy.getByText(replyText)).toBeVisible();
     await copy.close();
 
+    // A's highlight is still there after a reload.
+    await a.reload();
     // One mark opened straight after another shows its own note, never the last one's.
     const own = await findParagraph(a, passage.text);
     const edit = a.getByRole("dialog", { name: /edit annotation/i });

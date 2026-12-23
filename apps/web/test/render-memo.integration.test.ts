@@ -2,15 +2,13 @@
 // whose render began before the purge), expires with the edge copy's fresh day, and a failing store still renders.
 import { env } from "cloudflare:test";
 import { createDb, renderMemoRepo, schema } from "@foxing/core";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memoRender } from "../app/lib/render-memo.server";
+import { db, wipe } from "./test-api";
 
-const db = () => createDb(env.DB);
 const DAY = 24 * 60 * 60 * 1000;
 
-beforeEach(async () => {
-  await db().delete(schema.renderMemo);
-});
+beforeEach(wipe);
 
 describe("render memo rows", () => {
   it("returns what was stored under a suffix, and nothing for one it never saw", async () => {
@@ -73,6 +71,34 @@ describe("render memo rows", () => {
 });
 
 describe("memoRender", () => {
+  const stored = () => db().select().from(schema.renderMemo);
+
+  it("still renders when the store cannot be read, and stores nothing then, or cannot be written", async () => {
+    /** The local D1, refusing every statement that starts with `verb`. */
+    const without = (verb: string) =>
+      createDb({
+        prepare: (query: string) => {
+          if (query.trimStart().toLowerCase().startsWith(verb)) throw new Error("D1 is down");
+          return env.DB.prepare(query);
+        },
+      } as D1Database);
+    const warned = vi.spyOn(console, "warn");
+    const lines = () => warned.mock.calls.map(([line]) => JSON.parse(String(line)));
+    for (const [verb, step] of [
+      ["select", "read"],
+      ["insert", "write"],
+    ]) {
+      const render = async () => "<h1>Hi</h1>";
+      expect(await memoRender(without(verb), "journal/a", "# Hi", "v1", render)).toBe(
+        "<h1>Hi</h1>",
+      );
+      await vi.waitFor(() => expect(lines().at(-1)).toMatchObject({ step }));
+      expect(await stored()).toEqual([]);
+    }
+    expect(warned).toHaveBeenCalledTimes(2);
+    warned.mockRestore();
+  });
+
   it("renders on a miss and returns the render", async () => {
     let renders = 0;
     const html = await memoRender(db(), "journal/a", "# Hello", "v1", async () => {
@@ -90,7 +116,7 @@ describe("memoRender", () => {
       return "<h1>Hello</h1>";
     };
     await memoRender(db(), "journal/hit", "# Hello", "v1", render);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await vi.waitFor(async () => expect(await stored()).toHaveLength(1));
     expect(await memoRender(db(), "journal/hit", "# Hello", "v1", render)).toBe("<h1>Hello</h1>");
     expect(renders).toBe(1);
     await memoRender(db(), "journal/hit", "# Hello", "v2", render);

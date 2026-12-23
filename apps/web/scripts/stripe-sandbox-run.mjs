@@ -35,8 +35,8 @@ process.env.NO_PROXY = "localhost,127.0.0.1";
 process.env.E2E_PASSKEY_PRIVATE_KEY ??= generateKeyPairSync("ec", { namedCurve: "P-256" })
   .privateKey.export({ format: "der", type: "pkcs8" })
   .toString("base64");
-const { d1, seedAccount } = await import("./e2e-account.mjs");
-const { signInWithPasskey } = await import("../e2e/passkey.ts");
+const { seedAccount } = await import("./e2e-account.mjs");
+const { d1, signInWithPasskey } = await import("../e2e/passkey.ts");
 const { pay } = await import("./stripe-sandbox-pay.mjs");
 const { payout } = await import("./stripe-sandbox-payout.mjs");
 

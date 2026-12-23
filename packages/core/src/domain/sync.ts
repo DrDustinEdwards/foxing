@@ -14,8 +14,9 @@
 //   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { toDate } from "@dustinedwards/site-runtime/time";
 import type { StructuredCaller } from "../companion/client";
-import { isMissingReference, type Db } from "../db";
+import { isRefusedRow, type Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp } from "../validators/sync";
@@ -180,6 +181,23 @@ async function applyDiaryOp(db: Db, actor: EventActor, op: SyncOp): Promise<Sync
   return { id: op.id, status: "applied", action: decision.action };
 }
 
+/** One queued reading session: written once, with the streak it counts toward, and never changed. */
+async function applySessionOp(db: Db, userId: string, op: SyncOp): Promise<SyncOpResult> {
+  const existing = await syncAdapters.session.probe(db, userId, op);
+  const decision = resolveSyncOp(existing, op, { appendOnly: true });
+  if (decision.action === "noop")
+    return { id: op.id, status: "skipped", action: "noop", reason: decision.reason };
+  const p = op.payload as z.infer<typeof syncPayloadSchemas.session>;
+  await recordReadingSession(db, {
+    ...p,
+    id: op.id,
+    userId,
+    startedAt: new Date(p.startedAt),
+    endedAt: toDate(p.endedAt),
+  });
+  return { id: op.id, status: "applied", action: decision.action };
+}
+
 export async function applySync(
   db: Db,
   userId: string,
@@ -216,6 +234,11 @@ export async function applySync(
         continue;
       }
 
+      if (op.resource === "session") {
+        results.push(await applySessionOp(db, userId, op));
+        continue;
+      }
+
       if (op.resource === "diary") {
         results.push(await applyDiaryOp(db, { userId, screen: opts.screen }, op));
         continue;
@@ -226,16 +249,10 @@ export async function applySync(
       // A queued shelf change (user_book with a status) writes the same events as PUT /library once it applies.
       const shelf = op.resource === "user_book" && op.verb !== "delete" ? statusOf(op) : null;
       const before = shelf ? (await getUserBook(db, userId, shelf.bookId))?.status : null;
-      const decision = resolveSyncOp(existing, op, { appendOnly: adapter.appendOnly });
+      const decision = resolveSyncOp(existing, op);
 
       switch (decision.action) {
         case "insert":
-          // The streak first: if the insert then fails, the op is retried and the streak write repeats harmlessly. The other
-          // order loses the streak for good, because the retry finds the session row and stops as a replay.
-          if (op.resource === "session") {
-            const p = op.payload as { startedAt: number; pagesRead?: number };
-            await recordReadingSession(db, userId, p.startedAt, p.pagesRead ?? 0);
-          }
           await adapter.insert(db, userId, op);
           break;
         case "update":
@@ -254,8 +271,8 @@ export async function applySync(
       if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {
-      // What the rules refuse (a chapter that is closed, a book that is gone) will be refused again: final.
-      if ((err instanceof DomainError && err.status < 500) || isMissingReference(err)) {
+      // What the rules refuse (a chapter that is closed, a book that is gone, an id that is another row's) will be refused again: final.
+      if ((err instanceof DomainError && err.status < 500) || isRefusedRow(err)) {
         results.push({ id: op.id, status: "skipped", action: "noop", error: "invalid_payload" });
         continue;
       }

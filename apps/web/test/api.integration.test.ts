@@ -1,41 +1,24 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedAuthUser, testApi } from "./test-api";
+import { callApi, seedAuthUser, seedUser, testApi, db, wipe } from "./test-api";
 
-// The test session resolver acts as the user named in the x-test-user header.
 const api = testApi();
 
-const call = (pathname: string, init?: RequestInit) =>
-  api.fetch(new Request(`https://test.local${pathname}`, init), env as never);
-
 describe("profiles API (web -> api -> core -> D1)", () => {
-  beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.activityEvents);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
-  });
+  beforeEach(wipe);
 
   it("returns 401 for GET /me without a session", async () => {
-    const res = await call("/me");
+    const res = await callApi(api, "/me");
     expect(res.status).toBe(401);
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe("unauthorized");
   });
 
   it("round-trips a profile through core to D1", async () => {
-    await seedAuthUser("u_round");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
-      id: "u_round",
-      username: "roundtrip",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await seedUser("u_round", "free", { username: "roundtrip" });
 
-    const res = await call("/me", { headers: { "x-test-user": "u_round" } });
+    const res = await callApi(api, "/me", { user: "u_round" });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { profile: { username: string } };
     expect(body.profile.username).toBe("roundtrip");
@@ -43,44 +26,37 @@ describe("profiles API (web -> api -> core -> D1)", () => {
 
   it("onboards a user (201) and rejects a duplicate username (409)", async () => {
     await seedAuthUser("u_ob");
-    const res = await call("/me/onboard", {
+    const res = await callApi(api, "/me/onboard", {
       method: "POST",
-      headers: { "x-test-user": "u_ob", "content-type": "application/json" },
-      body: JSON.stringify({ username: "onboarded" }),
+      user: "u_ob",
+      body: { username: "onboarded" },
     });
     expect(res.status).toBe(201);
 
     await seedAuthUser("u_dup");
-    const dup = await call("/me/onboard", {
+    const dup = await callApi(api, "/me/onboard", {
       method: "POST",
-      headers: { "x-test-user": "u_dup", "content-type": "application/json" },
-      body: JSON.stringify({ username: "onboarded" }),
+      user: "u_dup",
+      body: { username: "onboarded" },
     });
     expect(dup.status).toBe(409);
   });
 
   it("persists visibility prefs through PATCH /me/visibility", async () => {
-    await seedAuthUser("u_vis");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
-      id: "u_vis",
-      username: "visuser",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await seedUser("u_vis", "free", { username: "visuser" });
 
-    const res = await call("/me/visibility", {
+    const res = await callApi(api, "/me/visibility", {
       method: "PATCH",
-      headers: { "x-test-user": "u_vis", "content-type": "application/json" },
-      body: JSON.stringify({
+      user: "u_vis",
+      body: {
         profile: "private",
         progress: "public",
         defaultAnnotation: "friends",
-      }),
+      },
     });
     expect(res.status).toBe(200);
 
-    const [row] = await db
+    const [row] = await db()
       .select({ visibility: schema.profiles.visibility })
       .from(schema.profiles)
       .where(eq(schema.profiles.id, "u_vis"));
@@ -92,19 +68,12 @@ describe("profiles API (web -> api -> core -> D1)", () => {
   });
 
   it("rejects an invalid visibility value", async () => {
-    await seedAuthUser("u_vis2");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
-      id: "u_vis2",
-      username: "visuser2",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await seedUser("u_vis2", "free", { username: "visuser2" });
 
-    const res = await call("/me/visibility", {
+    const res = await callApi(api, "/me/visibility", {
       method: "PATCH",
-      headers: { "x-test-user": "u_vis2", "content-type": "application/json" },
-      body: JSON.stringify({ profile: "everyone" }),
+      user: "u_vis2",
+      body: { profile: "everyone" },
     });
     expect(res.status).toBe(422);
   });

@@ -1,20 +1,8 @@
 import { dailyMessage, releasesDomain, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser } from "./test-api";
-import {
-  adult,
-  buySeat,
-  DAY,
-  db,
-  json,
-  orderOf,
-  paid,
-  paymentsOf,
-  post,
-  seatOf,
-  sweep,
-} from "./money";
+import { seedUser, DAY, db, json, seatOf } from "./test-api";
+import { adult, buySeat, orderOf, paid, paymentsOf, post, sweep } from "./money";
 import {
   as,
   bought,
@@ -161,7 +149,7 @@ describe("a membership", () => {
     await db()
       .update(schema.orders)
       .set({ periodEnd: new Date(Date.now() + 15 * DAY + 60_000) });
-    expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBeLessThan(300);
+    expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 250 }]);
     expect(await orderOf(orderId)).toBeTruthy();
   });
@@ -192,7 +180,7 @@ describe("a membership", () => {
       targetId: id,
       reason: "spam",
     });
-    expect(res.status).toBeLessThan(300);
+    expect(res.status).toBe(201);
   });
 
   it("ends, with the rest of the page, when an admin closes it", async () => {

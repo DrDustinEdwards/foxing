@@ -9,6 +9,24 @@ import {
   seatBilling,
   unpackUpload,
 } from "@foxing/core";
+import { and, eq, getTableName, is } from "drizzle-orm";
+import { SQLiteTable } from "drizzle-orm/sqlite-core";
+
+export const db = () => createDb(env.DB);
+export const DAY = 86_400_000;
+
+export const json = async <T = Record<string, never>>(res: Response | Promise<Response>) =>
+  (await (await res).json()) as T;
+
+const TABLES = Object.values(schema).flatMap((t) => (is(t, SQLiteTable) ? [getTableName(t)] : []));
+
+/** Empties every table the schema names. Foreign keys are checked once all the deletes are done, so their order does not matter. */
+export async function wipe() {
+  await env.DB.batch([
+    env.DB.prepare("PRAGMA defer_foreign_keys = on"),
+    ...TABLES.map((name) => env.DB.prepare(`DELETE FROM "${name}"`)),
+  ]);
+}
 
 // The API as the integration suites build it: the caller is whoever the x-test-user header
 // names, and the companion and billing are stubs that fail if a suite reaches them. A suite
@@ -39,7 +57,7 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
   });
 }
 
-type Req = { method?: string; user?: string; body?: unknown };
+export type Req = { method?: string; user?: string; body?: unknown };
 
 /** One request to the API, answered once the work it left for after its answer is done. No rate limit: a suite is one busy minute. */
 export async function fetchApi(api: ReturnType<typeof testApi>, request: Request) {
@@ -68,7 +86,7 @@ export function callApi(
 }
 
 export async function seedAuthUser(id: string) {
-  await createDb(env.DB)
+  await db()
     .insert(schema.user)
     .values({
       id,
@@ -87,7 +105,7 @@ export async function seedUser(
   profile: Partial<typeof schema.profiles.$inferInsert> = {},
 ) {
   await seedAuthUser(id);
-  await createDb(env.DB)
+  await db()
     .insert(schema.profiles)
     .values({
       id,
@@ -99,13 +117,21 @@ export async function seedUser(
     });
 }
 
+export async function seatOf(clubId: string, userId: string) {
+  const [seat] = await db()
+    .select()
+    .from(schema.clubMembers)
+    .where(and(eq(schema.clubMembers.clubId, clubId), eq(schema.clubMembers.userId, userId)));
+  return seat;
+}
+
 /** The payment moves of a suite in which nobody has paid anything: Stripe is never reached. */
 export const noMoney = () =>
-  seatBilling({ db: createDb(env.DB), client: billing.notConfiguredBilling() }, () => false);
+  seatBilling({ db: db(), client: billing.notConfiguredBilling() }, () => false);
 
 /** A readable catalog book: `book-<id>`, or the fields a test sets. */
 export async function seedBook(id: string, values: Partial<typeof schema.books.$inferInsert> = {}) {
-  await createDb(env.DB)
+  await db()
     .insert(schema.books)
     .values({
       id,
@@ -128,9 +154,8 @@ export const cookiesFrom = (res: Response) =>
 
 /** A reader's own book, uploaded and unpacked as the background job would. */
 export async function uploadBook(userId: string, bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) {
-  const db = createDb(env.DB);
   const file = { size: bytes.byteLength, body: new Blob([bytes]).stream() };
-  const book = await addUpload(db, env.MEDIA, userId, file);
-  await unpackUpload(db, env.MEDIA, book.bookId);
+  const book = await addUpload(db(), env.MEDIA, userId, file);
+  await unpackUpload(db(), env.MEDIA, book.bookId);
   return book;
 }

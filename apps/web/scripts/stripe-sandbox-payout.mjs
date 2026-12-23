@@ -1,6 +1,17 @@
 // A leader is paid: the share sent after a sale, taken back after a refund, and paid out to their bank. Needs a sandbox with
 // Connect on and, in LEADER_ACCOUNT, one of its accounts that has been through Stripe's sign-up form (the form asks a person).
-export async function payout({ account, run, must, buy, sweep, job, check, orderOf, eventsUntil }) {
+export async function payout({
+  account,
+  run,
+  must,
+  buy,
+  sweep,
+  job,
+  check,
+  d1,
+  orderOf,
+  eventsUntil,
+}) {
   await must("lee", "POST", "/me/leader/onboarding");
   const user = `(select id from user where email='lee-${run}@sandbox.invalid')`;
   d1(`delete from leader_accounts where stripe_account_id='${account}'`);

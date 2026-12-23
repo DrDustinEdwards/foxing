@@ -1,59 +1,32 @@
-import { env } from "cloudflare:test";
-import {
-  createDb,
-  emit,
-  notificationsRepo,
-  planDelivery,
-  push,
-  reportNotices,
-  schema,
-} from "@foxing/core";
+import { emit, notificationsRepo, planDelivery, push, reportNotices, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { db, seedUser, wipe } from "./test-api";
 
-const db = () => createDb(env.DB);
+// 15:00 UTC, 10:00 in New York: outside quiet hours.
+const DAYTIME = Date.UTC(2026, 0, 15, 15, 0, 0);
 
-// 15:00 UTC is 10:00 in New York.
-const NOON_ISH = Date.UTC(2026, 0, 15, 15, 0, 0);
-
-async function seed(opts: {
+type Reader = {
   timezone?: string | null;
   prefs?: unknown;
   tokens: string[];
-  notifType: string;
-}) {
-  const d = db();
-  await d.insert(schema.user).values({
-    id: "u1",
-    name: "u1",
-    email: "u1@example.com",
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
+};
+
+async function seedReader({ timezone, prefs, tokens }: Reader) {
+  await seedUser("u1", "free", {
+    timezone: timezone ?? "America/New_York",
+    notificationPrefs: (prefs as never) ?? null,
   });
-  await d.insert(schema.profiles).values({
-    id: "u1",
-    username: "u1",
-    subscriptionTier: "free",
-    timezone: opts.timezone ?? "America/New_York",
-    notificationPrefs: (opts.prefs as never) ?? null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-  for (const t of opts.tokens) {
-    await d
-      .insert(schema.pushTokens)
-      .values({ userId: "u1", token: t, platform: "ios", createdAt: new Date() });
-  }
-  const [n] = await d
+  for (const token of tokens)
+    await db().insert(schema.pushTokens).values({ userId: "u1", token, platform: "ios" });
+}
+
+/** The reader, and one notification waiting to go out. */
+async function seed({ notifType: type, ...reader }: Reader & { notifType: string }) {
+  await seedReader(reader);
+  const [n] = await db()
     .insert(schema.notifications)
-    .values({
-      userId: "u1",
-      type: opts.notifType,
-      title: "Hi",
-      body: "there",
-      createdAt: new Date(),
-    })
+    .values({ userId: "u1", type, title: "Hi", body: "there" })
     .returning();
   return n.id;
 }
@@ -107,19 +80,6 @@ function stubMailer(error?: Error) {
   };
 }
 
-async function wipe() {
-  const d = db();
-  for (const t of [
-    schema.pushTickets,
-    schema.pushTokens,
-    schema.notifications,
-    schema.profiles,
-    schema.user,
-  ]) {
-    await d.delete(t);
-  }
-}
-
 const HOUR = 60 * 60 * 1000;
 const row = async () => (await db().select().from(schema.notifications))[0];
 
@@ -132,7 +92,7 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
       notifType: "post_reply",
     });
     const stub = stubFetch();
-    const res = await push.deliverPush(db(), { fetchImpl: stub.fetchImpl, nowUtcMs: NOON_ISH }, id);
+    const res = await push.deliverPush(db(), { fetchImpl: stub.fetchImpl, nowUtcMs: DAYTIME }, id);
     expect(res).toMatchObject({ delivered: 1, pruned: 1, reason: "ok" });
 
     const remaining = await db()
@@ -148,7 +108,7 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
       throw new Error("network down");
     }) as unknown as typeof fetch;
     await expect(
-      push.deliverPush(db(), { fetchImpl: down, nowUtcMs: NOON_ISH }, id),
+      push.deliverPush(db(), { fetchImpl: down, nowUtcMs: DAYTIME }, id),
     ).rejects.toThrow("push not delivered");
     const sweep = await push.sweepPushDeliveries(db(), { fetchImpl: down, nowUtcMs: Date.now() });
     expect(sweep).toEqual({ scanned: 1, delivered: 0, emailed: 0 });
@@ -164,7 +124,7 @@ describe("push delivery (core -> local D1, stub Expo)", () => {
   ])("sends nothing and reports %s", async (reason, opts) => {
     const id = await seed({ ...opts, notifType: "post_reply" });
     const stub = stubFetch();
-    const res = await push.deliverPush(db(), { fetchImpl: stub.fetchImpl, nowUtcMs: NOON_ISH }, id);
+    const res = await push.deliverPush(db(), { fetchImpl: stub.fetchImpl, nowUtcMs: DAYTIME }, id);
     expect(res.reason).toBe(reason);
     expect(res.delivered).toBe(0);
     expect(stub.calls).toBe(0);
@@ -262,8 +222,7 @@ describe("email copies (core -> local D1, stub mailer)", () => {
   });
 
   it("a message's notice names who wrote and never what, once a quarter hour, and its email says no more", async () => {
-    await seed({ tokens: [], notifType: "chapter_open" });
-    await db().delete(schema.notifications);
+    await seedReader({ tokens: [] });
     const at = Date.UTC(2026, 0, 15, 15, 0, 0);
     const from = { userId: "u2" };
     const note = { toUserId: "u1", fromName: "Ann", conversationId: "c1" };
@@ -301,9 +260,7 @@ describe("email copies (core -> local D1, stub mailer)", () => {
   });
 
   it("tells the admins of a report, never what was written, and a child safety one at once", async () => {
-    await seed({ tokens: ["live"], notifType: "chapter_open" });
-    await db().delete(schema.notifications);
-    await db().delete(schema.reports);
+    await seedReader({ tokens: ["live"] });
     const at = Date.now();
     const report = {
       reporterId: "u1",

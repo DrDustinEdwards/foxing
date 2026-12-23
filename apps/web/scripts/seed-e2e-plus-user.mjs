@@ -3,7 +3,8 @@
 // (which prove the paywall) are never corrupted by a tier flip.
 //
 // Env: as in seed-e2e-user.mjs, with E2E_PLUS_EMAIL and E2E_PLUS_USERNAME.
-import { d1, EMAILS, seedAccount } from "./e2e-account.mjs";
+import { d1 } from "../e2e/passkey.ts";
+import { EMAILS, seedAccount } from "./e2e-account.mjs";
 
 await seedAccount({
   email: EMAILS.plus,

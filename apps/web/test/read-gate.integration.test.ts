@@ -1,10 +1,8 @@
-import { env } from "cloudflare:test";
 import {
   bookAccess,
   bookIndexCut,
   bookChapterList,
   canOpenBookFile,
-  createDb,
   gateAnswers,
   readGate,
   schema,
@@ -12,9 +10,8 @@ import {
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NOW, ago, markChapter, seedPeople, seedRelease as release } from "./read-fixture";
-import { seedBook } from "./test-api";
+import { seedBook, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const HOUR = 3_600_000;
 
 describe("the gate's table", () => {
@@ -184,7 +181,7 @@ describe("the gate on stored reads (local D1)", () => {
     await db().delete(schema.readChapters).where(eq(schema.readChapters.chapterId, two));
 
     const gate = (await readGate(db(), "reader", "read", NOW))!;
-    // The foreword follows chapter 1, which is open; chapter 2 and the afterword follow chapter 3, which has no date.
+    // The foreword opens with chapter 1, which is open; chapter 2 and the afterword open with chapter 3, which has no date.
     expect(gate.answers(foreword)).toEqual({
       text: true,
       guidance: true,
@@ -195,7 +192,7 @@ describe("the gate on stored reads (local D1)", () => {
     expect(gate.answers(afterword).text).toBe(false);
     expect(await bookAccess(db(), "reader", BOOK, NOW)).toEqual(new Set([foreword, one]));
 
-    // Finishing the chapter it follows opens the foreword's shared notes as well.
+    // Finishing the chapter it opens with opens the foreword's shared notes as well.
     await markChapter("reader", one, "finishedAt");
     expect((await readGate(db(), "reader", "read", NOW))!.answers(foreword).group).toBe(true);
   });

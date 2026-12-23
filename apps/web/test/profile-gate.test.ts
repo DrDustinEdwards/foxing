@@ -1,11 +1,10 @@
 import { createExecutionContext, env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { sessionUserFromRequest } from "../app/lib/auth.server";
 import { requireProfile } from "../app/lib/profile.server";
-import { seedAuthUser } from "./test-api";
+import { seedAuthUser, seedUser, wipe } from "./test-api";
 
 vi.mock("../app/lib/auth.server", () => ({
   sessionUserFromRequest: vi.fn(async (request: Request) => {
@@ -22,11 +21,10 @@ const open = (request: Request) => {
   return requireProfile(context, request);
 };
 
+// Every page for a signed-in reader goes through requireProfile: with no profile row yet, they go to /onboarding.
 describe("profile gate", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedAuthUser("reader");
   });
 
@@ -42,14 +40,9 @@ describe("profile gate", () => {
   });
 
   it("gives the reader's profile, looking a request's reader up once", async () => {
-    await createDb(env.DB).insert(schema.profiles).values({
-      id: "reader",
-      username: "haver",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await seedUser("haver", "free", { username: "haver" });
     vi.mocked(sessionUserFromRequest).mockClear();
-    const request = requestOf("/me", "reader");
+    const request = requestOf("/me", "haver");
     const [first] = await Promise.all([open(request), open(request)]);
     expect(first.profile.username).toBe("haver");
     expect(sessionUserFromRequest).toHaveBeenCalledOnce();

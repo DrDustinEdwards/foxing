@@ -178,37 +178,24 @@ export async function getStreak(db: Db, userId: string): Promise<ReadingStreak |
   return rows[0] ?? null;
 }
 
-export async function saveStreak(
+/** A reading session and the streak it leaves, in one transaction: a session that is sent again counts its pages once. */
+export async function saveSession(
   db: Db,
-  userId: string,
-  next: {
-    currentStreak: number;
-    longestStreak: number;
-    lastReadDate: Date | null;
-    pagesRead: number;
-  },
+  session: typeof readingSessions.$inferInsert,
+  streak: Pick<ReadingStreak, "currentStreak" | "longestStreak" | "lastReadDate">,
 ): Promise<void> {
-  const now = new Date();
-  await db
-    .insert(readingStreaks)
-    .values({
-      userId,
-      currentStreak: next.currentStreak,
-      longestStreak: next.longestStreak,
-      lastReadDate: next.lastReadDate,
-      totalPagesRead: next.pagesRead,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: readingStreaks.userId,
-      set: {
-        currentStreak: next.currentStreak,
-        longestStreak: next.longestStreak,
-        lastReadDate: next.lastReadDate,
-        totalPagesRead: sql`${readingStreaks.totalPagesRead} + ${next.pagesRead}`,
-        updatedAt: now,
-      },
-    });
+  const pages = session.pagesRead ?? 0;
+  const next = { ...streak, updatedAt: new Date() };
+  await db.batch([
+    db.insert(readingSessions).values(session),
+    db
+      .insert(readingStreaks)
+      .values({ userId: session.userId, ...next, totalPagesRead: pages })
+      .onConflictDoUpdate({
+        target: readingStreaks.userId,
+        set: { ...next, totalPagesRead: sql`${readingStreaks.totalPagesRead} + ${pages}` },
+      }),
+  ]);
 }
 
 export async function listSessionsSince(db: Db, userId: string, sinceMs: number) {

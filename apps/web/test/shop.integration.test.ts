@@ -1,5 +1,6 @@
 // The shop: what is charged comes from Printful, and a paid checkout is ordered from Printful once.
 import { createExecutionContext, env } from "cloudflare:test";
+import { hmacSha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { shop } from "@foxing/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
@@ -27,6 +28,7 @@ function fakeVendors(answers: Record<string, unknown>) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const open = { PRINTFUL_TOKEN: "pf", STRIPE_SECRET_KEY: "rk", STRIPE_WEBHOOK_SECRET: "wh" };
 const settings = { printfulToken: "pf", stripeSecretKey: "rk", tax: false };
 const product = {
   result: {
@@ -56,6 +58,22 @@ const session = {
   },
 };
 
+const postJson = (
+  path: string,
+  body: string,
+  secrets: Record<string, string>,
+  headers: Record<string, string> = {},
+) =>
+  worker.fetch(
+    new Request(`https://foxing.app/api/v1${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://foxing.app", ...headers },
+      body,
+    }),
+    { ...env, ...secrets } as unknown as Env,
+    createExecutionContext(),
+  );
+
 describe("shop", () => {
   it("answers shop.foxing.app by sending the visitor to foxing.app/shop", async () => {
     const to = async (path: string) => {
@@ -69,7 +87,9 @@ describe("shop", () => {
   });
 
   it("is closed until Printful and Stripe are set", () => {
-    expect(shop.shopSettings({ STRIPE_SECRET_KEY: "a", STRIPE_WEBHOOK_SECRET: "b" })).toBeNull();
+    for (const secret of Object.keys(open))
+      expect(shop.shopSettings({ ...open, [secret]: undefined }), secret).toBeNull();
+    expect(shop.shopSettings(open)).toEqual(settings);
   });
 
   it("shelves by the name's theme and offers only priced variants", async () => {
@@ -94,7 +114,10 @@ describe("shop", () => {
       "line_items[0][price_data][product_data][tax_code]": "txcd_99999999",
       "shipping_options[0][shipping_rate_data][tax_code]": "txcd_92010001",
       "line_items[0][price_data][unit_amount]": "2400",
+      "line_items[0][quantity]": "2",
+      "shipping_options[0][shipping_rate_data][fixed_amount][amount]": "599",
       "metadata[shop_variant]": "70",
+      "metadata[shop_quantity]": "2",
       "shipping_address_collection[allowed_countries][0]": "US",
     });
     expect(await shop.startCheckout(settings, { ...wanted, variantId: 71 }, "x")).toBeNull();
@@ -143,20 +166,34 @@ describe("shop", () => {
   });
 
   it("answers the checkout route 503 while closed and 409 for an unsellable variant", async () => {
-    const buy = (open: Record<string, string>) =>
-      worker.fetch(
-        new Request("https://foxing.app/api/v1/shop/checkout", {
-          method: "POST",
-          headers: { "content-type": "application/json", origin: "https://foxing.app" },
-          body: JSON.stringify({ productId: 7, variantId: 71, quantity: 1 }),
-        }),
-        { ...env, ...open } as unknown as Env,
-        createExecutionContext(),
+    const buy = (secrets: Record<string, string>) =>
+      postJson(
+        "/shop/checkout",
+        JSON.stringify({ productId: 7, variantId: 71, quantity: 1 }),
+        secrets,
       );
     expect((await buy({ PRINTFUL_TOKEN: "" })).status).toBe(503);
     fakeVendors({ "GET /store/products/7": product });
-    const open = { PRINTFUL_TOKEN: "pf", STRIPE_SECRET_KEY: "rk", STRIPE_WEBHOOK_SECRET: "wh" };
     expect((await buy(open)).status).toBe(409);
+  });
+
+  it("answers Stripe's event with an error while Printful will not take the order, so Stripe sends it again", async () => {
+    const body = JSON.stringify({
+      id: "evt_1",
+      type: "checkout.session.completed",
+      data: { object: session },
+    });
+    const t = Math.floor(Date.now() / 1000);
+    const signed = `t=${t},v1=${await hmacSha256Hex(open.STRIPE_WEBHOOK_SECRET, `${t}.${body}`)}`;
+    const plus = { STRIPE_PRICE_MONTHLY: "price_m", STRIPE_PRICE_ANNUAL: "price_y" };
+    const deliver = () =>
+      postJson("/webhooks/stripe", body, { ...open, ...plus }, { "stripe-signature": signed });
+    const refused = fakeVendors({});
+    expect((await deliver()).status).toBeGreaterThanOrEqual(500);
+    expect(refused.at(-1)).toMatchObject({ method: "POST" });
+    const sent = fakeVendors({ "POST /orders": { result: {} } });
+    expect((await deliver()).status).toBe(200);
+    expect(sent.filter((s) => s.method === "POST")).toHaveLength(1);
   });
 
   it("sends nothing for an unpaid checkout, and leaves Foxing's own checkouts alone", async () => {

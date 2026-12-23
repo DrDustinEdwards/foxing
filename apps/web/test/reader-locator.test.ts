@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { enrichSelectionLocator, type Locator } from "../app/lib/reader/locator";
-import { toEpubPreferences, DEFAULT_SETTINGS } from "../app/lib/reader/settings";
+import {
+  DEFAULT_SETTINGS,
+  FONT_SIZE_RANGE,
+  LINE_HEIGHT_RANGE,
+  toEpubPreferences,
+} from "../app/lib/reader/settings";
 
-describe("enrichSelectionLocator (R1/R2)", () => {
+describe("enrichSelectionLocator", () => {
   const base: Locator = {
     href: "epub/text/chapter-5.xhtml",
     type: "application/xhtml+xml",
@@ -10,7 +15,7 @@ describe("enrichSelectionLocator (R1/R2)", () => {
     text: { highlight: "the sea" },
   };
 
-  it("R1: keeps before/after context and cssSelector so duplicate phrases re-anchor", () => {
+  it("keeps before/after context and cssSelector so duplicate phrases re-anchor", () => {
     const out = enrichSelectionLocator(
       base,
       { before: "sailed upon ", after: " that day", cssSelector: "#c5 > p:nth-child(3)" },
@@ -24,7 +29,7 @@ describe("enrichSelectionLocator (R1/R2)", () => {
     expect(out.type).toBe(base.type);
   });
 
-  it("R2: merges the current reading position's locations", () => {
+  it("merges the current reading position's locations", () => {
     const out = enrichSelectionLocator(
       base,
       { before: "x", after: "y" },
@@ -56,8 +61,8 @@ describe("toEpubPreferences", () => {
       fontSize: 9,
       lineHeight: 0.1,
     });
-    expect(prefs.fontSize).toBeLessThanOrEqual(1.8);
-    expect(prefs.lineHeight).toBeGreaterThanOrEqual(1.2);
+    expect(prefs.fontSize).toBe(FONT_SIZE_RANGE.max);
+    expect(prefs.lineHeight).toBe(LINE_HEIGHT_RANGE.min);
     expect(prefs.backgroundColor).toBe("#1A1410");
     expect(prefs.textColor).toBe("#F5EDDE");
   });

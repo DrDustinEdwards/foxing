@@ -3,13 +3,11 @@ import type { ReadPeoplePage, ReadRatings, ReadSeatPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markChapter, seedPeople, seedRelease } from "./read-fixture";
-import { db } from "./reads-seed";
-import { callApi, testApi } from "./test-api";
+import { callApi, testApi, db, json } from "./test-api";
 
 const served = testApi();
 const call = (path: string, init: Parameters<typeof callApi>[2] = {}) =>
   callApi(served, path, init);
-const json = async <T>(res: Response) => (await res.json()) as T;
 const page = async (user: string) => json<ReadSeatPage>(await call("/reads/read", { user }));
 const ratings = async (user: string, show = "") =>
   json<ReadRatings>(await call(`/reads/read/ratings${show}`, { user }));

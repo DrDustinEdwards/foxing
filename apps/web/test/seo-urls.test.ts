@@ -1,4 +1,4 @@
-import { escapeHtml } from "@dustinedwards/site-runtime/html";
+import { sitemapResponse } from "@drdustinedwards/site-helpers/sitemap";
 import { describe, expect, it } from "vitest";
 import {
   absoluteUrl,
@@ -15,6 +15,9 @@ describe("addresses in the sitemap and the head", () => {
     expect(journalTagPath("sci-fi")).toBe("/journal/tag/sci-fi");
     expect(journalTagPath("war & peace")).toBe("/journal/tag/war%20%26%20peace");
     expect(journalTagPath("a/b")).toBe("/journal/tag/a%2Fb");
+  });
+
+  it("give one canonical address whatever case was typed, and keep a tag's own case", () => {
     const canonical = (pathname: string) =>
       buildMeta({ title: "T", pathname }).find((m) => "tagName" in m && m.rel === "canonical");
     expect(canonical("/About")).toMatchObject({ href: "https://foxing.app/about" });
@@ -24,6 +27,9 @@ describe("addresses in the sitemap and the head", () => {
     expect(canonical("/Journal/tag/Gothic")).toMatchObject({
       href: "https://foxing.app/journal/tag/Gothic",
     });
+  });
+
+  it("show the site's picture for an article that has none", () => {
     const post = {
       slug: "a",
       title: "A",
@@ -35,9 +41,14 @@ describe("addresses in the sitemap and the head", () => {
     expect(articleLd(post).image).toBe("https://foxing.app/og/site");
   });
 
-  it("a <loc> is valid XML whatever the tag", () => {
-    const loc = escapeHtml(absoluteUrl(journalTagPath("<b>&")));
-    expect(loc).toBe("https://foxing.app/journal/tag/%3Cb%3E%26");
+  it("are valid XML in the sitemap whatever the tag or the picture's address", async () => {
+    const entry = {
+      loc: absoluteUrl(journalTagPath("<b>&")),
+      images: ["https://covers.foxing.app/a.jpg?w=1&h=2"],
+    };
+    const xml = await sitemapResponse([entry]).text();
+    expect(xml).toContain("<loc>https://foxing.app/journal/tag/%3Cb%3E%26</loc>");
+    expect(xml).toContain("https://covers.foxing.app/a.jpg?w=1&amp;h=2<");
   });
 });
 

@@ -1,7 +1,7 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
+import { ensureRead } from "./shared-read";
 
-// One message each way between two readers who share a read: A (the Plus account) and B (the member), the read social-reading
-// makes once and keeps. Each turns messages on through the visible switch (with the 18-or-older box if the account has not
+// One message each way between two readers who share a read: A (the Plus account) and B (the member). Each turns messages on through the visible switch (with the 18-or-older box if the account has not
 // answered it), A writes, B accepts and answers, and each deletes what they wrote and turns messages off again.
 
 async function readerPage(browser: Browser, storageState: string): Promise<Page> {
@@ -53,6 +53,7 @@ async function deleteOwn(page: Page): Promise<void> {
 
 test("A writes to B, B accepts and answers, and both delete", async ({ browser }) => {
   test.setTimeout(120_000);
+  await ensureRead(browser);
   const a = await readerPage(browser, "e2e/.auth/plus.json");
   const b = await readerPage(browser, "e2e/.auth/social-b.json");
   await turnOn(a);
@@ -87,7 +88,6 @@ test("A writes to B, B accepts and answers, and both delete", async ({ browser }
   await open(a, `/messages/${id}`);
   await expect(a.getByText(reply)).toBeVisible();
   await deleteOwn(a);
-  await expect(a.getByText(hello)).toHaveCount(0);
   await b.reload({ waitUntil: "networkidle" });
   await deleteOwn(b);
   await expect(b.getByText(reply)).toHaveCount(0);

@@ -2,7 +2,7 @@
 // sign in as. For the live one, run it after scripts/seed-e2e-passkeys.mjs has made the passkey.
 //
 // Env: E2E_PASSKEY_PRIVATE_KEY and E2E_SEED_BASE_URL (or PLAYWRIGHT_BASE_URL); optionally
-// E2E_EMAIL, E2E_USERNAME, and E2E_D1_REMOTE=true for the live D1 (e2e-account.mjs).
+// E2E_EMAIL, E2E_USERNAME, and E2E_D1_REMOTE=true for the live D1 (e2e/passkey.ts).
 import { EMAILS, seedAccount } from "./e2e-account.mjs";
 
 await seedAccount({

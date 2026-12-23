@@ -1,12 +1,11 @@
 import { env } from "cloudflare:test";
-import { createDb, dailyMessage, push, schema } from "@foxing/core";
+import { billing, dailyMessage, finishEndedReads, push, schema } from "@foxing/core";
 import type { TodayPage } from "@foxing/types";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 type Req = Parameters<typeof callApi>[2];
-const db = () => createDb(env.DB);
 const call = (path: string, req?: Req) => callApi(testApi(), path, req);
 
 const HOUR = 60 * 60 * 1000;
@@ -43,6 +42,12 @@ async function seedRead(id = "r1", title = "Emma in January") {
   }
 }
 
+/** Moves the read's dates, which are set around NOW, to be around `at`: GET /today runs on the real clock. */
+const moveRead = (at: number) =>
+  db()
+    .update(schema.readChapters)
+    .set({ opensAt: sql`${schema.readChapters.opensAt} + ${at - NOW}` });
+
 async function seat(userId: string, readId = "r1", status = "active", joinedHoursAgo = 100) {
   await db()
     .insert(schema.clubMembers)
@@ -76,33 +81,20 @@ const daily = async (userId: string) =>
 
 describe("Today and the daily message (api -> core -> D1)", () => {
   beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.notifications,
-      schema.annotations,
-      schema.readerChapters,
-      schema.readThroughs,
-      schema.readChapters,
-      schema.clubMembers,
-      schema.clubs,
-      schema.bookChapters,
-      schema.books,
-      schema.profiles,
-      schema.user,
-    ]) {
-      await d.delete(t);
-    }
+    await wipe();
     await seedUser("leader", "free", { timezone: "Asia/Tokyo" });
     await seedUser("ann", "free", { timezone: "America/New_York" });
     await seedBook("b1", { title: "Emma", author: "Jane Austen" });
     for (let i = 1; i <= 4; i++)
-      await d.insert(schema.bookChapters).values({
-        id: `c${i}`,
-        bookId: "b1",
-        position: i,
-        title: `Chapter ${i}`,
-        href: `${i}.xhtml`,
-      });
+      await db()
+        .insert(schema.bookChapters)
+        .values({
+          id: `c${i}`,
+          bookId: "b1",
+          position: i,
+          title: `Chapter ${i}`,
+          href: `${i}.xhtml`,
+        });
     await seedRead();
   });
 
@@ -112,20 +104,30 @@ describe("Today and the daily message (api -> core -> D1)", () => {
 
   it("gives each seat today's chapter, where to continue, the leader's additions and the streak", async () => {
     await seat("ann");
-    await finish("ann", 1, NOW - 49 * HOUR);
-    await db().insert(schema.annotations).values({
-      userId: "leader",
-      bookId: "b1",
-      clubId: "r1",
-      chapterId: "c4",
-      type: "note",
-      body: "Watch Mr Knightley here.",
-      visibility: "read",
-    });
+    const now = Date.now();
+    await moveRead(now);
+    await db()
+      .update(schema.readChapters)
+      .set({ intro: "A word before you start." })
+      .where(eq(schema.readChapters.chapterId, "c3"));
+    await finish("ann", 1, now - 49 * HOUR);
+    // One note on today's chapter, and one on tomorrow's, which has not opened.
+    await db()
+      .insert(schema.annotations)
+      .values(
+        ["c3", "c4"].map((chapterId) => ({
+          userId: "leader",
+          bookId: "b1",
+          clubId: "r1",
+          chapterId,
+          type: "note",
+          body: "Watch Mr Knightley here.",
+          visibility: "read",
+        })),
+      );
     const res = await call("/today", { user: "ann" });
     expect(res.status).toBe(200);
     const page = (await res.json()) as TodayPage;
-    // The real clock is long past these chapters' openings, so all four are open to the view: the newest is c4.
     expect(page.waiting).toEqual([]);
     expect(page.reads).toHaveLength(1);
     const [read] = page.reads;
@@ -136,8 +138,8 @@ describe("Today and the daily message (api -> core -> D1)", () => {
       book: { id: "b1", slug: "book-b1", title: "Emma", author: "Jane Austen", coverUrl: null },
     });
     expect(read.chapter).toMatchObject({
-      chapterId: "c4",
-      title: "Chapter 4",
+      chapterId: "c3",
+      title: "Chapter 3",
       isOpen: true,
       finishedAt: null,
       // The gate's row "seat, open, not finished": write yes (a shared note before finishing is accepted), group only once finished.
@@ -147,10 +149,10 @@ describe("Today and the daily message (api -> core -> D1)", () => {
     expect(read).toMatchObject({
       hasIntro: true,
       leaderNoteCount: 1,
-      behind: 2,
+      behind: 1,
       chaptersFinished: 1,
       chapterCount: 4,
-      nextOpensAt: null,
+      nextOpensAt: now + 22 * HOUR,
       streak: 0,
     });
     // The answer carries counts and titles, never the note or the intro.
@@ -200,7 +202,7 @@ describe("Today and the daily message (api -> core -> D1)", () => {
 
   it("leaves out a read the viewer has no seat in, and lists one that waits on them", async () => {
     await seat("ann", "r1", "invited");
-    await db().update(schema.readChapters).set({ opensAt: new Date() });
+    await moveRead(Date.now());
     const page = (await (await call("/today", { user: "ann" })).json()) as TodayPage;
     expect(page.reads).toEqual([]);
     expect(page.waiting).toHaveLength(1);
@@ -218,6 +220,33 @@ describe("Today and the daily message (api -> core -> D1)", () => {
     await db().update(schema.clubMembers).set({ status: "banned" });
     const none = (await (await call("/today", { user: "ann" })).json()) as TodayPage;
     expect(none).toEqual({ reads: [], waiting: [] });
+  });
+
+  it("leaves out a read whose last chapter opened over two weeks ago, for a seat and for an invitation", async () => {
+    await seedUser("bea");
+    await seat("ann");
+    await seat("bea", "r1", "invited");
+    const pages = () =>
+      Promise.all(
+        ["ann", "bea"].map(async (user) => {
+          const page = (await (await call("/today", { user })).json()) as TodayPage;
+          return [page.reads.length, page.waiting.length];
+        }),
+      );
+    await moveRead(Date.now() - 13 * 24 * HOUR);
+    expect(await pages()).toEqual([
+      [1, 0],
+      [0, 1],
+    ]);
+    await db()
+      .update(schema.readChapters)
+      .set({ opensAt: new Date(Date.now() - 15 * 24 * HOUR) });
+    // The five-minute job marks it finished.
+    expect(await finishEndedReads({ db: db(), client: billing.notConfiguredBilling() })).toBe(1);
+    expect(await pages()).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
   });
 
   it("writes one daily message at the reader's own time, naming what opened since the last one", async () => {
@@ -335,8 +364,7 @@ describe("Today and the daily message (api -> core -> D1)", () => {
 
 describe("notification settings, unsubscribe and push registration (api -> core -> D1)", () => {
   beforeEach(async () => {
-    const d = db();
-    for (const t of [schema.pushTokens, schema.profiles, schema.user]) await d.delete(t);
+    await wipe();
     await seedUser("ann");
   });
   const prefs = async () =>

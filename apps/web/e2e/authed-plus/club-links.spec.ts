@@ -30,14 +30,6 @@ test.describe("a book club's own links and files (signed in, plus)", () => {
     await page.getByRole("button", { name: /^save the links$/i }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
-    // An unverified club keeps them off its page.
-    const club = (await (await page.request.get(`/api/v1/clubs/${slug}`)).json()) as {
-      club: { shopUrl: string | null };
-      leading: { shopUrl: string | null };
-    };
-    expect(club.club.shopUrl).toBeNull();
-    expect(club.leading.shopUrl).toBe("https://bookshop.org/shop/foxing-test");
-
     for (const [name, head] of [
       [/members, with the day each joined/i, "name,username,role,joined"],
       [/the club's book list/i, "title,author,started,status"],

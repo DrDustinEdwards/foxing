@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 // A placeholder is not a name: it vanishes on input and screen readers do not reliably announce it. Every
-// <input> or <textarea> that has one must also be named by aria-label / aria-labelledby, or sit inside a <label>.
+// <input> or <textarea> that has one must also be named by aria-label / aria-labelledby, or sit inside a <label>. Only literal
+// tags are read: a component that takes a placeholder (Combobox, SearchSuggest, CommandMenu) requires a label of its caller.
 const files = import.meta.glob<string>("../app/**/*.tsx", {
   query: "?raw",
   import: "default",

@@ -1,10 +1,9 @@
 import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
-import * as seed from "./reads-seed";
-import { seedBook, seedUser } from "./test-api";
+import { api, post, seedChapters, seedRead, setRead } from "./reads-seed";
+import { DAY, db, seatOf, seedBook, seedUser, wipe } from "./test-api";
 
-const { DAY, api, db, post } = seed;
 type Club = { club: W.BookClubCard };
 type Clubs = { clubs: W.BookClubCard[] };
 
@@ -22,12 +21,10 @@ let owls: string;
 
 /** Two listed clubs and one that is link-only; "Night owls" is reading Dracula. */
 beforeEach(async () => {
-  await seed.wipe();
-  await db().delete(schema.userBooks);
-  await db().delete(schema.follows);
+  await wipe();
   for (const user of ["lead", "ann", "bob", "cy"]) await seedUser(user);
-  await seed.seedChapters("emma", 2, { title: "Emma", author: "Jane Austen", epubUrl: "x.epub" });
-  await seed.seedChapters("dracula", 2, {
+  await seedChapters("emma", 2, { title: "Emma", author: "Jane Austen", epubUrl: "x.epub" });
+  await seedChapters("dracula", 2, {
     title: "Dracula",
     author: "Bram Stoker",
     epubUrl: "x.epub",
@@ -65,8 +62,8 @@ describe("finding a book club", () => {
   });
 
   it("lists the club talked in most lately first, counting talk in its reads", async () => {
-    await seed.setRead(thursday, { createdAt: new Date(Date.now() - 3 * DAY) });
-    await seed.setRead(owls, { createdAt: new Date(Date.now() - 2 * DAY) });
+    await setRead(thursday, { createdAt: new Date(Date.now() - 3 * DAY) });
+    await setRead(owls, { createdAt: new Date(Date.now() - 2 * DAY) });
     expect(await found("")).toEqual(["Night owls", "Thursday readers"]);
     const made = await post(`/reads/${thursday}/threads`, "lead", { title: "Hello", body: "Hi." });
     expect(made.status).toBe(201);
@@ -98,8 +95,8 @@ describe("finding a book club", () => {
 
 describe("finding a read", () => {
   it("searches by the book's title and author, narrows by the book's genre, and suggests the same two ways", async () => {
-    const emma = await seed.seedRead("lead", "emma", [null, null], { title: "Slow Austen" });
-    const dracula = await seed.seedRead("ann", "dracula", [null, null], {
+    const emma = await seedRead("lead", "emma", [null, null], { title: "Slow Austen" });
+    const dracula = await seedRead("ann", "dracula", [null, null], {
       title: "October nights",
     });
     const titles = async (search: string) =>
@@ -151,7 +148,7 @@ describe("reading a book together", () => {
     // The next reader takes a seat in the same read, and asking twice changes nothing.
     expect((await together("ann")).body.id).toBe(made.body.id);
     expect((await together("ann")).body.id).toBe(made.body.id);
-    expect((await seed.seatOf(made.body.id, "ann"))?.status).toBe("active");
+    expect((await seatOf(made.body.id, "ann"))?.status).toBe("active");
     expect((await api<W.ReadsPage>("/reads?q=emma")).body.reads).toHaveLength(1);
 
     // A book with no chapters to read refuses, and leaves no draft behind.
@@ -161,7 +158,7 @@ describe("reading a book together", () => {
     expect(await db().select().from(schema.clubs)).toHaveLength(before);
 
     // A read from an earlier week is not this week's: the next reader opens a new one.
-    await seed.setRead(made.body.id, { createdAt: new Date(Date.now() - 8 * DAY) });
+    await setRead(made.body.id, { createdAt: new Date(Date.now() - 8 * DAY) });
     expect((await week("cy")).read).toBeNull();
     expect((await together("cy")).body.id).not.toBe(made.body.id);
   });

@@ -2,7 +2,6 @@ import { env } from "cloudflare:test";
 import {
   chapterText,
   storedBookReader,
-  createDb,
   finishedChapterIds,
   listChapters,
   savedPlace,
@@ -13,9 +12,8 @@ import { and, eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
 import { explodeBuffer } from "./explode-buffer";
-import { callApi, seedUser, testApi, uploadBook } from "./test-api";
+import { callApi, seedUser, testApi, uploadBook, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const api = testApi({ checkAdminAccess: async () => true });
 const words = (n: number, w: string) => Array.from({ length: n }, () => w).join(" ");
 const page = (body: string) => `<html><head><title>x</title></head><body>${body}</body></html>`;
@@ -152,21 +150,16 @@ describe("a book's chapters", () => {
 });
 
 describe("a saved position", () => {
-  it("reaches the chapter it is in and finishes nothing by itself", async () => {
+  it("reaches its chapter, and finishes one when the reader moves on or gets 95 percent through", async () => {
     expect(await save("ch-owner", "OEBPS/c1.xhtml", 0.1)).toEqual({
       reached: ["Chapter 1"],
       finished: [],
     });
-  });
-
-  it("finishes the chapter before when the reader moves on into the next", async () => {
+    // Moving on into the next chapter finishes the one before.
     expect(await save("ch-owner", "OEBPS/c1.xhtml", 0.6)).toEqual({
       reached: ["Chapter 1", "Chapter 2"],
       finished: ["Chapter 1"],
     });
-  });
-
-  it("finishes a chapter from 95 percent of its own text, across its files", async () => {
     // Chapter 3 is 300 words in one file and 100 in the next: the end of the first file is three quarters through.
     expect(await save("ch-owner", "OEBPS/c3.xhtml", 1)).toMatchObject({ finished: ["Chapter 2"] });
     expect(await save("ch-owner", "OEBPS/c3b.xhtml", 0.5)).toEqual({
@@ -177,11 +170,19 @@ describe("a saved position", () => {
       reached: ["Chapter 3"],
       finished: ["Chapter 3"],
     });
+    expect(await savedPlace(db(), "ch-owner", bookId)).toMatchObject({
+      chapter: { title: "Chapter 3" },
+      href: "OEBPS/c3b.xhtml",
+      progression: 0.9,
+    });
+    expect(await finishedChapterIds(db(), "ch-owner", bookId)).toEqual(
+      new Set([ids["Chapter 1"], ids["Chapter 2"], ids["Chapter 3"]]),
+    );
   });
 
   it("finishes nothing a jump passes over, and keeps the first times", async () => {
     // The phone names the file percent-encoded with a leading slash.
-    expect(await save("ch-jumper", "/OEBPS/c1.xhtml", 0)).toEqual({
+    expect(await save("ch-jumper", "/OEBPS/%631.xhtml", 0)).toEqual({
       reached: ["Chapter 1"],
       finished: [],
     });
@@ -203,17 +204,6 @@ describe("a saved position", () => {
       .where(eq(schema.readerChapters.userId, "ch-jumper"));
     expect(again).toEqual(first);
     expect(await finishedChapterIds(db(), "ch-jumper", jumpBookId)).toEqual(new Set());
-  });
-
-  it("is where savedPlace and finishedChapterIds read from", async () => {
-    expect(await savedPlace(db(), "ch-owner", bookId)).toMatchObject({
-      chapter: { title: "Chapter 3" },
-      href: "OEBPS/c3b.xhtml",
-      progression: 0.9,
-    });
-    expect(await finishedChapterIds(db(), "ch-owner", bookId)).toEqual(
-      new Set([ids["Chapter 1"], ids["Chapter 2"], ids["Chapter 3"]]),
-    );
   });
 });
 
@@ -338,7 +328,7 @@ describe("the book as one file", () => {
 });
 
 describe("a catalog book", () => {
-  it("gets its chapters from the stored files: by the admin fill, or the first time anyone asks", async () => {
+  beforeAll(async () => {
     await seedUser("admin");
     const { files } = await explodeBuffer(await epub());
     for (const s of ["cat-one", "cat-two"]) {
@@ -365,7 +355,9 @@ describe("a catalog book", () => {
       language: "en",
       epubUrl: "https://example.com/x.epub",
     });
+  });
 
+  it("gets its chapters from the stored files: by the admin fill, or the first time anyone asks", async () => {
     const fill = async (body: unknown) =>
       (await (
         await callApi(api, "/admin/catalog/chapters/fill", { method: "POST", user: "admin", body })
@@ -392,10 +384,8 @@ describe("a catalog book", () => {
         .status,
     ).toBe(403);
   });
-});
 
-describe("a stored catalog book's contents", () => {
-  it("get their anchors from the book's own files, once, and can be put back", async () => {
+  it("gets the anchors of its contents from its own files, once, and can be put back", async () => {
     type Answer = {
       changed: string[];
       same: number;
@@ -432,7 +422,7 @@ describe("a listing", () => {
   const titles = (l: BookChapters) => l.chapters.map((c) => c.title);
   let listing: BookChapters & { book: { id: string } };
 
-  it("is a book with a typed chapter list and no text, found by title", async () => {
+  beforeAll(async () => {
     const res = await callApi(api, "/listings", {
       method: "POST",
       user: "ch-lister",
@@ -444,6 +434,9 @@ describe("a listing", () => {
     });
     expect(res.status).toBe(201);
     listing = await res.json();
+  });
+
+  it("is a book with a typed chapter list and no text, found by title", async () => {
     expect(titles(listing)).toEqual(["Roots", "Trunk", "Crown"]);
     expect(listing.chapters[0]).toMatchObject({ href: null, fragment: null, status: "ready" });
 

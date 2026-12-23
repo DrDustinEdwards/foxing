@@ -1,10 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { failApiWrite } from "../helpers";
 
-// Signed-in library writes, driven through ONLY the visible controls with a REAL
-// session (auth.setup.ts signed in through the form). This is the coverage the
-// deleted header-session integration test pretended to give: a real page, a
-// hydrated control, a real click, and an assertion on what the user sees.
 const slug = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
 
 test.describe("library writes (signed in)", () => {

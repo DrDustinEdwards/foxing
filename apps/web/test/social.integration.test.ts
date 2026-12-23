@@ -1,8 +1,7 @@
 import { schema, socialDomain } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "./reads-seed";
-import { callApi, seedUser, testApi, seedBook } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 

@@ -1,11 +1,8 @@
-import { env } from "cloudflare:test";
 import { readShelfFile, sendShelf, shelfImportWords } from "@foxing/client/shelf-file";
-import { createDb, eraseAccountData, schema } from "@foxing/core";
+import { eraseAccountData, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { callApi, noMoney, seedBook, seedUser, testApi } from "./test-api";
-
-const db = () => createDb(env.DB);
+import { beforeEach, describe, expect, it } from "vitest";
+import { callApi, noMoney, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,ISBN,ISBN13,My Rating,Date Read,Exclusive Shelf,My Review
 1,"Pride and Prejudice","Jane Austen","Austen, Jane","=""0141439513""","=""9780141439518""",5,2024/03/09,read,"Loved it, twice."
@@ -42,6 +39,8 @@ const shelf = (userId: string) =>
     .from(schema.userBooks)
     .innerJoin(schema.books, eq(schema.userBooks.bookId, schema.books.id))
     .where(eq(schema.userBooks.userId, userId));
+
+beforeEach(wipe);
 
 describe("importing shelves from Goodreads and StoryGraph", () => {
   it("reads both files, and nothing from a file that is neither", () => {
@@ -120,22 +119,26 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     ).toHaveLength(2);
   });
 
-  it("gives each reader their own kept book, removes it with the account, and refuses a signed-out or oversized request", async () => {
+  const row = { title: "Only Mine", author: "A Writer", status: "want" };
+  const made = () =>
+    db()
+      .select({ addedBy: schema.books.addedBy })
+      .from(schema.books)
+      .where(and(eq(schema.books.source, "import"), eq(schema.books.title, "Only Mine")));
+
+  it("gives each reader their own kept book, and removes it with the account", async () => {
     await seedUser("imp_b");
     await seedUser("imp_c");
-    const row = { title: "Only Mine", author: "A Writer", status: "want" };
     await send("imp_b", [row]);
     await send("imp_c", [row]);
-    const made = () =>
-      db()
-        .select({ addedBy: schema.books.addedBy })
-        .from(schema.books)
-        .where(and(eq(schema.books.source, "import"), eq(schema.books.title, "Only Mine")));
     expect((await made()).map((b) => b.addedBy).sort()).toEqual(["imp_b", "imp_c"]);
 
     await eraseAccountData(db(), "imp_b", {}, noMoney());
     expect((await made()).map((b) => b.addedBy)).toEqual(["imp_c"]);
+  });
 
+  it("refuses a request that is signed out, too long or of a shelf that is not one", async () => {
+    await seedUser("imp_c");
     expect((await send("", [row])).status).toBe(401);
     expect(
       (

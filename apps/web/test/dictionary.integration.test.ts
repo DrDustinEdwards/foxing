@@ -1,8 +1,7 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import type { DictionaryEntry } from "@foxing/types";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callApi, testApi } from "./test-api";
+import { callApi, testApi, db } from "./test-api";
 
 const lookup = async (word: string, user: string | undefined = "reader", query = "") => {
   const res = await callApi(testApi(), `/dictionary/${encodeURIComponent(word)}${query}`, { user });
@@ -11,39 +10,40 @@ const lookup = async (word: string, user: string | undefined = "reader", query =
 
 describe("GET /dictionary/:word", () => {
   beforeAll(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.dictionaryWords);
-    await db.insert(schema.dictionaryWords).values([
-      {
-        language: "en",
-        word: "fox",
-        senses: [["noun", "A red or silver carnivore.", "The fox ran."]],
-      },
-      {
-        language: "en",
-        word: "foxes",
-        senses: [
-          ["noun", "plural of fox", null, "fox"],
-          ["verb", "third-person singular of fox", null, "fox"],
-        ],
-      },
-      { language: "en", word: "Polish", senses: [["adjective", "Of Poland.", null]] },
-      { language: "en", word: "em", senses: [["noun", "A unit of type.", null]] },
-      { language: "en", word: "'em", senses: [["pronoun", "them", null]] },
-      { language: "en", word: "e.g.", senses: [["adverb", "for example", null]] },
-      {
-        language: "en",
-        word: "seraphim",
-        senses: [
-          ["noun", "plural of seraph", null, "seraph"],
-          ["noun", "plural of saraph", null, "saraph"],
-        ],
-      },
-      { language: "en", word: "seraph", senses: [["noun", "An angel.", null]] },
-      { language: "en", word: "saraph", senses: [["noun", "A fiery serpent.", null]] },
-      { language: "en", word: "polish", senses: [["verb", "To make shiny.", null]] },
-      { language: "fr", word: "renard", senses: [["noun", "fox", null]] },
-    ]);
+    await db().delete(schema.dictionaryWords);
+    await db()
+      .insert(schema.dictionaryWords)
+      .values([
+        {
+          language: "en",
+          word: "fox",
+          senses: [["noun", "A red or silver carnivore.", "The fox ran."]],
+        },
+        {
+          language: "en",
+          word: "foxes",
+          senses: [
+            ["noun", "plural of fox", null, "fox"],
+            ["verb", "third-person singular of fox", null, "fox"],
+          ],
+        },
+        { language: "en", word: "Polish", senses: [["adjective", "Of Poland.", null]] },
+        { language: "en", word: "em", senses: [["noun", "A unit of type.", null]] },
+        { language: "en", word: "'em", senses: [["pronoun", "them", null]] },
+        { language: "en", word: "e.g.", senses: [["adverb", "for example", null]] },
+        {
+          language: "en",
+          word: "seraphim",
+          senses: [
+            ["noun", "plural of seraph", null, "seraph"],
+            ["noun", "plural of saraph", null, "saraph"],
+          ],
+        },
+        { language: "en", word: "seraph", senses: [["noun", "An angel.", null]] },
+        { language: "en", word: "saraph", senses: [["noun", "A fiery serpent.", null]] },
+        { language: "en", word: "polish", senses: [["verb", "To make shiny.", null]] },
+        { language: "fr", word: "renard", senses: [["noun", "fox", null]] },
+      ]);
   });
 
   it("is for signed-in readers", async () => {

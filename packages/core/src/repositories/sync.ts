@@ -27,7 +27,6 @@ function changedFields(op: SyncOp, keys: string[]): Record<string, unknown> {
 export type Existing = { updatedAt: number } | null;
 
 export type SyncAdapter = {
-  appendOnly?: boolean;
   probe(db: Db, userId: string, op: SyncOp): Promise<Existing>;
   insert(db: Db, userId: string, op: SyncOp): Promise<void>;
   update(db: Db, userId: string, op: SyncOp): Promise<void>;
@@ -144,8 +143,8 @@ const userBookAdapter: SyncAdapter = {
   keyOf: (row) => row.bookId as string,
 };
 
-const sessionAdapter: SyncAdapter = {
-  appendOnly: true,
+// A queued session is written by domain/library.ts, with the streak it counts toward.
+const sessionAdapter: Omit<SyncAdapter, "insert" | "update" | "remove"> = {
   async probe(db, userId, op) {
     const [row] = await db
       .select({ createdAt: readingSessions.createdAt })
@@ -153,25 +152,6 @@ const sessionAdapter: SyncAdapter = {
       .where(and(eq(readingSessions.id, op.id), eq(readingSessions.userId, userId)))
       .limit(1);
     return row ? { updatedAt: row.createdAt?.getTime() ?? 0 } : null;
-  },
-  async insert(db, userId, op) {
-    const p = (op.payload ?? {}) as Record<string, unknown>;
-    await db.insert(readingSessions).values({
-      id: op.id,
-      userId,
-      bookId: p.bookId as string,
-      startedAt: new Date(p.startedAt as number),
-      endedAt: toDate(p.endedAt as number | null),
-      pagesRead: (p.pagesRead as number) ?? 0,
-      avgWpm: (p.avgWpm as number | null) ?? null,
-      lastWpm: (p.lastWpm as number | null) ?? null,
-    });
-  },
-  async update() {
-    /* append-only: never reached (resolver returns noop) */
-  },
-  async remove() {
-    /* append-only */
   },
   async listAll(db, userId) {
     return db.select().from(readingSessions).where(eq(readingSessions.userId, userId));

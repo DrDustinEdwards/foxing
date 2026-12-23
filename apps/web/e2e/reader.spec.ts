@@ -1,12 +1,8 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousViolations, readerPosition } from "./helpers";
 
-// Reader smoke. Against the live preview it needs the book's RWPM in R2; locally
-// it runs against the one --local-exploded book seeded into miniflare R2 + D1.
-// The authed annotation flow (highlight persists across reload, multi-occurrence
-// re-anchor) is verified in the dogfood gate; here we cover open + render +
-// paginate + TOC jump + AA on the reader chrome, all anonymous.
-const SLUG = "sailing-alone-around-the-world-slocum";
+// The reader signed out: open, turn a page, jump by the contents, and the chrome's accessibility.
+const SLUG = process.env.E2E_BOOK_SLUG ?? "said-the-fisherman-pickthall";
 
 // Readium renders each resource into a blob-URL iframe (a prev/current/next pool).
 // Wait until at least one holds real prose (a comfortable amount of text).
@@ -38,32 +34,25 @@ test.describe("reader", { tag: "@live" }, () => {
     await expect(page.getByRole("status")).toHaveCount(0);
     await expect(page.getByLabel("Reading progress")).toBeVisible();
 
-    // Paginate forward (smoke: no crash, text still present).
+    const start = await readerPosition(page);
     await page.getByRole("button", { name: "Next page" }).click();
-    await waitForRenderedText(page);
+    await expect.poll(() => readerPosition(page)).not.toBe(start);
 
-    // TOC drawer opens; a chapter jump closes it and renders that chapter's prose.
+    // A chapter picked in the contents closes them and lands at the start of another of the book's files ("<file>@0").
+    const turned = await readerPosition(page);
     await page.getByRole("button", { name: "Contents" }).click();
     const toc = page.getByRole("navigation", { name: /table of contents/i });
     await expect(toc).toBeVisible();
-    const entries = toc.getByRole("button");
-    const count = await entries.count();
-    await entries.nth(Math.min(8, count - 1)).click();
+    await toc.getByRole("button").nth(8).click();
     await expect(toc).toHaveCount(0);
-    await waitForRenderedText(page, 300);
+    await expect.poll(() => readerPosition(page)).not.toBe(turned);
+    await waitForRenderedText(page);
   });
 
   test("reader chrome has no serious/critical accessibility violations", async ({ page }) => {
     await page.goto(`/read/${SLUG}`);
     await waitForRenderedText(page);
     // Scan our chrome only; the book content iframe is publisher HTML we do not own.
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .exclude('[data-testid="reader-container"]')
-      .analyze();
-    const serious = results.violations.filter(
-      (v) => v.impact === "serious" || v.impact === "critical",
-    );
-    expect(serious).toEqual([]);
+    await expectNoSeriousViolations(page, '[data-testid="reader-container"]');
   });
 });

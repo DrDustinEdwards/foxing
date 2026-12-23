@@ -1,9 +1,7 @@
 // One read to test the gate, notes and talk against: a writer's release, three one-file chapters, a published read of it.
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
-import { seedBook, seedUser } from "./test-api";
+import { schema } from "@foxing/core";
+import { seedBook, seedUser, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 export const NOW = new Date();
 export const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
 

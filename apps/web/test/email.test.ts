@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { push } from "@foxing/core";
 import { sendMagicLinkEmail, sendNotificationEmail } from "../app/lib/email.server";
 
-// The e2e accounts use .invalid addresses; mail to one only bounces and costs foxing.app its sending reputation.
+// The throwaway e2e accounts use .invalid addresses; mail to one only bounces and costs foxing.app its sending reputation.
 describe("transactional mail", () => {
   const sent: unknown[] = [];
+  beforeEach(() => void sent.splice(0));
   const env = {
     EMAIL: { send: async (m: unknown) => (sent.push(m), { messageId: "m" }) },
     EMAIL_FROM: "no-reply@foxing.app",
@@ -33,7 +34,6 @@ describe("transactional mail", () => {
   type Sent = { subject: string; html: string; text: string; headers: Record<string, string> };
 
   it("a notification email carries its category's unsubscribe link and the one-click headers", async () => {
-    sent.length = 0;
     const withKey = {
       ...env,
       EMAIL_LINK_SECRET: "sample-secret",
@@ -61,7 +61,6 @@ describe("transactional mail", () => {
   });
 
   it("refuses to send a notification email when it cannot sign the unsubscribe link", async () => {
-    sent.length = 0;
     await expect(sendNotificationEmail(env, notification)).rejects.toThrow("not_configured");
     expect(sent).toEqual([]);
   });

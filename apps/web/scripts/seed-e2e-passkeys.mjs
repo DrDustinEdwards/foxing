@@ -5,8 +5,8 @@
 // printed). A local D1 takes any key: set E2E_PASSKEY_PRIVATE_KEY and run seed-e2e-user.mjs.
 import { execSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { passkeyRowSql, privateKey } from "../e2e/passkey.ts";
-import { d1, EMAILS, remote } from "./e2e-account.mjs";
+import { d1, passkeyRowSql, privateKey, remote } from "../e2e/passkey.ts";
+import { EMAILS } from "./e2e-account.mjs";
 
 if (!remote) throw new Error("This replaces the live accounts' key: set E2E_D1_REMOTE=true.");
 

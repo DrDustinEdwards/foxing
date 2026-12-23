@@ -1,7 +1,6 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import {
   addUpload,
-  createDb,
   diaryDomain,
   eraseAccountData,
   getRecommendations,
@@ -25,12 +24,11 @@ import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { loader as ogBook } from "../app/routes/og-book";
-import { callApi, noMoney, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, noMoney, seedBook, seedUser, testApi, db } from "./test-api";
 
 // The card's drawing is WebAssembly this pool cannot load; what is tested is whose book gets one.
 vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response("card") }));
 
-const db = () => createDb(env.DB);
 const MB = 1024 * 1024;
 
 const CONTAINER = `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`;

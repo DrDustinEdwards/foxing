@@ -61,7 +61,7 @@ test.describe("app shell", () => {
     expect(hrefs.size).toBeGreaterThan(0);
     for (const href of hrefs) {
       const res = await page.request.get(href);
-      expect(res.status(), `${href} returned ${res.status()}`).not.toBe(404);
+      expect(res.status(), href).toBe(200);
     }
   });
 
