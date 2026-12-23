@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+import backupRules from "../plugins/with-backup-rules.js";
+
 const files = new Map<string, string>();
 type Answer = { status: number; headers: Record<string, string> };
 const BOOK = { "Content-Type": "application/epub+zip" };
@@ -11,9 +13,13 @@ let signInReadable = true;
 let sent: Record<string, string> = {};
 
 vi.mock("expo-file-system/legacy", () => ({
-  cacheDirectory: "doc/",
-  documentDirectory: "old/",
-  getInfoAsync: async (path: string) => ({ exists: files.has(path) }),
+  cacheDirectory: "cache/",
+  documentDirectory: "doc/",
+  getInfoAsync: async (path: string) => ({
+    exists: Array.from(files.keys()).some(
+      (name) => name === path || (path.endsWith("/") && name.startsWith(path)),
+    ),
+  }),
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async (dir: string) =>
     Array.from(files.keys())
@@ -54,10 +60,25 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@foxing/client", () => ({ bookFilePath: (id: string) => `/books/${id}/file` }));
 vi.mock("@tanstack/react-query", () => ({ onlineManager: { isOnline: () => online } }));
 
-const { bookFileKey, clearBookFiles, ensureBookFile } = await import("../lib/book-file");
+const excluded: string[] = [];
+let markable = true;
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("expo", () => ({
+  requireNativeModule: () => ({
+    exclude: async (folder: string) => {
+      if (!markable) throw new Error("no such folder");
+      excluded.push(folder);
+    },
+  }),
+}));
+const reported = vi.fn();
+vi.mock("@sentry/react-native", () => ({ captureException: reported }));
+
+const { bookFileKey, clearBookFiles, downloadedBooks, ensureBookFile, removeBookFile } =
+  await import("../lib/book-file");
 
 const key = bookFileKey("reader-1", "book-1");
-const file = "doc/books/reader-1/book-1.epub";
+const file = "doc/offline/reader-1/book-1.epub";
 
 beforeEach(() => {
   files.clear();
@@ -156,10 +177,53 @@ test("sign-out deletes every reader's files, and a download still running keeps 
   answer = "hang";
   const opening = ensureBookFile(key).catch((e: Error) => e.message);
   await new Promise((done) => setTimeout(done));
-  files.set("doc/books/reader-2/book-1.epub", "theirs");
-  files.set("old/books/reader-2/book-1.epub", "an earlier build's copy");
+  files.set("doc/offline/reader-2/book-1.epub", "theirs");
+  files.set("doc/books/reader-2/book-1.epub", "an earlier build's copy");
+  files.set("cache/books/reader-2/book-1.epub", "another's");
   await clearBookFiles();
   finish({ status: 200, headers: BOOK });
-  expect(await opening).toContain("signed out");
+  expect(await opening).toContain("stopped");
   expect(files.size).toBe(0);
+});
+
+test("a book survives the phone emptying its caches, and opens with no connection", async () => {
+  answer = { status: 200, headers: BOOK };
+  await open();
+  for (const name of Array.from(files.keys())) if (name.startsWith("cache/")) files.delete(name);
+  online = false;
+  answer = new Error("no connection");
+  expect(await open()).toBe(file);
+  expect(files.get(file)).toBe("new book");
+});
+
+test("the folder is left out of the phone's backup, and a book opens even when it cannot be marked", async () => {
+  answer = { status: 200, headers: BOOK };
+  excluded.length = 0;
+  await open();
+  expect(excluded).toEqual(["doc/offline/"]);
+  markable = false;
+  expect(await open()).toBe(file);
+  expect(reported).toHaveBeenCalledOnce();
+  markable = true;
+  // Android's rules name the same folder.
+  for (const rules of Object.values<string>(backupRules.FILES))
+    expect(rules.match(/domain="file" path="([^"]+)"/g)).toEqual(
+      Array.from(rules.matchAll(/domain="sharedpref"/g), () => 'domain="file" path="offline/"'),
+    );
+});
+
+test("removing a download takes that book alone, and a check under way does not bring it back", async () => {
+  const other = "doc/offline/reader-1/book-2.epub";
+  files.set(file, "old book").set(`${file}.etag`, '"v1"');
+  files.set(other, "another book").set("doc/offline/reader-1/pages.json", "{}");
+  expect((await downloadedBooks("reader-1")).toSorted()).toEqual(["book-1", "book-2"]);
+  answer = "hang";
+  await open();
+  files.set(`${file}.next`, "a newer copy").set(`${file}.next.etag`, '"v2"');
+  await removeBookFile(key);
+  finish({ status: 200, headers: BOOK });
+  await new Promise((done) => setTimeout(done));
+  expect(Array.from(files.keys())).toEqual([other, "doc/offline/reader-1/pages.json"]);
+  expect(await downloadedBooks("reader-1")).toEqual(["book-2"]);
+  expect(await downloadedBooks("reader-2")).toEqual([]);
 });
