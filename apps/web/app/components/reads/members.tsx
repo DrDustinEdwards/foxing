@@ -1,17 +1,15 @@
 import { useState } from "react";
-import {
-  useCancelOrder,
-  useLeaveRead,
-  useReadPeople,
-  useRefundOrder,
-  useUpdateSeat,
-} from "@foxing/client";
+import { useCancelOrder, useLeaveRead, useRefundOrder, useUpdateSeat } from "@foxing/client";
+import { useMembers } from "@foxing/client/book-clubs";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { money, personName, priceWords } from "@foxing/client/read-words";
+import { BELL, LEAVE_WORDS, progressWords } from "@foxing/client/talk-words";
 import type { GroupBell, Order, ReadPeoplePage, ReadPrice } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
+import { useRouteLoaderData } from "react-router";
+import type { loader as RootLoader } from "~/root";
 import { FormError, ShowMore } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
@@ -24,8 +22,8 @@ export function Members({
   title: string;
   first?: ReadPeoplePage;
 }) {
-  const list = useReadPeople(readId);
-  const people = list.data?.pages.flatMap((p) => p.people) ?? first?.people ?? [];
+  const { list, people } = useMembers(readId, first);
+  const me = useRouteLoaderData<typeof RootLoader>("root")?.navUser?.username;
   return (
     <section className="cap-stack" data-gap="4">
       <h2 className="cap-title" data-size="4">
@@ -45,14 +43,13 @@ export function Members({
                 personName(null)
               )}
               {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
-              {p.progress && p.progress.of > 0 ? (
-                <span data-tone="dim">
-                  {" "}
-                  · {p.progress.finished} of {p.progress.of}
-                  {p.progress.stopped ? ", stopped reading" : ""}
-                  {p.progress.again ? ", reading again" : ""}
-                </span>
+              {p.profile && p.profile.username !== me ? (
+                <>
+                  {" · "}
+                  <Link to={`/messages?to=${p.userId}`}>Message</Link>
+                </>
               ) : null}
+              {progressWords(p) ? <span data-tone="dim"> · {progressWords(p)}</span> : null}
             </li>
           ))}
         </ul>
@@ -61,12 +58,6 @@ export function Members({
     </section>
   );
 }
-
-const BELL: { value: GroupBell; label: string }[] = [
-  { value: "all", label: "Everything" },
-  { value: "replies", label: "Only replies to me" },
-  { value: "off", label: "Nothing" },
-];
 
 /** The bell: what this read or club may tell the reader about. News of their own seat and money always comes. */
 export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) {
@@ -172,13 +163,11 @@ export function Leave({
       <label className="cap-cluster" data-gap="3">
         <input type="checkbox" checked={takeDown} onChange={(e) => setTakeDown(e.target.checked)} />
         <span className="cap-text" data-size="small" data-face="ui">
-          Take down what I wrote here as I go
+          {LEAVE_WORDS.ask}
         </span>
       </label>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        {takeDown
-          ? "Your posts will show as taken down, and the notes you shared here become yours alone."
-          : "Your posts and shared notes stay for the others."}
+        {takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}
       </p>
       <div className="cap-cluster" data-gap="3">
         <button

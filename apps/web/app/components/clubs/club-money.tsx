@@ -1,3 +1,4 @@
+import { useAsksForm } from "../reads/join-asks";
 // A club's money on its pages: a meeting's ticket or shared cost, a seat given to someone else, and a donation. Every payment
 // leaves for Stripe's checkout and comes back to the page it started from.
 import { useMe } from "@foxing/client";
@@ -9,23 +10,22 @@ import {
   useMeetingCheckout,
   useSetMeetingMoney,
 } from "@foxing/client";
+import {
+  meetingMoneyDraft,
+  meetingMoneyFrom,
+  meetingMoneyLine,
+  typedCents,
+} from "@foxing/client/money-forms";
 import { money, priceWords } from "@foxing/client/read-words";
 import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
-import { useAsksFields } from "~/components/reads/join-asks";
 import { AdultStep } from "~/components/adult-step";
 
 const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
 };
-/** A dollar amount someone typed, in cents: null when the field is empty, NaN when it is not an amount. "$1,000" is read as 1000. */
-const cents = (form: FormData, name: string) => {
-  const typed = String(form.get(name) ?? "").replace(/[$,\s]/g, "");
-  if (!typed) return null;
-  const n = Math.round(Number(typed) * 100);
-  return n > 0 ? n : NaN;
-};
+const typed = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 /**
  * A meeting's money, as every member sees it: the ticket's price, or the cost, what it was for, what each person pays toward it
@@ -50,35 +50,31 @@ export function MeetingMoney({
   const set = useSetMeetingMoney(meeting.id);
   const checkout = useMeetingCheckout(meeting.id);
   const [open, setOpen] = useState(false);
-  const [shared, setShared] = useState(!!m?.costCents);
-  const [unread, setUnread] = useState(false);
+  const draft = meetingMoneyDraft(m);
+  const [shared, setShared] = useState(draft.shared);
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const [amount, each] = [cents(form, "amount"), shared ? cents(form, "each") : null];
-    // An amount that cannot be read is never sent as "none": a shared cost would be saved as a ticket.
-    const bad = Number.isNaN(amount) || Number.isNaN(each) || (shared && (!amount || !each));
-    setUnread(bad);
-    if (bad) return;
-    const saved = await set.run({
-      priceCents: shared ? each : amount,
-      costCents: shared ? amount : null,
-      costNote: shared ? String(form.get("note") ?? "").trim() || null : null,
+    const input = meetingMoneyFrom({
+      shared,
+      amount: typed(form, "amount"),
+      each: typed(form, "each"),
+      note: typed(form, "note"),
     });
+    setProblem(typeof input === "string" ? input : null);
+    if (typeof input === "string") return;
+    const saved = await set.run(input);
     if (saved) setOpen(false);
   }
 
   const mine = m?.paidBy.includes(viewerId);
-  const usd = (n: number | null) => money(n ?? 0, "usd");
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       {m ? (
         <p className="cap-text" data-size="small" data-face="ui">
-          {m.costCents
-            ? `${m.costNote ?? "Shared cost"} ${usd(m.costCents)} · ${usd(m.priceCents)} each`
-            : `Ticket ${usd(m.priceCents)}`}
-          {` · ${usd(m.paidCents)} paid by ${m.paidBy.length}`}
+          {meetingMoneyLine(m)}
         </p>
       ) : null}
       {m && mayPay && !mine && !owner && m.dueCents > 0 ? (
@@ -89,7 +85,7 @@ export function MeetingMoney({
           disabled={checkout.pending}
           onClick={() => void checkout.run().then(leave)}
         >
-          {m.costCents ? "Pay your share" : "Buy a ticket"} ({usd(m.dueCents)})
+          {m.costCents ? "Pay your share" : "Buy a ticket"} ({money(m.dueCents, "usd")})
         </button>
       ) : null}
       {m && mine ? (
@@ -120,7 +116,7 @@ export function MeetingMoney({
               shared ? "The whole cost in US dollars" : "Ticket price in US dollars; empty for none"
             }
             placeholder={shared ? "The whole cost in US dollars" : "Ticket price in US dollars"}
-            defaultValue={m ? String((m.costCents ?? m.priceCents ?? 0) / 100) : ""}
+            defaultValue={draft.amount}
             className="cap-input"
           />
           {shared ? (
@@ -131,7 +127,7 @@ export function MeetingMoney({
                 required
                 aria-label="What each person pays in US dollars"
                 placeholder="What each person pays"
-                defaultValue={m?.costCents ? String((m.priceCents ?? 0) / 100) : ""}
+                defaultValue={draft.each}
                 className="cap-input"
               />
               <input
@@ -139,7 +135,7 @@ export function MeetingMoney({
                 maxLength={120}
                 aria-label="What the cost was for"
                 placeholder="What the cost was for"
-                defaultValue={m?.costNote ?? ""}
+                defaultValue={draft.note}
                 className="cap-input"
               />
             </>
@@ -152,11 +148,7 @@ export function MeetingMoney({
       {underAge && mayPay && m && !mine ? (
         <AdultStep why="Paying needs you to be 18 or over." />
       ) : null}
-      <FormError
-        error={
-          unread ? "Enter each amount in dollars, like 8 or 8.50." : (checkout.error ?? set.error)
-        }
-      />
+      <FormError error={problem ?? checkout.error ?? set.error} />
     </div>
   );
 }
@@ -192,7 +184,7 @@ export function GiveSection({
   async function onGive(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // An amount that cannot be read is sent as nothing, and the server says what it takes.
-    const amountCents = cents(new FormData(e.currentTarget), "amount") || 0;
+    const amountCents = typedCents(typed(new FormData(e.currentTarget), "amount")) || 0;
     leave(await give.run({ amountCents }));
   }
 
@@ -248,25 +240,26 @@ export function GiveSection({
 /** The page a gift's link opens: one button takes the seat. */
 export function ClaimGift({
   code,
-  asks,
+  asked,
   onClaimed,
 }: {
   code: string;
-  asks: { rules: string | null; questions: string[] };
+  /** The rules and questions the place comes with. */
+  asked: { rules: string | null; questions: string[] };
   onClaimed: (readId: string) => void;
 }) {
   const claim = useClaimGift();
-  const form = useAsksFields(asks);
+  const asks = useAsksForm({ data: asked });
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
-      {form.fields}
+      {asks.fields}
       <button
         type="button"
         className="cap-btn"
         data-variant="primary"
-        disabled={claim.pending || !form.ready}
+        disabled={claim.pending || !asks.ready}
         onClick={() =>
-          void claim.run({ code, ...form.input }).then((done) => done && onClaimed(done.readId))
+          void claim.run({ code, ...asks.input }).then((done) => done && onClaimed(done.readId))
         }
       >
         Take your place

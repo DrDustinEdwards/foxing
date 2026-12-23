@@ -216,8 +216,8 @@ const holds = (list: MyReads, readId?: string) =>
 
 /**
  * A leads a read of the book that has started, with every chapter open, and B holds a seat in it. Made once and found again on
- * later runs, whatever it is called: A's own calls make, schedule and publish it, and B's own call joins it. Answers its title and
- * the title of its first open chapter.
+ * later runs, whatever it is called: A's own calls make, schedule and publish it, and B's own calls join it and mark its first open
+ * chapter finished, which opens that chapter's talk to B. Answers its title and that chapter's title.
  */
 async function ensureRead(browser: Browser): Promise<{ title: string; chapter: string }> {
   const a = await apiOf(browser, "e2e/.auth/plus.json");
@@ -245,7 +245,7 @@ async function ensureRead(browser: Browser): Promise<{ title: string; chapter: s
     };
   }
   type ReadPage = {
-    chapters: { title: string; isOpen: boolean; opensAt: number | null }[];
+    chapters: { chapterId: string; title: string; isOpen: boolean; opensAt: number | null }[];
     leading: { joinCode: string | null } | null;
   };
   const page = (await a.get(`/reads/${read.id}`)) as ReadPage;
@@ -272,6 +272,7 @@ async function ensureRead(browser: Browser): Promise<{ title: string; chapter: s
   }
   const first = ((await a.get(`/reads/${read.id}`)) as ReadPage).chapters.find((c) => c.isOpen);
   expect(first, "the read has no open chapter").toBeDefined();
+  await b.send("PUT", `/books/${book.bookId}/chapters/${first!.chapterId}/finished`, {});
   await a.close();
   await b.close();
   return { title: read.title, chapter: first!.title };
@@ -334,7 +335,12 @@ test.describe("social reading: three-reader gate", () => {
     // Reply via the visible composer in the popover.
     const replyText = `I noticed that too. Read ${Date.now().toString(36)}.`;
     await attribution.getByPlaceholder(/reply to this passage/i).fill(replyText);
+    // The popover shows the reply before the server answers, so what is checked is the server's answer.
+    const saved = b.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/annotations"),
+    );
     await attribution.getByRole("button", { name: /^reply$/i }).click();
+    expect((await saved).status()).toBe(201);
     await expect(attribution.getByText(replyText)).toBeVisible();
 
     const c = await openReader(browser, "e2e/.auth/social-c.json", chapter);

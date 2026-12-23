@@ -24,6 +24,7 @@ import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../re
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
+import { owesAsks, requireRoom } from "./seats";
 import {
   type Buyer,
   type OpenedCheckout,
@@ -37,7 +38,6 @@ import {
 } from "./checkout";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
-import { requireLetIn } from "./seats";
 
 export type Money = { db: Db; client: BillingClient };
 export type { Buyer };
@@ -54,6 +54,9 @@ function view(order: Order, refundableNow: number): W.Order {
     kind: order.kind as W.Order["kind"],
     readId: order.clubId,
     meetingId: order.meetingId,
+    provider: order.provider as W.Order["provider"],
+    storeOwesRefund:
+      order.provider !== "stripe" && order.status === "expired" && order.providerRef !== null,
     price: {
       cents: Math.round(order.amountCents / order.seatCount),
       currency: order.currency,
@@ -253,7 +256,6 @@ export async function startSeatCheckout(
     if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
       throw domainErrors.conflict("You already have a seat in this read.");
     if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
-    // Approval comes first; the leader's yes is what moves the seat to pending_payment.
     const approved = seat?.status === "pending_payment" || seat?.status === "invited";
     if (
       seat?.status === "requested" ||
@@ -261,8 +263,10 @@ export async function startSeatCheckout(
       (club.memberApproval && !approved && !again)
     )
       throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
-    // Joining asks the rules and questions; paying without having joined must not pass them by.
-    if (!again) await requireLetIn(m.db, club, seat, {}, now);
+    // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
+    if (!again && owesAsks(club, seat))
+      throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
+    if (!again) await requireRoom(m.db, club, seat, now);
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group && !again) {
@@ -299,6 +303,12 @@ export async function startSeatCheckout(
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
+  // The buyer closed the store's sheet, and may now pay another way. A sale that still comes opens the newest asked for again.
+  if (order.provider !== "stripe" && order.status === "pending") {
+    const letGo = { status: "expired", updatedAt: order.updatedAt } as const;
+    await ordersRepo.setOrder(m.db, order.id, letGo, "pending");
+    return getOrder(m.db, userId, orderId);
+  }
   if (order.kind !== "seat" || !recurs(order.priceKind) || !order.stripeSubscriptionId)
     throw domainErrors.conflict("Only a seat paid each month or year can be canceled.");
   if (order.status !== "paid" && order.status !== "past_due")

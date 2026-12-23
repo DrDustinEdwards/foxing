@@ -427,8 +427,6 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
             call("POST", `subscriptions/${id(subscriptionId)}`, { default_payment_method: card }),
           ));
         for (const invoice of await invoices(subscriptionId, "open")) {
-          // Marked first: Stripe's count of tries leaves out a payment asked for by hand, and the order can read as paid before
-          // the invoice's own event arrives (https://docs.stripe.com/api/invoices/object#invoice_object-attempt_count).
           const pay = async () => {
             await call("POST", `invoices/${id(invoice.id)}`, { metadata: { recovered: "1" } });
             return call("POST", `invoices/${id(invoice.id)}/pay`, { payment_method: card });

@@ -30,16 +30,22 @@ async function gotoLive(page: Page, url: string): Promise<void> {
 test.describe("clubs live layer (signed in, plus)", () => {
   let clubSlug = "";
 
-  // The test club, with its threads, polls and votes, is deleted whether the test passed or not.
+  // The run's own club is closed whether the test passed or not, and so is any an earlier run left behind, as their
+  // leader would close them. The name carries the time it was made: a newer one may be another run's, still in use.
   test.afterEach(async ({ page, baseURL }) => {
-    if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    // A book club is not a read: the read routes answer 404 for it, so it is found and closed by the club routes.
-    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
-    expect(found.ok(), "the test club was not found to clean up").toBe(true);
-    const { club } = (await found.json()) as { club: { id: string } };
-    const closed = await page.request.delete(`/api/v1/clubs/${club.id}`, { headers });
-    expect(closed.ok(), "the test club was not closed").toBe(true);
+    const mine = await page.request.get("/api/v1/clubs/mine", { headers });
+    expect(mine.ok(), "the account's clubs were not listed to clean up").toBe(true);
+    const { clubs } = (await mine.json()) as {
+      clubs: { id: string; name: string; slug: string | null }[];
+    };
+    const hourAgo = Date.now() - 3_600_000;
+    for (const club of clubs) {
+      const made = /^Live Club ([0-9a-z]+)$/.exec(club.name)?.[1];
+      if (!made || (club.slug !== clubSlug && parseInt(made, 36) > hourAgo)) continue;
+      const closed = await page.request.delete(`/api/v1/clubs/${club.id}`, { headers });
+      expect(closed.ok(), `${club.name} was not closed`).toBe(true);
+    }
     clubSlug = "";
   });
 

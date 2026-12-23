@@ -19,10 +19,10 @@ const AHEAD = [
  * Closes every poll whose closing time came in the last day and tells its group the result. An older one nobody closed stays as
  * it is: it has long taken no votes, and its group is not told now of a poll from months ago.
  */
-export async function closeDuePolls(db: Db, nowMs: number): Promise<number> {
+export async function closeDuePolls(db: Db, nowMs: number, bucket?: R2Bucket): Promise<number> {
   let closed = 0;
   for (const poll of await clubsRepo.listPollsDue(db, nowMs - DAY_MS, nowMs)) {
-    if (await finishPoll(db, poll)) closed += 1;
+    if (await finishPoll(db, poll, bucket)) closed += 1;
   }
   return closed;
 }
@@ -76,7 +76,7 @@ export async function writeMeetingReminders(db: Db, nowMs: number): Promise<numb
           title: `${meeting.title} ${says(ahead.key, meeting.meetingDate, nowMs, zone)}`,
           body: `${when(meeting.meetingDate, zone)}, ${groupName}`,
           data: { meetingId: meeting.id, clubId: meeting.clubId },
-          dedupeKey: `meeting:${meeting.id}:${ahead.key}`,
+          dedupeKey: `meeting:${meeting.id}:${ahead.key}:${meeting.meetingDate.getTime()}`,
           createdAt: new Date(nowMs),
         };
       });

@@ -33,8 +33,8 @@ const STATE: Record<ReadCard["state"], string> = {
   cancelled: "Called off", // codespell:ignore
 };
 
-/** `price` is false where a seat's price may not be shown: a phone whose store country does not allow it. */
-export function readLine(read: ReadCard, price = true): string {
+/** `price` is what a seat costs where the line is shown: a phone app has its store's price, or null where none may be shown. */
+export function readLine(read: ReadCard, price: string | null = priceWords(read.price)): string {
   const readers = `${read.seatsTaken} ${read.seatsTaken === 1 ? "reader" : "readers"}`;
   const state =
     read.state === "open" && read.startsOn ? `Starts ${read.startsOn}` : STATE[read.state];
@@ -42,7 +42,7 @@ export function readLine(read: ReadCard, price = true): string {
     `Led by ${personName(read.leader)}`,
     state,
     readers,
-    ...(price ? [priceWords(read.price)] : []),
+    ...(price ? [price] : []),
     ...(read.adultsOnly ? ["For adults"] : []),
   ].join(" · ");
 }

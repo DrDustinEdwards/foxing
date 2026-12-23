@@ -1,12 +1,11 @@
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { useReadLive } from "@foxing/client";
-import { useBookClubPage } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { personName, priceWords } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
-import type { BookClubMemberPage, BookClubPublicPage } from "@foxing/types";
+import type { BookClubMemberPage, BookClubPublicPage, ClubMemberCan } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
 import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
@@ -131,9 +130,9 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   const { club, seat } = page;
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
-  // A mute that has run out still comes with its past time.
-  const [now] = useState(() => Date.now());
-  const canWrite = (seat.mutedUntil ?? 0) <= now;
+  const canWrite = useMayWrite(seat);
+  // What the leader lets members do; the leaders do all of it.
+  const may = (what: ClubMemberCan) => leads || club.memberCan.includes(what);
   const navigate = useNavigate();
   useReadLive(club.id);
 
@@ -170,10 +169,15 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             readId={club.id}
             base={`/reads/${slug}`}
             threads={page.threads}
-            canWrite={canWrite}
+            canWrite={canWrite && may("post")}
             leads={leads}
           />
-          <PollsSection readId={club.id} polls={page.polls} leads={leads} member={viewerId} />
+          <PollsSection
+            readId={club.id}
+            polls={page.polls}
+            leads={leads}
+            member={may("poll") ? viewerId : undefined}
+          />
           <ClubWantList clubId={club.id} canWrite={canWrite} />
           {page.readBefore.length > 0 ? (
             <section className="cap-stack" data-gap="4">
@@ -193,7 +197,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             base={`/clubs/${slug}`}
             readId={club.id}
             meetings={page.meetings}
-            leads
+            leads={may("schedule")}
             privateRoom={club.visibility === "private"}
             viewerId={viewerId}
             sets={leads}

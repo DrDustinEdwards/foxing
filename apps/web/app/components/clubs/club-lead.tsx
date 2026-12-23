@@ -1,5 +1,6 @@
 // What the people who run a book club do on its page: pick the next book, let people in, change the club, close it.
 import { useDeleteBookClub, useStartClubRead, useUpdateBookClub } from "@foxing/client/book-clubs";
+import { clubInputFrom } from "@foxing/client/club-form";
 import type { BookClubMemberPage } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
@@ -14,7 +15,7 @@ import { LeadReports } from "../reads/lead-reports";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
-import { ClubFields, clubFieldsFrom } from "./club-fields";
+import { ClubFields, clubDraftFrom } from "./club-fields";
 import { ClubOwnLinks } from "./club-links";
 
 // The book search is the heaviest thing on the club's page and only its leaders use it, so it loads on demand.
@@ -71,11 +72,14 @@ function Details({ page }: { page: LedClub }) {
   const { club } = page;
   const update = useUpdateBookClub();
   const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
-    if (await update.run({ clubId: club.id, ...clubFieldsFrom(new FormData(e.currentTarget)) }))
+    const input = clubInputFrom(clubDraftFrom(new FormData(e.currentTarget)));
+    setProblem(typeof input === "string" ? input : null);
+    if (typeof input !== "string" && (await update.run({ clubId: club.id, ...input })))
       setSaved(true);
   }
 
@@ -88,7 +92,7 @@ function Details({ page }: { page: LedClub }) {
         label="Save"
         pendingLabel="Saving..."
         done={saved ? "Saved." : null}
-        error={update.error}
+        error={problem ?? update.error}
       />
     </form>
   );
@@ -189,10 +193,10 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
             title={`Close ${club.name}?`}
             body={[
               "Nobody can find or open it once it is closed.",
-              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls and meetings are gone for good.",
+              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls, and meetings are gone for good.",
               ...(club.price
                 ? [
-                    "Paid dues stop, and unused time is refunded. Members who paid join again if you bring it back.",
+                    "Paid dues stop, and unused time is refunded. If you bring the club back, members who paid have to join and pay again.",
                   ]
                 : []),
             ]}

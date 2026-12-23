@@ -41,6 +41,7 @@ export function myProfile(p: Profile, plusFrom: string | null): W.MyProfile {
   return {
     ...PHONE_BUYING,
     adultConfirmedAt: ms(p.adultConfirmedAt),
+    messagesOn: !!p.messagesOnAt && !!p.adultConfirmedAt && !p.storeUnder18At,
     plusFrom: PLUS_FROM[plusFrom ?? ""] ?? null,
     id: p.id,
     username: p.username,

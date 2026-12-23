@@ -3,8 +3,18 @@
 // in a book club any member does.
 import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
 import { plural } from "@drdustinedwards/site-helpers/text";
-import type { MeetingPerson, ReadMeeting } from "@foxing/types";
+import {
+  answeredLines,
+  meetingAnswers,
+  meetingLine,
+  meetingPlace,
+  placesLine,
+  splitMeetings,
+  WAITLISTED_WORDS,
+} from "@foxing/client/talk-words";
+import type { ReadMeeting } from "@foxing/types";
 import { useNow } from "capsomer/react/hooks";
+import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -16,19 +26,8 @@ import { toField } from "~/lib/read-form";
 const MeetingForm = lazy(() => import("./meeting-form"));
 const LeadQuestions = lazy(() => import("./lead-questions"));
 
-const REPEATS = { weekly: "Every week", biweekly: "Every two weeks", monthly: "Every month" };
-const ANSWERS = [
-  ["going", "Going"],
-  ["maybe", "Maybe"],
-  ["not_going", "Can't"],
-] as const;
-
 /** Where the page shows a meeting's price or shared cost: who is looking; `sets` when they lead, `owner` when the money is theirs. */
 type Money = { viewerId?: string; sets?: boolean; owner?: boolean };
-
-/** "Ann (the wine), Ben": who answered, with what each brings. */
-const names = (people: MeetingPerson[]) =>
-  people.map((p) => (p.bringing ? `${p.name} (${p.bringing})` : p.name)).join(", ");
 
 function Meeting({
   readId,
@@ -52,9 +51,7 @@ function Meeting({
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [drafting, setDrafting] = useState(false);
-  const full = m.rsvpLimit !== null && m.rsvps.going >= m.rsvpLimit;
-  const mine = m.myRsvp === "waitlisted" ? "going" : m.myRsvp;
-  const where = [m.locationName, m.locationAddress].filter(Boolean).join(", ");
+  const where = meetingPlace(m);
 
   async function talk() {
     const made = m.threadId
@@ -87,17 +84,7 @@ function Meeting({
           ) : null}
         </p>
         <p className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
-          {[
-            m.repeat ? REPEATS[m.repeat] : null,
-            m.host ? `Hosted by ${m.host.name}` : null,
-            m.discusses
-              ? m.discusses.from === m.discusses.to
-                ? `Discusses ${m.discusses.from}`
-                : `Discusses ${m.discusses.from} to ${m.discusses.to}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {meetingLine(m)}
         </p>
         {where ? (
           <p className="cap-text" data-size="small" data-face="ui">
@@ -135,24 +122,22 @@ function Meeting({
           {past ? null : (
             <div className="cap-stack" data-gap="2">
               <div className="fx-club-schedule-row">
-                {ANSWERS.map(([status, label]) => (
+                {meetingAnswers(m, owner).map(({ status, label, mine }) => (
                   <button
                     key={status}
                     type="button"
                     disabled={rsvp.pending}
                     onClick={() => void rsvp.run({ readId, meetingId: m.id, status })}
-                    aria-pressed={mine === status}
+                    aria-pressed={mine}
                     className="cap-chip"
                   >
-                    {status === "going" && full && m.myRsvp !== "going"
-                      ? "Join the waiting list"
-                      : label}
+                    {label}
                   </button>
                 ))}
               </div>
               {m.myRsvp === "waitlisted" ? (
                 <p className="cap-text" data-size="small" data-face="ui">
-                  You are on the waiting list. If a place opens you get it, and Foxing tells you.
+                  {WAITLISTED_WORDS}
                 </p>
               ) : null}
               {m.myRsvp === "going" ? (
@@ -181,29 +166,13 @@ function Meeting({
           )}
           <div className="cap-stack" data-gap="1">
             <p className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
-              {[
-                m.rsvpLimit === null
-                  ? `${m.rsvps.going} going`
-                  : `${m.rsvps.going} of ${m.rsvpLimit} places taken`,
-                m.rsvps.maybe ? `${m.rsvps.maybe} maybe` : null,
-                m.rsvps.waitlisted ? `${m.rsvps.waitlisted} waiting` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {placesLine(m)}
             </p>
-            {(
-              [
-                ["Going", m.going],
-                ["Maybe", m.maybe],
-                ["Waiting", m.waiting],
-              ] as const
-            ).map(([label, people]) =>
-              people.length ? (
-                <p key={label} className="cap-text" data-size="small" data-face="ui">
-                  {label}: {names(people)}
-                </p>
-              ) : null,
-            )}
+            {answeredLines(m).map((words) => (
+              <p key={words} className="cap-text" data-size="small" data-face="ui">
+                {words}
+              </p>
+            ))}
           </div>
           {past && m.canChange && m.going.length + m.maybe.length > 0 ? (
             <fieldset className="cap-stack" data-gap="1">
@@ -235,6 +204,9 @@ function Meeting({
                 Add to calendar
               </a>
             )}
+            <Link to={`/meetings/${m.id}`} className="fx-club-schedule-btn">
+              Get ready for it
+            </Link>
             <button type="button" onClick={() => void talk()} className="fx-club-schedule-btn">
               {m.threadId ? "Open its thread" : "Start its thread"}
             </button>
@@ -325,16 +297,24 @@ export function MeetingsSection({
 } & Money) {
   const video = privateRoom && !!money.sets;
   // "Plan a meeting for" under a closed date poll comes here with the winning date.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = Number(params.get("meet"));
   const from = leads && Number.isFinite(asked) && asked > 0 ? toField(asked) : undefined;
-  const [open, setOpen] = useState(!!from);
-  // The server's clock decided what is sent; the page sorts by the meeting's end, or two hours in when it has none.
+  const [adding, setAdding] = useState(false);
+  const open = adding || !!from;
+  const close = () => {
+    setAdding(false);
+    if (from)
+      setParams(
+        (now) => {
+          now.delete("meet");
+          return now;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+  };
   const [now] = useState(() => Date.now());
-  const over = (m: ReadMeeting) => (m.endDate ?? m.meetingDate + 7_200_000) < now;
-  // A meeting called off stays in view until its time has passed, so nobody turns up.
-  const upcoming = meetings.filter((m) => !over(m));
-  const before = meetings.filter((m) => over(m) && !m.isCancelled).reverse();
+  const { upcoming, past } = splitMeetings(meetings, now);
 
   return (
     <section className="cap-stack" data-gap="4" id="meetings">
@@ -343,19 +323,18 @@ export function MeetingsSection({
           Meetings
         </h2>
         {leads ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} className="fx-club-schedule-btn">
+          <button
+            type="button"
+            onClick={open ? close : () => setAdding(true)}
+            className="fx-club-schedule-btn"
+          >
             {open ? "Cancel" : "Add"}
           </button>
         ) : null}
       </div>
       {open ? (
         <Suspense fallback={null}>
-          <MeetingForm
-            video={video}
-            readId={readId}
-            startsAt={from}
-            onDone={() => setOpen(false)}
-          />
+          <MeetingForm key={from} video={video} readId={readId} startsAt={from} onDone={close} />
         </Suspense>
       ) : null}
       {upcoming.length === 0 ? (
@@ -367,13 +346,11 @@ export function MeetingsSection({
           ))}
         </ul>
       )}
-      {before.length > 0 ? (
+      {past.length > 0 ? (
         <details>
-          <summary className="fx-club-schedule-btn">
-            {plural(before.length, "past meeting")}
-          </summary>
+          <summary className="fx-club-schedule-btn">{plural(past.length, "past meeting")}</summary>
           <ul className="cap-stack" data-gap="3">
-            {before.map((m) => (
+            {past.map((m) => (
               <Meeting key={m.id} readId={readId} base={base} m={m} past {...money} />
             ))}
           </ul>

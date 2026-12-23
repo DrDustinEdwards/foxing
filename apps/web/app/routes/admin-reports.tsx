@@ -43,6 +43,7 @@ const TARGETS: Record<string, string> = {
   reader_list: "List",
   ai_answer: "AI answer",
   read: "Read",
+  message: "Message between two readers",
   video_call: "Video call",
 };
 

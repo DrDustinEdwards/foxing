@@ -2,6 +2,7 @@
 // route then closes the live sockets of a seat that stopped being one. A paid seat is never made active here: it waits in
 // `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
+import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
@@ -17,9 +18,7 @@ import { requireActive, requireClub, requireModerator, type SeatBilling } from "
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 import { isJoinable, readState } from "./reads";
-import { answersTo } from "./join-asks";
-
-export { joinAsks } from "./join-asks";
+import { assertAllowed } from "./word-filter";
 
 type Seat = clubsRepo.ClubMember;
 type Read = clubsRepo.Club;
@@ -44,56 +43,6 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
 
 /** A class: one payer bought its seats, and readers join free with the code until those are used. */
 const isClass = (read: Read) => read.priceKind === "group";
-
-const lineFull = async (db: Db, read: Read, now: Date) =>
-  read.maxMembers != null &&
-  (await takenWithLine(db, read, await clubsRepo.countActiveMembers(db, read.id), now)) >=
-    read.maxMembers;
-
-/**
- * A gift's holder who has to be let in, or to wait for a place, is put in the queue first: a link-only club offers no other way to
- * ask.
- */
-export async function queueFirst(
-  db: Db,
-  userId: string,
-  read: Read,
-  seat: Seat | null,
-  input: JoinReadInput,
-  now: Date,
-) {
-  if (seat?.status === "pending_payment" || seat?.status === "invited") return;
-  const queued = seat?.status === "requested" || seat?.status === "waitlisted";
-  if (!queued && !read.memberApproval && !(await lineFull(db, read, now))) return;
-  const { status } = await joinRead(db, { userId }, read.id, input, { viaCode: true, now });
-  if (status === "requested")
-    throw domainErrors.conflict(
-      "We asked the leader to let you in. Open this link again once they have.",
-    );
-  if (status === "waitlisted")
-    throw domainErrors.conflict(
-      "You are on the waiting list. Open this link again once a place is yours.",
-    );
-}
-
-/**
- * What a seat that was not got by joining still has to pass (paid for straight off, or given): the leader's yes, the rules and
- * questions, and the waiting list. Nothing for a person already let in. Returns what to write on the seat.
- */
-export async function requireLetIn(
-  db: Db,
-  read: Read,
-  seat: Seat | null,
-  input: JoinReadInput,
-  now: Date,
-) {
-  if (seat?.status === "pending_payment") return {};
-  if (read.memberApproval && seat?.status !== "invited")
-    throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
-  const asked = answersTo(read, input, seat);
-  if (await lineFull(db, read, now)) throw domainErrors.readFull();
-  return asked;
-}
 
 /**
  * Joins a read, or accepts an invitation to it. A free seat is active at once, or waits for the leader or for room. A priced seat
@@ -178,6 +127,56 @@ export async function joinRead(
     });
   }
   return seat as Seat;
+}
+
+/**
+ * What a read or club asks of a person who joins: its rules agreed to, and an answer to each of the leader's questions. A person who
+ * agreed before (they left and came back) is not asked to agree again.
+ */
+export function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
+  if (read.rules && !input.agreeRules && !existing?.rulesAgreedAt)
+    throw domainErrors.validation("Agree to the rules to join.");
+  const questions = read.joinQuestions ?? [];
+  const answers = questions.map((_, i) => input.answers?.[i]?.trim() ?? "");
+  if (answers.some((answer) => !answer))
+    throw domainErrors.validation("Answer the leader's questions to join.");
+  assertAllowed(...answers);
+  return {
+    ...(questions.length > 0 && { joinAnswers: answers }),
+    ...(read.rules && input.agreeRules && { rulesAgreedAt: new Date() }),
+  };
+}
+
+/** Whether a seat still owes the rules or an answer: what stops a person paying their way past them. */
+export function owesAsks(read: Read, seat: Seat | null) {
+  return (
+    (!!read.rules && !seat?.rulesAgreedAt) ||
+    (read.joinQuestions?.length ?? 0) > (seat?.joinAnswers?.length ?? 0)
+  );
+}
+
+/** GET /reads/:id/joining: the rules and questions, for anyone who could join, and the welcome for a person with a seat. */
+export async function joinAsks(
+  db: Db,
+  idOrSlug: string,
+  viewerId: string,
+  code?: string,
+): Promise<W.JoinAsks> {
+  const read =
+    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const seat = read && (await clubsRepo.getMembership(db, read.id, viewerId));
+  const hidden =
+    !read?.publishedAt ||
+    read.isForum ||
+    seat?.status === "banned" ||
+    (read.visibility === "private" && !seat && code !== read.joinCode);
+  if (hidden || (await blockedWithLeaders(db, viewerId, read.id)))
+    throw domainErrors.notFound("Read not found.");
+  return {
+    rules: read.rules,
+    questions: read.joinQuestions ?? [],
+    welcome: membership.isActiveMember(seat?.status) ? read.welcome : null,
+  };
 }
 
 export async function joinByCode(
@@ -300,6 +299,13 @@ async function takenWithLine(db: Db, read: Read, taken: number, now: Date): Prom
   const waiting = await clubsRepo.countWaitlisted(db, read.id);
   const held = await clubsRepo.countHeldSeats(db, read.id, now);
   return waiting > 0 ? Math.max(taken + held, read.maxMembers) : taken + held;
+}
+
+/** Refuses a seat paid for or given straight off, past a full read or its waiting line. One held for this person is theirs. */
+export async function requireRoom(db: Db, read: Read, seat: Seat | null, now: Date): Promise<void> {
+  if (seat?.status === "pending_payment" || read.maxMembers == null) return;
+  const taken = await clubsRepo.countActiveMembers(db, read.id);
+  if ((await takenWithLine(db, read, taken, now)) >= read.maxMembers) throw domainErrors.readFull();
 }
 
 /** Whether one more person fits. `counting`: seats held for people let in and still to pay count as taken. */

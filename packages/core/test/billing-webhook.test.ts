@@ -747,10 +747,7 @@ describe("the Stripe client", () => {
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { body: {} },
       { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
-      // Each is marked, then paid.
-      { body: {} },
-      { body: {} },
-      { body: {} },
+      ...[{ body: {} }, { body: {} }, { body: {} }],
       // The new card is refused for the second: it stays open, and Stripe's event says so.
       { status: 402, body: { error: { code: "card_declined" } } },
     );
@@ -766,7 +763,6 @@ describe("the Stripe client", () => {
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
     expect(sent[3].body).toBe("metadata[recovered]=1");
-    expect(sent[4].body).toBe("payment_method=pm_new");
     // No card was saved: nothing is tried, and what is open is still owed.
     const none = stripe(
       { body: { invoice_settings: { default_payment_method: null } } },

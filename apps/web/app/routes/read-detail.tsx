@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMayWrite } from "@foxing/client/book-clubs";
 import { useReadLive, useReadPage } from "@foxing/client";
 import { views } from "@foxing/core";
 import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
@@ -19,6 +19,7 @@ import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
 import { personName, readLine } from "@foxing/client/read-words";
+import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
 import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
@@ -120,6 +121,7 @@ function ChapterRow({
   chapter: ReadPageChapter;
   seats: number;
 }) {
+  const group = chapterLine(chapter, seats);
   const state = chapter.finishedAt ? (
     "Finished"
   ) : chapter.isOpen ? (
@@ -140,10 +142,7 @@ function ChapterRow({
       )}
       <span className="fx-club-schedule-caps">
         {state}
-        {chapter.isOpen ? ` · ${chapter.finishedCount} of ${seats} finished` : ""}
-        {chapter.waiting > 0
-          ? ` · ${chapter.waiting} ${chapter.waiting === 1 ? "comment" : "comments"} waiting`
-          : ""}
+        {group ? ` · ${group}` : ""}
       </span>
     </li>
   );
@@ -153,9 +152,8 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
   const { read, seat, chapters } = page;
   const slug = read.slug ?? read.id;
   const leads = page.leading !== null;
-  // A mute that has run out still comes with its past time.
-  const [now] = useState(() => Date.now());
-  const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
+  const mayWrite = useMayWrite(seat);
+  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
   const { presence, connected } = useReadLive(read.id);
 
   return (

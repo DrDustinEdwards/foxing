@@ -1,19 +1,18 @@
 // A read's own copy of its book: everyone's shared notes, chapter by chapter, as far as this reader has read. A plain page with
 // no script, so it prints as it reads.
+import { closedChapters } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { ReadNote } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { personName } from "@foxing/client/read-words";
-import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Route } from "./+types/read-keepsake";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   return gated(() => views.readKeepsake(db, viewerId, params.slug));
 }
 
@@ -72,9 +71,7 @@ export default function ReadKeepsake({ loaderData: page }: Route.ComponentProps)
           ))
         )}
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" data-print="hide">
-          {page.closed > 0
-            ? `${plural(page.closed, "chapter")} still closed to you. Their notes join this copy as you finish them. `
-            : ""}
+          {page.closed > 0 ? `${closedChapters(page.closed)} ` : ""}
           To keep it on paper, print this page.
         </p>
       </Container>

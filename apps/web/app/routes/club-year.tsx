@@ -1,16 +1,16 @@
 // A book club's year: what it read, how much it met and talked, and what stood out. Nobody is ranked. A plain page with no script.
+import { likedLine, yearLine } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type { Route } from "./+types/club-year";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { db, viewerId } = await seatViewer(context.get(cloudflareContext).env, request);
+  const { db, viewerId } = await seatViewer(context, request);
   const thisYear = new Date().getUTCFullYear();
   const year = params.year ? Number(params.year) : thisYear;
   if (!Number.isInteger(year) || year < 2000 || year > thisYear)
@@ -42,13 +42,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             {page.club.name} in {page.year}
           </h1>
           <p className="cap-text" data-face="ui">
-            {[
-              plural(page.books.length, "book"),
-              plural(page.meetings, "meeting"),
-              plural(page.posts, "post"),
-              plural(page.notes, "shared note"),
-              plural(page.members, "member"),
-            ].join(" · ")}
+            {yearLine(page)}
           </p>
         </div>
 
@@ -94,8 +88,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
               <>
                 <blockquote className="fx-keepsake-quote">{quote.quote}</blockquote>
                 <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {quote.bookTitle}, {quote.chapterTitle} · shared by {quote.by} ·{" "}
-                  {plural(quote.likes, "like")}
+                  {likedLine(quote)}
                 </p>
               </>
             )}

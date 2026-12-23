@@ -1,7 +1,7 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { useBookNotes, useMe, useSaveNote } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { passageNotes } from "@/lib/reader-data";
+import { passageNotes } from "@/lib/passage-notes";
 import { clientId } from "@/lib/sync-queue";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text } from "react-native";
@@ -166,6 +166,7 @@ export function PassageCommentSheet({
         loading={layers.isPending}
         comments={comments}
         replies={replies}
+        talk={layers.data?.talk}
         revealed={revealed}
         onToggleReveal={toggleReveal}
         onReply={setReplyTo}

@@ -32,7 +32,7 @@ export default function Gift({ loaderData }: Route.ComponentProps) {
           A place in {gift.name}
         </h1>
         <p className="cap-text">Someone paid for your place. Take it and you are in.</p>
-        <ClaimGift code={code} asks={gift} onClaimed={() => void navigate(gift.path)} />
+        <ClaimGift code={code} asked={gift} onClaimed={() => void navigate(gift.path)} />
       </Container>
     </PageShell>
   );

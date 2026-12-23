@@ -1,6 +1,14 @@
+import {
+  CLUB_DUES,
+  CLUB_HELP,
+  type ClubDraft,
+  type ClubLeading,
+  clubDraft,
+  MEMBERS_MAY,
+} from "@foxing/client/club-form";
 import { LEADER_SHARE_PERCENT } from "@foxing/core/billing/config";
 import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
-import type { BookClubCard, BookClubMemberPage, ClubMemberCan, ReadPrice } from "@foxing/types";
+import type { BookClubCard } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 
 // Its own small field, not the read form's: that file brings the book search with it, which starting a club does not need.
@@ -36,20 +44,9 @@ function Tick({ name, on, children }: { name: string; on?: boolean; children: Re
   );
 }
 
-const MAY: Record<ClubMemberCan, string> = {
-  post: "Start a discussion",
-  poll: "Start a poll",
-  schedule: "Schedule a meeting",
-};
-
-/** A club's own fields, for making one and for its leader's edit. Uncontrolled inputs, read back by `clubFieldsFrom`. */
-export function ClubFields({
-  club,
-  leading,
-}: {
-  club?: BookClubCard;
-  leading?: NonNullable<BookClubMemberPage["leading"]>;
-}) {
+/** A club's own fields, for making one and for its leader's edit. Uncontrolled inputs, read back by `clubDraftFrom`. */
+export function ClubFields({ club, leading }: { club?: BookClubCard; leading?: ClubLeading }) {
+  const was = clubDraft(club, leading);
   return (
     <>
       <Field id="name" label="Name">
@@ -58,7 +55,7 @@ export function ClubFields({
           name="name"
           required
           maxLength={120}
-          defaultValue={club?.name ?? ""}
+          defaultValue={was.name}
           className="cap-input py-2 fx-club-new-input"
         />
       </Field>
@@ -68,17 +65,17 @@ export function ClubFields({
           name="about"
           rows={3}
           maxLength={5000}
-          defaultValue={club?.about ?? ""}
+          defaultValue={was.about}
           aria-describedby="about-help"
           className="cap-input py-2 fx-club-new-input"
         />
-        <Help id="about-help">Who it is for and what you like to read.</Help>
+        <Help id="about-help">{CLUB_HELP.about}</Help>
       </Field>
       <Field id="visibility" label="Who can find it">
         <NativeSelect
           id="visibility"
           name="visibility"
-          defaultValue={club?.visibility ?? "public"}
+          defaultValue={was.visibility}
           options={[
             { value: "public", label: "Listed: anyone can find it" },
             { value: "private", label: "Link only: people you send the link to" },
@@ -89,24 +86,19 @@ export function ClubFields({
         <legend className="block fx-club-new-field">What you read</legend>
         <div className="cap-cluster" data-gap="4">
           {GENRES.map((g) => (
-            <Tick key={g.slug} name={`genre-${g.slug}`} on={club?.genres.includes(g.slug)}>
+            <Tick key={g.slug} name={`genre-${g.slug}`} on={was.genres.includes(g.slug)}>
               {g.label}
             </Tick>
           ))}
         </div>
-        <Help id="genres-help">Up to three. People find the club by them.</Help>
+        <Help id="genres-help">{CLUB_HELP.genres}</Help>
       </fieldset>
       <Field id="priceKind" label="Dues">
         <NativeSelect
           id="priceKind"
           name="priceKind"
-          defaultValue={club?.price?.kind ?? "free"}
-          options={[
-            { value: "free", label: "Free" },
-            { value: "yearly", label: "Each year" },
-            { value: "monthly", label: "Each month" },
-            { value: "once", label: "Once, on joining" },
-          ]}
+          defaultValue={was.priceKind}
+          options={CLUB_DUES}
         />
       </Field>
       <Field id="priceDollars" label="Amount in US dollars">
@@ -114,7 +106,7 @@ export function ClubFields({
           id="priceDollars"
           name="priceDollars"
           inputMode="decimal"
-          defaultValue={club?.price ? String(club.price.cents / 100) : ""}
+          defaultValue={was.priceDollars}
           aria-describedby="price-help"
           className="cap-input py-2 fx-club-new-input"
         />
@@ -123,10 +115,10 @@ export function ClubFields({
           {LEADER_SHARE_PERCENT}% after the card fee.
         </p>
       </Field>
-      <Tick name="memberApproval" on={club?.memberApproval}>
+      <Tick name="memberApproval" on={was.memberApproval}>
         Approve each person before they join
       </Tick>
-      <Tick name="adultsOnly" on={club?.adultsOnly}>
+      <Tick name="adultsOnly" on={was.adultsOnly}>
         For adults: joining asks people to say they are 18 or over
       </Tick>
       <Field id="goalBooks" label="Books to finish this year">
@@ -137,11 +129,11 @@ export function ClubFields({
           min={1}
           max={366}
           inputMode="numeric"
-          defaultValue={club?.goalBooks ?? ""}
+          defaultValue={was.goalBooks}
           aria-describedby="goal-help"
           className="cap-input py-2 fx-club-new-input"
         />
-        <Help id="goal-help">Leave it empty for no goal.</Help>
+        <Help id="goal-help">{CLUB_HELP.goalBooks}</Help>
       </Field>
       <Field id="rules" label="Rules">
         <textarea
@@ -149,24 +141,22 @@ export function ClubFields({
           name="rules"
           rows={3}
           maxLength={5000}
-          defaultValue={leading?.rules ?? ""}
+          defaultValue={was.rules}
           aria-describedby="rules-help"
           className="cap-input py-2 fx-club-new-input"
         />
-        <Help id="rules-help">Shown before joining. People tick that they agree.</Help>
+        <Help id="rules-help">{CLUB_HELP.rules}</Help>
       </Field>
       <Field id="joinQuestions" label="Questions for people who join">
         <textarea
           id="joinQuestions"
           name="joinQuestions"
           rows={3}
-          defaultValue={(leading?.joinQuestions ?? []).join("\n")}
+          defaultValue={was.joinQuestions}
           aria-describedby="questions-help"
           className="cap-input py-2 fx-club-new-input"
         />
-        <Help id="questions-help">
-          One on each line, up to five. Only the club's leaders see the answers.
-        </Help>
+        <Help id="questions-help">{CLUB_HELP.joinQuestions}</Help>
       </Field>
       <Field id="welcome" label="Welcome">
         <textarea
@@ -174,17 +164,17 @@ export function ClubFields({
           name="welcome"
           rows={3}
           maxLength={5000}
-          defaultValue={leading?.welcome ?? ""}
+          defaultValue={was.welcome}
           aria-describedby="welcome-help"
           className="cap-input py-2 fx-club-new-input"
         />
-        <Help id="welcome-help">Shown once to each new member.</Help>
+        <Help id="welcome-help">{CLUB_HELP.welcome}</Help>
       </Field>
       <fieldset className="cap-stack" data-gap="2">
         <legend className="block fx-club-new-field">Every member may</legend>
-        {CLUB_MEMBER_CAN.map((can) => (
-          <Tick key={can} name={`can-${can}`} on={club ? club.memberCan.includes(can) : true}>
-            {MAY[can]}
+        {MEMBERS_MAY.map(({ can, label }) => (
+          <Tick key={can} name={`can-${can}`} on={was.memberCan.includes(can)}>
+            {label}
           </Tick>
         ))}
       </fieldset>
@@ -192,29 +182,23 @@ export function ClubFields({
   );
 }
 
-/** The form's values. An emptied text box is null, which clears it on a change and is left out on making a club; a free club's price is null too. */
-export function clubFieldsFrom(form: FormData) {
-  const text = (name: string) => String(form.get(name) ?? "").trim();
-  const kind = String(form.get("priceKind") ?? "free");
-  const cents = Math.round(Number(form.get("priceDollars")) * 100);
+/** The form as it is typed, for `clubInputFrom` and `newClubFrom`. */
+export function clubDraftFrom(form: FormData): ClubDraft {
+  const text = (name: string) => String(form.get(name) ?? "");
+  const on = (name: string) => form.get(name) === "on";
   return {
-    price:
-      kind === "free" || !Number.isFinite(cents)
-        ? null
-        : { cents, currency: "usd", kind: kind as ReadPrice["kind"] },
     name: text("name"),
-    about: text("about") || null,
-    visibility: form.get("visibility") === "private" ? ("private" as const) : ("public" as const),
-    memberApproval: form.get("memberApproval") === "on",
-    adultsOnly: form.get("adultsOnly") === "on",
-    goalBooks: Number(form.get("goalBooks")) || null,
-    rules: text("rules") || null,
-    welcome: text("welcome") || null,
-    joinQuestions: text("joinQuestions")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean),
-    genres: GENRES.filter((g) => form.get(`genre-${g.slug}`) === "on").map((g) => g.slug),
-    memberCan: CLUB_MEMBER_CAN.filter((can) => form.get(`can-${can}`) === "on"),
+    about: text("about"),
+    visibility: text("visibility") === "private" ? "private" : "public",
+    memberApproval: on("memberApproval"),
+    adultsOnly: on("adultsOnly"),
+    genres: GENRES.filter((g) => on(`genre-${g.slug}`)).map((g) => g.slug),
+    priceKind: CLUB_DUES.find((d) => d.value === text("priceKind"))?.value ?? "free",
+    priceDollars: text("priceDollars"),
+    goalBooks: text("goalBooks"),
+    rules: text("rules"),
+    joinQuestions: text("joinQuestions"),
+    welcome: text("welcome"),
+    memberCan: CLUB_MEMBER_CAN.filter((can) => on(`can-${can}`)),
   };
 }

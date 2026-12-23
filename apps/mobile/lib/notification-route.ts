@@ -10,16 +10,26 @@ export function notificationRoute(n: {
   switch (n.type) {
     case "thread_reply":
     case "post_reply":
+    case "mention":
     case "announcement": {
       const threadId = str("threadId");
       return threadId ? `/reads/thread/${threadId}` : null;
     }
     case "club_approval":
     case "club_request":
-    case "poll":
-    case "meeting_reminder": {
+    case "club_ownership":
+    case "poll": {
       const clubId = str("clubId");
       return clubId ? `/reads/${clubId}` : "/(tabs)/reads";
+    }
+    case "meeting_reminder": {
+      const meetingId = str("meetingId");
+      return meetingId ? `/meetings/${meetingId}` : "/(tabs)/reads";
+    }
+    case "message":
+    case "message_request": {
+      const conversationId = str("conversationId");
+      return conversationId ? `/messages/${conversationId}` : "/messages";
     }
     case "new_follower":
       return "/follows";

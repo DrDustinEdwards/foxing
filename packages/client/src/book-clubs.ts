@@ -5,9 +5,12 @@ import type * as W from "@foxing/types";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
+import { useState } from "react";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
+import { useReadPeople } from "./reads";
+import { ratingsWords } from "./talk-words";
 
 const enc = encodeURIComponent;
 const reads = (): QueryKey[] => [keys.reads, keys.accountClubs];
@@ -142,6 +145,24 @@ export function useClubShelf(clubId: string) {
   });
 }
 
+/** A club's year, for its members. */
+export function useClubYear(idOrSlug: string, year: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.bookClubPage(idOrSlug), "year", year],
+    queryFn: () => api.get<W.ClubYear>(`/clubs/${enc(idOrSlug)}/year/${year}`),
+  });
+}
+
+/** A read's own copy of its book: everyone's shared notes as far as this reader has read. */
+export function useReadKeepsake(idOrSlug: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "keepsake", idOrSlug],
+    queryFn: () => api.get<W.ReadKeepsake>(`/reads/${enc(idOrSlug)}/keepsake`),
+  });
+}
+
 /** Put a book on the club's want list, with a line on why. */
 export function useAddWanted() {
   const api = useApi();
@@ -161,7 +182,7 @@ export function useRemoveWanted() {
 
 // Joining and reopening, for reads and clubs alike. Here, outside the barrel, so the pages that never join anything do not load them.
 /** The people leading invite by username; the answer names who was invited and who was passed over. */
-export function useInvite() {
+function useInvite() {
   const api = useApi();
   return useWrite<
     { readId: string; usernames: string[] },
@@ -170,6 +191,35 @@ export function useInvite() {
     write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
     invalidates: reads,
   });
+}
+
+/** "Invite by username": the box, and who the last sending reached. */
+export function useInviteBox(readId: string) {
+  const invite = useInvite();
+  const [text, setText] = useState("");
+  const [said, setSaid] = useState<string | null>(null);
+  const usernames = text.split(/[\s,]+/).filter(Boolean);
+  return {
+    text,
+    setText,
+    said,
+    label: invite.pending ? "Inviting..." : "Invite",
+    disabled: invite.pending || usernames.length === 0,
+    error: invite.error,
+    async send() {
+      const done = await invite.run({ readId, usernames });
+      if (!done) return;
+      setText("");
+      setSaid(
+        [
+          done.invited.length > 0 && `Invited ${done.invited.join(", ")}.`,
+          done.skipped.length > 0 && `Could not invite ${done.skipped.join(", ")}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    },
+  };
 }
 
 /** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
@@ -183,6 +233,53 @@ export function useJoinAsks(idOrSlug: string, code?: string) {
   });
 }
 
+/** The asks as they load, or those that came with something else. */
+export interface Asked {
+  data: Pick<W.JoinAsks, "rules" | "questions"> | undefined;
+  isError?: boolean;
+}
+
+/**
+ * What was entered for the asks. `ready` is false until every question has an answer and the rules are agreed to, and while the asks
+ * are still loading: the join button waits on it.
+ */
+export function useAnswers(loaded: Asked) {
+  const asks = loaded.data;
+  const [agree, setAgree] = useState(false);
+  const [typed, setTyped] = useState<string[]>([]);
+  const questions = asks?.questions ?? [];
+  const rules = asks?.rules ?? null;
+  const answers = questions.map((_, i) => typed[i] ?? "");
+  const input: W.JoinReadInput = {
+    ...(questions.length > 0 && { answers }),
+    ...(rules && { agreeRules: agree }),
+  };
+  return {
+    rules,
+    agree,
+    setAgree,
+    questions,
+    answers,
+    answer: (at: number, text: string) =>
+      setTyped(answers.map((was, i) => (i === at ? text : was))),
+    input,
+    error: loaded.isError ? "What joining asks did not load. Try again in a moment." : null,
+    ready: !!asks && (!rules || agree) && answers.every((a) => a.trim() !== ""),
+  };
+}
+
+const NEW_MEMBER_MS = 14 * 86_400_000;
+
+/**
+ * The leader's welcome, for a new member until they close it. Closing is kept on the device, so it is offered only in a member's
+ * first two weeks: a phone bought a year on does not welcome them again.
+ */
+export function useWelcome(id: string, joinedAt: number | null): string | null {
+  const welcome = useJoinAsks(id).data?.welcome ?? null;
+  const [now] = useState(() => Date.now());
+  return joinedAt !== null && now - joinedAt < NEW_MEMBER_MS ? welcome : null;
+}
+
 /** The leader reopens a read they finished. */
 export function useReopenRead() {
   const api = useApi();
@@ -192,8 +289,41 @@ export function useReopenRead() {
   });
 }
 
+/** Whether a person may write in the read or the club: not while its leaders have muted them. A mute that has run out still comes with its past time. */
+export function useMayWrite(seat: W.MySeat): boolean {
+  const [now] = useState(() => Date.now());
+  return (seat.mutedUntil ?? 0) <= now;
+}
+
+/** Everyone in a read or a club; `first` is the page that came with the club's own. */
+export function useMembers(readId: string, first?: W.ReadPeoplePage) {
+  const list = useReadPeople(readId);
+  return {
+    list,
+    people: list.data?.pages.flatMap((p) => p.people) ?? first?.people ?? [],
+  };
+}
+
+/**
+ * A read's ratings as its page shows them: covered until the viewer has finished the book or asks (`reveal`). Null when there is
+ * nothing to show: before the end there is nothing to rate, but one someone already shared still counts.
+ */
+export function useRatings(readId: string) {
+  const [show, setShow] = useState(false);
+  const ratings = useReadRatings(readId, show).data;
+  if (!ratings) return null;
+  const { mine, finished, count } = ratings;
+  if (!finished && count === 0 && mine === null) return null;
+  return {
+    ...ratings,
+    rates: finished || mine !== null,
+    words: ratingsWords(ratings),
+    reveal: () => setShow(true),
+  };
+}
+
 /** The ratings readers shared with a read. `show` asks to see them before the viewer has finished the book. */
-export function useReadRatings(readId: string, show = false) {
+function useReadRatings(readId: string, show = false) {
   const api = useApi();
   return useSeededQuery({
     queryKey: [...keys.reads, "ratings", readId, show],
@@ -251,5 +381,29 @@ export function useStartTogether() {
   return useWrite<{ bookId: string; timezone: string }, { id: string; slug: string | null }>({
     write: ({ bookId, timezone }) => api.post(`/books/${enc(bookId)}/together`, { timezone }),
     invalidates: reads,
+  });
+}
+
+/** A meeting's own page: what the members shared on the chapters it discusses, how many are ready, whose turn it is to host. */
+export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
+  meetingId: string,
+  seed?: S,
+) {
+  const api = useApi();
+  return useSeededQuery(
+    {
+      queryKey: [...keys.meetings, meetingId],
+      queryFn: () => api.get<W.MeetingPrep>(`/meetings/${enc(meetingId)}/prep`),
+    },
+    seed,
+  );
+}
+
+/** "I'll host", or with `userId` the turn given to that member by someone who may change the meeting. */
+export function useSetHost() {
+  const api = useApi();
+  return useWrite<{ meetingId: string; userId?: string }, { meeting: W.ReadMeeting }>({
+    write: ({ meetingId, userId }) => api.post(`/meetings/${enc(meetingId)}/host`, { userId }),
+    invalidates: () => [keys.readPages],
   });
 }

@@ -89,9 +89,11 @@ export interface ReadNotificationPrefs {
 /** What `MyProfile` gains. */
 export interface ReadProfileFields {
   adultConfirmedAt: number | null;
+  /** One-to-one messages are on for this reader (PUT /me/messages). Never true before `adultConfirmedAt`. */
+  messagesOn: boolean;
   /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
-  /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
+  /** Store countries, by each store's own code (three letters from Apple, two from Google Play), where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
   plusInAppRegions: string[];
   /** Store countries where the phone may show a seat's price and a link to the read's page on the website, where seats are sold. Anywhere else it shows neither. */
   seatLinkRegions: { ios: string[]; android: string[] };
@@ -124,6 +126,10 @@ export interface Order {
   readId: string | null;
   /** The meeting a ticket is for. */
   meetingId: string | null;
+  /** Who took the payment: a card on the website, or a phone's app store. */
+  provider: "stripe" | "apple" | "google";
+  /** The store took the money for something that had ended by then: the buyer asks the store for it back. An "expired" store order without this may still be paid. */
+  storeOwesRefund: boolean;
   /** The price of one seat, or of Plus for its period. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */

@@ -1,6 +1,6 @@
-import { personName } from "@foxing/client/read-words";
+import { friendsLine } from "@foxing/client/talk-words";
 import { GENRES } from "@foxing/types";
-import type { ForYou, WithFriends } from "@foxing/types";
+import type { ForYou } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import "~/styles/club-find.css";
 
@@ -65,15 +65,6 @@ export function Finder({ path, label, found }: { path: string; label: string; fo
       </nav>
     </div>
   );
-}
-
-/** "Edith and 2 others you follow are in it". */
-function friendsLine({ friends }: WithFriends): string {
-  const [first, ...rest] = friends;
-  const others = rest.length === 1 ? "1 other" : `${rest.length} others`;
-  return rest.length === 0
-    ? `${personName(first)}, who you follow, is in it`
-    : `${personName(first)} and ${others} you follow are in it`;
 }
 
 /** The two "for you" lists; each shows only when it has something in it. */

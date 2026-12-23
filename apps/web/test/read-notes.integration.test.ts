@@ -236,18 +236,36 @@ describe("the reader's layers and my notes", () => {
     expect(before.leader.map((x) => x.body)).toEqual(["Guidance"]);
     expect(before.group).toEqual([]);
     expect(before.popular).toEqual([]);
+    // An answer to the leader's note waits for the chapter's talk, which finishing it opens.
+    expect(before.talk).toEqual([]);
+    const answer = {
+      bookId: "rel",
+      type: "comment" as const,
+      parentId: before.leader[0].id,
+      body: "Yes",
+    };
+    await expect(save("reader", answer)).rejects.toMatchObject({ status: 403 });
+    expect((await bookNotes(db(), "reader", book, {})).talk).toBeNull();
 
     await finish("reader", ids[0]);
     const after = await bookNotes(db(), "reader", book, { read: "read" });
     expect(after.group.map((x) => x.body)).toEqual(["Group talk"]);
     expect(after.leader.map((x) => x.body)).toEqual(["Guidance"]);
+    expect(after.talk).toEqual([ids[0]]);
+    expect((await save("reader", answer)).note).toMatchObject({ visibility: "read", body: "Yes" });
+    await db()
+      .update(schema.clubs)
+      .set({ cancelledAt: new Date() })
+      .where(eq(schema.clubs.id, "read"));
+    expect((await bookNotes(db(), "reader", book, { read: "read" })).talk).toBeNull();
+    await db().update(schema.clubs).set({ cancelledAt: null }).where(eq(schema.clubs.id, "read"));
     await expect(bookNotes(db(), "reader", book, { read: "nope" })).rejects.toMatchObject({
       status: 404,
     });
 
     const mine = await myNotes(db(), "reader", {});
-    expect(mine.notes.map((x) => x.body)).toEqual(["On a classic", "Mine"]);
-    expect(mine.notes[1]).toMatchObject({ chapterTitle: "Chapter 1", book: { id: "rel" } });
+    expect(mine.notes.map((x) => x.body)).toEqual(["Yes", "On a classic", "Mine"]);
+    expect(mine.notes[2]).toMatchObject({ chapterTitle: "Chapter 1", book: { id: "rel" } });
   });
 });
 

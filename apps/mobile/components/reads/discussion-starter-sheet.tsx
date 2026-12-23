@@ -1,5 +1,5 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
-import { useCompanion, useCreatePost } from "@foxing/client";
+import { useCompanion, useCreatePost, useMeetingThread } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
 import { Sparkle, ArrowsClockwise } from "phosphor-react-native";
@@ -16,7 +16,9 @@ interface DiscussionStarterSheetProps {
   bookId: string;
   chapterId: string;
   /** The chapter's own thread: the questions are posted there, behind the chapter's lock, and never in the read's open talk. */
-  threadId: string;
+  threadId?: string;
+  /** For a meeting instead: `chapterId` is the last chapter it discusses, and the questions go in its own thread as a spoiler. */
+  meeting?: { readId: string; meetingId: string; fromChapterId: string };
   onClose: () => void;
 }
 
@@ -26,22 +28,25 @@ export function DiscussionStarterSheet({
   bookId,
   chapterId,
   threadId,
+  meeting,
   onClose,
 }: DiscussionStarterSheetProps) {
   const colors = useColors();
   const companion = useCompanion();
   const createPost = useCreatePost();
+  const meetingThread = useMeetingThread();
   const resetCreatePost = createPost.reset;
   const generating = companion.pending;
-  const posting = createPost.pending;
+  const posting = createPost.pending || meetingThread.pending;
   const [opening, setOpening] = useState("");
   const error = companion.planRequired
     ? "Drafted questions come with Plus. You can still write your own below."
     : companion.error
       ? `${companion.error} You can still write your own below.`
-      : createPost.error;
+      : (meetingThread.error ?? createPost.error);
 
   const { run } = companion;
+  const fromChapterId = meeting?.fromChapterId;
   const generate = useCallback(async () => {
     setOpening("");
     const answer = await run({
@@ -49,9 +54,10 @@ export function DiscussionStarterSheet({
       bookId,
       readId,
       forChapterId: chapterId,
+      fromChapterId,
     });
     if (answer) setOpening(answer.trim());
-  }, [bookId, chapterId, readId, run]);
+  }, [bookId, chapterId, fromChapterId, readId, run]);
 
   useEffect(() => {
     if (visible) {
@@ -61,10 +67,18 @@ export function DiscussionStarterSheet({
     }
   }, [visible, generate, resetCreatePost]);
 
-  const post = useCallback(async () => {
+  async function post() {
     if (!opening.trim() || posting) return;
-    if (await createPost.run({ readId, threadId, content: opening.trim() })) onClose();
-  }, [createPost, onClose, opening, posting, readId, threadId]);
+    const to = meeting ? (await meetingThread.run(meeting))?.threadId : threadId;
+    if (!to) return;
+    const sent = await createPost.run({
+      readId: meeting?.readId ?? readId,
+      threadId: to,
+      content: opening.trim(),
+      hasSpoiler: !!meeting,
+    });
+    if (sent) onClose();
+  }
 
   return (
     <SheetScaffold
@@ -97,7 +111,7 @@ export function DiscussionStarterSheet({
               <ActivityIndicator color={colors.textOnBrand} size="small" />
             ) : (
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>
-                Post to the chapter's talk
+                {meeting ? "Post to the meeting's thread" : "Post to the chapter's talk"}
               </Text>
             )}
           </Pressable>
