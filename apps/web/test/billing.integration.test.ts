@@ -81,6 +81,25 @@ describe("Plus", () => {
     expect(f.asked.sessions).toMatchObject([{ idempotencyKey: `checkout:${open[0].id}` }]);
   });
 
+  it("closes a checkout whose key was spent before a setting changed, so the next press works", async () => {
+    const f = fakeStripe();
+    await seedUser("reader");
+    await post(f, "/billing/checkout", "reader", { plan: "monthly" });
+    f.set.checkoutError = new billing.StripeError(
+      400,
+      null,
+      "POST checkout/sessions",
+      "idempotency_error",
+    );
+    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(409);
+    const [old] = await db().select().from(schema.orders);
+    expect(old.status).toBe("expired");
+    expect(f.asked.expired).toEqual([`cs_${old.id}`]);
+
+    f.set.checkoutError = null;
+    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(200);
+  });
+
   it("turns Plus on for a checkout Stripe took payment for after Foxing had closed it", async () => {
     const f = fakeStripe();
     await seedUser("reader");

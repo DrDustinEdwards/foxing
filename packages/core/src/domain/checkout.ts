@@ -117,6 +117,17 @@ export async function openCheckout(
   } catch (err) {
     // Stripe answers 409 while the first request with this key is still running.
     if (err instanceof StripeError && err.httpStatus === 409) throw checkoutOpen();
+    // The order was opened before something about its checkout changed (the sales tax switch), so its key is spent on the old page.
+    // That page is closed before the order is, or both it and the next one could be paid.
+    if (
+      err instanceof StripeError &&
+      err.stripeType === "idempotency_error" &&
+      order.stripeCheckoutId
+    ) {
+      await m.client.expireCheckoutSession(order.stripeCheckoutId);
+      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
+      throw domainErrors.conflict("That checkout was out of date. Try again.");
+    }
     if (err instanceof StripeError && err.refused)
       await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
     throw err;
