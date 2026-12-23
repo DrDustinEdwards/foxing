@@ -33,7 +33,7 @@ export default function ReadScreen() {
   const router = useRouter();
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
-  const priceOf = usePriceLine();
+  const linePrice = usePriceLine();
   const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
@@ -77,7 +77,7 @@ export default function ReadScreen() {
                 {read.about}
               </Text>
             ) : null}
-            <Text style={[small, { marginTop: 8 }]}>{readLine(read, priceOf(read.price))}</Text>
+            <Text style={[small, { marginTop: 8 }]}>{readLine(read, linePrice(read.price))}</Text>
             {read.leader ? (
               <Text
                 accessibilityRole="link"

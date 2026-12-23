@@ -42,7 +42,7 @@ export function Join({
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
-  const priceOf = usePriceLine();
+  const linePrice = usePriceLine();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
   const asks = useJoinAnswers(id, code);
   const status = seat?.status;
@@ -59,7 +59,7 @@ export function Join({
         This {what} is not taking new {what === "club" ? "members" : "readers"}.
       </Line>
     );
-  const line = priceOf(price);
+  const line = linePrice(price);
   if (line === null) return <Line size={14}>This {what} cannot be joined in the app.</Line>;
   const paid = price && price.kind !== "group" ? price : null;
   const cents = appCents(price);

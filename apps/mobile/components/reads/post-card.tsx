@@ -1,5 +1,6 @@
 import { useLikePost } from "@foxing/client";
-import { HELD_WORDS, personName, REACTION_WORDS } from "@foxing/client/read-words";
+import { HELD_WORDS } from "@foxing/client/held-words";
+import { personName, REACTION_WORDS } from "@foxing/client/read-words";
 import { LEADER_REACTION, POST_REACTIONS, type PostReaction } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";

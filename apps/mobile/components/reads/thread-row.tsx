@@ -1,4 +1,5 @@
-import { HELD_WORDS, personName } from "@foxing/client/read-words";
+import { HELD_WORDS } from "@foxing/client/held-words";
+import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { CaretRight, PushPin } from "phosphor-react-native";
 import { Pressable, Text, View } from "react-native";

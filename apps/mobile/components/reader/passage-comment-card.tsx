@@ -1,4 +1,4 @@
-import { HELD_WORDS } from "@foxing/client/read-words";
+import { HELD_WORDS } from "@foxing/client/held-words";
 import type * as W from "@foxing/types";
 import { Line } from "@/components/reads/lead-ui";
 import { ChatCircleDots } from "phosphor-react-native";

@@ -52,6 +52,8 @@ vi.mock("@foxing/client", () => ({
   useMe: () => ({ data: { user: { id: phone.userId } } }),
   useOrder: (id: string | null) => ({ data: id ? phone.placed : undefined }),
   useCancelOrder: () => ({ run: phone.cancel }),
+}));
+vi.mock("@foxing/client/store-order", () => ({
   useStoreOrder: () => ({
     pending: false,
     error: null,

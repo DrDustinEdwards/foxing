@@ -1,5 +1,6 @@
 import { useDeleteAnnotation, useLikeAnnotation, usePinNote, useSaveNote } from "@foxing/client";
-import { HELD_WORDS, personName } from "@foxing/client/read-words";
+import { HELD_WORDS } from "@foxing/client/held-words";
+import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";

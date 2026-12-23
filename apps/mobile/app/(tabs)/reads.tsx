@@ -90,7 +90,7 @@ export default function ReadsScreen() {
   const reads = useReadsIndex();
   // Where a seat's price may not be shown, reads that have one are left out of the lists.
   const seatLink = useSeatLink();
-  const priceOf = usePriceLine();
+  const linePrice = usePriceLine();
   const readsFound = useReads({ ...found, freeOnly: !storeSells && !seatLink });
   const forYou = { clubs: useForYou("clubs").data, reads: useForYou("reads").data };
   const readsOnShelf = useJoinable(forYou.reads?.shelf ?? []);
@@ -104,7 +104,7 @@ export default function ReadsScreen() {
   const words = WORDS[tab];
   const [shown, finding] = tab === "clubs" ? [clubs, clubsFound] : [reads, readsFound];
 
-  const readOf = (r: W.ReadCard) => readRow(r, priceOf(r.price));
+  const readOf = (r: W.ReadCard) => readRow(r, linePrice(r.price));
   const mine: ListRow[] =
     tab === "clubs" ? (clubs.data?.mine ?? []).map(clubRow) : (reads.data?.mine ?? []).map(readOf);
   const mineIds = new Set(mine.map((row) => row.id));

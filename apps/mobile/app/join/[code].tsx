@@ -22,7 +22,7 @@ export default function JoinRead() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const preview = useInvitePreview(code ?? "");
   const signedIn = !!authClient.useSession().data?.user;
-  const priceOf = usePriceLine();
+  const linePrice = usePriceLine();
   const read = preview.data?.read;
   const club = !!preview.data && isClubRow(preview.data);
 
@@ -36,7 +36,7 @@ export default function JoinRead() {
             {read.title}
           </Text>
           <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
-            {club ? memberCount(read.seatsTaken) : readLine(read, priceOf(read.price))}
+            {club ? memberCount(read.seatsTaken) : readLine(read, linePrice(read.price))}
           </Text>
           {read.about ? (
             <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>

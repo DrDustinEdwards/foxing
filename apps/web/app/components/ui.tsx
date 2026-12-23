@@ -1,4 +1,4 @@
-import { HELD_WORDS } from "@foxing/client/read-words";
+import { HELD_WORDS } from "@foxing/client/held-words";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { cn } from "capsomer/react/hooks";
 

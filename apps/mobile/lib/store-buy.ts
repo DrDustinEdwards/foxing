@@ -1,7 +1,8 @@
 // Paying by the store's billing: Foxing makes the order, the store takes the payment, and its report of the sale, which reaches
 // Foxing's server on its own, is what marks the order paid. So the phone asks for the order until it is.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { keys, useCancelOrder, useMe, useOrder, useStoreOrder } from "@foxing/client";
+import { keys, useCancelOrder, useMe, useOrder } from "@foxing/client";
+import { useStoreOrder } from "@foxing/client/store-order";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";

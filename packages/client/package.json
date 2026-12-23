@@ -11,6 +11,8 @@
     "./book-clubs": "./src/book-clubs.ts",
     "./code-picture": "./src/code-picture.ts",
     "./club-form": "./src/club-form.ts",
+    "./held-words": "./src/held-words.ts",
+    "./store-order": "./src/store-order.ts",
     "./earnings": "./src/earnings.ts",
     "./money-forms": "./src/money-forms.ts",
     "./post-edits": "./src/post-edits.ts",

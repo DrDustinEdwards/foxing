@@ -113,14 +113,14 @@ export default function ClubScreen() {
 
 /** Some of the club's reads under one heading. A club's reads are free unless their leader set a price, shown only where it may be. */
 function Reads({ label, reads, none }: { label: string; reads: W.ReadCard[]; none?: string }) {
-  const priceOf = usePriceLine();
+  const linePrice = usePriceLine();
   if (reads.length === 0 && !none) return null;
   return (
     <View>
       <SectionLabel style={LABEL}>{label}</SectionLabel>
       {reads.length === 0 ? <Line size={14}>{none}</Line> : null}
       {reads.map((read) => (
-        <ListCard key={read.id} row={readRow(read, priceOf(read.price))} />
+        <ListCard key={read.id} row={readRow(read, linePrice(read.price))} />
       ))}
     </View>
   );
