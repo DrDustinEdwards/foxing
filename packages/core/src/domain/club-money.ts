@@ -14,6 +14,7 @@ import {
 } from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
+import type { JoinReadInput } from "../validators/reads";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
@@ -30,6 +31,7 @@ import {
 } from "./checkout";
 import { requireActive, requireClub, requireLeader } from "./club-guards";
 import { domainErrors } from "./errors";
+import { answersTo } from "./seats";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
 
@@ -341,6 +343,7 @@ export async function claimGift(
   m: Money,
   userId: string,
   code: string,
+  input: JoinReadInput = {},
   now = new Date(),
 ): Promise<{ readId: string }> {
   const [order] = await m.db.select().from(orders).where(eq(orders.giftCode, code));
@@ -357,6 +360,8 @@ export async function claimGift(
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
+  // A gift pays for the place; the person taking it still agrees to the rules and answers the questions.
+  const asked = answersTo(club, input, seat);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
   const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
   if (own) await closeCheckout(m, own);
@@ -391,7 +396,7 @@ export async function claimGift(
       .returning({ id: orders.id }),
     m.db
       .update(clubMembers)
-      .set({ status: "active", payBy: null, joinedAt: now })
+      .set({ status: "active", payBy: null, joinedAt: now, ...asked })
       .where(
         and(
           eq(clubMembers.clubId, club.id),
@@ -496,5 +501,11 @@ export async function giftPreview(db: Db, code: string, viewerId: string) {
   if (order.forUserId && order.forUserId !== viewerId) return null;
   const club = await clubsRepo.getClubById(db, order.clubId);
   if (!club) return null;
-  return { name: club.name, path: clubPage("", club), claimed: !!order.forUserId };
+  return {
+    name: club.name,
+    path: clubPage("", club),
+    claimed: !!order.forUserId,
+    rules: club.rules,
+    questions: club.joinQuestions ?? [],
+  };
 }

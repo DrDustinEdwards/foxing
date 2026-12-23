@@ -493,6 +493,28 @@ describe("a seat given to someone else", () => {
     ]);
   });
 
+  it("asks the rules and questions of a gift's taker, and lets nobody pay their way past them", async () => {
+    const f = await giving();
+    await db()
+      .update(schema.clubs)
+      .set({ rules: "Be kind.", joinQuestions: ["Why this book?"] })
+      .where(eq(schema.clubs.id, "c1"));
+    await pay(f, "/reads/c1/gift", "ann");
+    const { gifts } = await json<{ gifts: W.Gift[] }>(
+      await call(f, "GET", "/reads/c1/gifts", "ann"),
+    );
+    const claim = `/gifts/${gifts[0].code}/claim`;
+    expect((await post(f, claim, "bob")).status).toBe(422);
+    expect((await post(f, "/reads/c1/checkout", "cy", {})).status).toBe(422);
+    expect(await seatOf("c1", "bob")).toBeUndefined();
+    const asked = { agreeRules: true, answers: ["For the letters"] };
+    expect((await post(f, claim, "bob", asked)).status).toBe(200);
+    expect(await seatOf("c1", "bob")).toMatchObject({
+      status: "active",
+      joinAnswers: ["For the letters"],
+    });
+  });
+
   it("goes back in full while nobody has claimed it, and a year of dues given ends after its year", async () => {
     const f = await club();
     await joined("ann");
