@@ -182,10 +182,11 @@ describe("the winner starts the book", () => {
     await close(body.poll.id);
     const { reading } = (await page("ann")).club;
     const chapters = await createDb(env.DB)
-      .select()
+      .select({ title: schema.bookChapters.title })
       .from(schema.readChapters)
+      .innerJoin(schema.bookChapters, eq(schema.bookChapters.id, schema.readChapters.chapterId))
       .where(eq(schema.readChapters.clubId, reading[0].id));
-    expect(chapters.map((c) => c.title)).toEqual(["Chapter 1"]);
+    expect(chapters).toEqual([{ title: "Chapter 1" }]);
   });
 
   it("starts nothing on a tie, and lets a leader start one of the tied books, once", async () => {
