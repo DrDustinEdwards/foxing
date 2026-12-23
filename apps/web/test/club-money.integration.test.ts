@@ -226,6 +226,11 @@ describe("a meeting's ticket", () => {
     expect((await call(f, "PUT", "/meetings/m1/money", "ann", price)).status).toBe(403);
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(200);
 
+    // A club that takes no money of its own sells no tickets either.
+    await db().update(schema.clubs).set({ currency: null }).where(eq(schema.clubs.id, "c1"));
+    expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(409);
+    await db().update(schema.clubs).set({ currency: "usd" }).where(eq(schema.clubs.id, "c1"));
+
     const free = await post(f, "/meetings/m1/rsvp", "ann", { status: "going" });
     expect(await json<{ code: string }>(free)).toMatchObject({ code: "payment_required" });
     // An answer already given is overwritten by the ticket.
