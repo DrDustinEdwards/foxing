@@ -3,7 +3,7 @@ import { canOpenBookFile, releasesDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, fetchApi, seedUser, testApi, db } from "./test-api";
+import { callApi, fetchApi, seedUser, testApi, db, DAY, wipe } from "./test-api";
 
 // Writer releases against local D1 and R2: the book and its stated rights, chapter intake (typed, Word, EPUB), who may read
 // unopened text, the compiled EPUB, and delete against withdraw.
@@ -118,18 +118,7 @@ async function docx(text: string): Promise<Uint8Array> {
 }
 
 beforeEach(async () => {
-  for (const t of [
-    schema.annotations,
-    schema.readChapters,
-    schema.clubMembers,
-    schema.clubs,
-    schema.bookChapters,
-    schema.bookRights,
-    schema.books,
-    schema.profiles,
-    schema.user,
-  ])
-    await db().delete(t);
+  await wipe();
   const kept = await env.MEDIA.list({ prefix: "reader/" });
   if (kept.objects.length) await env.MEDIA.delete(kept.objects.map((o) => o.key));
   await seedUser("writer", "free", { displayName: "Ada Writer" });
@@ -190,7 +179,8 @@ describe("a release and its rights", () => {
 
   it("records who restated the rights and when", async () => {
     const book = await release();
-    const [before] = await db().select().from(schema.bookRights);
+    const past = new Date(Date.now() - DAY);
+    await db().update(schema.bookRights).set({ statedAt: past });
     const res = await call(`/releases/${book.id}`, {
       method: "PATCH",
       user: "writer",
@@ -202,7 +192,7 @@ describe("a release and its rights", () => {
     const [after] = await db().select().from(schema.bookRights);
     expect(after.basis).toBe("licensed");
     expect(after.statedBy).toBe("writer");
-    expect(after.statedAt.getTime()).toBeGreaterThanOrEqual(before.statedAt.getTime());
+    expect(after.statedAt.getTime()).toBeGreaterThan(past.getTime());
   });
 });
 
@@ -226,14 +216,15 @@ describe("a release outside its writer's pages", () => {
 
   it("never shows in the catalog: search, suggestions or the book's public page", async () => {
     const book = await release("writer", { ...NEW, title: "Zyxwvut Unfindable" });
-    for (const path of [
-      "/search?q=Zyxwvut",
-      "/search/suggest?q=Zyxw",
-      "/books?q=Zyxwvut",
-      `/books/${book.slug}`,
-      `/books/${book.id}`,
-    ]) {
+    for (const [path, status] of [
+      ["/search?q=Zyxwvut", 200],
+      ["/search/suggest?q=Zyxw", 200],
+      ["/books?q=Zyxwvut", 200],
+      [`/books/${book.slug}`, 404],
+      [`/books/${book.id}`, 404],
+    ] as const) {
       const res = await call(path, { user: "stranger" });
+      expect(res.status, path).toBe(status);
       expect(await res.text(), path).not.toContain("Unfindable");
     }
   });
@@ -407,12 +398,14 @@ describe("chapter intake", () => {
 
   it("tells the writer why a file that is not an EPUB failed, and leaves nothing behind", async () => {
     const book = await release();
-    await raw(
+    const res = await raw(
       `/releases/${book.id}/import`,
       "writer",
       new Uint8Array([1, 2, 3]),
       "application/epub+zip",
     );
+    // Taken, then unpacked after the answer: the release page says how that went.
+    expect(res.status).toBe(202);
     const page = (await (await call(`/releases/${book.id}`, { user: "writer" })).json()) as {
       release: { importStatus: string; importProblem: string; chapters: unknown[] };
     };
@@ -487,14 +480,18 @@ describe("the compiled EPUB", () => {
       .update(schema.readChapters)
       .set({ opensAt: new Date(Date.now() - 1000) });
 
-  it("goes to a seat only once every chapter of their read has opened", async () => {
-    const { book, one, second } = await two();
-    await read(book.id, [
-      { id: one.id, opensAt: new Date(Date.now() - 1000) },
-      { id: second.id, opensAt: new Date(Date.now() + 86_400_000) },
+  /** The two chapters in a read that has opened the first and not the second. */
+  async function halfOpen() {
+    const made = await two();
+    await read(made.book.id, [
+      { id: made.one.id, opensAt: new Date(Date.now() - 1000) },
+      { id: made.second.id, opensAt: new Date(Date.now() + DAY) },
     ]);
-    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
-    // In the reader they hold a book of one chapter: its file opens, the next one's does not, and the list names only the first.
+    return made;
+  }
+
+  it("is, in the web reader, a book of the chapters that have opened: their files and a list naming only them", async () => {
+    const { book, one, second } = await halfOpen();
     const file = (who: string | null, path: string) => canOpenBookFile(db(), who, book.slug, path);
     const listed = async (who: string | null) => {
       const made = await releasesDomain.releaseIndexFile(
@@ -515,7 +512,10 @@ describe("the compiled EPUB", () => {
     expect(await listed("stranger")).toBeNull();
     expect(await file("stranger", `ch-${one.id}.xhtml`)).toBe(false);
     expect(await listed(null)).toBeNull();
-    // The phone's book file is the same book: one chapter long, with the chapter's title drawn by a style and its text untouched.
+  });
+
+  it("is, on the phone, one file of the chapters that have opened, each title drawn by a style and its text untouched", async () => {
+    const { book, one } = await halfOpen();
     const phone = (who: string, etag?: string) =>
       api.fetch(
         new Request(`https://test.local/books/${book.id}/file`, {
@@ -551,10 +551,11 @@ describe("the compiled EPUB", () => {
     const renamed = await phone("reader", etag);
     expect(renamed.status).toBe(200);
     expect(renamed.headers.get("etag")).not.toBe(etag);
-    await db()
-      .update(schema.bookChapters)
-      .set({ title: "One" })
-      .where(eq(schema.bookChapters.id, one.id));
+  });
+
+  it("goes whole to a seat only while every chapter of their read is open", async () => {
+    const { book } = await halfOpen();
+    expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
     await openEveryChapter();
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(200);
     expect((await call(`/releases/${book.id}/epub`, { user: "stranger" })).status).toBe(404);
@@ -576,7 +577,7 @@ describe("the compiled EPUB", () => {
         clubId: "read1",
         chapterId: later.chapter!.id,
         position: 3,
-        opensAt: new Date(Date.now() + 86_400_000),
+        opensAt: new Date(Date.now() + DAY),
       });
     expect((await call(`/releases/${book.id}/epub`, { user: "reader" })).status).toBe(404);
     await openEveryChapter();

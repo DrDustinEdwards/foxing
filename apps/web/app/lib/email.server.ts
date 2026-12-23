@@ -29,7 +29,7 @@ async function send(
   mail: Rendered & { headers?: Record<string, string>; attachments?: EmailAttachment[] | null },
   secrets: string[] = [],
 ): Promise<void> {
-  // A .invalid address never resolves (RFC 2606): the e2e accounts use them, and mail to one only bounces, which counts
+  // A .invalid address never resolves (RFC 2606): the throwaway e2e accounts use them, and mail to one only bounces, which counts
   // against foxing.app's sending reputation.
   if (/@[^@]*\.invalid$/i.test(to)) return;
   const outcome = await sendEmail(
