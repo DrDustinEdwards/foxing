@@ -6,10 +6,11 @@ import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
 import { staticPageHeaders } from "~/lib/loader.server";
-import { HELLO_EMAIL, LEGAL_EMAIL, PRIVACY_EMAIL, SAFETY_EMAIL } from "~/lib/origins";
+import { HELLO_EMAIL, LEGAL_EMAIL, PRIVACY_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/support";
 
+const SAFETY_EMAIL = "safety@foxing.app";
 const UPDATED = "2026-12-23";
 
 function Mail({ to }: { to: string }) {
