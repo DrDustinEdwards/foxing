@@ -12,15 +12,19 @@ const { PURCHASES_ERROR_CODE: CODE } = Purchases;
 
 const codeOf = (error: unknown) => (error as { code?: string } | null)?.code;
 
-/** What a failed purchase says to the buyer: nothing when they closed the store's sheet themselves. */
-function why(error: unknown): string | null {
-  const code = codeOf(error);
-  if (code === CODE.PURCHASE_CANCELLED_ERROR) return null;
-  if (code === CODE.PURCHASE_NOT_ALLOWED_ERROR) return "This phone is not allowed to buy.";
-  return `The payment did not finish. If ${STORE_NAME} says it took your money, you get what you paid for in a few minutes. If not, try again.`;
-}
+/** Failures that surely took no money: the buyer closed the store's sheet, or the phone may not buy. */
+const UNPAID = [CODE.PURCHASE_CANCELLED_ERROR, CODE.PURCHASE_NOT_ALLOWED_ERROR] as (
+  | string
+  | undefined
+)[];
 
-/** One purchase at the store, and what came of it: "approval" is one the store holds until a parent, or a shop's till, has said yes. */
+/**
+ * What came of a purchase. "approval": the store holds it until a parent, or a shop's till, has said yes. "unsure": it failed in a
+ * way that does not say whether money was taken.
+ */
+type How = "sent" | "approval" | "unsure";
+
+/** One purchase at the store: what came of it, or null when nothing was paid. */
 export function useStorePurchase() {
   const userId = useMe().data?.user.id;
   const [buying, setBuying] = useState(false);
@@ -29,7 +33,7 @@ export function useStorePurchase() {
     buying,
     problem,
     setProblem,
-    async purchase(product: PurchasesStoreProduct): Promise<"sent" | "approval" | null> {
+    async purchase(product: PurchasesStoreProduct): Promise<How | null> {
       if (!userId) return null;
       setBuying(true);
       setProblem(null);
@@ -37,9 +41,11 @@ export function useStorePurchase() {
         await (await openStore(userId)).purchaseStoreProduct(product);
         return "sent";
       } catch (error) {
-        if (codeOf(error) === CODE.PAYMENT_PENDING_ERROR) return "approval";
-        setProblem(why(error));
-        return null;
+        const code = codeOf(error);
+        if (code === CODE.PAYMENT_PENDING_ERROR) return "approval";
+        if (code === CODE.PURCHASE_NOT_ALLOWED_ERROR)
+          setProblem("This phone is not allowed to buy.");
+        return UNPAID.includes(code) ? null : "unsure";
       } finally {
         setBuying(false);
       }
@@ -48,16 +54,13 @@ export function useStorePurchase() {
 }
 
 /** Payments the store has and Foxing has not heard of, by what they are for. Kept on the phone, so leaving the page never offers to pay twice. */
-type Sent = Record<
-  string,
-  { orderId: string; productId: string; how: "sent" | "approval"; at: number }
->;
+type Sent = Record<string, { orderId: string; productId: string; how: How; at: number }>;
 /** "other" is a payment for something else at the same price: the store's report names only the product, so two at once could be mixed up. */
-export type Waiting = "sent" | "approval" | "other";
+export type Waiting = How | "other";
 
 const HOUR = 60 * 60_000;
 /** After this the phone stops waiting and offers to pay again: Google and Apple drop an approval nobody gave within three days. */
-const WAITS = { sent: 6 * HOUR, approval: 72 * HOUR };
+const WAITS = { sent: 6 * HOUR, approval: 72 * HOUR, unsure: HOUR };
 
 function useSent() {
   const userId = useMe().data?.user.id;
@@ -90,8 +93,11 @@ export function useStoreBuy(path: string, productId: string) {
   const { all, set } = useSent();
   // The order this screen paid, still asked after once it is off the list, to say it is paid.
   const [own, setOwn] = useState<string | null>(null);
+  const entries = Object.entries(all ?? {});
   const mine = all?.[path];
-  const placed = useOrder(mine?.orderId ?? own).data;
+  // This payment, or another at the same price that this one waits for, whose own screen may be gone.
+  const watched = mine ? path : entries.find(([, s]) => s.productId === productId)?.[0];
+  const placed = useOrder((watched && all?.[watched]?.orderId) ?? own).data;
   const queries = useQueryClient();
   /** What became of the payment, once the store's report of it has come. */
   const outcome =
@@ -106,21 +112,26 @@ export function useStoreBuy(path: string, productId: string) {
         "Your payment came too late",
         `What you paid for had already ended. Ask ${STORE_NAME} for a refund.`,
       );
-    void set(path, null);
+    if (watched) void set(watched, null);
     for (const queryKey of [keys.reads, keys.orders]) void queries.invalidateQueries({ queryKey });
     // Run once for each answer about the order.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [outcome]);
+  }, [placed?.id, outcome]);
 
-  const other = Object.values(all ?? {}).some((s) => s.productId === productId);
-  const waiting: Waiting | null = mine ? mine.how : other ? "other" : null;
+  /** The server is told too, so another way to pay is open at once. A sale that still comes is matched to the order all the same. */
+  async function letGo(orderId: string) {
+    await set(path, null);
+    await cancel.run(orderId);
+  }
+
   return {
     busy: !all || order.pending || buying,
-    waiting,
-    paid: !mine && outcome === "paid",
+    // Behind the store's own sheet there is nothing to wait for yet.
+    waiting: (buying || !watched ? null : (mine?.how ?? "other")) as Waiting | null,
+    paid: !watched && outcome === "paid",
     problem: problem ?? order.error,
-    /** The approval was refused, which no store reports. */
-    forget: () => set(path, null),
+    /** The approval was refused, which no store reports, or the buyer saw that nothing was charged. */
+    forget: async () => mine && letGo(mine.orderId),
     /** `product` is the one whose price the buyer saw. */
     async buy(product: PurchasesStoreProduct, input?: Record<string, unknown>) {
       setProblem(null);
@@ -130,16 +141,17 @@ export function useStoreBuy(path: string, productId: string) {
       if (asked.productId !== product.identifier) {
         void queries.invalidateQueries({ queryKey: keys.reads });
         setProblem("The price has just changed. Look at it again before you pay.");
+        await cancel.run(asked.orderId);
         return;
       }
-      const how = await purchase(product);
       const { orderId } = asked;
-      if (how) {
-        setOwn(orderId);
-        await set(path, { orderId, productId: asked.productId, how, at: Date.now() });
-      }
-      // Let go, so the buyer may pay another way at once. A sale that still comes is matched to it all the same.
-      else await cancel.run(orderId);
+      const sent = (how: How) => set(path, { orderId, productId, how, at: Date.now() });
+      // Written down first: the app may be closed behind the store's sheet.
+      setOwn(orderId);
+      await sent("unsure");
+      const how = await purchase(product);
+      if (how) await sent(how);
+      else await letGo(orderId);
     },
   };
 }

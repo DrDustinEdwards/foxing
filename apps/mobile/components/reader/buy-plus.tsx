@@ -38,6 +38,12 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
       setTimeout(() => void queries.invalidateQueries({ queryKey: keys.me }), wait);
     onBought();
   }
+  async function buy(product: PurchasesStoreProduct) {
+    const how = await purchase(product);
+    if (how === "unsure")
+      setProblem(`The payment did not finish. Look in ${STORE_NAME} before you try again.`);
+    else if (how) bought();
+  }
   async function restore() {
     setRestoring(true);
     setProblem(null);
@@ -72,7 +78,7 @@ export function BuyPlus({ onBought }: { onBought: () => void }) {
           quiet={plan === "monthly"}
           label={`${product.priceString} ${PLANS[plan]}`}
           disabled={buying || restoring}
-          onPress={() => void purchase(product).then((done) => done && bought())}
+          onPress={() => void buy(product)}
         />
       ))}
       {offered.some(({ product }) => hasTrial(product)) ? (

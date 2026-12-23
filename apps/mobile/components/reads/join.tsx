@@ -70,6 +70,13 @@ export function Join({
     return <AdultStep words={adultsOnly ? `This ${what} is for adults. Joining it` : "Paying"} />;
   const take = () =>
     code ? byCode.run({ code, ...asks.input }) : join.run({ readId: id, ...asks.input });
+  const byCard = seatLink ? (
+    <Button
+      label={`Pay on foxing.app (${priceWords(price)})`}
+      quiet={cents !== null}
+      onPress={() => void Linking.openURL(url)}
+    />
+  ) : null;
   return (
     <View style={{ gap: 12 }}>
       {asks.rules && !unpaid ? (
@@ -103,19 +110,14 @@ export function Join({
               ? `Pay for your ${what === "club" ? "place" : "seat"} (${amount})`
               : `Join (${amount})`
           }
+          otherWay={byCard}
           disabled={!unpaid && !asks.ready}
           before={
             unpaid ? undefined : async () => (await take())?.seat.status === "pending_payment"
           }
         />
       ) : null}
-      {payNow && seatLink ? (
-        <Button
-          label={`Pay on foxing.app (${priceWords(price)})`}
-          quiet={cents !== null}
-          onPress={() => void Linking.openURL(url)}
-        />
-      ) : null}
+      {payNow && cents === null ? byCard : null}
       {payNow ? null : (
         <Button
           label={

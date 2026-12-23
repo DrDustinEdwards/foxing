@@ -3,7 +3,7 @@ import { useCancelOrder, useMe, useRefundOrder } from "@foxing/client";
 import { money, priceWords } from "@foxing/client/read-words";
 import { storeProduct } from "@foxing/core/billing/config";
 import type { Order, ReadPrice } from "@foxing/types";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { Line, Problem } from "@/components/reads/lead-ui";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
   appCents,
   appMoney,
   PAID_TIME,
+  STORE_NAME,
   STORE_NAME_FIRST,
   useStoreCountry,
   useStoreProducts,
@@ -37,6 +38,7 @@ export function AdultStep({ words }: { words: string }) {
 const WAITING: Record<Waiting, string> = {
   sent: `${STORE_NAME_FIRST} has your payment. This changes as soon as it reaches Foxing.`,
   approval: `${STORE_NAME_FIRST} is waiting for this payment to be approved. You get what you asked for once it is.`,
+  unsure: `The payment did not finish. If ${STORE_NAME} says it took your money, you get what you paid for in a few minutes, and there is no need to pay again.`,
   other: "Another payment of this amount is still on its way. Pay this one once it has arrived.",
 };
 
@@ -49,6 +51,7 @@ export function Pay({
   disabled,
   before,
   thanks,
+  otherWay,
 }: {
   /** What is paid for, as the website's checkout names it. */
   path: string;
@@ -63,6 +66,8 @@ export function Pay({
   before?: () => Promise<boolean>;
   /** Said once it is paid, where the page does not change by itself. */
   thanks?: string;
+  /** Another way to pay for the same thing, offered only while no payment is on its way. */
+  otherWay?: ReactNode;
 }) {
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
   const products = useStoreProducts([storeProduct(cents)], "NON_SUBSCRIPTION");
@@ -84,8 +89,12 @@ export function Pay({
   return (
     <View style={{ gap: 8 }}>
       {pay.waiting ? <Line size={14}>{WAITING[pay.waiting]}</Line> : null}
-      {pay.waiting === "approval" ? (
-        <Button quiet label="It was turned down" onPress={() => void pay.forget()} />
+      {pay.waiting === "approval" || pay.waiting === "unsure" ? (
+        <Button
+          quiet
+          label={pay.waiting === "approval" ? "It was turned down" : "I was not charged"}
+          onPress={() => void pay.forget()}
+        />
       ) : null}
       {pay.waiting ? null : (
         <Button
@@ -94,6 +103,7 @@ export function Pay({
           onPress={() => void start()}
         />
       )}
+      {pay.waiting ? null : otherWay}
       {pay.paid && thanks ? <Line size={14}>{thanks}</Line> : null}
       <Problem
         error={

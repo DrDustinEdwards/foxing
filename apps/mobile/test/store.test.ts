@@ -159,6 +159,17 @@ test("the store's report ends the wait: paid, or too late and the store's to giv
   expect(phone.alert.mock.calls[0]?.[1]).toContain("Ask Google Play for a refund.");
 });
 
+test("a payment whose own screen is gone is settled by the next at its price", async () => {
+  await render().buy(product);
+  phone.cells = [];
+  phone.placed = { status: "paid", storeOwesRefund: false };
+  const gift = "/reads/r1/gift";
+  expect(render(gift).waiting).toBe("other");
+  for (const run of phone.effects) run();
+  await new Promise((done) => setTimeout(done));
+  expect(render(gift)).toMatchObject({ waiting: null, paid: false });
+});
+
 test("nothing is paid when the order is refused or its price is not the one shown", async () => {
   phone.asked = undefined;
   await render().buy(product);
@@ -169,6 +180,7 @@ test("nothing is paid when the order is refused or its price is not the one show
     waiting: null,
     problem: "The price has just changed. Look at it again before you pay.",
   });
+  expect(phone.cancel).toHaveBeenCalledWith("o1");
 });
 
 test("closing the store's sheet says nothing, a payment still to be approved waits, and a failure is said", async () => {
@@ -183,7 +195,10 @@ test("closing the store's sheet says nothing, a payment still to be approved wai
   expect(phone.cancel).toHaveBeenCalledWith("o1");
   fails("2");
   await render().buy(product);
-  expect(render().problem).toMatch(/^The payment did not finish/);
+  // It may have taken the money, so it is not offered again until the buyer says it did not.
+  expect(render()).toMatchObject({ waiting: "unsure", problem: null });
+  await render().forget();
+  expect(render().waiting).toBeNull();
   fails("20");
   await render().buy(product);
   expect(render()).toMatchObject({ waiting: "approval", problem: null });
