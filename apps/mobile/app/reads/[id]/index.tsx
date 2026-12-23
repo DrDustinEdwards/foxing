@@ -160,7 +160,7 @@ function Join({ page, code }: { page: W.ReadPublicPage; code?: string }) {
         <Button
           label="I am 18 or over"
           disabled={confirmAdult.pending}
-          onPress={() => void confirmAdult.fire()}
+          onPress={() => void confirmAdult.run()}
         />
         {confirmAdult.error ? (
           <Text style={[line, { color: colors.error }]}>{confirmAdult.error}</Text>

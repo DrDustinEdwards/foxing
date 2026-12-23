@@ -187,6 +187,7 @@ export default function ProfileScreen() {
                 { label: "Saved Passages", href: "/saved-passages" },
                 { label: "Timeline", href: "/reading-timeline" },
                 { label: "Feed", href: "/feed" },
+                { label: "Messages", href: "/messages" },
               ].map((l) => (
                 <Pressable
                   key={l.href}

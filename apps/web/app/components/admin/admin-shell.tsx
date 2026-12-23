@@ -34,6 +34,7 @@ const entry = (href: string, label: string, icon: string, group: string): AdminE
 const ADMIN_SECTIONS: AdminEntry[] = [
   entry("/admin", FIRST_PAGE, iconOverview, "Watch"),
   entry("/admin/analytics", "Analytics", iconStats, "Watch"),
+  entry("/admin/features", "Features", iconDocument, "Watch"),
   entry("/admin/book-of-month", "Book of the Month", iconStar, "Catalog"),
   entry("/admin/celebrity-picks", "Celebrity Picks", iconAward, "Catalog"),
   entry("/admin/books", "Books", iconBook, "Catalog"),

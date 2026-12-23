@@ -253,3 +253,28 @@ export function useStartTogether() {
     invalidates: reads,
   });
 }
+
+/** A meeting's own page: what the members shared on the chapters it discusses, how many are ready, whose turn it is to host. */
+export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
+  meetingId: string,
+  seed?: S,
+) {
+  const api = useApi();
+  return useSeededQuery(
+    {
+      // Under the read pages, so an answer, a finished chapter or "Show me anyway" rereads it.
+      queryKey: [...keys.readPages, "meeting", meetingId],
+      queryFn: () => api.get<W.MeetingPrep>(`/meetings/${enc(meetingId)}/prep`),
+    },
+    seed,
+  );
+}
+
+/** "I'll host", or with `userId` the turn given to that member by someone who may change the meeting. */
+export function useSetHost() {
+  const api = useApi();
+  return useWrite<{ meetingId: string; userId?: string }, { meeting: W.ReadMeeting }>({
+    write: ({ meetingId, userId }) => api.post(`/meetings/${enc(meetingId)}/host`, { userId }),
+    invalidates: () => [keys.readPages],
+  });
+}

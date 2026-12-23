@@ -47,8 +47,8 @@ export function useGifts(readId: string, enabled = true) {
 
 export function useClaimGift() {
   const api = useApi();
-  return useWrite<{ code: string }, { readId: string }>({
-    write: ({ code }) => api.post(`/gifts/${code}/claim`),
+  return useWrite<{ code: string } & W.JoinReadInput, { readId: string }>({
+    write: ({ code, ...input }) => api.post(`/gifts/${code}/claim`, input),
     invalidates: paid,
   });
 }

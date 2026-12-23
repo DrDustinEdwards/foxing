@@ -96,6 +96,8 @@ const clubFields = {
   joinQuestions: z.array(z.string().trim().min(1).max(200)).max(JOIN_QUESTION_LIMIT),
   genres: z.array(z.enum(GENRE_SLUGS)).max(3),
 };
+/** POST /meetings/:id/host: left out, the person asking takes the turn. */
+export const setHostInput = z.object({ userId: z.string().min(1).optional() });
 export const readTogetherInput = z.object({ timezone });
 /** GET /clubs and GET /reads: the words and the genre a list is narrowed by. */
 export const findQuery = {
