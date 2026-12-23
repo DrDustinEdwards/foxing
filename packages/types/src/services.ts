@@ -89,6 +89,8 @@ export interface ReadNotificationPrefs {
 /** What `MyProfile` gains. */
 export interface ReadProfileFields {
   adultConfirmedAt: number | null;
+  /** One-to-one messages are on for this reader (PUT /me/messages). Never true before `adultConfirmedAt`. */
+  messagesOn: boolean;
   /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
   /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */

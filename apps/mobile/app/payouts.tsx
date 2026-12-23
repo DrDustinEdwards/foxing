@@ -89,7 +89,7 @@ function Payouts({ adult }: { adult: boolean }) {
           <Button
             label="I am 18 or over"
             disabled={confirmAdult.pending}
-            onPress={() => void confirmAdult.fire()}
+            onPress={() => void confirmAdult.run()}
           />
           <Problem error={confirmAdult.error} />
         </View>

@@ -248,6 +248,7 @@ readTalkRoutes.post("/polls/:id/close", rateLimit("write"), async (c) => {
     c.get("db"),
     actor,
     c.req.param("id"),
+    c.env.MEDIA,
   );
   await tellRead(c, readId, live);
   return c.json({ result });
