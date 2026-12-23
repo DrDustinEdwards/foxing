@@ -1,5 +1,6 @@
 import { View, Text, Pressable } from "react-native";
 import { Lock } from "phosphor-react-native";
+import { BuyPlus } from "@/components/reader/buy-plus";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -58,6 +59,7 @@ export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {
           Foxing Plus unlocks the AI reading companion: ask questions, analyze passages, translate,
           and build character maps.
         </Text>
+        <BuyPlus onBought={onClose} />
         <Pressable
           onPress={onClose}
           accessibilityRole="button"

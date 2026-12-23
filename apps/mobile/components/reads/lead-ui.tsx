@@ -24,25 +24,28 @@ export function Line({
   tone,
   size = 13,
   style,
+  onPress,
   children,
 }: {
-  tone?: "dim" | "crit" | "strong";
+  tone?: "dim" | "crit" | "strong" | "link";
   size?: number;
   style?: StyleProp<TextStyle>;
+  /** The line goes somewhere. */
+  onPress?: () => void;
   children: ReactNode;
 }) {
   const colors = useColors();
-  const color =
-    tone === "crit"
-      ? colors.error
-      : tone === "dim"
-        ? colors.textTertiary
-        : tone === "strong"
-          ? colors.textPrimary
-          : colors.textSecondary;
+  const color = {
+    crit: colors.error,
+    dim: colors.textTertiary,
+    strong: colors.textPrimary,
+    link: colors.brandText,
+    plain: colors.textSecondary,
+  }[tone ?? "plain"];
   return (
     <Text
-      accessibilityRole={tone === "crit" ? "alert" : undefined}
+      accessibilityRole={tone === "crit" ? "alert" : onPress ? "link" : undefined}
+      onPress={onPress}
       style={[{ fontFamily: Fonts.ui, fontSize: size, lineHeight: size + 6, color }, style]}
     >
       {children}

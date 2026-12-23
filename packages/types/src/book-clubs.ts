@@ -309,6 +309,8 @@ export interface NextHost {
  */
 export interface MeetingPrep {
   meeting: ReadMeeting;
+  /** The viewer leads where it is held, so a ticket's price is paid to them and never by them. */
+  owner: boolean;
   /** Where the meeting is held: a book club's page or a read's. */
   place: { kind: "club" | "read"; slug: string; name: string };
   /** The read whose chapters it discusses, when the viewer has a seat in it. */

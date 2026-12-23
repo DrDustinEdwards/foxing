@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, TextInput, ActivityIndicator, Switch } from "react-native";
-import { X as XIcon, CaretRight, CaretLeft, Star, StarHalf } from "phosphor-react-native";
+import { X as XIcon, CaretRight, CaretLeft } from "phosphor-react-native";
+import { HalfStarRow } from "@/components/book/rating-stars";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useCreateDiaryEntry, useUpdateDiaryEntry } from "@foxing/client";
 import { queueWrite } from "@/lib/api";
@@ -326,52 +327,5 @@ export function FinishReviewSheet({
         </Text>
       ) : null}
     </SheetScaffold>
-  );
-}
-
-function HalfStarRow({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const colors = useColors();
-  const SIZE = 32;
-  return (
-    <View
-      className="flex-row"
-      style={{ gap: 4 }}
-      accessibilityRole="radiogroup"
-      accessibilityLabel={`Rating, ${value} of 5 stars`}
-    >
-      {[1, 2, 3, 4, 5].map((n) => {
-        const filled = value >= n;
-        const half = !filled && value >= n - 0.5;
-        const Icon = filled ? Star : half ? StarHalf : Star;
-        const iconColor = filled || half ? colors.brandSecondary : colors.textTertiary;
-        const weight = filled || half ? "fill" : "regular";
-        return (
-          <View key={n} style={{ flexDirection: "row", position: "relative" }}>
-            <Pressable
-              onPress={() => onChange(value === n - 0.5 ? 0 : n - 0.5)}
-              hitSlop={4}
-              accessibilityRole="radio"
-              accessibilityLabel={`${n - 0.5} stars`}
-              accessibilityState={{ selected: half }}
-              style={{ width: SIZE / 2, height: SIZE, zIndex: 1 }}
-            />
-            <Pressable
-              onPress={() => onChange(value === n ? 0 : n)}
-              hitSlop={4}
-              accessibilityRole="radio"
-              accessibilityLabel={`${n} ${n === 1 ? "star" : "stars"}`}
-              accessibilityState={{ selected: filled }}
-              style={{ width: SIZE / 2, height: SIZE, zIndex: 1 }}
-            />
-            <View
-              pointerEvents="none"
-              style={{ position: "absolute", left: 0, top: 0, width: SIZE, height: SIZE }}
-            >
-              <Icon color={iconColor} weight={weight} size={SIZE} />
-            </View>
-          </View>
-        );
-      })}
-    </View>
   );
 }

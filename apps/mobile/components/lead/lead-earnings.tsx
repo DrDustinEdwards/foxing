@@ -1,28 +1,21 @@
-// What a read with a price has earned, and each seat paid for. The leader's alone.
+// What a read with a price has earned, and each payment. The leader's, and a member's they let see it, who cannot refund.
 import { useReadEarnings, useRefundOrder } from "@foxing/client";
-import { money, personName } from "@foxing/client/read-words";
-import { ORDER_WORDS } from "@foxing/client/lead";
-import type { ReadEarnings } from "@foxing/types";
+import { personName } from "@foxing/client/read-words";
+import {
+  earningsNote,
+  earningsRows,
+  refundAsk,
+  type Sale,
+  saleLine,
+} from "@foxing/client/earnings";
 import { useRouter } from "expo-router";
 import { Text, View } from "react-native";
 import { Line, Problem, confirmAct, whenText, ShowMore } from "@/components/reads/lead-ui";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 
-type Sale = ReadEarnings["orders"][number];
-
-/** A row of the sum that ends in Yours. A row that is taken off and is nothing is left out. */
-function Sum({
-  label,
-  amount,
-  strong,
-}: {
-  label: string;
-  amount: string | null;
-  strong?: boolean;
-}) {
-  if (amount === null) return null;
-  const tone = strong ? "strong" : undefined;
+function Sum({ label, amount }: { label: string; amount: string }) {
+  const tone = label === "Yours" ? "strong" : undefined;
   return (
     <View
       className="flex-row justify-between"
@@ -39,7 +32,7 @@ function Sum({
   );
 }
 
-export function LeadEarnings({ readId }: { readId: string }) {
+export function LeadEarnings({ readId, helper }: { readId: string; helper?: boolean }) {
   const colors = useColors();
   const router = useRouter();
   const list = useReadEarnings(readId);
@@ -50,17 +43,10 @@ export function LeadEarnings({ readId }: { readId: string }) {
     return <Problem error="The earnings did not load. Pull down to try again." />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
-  const taken = (cents: number) => (cents ? `−${money(cents, total.currency)}` : null);
 
   const askRefund = (o: Sale) =>
     confirmAct({
-      title: `Refund ${personName(o.buyer)}?`,
-      body: [
-        "The money goes back to their card, and your share of it is taken back from what you are owed.",
-        o.price.kind === "monthly"
-          ? "Their newest payment is returned and the monthly payment stops."
-          : "Their seat in the read ends.",
-      ],
+      ...refundAsk(o),
       action: "Refund",
       cancelLabel: "Keep it",
       destructive: true,
@@ -73,19 +59,12 @@ export function LeadEarnings({ readId }: { readId: string }) {
   return (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 6 }}>
-        <Sum label="Seats paid for" amount={String(total.paidSeats)} />
-        <Sum label="Readers paid" amount={money(total.grossCents, total.currency)} />
-        <Sum label="Card fees" amount={taken(total.cardFeeCents)} />
-        <Sum label="Foxing's fee" amount={taken(total.foxingFeeCents)} />
-        <Sum label="Not settled yet" amount={taken(total.unsettledCents)} />
-        <Sum label="Refunds and their fees" amount={taken(total.takenBackCents)} />
-        <Sum label="Yours" amount={money(total.netCents, total.currency)} strong />
+        {earningsRows(total).map((row) => (
+          <Sum key={row.label} {...row} />
+        ))}
       </View>
       <Line tone="dim" size={12}>
-        {total.refundedCents
-          ? `Readers were given back ${money(total.refundedCents, total.currency)}. `
-          : ""}
-        A payment settles a few minutes after it is made.{" "}
+        {earningsNote(total)}{" "}
         <Text
           accessibilityRole="link"
           style={{ color: colors.brandText }}
@@ -96,7 +75,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
       </Line>
       {orders.length === 0 ? (
         <Line tone="dim" size={14}>
-          No seat has been paid for yet.
+          Nothing has been paid yet.
         </Line>
       ) : (
         orders.map((o) => (
@@ -109,13 +88,9 @@ export function LeadEarnings({ readId }: { readId: string }) {
               {personName(o.buyer)}
             </Line>
             <Line tone="dim">
-              {money(o.price.cents * o.seatCount, o.price.currency)}
-              {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {ORDER_WORDS[o.status]}
-              {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
-              {" · "}
-              {whenText(o.createdAt)}
+              {saleLine(o, total.currency)} · {whenText(o.createdAt)}
             </Line>
-            {o.refundableCents > 0 ? (
+            {o.refundableCents > 0 && !helper ? (
               <Button
                 label="Refund"
                 quiet

@@ -1,0 +1,111 @@
+import { keys, useApi } from "@foxing/client";
+import { useBookClubsIndex } from "@foxing/client/book-clubs";
+import { readShelfFile, sendShelf, shelfImportWords } from "@foxing/client/shelf-file";
+import { useQueryClient } from "@tanstack/react-query";
+import * as DocumentPicker from "expo-document-picker";
+import { File } from "expo-file-system";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { View } from "react-native";
+import { PickScreen } from "@/components/book/pick-screen";
+import { Choice, Line, Problem } from "@/components/reads/lead-ui";
+import { Button } from "@/components/ui/button";
+
+/** Shelves, finish dates, ratings, and reviews from a Goodreads or StoryGraph file. */
+export default function ImportScreen() {
+  const api = useApi();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const clubs = (useBookClubsIndex().data?.mine ?? []).filter((c) => c.seat.status === "active");
+  const [clubId, setClubId] = useState("");
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [said, setSaid] = useState<string[]>([]);
+  const [stopped, setStopped] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function choose() {
+    setProblem(null);
+    setSaid([]);
+    setStopped(false);
+    let rows: ReturnType<typeof readShelfFile>;
+    try {
+      const pick = await DocumentPicker.getDocumentAsync({
+        type: ["text/csv", "text/comma-separated-values", "*/*"],
+        copyToCacheDirectory: true,
+      });
+      const uri = pick.canceled ? null : pick.assets[0]?.uri;
+      if (!uri) return;
+      rows = readShelfFile(await new File(uri).text());
+    } catch {
+      rows = null;
+    }
+    if (!rows?.length)
+      return setProblem(
+        "That is not a Goodreads or StoryGraph export. Choose the .csv file they gave you.",
+      );
+    const sent = await sendShelf(
+      api,
+      rows,
+      (done, total) => setProgress({ done, total }),
+      clubId || undefined,
+    );
+    setProgress(null);
+    setProblem(sent.error);
+    setSaid(shelfImportWords(sent.result));
+    setStopped(sent.error !== null);
+    for (const queryKey of [keys.library, keys.reads])
+      void queryClient.invalidateQueries({ queryKey });
+  }
+
+  return (
+    <PickScreen title="Import your books" loading={false}>
+      <Line size={14}>
+        Bring your shelves, finish dates, ratings, and reviews from Goodreads or StoryGraph. Reviews
+        come in private. Books Foxing does not carry are kept on your shelves too.
+      </Line>
+      <Line size={14}>
+        Goodreads: My Books, then Import and export, then Export Library. StoryGraph: Manage
+        Account, then Export StoryGraph Library. Then choose the .csv file here.
+      </Line>
+      {clubs.length > 0 ? (
+        <Choice
+          label="Send the books you want to read to a club's want list too"
+          value={clubId}
+          onChange={setClubId}
+          options={[
+            { value: "", label: "No, only my own shelves" },
+            ...clubs.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+        />
+      ) : null}
+      <Button
+        label={progress ? "Importing..." : "Choose the file"}
+        disabled={progress !== null}
+        onPress={() => void choose()}
+      />
+      <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
+        {progress ? (
+          <Line size={14}>
+            {progress.done} of {progress.total} books
+          </Line>
+        ) : null}
+        {said.map((line) => (
+          <Line key={line} size={14} tone="strong">
+            {line}
+          </Line>
+        ))}
+        {stopped ? (
+          <Line size={14}>It stopped part way. Choose the file again to finish.</Line>
+        ) : null}
+        <Problem error={problem} />
+      </View>
+      {said.length > 0 && !stopped ? (
+        <Button
+          label="Go to your library"
+          quiet
+          onPress={() => router.replace("/(tabs)/library")}
+        />
+      ) : null}
+    </PickScreen>
+  );
+}

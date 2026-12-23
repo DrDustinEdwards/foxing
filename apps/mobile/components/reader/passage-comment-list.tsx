@@ -58,7 +58,8 @@ export function PassageCommentList({
           replies={replies.filter((r) => r.parentId === c.id)}
           revealed={revealed.has(c.id)}
           onToggleReveal={() => onToggleReveal(c.id)}
-          onReply={() => onReply(c)}
+          // An answer is to a read's group; a close friend's note has none.
+          onReply={c.readId ? () => onReply(c) : undefined}
         />
       ))}
     </>

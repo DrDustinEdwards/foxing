@@ -3,7 +3,7 @@ import { notificationRoute } from "../lib/notification-route";
 
 describe("notificationRoute", () => {
   it("opens the thread a reply or an announcement is in", () => {
-    for (const type of ["thread_reply", "post_reply", "announcement"]) {
+    for (const type of ["thread_reply", "post_reply", "mention", "announcement"]) {
       expect(notificationRoute({ type, data: { threadId: "t1" } })).toBe("/reads/thread/t1");
     }
     expect(notificationRoute({ type: "thread_reply", data: {} })).toBeNull();
@@ -11,6 +11,7 @@ describe("notificationRoute", () => {
 
   it("opens the club for its own kinds, or the Clubs tab without an id", () => {
     expect(notificationRoute({ type: "club_request", data: { clubId: "c1" } })).toBe("/reads/c1");
+    expect(notificationRoute({ type: "club_ownership", data: { clubId: "c1" } })).toBe("/reads/c1");
     expect(notificationRoute({ type: "poll", data: {} })).toBe("/(tabs)/reads");
   });
 

@@ -1,6 +1,10 @@
 // A book's talk page (its forum) on the phone: the words of a chapter's row, and where its screens lead.
 import type * as W from "@foxing/types";
 
+/** Where a book's name goes: its page, or for a writer's release, which has none, the book itself. */
+export const bookPath = (book: Pick<W.BookRef, "id" | "slug">) =>
+  book.slug.includes("_") ? `/reader/${book.id}` : `/book/${book.slug}`;
+
 /** `id` is the book's id or slug. */
 export const bookTalkPath = (id: string) => `/book/${id}/talk`;
 

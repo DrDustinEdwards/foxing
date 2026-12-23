@@ -1,27 +1,29 @@
-import { keys, useJoinByCode, useJoinRead, useLeaveRead, useReadLive } from "@foxing/client";
-import { useBookClubPage } from "@foxing/client/book-clubs";
-import { SEAT_ROLE } from "@foxing/client/lead";
+import { keys, useReadLive } from "@foxing/client";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
+import { GENRES } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, Share, Text, View } from "react-native";
+import { Share, Text, View } from "react-native";
 import { ClubLeading, type ClubLeaderPage } from "@/components/clubs/club-leading";
+import { GiveSection } from "@/components/clubs/give-section";
+import { ClubRecord, ClubWantList } from "@/components/clubs/club-shelf";
+import { LeadEarnings } from "@/components/lead/lead-earnings";
+import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { LeadPeople } from "@/components/reads/lead-people";
-import { Line, Problem, confirmAct } from "@/components/reads/lead-ui";
+import { Line } from "@/components/reads/lead-ui";
 import { ListCard } from "@/components/reads/list-card";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
-import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
+import { Bell, Leave, Members } from "@/components/reads/members";
 import { ReadFrame } from "@/components/reads/read-frame";
-import { ThreadRow } from "@/components/reads/thread-row";
-import { Avatar } from "@/components/ui/avatar";
+import { ThreadsSection } from "@/components/reads/threads-section";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 import { authClient } from "@/lib/api";
 import { memberCount, readRow } from "@/lib/club-words";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { useSeatLink } from "@/lib/store";
+import { usePriceLine } from "@/lib/store";
 import { bookClubUrl } from "@/lib/web-url";
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
@@ -38,7 +40,7 @@ export default function ClubScreen() {
       query={clubPage}
       notFound="We couldn't find that book club."
       title={(page) => page.club.name}
-      refresh={[keys.reads]}
+      refresh={[keys.reads, keys.earnings, keys.orders]}
     >
       {(page) => {
         const { club } = page;
@@ -56,7 +58,10 @@ export default function ClubScreen() {
                 {club.about}
               </Text>
             ) : null}
-            <Line style={{ marginTop: 8 }}>{memberCount(club.memberCount)}</Line>
+            <Line style={{ marginTop: 8 }}>
+              {memberCount(club.memberCount)}
+              {club.isVerified ? " · Verified by Foxing" : ""}
+            </Line>
             {club.leader ? (
               <Text
                 accessibilityRole="link"
@@ -71,12 +76,32 @@ export default function ClubScreen() {
                 Led by {personName(club.leader)}
               </Text>
             ) : null}
+            {club.websiteUrl ? (
+              <BuyLinks
+                label="Website"
+                links={[{ url: club.websiteUrl, label: club.websiteUrl }]}
+              />
+            ) : null}
             {page.view === "member" ? (
               <MemberClub page={page} />
             ) : (
               <>
-                <Join page={page} code={code} />
+                {club.genres.length > 0 ? (
+                  <Line tone="dim" style={{ marginBottom: 12 }}>
+                    {GENRES.filter((g) => club.genres.includes(g.slug))
+                      .map((g) => g.label)
+                      .join(" · ")}
+                  </Line>
+                ) : null}
+                <Join
+                  {...club}
+                  what="club"
+                  url={`https://${bookClubUrl(club)}`}
+                  seat={page.seat}
+                  code={code}
+                />
                 <Reads label="Now reading" reads={club.reading} none="Between books" />
+                <GetTheBooks page={page} />
               </>
             )}
           </>
@@ -88,161 +113,118 @@ export default function ClubScreen() {
 
 /** Some of the club's reads under one heading. A club's reads are free unless their leader set a price, shown only where it may be. */
 function Reads({ label, reads, none }: { label: string; reads: W.ReadCard[]; none?: string }) {
-  const seatLink = useSeatLink();
+  const linePrice = usePriceLine();
   if (reads.length === 0 && !none) return null;
   return (
     <View>
       <SectionLabel style={LABEL}>{label}</SectionLabel>
       {reads.length === 0 ? <Line size={14}>{none}</Line> : null}
       {reads.map((read) => (
-        <ListCard key={read.id} row={readRow(read, seatLink)} />
+        <ListCard key={read.id} row={readRow(read, linePrice(read.price))} />
       ))}
     </View>
   );
 }
 
-const WAITING: Partial<Record<W.SeatStatus, string>> = {
-  requested: "Asked to join. The leader has not answered yet.",
-  banned: "You cannot join this club.",
-};
-
-/** Joining a club, straight in or by way of its leader. A link-only club is joined with the code that opened it. */
-function Join({ page, code }: { page: W.BookClubPublicPage; code?: string }) {
-  const { club, seat } = page;
-  const join = useJoinRead();
-  const byCode = useJoinByCode();
-  const waiting = seat ? WAITING[seat.status] : undefined;
-  const invited = seat?.status === "invited";
-  if (waiting) return <Line size={14}>{waiting}</Line>;
-  if (!club.canJoin && !invited) return <Line size={14}>This club is not taking new members.</Line>;
-  return (
-    <View style={{ gap: 8, marginTop: 4 }}>
-      <Button
-        label={
-          invited ? "Accept the invitation" : club.memberApproval ? "Ask to join" : "Join this club"
-        }
-        disabled={join.pending || byCode.pending}
-        onPress={() => (code ? byCode.fire({ code }) : join.fire({ readId: club.id }))}
-      />
-      <Problem error={join.error ?? byCode.error} />
-    </View>
-  );
-}
-
-/** One member, as another member sees them: the name opens their profile. */
-function Member({ person }: { person: W.ReadPerson }) {
-  const router = useRouter();
-  const { profile } = person;
-  return (
-    <Pressable
-      accessibilityRole="link"
-      disabled={!profile}
-      onPress={() => router.push(`/u/${profile!.username}` as never)}
-      className="flex-row items-center"
-      style={{ gap: 10, paddingVertical: 6 }}
-    >
-      <Avatar profile={profile} size={32} />
-      <Line tone="strong" size={15}>
-        {personName(profile)}
-        {SEAT_ROLE[person.role] ? (
-          <Line tone="dim" size={15}>{` · ${SEAT_ROLE[person.role]}`}</Line>
-        ) : null}
-      </Line>
-    </Pressable>
-  );
+/** Where to get what the club is reading: the club's own shop first. */
+function GetTheBooks({ page: { club, getTheBook } }: { page: W.BookClubPage }) {
+  const own = club.shopUrl ? [{ url: club.shopUrl, label: "The club's shop" }] : [];
+  return getTheBook.map((book) => (
+    <BuyLinks
+      key={book.bookId}
+      label={getTheBook.length === 1 ? "Get the book" : `Get ${book.title}`}
+      links={[...own, ...book.links]}
+    />
+  ));
 }
 
 function MemberClub({ page }: { page: W.BookClubMemberPage }) {
-  const router = useRouter();
   const { club, seat, leading } = page;
+  const router = useRouter();
   const viewerId = authClient.useSession().data?.user.id ?? null;
-  const [now] = useState(() => Date.now());
-  const muted = seat.mutedUntil !== null && seat.mutedUntil > now;
-  const leave = useLeaveRead();
+  const canWrite = useMayWrite(seat);
+  const leads = leading !== null;
+  /** What the club lets every member do, and its leaders always. */
+  const may = (what: W.ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));
   useReadLive(club.id);
-  const [writing, setWriting] = useState(false);
-  const openThread = (threadId: string) => {
-    setWriting(false);
-    router.push(`/reads/thread/${threadId}` as never);
-  };
-  const more = page.people.people.length < club.memberCount;
 
   return (
     <View>
+      <Welcome id={club.id} joinedAt={seat.joinedAt} />
       {leading ? <ClubLeading page={page as ClubLeaderPage} viewerId={viewerId} /> : null}
-      {!leading && club.visibility === "public" ? (
+      <View className="flex-row flex-wrap" style={{ gap: 10, marginTop: 12 }}>
+        {!leads && club.visibility === "public" ? (
+          <Button
+            label="Share"
+            quiet
+            onPress={() => void Share.share({ message: `https://${bookClubUrl(club)}` })}
+          />
+        ) : null}
         <Button
-          label="Share"
+          label="Our year"
           quiet
-          onPress={() => void Share.share({ message: `https://${bookClubUrl(club)}` })}
+          onPress={() => router.push(`/clubs/${club.id}/year` as never)}
         />
-      ) : null}
+      </View>
 
       <Reads label="Now reading" reads={club.reading} none="Between books" />
-      <Reads label="Read before" reads={page.readBefore} />
+      <GetTheBooks page={page} />
 
-      <SectionLabel style={LABEL}>Members</SectionLabel>
-      {leading ? (
-        <LeadPeople
-          club
-          page={{ read: club, leading, chapters: [] }}
-          isLeader={seat.role === "owner"}
-          viewerId={viewerId}
-        />
-      ) : (
-        <>
-          {page.people.people.map((p) => (
-            <Member key={p.userId} person={p} />
-          ))}
-          {more ? (
-            <Line tone="dim">and {club.memberCount - page.people.people.length} more</Line>
-          ) : null}
-        </>
-      )}
-
-      <SectionLabel style={LABEL}>Club talk</SectionLabel>
-      {page.threads.length === 0 ? <Line>No threads yet.</Line> : null}
-      {page.threads.map((t) => (
-        <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
-      ))}
-      {muted ? null : <Button label="New thread" quiet onPress={() => setWriting(true)} />}
+      <ThreadsSection
+        readId={club.id}
+        threads={page.threads}
+        canWrite={may("post")}
+        leads={leads}
+      />
 
       <MeetingsPollsSection
         readId={club.id}
         meetings={page.meetings}
         polls={page.polls}
-        leads={leading !== null}
-        adds={!muted}
-        viewerId={viewerId}
+        leads={leads}
+        member={viewerId}
+        owner={seat.role === "owner"}
+        canMeet={may("schedule")}
+        canPoll={may("poll")}
       />
+
+      <ClubWantList clubId={club.id} canWrite={canWrite} canPoll={may("poll")} />
+      <ClubRecord clubId={club.id} />
+      <Reads label="Read before" reads={page.readBefore} />
 
       {seat.role === "owner" ? null : (
-        <View style={{ marginTop: 24, gap: 8 }}>
-          <Button
-            label="Leave club"
-            quiet
-            disabled={leave.pending}
-            onPress={() =>
-              confirmAct({
-                title: "Leave this club?",
-                body: ["You also leave the books it is reading now."],
-                action: "Leave",
-                cancelLabel: "Stay",
-                destructive: true,
-                perform: () => leave.fire({ readId: club.id }),
-              })
-            }
-          />
-          <Problem error={leave.error} />
-        </View>
+        <GiveSection readId={club.id} price={club.price} memberApproval={club.memberApproval} />
       )}
+      {seat.role === "owner" || seat.seesMoney ? (
+        <>
+          <SectionLabel style={LABEL}>Earnings</SectionLabel>
+          <LeadEarnings readId={club.id} helper={seat.role !== "owner"} />
+        </>
+      ) : null}
 
-      <NewThreadSheet
-        visible={writing}
-        clubId={club.id}
-        onClose={() => setWriting(false)}
-        onPosted={openThread}
-      />
+      {leading ? (
+        <>
+          <SectionLabel style={LABEL}>Members</SectionLabel>
+          <LeadPeople
+            club
+            page={{ read: club, leading, chapters: [] }}
+            isLeader={seat.role === "owner"}
+            viewerId={viewerId}
+          />
+        </>
+      ) : (
+        <Members readId={club.id} title="Members" first={page.people} />
+      )}
+      <Bell readId={club.id} notify={seat.notify} />
+      {seat.role === "owner" ? null : (
+        <Leave
+          readId={club.id}
+          label="Leave this club"
+          order={seat.order}
+          price={club.price}
+          note="Leaving also gives up your seat in what the club is reading."
+        />
+      )}
     </View>
   );
 }

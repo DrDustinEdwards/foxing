@@ -9,11 +9,19 @@
     ".": "./src/index.ts",
     "./lead": "./src/lead.ts",
     "./book-clubs": "./src/book-clubs.ts",
+    "./code-picture": "./src/code-picture.ts",
+    "./club-form": "./src/club-form.ts",
+    "./held-words": "./src/held-words.ts",
+    "./store-order": "./src/store-order.ts",
+    "./earnings": "./src/earnings.ts",
+    "./money-forms": "./src/money-forms.ts",
     "./messages": "./src/messages.ts",
     "./post-edits": "./src/post-edits.ts",
     "./read-words": "./src/read-words.ts",
     "./read-form": "./src/read-form.ts",
     "./shelf-file": "./src/shelf-file.ts",
+    "./talk-forms": "./src/talk-forms.ts",
+    "./talk-words": "./src/talk-words.ts",
     "./video-rooms": "./src/video-rooms.ts",
     "./video-call": "./src/video-call.ts"
   },
@@ -23,7 +31,8 @@
   "dependencies": {
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.0",
     "@foxing/types": "*",
-    "capsomer": "github:DrDustinEdwards/capsomer#v1.4.0"
+    "capsomer": "github:DrDustinEdwards/capsomer#v1.4.0",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@tanstack/react-query": "5.108.4",
