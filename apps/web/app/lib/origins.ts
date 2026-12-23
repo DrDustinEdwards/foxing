@@ -18,3 +18,4 @@ export const FONT_CACHE_ORIGIN = "https://fontcache.foxing.app";
 export const HELLO_EMAIL = "hello@foxing.app";
 export const PRIVACY_EMAIL = "privacy@foxing.app";
 export const LEGAL_EMAIL = "legal@foxing.app";
+export const SAFETY_EMAIL = "safety@foxing.app";
