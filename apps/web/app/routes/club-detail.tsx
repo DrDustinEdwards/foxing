@@ -194,7 +194,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             owner={seat.role === "owner"}
           />
           <ClubRecord clubId={club.id} />
-          {seat.role === "owner" ? null : (
+          {seat.role === "owner" || !club.price ? null : (
             <GiveSection
               readId={club.id}
               price={club.price}

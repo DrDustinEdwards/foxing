@@ -150,6 +150,30 @@ export function splitPayment(
   return { leaderCents, feeCents: afterCard - leaderCents };
 }
 
+/**
+ * What Stripe calls each thing sold, which is how it knows whether a state taxes it (https://docs.stripe.com/tax/tax-codes). A place
+ * in a read, club or meeting is virtual admission: the code for a meeting in a place needs an address Stripe has checked. Plus's
+ * code is on its product in Stripe.
+ */
+export const taxCode = (kind: string) => (kind === "give" ? "txcd_90000001" : "txcd_50010005");
+
+type Taxed = { amountCents: number; taxCents: number };
+
+/** Of a payment's price before tax, `cents` as Stripe moves it: with its part of the tax. */
+export const withTax = (p: Taxed, cents: number) =>
+  p.amountCents > 0 ? Math.round((cents * (p.amountCents + p.taxCents)) / p.amountCents) : cents;
+
+/** What Stripe says has moved of a payment, tax and all, as the price before tax: the opposite of `withTax`. */
+export const beforeTax = (p: Taxed, cents: number) =>
+  p.amountCents > 0 ? Math.round((cents * p.amountCents) / (p.amountCents + p.taxCents)) : cents;
+
+/**
+ * What to ask Stripe to give back so that `cents` of a payment have gone back in all. Null is all that is left of it: a refund made in
+ * Stripe's dashboard can split a cent of tax otherwise than `withTax` does, and Stripe refuses an ask for a cent more than is left.
+ */
+export const refundAsk = (p: Taxed & { refundedCents: number }, cents: number) =>
+  p.taxCents > 0 && cents >= p.amountCents ? null : withTax(p, cents) - withTax(p, p.refundedCents);
+
 export type StripeEnv = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
@@ -157,6 +181,8 @@ export type StripeEnv = {
   STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_ANNUAL?: string;
+  /** "on" once Stripe Tax is set up: before that Stripe refuses every checkout that asks it for tax. */
+  STRIPE_TAX?: string;
 };
 
 /** The Stripe settings when all four are set, else null: Plus cannot be bought yet, so billing routes answer 503 and pages offer no upgrade. */
@@ -164,6 +190,7 @@ export function stripeSettings(env: StripeEnv): {
   secretKey: string;
   webhookSecrets: string[];
   prices: BillingPriceConfig;
+  tax: boolean;
 } | null {
   const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_ANNUAL } =
     env;
@@ -175,6 +202,7 @@ export function stripeSettings(env: StripeEnv): {
       (secret): secret is string => !!secret,
     ),
     prices: { monthly: STRIPE_PRICE_MONTHLY, annual: STRIPE_PRICE_ANNUAL },
+    tax: env.STRIPE_TAX === "on",
   };
 }
 

@@ -147,6 +147,48 @@ describe("the screen on shared writing", () => {
     expect(asked).toBe(before);
   });
 
+  it("tells nobody of an answer in a thread they cannot open yet", async () => {
+    await db().insert(schema.clubThreads).values({
+      id: "t2",
+      clubId: "c1",
+      authorId: "bob",
+      title: "Held",
+      heldAt: new Date(),
+    });
+    const said = { method: "POST", user: "bob", body: { content: "Hello @cy" } };
+    expect((await call("/threads/t2/posts", said)).status).toBe(201);
+    expect(await db().select().from(schema.notifications)).toEqual([]);
+    expect((await call("/threads/t1/posts", said)).status).toBe(201);
+    expect(await db().select().from(schema.notifications)).toMatchObject([{ userId: "cy" }]);
+  });
+
+  it("leaves nothing of a person behind when they take what they wrote with them", async () => {
+    const note = { bookId: "b1", clubId: "c1", type: "note", visibility: "club" } as const;
+    await db()
+      .insert(schema.annotations)
+      .values([
+        { ...note, id: "held", userId: "bob", body: "SELL", heldAt: new Date() },
+        { ...note, id: "pinned", userId: "bob", body: "Mine", isPinned: true },
+        { ...note, id: "other", userId: "cy", body: "Hers" },
+      ]);
+    await db().insert(schema.reports).values({
+      reporterId: "bob",
+      targetType: "annotation",
+      targetId: "held",
+      reason: "spam",
+    });
+    const left = await call("/reads/c1/seats/me?keepWriting=0", { method: "DELETE", user: "bob" });
+    expect(left.status).toBe(200);
+    const notes = await db().select().from(schema.annotations).orderBy(schema.annotations.id);
+    const own = { visibility: "private", clubId: null, isPinned: false, heldAt: null };
+    expect(notes).toMatchObject([
+      { id: "held", ...own },
+      { id: "other", visibility: "club", clubId: "c1" },
+      { id: "pinned", ...own },
+    ]);
+    expect(await db().select().from(schema.reports)).toMatchObject([{ status: "dismissed" }]);
+  });
+
   it("holds a thread with its first post, out of the list and out of reach", async () => {
     const { thread } = await json<{ thread: { id: string; held?: boolean } }>(
       call("/reads/c1/threads", {
