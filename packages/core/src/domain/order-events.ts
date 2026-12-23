@@ -8,6 +8,7 @@ import {
   type BillingIntent,
   type BillingSubscriptionLite,
   PLUS_PRICING,
+  beforeTax,
   interpretStripeEvent,
   tierForStatus,
 } from "../billing";
@@ -230,6 +231,7 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           ordersRepo.insertPaymentStmt(db, order, {
             stripePaymentIntentId: intent.paymentIntentId,
             amountCents: order.amountCents,
+            taxCents: intent.taxCents,
             paidAt: now,
           }),
         );
@@ -279,7 +281,8 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
       const payment = ordersRepo.insertPaymentStmt(db, order, {
         stripeInvoiceId: intent.invoiceId,
         stripePaymentIntentId: paymentIntentId,
-        amountCents: intent.amountCents,
+        amountCents: intent.amountCents - intent.taxCents,
+        taxCents: intent.taxCents,
         paidAt: now,
         // Paid after its card had failed: by Stripe's retry, by the reader's new card, or by whoever chases failed payments. The
         // order says so unless the subscription's own event came first; Stripe's count of tries says so for a retry.
@@ -423,7 +426,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     async (payment) => {
       if (!payment.stripePaymentIntentId) return;
       const paid = await client.getPayment(payment.stripePaymentIntentId);
-      if (paid.refundedCents <= payment.refundedCents) return;
+      if (beforeTax(payment, paid.refundedCents) <= payment.refundedCents) return;
       fixed({ orderId: payment.orderId, refundedCents: paid.refundedCents });
       await applyRefund(db, payment.stripePaymentIntentId, paid.refundedCents, now);
     },

@@ -105,7 +105,7 @@ export function Paywall({ open, onClose }: { open: boolean; onClose: () => void 
               {pending ? "Starting..." : `Start free ${TRIAL_DAYS}-day trial`}
             </button>
             <p className="cap-text fx-paywall-text-2" data-align="center">
-              No charge until trial ends. Cancel anytime.
+              No charge until trial ends. Cancel anytime. Sales tax is added where it applies.
             </p>
           </div>
 

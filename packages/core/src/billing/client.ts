@@ -10,7 +10,11 @@ import { pickCurrentSubscription } from "./webhook";
 /** What is being paid for: one of Plus's stored prices, or a seat priced by its read. */
 export type CheckoutLine =
   | { priceId: string }
-  | { name: string; amountCents: number; currency: string; monthly: boolean; yearly?: boolean };
+  | (Pick<BillingInvoiceArgs, "amountCents" | "currency" | "taxCode"> & {
+      name: string;
+      monthly: boolean;
+      yearly?: boolean;
+    });
 
 export type BillingCheckoutArgs = {
   /** The order this pays; Stripe carries it on the session, the payment and the subscription. */
@@ -34,6 +38,10 @@ export type BillingInvoiceArgs = {
   orderId: string;
   payerName: string;
   payerEmail: string;
+  /** Where the payer is, for sales tax. */
+  payerZip: string;
+  taxExempt?: boolean;
+  taxCode: string;
   description: string;
   amountCents: number;
   currency: string;
@@ -119,6 +127,8 @@ export type StripeBillingConfig = {
   /** The account's own endpoint first, then the connected accounts' endpoint when there is one. */
   webhookSecrets: string[];
   prices: BillingPriceConfig;
+  /** Stripe adds sales tax to every checkout, renewal and invoice, on top of the price. */
+  tax: boolean;
 };
 
 /** Thrown by the not-configured stub so the API answers 503 rather than a raw 500. */
@@ -169,6 +179,7 @@ const WEBHOOK_TOLERANCE_SECONDS = 300;
 
 export function createStripeBilling(config: StripeBillingConfig): BillingClient {
   const call = stripeCaller(config.secretKey);
+  const automaticTax = config.tax ? { automatic_tax: { enabled: true } } : {};
   /** A request Stripe may plainly refuse because the thing is already gone, paid or closed: false then, and the work goes on. */
   const unlessRefused = async (request: Promise<unknown>): Promise<boolean> => {
     try {
@@ -200,9 +211,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
         "checkout/sessions",
         {
           mode: monthly ? "subscription" : "payment",
-          // Cards (and the wallets that are cards) say yes or no at once. A bank debit takes days to say, long after the seat
-          // was let go. Stripe took `payment_method_types` away from Checkout in this API version and refuses it
-          // (https://docs.stripe.com/changelog/endive/2026-09-30/remove-payment-method-types-checkout-sessions).
+          // Cards (and their wallets) say yes or no at once; a bank debit says days after the seat was let go. This API version
+          // refuses `payment_method_types` (https://docs.stripe.com/changelog/endive/2026-09-30/remove-payment-method-types-checkout-sessions).
           allowed_payment_method_types: ["card"],
           line_items: [
             "priceId" in a.line
@@ -211,7 +221,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                   price_data: {
                     currency: a.line.currency,
                     unit_amount: a.line.amountCents,
-                    product_data: { name: a.line.name },
+                    tax_behavior: "exclusive",
+                    product_data: { name: a.line.name, tax_code: a.line.taxCode },
                     ...(a.line.monthly
                       ? { recurring: { interval: a.line.yearly ? "year" : "month" } }
                       : {}),
@@ -233,6 +244,9 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
                 customer_creation: a.existingCustomerId ? undefined : "always",
               }),
           client_reference_id: a.clientReferenceId,
+          ...automaticTax,
+          // The address typed at this checkout is the one taxed, and the one their renewals are taxed by.
+          customer_update: config.tax && a.existingCustomerId ? { address: "auto" } : undefined,
           ...(a.existingCustomerId
             ? { customer: a.existingCustomerId }
             : { customer_email: a.customerEmail }),
@@ -271,7 +285,13 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       const customer = await call<{ id: string }>(
         "POST",
         "customers",
-        { name: a.payerName, email: a.payerEmail, metadata },
+        {
+          name: a.payerName,
+          email: a.payerEmail,
+          address: { country: "US", postal_code: a.payerZip },
+          tax_exempt: a.taxExempt ? "exempt" : "none",
+          metadata,
+        },
         { idempotencyKey: `${a.idempotencyKey}:customer` },
       );
       const invoice = await call<{ id: string }>(
@@ -283,6 +303,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           days_until_due: a.daysUntilDue,
           description: a.description,
           metadata,
+          ...automaticTax,
         },
         { idempotencyKey: `${a.idempotencyKey}:invoice` },
       );
@@ -295,6 +316,8 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           amount: a.amountCents,
           currency: a.currency,
           description: a.description,
+          tax_behavior: "exclusive",
+          tax_code: a.taxCode,
         },
         { idempotencyKey: `${a.idempotencyKey}:item` },
       );

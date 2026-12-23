@@ -2,19 +2,21 @@
 // split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
 // twice at once, and still happen once.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { StripeError, recurs, sharePercent, splitPayment } from "../billing";
+import { StripeError, beforeTax, recurs, sharePercent, splitPayment, withTax } from "../billing";
 import type { Db } from "../db";
 import { boughtRepo, leftLeadersRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
+/** Stripe says `stripeCents` of a payment, its tax included, has gone back in all. */
 export async function refundStmts(
   db: Db,
   paymentIntentId: string,
-  refundedCents: number,
+  stripeCents: number,
   now: Date,
 ): Promise<Stmt[]> {
   const found = await ordersRepo.getPaymentByIntent(db, paymentIntentId);
+  const refundedCents = found ? beforeTax(found.payment, stripeCents) : 0;
   if (!found || found.payment.refundedCents >= refundedCents) return [];
   return moneyBackStmts(db, found.order, found.payment, refundedCents, now);
 }
@@ -53,10 +55,10 @@ export function moneyBackStmts(
 export async function applyRefund(
   db: Db,
   paymentIntentId: string,
-  refundedCents: number,
+  stripeCents: number,
   now: Date,
 ): Promise<void> {
-  await ordersRepo.runBatch(db, await refundStmts(db, paymentIntentId, refundedCents, now));
+  await ordersRepo.runBatch(db, await refundStmts(db, paymentIntentId, stripeCents, now));
 }
 
 /** Runs `run` for each row. One row's failure is logged and never stops the rest, so one bad row cannot hold up the others. */
@@ -108,13 +110,14 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
   if (!intent) return;
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
   const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);
-  if (refunded < payment.amountCents) throw new Error(`Stripe would not refund ${intent}.`);
+  if (beforeTax(payment, refunded) < payment.amountCents)
+    throw new Error(`Stripe would not refund ${intent}.`);
   await applyRefund(m.db, intent, refunded, now);
 }
 
 /**
- * Asks Stripe to give `cents` more of a payment back, and returns what Stripe then says has gone back of it in all, for the
- * refund's own code to write down. Stripe is read rather than trusted to have done as asked: it may refuse (part has gone back
+ * Asks Stripe to give `cents` more of a payment back, with the tax on them, and returns what Stripe then says has gone back of it
+ * in all, for the refund's own code to write down. Stripe is read rather than trusted to have done as asked: it may refuse (part has gone back
  * already, or a bank holds it), and an ask it has seen before (`key`) changes nothing.
  */
 export async function refundAtStripe(
@@ -124,9 +127,11 @@ export async function refundAtStripe(
   key = `${payment.id}:${payment.amountCents}:${cents}`,
 ) {
   const intent = payment.stripePaymentIntentId;
-  if (!intent || cents <= 0) return payment.refundedCents;
+  const gone = withTax(payment, payment.refundedCents);
+  if (!intent || cents <= 0) return gone;
+  const amountCents = withTax(payment, payment.refundedCents + cents) - gone;
   await m.client
-    .createRefund({ paymentIntentId: intent, amountCents: cents, idempotencyKey: `refund:${key}` })
+    .createRefund({ paymentIntentId: intent, amountCents, idempotencyKey: `refund:${key}` })
     .catch((err) => {
       if (!(err instanceof StripeError && err.refused)) throw err;
     });

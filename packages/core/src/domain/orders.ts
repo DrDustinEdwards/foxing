@@ -14,7 +14,9 @@ import {
   TRIAL_DAYS,
   priceIdForPlan,
   recurs,
+  taxCode,
   tierForStatus,
+  withTax,
 } from "../billing";
 import type { Db } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
@@ -166,7 +168,7 @@ export type SeatCheckout = {
   shareEmail?: boolean;
   code?: string;
   seatCount?: number;
-  invoice?: { payerName: string; payerEmail: string };
+  invoice?: { payerName: string; payerEmail: string; payerZip: string; taxExempt?: boolean };
 };
 
 /**
@@ -224,6 +226,7 @@ export async function startSeatCheckout(
         orderId: made.id,
         ...input.invoice,
         description: `${seatCount} seats in ${club.name}`,
+        taxCode: taxCode(made.kind),
         amountCents: made.amountCents,
         currency: made.currency,
         daysUntilDue: INVOICE_DAYS,
@@ -273,6 +276,7 @@ export async function startSeatCheckout(
   return openCheckout(m, claimed, buyer, {
     line: {
       name: group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`,
+      taxCode: taxCode(order.kind),
       amountCents: club.priceCents,
       currency: "usd",
       monthly: recurs(club.priceKind),
@@ -313,12 +317,12 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
     const total = payment.refundedCents + cents;
     await m.client.createRefund({
       paymentIntentId: payment.stripePaymentIntentId,
-      amountCents: cents,
+      amountCents: withTax(payment, total) - withTax(payment, payment.refundedCents),
       // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
       // with another amount, which Stripe would refuse.
       idempotencyKey: `refund:${payment.id}:${total}:${cents}`,
     });
-    await applyRefund(m.db, payment.stripePaymentIntentId, total, now);
+    await applyRefund(m.db, payment.stripePaymentIntentId, withTax(payment, total), now);
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;

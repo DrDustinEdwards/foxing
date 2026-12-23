@@ -64,7 +64,11 @@ describe("a class", () => {
     const f = fakeStripe();
     await seedRead("c1", { priceKind: "group", priceCents: 800 });
     await adult("reader");
-    const invoice = { payerName: "Lincoln High", payerEmail: "office@lincoln.example" };
+    const invoice = {
+      payerName: "Lincoln High",
+      payerEmail: "office@lincoln.example",
+      payerZip: "78701",
+    };
     expect((await post(f, "/reads/c1/checkout", "reader", { seatCount: 5, invoice })).status).toBe(
       403,
     );
@@ -93,7 +97,11 @@ describe("a class", () => {
   it("gets its seats when the school pays by check and the invoice is marked paid at Stripe", async () => {
     const f = fakeStripe();
     await seedRead("c1", { priceKind: "group", priceCents: 800 });
-    const invoice = { payerName: "Lincoln High", payerEmail: "office@lincoln.example" };
+    const invoice = {
+      payerName: "Lincoln High",
+      payerEmail: "office@lincoln.example",
+      payerZip: "78701",
+    };
     const res = await post(f, "/reads/c1/checkout", "leader", { seatCount: 30, invoice });
     const { orderId } = await json<{ orderId: string }>(res);
     f.client.getInvoicePayment = async () => null;
