@@ -747,9 +747,10 @@ describe("the Stripe client", () => {
       { body: { invoice_settings: { default_payment_method: "pm_new" } } },
       { body: {} },
       { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
-      ...[{ body: {} }, { body: {} }, { body: {} }],
-      // The new card is refused for the second: it stays open, and Stripe's event says so.
-      { status: 402, body: { error: { code: "card_declined" } } },
+      { body: {} },
+      { body: {} },
+      { body: {} },
+      { status: 402, body: { error: { code: "card_declined" } } }, // the second stays open
     );
     expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
     expect(paths(sent)).toEqual([
@@ -763,7 +764,7 @@ describe("the Stripe client", () => {
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
     expect(sent[3].body).toBe("metadata[recovered]=1");
-    // No card was saved: nothing is tried, and what is open is still owed.
+    // No card was saved: nothing is tried, and it is all still owed.
     const none = stripe(
       { body: { invoice_settings: { default_payment_method: null } } },
       { body: { data: [{ id: "in_1" }] } },
@@ -785,7 +786,6 @@ describe("the Stripe client", () => {
     expect(await client.payWhatIsDue("cus_1", ["sub_gone", "sub_2"])).toEqual({ paid: 1, owed: 0 });
     expect(paths(two).at(-1)).toBe("POST invoices/in_9/pay");
   });
-
   it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {
     const sent = stripe({ body: {} });
     await client.closeDispute("dp_1");
