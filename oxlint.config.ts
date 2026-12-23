@@ -8,7 +8,7 @@ export default defineConfig({
   // Capsomer's NativeSelect renders a native <select>, so a label around it labels a control.
   settings: { "jsx-a11y": { components: { NativeSelect: "select" } } },
   overrides: [
-    { files: ["scripts/**", "bin/**", "test/**"], ...node },
+    { files: ["**/scripts/**", "**/test/**"], ...node },
     {
       files: ["apps/mobile/**"],
       plugins: react.plugins,

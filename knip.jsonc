@@ -74,8 +74,19 @@
     "packages/api": {
       "project": ["src/**/*.ts"],
     },
+    "packages/client": {
+      "project": ["src/**/*.ts", "test/**/*.ts"], // all of it: src runs, test proves it
+      "includeEntryExports": true, // only the two apps import it, so an export neither uses is unused
+    },
     "packages/types": {
       "project": ["src/**/*.ts"],
+      "includeEntryExports": true, // as packages/client
+    },
+    // Not an npm workspace (its own lockfile); named here so its unused exports and dependencies are found too.
+    "mcp": {
+      "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"], // all of it: src runs, test proves it
+      // devkit-conformance runs it from mcp's node_modules.
+      "ignoreDependencies": ["@modelcontextprotocol/conformance"],
     },
   },
 }
