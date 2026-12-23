@@ -48,8 +48,8 @@ export default function RoomScreen() {
               call={door.call}
               meetingId={meetingId}
               onOver={door.onOver}
-              onEnd={door.host?.end}
-              onRemove={door.host?.remove}
+              onEnd={door.host ? () => void door.host?.end() : undefined}
+              onRemove={door.host ? (id) => void door.host?.remove(id) : undefined}
             />
             <Problem error={door.host?.error} />
           </>

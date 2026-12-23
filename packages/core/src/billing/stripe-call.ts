@@ -9,18 +9,27 @@ export const STRIPE_API_VERSION = "2026-11-18.endive";
  * a bad key, say) is never what Foxing should tell a reader. Uncaught, this is a logged 500.
  */
 export class StripeError extends Error {
+  // Plain fields, not constructor parameter properties: Node runs this file as it is (scripts/stripe-sandbox-run.mjs).
+  httpStatus: number;
+  stripeCode: string | null;
+  /** Stripe's error type, such as `idempotency_error`. */
+  stripeType: string | null;
+  /** Which field Stripe would not take. Its names are ours, never a person's words. */
+  param: string | null;
   constructor(
-    public httpStatus: number,
-    public stripeCode: string | null,
+    httpStatus: number,
+    stripeCode: string | null,
     what: string,
-    /** Stripe's error type, such as `idempotency_error`. */
-    public stripeType: string | null = null,
-    /** Which field Stripe would not take. Its names are ours, never a person's words. */
-    public param: string | null = null,
+    stripeType: string | null = null,
+    param: string | null = null,
   ) {
     const why = [stripeCode ?? stripeType, param && `param ${param}`].filter(Boolean).join(", ");
     super(`Stripe ${what} answered ${httpStatus}${why ? ` (${why})` : ""}.`);
     this.name = "StripeError";
+    this.httpStatus = httpStatus;
+    this.stripeCode = stripeCode;
+    this.stripeType = stripeType;
+    this.param = param;
   }
   /** Not a no: a key used before with other parameters means the first request went through (https://docs.stripe.com/api/idempotent_requests). */
   get refused(): boolean {

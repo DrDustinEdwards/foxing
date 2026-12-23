@@ -23,9 +23,12 @@ function catalogQuery(c: Context<Env>): views.CatalogQuery {
   };
 }
 
-catalogRoutes.get("/search/suggest", async (c) => {
-  return c.json(await views.suggest(c.get("db"), queryText(c, "q") ?? ""), 200, EDGE_CACHE);
-});
+// Names people and clubs, so no shared cache keeps it: a profile made private is gone from the next answer.
+catalogRoutes.get("/search/suggest", rateLimit("suggest"), async (c) =>
+  c.json(await views.suggest(c.get("db"), queryText(c, "q") ?? ""), 200, {
+    "Cache-Control": "private, max-age=30",
+  }),
+);
 
 catalogRoutes.get("/discover", async (c) => {
   return c.json(await views.discover(c.get("db")), 200, EDGE_CACHE);

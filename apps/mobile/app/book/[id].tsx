@@ -1,5 +1,6 @@
 import { Screen } from "@/components/ui/screen";
 import { useBookNotes, useBookPage, useMyBook, useSetBookStatus } from "@foxing/client";
+import { SHELF_LABELS } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
@@ -94,7 +95,7 @@ export default function BookDetail() {
           [
             { text: "Maybe later", style: "cancel" },
             {
-              text: "Add to Want to Read",
+              text: "Add to Want to read",
               onPress: () => setBookStatus.fire({ bookId: next.id, status: "want", book: next }),
             },
             { text: "Open", onPress: () => router.push(`/book/${next.slug}`) },
@@ -335,8 +336,8 @@ export default function BookDetail() {
         title={userBook?.status ? "Change shelf" : "Add to library"}
         onClose={() => setStatusMenuOpen(false)}
         items={[
-          { id: "want", label: "Want to Read", onPress: () => setStatus("want") },
-          { id: "reading", label: "Currently Reading", onPress: () => setStatus("reading") },
+          { id: "want", label: SHELF_LABELS.want, onPress: () => setStatus("want") },
+          { id: "reading", label: SHELF_LABELS.reading, onPress: () => setStatus("reading") },
           ...(book.readable
             ? [
                 {
@@ -349,13 +350,13 @@ export default function BookDetail() {
                 },
               ]
             : []),
-          { id: "finished", label: "Finished", onPress: () => setStatus("finished") },
+          { id: "finished", label: SHELF_LABELS.finished, onPress: () => setStatus("finished") },
           {
             id: "pause",
             label: "Pause Reading",
             onPress: () => setPauseOpen(true),
           },
-          { id: "abandoned", label: "Abandoned", onPress: () => setStatus("abandoned") },
+          { id: "abandoned", label: SHELF_LABELS.abandoned, onPress: () => setStatus("abandoned") },
           ...(userBook?.status
             ? [
                 {

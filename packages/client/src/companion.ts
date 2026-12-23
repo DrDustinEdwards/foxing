@@ -3,11 +3,15 @@
 // leader drafting questions. Code "ai_consent" means the reader has not yet agreed to their text going to Anthropic: show that step and
 // call `consent`. Code "preparing" means earlier chapters are still being summarized: show the message and let them retry.
 import type { CompanionAction, CompanionDone, CompanionRequest } from "@foxing/types";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, failedRequestMessage } from "./http";
 import { useApi } from "./provider";
 
 export type { CompanionAction, CompanionRequest };
+
+/** What the reader agrees to before anything is sent. It names what the request carries (core companion/registry.ts). */
+export const AI_CONSENT =
+  "AI help is run by Anthropic. The passage you select, your questions, the last messages of the conversation, what you have read of this book, and the notes your read's leader shared on it are sent to Anthropic to write the answer. Other readers' notes never are.";
 
 /** A reply that broke off ("companion") may be tried again; one the AI would not give ("ai_refused") says so and offers no retry. */
 export function streamFailure(event: "error" | "refused", message: string): ApiError {
@@ -27,6 +31,8 @@ export function useCompanion() {
   const last = useRef<CompanionRequest | null>(null);
   const abort = useRef<AbortController | null>(null);
   const agreeing = useRef(false);
+  // Closing the screen stops an answer nobody will read.
+  useEffect(() => () => abort.current?.abort(), []);
 
   const run = useCallback(
     async (req: CompanionRequest): Promise<string | null> => {

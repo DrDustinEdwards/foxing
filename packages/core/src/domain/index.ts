@@ -45,7 +45,12 @@ export * as reactionsDomain from "./reactions";
 export * as recapDomain from "./recap";
 export type { Recap, RecapBook } from "./recap";
 
-export { getRecommendations, groupRecommendations, rankCandidates } from "./recommendations";
+export {
+  getRecommendations,
+  groupRecommendations,
+  rankCandidates,
+  recsKey,
+} from "./recommendations";
 export type {
   Recommendation,
   RecommendationSet,

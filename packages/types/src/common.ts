@@ -1,5 +1,23 @@
 export type ShelfStatus = "want" | "reading" | "finished" | "paused" | "abandoned";
 
+/** What a reader's profile holds at most. */
+export const PROFILE_MAX = { bio: 500, genres: 20, genre: 40 };
+
+/** Who may see a reader's writing, as every screen names it. */
+export const AUDIENCE_LABELS = {
+  public: "Public",
+  friends: "Close friends",
+  private: "Only me",
+} as const;
+
+export const SHELF_LABELS: Record<ShelfStatus, string> = {
+  want: "Want to read",
+  reading: "Reading",
+  finished: "Finished",
+  paused: "Paused",
+  abandoned: "Abandoned",
+};
+
 export type Visibility = "private" | "friends" | "public";
 
 export const REACTION_TARGETS = ["annotation", "club_post", "diary_entry", "reading_list"] as const;

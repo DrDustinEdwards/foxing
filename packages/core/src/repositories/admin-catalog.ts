@@ -7,7 +7,9 @@ import {
   externalBookClubPicks,
   externalBookClubs,
 } from "../schema";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { slugify } from "@drdustinedwards/site-helpers/slug";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import { visibleTo } from "./catalog/books";
 import {
   auditCatalog,
@@ -125,6 +127,7 @@ export type BookMetaPatch = {
   description?: string | null;
   publicationYear?: number | null;
   publisher?: string | null;
+  coverUrl?: string;
   subjects?: string[] | null;
 };
 
@@ -288,6 +291,88 @@ export async function updatePick(
       .where(eq(externalBookClubPicks.id, id))
       .returning({ id: externalBookClubPicks.id }),
   );
+}
+
+/**
+ * A curator's pick found on the web, for a month that has none yet: it waits unpublished on the admin picks page. The book is the
+ * catalog's or a listing with the same title and author's last name, else a new listing. False when the month has a pick.
+ */
+export async function addFoundPick(
+  db: Db,
+  pick: {
+    clubId: string;
+    month: number;
+    year: number;
+    title: string;
+    author: string;
+    notes: string;
+  },
+): Promise<boolean> {
+  const [exists] = await db
+    .select({ id: externalBookClubPicks.id })
+    .from(externalBookClubPicks)
+    .where(
+      and(
+        eq(externalBookClubPicks.clubId, pick.clubId),
+        eq(externalBookClubPicks.pickMonth, pick.month),
+        eq(externalBookClubPicks.pickYear, pick.year),
+      ),
+    )
+    .limit(1);
+  if (exists) return false;
+  const lastName = pick.author.split(",")[0].split(" ").pop() ?? "";
+  let [book] = await db
+    .select({ id: books.id })
+    .from(books)
+    .where(
+      and(
+        sql`lower(${books.title}) = lower(${pick.title})`,
+        sql`instr(lower(${books.author}), ${lastName.toLowerCase()}) > 0`,
+        inArray(books.sourceType, ["catalog", "community"]),
+      ),
+    )
+    .limit(1);
+  if (!book) {
+    const slug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
+    const add = (slug: string) =>
+      db
+        .insert(books)
+        .values({
+          title: pick.title,
+          author: pick.author,
+          authorSlug: slugify(pick.author),
+          slug,
+          source: "community",
+          sourceType: "community",
+          language: "en",
+        })
+        .onConflictDoNothing({ target: books.slug })
+        .returning({ id: books.id });
+    // Another book may own the address: this one then gets its own.
+    [book] = await add(slug);
+    if (!book) [book] = await add(`${slug}-${nanoid(8).toLowerCase()}`);
+  }
+  await db.insert(externalBookClubPicks).values({
+    clubId: pick.clubId,
+    bookId: book.id,
+    pickMonth: pick.month,
+    pickYear: pick.year,
+    notes: pick.notes,
+    isPublished: false,
+  });
+  return true;
+}
+
+/** Picked books with no cover, the newest pick first. */
+export async function picksWithoutCover(db: Db, limit: number) {
+  return db
+    .select({ id: books.id, title: books.title, author: books.author, slug: books.slug })
+    .from(externalBookClubPicks)
+    .innerJoin(books, eq(books.id, externalBookClubPicks.bookId))
+    .where(isNull(books.coverUrl))
+    .groupBy(books.id)
+    .orderBy(desc(sql`max(${externalBookClubPicks.createdAt})`))
+    .limit(limit);
 }
 
 export type AdminClubRow = {

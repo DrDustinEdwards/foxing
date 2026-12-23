@@ -36,7 +36,7 @@ const PLUS_FROM: Record<string, W.MyProfile["plusFrom"]> = {
   google: "google",
 };
 
-/** `plusFrom` is where the reader's Plus was bought (`plusRepo.plusProvider`). */
+/** `plusFrom` is where the reader's Plus was bought (`plusRepo.plusOrder`). */
 export function myProfile(p: Profile, plusFrom: string | null): W.MyProfile {
   return {
     ...PHONE_BUYING,

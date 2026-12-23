@@ -4,7 +4,7 @@ import { and, asc, type Column, desc, eq, gt, isNotNull, or, type SQL, sql } fro
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { clampPageSize } from "./page-size";
-import { type Db, inList } from "../../db";
+import { type Db, inList, notInList } from "../../db";
 import { bookAwards, books, userBooks } from "../../schema";
 import { resolveEra, resolveLength, toGenres } from "./facets";
 
@@ -292,11 +292,11 @@ export async function listStarterBooks(db: Db, limit = 6): Promise<BookCard[]> {
   return rows.map(toCard);
 }
 
-/** Catalog books missing any of the given cached-generator actions, oldest-updated first. Action names are passed in to keep this repo decoupled from the companion registry. */
+/** Catalog books missing any of the given cached-generator actions: among `only` when given, and never one in `skip`. Action names are passed in to keep this repo decoupled from the companion registry. */
 export async function findBooksNeedingCache(
   db: Db,
   actionNames: readonly string[],
-  limit: number,
+  { limit, only, skip = [] }: { limit: number; only?: string[]; skip?: string[] },
 ): Promise<Book[]> {
   const rows = await db
     .select()
@@ -308,6 +308,8 @@ export async function findBooksNeedingCache(
           SELECT COUNT(*) FROM book_ai_cache
           WHERE book_ai_cache.book_id = ${books.id} AND ${inList(sql`book_ai_cache.action`, actionNames)}
         ) < ${actionNames.length}`,
+        only && inList(books.id, only),
+        notInList(books.id, skip),
       ),
     )
     // Any of them, so a book whose generation keeps failing does not hold up the ones behind it.

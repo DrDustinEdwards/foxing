@@ -5,7 +5,7 @@ import { type Href, useRouter } from "expo-router";
 import { MagnifyingGlass, X as XIcon } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { shelfLabel } from "@/components/library/library-types";
+import { SHELF_LABELS } from "@foxing/types";
 import {
   AuthorResult,
   BookResult,
@@ -75,7 +75,7 @@ export default function SearchScreen() {
   const people = shown("people");
   const clubs = shown("clubs");
   const found = books.length + authors.length + people.length + clubs.length;
-  const shelves = new Map(library.data?.map((e) => [e.bookId, shelfLabel(e.status)]));
+  const shelves = new Map(library.data?.map((e) => [e.bookId, SHELF_LABELS[e.status]]));
 
   const open = (name: string, href: Href) => {
     remember(name);

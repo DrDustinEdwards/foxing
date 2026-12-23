@@ -84,10 +84,10 @@ export function endOtherPlusStmt(db: Db, userId: string, subscriptionId: string)
     );
 }
 
-/** Where the reader's Plus was bought, so settings opens the right place to manage it. */
-export async function plusProvider(db: Db, userId: string): Promise<string | null> {
+/** The order the reader's Plus runs on: where it was bought, so settings opens the right place to manage it, and whether it ends with the time paid for. */
+export async function plusOrder(db: Db, userId: string) {
   const [row] = await db
-    .select({ provider: orders.provider })
+    .select({ provider: orders.provider, ends: orders.endsAtPeriodEnd })
     .from(orders)
     .where(
       and(
@@ -98,7 +98,7 @@ export async function plusProvider(db: Db, userId: string): Promise<string | nul
     )
     .orderBy(desc(orders.createdAt))
     .limit(1);
-  return row?.provider ?? null;
+  return row ?? null;
 }
 
 /** A phone store's Plus order, made or brought up to date: one row per store subscription. */
