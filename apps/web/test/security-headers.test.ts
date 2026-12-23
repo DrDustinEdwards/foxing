@@ -9,7 +9,6 @@ import { foxing } from "@dustinedwards/site-runtime/sites";
 import { describe, expect, it } from "vitest";
 import { ROOM_PAGE_HEADERS } from "../app/lib/video-room.server";
 import worker from "../workers/app";
-import { securityHeaders } from "../workers/header-set";
 import { withSecurityHeaders } from "../workers/security-headers";
 import { seedBook } from "./test-api";
 
@@ -23,10 +22,14 @@ async function fetchPath(path: string, init?: RequestInit) {
   return { response, body };
 }
 
-// The registry's set, with the one header the Worker sends otherwise until the registry says the same (header-set.ts).
+// The registry's set, but for the one feature the Worker opens until the registry does too (header-set.ts).
+const registry = buildSecurityHeaders({ site: foxing });
 const standard = {
-  ...buildSecurityHeaders({ site: foxing }),
-  "Permissions-Policy": securityHeaders["Permissions-Policy"]!,
+  ...registry,
+  "Permissions-Policy": registry["Permissions-Policy"]!.replace(
+    "clipboard-write=()",
+    "clipboard-write=(self)",
+  ),
 };
 
 /** The check's failures for these headers, by name. Empty is a pass. */
@@ -75,6 +78,8 @@ describe("security headers the live check cannot reach", () => {
     expect(directive(other, "worker-src ")).toBeUndefined();
     expect(other.get("Permissions-Policy")).toMatch(/camera=\(\)/);
     expect(other.get("Permissions-Policy")).toMatch(/microphone=\(\)/);
+    expect(other.get("Permissions-Policy")).toMatch(/clipboard-write=\(self\)/);
+    expect(failed(other)).toEqual([]);
   });
 
   it("the reader passes the check: blob: frames and base-uri 'self', scripts still nonce-only", async () => {

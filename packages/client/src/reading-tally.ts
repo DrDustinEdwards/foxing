@@ -12,6 +12,9 @@ export interface Tally {
   speeds: number[];
 }
 
+/** The longest one page is read for: past this the reader has left it open and gone. */
+const LONGEST_PAGE = 10 * 60_000;
+
 export const startTally = (now: number): Tally => ({
   startedAt: now,
   pageAt: now,
@@ -27,13 +30,16 @@ export const resume = (tally: Tally, now: number): Tally => ({
   pageAt: now,
 });
 
-/** Another page is in view. One read to its end counts, and its speed when it is one a person reads at; one jumped from does not. */
+/** Another page is in view. One read to its end counts, and its speed when it is one a person reads at; one jumped from does not. After a long time on one page the stretch starts again here. */
 export function turnPage(tally: Tally, now: number, words: number, jumped: boolean): Tally {
-  const page = { ...tally, pageAt: now, pageWords: words };
+  const spent = now - tally.pageAt;
+  const left = spent > LONGEST_PAGE;
+  const startedAt = left ? now : tally.startedAt;
+  const page = { ...tally, startedAt, pageAt: now, pageWords: words };
   if (jumped) return page;
-  const seconds = (now - tally.pageAt) / 1000;
+  const seconds = spent / 1000;
   const speed = (tally.pageWords / seconds) * 60;
-  const readable = seconds > 5 && seconds < 600 && speed > 30 && speed < 1500;
+  const readable = seconds > 5 && !left && speed > 30 && speed < 1500;
   return {
     ...page,
     pagesRead: tally.pagesRead + 1,
@@ -51,7 +57,8 @@ export function closeStretch(tally: Tally, now: number) {
   return {
     session: {
       startedAt: tally.startedAt,
-      endedAt: now,
+      // A computer that slept with the book open closes its stretch only on waking.
+      endedAt: Math.min(now, tally.pageAt + LONGEST_PAGE),
       pagesRead: tally.pagesRead,
       avgWpm: averageSpeed(tally),
       lastWpm: last === undefined ? null : Math.round(last),

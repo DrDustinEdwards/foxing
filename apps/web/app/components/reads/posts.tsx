@@ -361,8 +361,9 @@ function Post({
 }
 
 /** Said where a muted person would write. */
-export function Muted({ until }: { until: number | null }) {
-  if (until === null) return null;
+export function Muted({ until }: { until: number | null | undefined }) {
+  // An API from before the notice sends none.
+  if (until == null) return null;
   return (
     <p className="cap-text" data-size="small" data-face="ui" role="status">
       {MUTED} <Time at={until} format="exact" />.

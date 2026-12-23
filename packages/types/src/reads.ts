@@ -34,9 +34,11 @@ export interface BookChapters {
   canEdit: boolean;
 }
 
-/** The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. */
+/** The whole list in order: a row with an id is renamed or moved, one without is new, and `remove` is the one deleted. */
 export interface SetBookChaptersInput {
   chapters: { id?: string; title: string; isBody?: boolean }[];
+  /** The one stored chapter the list may leave out. A list that leaves out any other is out of date, and refused. */
+  remove?: string;
 }
 
 /** The viewer's record of a chapter on their current trip through the book. */

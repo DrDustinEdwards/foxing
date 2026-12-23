@@ -31,6 +31,10 @@ const noteRules = <T extends z.ZodType<NoteShape>>(shape: T) =>
       message: "A highlight needs a color.",
       path: ["color"],
     })
+    .refine((v) => v.bookId !== null || v.type === "commonplace", {
+      message: "Only a passage from outside Foxing has no book.",
+      path: ["bookId"],
+    })
     .refine((v) => v.type !== "comment" || !!v.body?.trim(), {
       message: "A comment needs some words.",
       path: ["body"],

@@ -200,9 +200,13 @@ export function bookKind(book: Pick<BookRow, "sourceType">): BookKind {
   return book.sourceType === "upload" ? "upload" : "release";
 }
 
-/** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list. */
-function mayEdit(book: Pick<BookRow, "sourceType" | "addedBy">, viewerId: string | null): boolean {
-  return bookKind(book) !== "classic" && !!viewerId && book.addedBy === viewerId;
+/** Whoever typed the listing, or owns the release or upload. Nobody edits a classic's list, or that of a book an admin withdrew. */
+function mayEdit(
+  book: Pick<BookRow, "sourceType" | "addedBy" | "withdrawnBy">,
+  viewerId: string | null,
+): boolean {
+  if (bookKind(book) === "classic" || book.withdrawnBy === "admin") return false;
+  return !!viewerId && book.addedBy === viewerId;
 }
 
 export async function bookChapterList(
@@ -250,7 +254,7 @@ async function inUse(db: Db, chapterIds: string[]): Promise<boolean> {
 }
 
 /**
- * The whole list in order: a row with an id is renamed or moved, one without is new, a missing one is deleted. A new chapter has no
+ * The whole list in order: a row with an id is renamed or moved, one without is new, and `remove` is deleted. A new chapter has no
  * text, so only a listing or a release takes one (a release's stays a draft until its text arrives).
  */
 export async function setChapters(
@@ -260,8 +264,7 @@ export async function setChapters(
   book: BookRow,
   input: SetBookChaptersInput,
 ): Promise<BookChapters> {
-  if (!mayEdit(book, viewerId))
-    throw domainErrors.forbidden("Only its owner can change this list.");
+  if (!mayEdit(book, viewerId)) throw domainErrors.forbidden("You can't change this list.");
   const kind = bookKind(book);
   const existing = await listChapters(db, book.id);
   const byId = new Map(existing.map((c) => [c.id, c]));
@@ -283,6 +286,10 @@ export async function setChapters(
     } else kept.add(c.id);
   }
   const dropped = existing.filter((c) => !kept.has(c.id)).map((c) => c.id);
+  if (dropped.some((id) => id !== input.remove))
+    throw domainErrors.conflict(
+      "This book has a chapter your page does not show yet. Reload the page and try again.",
+    );
   if (await inUse(db, dropped)) throw chapterInUse(kind);
   if (kind === "release" && dropped.length && (await bookOrders(db, book.id)).length)
     throw boughtText();
@@ -343,8 +350,7 @@ export async function mergeChapter(
   chapterId: string,
   intoChapterId: string,
 ): Promise<BookChapters> {
-  if (!mayEdit(book, viewerId))
-    throw domainErrors.forbidden("Only its owner can change this list.");
+  if (!mayEdit(book, viewerId)) throw domainErrors.forbidden("You can't change this list.");
   const chapters = await listChapters(db, book.id);
   const from = chapters.findIndex((c) => c.id === chapterId);
   const into = chapters.findIndex((c) => c.id === intoChapterId);

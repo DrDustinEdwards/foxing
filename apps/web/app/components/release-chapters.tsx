@@ -30,8 +30,8 @@ export function ChapterRow({
   const [open, setOpen] = useState(false);
   const { run, pending, error } = useSetBookChapters();
   const others = chapters.filter((c) => c.id !== chapter.id);
-  const keep = (list: BookChapter[]) =>
-    run({ bookId: releaseId, chapters: list.map(({ id, title }) => ({ id, title })) });
+  const keep = (list: BookChapter[], remove?: string) =>
+    run({ bookId: releaseId, chapters: list.map(({ id, title }) => ({ id, title })), remove });
   const move = (step: 1 | -1) => (
     <button
       type="button"
@@ -74,7 +74,7 @@ export function ChapterRow({
               className="cap-btn"
               data-size="sm"
               disabled={pending}
-              remove={() => keep(others)}
+              remove={() => keep(others, chapter.id)}
             />
           </>
         )}

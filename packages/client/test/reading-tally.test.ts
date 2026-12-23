@@ -39,3 +39,16 @@ test("a stretch with no page turned goes on, and one with pages is logged and st
   });
   expect([tally.startedAt, tally.pagesRead, tally.pageWords]).toEqual([10 * MIN, 0, 200]);
 });
+
+test("a book left open is not being read: the stretch starts again at the next turn", () => {
+  const night = 8 * 60 * MIN;
+  const { tally } = closeStretch(turnPage(startTally(0), MIN, 200, false), 5 * MIN);
+  const back = turnPage(tally, night, 200, false);
+  expect([back.startedAt, back.pagesRead, back.speeds]).toEqual([night, 1, []]);
+});
+
+test("a stretch closed by a computer waking up ends soon after its last page", () => {
+  const { session, tally } = closeStretch(turnPage(startTally(0), MIN, 200, false), 480 * MIN);
+  expect(session?.endedAt).toBe(11 * MIN);
+  expect(tally.startedAt).toBe(480 * MIN);
+});

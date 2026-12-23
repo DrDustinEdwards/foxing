@@ -150,8 +150,9 @@ export function usePosts(
 }
 
 /** Said where a muted person would write. */
-export function Muted({ until }: { until: number | null }) {
-  if (until === null) return null;
+export function Muted({ until }: { until: number | null | undefined }) {
+  // An API from before the notice sends none.
+  if (until == null) return null;
   return <Line>{`${MUTED} ${whenText(until)}.`}</Line>;
 }
 

@@ -452,8 +452,12 @@ describe("a listing", () => {
   });
 
   it("is edited only by whoever typed it; anyone else copies it", async () => {
-    const put = (user: string, bookId: string, chapters: unknown[]) =>
-      callApi(api, `/books/${bookId}/chapters`, { method: "PUT", user, body: { chapters } });
+    const put = (user: string, bookId: string, chapters: unknown[], remove?: string) =>
+      callApi(api, `/books/${bookId}/chapters`, {
+        method: "PUT",
+        user,
+        body: { chapters, remove },
+      });
     expect((await put("ch-copier", listing.book.id, [])).status).toBe(403);
 
     const copy = (await (
@@ -463,11 +467,16 @@ describe("a listing", () => {
     expect(titles(copy)).toEqual(["Roots", "Trunk", "Crown"]);
     const [roots, trunk, crown] = copy.chapters;
     const edited = (await (
-      await put("ch-copier", copy.book.id, [
-        { id: crown.id, title: "Crown" },
-        { id: roots.id, title: "Roots, renamed" },
-        { title: "Seeds" },
-      ])
+      await put(
+        "ch-copier",
+        copy.book.id,
+        [
+          { id: crown.id, title: "Crown" },
+          { id: roots.id, title: "Roots, renamed" },
+          { title: "Seeds" },
+        ],
+        trunk.id,
+      )
     ).json()) as BookChapters;
     expect(titles(edited)).toEqual(["Crown", "Roots, renamed", "Seeds"]);
     expect(edited.chapters.map((c) => c.id).slice(0, 2)).toEqual([crown.id, roots.id]);
@@ -495,6 +504,7 @@ describe("a listing", () => {
           { id: roots.id, title: "Roots" },
           { id: crown.id, title: "Crown" },
         ],
+        remove: trunk.id,
       },
     });
     expect(refused.status).toBe(409);

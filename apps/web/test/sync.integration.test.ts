@@ -104,6 +104,12 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(await db().select().from(schema.annotations)).toMatchObject([
       { id: "cp-1", bookId: null, sourceTitle: "Howards End" },
     ]);
+    // Any other note is about a book here.
+    const bookless = { type: "comment", bookId: null, body: "Lost.", visibility: "private" };
+    const refused = await push("alice", [
+      { id: "c-1", resource: "annotation", verb: "create", clientTs: 1000, payload: bookless },
+    ]);
+    expect(refused.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
   });
 
   it("takes a mistaken Finished back whatever status follows it soon after, and keeps one that stood", async () => {
