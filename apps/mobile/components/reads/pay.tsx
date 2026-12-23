@@ -20,7 +20,7 @@ import { useConfirmAdultHere } from "@/lib/store-age";
 import { useStoreBuy, type Waiting } from "@/lib/store-buy";
 
 /** Asked once: the server refuses it where the app store says the reader is under 18. `words` is what needs it. */
-export function AdultStep({ words }: { words: string }) {
+export function AdultStep({ words, onDone }: { words: string; onDone?: () => void }) {
   const confirm = useConfirmAdultHere();
   return (
     <View style={{ gap: 8 }}>
@@ -28,7 +28,7 @@ export function AdultStep({ words }: { words: string }) {
       <Button
         label="I am 18 or over"
         disabled={confirm.pending}
-        onPress={() => void confirm.run()}
+        onPress={() => void confirm.run().then((done) => done && onDone?.())}
       />
       <Problem error={confirm.error} />
     </View>

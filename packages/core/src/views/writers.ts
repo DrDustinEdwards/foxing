@@ -3,6 +3,7 @@
 import type * as W from "@foxing/types";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db";
+import { bookAccess } from "../domain/read-gate";
 import { bookRef } from "../domain/release-books";
 import { isFinished, isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
 import { writerRow } from "../domain/writers";
@@ -27,6 +28,7 @@ import {
   readerChapters,
   writerRecommendations,
 } from "../schema";
+import { pageKind } from "./book-clubs";
 import { readCards } from "./reads";
 import { mySeat } from "./seats";
 import { ms } from "./wire";
@@ -302,16 +304,41 @@ export async function afterChapter(
   };
 }
 
-/** Where a chapter on a writer's page is read, for the links that name it by the page's row. Null when `pageId` is not a writer's page. */
-export async function writerChapterPath(db: Db, pageId: string, chapterId: string) {
+/** The book of a chapter on a writer's page, for the links that name it by the page's row. Null when `pageId` is not a writer's page. */
+async function writerChapterBook(db: Db, pageId: string, chapterId: string) {
   const [at] = await db
-    .select({ slug: books.slug })
+    .select({ book: books })
     .from(readChapters)
     .innerJoin(clubs, and(eq(clubs.id, readChapters.clubId), eq(clubs.isWriter, true)))
     .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
     .innerJoin(books, eq(books.id, bookChapters.bookId))
     .where(and(eq(readChapters.clubId, pageId), eq(readChapters.chapterId, chapterId)));
+  return at?.book ?? null;
+}
+
+export async function writerChapterPath(db: Db, pageId: string, chapterId: string) {
+  const at = await writerChapterBook(db, pageId, chapterId);
   return at ? `/read/${at.slug}?chapter=${chapterId}` : null;
+}
+
+/**
+ * GET /writers/at/:pageId. Null is "not found": no writer's page, or one this viewer could not find on their own. A chapter that is not
+ * open to them leads to the page, which says when it is.
+ */
+export async function writerAt(
+  db: Db,
+  pageId: string,
+  viewerId: string,
+  chapterId?: string,
+): Promise<W.WriterAt | null> {
+  const at = await pageKind(db, pageId, viewerId);
+  if (at?.kind !== "writer") return null;
+  const book = chapterId ? await writerChapterBook(db, pageId, chapterId) : null;
+  const open = book && (await bookAccess(db, viewerId, book));
+  return {
+    username: at.slug,
+    bookId: open && (open === "all" || open.has(chapterId!)) ? book.id : null,
+  };
 }
 
 /** For the sitemap: the open writers' pages with a release on them, but not the ones for adults. */

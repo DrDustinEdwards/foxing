@@ -1,4 +1,5 @@
 import { useFollow } from "@foxing/client";
+import { useState } from "react";
 import { Pressable, Text } from "react-native";
 import { Plus, Check } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -6,7 +7,7 @@ import { Fonts } from "@/constants/fonts";
 
 export function FollowButton({
   userId,
-  isFollowing,
+  isFollowing: known,
   size = "md",
 }: {
   userId: string;
@@ -15,6 +16,16 @@ export function FollowButton({
 }) {
   const colors = useColors();
   const follow = useFollow();
+  // The choice shows until the page it was made on has it too; one that was refused goes back.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  if (chosen !== null && chosen === known) setChosen(null);
+  const isFollowing = chosen ?? known;
+  const toggle = () => {
+    setChosen(!isFollowing);
+    void follow
+      .run({ userId, on: !isFollowing })
+      .then((done) => done === undefined && setChosen(null));
+  };
   const labelSize = size === "sm" ? 12 : 13;
   const padX = size === "sm" ? 12 : 16;
   const padY = size === "sm" ? 6 : 8;
@@ -23,7 +34,7 @@ export function FollowButton({
 
   return (
     <Pressable
-      onPress={() => follow.fire({ userId, on: !isFollowing })}
+      onPress={toggle}
       disabled={follow.pending}
       accessibilityRole="button"
       accessibilityLabel={isFollowing ? "Unfollow" : "Follow"}

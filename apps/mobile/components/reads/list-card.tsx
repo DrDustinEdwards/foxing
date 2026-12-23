@@ -29,6 +29,14 @@ export function ListCard({ row }: { row: ListRow }) {
             {row.book}
           </Text>
         ) : null}
+        {row.about ? (
+          <Text
+            style={[small, { fontSize: 13, color: colors.textSecondary, marginTop: 6 }]}
+            numberOfLines={3}
+          >
+            {row.about}
+          </Text>
+        ) : null}
         <Text style={[small, { marginTop: 6 }]}>{row.line}</Text>
       </View>
     </Pressable>

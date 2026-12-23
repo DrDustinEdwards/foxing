@@ -32,7 +32,16 @@ function Sum({ label, amount }: { label: string; amount: string }) {
   );
 }
 
-export function LeadEarnings({ readId, helper }: { readId: string; helper?: boolean }) {
+export function LeadEarnings({
+  readId,
+  helper,
+  writer,
+}: {
+  readId: string;
+  helper?: boolean;
+  /** The earnings are a writer's page's: its members, the support it was sent and the books it sold. */
+  writer?: boolean;
+}) {
   const colors = useColors();
   const router = useRouter();
   const list = useReadEarnings(readId);
@@ -59,7 +68,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
   return (
     <View style={{ gap: 16 }}>
       <View style={{ gap: 6 }}>
-        {earningsRows(total).map((row) => (
+        {earningsRows(total, writer).map((row) => (
           <Sum key={row.label} {...row} />
         ))}
       </View>
@@ -88,7 +97,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
               {personName(o.buyer)}
             </Line>
             <Line tone="dim">
-              {saleLine(o, total.currency)} · {whenText(o.createdAt)}
+              {saleLine(o, total.currency, writer)} · {whenText(o.createdAt)}
             </Line>
             {o.refundableCents > 0 && !helper ? (
               <Button
