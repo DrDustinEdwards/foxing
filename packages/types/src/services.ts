@@ -122,6 +122,10 @@ export interface Order {
   readId: string | null;
   /** The meeting a ticket is for. */
   meetingId: string | null;
+  /** Who took the payment: a card on the website, or a phone's app store. */
+  provider: "stripe" | "apple" | "google";
+  /** The store took the money for something that had ended by then: the buyer asks the store for it back. An "expired" store order without this may still be paid. */
+  storeOwesRefund: boolean;
   /** The price of one seat, or of Plus for its period. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */

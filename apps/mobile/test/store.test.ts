@@ -9,7 +9,12 @@ const phone = vi.hoisted(() => {
   return {
     userId: "u1",
     asked: undefined as { orderId: string; productId: string } | undefined,
-    status: undefined as string | undefined,
+    placed: { status: "pending", storeOwesRefund: false },
+    kept: new Map<string, string>(),
+    alert: vi.fn(),
+    cancel: vi.fn(),
+    effects: [] as (() => void)[],
+    cache: new Map<string, unknown>(),
     order: vi.fn(),
     cells: [] as unknown[],
     at: 0,
@@ -25,16 +30,28 @@ const phone = vi.hoisted(() => {
     },
   };
 });
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+vi.mock("react-native", () => ({ Platform: { OS: "android" }, Alert: { alert: phone.alert } }));
+vi.mock("@react-native-async-storage/async-storage", () => ({
+  default: {
+    getItem: async (key: string) => phone.kept.get(key) ?? null,
+    setItem: async (key: string, value: string) => void phone.kept.set(key, value),
+  },
+}));
 vi.mock("react-native-purchases", () => ({ default: phone.store }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: vi.fn(),
-  useQueryClient: () => ({ invalidateQueries: async () => {} }),
+  useQuery: ({ queryKey }: { queryKey: unknown }) => ({
+    data: phone.cache.get(JSON.stringify(queryKey)) ?? {},
+  }),
+  useQueryClient: () => ({
+    invalidateQueries: async () => {},
+    setQueryData: (key: unknown, data: unknown) => phone.cache.set(JSON.stringify(key), data),
+  }),
 }));
 vi.mock("@foxing/client", () => ({
   keys: { reads: ["reads"], orders: ["orders"] },
   useMe: () => ({ data: { user: { id: phone.userId } } }),
-  useOrder: (id: string | null) => ({ data: id ? { status: phone.status } : undefined }),
+  useOrder: (id: string | null) => ({ data: id ? phone.placed : undefined }),
+  useCancelOrder: () => ({ run: phone.cancel }),
   useStoreOrder: () => ({
     pending: false,
     error: null,
@@ -47,7 +64,7 @@ vi.mock("@foxing/client", () => ({
 // Each render reads the hook's cells again from the first.
 vi.mock("react", async (real) => ({
   ...(await real<typeof import("react")>()),
-  useEffect: () => {},
+  useEffect: (run: () => void) => void phone.effects.push(run),
   useState: (first: unknown) => {
     const i = phone.at++;
     if (!(i in phone.cells)) phone.cells[i] = first;
@@ -56,28 +73,34 @@ vi.mock("react", async (real) => ({
 }));
 
 const { appCents, openStore, priceLine } = await import("../lib/store");
-const { useStoreBuy } = await import("../lib/store-buy");
+const { useStoreBuy: storeBuy } = await import("../lib/store-buy");
 const usd = (cents: number, kind: "once" | "monthly" | "yearly" | "group" = "once") => ({
   cents,
   currency: "usd",
   kind,
 });
-const render = () => {
+const render = (path = "/reads/r1/checkout") => {
   phone.at = 0;
-  return useStoreBuy("/reads/r1/checkout");
+  phone.effects = [];
+  return storeBuy(path, "pay_1149");
 };
 const product = { identifier: "pay_1149" } as never;
 
 beforeEach(() => {
   phone.cells = [];
   phone.asked = { orderId: "o1", productId: "pay_1149" };
-  phone.status = undefined;
+  phone.placed = { status: "pending", storeOwesRefund: false };
+  phone.kept.clear();
+  phone.cache.clear();
+  phone.alert.mockClear();
+  phone.cancel.mockClear();
   phone.order.mockClear();
   phone.store.purchaseStoreProduct.mockReset().mockImplementation(async () => {});
 });
 
 test("a seat costs the store's step here, for a time that ends by itself", () => {
   expect(priceLine(usd(1000), false)).toBe("$11.49");
+  expect(priceLine(usd(1000), false, "CA")).toBe("about US$11.49");
   expect(priceLine(usd(1000, "monthly"), false)).toBe("$11.49 for a month");
   expect(priceLine(null, false)).toBe("Free");
   expect(priceLine(usd(1000, "group"), false)).toBe("Free");
@@ -105,13 +128,35 @@ test("buying asks for the order, pays at the store, and waits for Foxing to hear
     input: { code: "abc" },
   });
   expect(phone.store.purchaseStoreProduct).toHaveBeenCalledWith(product);
-  expect(render()).toMatchObject({ waiting: true, paid: false, busy: false, problem: null });
-  phone.status = "paid";
-  expect(render()).toMatchObject({ waiting: false, paid: true });
-  phone.status = "expired";
-  expect(render().problem).toBe(
-    "Your payment came too late to get this. Ask Google Play for a refund.",
-  );
+  expect(render()).toMatchObject({ waiting: "sent", paid: false, busy: false, problem: null });
+  // Leaving the page and coming back does not offer to pay twice, and nothing else at that price is sold meanwhile.
+  phone.cells = [];
+  expect(render().waiting).toBe("sent");
+  phone.cells = [];
+  expect(render("/reads/r1/gift").waiting).toBe("other");
+  // The order's own time ran out, but the store's report may still come.
+  phone.placed = { status: "expired", storeOwesRefund: false };
+  expect(render().waiting).toBe("sent");
+});
+
+/** Runs the screen's effects, as after a render, and draws it again. */
+async function settle() {
+  render();
+  for (const run of phone.effects) run();
+  await new Promise((done) => setTimeout(done));
+  return render();
+}
+
+test("the store's report ends the wait: paid, or too late and the store's to give back", async () => {
+  await render().buy(product);
+  phone.placed = { status: "paid", storeOwesRefund: false };
+  expect(await settle()).toMatchObject({ waiting: null, paid: true });
+  phone.placed = { status: "pending", storeOwesRefund: false };
+  await render().buy(product);
+  phone.placed = { status: "expired", storeOwesRefund: true };
+  expect(await settle()).toMatchObject({ waiting: null, paid: false });
+  expect(phone.alert).toHaveBeenCalledTimes(1);
+  expect(phone.alert.mock.calls[0]?.[1]).toContain("Ask Google Play for a refund.");
 });
 
 test("nothing is paid when the order is refused or its price is not the one shown", async () => {
@@ -121,7 +166,7 @@ test("nothing is paid when the order is refused or its price is not the one show
   await render().buy(product);
   expect(phone.store.purchaseStoreProduct).not.toHaveBeenCalled();
   expect(render()).toMatchObject({
-    waiting: false,
+    waiting: null,
     problem: "The price has just changed. Look at it again before you pay.",
   });
 });
@@ -133,13 +178,17 @@ test("closing the store's sheet says nothing, a payment still to be approved wai
     });
   fails("1");
   await render().buy(product);
-  expect(render()).toMatchObject({ waiting: false, busy: false, problem: null });
+  expect(render()).toMatchObject({ waiting: null, busy: false, problem: null });
+  // The order is let go, so a card can pay for it.
+  expect(phone.cancel).toHaveBeenCalledWith("o1");
   fails("2");
   await render().buy(product);
   expect(render().problem).toMatch(/^The payment did not finish/);
   fails("20");
   await render().buy(product);
-  expect(render()).toMatchObject({ waiting: true, problem: null });
+  expect(render()).toMatchObject({ waiting: "approval", problem: null });
+  await render().forget();
+  expect(render().waiting).toBeNull();
 });
 
 const meeting = (money: Partial<NonNullable<ReadMeeting["money"]>> | null) =>

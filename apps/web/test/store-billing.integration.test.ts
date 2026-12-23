@@ -104,6 +104,23 @@ describe("a seat bought in a phone app", () => {
     expect(f.asked.sessions).toHaveLength(0);
   });
 
+  it("is let go when the buyer closes the store's sheet, so a card can pay, and a sale that still comes counts", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const asked = await ask(f, "/reads/r1/checkout", "ann");
+    expect((await post(f, "/reads/r1/checkout", "ann")).status).toBe(409);
+    const res = await post(f, `/orders/${asked.orderId}/cancel`, "ann");
+    expect((await json<{ order: object }>(res)).order).toMatchObject({
+      status: "expired",
+      storeOwesRefund: false,
+    });
+    expect((await post(f, "/reads/r1/checkout", "ann")).status).toBe(200);
+    await report("ann", asked.productId);
+    expect((await orderOf(asked.orderId)).status).toBe("paid");
+    expect((await seatOf("r1", "ann")).status).toBe("active");
+  });
+
   it("is paid by the store's sale: a seat, and a payment of what the store pays Foxing", async () => {
     const f = fakeStripe();
     await seedRead("r1");

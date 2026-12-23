@@ -10,7 +10,7 @@ import { Check, Heading, Line, Problem, TextField } from "@/components/reads/lea
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
-import { appCents, PAID_TIME, priceLine, useSeatLink } from "@/lib/store";
+import { appCents, PAID_TIME, usePriceLine, useSeatLink } from "@/lib/store";
 import { webUrlOrNull } from "@/lib/web-url";
 
 /** `code` is the one that opened a link-only read or club, and joins it. */
@@ -42,6 +42,7 @@ export function Join({
   const join = useJoinRead();
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
+  const priceOf = usePriceLine();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
   const asks = useJoinAnswers(id, code);
   const status = seat?.status;
@@ -58,7 +59,7 @@ export function Join({
         This {what} is not taking new {what === "club" ? "members" : "readers"}.
       </Line>
     );
-  const line = priceLine(price, seatLink);
+  const line = priceOf(price);
   if (line === null) return <Line size={14}>This {what} cannot be joined in the app.</Line>;
   const paid = price && price.kind !== "group" ? price : null;
   const cents = appCents(price);

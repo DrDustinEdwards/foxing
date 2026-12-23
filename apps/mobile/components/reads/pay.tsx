@@ -7,9 +7,16 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Line, Problem } from "@/components/reads/lead-ui";
 import { Button } from "@/components/ui/button";
-import { appCents, PAID_TIME, STORE_NAME, useStoreProducts } from "@/lib/store";
+import {
+  appCents,
+  appMoney,
+  PAID_TIME,
+  STORE_NAME_FIRST,
+  useStoreCountry,
+  useStoreProducts,
+} from "@/lib/store";
 import { useConfirmAdultHere } from "@/lib/store-age";
-import { useStoreBuy } from "@/lib/store-buy";
+import { useStoreBuy, type Waiting } from "@/lib/store-buy";
 
 /** Asked once: the server refuses it where the app store says the reader is under 18. `words` is what needs it. */
 export function AdultStep({ words }: { words: string }) {
@@ -26,6 +33,12 @@ export function AdultStep({ words }: { words: string }) {
     </View>
   );
 }
+
+const WAITING: Record<Waiting, string> = {
+  sent: `${STORE_NAME_FIRST} has your payment. This changes as soon as it reaches Foxing.`,
+  approval: `${STORE_NAME_FIRST} is waiting for this payment to be approved. You get what you asked for once it is.`,
+  other: "Another payment of this amount is still on its way. Pay this one once it has arrived.",
+};
 
 export function Pay({
   path,
@@ -53,7 +66,8 @@ export function Pay({
 }) {
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
   const products = useStoreProducts([storeProduct(cents)], "NON_SUBSCRIPTION");
-  const pay = useStoreBuy(path);
+  const pay = useStoreBuy(path, storeProduct(cents));
+  const country = useStoreCountry();
   const [starting, setStarting] = useState(false);
   const product = products.data?.[0];
 
@@ -69,14 +83,13 @@ export function Pay({
 
   return (
     <View style={{ gap: 8 }}>
-      {pay.waiting ? (
-        <Line size={14}>
-          {STORE_NAME === "Google Play" ? STORE_NAME : "The App Store"} has your payment. This page
-          changes as soon as it reaches Foxing.
-        </Line>
-      ) : (
+      {pay.waiting ? <Line size={14}>{WAITING[pay.waiting]}</Line> : null}
+      {pay.waiting === "approval" ? (
+        <Button quiet label="It was turned down" onPress={() => void pay.forget()} />
+      ) : null}
+      {pay.waiting ? null : (
         <Button
-          label={label((product?.priceString ?? money(cents, "usd")) + time)}
+          label={label((product?.priceString ?? appMoney(cents, country)) + time)}
           disabled={disabled || starting || pay.busy || !product}
           onPress={() => void start()}
         />
@@ -86,7 +99,7 @@ export function Pay({
         error={
           pay.problem ??
           (products.isError || products.data?.length === 0
-            ? `${STORE_NAME === "Google Play" ? STORE_NAME : "The App Store"} did not answer with this price. Try again in a moment.`
+            ? `${STORE_NAME_FIRST} did not answer with this price. Try again in a moment.`
             : null)
         }
       />
@@ -123,7 +136,7 @@ export function SeatPayment({
           ? until && `Your place is paid for until ${until}.`
           : `You pay ${priceWords(order.price as ReadPrice)}.${again && until ? ` Paid until ${until}.` : ""}`}
       </Line>
-      {again && order.endsAtPeriodEnd && cents !== null && price && price.kind !== "once" ? (
+      {again && order.provider !== "stripe" && cents !== null && price && price.kind !== "once" ? (
         <Pay
           path={`/reads/${order.readId}/checkout`}
           cents={cents}

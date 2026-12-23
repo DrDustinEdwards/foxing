@@ -16,6 +16,8 @@ const KEY =
 
 export const STORE = OS === "ios" ? "apple" : "google";
 export const STORE_NAME = OS === "ios" ? "the App Store" : "Google Play";
+/** The same, to start a sentence. */
+export const STORE_NAME_FIRST = OS === "ios" ? "The App Store" : STORE_NAME;
 /** Whether this build can take a payment by its store's billing. */
 export const storeSells = !!KEY;
 
@@ -31,7 +33,7 @@ export async function openStore(userId: string): Promise<typeof Purchases> {
 }
 
 /** The country of the store account on this phone, by the store's own code; null until the store has said. */
-function useStoreCountry(): string | null {
+export function useStoreCountry(): string | null {
   const userId = useMe().data?.user.id;
   const country = useQuery({
     queryKey: ["store", "country", userId],
@@ -67,18 +69,27 @@ export const appCents = (price: ReadPrice | null) =>
 /** A time paid for in an app ends by itself, so it is "for a month" and never "a month". */
 export const PAID_TIME = { once: "", monthly: " for a month", yearly: " for a year", group: "" };
 
+/** The app's price before the store has been asked. Outside the US the store charges its own money, near this: its button says how much. */
+export const appMoney = (cents: number, country: string | null) =>
+  !country || country.startsWith("US") ? money(cents, "usd") : `about US${money(cents, "usd")}`;
+
 /** What a seat costs on this phone, or null where that may not be said. `link` is `useSeatLink()`. */
-export function priceLine(price: ReadPrice | null, link: boolean): string | null {
+export function priceLine(
+  price: ReadPrice | null,
+  link: boolean,
+  country: string | null = null,
+): string | null {
   if (!paid(price)) return "Free";
   const cents = appCents(price);
-  if (cents !== null) return money(cents, "usd") + PAID_TIME[price.kind];
+  if (cents !== null) return appMoney(cents, country) + PAID_TIME[price.kind];
   return link ? priceWords(price) : null;
 }
 
 /** `priceLine` for this phone. */
 export function usePriceLine() {
   const link = useSeatLink();
-  return (price: ReadPrice | null) => priceLine(price, link);
+  const country = useStoreCountry();
+  return (price: ReadPrice | null) => priceLine(price, link, country);
 }
 
 /** The reads a list may show here: all of them where a seat may be bought, else only the free ones. */

@@ -14,7 +14,7 @@ import { Choice, Line, Problem, TextField, useNow } from "@/components/reads/lea
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
-import { storeSells } from "@/lib/store";
+import { appMoney, storeSells, useStoreCountry } from "@/lib/store";
 import { stripeUrlOrNull } from "@/lib/web-url";
 
 function MoneySheet({ m, onClose }: { m: ReadMeeting; onClose: () => void }) {
@@ -83,7 +83,9 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
   const due = price?.dueCents ?? 0;
   const owes = open && !owner && !price?.myOrderId && due > 0;
   const byCard = !!price?.costCents || m.meetingType !== "virtual";
-  const cents = storeSells && !byCard ? storePriceCents(due) : null;
+  const country = useStoreCountry();
+  const cents = storeSells && !byCard ? storePriceCents(price?.priceCents ?? 0) : null;
+  const ticket = cents === null ? undefined : appMoney(cents, country);
   const sets = open && m.canChange;
   if (!price && !sets) return null;
 
@@ -96,7 +98,7 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
 
   return (
     <View style={{ gap: 8 }}>
-      {price ? <Line>{meetingMoneyLine(price)}</Line> : null}
+      {price ? <Line>{meetingMoneyLine(price, ticket)}</Line> : null}
       {price?.myOrderId ? <Line tone="dim">You have paid.</Line> : null}
       {owes && byCard && !adult ? <AdultStep words="Paying" /> : null}
       {owes && byCard && adult ? (
@@ -112,6 +114,9 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
           cents={cents}
           label={(amount) => `Buy a ticket (${amount})`}
         />
+      ) : null}
+      {owes && !byCard && cents === null ? (
+        <Line tone="dim">This ticket cannot be bought in the app.</Line>
       ) : null}
       {sets ? (
         <Button

@@ -12,12 +12,12 @@ export function typedCents(typed: string): number | null {
 
 const usd = (cents: number | null) => money(cents ?? 0, "usd");
 
-/** "Room hire $120.00 · $10.00 each · $40.00 paid by 4". */
-export const meetingMoneyLine = (m: MeetingMoney) =>
+/** "Room hire $120.00 · $10.00 each · $40.00 paid by 4". `ticket` is the ticket's price where it is shown: a phone app has its store's. */
+export const meetingMoneyLine = (m: MeetingMoney, ticket = usd(m.priceCents)) =>
   `${
     m.costCents
       ? `${m.costNote ?? "Shared cost"} ${usd(m.costCents)} · ${usd(m.priceCents)} each`
-      : `Ticket ${usd(m.priceCents)}`
+      : `Ticket ${ticket}`
   } · ${usd(m.paidCents)} paid by ${m.paidBy.length}`;
 
 /** What the form holds: `each` and `note` are a shared cost's. */
