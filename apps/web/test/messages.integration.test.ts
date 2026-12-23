@@ -106,6 +106,26 @@ describe("one-to-one messages", () => {
     expect((await send("ana", "cy", "Hello")).status).toBe(403);
   });
 
+  it("a block hides a waiting request and an open conversation from both, and ends the writing", async () => {
+    const asked = (await send("ana", "bob", "Hello")).body.conversationId;
+    const open = (await send("ana", "cy", "Hello")).body.conversationId;
+    expect((await call(`/messages/${open}/accept`, "cy", "POST")).status).toBe(200);
+    await db()
+      .insert(schema.blocks)
+      .values(["bob", "cy"].map((blockerId) => ({ blockerId, blockedId: "ana" })));
+    for (const [id, other] of [
+      [asked, "bob"],
+      [open, "cy"],
+    ]) {
+      for (const reader of ["ana", other]) {
+        expect((await list(reader)).conversations).toEqual([]);
+        expect((await call(`/messages/${id}`, reader)).status).toBe(404);
+      }
+      expect((await send("ana", other, "Again")).status).toBe(403);
+      expect((await send(other, "ana", "Again")).status).toBe(403);
+    }
+  });
+
   it("begins with a request the other reader accepts, declines or answers", async () => {
     const first = await send("ana", "bob", "Did you finish chapter three?");
     expect(first.status).toBe(201);

@@ -156,7 +156,7 @@ export function useMessageWith(userId: string, enabled = true) {
   return useQuery({
     queryKey: [...all, "with", userId],
     enabled,
-    queryFn: () => api.get<W.MessageWith>(`/messages/with/${userId}`),
+    queryFn: () => api.get<W.MessageWith>(`/messages/with/${encodeURIComponent(userId)}`),
   });
 }
 
