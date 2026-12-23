@@ -31,6 +31,7 @@ import {
   type ordersDomain,
   releasesDomain,
   renderMemoRepo,
+  reportCopiesRepo,
   socialRepo,
   bookClubsDomain,
   postPhotos,
@@ -149,6 +150,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "push-sweep": runPushSweep,
   "upload-sweep": async (env) => {
     await sweepUploads(createDb(env.DB), env.MEDIA);
+    await reportCopiesRepo.sweepCopies(createDb(env.DB));
     await postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA);
   },
   "room-sweep": (env) => videoRooms.closeEndedRooms(createDb(env.DB), video.roomClient(env)),

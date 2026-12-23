@@ -13,6 +13,7 @@ import {
 } from "../billing";
 import type { Db } from "../db";
 import { boughtRepo, leftLeadersRepo, ordersRepo, paymentsRepo } from "../repositories";
+import { moneyBackNotice } from "../repositories/money-notices";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
@@ -47,6 +48,13 @@ export function moneyBackStmts(
     leftLeadersRepo.noLeaderStmt(db, payment.id),
     ...paymentsRepo.refundedStmts(db, payment, refundedCents, now),
   ];
+  // A store's figures are what reached Foxing after its cut, not what the buyer was charged, so no amount is said for them.
+  const back = order.provider === "stripe" ? refundedCents - payment.refundedCents : null;
+  const { userId } = order;
+  if (userId)
+    stmts.push(
+      moneyBackNotice(db, { ...order, userId, paymentId: payment.id }, back, refundedCents),
+    );
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));

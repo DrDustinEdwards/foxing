@@ -305,6 +305,9 @@ describe("Plus", () => {
     // Until the bank decides, they keep what they paid for.
     expect((await profileOf("reader")).subscriptionTier).toBe("plus");
     expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+    // Plus is Foxing's own sale: no leader has a share to hear about.
+    const types = async () => (await db().select().from(schema.notifications)).map((n) => n.type);
+    expect(await types()).toEqual([]);
 
     await f.send("charge.dispute.closed", { ...dispute, status: "lost" });
     expect(f.asked.ended[1]).toEqual({ id: "sub_plus", when: "now" });
@@ -314,6 +317,7 @@ describe("Plus", () => {
       status: ordersRepo.CANCELED,
       refundedCents: 7999,
     });
+    expect(await types()).toEqual(["money_back"]);
   });
 
   it("follows the customer's current subscription, not the event's", async () => {

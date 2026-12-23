@@ -205,26 +205,6 @@ const handlers: EventHandlers = {
     };
   },
 
-  "read.payment.problem": (_actor, payload) => {
-    const { userId, readId, readTitle, orderId } = payload as {
-      userId: string;
-      readId: string;
-      readTitle: string;
-      orderId: string;
-    };
-    return {
-      notifications: [
-        {
-          userId,
-          type: "payment_problem",
-          title: `A payment for ${readTitle} did not go through`,
-          body: "Update your payment to keep your seat.",
-          data: { readId, orderId },
-        },
-      ],
-    };
-  },
-
   "read.changed": (_actor, payload) => {
     const { recipientIds, readId, readTitle } = payload as {
       recipientIds: string[];
