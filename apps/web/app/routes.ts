@@ -124,6 +124,7 @@ export default [
     route("admin/notifications", "routes/admin-notifications.tsx"),
     route("admin/content", "routes/admin-content.tsx"),
     route("admin/analytics", "routes/admin-analytics.tsx"),
+    route("admin/features", "routes/admin-features.tsx"),
   ]),
 
   route("health", "routes/health.ts"),

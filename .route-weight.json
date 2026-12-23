@@ -107,6 +107,7 @@
       "routes/read-thread": 229270,
       "routes/admin-analytics": 228887,
       "routes/admin-content": 228691,
+      "routes/admin-features": 229378,
       "routes/diary": 228455,
       "routes/find-next-book": 228424,
       "routes/admin-picks": 228140,

@@ -1,6 +1,6 @@
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
-import { FEATURE_SECTIONS, NOT_FEATURES } from "../app/lib/features";
+import { FEATURE_SECTIONS, NOT_FEATURES, NOT_OPEN } from "../app/lib/features";
 import routes from "../app/routes";
 
 function paths(entries: RouteConfigEntry[], prefix = ""): string[] {
@@ -11,7 +11,7 @@ function paths(entries: RouteConfigEntry[], prefix = ""): string[] {
 }
 
 describe("the features list", () => {
-  const listed = FEATURE_SECTIONS.flatMap((s) => s.items.flatMap((f) => f.pages));
+  const listed = [...FEATURE_SECTIONS.flatMap((s) => s.items), ...NOT_OPEN].flatMap((f) => f.pages);
   const pages = paths(routes);
   const skipped = (p: string) =>
     NOT_FEATURES.some((n) => (n.endsWith("/*") ? p.startsWith(n.slice(0, -1)) : n === p));
