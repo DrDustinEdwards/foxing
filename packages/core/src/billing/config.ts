@@ -50,6 +50,52 @@ export const PHONE_BUYING = {
   },
 } satisfies Pick<W.ReadProfileFields, "plusInAppRegions" | "seatLinkRegions" | "plusProducts">;
 
+/** Apple's App Store or Google Play, when a payment is made inside a phone app by the store's own billing. */
+export type Store = "apple" | "google";
+
+/**
+ * The prices the phone apps sell at, in cents: each is one product in both stores, named by `storeProduct`. 50 cents apart to $19.99,
+ * a dollar to $49.99, five dollars to $199.99, then twenty-five to $499.99.
+ */
+export const STORE_STEPS: readonly number[] = [
+  ...Array.from({ length: 39 }, (_, i) => 99 + i * 50),
+  ...Array.from({ length: 30 }, (_, i) => 2099 + i * 100),
+  ...Array.from({ length: 30 }, (_, i) => 5499 + i * 500),
+  ...Array.from({ length: 12 }, (_, i) => 22499 + i * 2500),
+];
+
+/**
+ * What a website price costs inside the apps: the price less the card fee it would have paid (2.9% and 30 cents,
+ * https://stripe.com/pricing), divided by the 85% a store leaves, up to the next step. So the leader earns about the same either
+ * way: $10 on the website is $11.49 in the apps. Null above the last step, which is sold on the website only.
+ */
+export function storePriceCents(webCents: number): number | null {
+  const need = Math.ceil((webCents - Math.round(webCents * 0.029) - 30) / 0.85);
+  return STORE_STEPS.find((step) => step >= need) ?? null;
+}
+
+/** The store product sold at a step, and the step a product is sold at (null for any other product, Plus among them). */
+export const storeProduct = (cents: number) => `pay_${cents}`;
+export function storeProductCents(productId: string | undefined): number | null {
+  const cents = Number(/^pay_(\d+)$/.exec(productId ?? "")?.[1]);
+  return STORE_STEPS.includes(cents) ? cents : null;
+}
+
+/** The most a store keeps of a sale, used when its report of one does not say what it kept. */
+export const STORE_FEE_MOST = 0.3;
+
+/**
+ * When a store has surely paid Foxing for a sale, after which the leader's share of it is sent. Apple pays within 45 days of the
+ * end of its fiscal month (https://developer.apple.com/help/app-store-connect/getting-paid/overview-of-receiving-payments), which
+ * ends on a Saturday up to a week before the calendar month does or a few days after; Google pays sooner. So: 51 days after the
+ * end of the calendar month the sale's seventh day after falls in.
+ */
+export function storePaysAt(soldAt: Date): Date {
+  const DAY = 24 * 60 * 60_000;
+  const later = new Date(soldAt.getTime() + 7 * DAY);
+  return new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 1) + 50 * DAY);
+}
+
 /** How long an approved reader has to pay for a seat. */
 export const APPROVED_PAY_MS = 72 * 60 * 60_000;
 

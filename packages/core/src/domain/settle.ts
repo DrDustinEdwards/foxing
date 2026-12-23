@@ -21,7 +21,8 @@ export async function refundStmts(
 
 /** Plus, and a seat paid each month or year: what they bought ends when their subscription does, not with one payment. */
 const subscribed = (order: Order) =>
-  order.kind === "plus" || (order.kind === "seat" && recurs(order.priceKind));
+  order.kind === "plus" ||
+  (order.kind === "seat" && recurs(order.priceKind) && order.provider === "stripe");
 
 /** A payment's money, `refundedCents` of it in all, has gone back to its buyer: by a refund, or by a dispute the buyer won. */
 export function moneyBackStmts(
@@ -139,8 +140,13 @@ export async function refundAtStripe(
  */
 async function settle(m: Money, payment: OrderPayment, order: Order, now: Date): Promise<void> {
   const { db, client } = m;
-  if (!payment.stripePaymentIntentId) return;
-  const paid = await client.getPayment(payment.stripePaymentIntentId);
+  // A phone store's sale is already what the store pays, and its share is sent from Foxing's own balance once the store has paid.
+  const paid = payment.stripePaymentIntentId
+    ? await client.getPayment(payment.stripePaymentIntentId)
+    : payment.payableAt && payment.payableAt <= now
+      ? { cardFeeCents: 0, chargeId: null, transferGroup: `store_${payment.id}` }
+      : null;
+  if (!paid) return;
   let split = payment;
   if (split.transferCents === null) {
     // Stripe has not written the charge to the balance yet; the next run reads it.
@@ -186,7 +192,9 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
         currency: order.currency,
         chargeId: paid.chargeId,
         orderId: order.id,
-        idempotencyKey: `transfer:${split.id}`,
+        // Stripe answers a repeated key with its first answer, a refusal for want of balance included, so a store sale's key
+        // changes each day; its group finds the transfer already made.
+        idempotencyKey: `transfer:${split.id}${paid.chargeId ? "" : `:${Math.floor(now.getTime() / (24 * HOUR_MS))}`}`,
       });
       transferId = transfer.id;
     }
@@ -258,7 +266,7 @@ export async function sweepPayments(m: Money, clock = () => new Date()) {
   await eachClaimed(m, "unseated_refund", unseated, clock, (r) =>
     refundUnseated(m, r.payment, r.order, now),
   );
-  const unsettled = await paymentsRepo.listUnsettledPayments(db, SETTLE_BATCH);
+  const unsettled = await paymentsRepo.listUnsettledPayments(db, SETTLE_BATCH, clock());
   await eachClaimed(m, "settle", unsettled, clock, (r) => settle(m, r.payment, r.order, now));
   const refunded = await paymentsRepo.listPaymentsToReverse(db, SETTLE_BATCH);
   await eachClaimed(m, "reversal", refunded, clock, (r) => reverse(m, r.payment, now));

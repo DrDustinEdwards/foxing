@@ -1,6 +1,15 @@
 // Opening a checkout: the order is claimed here and its Stripe session opened. What is bought is the caller's (orders.ts for a seat
 // or Plus, club-money.ts for a ticket, a shared cost, a gift or a donation).
-import { type BillingClient, CHECKOUT_MS, SEAT_HOLD_MS, StripeError } from "../billing";
+import type * as W from "@foxing/types";
+import {
+  type BillingClient,
+  CHECKOUT_MS,
+  SEAT_HOLD_MS,
+  type Store,
+  StripeError,
+  storePriceCents,
+  storeProduct,
+} from "../billing";
 import type { Db } from "../db";
 import { ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import type { Club } from "../repositories/clubs";
@@ -9,7 +18,7 @@ import { chapterSpans } from "../repositories/reads";
 import { blockedWithLeaders } from "../repositories/safety";
 import { isClubMember } from "./book-clubs";
 import { domainErrors } from "./errors";
-import type { Buyer, Money } from "./orders";
+import type { Money } from "./orders";
 import { readState } from "./reads";
 
 export const checkoutOpen = () =>
@@ -54,7 +63,21 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
 export const clubPage = (origin: string, club: Club) =>
   `${origin}/${club.currentBookId || club.clubId ? "reads" : "clubs"}/${club.slug ?? club.id}`;
 
-export type OpenedCheckout = { url: string; orderId: string };
+export type OpenedCheckout = W.CheckoutResult | W.StoreCheckoutResult;
+
+/** Who is paying, and the store whose billing they pay by when they are in a phone app. */
+export type Buyer = { userId: string; email: string; store?: Store };
+
+/**
+ * What the buyer pays for something priced for the website: more in a phone app, where the store keeps its part. `card` is what the
+ * stores do not sell, a thing used outside the app, and it is refused there.
+ */
+export function priceFor(buyer: Buyer, webCents: number, card = false): number {
+  if (!buyer.store) return webCents;
+  const cents = card ? null : storePriceCents(webCents);
+  if (cents === null) throw domainErrors.conflict("This one is paid for on the website.");
+  return cents;
+}
 
 /**
  * Opens the order's Stripe checkout. The order id is the idempotency key, so a second click, a second tab or a retried request gets
@@ -70,6 +93,12 @@ export async function openCheckout(
     "line" | "trialDays" | "successUrl" | "cancelUrl"
   >,
 ): Promise<OpenedCheckout> {
+  // Bought in a phone app: the store takes the payment, and its report of it finds this order (store-events.ts).
+  // Asked for again, it is marked as the buyer's latest, which is the one their next sale at this price pays.
+  if (order.provider !== "stripe") {
+    await ordersRepo.setOrder(m.db, order.id, {}, "pending");
+    return { orderId: order.id, productId: storeProduct(order.amountCents) };
+  }
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
   try {
     const opened = await m.client.createCheckoutSession({
@@ -102,6 +131,7 @@ export async function claimOrder(
   const clubId = values.clubId ?? null;
   const same = (o: Order) =>
     o.priceKind === values.priceKind &&
+    o.provider === (values.provider ?? "stripe") &&
     o.seatCount === (values.seatCount ?? 1) &&
     o.amountCents === values.amountCents;
   const open = await ordersRepo.getPendingOrder(db, values.userId, clubId);

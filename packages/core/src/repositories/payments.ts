@@ -154,7 +154,7 @@ export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
 export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
   const rows = await db
     .update(orders)
-    .set({ status: "expired", updatedAt: now })
+    .set({ status: "expired" })
     .where(
       and(
         eq(orders.status, "pending"),
@@ -240,7 +240,7 @@ export async function sumAwaitingReversal(db: Db, leaderId: string | null, accou
  * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
  * was closed: it bought nothing and is going back to its buyer. So is one a bank is disputing, until the bank decides.
  */
-export async function listUnsettledPayments(db: Db, limit: number) {
+export async function listUnsettledPayments(db: Db, limit: number, now: Date) {
   return db
     .select({ payment: orderPayments, order: orders })
     .from(orderPayments)
@@ -251,6 +251,7 @@ export async function listUnsettledPayments(db: Db, limit: number) {
         isNull(orderPayments.settledAt),
         isNull(orderPayments.disputedCents),
         ne(orders.status, "expired"),
+        or(isNull(orderPayments.payableAt), lte(orderPayments.payableAt, now)),
         or(
           isNull(orderPayments.leaderId),
           eq(leaderAccounts.status, "enabled"),
@@ -360,6 +361,7 @@ export async function listUnseatedPayments(db: Db, limit: number) {
       and(
         ne(orders.kind, "plus"),
         eq(orders.status, "expired"),
+        isNotNull(orderPayments.stripePaymentIntentId),
         lt(orderPayments.refundedCents, orderPayments.amountCents),
       ),
     )
@@ -395,7 +397,9 @@ export async function listPaymentsSince(db: Db, since: Date, limit: number) {
   return db
     .select()
     .from(orderPayments)
-    .where(sql`${orderPayments.paidAt} >= ${since.getTime()}`)
+    .where(
+      sql`${orderPayments.paidAt} >= ${since.getTime()} AND stripe_payment_intent_id IS NOT NULL`,
+    )
     .orderBy(desc(orderPayments.paidAt))
     .limit(limit);
 }
@@ -467,6 +471,9 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
           ofRead,
           inArray(orders.status, ["paid", "past_due"]),
           or(eq(orders.kind, "seat"), isNotNull(orders.forUserId)),
+          // Of the months a reader has bought ahead in a phone app, one seat.
+          sql`NOT (orders.kind = 'seat' AND orders.provider != 'stripe' AND EXISTS (SELECT 1 FROM orders o WHERE o.club_id = orders.club_id AND o.user_id = orders.user_id
+            AND o.kind = 'seat' AND o.status = 'paid' AND o.provider != 'stripe' AND o.period_end > orders.period_end))`,
         ),
       ),
     db
@@ -486,7 +493,7 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
       })
       .from(orderPayments)
       .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-      .where(ofRead),
+      .where(and(ofRead, or(ne(orders.status, "expired"), eq(orders.provider, "stripe")))),
   ]);
   return { ...seats, ...money };
 }

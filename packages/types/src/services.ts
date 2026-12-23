@@ -188,6 +188,15 @@ export interface CheckoutResult {
   orderId: string;
 }
 
+/**
+ * The answer to the same requests made with `?store=apple` or `?store=google` by a phone app: no page to open, but the store
+ * product to buy. The order is paid when the store's report of the sale arrives; the app polls GET /orders/:id as the web does.
+ */
+export interface StoreCheckoutResult {
+  orderId: string;
+  productId: string;
+}
+
 export interface LeaderAccount {
   status: "none" | "incomplete" | "enabled" | "restricted";
   payoutsEnabled: boolean;

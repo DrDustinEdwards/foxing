@@ -24,7 +24,7 @@ import {
 import {
   billing,
   createDb,
-  clubMoneyDomain,
+  endPaidTime,
   finishEndedReads,
   leaderDomain,
   orderEvents,
@@ -162,7 +162,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
     withMoney(env, async (m) => ({
       ...(await orderEvents.sweepPayments(m)),
       readsFinished: await finishEndedReads(m),
-      giftsEnded: await clubMoneyDomain.endGiftedSeats(m.db),
+      paidTimeEnded: await endPaidTime(m.db),
     })),
   "payment-compare": (env) => withMoney(env, orderEvents.compareWithStripe),
   "leader-payouts": (env) => withMoney(env, leaderDomain.payLeaders),

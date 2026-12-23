@@ -67,7 +67,7 @@ export * as ordersDomain from "./orders";
 export { finishEndedReads, seatBilling } from "./seat-billing";
 export * as leaderDomain from "./leader";
 export * as orderEvents from "./order-events";
-export { type RevenueCatEvent, handleRevenueCatEvent } from "./store-events";
+export { type RevenueCatEvent, endPaidTime, handleRevenueCatEvent } from "./store-events";
 export * as pollResult from "./poll-result";
 export {
   computeIrv,

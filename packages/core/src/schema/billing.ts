@@ -88,6 +88,8 @@ export const orderPayments = sqliteTable(
     reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back from Stripe for refunds
     debtCents: integer("debt_cents").notNull().default(0), // of what the leader must give back, what Stripe could not take back
     paidAt: ts("paid_at").notNull(),
+    // A sale by a phone store: when the store has paid Foxing for it, before which no share is sent. Null: paid by card.
+    payableAt: ts("payable_at"),
     settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
     triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
     disputedCents: integer("disputed_cents"), // what the buyer's bank is asking back while its dispute is undecided; null otherwise
