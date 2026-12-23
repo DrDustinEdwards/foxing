@@ -289,10 +289,17 @@ async function realBook(c: Context<Env>, bookId: string | null | undefined) {
     throw errors.notFound("No book with that id.");
 }
 
+/** A month has one pick. */
+async function monthIsFree(c: Context<Env>, at: { year: number; month: number }, id?: string) {
+  const taken = await adminRepo.botmIn(c.get("db"), at.year, at.month);
+  if (taken && taken !== id) throw errors.conflict("That month already has a pick.");
+}
+
 adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const input = await parseJson(c, botmInput);
   await realBook(c, input.bookId);
+  await monthIsFree(c, input);
   const id = await adminRepo.createBotm(c.get("db"), input);
   await audit(c, "botm.create", { id, year: input.year, month: input.month });
   return c.json({ id }, 201);
@@ -303,6 +310,9 @@ adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const input = await parseJson(c, somethingIn(botmInput.partial()));
   await realBook(c, input.bookId);
+  const row = await adminRepo.getBotm(c.get("db"), id);
+  if (!row) throw errors.notFound("Nothing with that id.");
+  if (input.year || input.month) await monthIsFree(c, { ...row, ...input }, id);
   found(await adminRepo.updateBotm(c.get("db"), id, input));
   await audit(c, "botm.update", { id });
   return c.json({ ok: true });

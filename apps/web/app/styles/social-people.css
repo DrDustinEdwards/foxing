@@ -37,8 +37,7 @@
 .fx-me-caps,
 .fx-stats-caps,
 .fx-admin-user-detail-caps,
-.fx-admin-caps,
-.fx-admin-analytics-caps {
+.fx-admin-caps {
   color: var(--dim);
 }
 .fx-me-box {

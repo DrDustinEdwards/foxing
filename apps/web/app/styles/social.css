@@ -98,8 +98,7 @@
 .fx-me-caps,
 .fx-stats-caps,
 .fx-admin-user-detail-caps,
-.fx-admin-caps,
-.fx-admin-analytics-caps {
+.fx-admin-caps {
   font-family: var(--mono);
   font-size: var(--fs-tiny);
   text-transform: uppercase;

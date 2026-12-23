@@ -1,5 +1,6 @@
 // Admin gate for /admin/* loaders: requireProfile, then the admin list and Cloudflare Access. A non-admin goes to /today; anonymous and un-onboarded users are handled upstream.
-import { adminRepo, createDb } from "@foxing/core";
+import { createDb } from "@foxing/core";
+import { parsePage } from "capsomer/behavior/pagination";
 import { redirect, type RouterContextProvider } from "react-router";
 import { cloudflareContext } from "~/context";
 import { accessAdmin } from "@dustinedwards/site-runtime/access";
@@ -22,11 +23,16 @@ export async function adminLoaderBase(context: Readonly<RouterContextProvider>, 
   return { env, db: createDb(env.DB) };
 }
 
-/** The headline counts and the newest audit rows, shared by the admin overview and analytics. */
-export async function adminOverview(db: ReturnType<typeof createDb>, auditLimit: number) {
-  const [stats, audit] = await Promise.all([
-    adminRepo.getAdminStats(db),
-    adminRepo.listAuditLog(db, auditLimit),
-  ]);
-  return { stats, audit };
+const ROWS = 50;
+
+/** One page of an /admin list: the address holds the search and the page, and one row more than it shows says whether another follows. */
+export async function adminPage<T>(
+  request: Request,
+  read: (page: { q?: string; limit: number; offset: number }) => Promise<T[]>,
+) {
+  const params = new URL(request.url).searchParams;
+  const q = params.get("q")?.trim() ?? "";
+  const page = parsePage(params.get("page"));
+  const rows = await read({ q: q || undefined, limit: ROWS + 1, offset: (page - 1) * ROWS });
+  return { q, page, rows: rows.slice(0, ROWS), hasNext: rows.length > ROWS };
 }

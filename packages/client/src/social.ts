@@ -209,6 +209,23 @@ export const REPORT_REASONS: { value: W.ReportReason; label: string }[] = [
   { value: "other", label: "Something else" },
 ];
 
+export const reportReason = (reason: string) =>
+  REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
+
+/** What was reported, in a word or two. */
+export const REPORTED: Record<string, string> = {
+  club_post: "A post",
+  club_thread: "A thread",
+  annotation: "A note",
+  profile: "A profile",
+  book_review: "A book review",
+  reader_list: "A list",
+  ai_answer: "An AI answer",
+  read: "A read",
+  message: "A message",
+  video_call: "A video call",
+} satisfies Record<W.ReportTarget, string>;
+
 export function useReport() {
   const api = useApi();
   return useWrite<{

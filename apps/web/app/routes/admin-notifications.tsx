@@ -1,4 +1,5 @@
 // This hits every active reader, so the form requires a typed confirm before it fires.
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { useState } from "react";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
@@ -8,14 +9,12 @@ import {
   useAdminAction,
   AdminField,
 } from "~/components/admin/admin-form";
-import { cloudflareContext } from "~/context";
-import { requireAdmin } from "~/lib/admin.server";
+import { adminLoaderBase } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-notifications";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  await requireAdmin(env, request);
+  await adminLoaderBase(context, request);
   return {};
 }
 
@@ -62,11 +61,17 @@ export default function AdminNotifications() {
       <AdminCard title="Broadcast">
         <div className="cap-stack">
           <p className="fx-admin-notifications-text">
-            This sends one in-app notification to every active reader. It cannot be recalled.
-            Confirm the text below before you send.
+            This sends one in-app notification to every active reader. It cannot be recalled. Check
+            the text, then type {CONFIRM_WORD} to send.
           </p>
-          <AdminField label="Title" value={title} onChange={setTitle} />
-          <AdminField label="Body (optional)" value={body} onChange={setBody} rows={3} />
+          <AdminField label="Title" value={title} onChange={setTitle} maxLength={200} />
+          <AdminField
+            label="Body (optional)"
+            value={body}
+            onChange={setBody}
+            rows={3}
+            maxLength={2000}
+          />
           <label className="cap-field">
             <span className="fx-label">Type {CONFIRM_WORD} to confirm</span>
             <input
@@ -80,7 +85,7 @@ export default function AdminNotifications() {
           </AdminButton>
           {sent !== null ? (
             <p className="fx-admin-notifications-text-2" role="status">
-              Sent to {sent} readers.
+              Sent to {plural(sent, "reader")}.
             </p>
           ) : null}
           <AdminError error={error} />

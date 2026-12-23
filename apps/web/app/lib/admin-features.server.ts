@@ -5,8 +5,7 @@ export const ADMIN_GROUPS = [
   {
     title: "Admin tools",
     items: [
-      "Overview with recent signups and admin actions",
-      "Analytics and the audit log",
+      "Overview with recent signups and the audit log",
       "Book of the Month, celebrity picks, the catalog, and announcements",
       "Readers and clubs, with operator controls",
       "Reports queue and child safety records",

@@ -1,20 +1,16 @@
-import { adminRepo, createDb } from "@foxing/core";
+import { adminRepo } from "@foxing/core";
 import { useRevalidator } from "react-router";
 import { ButtonLink } from "capsomer/react/link";
-import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { AdminError, adminInputClass, AdminRow } from "~/components/admin/admin-form";
+import { AdminShell } from "~/components/admin/admin-shell";
+import { AdminError, AdminList, AdminRow, AdminSearch } from "~/components/admin/admin-form";
 import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
-import { cloudflareContext } from "~/context";
-import { requireAdmin } from "~/lib/admin.server";
+import { adminLoaderBase, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-users";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  await requireAdmin(env, request);
-  const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
-  const users = await adminRepo.listUsers(createDb(env.DB), { q: q || undefined, admins: env });
-  return { q, users };
+  const { env, db } = await adminLoaderBase(context, request);
+  return adminPage(request, (page) => adminRepo.listUsers(db, { ...page, admins: env }));
 }
 
 export function meta() {
@@ -22,42 +18,16 @@ export function meta() {
 }
 
 export default function AdminUsers({ loaderData }: Route.ComponentProps) {
-  const { q, users } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => revalidator.revalidate();
 
   return (
     <AdminShell title="Users">
       <div className="cap-stack" data-gap="6">
-        <AdminCard>
-          <form method="get" className="cap-cluster" data-gap="3">
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Search by username or name"
-              aria-label="Search by username or name"
-              className={adminInputClass}
-            />
-            <button type="submit" className="cap-btn cap-keep">
-              Search
-            </button>
-          </form>
-        </AdminCard>
-
-        <AdminCard>
-          {users.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              {q ? "No readers match that search." : "No readers yet."}
-            </p>
-          ) : (
-            <ul className="divided">
-              {users.map((u) => (
-                <UserRow key={u.id} user={u} onDone={() => void reload()} />
-              ))}
-            </ul>
-          )}
-        </AdminCard>
+        <AdminSearch q={loaderData.q} label="Search by username or name" />
+        <AdminList list={loaderData} empty="No readers match that search.">
+          {(u) => <UserRow key={u.id} user={u} onDone={() => void reload()} />}
+        </AdminList>
       </div>
     </AdminShell>
   );
@@ -67,7 +37,7 @@ function UserRow({
   user,
   onDone,
 }: {
-  user: Route.ComponentProps["loaderData"]["users"][number];
+  user: Route.ComponentProps["loaderData"]["rows"][number];
   onDone: () => void;
 }) {
   const suspend = useRoleChange({ onDone });

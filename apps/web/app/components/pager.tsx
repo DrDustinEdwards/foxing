@@ -1,31 +1,6 @@
 import { routerRenderLink } from "capsomer/react/link";
-import { Pagination } from "capsomer/react/pagination";
+import { Pagination, type PaginationProps } from "capsomer/react/pagination";
 
-export function Pager({
-  page,
-  pageCount,
-  hrefFor,
-  prevLabel,
-  nextLabel,
-  label,
-}: {
-  page: number;
-  pageCount: number;
-  hrefFor: (page: number) => string;
-  prevLabel?: string;
-  nextLabel?: string;
-  label?: string;
-}) {
-  return (
-    <Pagination
-      form="steps"
-      page={page}
-      pageCount={pageCount}
-      hrefFor={hrefFor}
-      prevLabel={prevLabel}
-      nextLabel={nextLabel}
-      label={label}
-      renderLink={routerRenderLink}
-    />
-  );
+export function Pager(props: Omit<PaginationProps, "form" | "renderLink">) {
+  return <Pagination {...props} form="steps" renderLink={routerRenderLink} />;
 }
