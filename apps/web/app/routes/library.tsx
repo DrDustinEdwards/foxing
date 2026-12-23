@@ -18,6 +18,7 @@ import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import { Tabs, TabsList, TabsTrigger } from "capsomer/react/tabs";
 import { BookStatusControl } from "~/components/book-status-control";
+import { BoughtBooks } from "~/components/finished-book";
 import { CoverImage } from "~/components/cover-image";
 import { GoalPeriodSelect, TargetInput, useGoalDraft } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
@@ -187,6 +188,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
 
           {/* Sidebar: streak, goals, shelves */}
           <aside className="cap-stack" data-gap="6">
+            <BoughtBooks />
             <StreakCard streak={streak} />
             <GoalsCard goals={goals} />
             <ShelvesCard shelves={shelves} />

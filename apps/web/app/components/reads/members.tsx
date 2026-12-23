@@ -84,7 +84,7 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
  * What the member pays for their own seat, and their ways out of it that keep or return money: a payment made each month or year
  * stops at the end of the time paid for, and while the refund rule allows one, the money comes back and the seat ends.
  */
-function Payment({ order, onLeft }: { order: Order; onLeft: () => void }) {
+export function Payment({ order, onLeft }: { order: Order; onLeft: () => void }) {
   const cancel = useCancelOrder();
   const refund = useRefundOrder();
   const again = order.price.kind === "monthly" || order.price.kind === "yearly";

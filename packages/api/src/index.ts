@@ -38,6 +38,7 @@ import { syncRoutes } from "./routes/sync";
 import { uploadRoutes } from "./routes/uploads";
 import { videoRoomRoutes } from "./routes/video-rooms";
 import { webhookRoutes } from "./routes/webhooks";
+import { writerRoutes } from "./routes/writers";
 import type { ApiDeps, Env } from "./types";
 
 /** What an API answer gets when its route names no Cache-Control: the reader's own, never stored. */
@@ -86,6 +87,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", libraryRoutes);
   app.route("/", uploadRoutes);
   app.route("/", releaseRoutes);
+  app.route("/", writerRoutes);
   app.route("/", annotationRoutes);
   app.route("/", accountRoutes);
   app.route("/", companionRoutes);

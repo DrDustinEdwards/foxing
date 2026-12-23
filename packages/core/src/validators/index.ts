@@ -28,6 +28,7 @@ export * as pushValidators from "./push";
 export * from "./push";
 
 export * from "./releases";
+export * from "./writers";
 export * from "./web-url";
 
 export * from "./chapters";

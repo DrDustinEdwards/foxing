@@ -77,7 +77,7 @@ export async function claimGift(
   // A gift pays for the place; the person taking it still agrees to the rules and answers the questions.
   const asked = answersTo(club, input, seat);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
-  const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
+  const own = await ordersRepo.getPendingOrder(m.db, userId, { clubId: club.id });
   if (own) await closeCheckout(m, own);
   const held = await ordersRepo.holdSeat(m.db, {
     clubId: club.id,
@@ -136,7 +136,7 @@ export async function giftPreview(db: Db, code: string, viewerId: string) {
   if (!club) return null;
   return {
     name: club.name,
-    path: clubPage("", club),
+    path: await clubPage(db, "", club),
     claimed: !!order.forUserId,
     rules: club.rules,
     questions: club.joinQuestions ?? [],

@@ -5,6 +5,7 @@ import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/type
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
+import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
 import { Bell, Leave, Members } from "~/components/reads/members";
@@ -41,6 +42,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     // A book club's page is at its own address.
     const at = await views.pageKind(db, params.slug, reader.user.id);
     if (at?.kind === "club") throw redirect(`/clubs/${at.slug}${url.search}`);
+    if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
   return {
@@ -252,6 +254,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
+        <PaidNote />
         <div className="cap-stack" data-gap="3">
           <h1 className="cap-title" data-size="1">
             {read.title}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { beforeTax, withTax } from "../src/billing";
+import { beforeTax, taxCode, withTax } from "../src/billing";
 import { createStripeBilling } from "../src/billing/client";
 
 describe("sales tax on top of a price", () => {
@@ -81,5 +81,16 @@ describe("what Stripe is asked for", () => {
       expect(body).not.toHaveProperty("automatic_tax[enabled]");
       expect(body).not.toHaveProperty("customer_update[address]");
     }
+  });
+});
+
+describe("what Stripe calls each thing sold", () => {
+  it("sells a writer's membership and ebook as digital books, and support as a gift of money", () => {
+    expect(taxCode("seat", true)).toBe("txcd_10302002");
+    expect(taxCode("gift", true)).toBe("txcd_10302002");
+    expect(taxCode("book", true)).toBe("txcd_10302000");
+    expect(taxCode("give", true)).toBe("txcd_90000001");
+    expect(taxCode("ticket", true)).toBe("txcd_50010005");
+    expect(taxCode("seat")).toBe("txcd_50010005");
   });
 });

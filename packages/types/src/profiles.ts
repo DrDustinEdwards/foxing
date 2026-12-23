@@ -86,6 +86,8 @@ export type ProfilePage =
       profile: PublicProfile;
       isOwner: boolean;
       isFollowing: boolean;
+      /** They have a writer's page open at /writers/:username. */
+      hasWriterPage: boolean;
       viewerHasAsCloseFriend: boolean;
       followerCount: number;
       followingCount: number;

@@ -130,6 +130,11 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                 <StatTile label="Followers" value={followerCount} />
                 <StatTile label="Following" value={followingCount} />
               </dl>
+              {page.hasWriterPage ? (
+                <Link to={`/writers/${profile.username}`} className="fx-u-profile-link">
+                  Books by {name}
+                </Link>
+              ) : null}
               {profile.favoriteGenres.length > 0 ? (
                 <div className="fx-u-profile-row-2">
                   {profile.favoriteGenres.slice(0, 6).map((g) => (

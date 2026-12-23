@@ -28,16 +28,21 @@ export default function Write({ loaderData }: Route.ComponentProps) {
           <h1 className="cap-title" data-size="1">
             Your books
           </h1>
-          <Link to="/write/new" className="cap-btn" data-variant="primary">
-            Start a book
-          </Link>
+          <div className="cap-cluster" data-gap="3">
+            <Link to="/write/page" className="cap-btn">
+              Your page
+            </Link>
+            <Link to="/write/new" className="cap-btn" data-variant="primary">
+              Start a book
+            </Link>
+          </div>
         </div>
 
         {releases.length === 0 ? (
           <EmptyState title="Nothing here yet">
             <p>
-              Bring your own book and give it to the people in a read you lead, a chapter at a time.
-              It stays yours: publish it anywhere else whenever you like.
+              Bring your own book and share it a chapter at a time, on your page or in a read you
+              lead. It stays yours: publish it anywhere else whenever you like.
             </p>
           </EmptyState>
         ) : (
@@ -55,7 +60,7 @@ export default function Write({ loaderData }: Route.ComponentProps) {
                 {r.reads.length > 0 ? (
                   <p className="cap-text cap-cluster" data-size="small" data-face="ui" data-gap="3">
                     {r.reads.map((read) => (
-                      <Link key={read.id} to={`/clubs/${read.slug ?? read.id}`}>
+                      <Link key={read.id} to={`/reads/${read.slug ?? read.id}`}>
                         {read.title}
                       </Link>
                     ))}

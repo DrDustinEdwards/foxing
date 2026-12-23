@@ -15,6 +15,7 @@ import {
   readsDomain,
   requireActive,
   requireLeader,
+  requireRead,
   requireModerator,
   seatsDomain,
   setScheduleInput,
@@ -132,6 +133,7 @@ readRoutes.post("/reads/:id/reopen", rateLimit("write"), async (c) => {
 readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const id = c.req.param("id");
+  await requireRead(c.get("db"), id);
   const { read, refunds, ended } = await readsDomain.cancelRead(
     c.get("db"),
     actor,
@@ -312,6 +314,9 @@ readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 readRoutes.get("/reads/:id/people", async (c) => {
   const session = requireSession(c);
   const seat = await requireActive(c.get("db"), c.req.param("id"), session.id);
+  // Who else pays a writer is the writer's to know, and no other member's.
+  const page = await clubsRepo.getClubById(c.get("db"), seat.clubId);
+  if (page?.isWriter && page.creatorId !== session.id) throw errors.notFound("Read not found.");
   const query = z
     .object({ status: z.string().max(20).optional(), cursor: z.string().optional() })
     .parse(c.req.query());

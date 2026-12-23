@@ -71,18 +71,36 @@ export async function chapterSpans(db: Db, readIds: string[]): Promise<Map<strin
   return spans;
 }
 
-/** Replaces the read's chapter list: rows left out go, the rest take their new place and date. Intros and threads stay. */
+/**
+ * Replaces the read's chapter list: rows left out go, the rest take their new place and date. Intros and threads stay. With `bookId`,
+ * only that book's chapters are replaced: a writer's page holds the chapters of several.
+ */
 export async function writeSchedule(
   db: Db,
   readId: string,
   rows: { chapterId: string; opensAt: Date | null }[],
+  bookId?: string,
 ): Promise<void> {
   const keep = rows.map((r) => r.chapterId);
   const now = new Date();
   const values = rows.map((r, position) => ({ clubId: readId, ...r, position, updatedAt: now }));
   await db
     .delete(readChapters)
-    .where(and(eq(readChapters.clubId, readId), notInList(readChapters.chapterId, keep)));
+    .where(
+      and(
+        eq(readChapters.clubId, readId),
+        notInList(readChapters.chapterId, keep),
+        bookId
+          ? inArray(
+              readChapters.chapterId,
+              db
+                .select({ id: bookChapters.id })
+                .from(bookChapters)
+                .where(eq(bookChapters.bookId, bookId)),
+            )
+          : undefined,
+      ),
+    );
   const step = rowsPerInsert(7);
   for (let i = 0; i < values.length; i += step) {
     await db
@@ -168,6 +186,7 @@ export async function countOpenReads(db: Db, userId: string) {
     .where(
       and(
         eq(clubMembers.userId, userId),
+        eq(clubs.isWriter, false),
         inArray(clubMembers.status, SEATED),
         sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL AND ${clubs.deletedAt} IS NULL`,
       ),
@@ -283,4 +302,18 @@ export async function postCounts(db: Db, threadIds: string[]): Promise<Map<strin
     for (const r of rows) out.set(r.threadId, r.n);
   }
   return out;
+}
+
+export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(distinct ${readerChapters.chapterId})` })
+    .from(readerChapters)
+    .where(
+      and(
+        eq(readerChapters.userId, userId),
+        eq(readerChapters.bookId, bookId),
+        isNotNull(readerChapters.finishedAt),
+      ),
+    );
+  return row?.n ?? 0;
 }

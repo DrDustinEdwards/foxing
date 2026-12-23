@@ -3,7 +3,8 @@ import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import { isTemplateDescription } from "../domain/catalog-health";
 import type { Db } from "../db";
-import { bookAccess } from "../domain/read-gate";
+import { listChapters } from "../domain/chapters";
+import { bookAccess, mayOpenChapter } from "../domain/read-gate";
 import * as catalogRepo from "../repositories/catalog";
 import * as clubsRepo from "../repositories/clubs";
 import * as companionRepo from "../repositories/companion";
@@ -226,22 +227,37 @@ export async function bookPage(
 }
 
 /** Null when the book is missing or has no file. */
+/** The first page of a chapter. Readium takes a progression of exactly 0 for none given. */
+const startOf = (c: { href: string | null; fragment: string | null }): W.Locator => ({
+  href: c.href,
+  type: "application/xhtml+xml",
+  locations: c.fragment ? { fragments: [c.fragment] } : { progression: 1e-9 },
+});
+
 export async function readerPage(
   db: Db,
   userId: string | null,
   idOrSlug: string,
+  /** Opens at the start of this chapter, unless the reader's place is already in it. */
+  chapterId?: string | null,
 ): Promise<W.ReaderPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug, userId);
   // A release stores no manifest: the reader's file route makes one for each viewer.
   const epubUrl =
     book?.epubUrl ?? (book?.sourceType === "release" ? `reader/${book.slug}/manifest.json` : null);
-  if (!book || !epubUrl || !(await bookAccess(db, userId, book))) return null;
+  const access = book && epubUrl ? await bookAccess(db, userId, book) : null;
+  if (!book || !epubUrl || !access) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([
         libraryRepo.getUserBook(db, userId, book.id),
         readerSocial.shareableClubsForBook(db, userId, book.id),
       ])
     : [null, []];
+  const place = (userBook?.progress as W.Locator | null | undefined) ?? null;
+  const asked =
+    chapterId && mayOpenChapter(access, chapterId)
+      ? (await listChapters(db, book.id)).find((c) => c.id === chapterId && c.href)
+      : undefined;
   return {
     book: {
       id: book.id,
@@ -251,7 +267,7 @@ export async function readerPage(
       epubUrl,
       language: book.language,
     },
-    initialLocator: (userBook?.progress as W.Locator | null | undefined) ?? null,
+    initialLocator: asked && place?.href !== asked.href ? startOf(asked) : place,
     shareableClubs,
   };
 }

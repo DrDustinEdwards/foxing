@@ -77,6 +77,8 @@ export async function joinRead(
   if (read.adultsOnly && !(await getProfileById(db, actor.userId))?.adultConfirmedAt) {
     throw domainErrors.adultRequired();
   }
+  if (read.isWriter && !read.priceCents)
+    throw domainErrors.conflict("This writer has no membership to join.");
   const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
   if (!isJoinable(read, readState(read, span, now.getTime()))) {
     throw domainErrors.conflict("This read is not taking new readers.");

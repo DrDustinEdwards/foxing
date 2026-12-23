@@ -16,6 +16,7 @@ import { createHmac, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
+const { writers } = await import("./stripe-sandbox-writers.mjs");
 const BASE = "http://localhost:5173";
 const vars = Object.fromEntries(
   readFileSync(new URL("../.dev.vars", import.meta.url), "utf8")
@@ -415,6 +416,23 @@ const scenarios = {
     check("the account deletes", gone.status < 300, `${gone.status}`);
     const at = await stripe("GET", `customers/${customer}`);
     check("deleting the account deletes the Stripe customer", at.deleted === true);
+  },
+
+  async writers() {
+    await writers({
+      must,
+      person,
+      api,
+      pay,
+      eventsUntil,
+      check,
+      orderOf,
+      sql,
+      d1,
+      sweep,
+      emailOf,
+      run,
+    });
   },
 
   /** A club with no price of its own: a donation, and a ticket to a meeting, on Stripe's page. */

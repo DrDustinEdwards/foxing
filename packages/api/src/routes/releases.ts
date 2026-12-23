@@ -5,14 +5,17 @@ import {
   putReleaseChapterQuery,
   type PutReleaseChapter,
   RELEASE_IMPORT_MAX_BYTES,
+  releasePageInput,
   releasesDomain,
   updateReleaseInput,
+  writersDomain,
 } from "@foxing/core";
 import { Hono, type Context } from "hono";
 import { errors } from "../error";
 import { parseJson, readFile, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { readBilling } from "./reads";
 
 // A writer's releases: the book, its stated rights and its chapters. Chapters come in typed (Markdown or HTML, as JSON) or as a Word
 // file sent as the raw body; Carrel sends the same to its own route, and both end in core's putReleaseChapter.
@@ -26,6 +29,10 @@ function files(c: Context<Env>): R2Bucket {
   if (!bucket) throw errors.serviceUnavailable("Releases are not set up.");
   return bucket;
 }
+
+/** A plain name for old browsers, and the book's own title for the rest. */
+const download = (filename: string) =>
+  `attachment; filename="book.${filename.split(".").at(-1)}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 
 /** The chapter a request carries: JSON, or a Word file as the body with its fields in the query. Carrel's route reads it the same way. */
 export async function chapterInput(c: Context<Env>): Promise<PutReleaseChapter> {
@@ -82,6 +89,27 @@ releaseRoutes.delete("/releases/:id", rateLimit("write"), async (c) => {
   );
 });
 
+releaseRoutes.put("/releases/:id/page", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const input = await parseJson(c, releasePageInput);
+  const id = c.req.param("id");
+  await writersDomain.setReleasePage(
+    c.get("db"),
+    session.id,
+    id,
+    input,
+    readBilling(c).payoutsEnabled,
+  );
+  return c.json({ release: await releasesDomain.getRelease(c.get("db"), session.id, id) });
+});
+
+releaseRoutes.delete("/releases/:id/page", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const id = c.req.param("id");
+  await writersDomain.takeOffPage(c.get("db"), session.id, id);
+  return c.json({ release: await releasesDomain.getRelease(c.get("db"), session.id, id) });
+});
+
 releaseRoutes.post("/releases/:id/import", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const bucket = files(c);
@@ -130,6 +158,20 @@ releaseRoutes.get("/releases/:id/chapters/:chapterId", async (c) => {
   );
 });
 
+releaseRoutes.get("/releases/:id/text", async (c) => {
+  const session = requireSession(c);
+  const { body, filename } = await releasesDomain.releaseText(
+    c.get("db"),
+    files(c),
+    session.id,
+    c.req.param("id"),
+  );
+  return c.body(body, 200, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Disposition": download(filename),
+  });
+});
+
 releaseRoutes.get("/releases/:id/epub", async (c) => {
   const session = requireSession(c);
   const { body, version, filename } = await releasesDomain.releaseEpub(
@@ -142,7 +184,7 @@ releaseRoutes.get("/releases/:id/epub", async (c) => {
   if (c.req.header("if-none-match") === etag) return c.body(null, 304, { ETag: etag });
   return c.body(body(), 200, {
     "Content-Type": "application/epub+zip",
-    "Content-Disposition": `attachment; filename="book.epub"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    "Content-Disposition": download(filename),
     ETag: etag,
   });
 });

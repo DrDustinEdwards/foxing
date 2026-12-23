@@ -15,7 +15,10 @@ const ORDER_WORDS: Record<OrderStatus, string> = {
 export type Sale = ReadEarnings["orders"][number];
 
 /** The sum, row by row, ending in the leader's own. A row that is taken off and is nothing is left out. */
-export function earningsRows(total: ReadEarnings): { label: string; amount: string }[] {
+export function earningsRows(
+  total: ReadEarnings,
+  writer?: boolean,
+): { label: string; amount: string }[] {
   const usd = (cents: number) => money(cents, total.currency);
   const taken: [string, number][] = [
     ["Card fees", total.cardFeeCents],
@@ -24,7 +27,7 @@ export function earningsRows(total: ReadEarnings): { label: string; amount: stri
     ["Refunds and their fees", total.takenBackCents],
   ];
   return [
-    { label: "Seats paid for", amount: String(total.paidSeats) },
+    { label: writer ? "Paying members" : "Seats paid for", amount: String(total.paidSeats) },
     { label: "Readers paid", amount: usd(total.grossCents) },
     ...taken
       .filter(([, cents]) => cents)
@@ -47,11 +50,18 @@ export const earningsNote = (total: ReadEarnings) =>
     .join(" ");
 
 /** What was bought, where it is not a seat, what was paid and where that stands: "Gift · $10.00 · paid". */
-export const saleLine = (o: Sale, currency: string) =>
+export const saleLine = (o: Sale, currency: string, writer?: boolean) =>
   [
     o.price.kind === "share"
       ? "Shared cost"
-      : { seat: null, plus: null, gift: "Gift", ticket: "Ticket", give: "Donation" }[o.kind],
+      : {
+          seat: null,
+          plus: null,
+          gift: "Gift",
+          ticket: "Ticket",
+          give: writer ? "Support" : "Donation",
+          book: o.book?.title ?? "Ebook",
+        }[o.kind],
     `${money(o.price.cents * o.seatCount, o.price.currency)}${o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""}`,
     ORDER_WORDS[o.status],
     o.refundedCents ? `${money(o.refundedCents, currency)} refunded` : null,
@@ -65,6 +75,7 @@ export function refundAsk(o: Sale): { title: string; body: string[] } {
   const ends = {
     ticket: "They are marked as not going.",
     give: null,
+    book: "They can no longer open the book on Foxing.",
     gift: "The place it paid for ends.",
     seat: again
       ? `Their newest payment is returned and the ${o.price.kind} payment stops.`

@@ -7,6 +7,8 @@
 // The bug this prevents: "follows implies friends" leaking friends-only content to every
 // follower. A plain follower must never see a friends-only event. resolveFeed is a PURE
 // function so the whole matrix is unit-tested without D1.
+import { getClubById, getMembership } from "../repositories/clubs";
+import { holdsSeat } from "./membership";
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
 import { eq } from "drizzle-orm";
 import type { ReadLiveMessage } from "@foxing/types";
@@ -70,17 +72,21 @@ async function requireUser(db: Db, userId: string): Promise<void> {
 /** A block, either way, stops following and close friends, so neither list ever holds a blocked person. */
 async function requireUnblocked(db: Db, actorId: string, userId: string): Promise<void> {
   await requireUser(db, userId);
-  const [byActor, byUser] = await Promise.all([
-    safetyRepo.hasBlocked(db, actorId, userId),
-    safetyRepo.hasBlocked(db, userId, actorId),
-  ]);
-  if (byActor || byUser) throw domainErrors.notFound("User not found.");
+  if (await safetyRepo.blockedPair(db, actorId, userId))
+    throw domainErrors.notFound("User not found.");
 }
 
 export async function blockUser(db: Db, actor: EventActor, targetUserId: string): Promise<void> {
   if (targetUserId === actor.userId) throw domainErrors.validation("You cannot block yourself.");
   await requireUser(db, targetUserId);
   await safetyRepo.block(db, actor.userId, targetUserId);
+}
+
+/** A member of a writer's page sees what they pay for, open to the world or not; the page has no talk for the gate to answer by. */
+async function paysThePage(db: Db, clubId: string, userId: string): Promise<boolean> {
+  if (!(await getClubById(db, clubId))?.isWriter) return false;
+  const seat = await getMembership(db, clubId, userId);
+  return !!seat && holdsSeat(seat.status);
 }
 
 export async function report(db: Db, actor: EventActor, input: CreateReportInput): Promise<void> {
@@ -97,7 +103,8 @@ export async function report(db: Db, actor: EventActor, input: CreateReportInput
   const seen =
     !target?.read ||
     (input.targetType === "read" && target.listed) ||
-    !!(await readGate(db, actor.userId, target.read))?.talk;
+    !!(await readGate(db, actor.userId, target.read))?.talk ||
+    (await paysThePage(db, target.read, actor.userId));
   if (!target || !seen) throw domainErrors.notFound("There is nothing here to report.");
   if (target.author === actor.userId) throw domainErrors.validation("You cannot report yourself.");
   // A message is reported only by the reader it was sent to, and the report keeps the few messages before it.

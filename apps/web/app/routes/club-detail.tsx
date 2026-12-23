@@ -12,6 +12,7 @@ import { ClubMark, GetTheBook } from "~/components/clubs/club-links";
 import { GiveSection } from "~/components/clubs/club-money";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
+import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
 import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
@@ -52,6 +53,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     // An old club address whose club became a read lands on the read.
     const at = await views.pageKind(db, params.slug, reader.user.id);
     if (at?.kind === "read") throw redirect(`/reads/${at.slug}${url.search}`, 301);
+    if (at?.kind === "writer") throw redirect(`/writers/${at.slug}`);
     throw new Response("Not found", { status: 404 });
   }
   return {
@@ -247,6 +249,7 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
+        <PaidNote />
         <div className="cap-stack" data-gap="3">
           <h1 className="cap-title" data-size="1">
             {club.name}

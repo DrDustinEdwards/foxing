@@ -158,7 +158,7 @@ export function useFollow() {
         followers: people.followers.map((f) => (f.id === userId ? { ...f, isFollowing: on } : f)),
       })),
     ],
-    invalidates: () => [keys.profiles, keys.people, keys.feed],
+    invalidates: () => [keys.profiles, keys.people, keys.feed, keys.writers],
   });
 }
 

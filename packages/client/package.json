@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./lead": "./src/lead.ts",
     "./book-clubs": "./src/book-clubs.ts",
+    "./writers": "./src/writers.ts",
     "./code-picture": "./src/code-picture.ts",
     "./club-form": "./src/club-form.ts",
     "./held-words": "./src/held-words.ts",

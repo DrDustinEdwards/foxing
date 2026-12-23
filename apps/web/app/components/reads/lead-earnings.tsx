@@ -15,7 +15,16 @@ import { must } from "~/lib/read-form";
 import { personName } from "@foxing/client/read-words";
 import { FormError, ShowMore } from "../ui";
 
-export function LeadEarnings({ readId, helper }: { readId: string; helper?: boolean }) {
+/** `helper` sees the sums and gives nothing back. `writer` is a writer's own page, which has members where a read has seats. */
+export function LeadEarnings({
+  readId,
+  helper,
+  writer,
+}: {
+  readId: string;
+  helper?: boolean;
+  writer?: boolean;
+}) {
   const list = useReadEarnings(readId);
   const refund = useRefundOrder();
   const refunding = useConfirmAction<Sale>();
@@ -29,7 +38,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
   if (list.isLoadingError) return <FormError error="The earnings did not load. Reload the page." />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
-  const rows = earningsRows(total);
+  const rows = earningsRows(total, writer);
   const asked = refunding.subject;
   const ask = asked && refundAsk(asked);
 
@@ -62,7 +71,7 @@ export function LeadEarnings({ readId, helper }: { readId: string; helper?: bool
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{personName(o.buyer)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {saleLine(o, total.currency)} · <Time at={o.createdAt} format="exact" />
+                  {saleLine(o, total.currency, writer)} · <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
               {o.refundableCents > 0 && !helper ? (

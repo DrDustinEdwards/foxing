@@ -13,7 +13,7 @@ import { must } from "~/lib/read-form";
 
 const nameOf = (p: ReadPerson) => p.profile?.displayName ?? p.profile?.username ?? "A reader";
 
-function Emails({ readId }: { readId: string }) {
+export function Emails({ readId }: { readId: string }) {
   const shared = useReadEmails(readId);
   const emails = shared.data?.emails ?? [];
   const download = useExportReadEmails();

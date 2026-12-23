@@ -138,6 +138,18 @@ function BookRow({
             >
               Close it to all readers
             </AdminButton>
+            <AdminButton
+              pending={pending}
+              onClick={() =>
+                void run(
+                  `/releases/${book.id}/close-page`,
+                  { body: {} },
+                  "Could not close the page",
+                ).then((r) => r && setWithdrawing(false))
+              }
+            >
+              Close the writer's whole page
+            </AdminButton>
           </div>
         </div>
       ) : null}

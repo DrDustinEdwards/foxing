@@ -221,7 +221,10 @@ export const withSeats = <C>(rows: { seat: { role: string; status: string } }[],
  */
 export async function myReads(db: Db, userId: string): Promise<W.MyReadCard[]> {
   const rows = (await readsRepo.listSeatsForUser(db, userId)).filter(
-    (r) => (r.read.publishedAt || r.read.creatorId === userId) && !isBookClub(r.read),
+    (r) =>
+      (r.read.publishedAt || r.read.creatorId === userId) &&
+      !isBookClub(r.read) &&
+      !r.read.isWriter,
   );
   return withSeats(rows, await readCards(db, rows.map(rowOf)));
 }
@@ -364,8 +367,8 @@ export async function readPage(
 ): Promise<W.ReadPage | null> {
   const read =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
-  // A book club is not a read: its page is views.bookClubPage.
-  if (!read || isBookClub(read)) return null;
+  // A book club or a writer's page is not a read: views.bookClubPage and views.writerPage are theirs.
+  if (!read || isBookClub(read) || read.isWriter) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, read.id, viewerId) : null;
   const leads = !!seat && isActiveMember(seat.status) && canModerate(seat.role as W.SeatRole);
 

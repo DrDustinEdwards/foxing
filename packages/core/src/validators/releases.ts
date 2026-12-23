@@ -20,6 +20,7 @@ export const createReleaseInput = z.object({
 export type CreateReleaseInput = z.infer<typeof createReleaseInput>;
 
 export const updateReleaseInput = createReleaseInput
+  .extend({ openToClubs: z.boolean(), notInSelect: z.boolean() })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 export type UpdateReleaseInput = z.infer<typeof updateReleaseInput>;

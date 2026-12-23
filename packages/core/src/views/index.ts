@@ -5,6 +5,7 @@ export * from "./book-clubs";
 export { meetingPrep } from "./meeting-prep";
 export { readTogether as readTogetherView } from "./finding";
 export * from "./chapter-page";
+export * from "./writers";
 export * from "./keepsake";
 export * from "./seats";
 export { readRatings } from "./read-progress";
