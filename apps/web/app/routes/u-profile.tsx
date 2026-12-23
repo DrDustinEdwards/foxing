@@ -60,11 +60,6 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   ];
 }
 
-// Computed at render: module scope would freeze the year into the build.
-function currentYear(): number {
-  return new Date().getUTCFullYear();
-}
-
 function activityLabel(type: string, data: Record<string, unknown>): string {
   const title = typeof data.title === "string" ? data.title : "a book";
   switch (type) {
@@ -144,10 +139,10 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                 </div>
               ) : null}
               <Link
-                to={isOwner ? "/year" : `/u/${profile.username}/recap/${currentYear()}`}
+                to={isOwner ? "/year" : `/u/${profile.username}/recap/${page.year}`}
                 className="fx-u-profile-link"
               >
-                {currentYear()} in reading
+                {page.year} in reading
               </Link>
             </div>
           </div>
@@ -468,5 +463,3 @@ function PrivateProfile({
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

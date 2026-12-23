@@ -137,6 +137,12 @@ describe("a book club's year", () => {
       .set({ heldAt: new Date() })
       .where(eq(schema.clubThreads.id, "t-long"));
     expect((await year("ann")).body.longestThread).toMatchObject({ id: "t-short" });
+    // With no year named it is this one, and there is none after it.
+    expect((await api<W.ClubYear>(`/clubs/${clubId}/year`, { user: "ann" })).body).toMatchObject({
+      year: YEAR,
+      thisYear: YEAR,
+    });
+    expect((await year("ann", YEAR + 1)).status).toBe(404);
     // Last year the club did not exist; a stranger sees no year at all.
     expect((await year("ann", YEAR - 1)).body).toMatchObject({
       books: [],

@@ -1,5 +1,6 @@
 // Social views in their /api/v1 wire shape (@foxing/types). Visibility resolves here, server-side (socialDomain.visibleVisibilitiesFor); no caller re-implements it.
 import type * as W from "@foxing/types";
+import { localYear } from "../domain/library";
 import type { Db } from "../db";
 import * as recapDomain from "../domain/recap";
 import * as socialDomain from "../domain/social";
@@ -134,6 +135,7 @@ export async function profilePage(
 
   return {
     isPrivate: false,
+    year: localYear(Date.now(), profile.timezone),
     profile: {
       id: profile.id,
       username: profile.username,

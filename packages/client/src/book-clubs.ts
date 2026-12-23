@@ -146,12 +146,12 @@ export function useClubShelf(clubId: string) {
   });
 }
 
-/** A club's year, for its members. */
-export function useClubYear(idOrSlug: string, year: number) {
+/** A club's year, for its members; `null` is this year. */
+export function useClubYear(idOrSlug: string, year: number | null) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.bookClubPage(idOrSlug), "year", year],
-    queryFn: () => api.get<W.ClubYear>(path`/clubs/${idOrSlug}/year/${year}`),
+    queryFn: () => api.get<W.ClubYear>(path`/clubs/${idOrSlug}/year` + (year ? `/${year}` : "")),
   });
 }
 

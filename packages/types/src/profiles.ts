@@ -88,6 +88,8 @@ export type ProfilePage =
     }
   | {
       isPrivate: false;
+      /** The year it is where the reader is. */
+      year: number;
       profile: PublicProfile;
       isOwner: boolean;
       isFollowing: boolean;

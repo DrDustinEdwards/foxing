@@ -1,7 +1,9 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { PageShell } from "~/components/page-shell";
 import { TopBooks, YearNumbers } from "~/components/reading/recap-parts";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
+import { yearParam } from "~/lib/loader.server";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { createDb, views } from "@foxing/core";
 import type { Route } from "./+types/recap";
@@ -10,17 +12,11 @@ import { SITE_NAME, buildMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const year = Number(params.year);
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-    throw new Response("Not found", { status: 404 });
-  }
+  const year = yearParam(params.year);
   const user = await sessionUserFromRequest(request, env);
-  const data = await views.recap(
-    createDb(env.DB),
-    { username: params.username },
-    year,
-    user?.id ?? null,
-  );
+  const data =
+    year &&
+    (await views.recap(createDb(env.DB), { username: params.username }, year, user?.id ?? null));
   if (!data) throw new Response("Not found", { status: 404 });
   return { ...data, year, username: params.username };
 }
@@ -32,13 +28,14 @@ export function meta({ loaderData: data, params }: Route.MetaArgs) {
   const n = data.recap.booksFinished;
   return buildMeta({
     title,
-    description: `${data.displayName} finished ${n} ${n === 1 ? "book" : "books"} on Foxing in ${data.year}${
+    description: `${data.displayName} finished ${plural(n, "book")} on Foxing in ${data.year}${
       data.recap.topBooks.length ? `, including ${data.recap.topBooks[0].title}` : ""
     }.`,
     pathname,
     image: `${SITE_ORIGIN}/og/recap/${data.username}/${data.year}`,
     imageAlt: `${data.displayName}'s ${data.year} in reading on Foxing`,
     type: "profile",
+    noindex: n === 0,
     breadcrumbs: [
       { name: SITE_NAME, path: "/" },
       { name: data.displayName, path: `/u/${data.username}` },
@@ -66,5 +63,3 @@ export default function Recap({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

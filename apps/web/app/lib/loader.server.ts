@@ -1,5 +1,5 @@
 import type { AffiliateConfig } from "@foxing/core";
-import { createDb } from "@foxing/core";
+import { createDb, localYear } from "@foxing/core";
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 import type { RouterContextProvider } from "react-router";
 import { cloudflareContext } from "~/context";
@@ -19,6 +19,15 @@ export function affiliateConfig(env: Env): AffiliateConfig {
     amazonTag: env.AMAZON_ASSOC_TAG || null,
     bookshopId: env.BOOKSHOP_AFFILIATE_ID || null,
   };
+}
+
+/** The year an address names, or null when it names none. 404 for one that is not a year yet anywhere (UTC+14 is first). */
+export function yearParam(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const year = /^\d{4}$/.test(raw) ? Number(raw) : 0;
+  if (year < 2000 || year > localYear(Date.now(), "Pacific/Kiritimati"))
+    throw new Response("Not found", { status: 404 });
+  return year;
 }
 
 // Presets of site-runtime's publicPageHeaders: stored at the edge for `freshSeconds`, then stale for `staleSeconds`, tagged "pages" so Carrel's and the admin API's writes purge it.
