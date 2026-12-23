@@ -1,11 +1,12 @@
+import type { Href } from "expo-router";
+import { clubPath } from "./club-words";
+import { webPage } from "./web-url";
+
 /**
  * The phone screen a notification opens, from its type and `data`: a row on the notifications screen and a
  * tapped push carry the same two. Null when it points nowhere.
  */
-export function notificationRoute(n: {
-  type: string;
-  data: Record<string, unknown>;
-}): string | null {
+export function notificationRoute(n: { type: string; data: Record<string, unknown> }): Href | null {
   const str = (k: string) => (typeof n.data[k] === "string" ? (n.data[k] as string) : null);
   switch (n.type) {
     case "thread_reply":
@@ -20,7 +21,8 @@ export function notificationRoute(n: {
     case "club_ownership":
     case "poll": {
       const clubId = str("clubId");
-      return clubId ? `/reads/${clubId}` : "/(tabs)/reads";
+      if (!clubId) return "/(tabs)/reads";
+      return n.data.isClub ? clubPath(clubId) : `/reads/${clubId}`;
     }
     case "meeting_reminder": {
       const meetingId = str("meetingId");
@@ -43,7 +45,7 @@ export function notificationRoute(n: {
       // Admins have no reports screen on the phone, so the web's opens.
       const page = str("page");
       if (page === "payouts") return "/payouts";
-      if (page === "admin/reports") return "https://foxing.app/admin/reports";
+      if (page === "admin/reports") return webPage("admin/reports") as Href;
       // The read's own kinds (a chapter opening, a leader's note, a seat): the read is the club.
       const readId = str("readId");
       const chapterId = str("chapterId");

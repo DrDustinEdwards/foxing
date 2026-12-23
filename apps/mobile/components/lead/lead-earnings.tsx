@@ -10,12 +10,13 @@ import {
 } from "@foxing/client/earnings";
 import { useRouter } from "expo-router";
 import { Text, View } from "react-native";
-import { Line, Problem, confirmAct, whenText, ShowMore } from "@/components/reads/lead-ui";
+import { Line, Problem, confirmAct, whenText, ShowMore } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
+import { ErrorState } from "@/components/ui/error-state";
 
-function Sum({ label, amount }: { label: string; amount: string }) {
-  const tone = label === "Yours" ? "strong" : undefined;
+function Sum({ label, amount, total }: ReturnType<typeof earningsRows>[number]) {
+  const tone = total ? "strong" : undefined;
   return (
     <View
       className="flex-row justify-between"
@@ -47,9 +48,8 @@ export function LeadEarnings({
   const list = useReadEarnings(readId);
   const refund = useRefundOrder();
 
-  if (list.isPending) return <Line tone="dim">Loading...</Line>;
-  if (list.isLoadingError)
-    return <Problem error="The earnings did not load. Pull down to try again." />;
+  if (list.isPending) return <Line tone="dim">Loading…</Line>;
+  if (!list.data) return <ErrorState query={list} />;
   const [total] = list.data.pages;
   const orders = list.data.pages.flatMap((p) => p.orders);
 
@@ -77,7 +77,7 @@ export function LeadEarnings({
         <Text
           accessibilityRole="link"
           style={{ color: colors.brandText }}
-          onPress={() => router.push("/payouts" as never)}
+          onPress={() => router.push("/payouts")}
         >
           When and how you are paid
         </Text>
@@ -97,7 +97,7 @@ export function LeadEarnings({
               {personName(o.buyer)}
             </Line>
             <Line tone="dim">
-              {saleLine(o, total.currency, writer)} · {whenText(o.createdAt)}
+              {saleLine(o, writer)} · {whenText(o.createdAt)}
             </Line>
             {o.refundableCents > 0 && !helper ? (
               <Button

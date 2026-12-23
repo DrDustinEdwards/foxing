@@ -1,23 +1,31 @@
 // Paying by the store's billing: Foxing makes the order, the store takes the payment, and its report of the sale, which reaches
 // Foxing's server on its own, is what marks the order paid. So the phone asks for the order until it is.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
 import { keys, useCancelOrder, useMe, useOrder } from "@foxing/client";
 import { useStoreOrder } from "@foxing/client/store-order";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import Purchases, { type PurchasesStoreProduct } from "react-native-purchases";
-import { openStore, STORE, STORE_NAME } from "./store";
+import { readerKey } from "@/lib/api";
+import { openStore, STORE, STORE_NAME, STORE_NAME_FIRST } from "./store";
 
 const { PURCHASES_ERROR_CODE: CODE } = Purchases;
 
 const codeOf = (error: unknown) => (error as { code?: string } | null)?.code;
 
-/** Failures that surely took no money: the buyer closed the store's sheet, or the phone may not buy. */
-const UNPAID = [CODE.PURCHASE_CANCELLED_ERROR, CODE.PURCHASE_NOT_ALLOWED_ERROR] as (
-  | string
-  | undefined
-)[];
+/**
+ * Failures that surely took no money: the buyer closed the store's sheet, the phone may not buy, or the store never opened its sheet.
+ * A lost connection is not one: it can be lost after the buyer has paid.
+ */
+const UNPAID = [
+  CODE.PURCHASE_CANCELLED_ERROR,
+  CODE.PURCHASE_NOT_ALLOWED_ERROR,
+  CODE.PURCHASE_INVALID_ERROR,
+  CODE.PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR,
+  CODE.CONFIGURATION_ERROR,
+] as (string | undefined)[];
 
 /**
  * What came of a purchase. "approval": the store holds it until a parent, or a shop's till, has said yes. "unsure": it failed in a
@@ -44,9 +52,14 @@ export function useStorePurchase() {
       } catch (error) {
         const code = codeOf(error);
         if (code === CODE.PAYMENT_PENDING_ERROR) return "approval";
+        if (!UNPAID.includes(code)) return "unsure";
         if (code === CODE.PURCHASE_NOT_ALLOWED_ERROR)
           setProblem("This phone is not allowed to buy.");
-        return UNPAID.includes(code) ? null : "unsure";
+        else if (code !== CODE.PURCHASE_CANCELLED_ERROR) {
+          Sentry.captureException(error);
+          setProblem(`${STORE_NAME_FIRST} could not sell this. You were not charged.`);
+        }
+        return null;
       } finally {
         setBuying(false);
       }
@@ -59,29 +72,39 @@ type Sent = Record<string, { orderId: string; productId: string; how: How; at: n
 /** "other" is a payment for something else at the same price: the store's report names only the product, so two at once could be mixed up. */
 export type Waiting = How | "other";
 
+const SENT = "store-sent";
 const HOUR = 60 * 60_000;
 /** After this the phone stops waiting and offers to pay again: Google and Apple drop an approval nobody gave within three days. */
 const WAITS = { sent: 6 * HOUR, approval: 72 * HOUR, unsure: HOUR };
+
+async function readSent(): Promise<Sent> {
+  const raw = await AsyncStorage.getItem(readerKey(SENT)).catch(() => null);
+  let all: Sent = {};
+  try {
+    if (raw) all = JSON.parse(raw) as Sent;
+  } catch (error) {
+    // A list that cannot be read must not keep every buy button shut.
+    Sentry.captureException(error);
+  }
+  const now = Date.now();
+  return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < WAITS[s.how]));
+}
 
 function useSent() {
   const userId = useMe().data?.user.id;
   const queries = useQueryClient();
   const queryKey = ["store", "sent", userId];
-  const file = `foxing:store-sent:${userId}`;
-  const read = async (): Promise<Sent> => {
-    const all = JSON.parse((await AsyncStorage.getItem(file).catch(() => null)) ?? "{}") as Sent;
-    const now = Date.now();
-    return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < WAITS[s.how]));
-  };
-  const sent = useQuery({ queryKey, enabled: !!userId, queryFn: read });
+  const sent = useQuery({ queryKey, enabled: !!userId, queryFn: readSent });
   return {
     /** Undefined until the phone has been read. */
     all: sent.data,
     async set(path: string, entry: Sent[string] | null) {
-      const { [path]: _, ...others } = await read();
+      const { [path]: _, ...others } = await readSent();
       const next = entry ? { ...others, [path]: entry } : others;
       queries.setQueryData(queryKey, next);
-      await AsyncStorage.setItem(file, JSON.stringify(next)).catch(() => {});
+      await AsyncStorage.setItem(readerKey(SENT), JSON.stringify(next)).catch(
+        Sentry.captureException,
+      );
     },
   };
 }

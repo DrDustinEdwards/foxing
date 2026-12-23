@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { useCreatePost, usePinPost, useRemovePost } from "@foxing/client";
 import { useEditPost, useMorePosts, useSendPostPhoto } from "@foxing/client/post-edits";
 import { personName } from "@foxing/client/read-words";
@@ -17,13 +18,20 @@ import {
   View,
 } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
-import { Check, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
+import {
+  Check,
+  inputStyle,
+  Line,
+  Problem,
+  ShowMore,
+  confirmRemove,
+} from "@/components/ui/form-parts";
 import { PostCard } from "@/components/reads/post-card";
 import { Button } from "@/components/ui/button";
-import { inputStyle } from "@/components/ui/form-field";
 import { useColors } from "@/constants/colors";
 import { authClient } from "@/lib/api";
 import { pickPostPhoto } from "@/lib/post-photo";
+import { SPOILER_SWITCH } from "@/components/ui/spoiler-gate";
 
 /** What the box is writing: a new post, an answer to one, or a change to the reader's own. */
 type Writing = { kind: "reply" | "edit"; post: W.ReadPostItem } | null;
@@ -65,7 +73,11 @@ export function usePosts(
             },
           ]
         : []),
-      { text: own ? "Delete" : "Take down", style: "destructive", onPress: () => remove.fire(to) },
+      {
+        text: own ? "Delete" : "Take down",
+        style: "destructive",
+        onPress: () => confirmRemove("post", own, () => remove.fire(to)),
+      },
     ];
     // Android draws three buttons at most, and closes on a tap outside.
     if (Platform.OS === "ios" || actions.length < 3)
@@ -153,7 +165,8 @@ function Composer({
   const edited = writing?.kind === "edit" ? writing.post : null;
   const [body, setBody] = useState(edited?.content ?? "");
   const [hasSpoiler, setHasSpoiler] = useState(edited?.hasSpoiler ?? false);
-  const [photo, setPhoto] = useState<File | null>(null);
+  // Its key once it is sent: a post that then fails does not send the picture again.
+  const [photo, setPhoto] = useState<{ file: File; imageKey?: string } | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const pending = create.pending || edit.pending || sendPhoto.pending;
   const content = body.trim();
@@ -167,8 +180,9 @@ function Composer({
     setPhotoError(null);
     try {
       const picked = await pickPostPhoto();
-      if (picked) setPhoto(picked);
-    } catch {
+      if (picked) setPhoto({ file: picked });
+    } catch (err) {
+      Sentry.captureException(err);
       setPhotoError("That file is not a picture Foxing can read.");
     }
   }
@@ -179,10 +193,22 @@ function Composer({
       if (await edit.run({ ...at, postId: edited.id, content, hasSpoiler })) onDone(false);
       return;
     }
-    const imageKey = photo ? (await sendPhoto.run(photo))?.imageKey : undefined;
-    if (photo && !imageKey) return;
+    const imageKey = photo && (photo.imageKey ?? (await sendPhoto.run(photo.file))?.imageKey);
+    if (photo) {
+      if (!imageKey) return;
+      setPhoto({ ...photo, imageKey });
+    }
     const parentPostId = writing?.post.id;
-    if (!(await create.run({ ...at, content, hasSpoiler, imageKey, parentPostId }))) return;
+    if (
+      !(await create.run({
+        ...at,
+        content,
+        hasSpoiler,
+        imageKey: imageKey ?? undefined,
+        parentPostId,
+      }))
+    )
+      return;
     setBody("");
     setHasSpoiler(false);
     setPhoto(null);
@@ -205,7 +231,7 @@ function Composer({
         {photo ? (
           <View className="flex-row items-center" style={{ gap: 10 }}>
             <Image
-              source={{ uri: photo.uri }}
+              source={{ uri: photo.file.uri }}
               accessibilityLabel="The picture you are adding"
               className="w-14 h-14 rounded-lg"
             />
@@ -220,6 +246,7 @@ function Composer({
             placeholderTextColor={colors.textTertiary}
             accessibilityLabel={label ?? "Add a reply"}
             multiline
+            maxLength={20_000}
             autoFocus={edited !== null}
             style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
           />
@@ -249,11 +276,7 @@ function Composer({
             )}
           </Pressable>
         </View>
-        <Check
-          label="Gives something away: cover it until a reader asks"
-          on={hasSpoiler}
-          onChange={setHasSpoiler}
-        />
+        <Check label={SPOILER_SWITCH} on={hasSpoiler} onChange={setHasSpoiler} />
       </View>
     </KeyboardStickyView>
   );

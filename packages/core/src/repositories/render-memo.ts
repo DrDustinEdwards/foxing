@@ -14,7 +14,7 @@ import { renderMemo } from "../schema";
 /** The row whose `html` is the generation; it holds no render. */
 export const RENDER_MEMO_GENERATION_KEY = "~gen";
 /** A row older than this is not read and is deleted when pruned: the edge copy's own fresh lifetime (publicPageHeaders, one day). */
-export const RENDER_MEMO_FRESH_MS = 24 * 60 * 60 * 1000;
+const RENDER_MEMO_FRESH_MS = 24 * 60 * 60 * 1000;
 
 export type RenderMemoRead = {
   /** The generation this read saw; a render that follows keys its row with it. */

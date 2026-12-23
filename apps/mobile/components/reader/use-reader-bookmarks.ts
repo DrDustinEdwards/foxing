@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState, type RefObject } from "react";
+import { useCallback, useState } from "react";
+import { decodeLocator } from "@/components/reader/readium-helpers";
 import { haptic } from "@/lib/haptics";
 import { useBookmarks, type useReaderWrites } from "@/lib/reader-data";
 
@@ -6,8 +7,7 @@ export function useReaderBookmarks({
   book,
   readId,
   writes,
-  positionRef,
-  currentCfi,
+  currentSpot,
   chapterTitle,
   progress,
   setToast,
@@ -15,27 +15,21 @@ export function useReaderBookmarks({
   book: { id: string } | null;
   readId: string | null;
   writes: ReturnType<typeof useReaderWrites>;
-  positionRef: RefObject<{ cfi: string | null; percentage: number }>;
-  currentCfi: string | null;
+  currentSpot: string | null;
   chapterTitle: string;
   progress: number;
   setToast: (message: string) => void;
 }) {
   const { bookmarks } = useBookmarks(book?.id ?? null, readId);
-  const bookmarkCfis = useMemo(() => new Set(bookmarks.map((b) => b.cfi)), [bookmarks]);
   const [bookmarkPrompt, setBookmarkPrompt] = useState<{
-    cfi: string;
+    spot: string;
     suggestedName: string;
   } | null>(null);
-  const isCurrentBookmarked = !!(currentCfi && bookmarkCfis.has(currentCfi));
+  const isCurrentBookmarked = bookmarks.some((b) => b.spot === currentSpot);
 
   const onBookmarkTap = useCallback(() => {
-    const cfi = positionRef.current.cfi;
-    if (!cfi || !book) {
-      setToast("Couldn't read the current position. Try turning the page.");
-      return;
-    }
-    const existing = bookmarks.find((b) => b.cfi === cfi);
+    if (!currentSpot) return;
+    const existing = bookmarks.find((b) => b.spot === currentSpot);
     if (existing) {
       writes.removeAnnotation(existing.id);
       setToast("Bookmark removed.");
@@ -43,8 +37,27 @@ export function useReaderBookmarks({
     }
     haptic.light();
     const suggested = `${chapterTitle || "Bookmark"} · ${Math.round(progress * 100)}%`;
-    setBookmarkPrompt({ cfi, suggestedName: suggested });
-  }, [book, bookmarks, writes, chapterTitle, progress, positionRef, setToast]);
+    setBookmarkPrompt({ spot: currentSpot, suggestedName: suggested });
+  }, [bookmarks, writes, chapterTitle, progress, currentSpot, setToast]);
 
-  return { isCurrentBookmarked, bookmarkPrompt, setBookmarkPrompt, onBookmarkTap };
+  const closePrompt = () => setBookmarkPrompt(null);
+  function saveBookmark(name: string) {
+    if (!bookmarkPrompt) return;
+    writes.addAnnotation({
+      type: "bookmark",
+      visibility: "private",
+      locator: decodeLocator(bookmarkPrompt.spot) ?? null,
+      body: name,
+    });
+    setToast("Bookmark saved.");
+    closePrompt();
+  }
+
+  return {
+    isCurrentBookmarked,
+    suggestedName: bookmarkPrompt?.suggestedName,
+    closePrompt,
+    saveBookmark,
+    onBookmarkTap,
+  };
 }

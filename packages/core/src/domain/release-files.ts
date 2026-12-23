@@ -8,7 +8,7 @@ import { bookRights, books, clubMembers, clubs } from "../schema";
 import { epubStream } from "./book-file";
 import { listChapters } from "./chapters";
 import { domainErrors } from "./errors";
-import { holdsSeat } from "./membership";
+import { isActiveMember } from "./membership";
 import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter } from "./read-gate";
 import {
   releaseEpubFiles,
@@ -58,7 +58,6 @@ async function packed(db: Db, bucket: R2Bucket, book: Book, chapters: Chapter[])
           chapters.map((c) => ({
             id: c.id,
             title: c.title,
-            isBody: c.isBody,
             read: async () => {
               const text = await (await stored(c.href!))?.text();
               return text === undefined ? null : withChapterTitle(text, c.title);
@@ -82,7 +81,7 @@ async function hasFile(db: Db, bookId: string, userId: string): Promise<boolean>
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
     .where(and(eq(clubMembers.userId, userId), eq(clubs.currentBookId, bookId)));
-  return seats.some((s) => holdsSeat(s.status));
+  return seats.some((s) => isActiveMember(s.status));
 }
 
 /**
@@ -99,7 +98,7 @@ export async function releaseEpub(
     .select()
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.sourceType, "release")));
-  // The writer's own copy stays theirs whatever else happens to the book; a seat asks the gate.
+  // The writer's own copy is theirs for as long as the files are kept, an admin's withdrawal included; a seat asks the gate.
   const access = book && (book.addedBy === viewerId ? "all" : await bookAccess(db, viewerId, book));
   const chapters = book ? await readyChapters(db, book.id) : [];
   if (!book || !access || !chapters.every((c) => mayOpenChapter(access, c.id)))
@@ -107,7 +106,10 @@ export async function releaseEpub(
   // What a writer's page opens, to members or to anyone, is read here: the file is what the writer sells.
   if (book.addedBy !== viewerId && !(await hasFile(db, book.id, viewerId)))
     throw domainErrors.notFound("Release not found.");
-  if (chapters.length === 0) throw domainErrors.conflict("No chapter is ready yet.");
+  if (chapters.length === 0)
+    throw domainErrors.conflict(
+      book.withdrawnAt ? "This release's text is no longer kept." : "No chapter is ready yet.",
+    );
   return {
     ...(await packed(db, bucket, book, chapters)),
     filename: `${fileTitle(book)}.epub`,

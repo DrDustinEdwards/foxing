@@ -6,8 +6,13 @@ import { visibleTo } from "./catalog/books";
 
 export type Annotation = typeof annotations.$inferSelect;
 
-/** What a profile may show: a public highlight, and never one in an upload. */
-const onProfile = and(eq(annotations.visibility, "public"), visibleTo(annotations.bookId, null));
+/** What a profile may show: a public highlight nobody holds or has taken down, and never one in an upload. */
+const onProfile = and(
+  eq(annotations.visibility, "public"),
+  isNull(annotations.heldAt),
+  isNull(annotations.removedAt),
+  visibleTo(annotations.bookId, null),
+);
 
 /** Count of a user's highlights; `publicOnly` never reveals private ones. */
 export async function countHighlights(db: Db, userId: string, publicOnly = false): Promise<number> {
@@ -66,14 +71,7 @@ export async function listPublicHighlights(
   limit = 6,
 ): Promise<AnnotationCard[]> {
   return selectCards(db)
-    .where(
-      and(
-        eq(annotations.userId, userId),
-        eq(annotations.type, "highlight"),
-        onProfile,
-        isNull(annotations.heldAt),
-      ),
-    )
+    .where(and(eq(annotations.userId, userId), eq(annotations.type, "highlight"), onProfile))
     .orderBy(desc(annotations.createdAt))
     .limit(limit);
 }

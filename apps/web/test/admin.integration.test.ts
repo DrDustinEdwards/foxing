@@ -3,7 +3,7 @@ import { createDb, schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
-import { seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi } from "./test-api";
 
 // The admin surface is gated on ADMIN_EMAIL and CO_OWNER_EMAILS (vitest.config.ts) and every mutation is audited.
 // The x-test-user stub stands in for the Better Auth session.
@@ -133,6 +133,74 @@ describe("admin write surface gate + audit log", () => {
       .limit(1);
     expect(audit.action).toBe("announcement.create");
     expect(audit.actor).toBe("admin");
+  });
+
+  it("changes and takes down an announcement, and says when there is none", async () => {
+    const db = createDb(env.DB);
+    await post("/admin/announcements", "admin", { title: "Tonight", body: "Offline." });
+    const [{ id }] = await db.select().from(schema.announcements);
+    const send = (method: string, of: string, body?: unknown) =>
+      callApi(api, `/admin/announcements/${of}`, { method, user: "admin", body });
+    expect((await send("PATCH", "gone", { title: "x" })).status).toBe(404);
+    expect((await send("DELETE", "gone")).status).toBe(404);
+    expect((await send("PATCH", id, {})).status).toBe(422);
+    expect((await send("PATCH", id, { title: "Tomorrow" })).status).toBe(200);
+    expect(await db.select().from(schema.announcements)).toMatchObject([
+      { title: "Tomorrow", body: "Offline." },
+    ]);
+    expect((await send("DELETE", id)).status).toBe(200);
+    expect(await db.select().from(schema.announcements)).toEqual([]);
+    expect(await auditRows("announcement.update")).toHaveLength(1);
+    expect(await auditRows("announcement.delete")).toHaveLength(1);
+  });
+
+  it("sends a notice to every reader, or to the one named, without a push or an email waiting", async () => {
+    const db = createDb(env.DB);
+    const notices = () => db.select().from(schema.notifications);
+    const notice = { title: "New shelves", body: "Come and see." };
+    const all = "/admin/notifications/broadcast";
+    expect((await post(all, "reader", notice)).status).toBe(403);
+    expect((await post("/admin/users/gone/notify", "admin", notice)).status).toBe(404);
+    expect(await notices()).toEqual([]);
+
+    expect(await (await post(all, "admin", notice)).json()).toEqual({ recipients: 2 });
+    expect((await notices()).map((n) => n.userId).sort()).toEqual(["admin", "reader"]);
+    expect((await auditRows("notification.broadcast"))[0].actor).toBe("admin");
+    expect((await post("/admin/users/reader/notify", "admin", notice)).status).toBe(200);
+    expect(await notices()).toHaveLength(3);
+    expect((await notices()).every((n) => n.pushedAt)).toBe(true);
+  });
+
+  it("verifies a club, and takes it back, for an admin alone", async () => {
+    const db = createDb(env.DB);
+    await db.delete(schema.clubs);
+    await db.insert(schema.clubs).values({ id: "c1", name: "C", creatorId: "reader" });
+    const verified = async () => (await db.select().from(schema.clubs))[0].isVerified;
+    expect((await post("/admin/clubs/c1/verify", "reader", { on: true })).status).toBe(403);
+    expect((await post("/admin/clubs/gone/verify", "admin", { on: true })).status).toBe(404);
+    expect(await verified()).toBe(false);
+    expect((await post("/admin/clubs/c1/verify", "admin", { on: true })).status).toBe(200);
+    expect(await verified()).toBe(true);
+    expect((await post("/admin/clubs/c1/verify", "admin", { on: false })).status).toBe(200);
+    expect(await verified()).toBe(false);
+    expect((await auditRows("club.verify"))[0].actor).toBe("admin");
+    expect(await auditRows("club.unverify")).toHaveLength(1);
+  });
+
+  it("never suspends an admin, and leaves a suspended reader the ways out", async () => {
+    expect((await post("/admin/users/admin/suspend", "admin", { suspended: true })).status).toBe(
+      403,
+    );
+    const db = createDb(env.DB);
+    await db
+      .update(schema.profiles)
+      .set({ isSuspended: true })
+      .where(eq(schema.profiles.id, "reader"));
+    const as = (method: string, path: string, body?: unknown) =>
+      callApi(api, path, { method, user: "reader", body });
+    expect((await as("POST", "/lists", { title: "Mine" })).status).toBe(403);
+    expect((await as("POST", "/blocks/admin")).status).toBe(201);
+    expect((await as("DELETE", "/account", { confirm: "DELETE" })).status).toBe(204);
   });
 });
 
@@ -449,6 +517,26 @@ describe("admin operator bearer", () => {
     expect(page2.has_more).toBe(false);
     expect(page2.next_offset).toBeNull();
     expect(page2.items[0].id).not.toBe(page1.items[0].id);
+
+    const db = createDb(env.DB);
+    await db
+      .insert(schema.externalBookClubs)
+      .values({ id: "ec", slug: "ec", name: "Club", shortName: "Club" });
+    // The same month three times: the id breaks the tie, so no page repeats or drops a pick.
+    await db
+      .insert(schema.externalBookClubPicks)
+      .values(["a", "b", "c"].map((id) => ({ id, clubId: "ec", pickYear: 2026, pickMonth: 1 })));
+    await db
+      .insert(schema.bookOfTheMonth)
+      .values([1, 2].map((month) => ({ id: `m${month}`, year: 2026, month })));
+    const ids = async (path: string) => {
+      const res = await operatorCall(path, { token: OPERATOR_TOKEN, actor: "admin" });
+      const { items, next_offset } = (await res.json()) as Page<{ id: string }>;
+      return [...items.map((i) => i.id), next_offset];
+    };
+    expect(await ids("/admin/picks?club_id=ec&limit=2")).toEqual(["a", "b", 2]);
+    expect(await ids("/admin/picks?club_id=ec&limit=2&offset=2")).toEqual(["c", null]);
+    expect(await ids("/admin/botm?limit=1")).toEqual(["m2", 1]);
   });
 
   it("answers 404 for an unknown user and 422 for a bad limit", async () => {

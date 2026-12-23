@@ -9,13 +9,17 @@ export default function AwardDetail() {
   const award = useAward(slug);
 
   return (
-    <PickScreen title={award.data?.name ?? "Award"} loading={award.isPending}>
+    <PickScreen
+      title={award.data?.name ?? "Award"}
+      query={award}
+      notFound="This award is not here."
+    >
       {(award.data?.entries ?? []).map((e) => (
         <PickRow
           key={`${e.year}-${e.book.slug}`}
           book={e.book}
           date={[e.year, e.distinction].filter(Boolean).join(" · ")}
-          onPress={() => router.push(`/book/${e.book.slug}` as never)}
+          onPress={() => router.push(`/book/${e.book.slug}`)}
         />
       ))}
     </PickScreen>

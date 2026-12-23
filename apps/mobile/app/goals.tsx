@@ -1,172 +1,62 @@
 import { Screen } from "@/components/ui/screen";
-import {
-  currentGoalPeriod,
-  goalIsCurrent,
-  MONTH_NAMES,
-  useCreateGoal,
-  useDeleteGoal,
-  useGoals,
-  useStats,
-  useStreak,
-  useUpdateGoal,
-} from "@foxing/client";
-import type * as W from "@foxing/types";
-import { useMemo, useState } from "react";
-import { Alert, Text, ScrollView, ActivityIndicator } from "react-native";
+import { MONTH_NAMES, useGoals, useStats, useStreak } from "@foxing/client";
+import { ActivityIndicator, ScrollView } from "react-native";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import { BackHeader } from "@/components/ui/back-header";
-import { YearGoalCard } from "@/components/goals/year-goal-card";
+import { ErrorState } from "@/components/ui/error-state";
+import { useNow } from "@/components/ui/form-parts";
+import { GoalCard } from "@/components/goals/goal-card";
 import { StreakCard } from "@/components/goals/streak-card";
 import { WeeklySummaryCard } from "@/components/goals/weekly-summary-card";
-import { PeriodGoalCard } from "@/components/goals/period-goal-card";
-
-type Period = W.Goal["periodType"];
-
-function isCurrent(goal: W.Goal, period: Period, now: Date) {
-  return goal.type === "books" && goal.periodType === period && goalIsCurrent(goal, now);
-}
-
-function usePeriodGoal(goals: W.GoalWithProgress[] | undefined, period: Period, max: number) {
-  const [now] = useState(() => new Date());
-  const row = goals?.find((g) => isCurrent(g.goal, period, now)) ?? null;
-  const create = useCreateGoal();
-  const update = useUpdateGoal();
-  const remove = useDeleteGoal();
-  const saved = row ? String(row.goal.target) : "";
-  const [draft, setDraft] = useState(saved);
-  const [followed, setFollowed] = useState(saved);
-  if (saved !== followed) {
-    setFollowed(saved);
-    setDraft(saved);
-  }
-
-  const save = () => {
-    const target = parseInt(draft, 10);
-    if (!Number.isFinite(target) || target < 1 || target > max) {
-      Alert.alert("Choose another target", `Pick a whole number from 1 to ${max}.`);
-      return;
-    }
-    if (row) update.fire({ id: row.goal.id, target });
-    else
-      create.fire({
-        type: "books",
-        target,
-        periodType: period,
-        ...currentGoalPeriod(period, now),
-      });
-  };
-  return {
-    row,
-    draft,
-    setDraft,
-    save,
-    remove: () => row && remove.fire({ id: row.goal.id }),
-    saving: create.pending || update.pending,
-    error: create.error ?? update.error ?? remove.error,
-  };
-}
 
 export default function GoalsScreen() {
   const colors = useColors();
   const goals = useGoals();
   const streak = useStreak().data ?? null;
-  const stats = useStats().data;
-  const year = usePeriodGoal(goals.data, "year", 200);
-  const month = usePeriodGoal(goals.data, "month", 50);
-  const week = usePeriodGoal(goals.data, "week", 14);
-
-  const [today] = useState(() => new Date());
-
-  const projectedCompletion = useMemo(() => {
-    const done = year.row?.progress ?? 0;
-    const target = year.row?.goal.target ?? 0;
-    if (!target || done === 0 || done >= target) return null;
-    const start = new Date(today.getFullYear(), 0, 1).getTime();
-    const perDay = done / Math.max(1, (today.getTime() - start) / 86_400_000);
-    return new Date(today.getTime() + ((target - done) / perDay) * 86_400_000).toLocaleDateString(
-      undefined,
-      {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      },
-    );
-  }, [year.row, today]);
-
-  const last7 = (stats?.week ?? []).map((d) => ({
-    date: new Date(d.day).toISOString().slice(0, 10),
-    minutes: d.minutes,
-  }));
-  const max7 = Math.max(1, ...last7.map((d) => d.minutes));
-  const error = year.error ?? month.error ?? week.error;
-
-  if (goals.isPending) {
-    return (
-      <Screen className="items-center justify-center">
-        <ActivityIndicator color={colors.brandUi} />
-      </Screen>
-    );
-  }
+  const week = useStats().data?.week ?? [];
+  const now = new Date(useNow());
+  const year = now.getFullYear();
 
   return (
     <Screen>
-      <BackHeader title="Reading Goals" />
-
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }}>
-        {error || goals.error ? (
-          <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, marginBottom: 8 }}
-            accessibilityRole="alert"
-          >
-            {error ?? "Could not load your goals."}
-          </Text>
-        ) : null}
-
-        <YearGoalCard
-          year={today.getFullYear()}
-          target={year.draft}
-          setTarget={year.setDraft}
-          save={year.save}
-          saving={year.saving}
-          goalsRow={year.row ? { target: year.row.goal.target } : null}
-          progress={year.row ? Math.min(1, year.row.progress / year.row.goal.target) : 0}
-          projectedCompletion={projectedCompletion}
-          colors={colors}
-        />
-
-        <PeriodGoalCard
-          title={`${MONTH_NAMES[today.getMonth()]} goal`}
-          unitNoun="this month"
-          target={month.draft}
-          onChange={month.setDraft}
-          row={month.row ? { target: month.row.goal.target } : null}
-          finished={month.row?.progress ?? 0}
-          saving={month.saving}
-          onSave={month.save}
-          onRemove={month.remove}
-          max={50}
-          colors={colors}
-        />
-
-        <PeriodGoalCard
-          title="This week"
-          unitNoun="this week"
-          target={week.draft}
-          onChange={week.setDraft}
-          row={week.row ? { target: week.row.goal.target } : null}
-          finished={week.row?.progress ?? 0}
-          saving={week.saving}
-          onSave={week.save}
-          onRemove={week.remove}
-          max={14}
-          colors={colors}
-        />
-
-        <StreakCard streak={streak} colors={colors} />
-
-        <WeeklySummaryCard last7={last7} max7={max7} colors={colors} />
-      </ScrollView>
+      <BackHeader title="Reading goals" />
+      {goals.isPending ? (
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+      ) : !goals.data ? (
+        <ErrorState query={goals} />
+      ) : (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }}
+        >
+          <GoalCard
+            goals={goals.data}
+            period="year"
+            title={`${year} goal`}
+            when={`in ${year}`}
+            max={200}
+            now={now}
+          />
+          <GoalCard
+            goals={goals.data}
+            period="month"
+            title={`${MONTH_NAMES[now.getMonth()]} goal`}
+            when="this month"
+            max={50}
+            now={now}
+          />
+          <GoalCard
+            goals={goals.data}
+            period="week"
+            title="This week"
+            when="this week"
+            max={14}
+            now={now}
+          />
+          <StreakCard streak={streak} />
+          <WeeklySummaryCard days={week} />
+        </ScrollView>
+      )}
     </Screen>
   );
 }

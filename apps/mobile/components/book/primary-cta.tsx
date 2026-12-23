@@ -3,43 +3,36 @@ import { Pressable, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
+/** What a book's page offers first: the reader's next step with it. Only a book Foxing has can be read; the rest are for the shelf. */
 export function PrimaryCta({
   userBook,
-  onAddPress,
-  onContinue,
-  onReread,
+  readable,
+  onShelve,
+  onRead,
 }: {
   userBook: W.MyBookState | null;
-  onAddPress: () => void;
-  onContinue: () => void;
-  onReread: () => void;
+  readable: boolean;
+  onShelve: () => void;
+  onRead: () => void;
 }) {
   const colors = useColors();
-  const label =
-    userBook?.status === "reading"
-      ? `Continue Reading, ${Math.round(userBook.progressPct)}%`
-      : userBook?.status === "finished"
-        ? "Read Again"
-        : userBook?.status === "want" ||
-            userBook?.status === "abandoned" ||
-            userBook?.status === "paused"
-          ? "Start Reading"
-          : "Add to Library";
-  const onPress =
-    userBook?.status === "reading"
-      ? onContinue
-      : userBook?.status === "finished"
-        ? onReread
-        : userBook?.status === "want" ||
-            userBook?.status === "abandoned" ||
-            userBook?.status === "paused"
-          ? onContinue
-          : onAddPress;
+  const status = userBook?.status;
+  const percent = Math.round(userBook?.progressPct ?? 0);
+  const label = !status
+    ? "Add to library"
+    : !readable
+      ? "Change shelf"
+      : status === "finished"
+        ? "Read again"
+        : status === "reading"
+          ? `Continue reading, ${percent}%`
+          : percent > 0
+            ? `Resume reading, ${percent}%`
+            : "Start reading";
   return (
     <Pressable
-      onPress={onPress}
+      onPress={status && readable ? onRead : onShelve}
       accessibilityRole="button"
-      accessibilityLabel={label}
       className="py-4 rounded-full"
       style={{ backgroundColor: colors.brandUi, marginTop: 12, alignItems: "center" }}
     >

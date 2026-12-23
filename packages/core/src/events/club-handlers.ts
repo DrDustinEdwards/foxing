@@ -1,5 +1,6 @@
 // What a club's events write: joins, announcements, posts, polls and meetings. A handler reads no database, so the domain layer
 // loads who is to be told and hands them here.
+import { APPROVED_PAY_MS } from "../billing/config";
 import type { ActivityWrite, EventHandlers } from "./emitter";
 
 const POST_NOTICE = {
@@ -8,7 +9,7 @@ const POST_NOTICE = {
   mention: "Someone mentioned you",
 } as const;
 
-export const clubHandlers: EventHandlers = {
+export const clubHandlers = {
   // A private club's join is never a public activity row: the feed would hand its id
   // and name to every follower.
   "club.member.joined": (_actor, payload) => {
@@ -65,7 +66,9 @@ export const clubHandlers: EventHandlers = {
           userId: actor.userId,
           type: "club_approval",
           title: freed ? "A seat opened for you" : "Request approved",
-          body: toPay ? `${seat} Pay within 72 hours to keep it.` : seat,
+          body: toPay
+            ? `${seat} Pay within ${APPROVED_PAY_MS / 3_600_000} hours to keep it.`
+            : seat,
           data: { clubId },
         },
       ],
@@ -173,4 +176,4 @@ export const clubHandlers: EventHandlers = {
       })),
     };
   },
-};
+} satisfies EventHandlers;

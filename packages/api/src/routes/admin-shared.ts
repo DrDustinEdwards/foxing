@@ -13,6 +13,14 @@ export function requireAdmin(c: Context<Env>): SessionUser {
   return session;
 }
 
+/** The reader an admin is about to suspend or delete: never themselves and never another admin, or one could lock the other out. */
+export async function requireNotAdmin(c: Context<Env>, admin: SessionUser, id: string) {
+  if (id === admin.id) throw errors.forbidden("You cannot do this to your own account from here.");
+  const target = await adminRepo.getUserDetail(c.get("db"), id, c.env);
+  if (!target) throw errors.notFound("No user with that id.");
+  if (target.isAdmin) throw errors.forbidden("You cannot do this to an admin's account from here.");
+}
+
 // Record every admin write, after the mutation commits, so the log shows applied changes only.
 export async function audit(c: Context<Env>, action: string, params: Record<string, unknown>) {
   await adminRepo.writeAuditLog(c.get("db"), {

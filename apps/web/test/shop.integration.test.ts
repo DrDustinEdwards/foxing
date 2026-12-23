@@ -27,7 +27,7 @@ function fakeVendors(answers: Record<string, unknown>) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const settings = { printfulToken: "pf", stripeSecretKey: "rk" };
+const settings = { printfulToken: "pf", stripeSecretKey: "rk", tax: false };
 const product = {
   result: {
     sync_product: { id: 7, name: "Adventure: Sectional tee", thumbnail_url: null },

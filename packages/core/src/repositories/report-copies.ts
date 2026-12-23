@@ -1,5 +1,6 @@
 // Copies of child safety reports that outlive the accounts and the writing they name (schema/social.ts reportCopies).
 import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import { CHILD_SAFETY } from "../enums";
 import { reportCopies, reports } from "../schema";
@@ -36,7 +37,9 @@ function copyReports(db: Db, where: SQL | undefined, sent?: Sent) {
     FROM reports WHERE ${and(eq(reports.status, "open"), where)}`);
 }
 
-/** Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies. */
+/**
+ * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies.
+ */
 export function keepBeforeErasure(db: Db, userId: string) {
   const theirs = and(
     eq(reports.reason, CHILD_SAFETY),
@@ -48,18 +51,22 @@ export function keepBeforeErasure(db: Db, userId: string) {
   ] as const;
 }
 
-/** An admin sent this open report to NCMEC. The copy and the answer are one batch; null when no open report has that id. */
-export async function sendReport(db: Db, id: string, reference: string) {
+/** An admin sent this open report to NCMEC. The copy, the answer and `down`, which takes the thing down, are one batch. */
+export async function sendReport(
+  db: Db,
+  id: string,
+  reference: string,
+  down: BatchItem<"sqlite">[],
+) {
   const sent = { reference, at: new Date() };
-  const [, [row]] = await db.batch([
+  await db.batch([
     copyReports(db, eq(reports.id, id), sent),
     db
       .update(reports)
       .set({ status: "actioned", handledAt: sent.at })
-      .where(and(eq(reports.id, id), eq(reports.status, "open")))
-      .returning({ targetType: reports.targetType, targetId: reports.targetId }),
+      .where(and(eq(reports.id, id), eq(reports.status, "open"))),
+    ...down,
   ]);
-  return row ?? null;
 }
 
 const waiting = (id: string) => and(eq(reportCopies.id, id), isNull(reportCopies.sentAt));
@@ -85,8 +92,7 @@ export async function listCopies(db: Db) {
   return db
     .select()
     .from(reportCopies)
-    .orderBy(desc(isNull(reportCopies.sentAt)), desc(reportCopies.sentAt))
-    .limit(200);
+    .orderBy(desc(isNull(reportCopies.sentAt)), desc(reportCopies.sentAt));
 }
 
 /** Copies whose year is over. */

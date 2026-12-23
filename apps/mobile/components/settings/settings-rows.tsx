@@ -1,33 +1,25 @@
 import { useColors } from "@/constants/colors";
-import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, Switch, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
 import { CaretRight } from "phosphor-react-native";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Pill } from "@/components/ui/pill";
+import { CARD } from "@/components/ui/card";
+import { Heading } from "@/components/ui/form-parts";
+import { MomentPicker } from "@/components/ui/moment-field";
+import { momentFrom, momentText } from "@foxing/client/read-form";
 
 export function MetaHeader({ children }: { children: React.ReactNode }) {
-  const colors = useColors();
   return (
-    <Text
-      style={{
-        fontFamily: Fonts.displayBold,
-        fontSize: 20,
-        color: colors.textPrimary,
-        marginTop: 24,
-        marginBottom: 4,
-      }}
-    >
+    <Heading size={20} style={{ marginTop: 24, marginBottom: 4 }}>
       {children}
-    </Text>
+    </Heading>
   );
 }
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <View
-      style={{ marginTop: 18 }}
-      className="rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark overflow-hidden"
-    >
+    <View style={{ marginTop: 18 }} className={`${CARD} overflow-hidden`}>
       <SectionLabel style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
         {title}
       </SectionLabel>
@@ -66,6 +58,8 @@ export function ToggleRow({
         ) : null}
       </View>
       <Switch
+        accessibilityLabel={label}
+        accessibilityHint={sub}
         value={value}
         onValueChange={onChange}
         trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
@@ -134,25 +128,11 @@ export function TimeRow({
       <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {label}
       </Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder="HH:MM"
-        placeholderTextColor={colors.textTertiary}
-        style={{
-          fontFamily: Fonts.mono,
-          fontSize: 14,
-          color: colors.textPrimary,
-          backgroundColor: colors.bgBase,
-          borderColor: colors.borderSubtle,
-          borderWidth: 1,
-          borderRadius: 8,
-          paddingHorizontal: 10,
-          paddingVertical: 6,
-          minWidth: 80,
-          textAlign: "center",
-        }}
-        maxLength={5}
+      <MomentPicker
+        label={label}
+        mode="time"
+        value={momentFrom(`2000-01-01 ${value}`)}
+        onChange={(at) => onChange(momentText(at).slice(11))}
       />
     </View>
   );

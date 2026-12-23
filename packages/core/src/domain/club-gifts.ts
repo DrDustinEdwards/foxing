@@ -1,10 +1,11 @@
 // Taking a gifted place: what its link shows, and the claim. Paying for a gift is club-money.ts.
+import type { JoinReadInput } from "@foxing/types";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { SEAT_HOLD_MS, periodDays, recurs } from "../billing";
 import type { Db } from "../db";
+import { DAY_MS } from "../time";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import { clubMembers, orders } from "../schema";
-import type { JoinReadInput } from "../validators/reads";
 import { clubPage, requireOpenTo } from "./checkout";
 import { requireClub } from "./club-guards";
 import { tellGiver } from "../repositories/money-notices";
@@ -12,8 +13,6 @@ import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
 import { type Money, closeCheckout } from "./orders";
 import { answersTo, joinRead, requireRoom } from "./seats";
-
-const DAY = 24 * 60 * 60_000;
 
 /**
  * A gift's holder who has to be let in, or to wait for a place, is put in the queue: a link-only club offers no other way to ask.
@@ -62,12 +61,16 @@ export async function claimGift(
   if (order.forUserId && order.forUserId !== userId) throw taken;
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
+  const claimedNow = async () => {
+    // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
+    const own = await ordersRepo.getPendingOrder(m.db, userId, { clubId: club.id, kind: "seat" });
+    if (own) await closeCheckout(m, own);
+    await tellGiver(m.db, order, userId);
+    return { readId: club.id };
+  };
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) {
-      // In case the first try claimed the gift and stopped before saying so.
-      await tellGiver(m.db, order, userId);
-      return { readId: club.id };
-    }
+    // In case the first try claimed the gift and stopped before the rest.
+    if (order.forUserId) return claimedNow();
     throw domainErrors.conflict("You already have a seat here.");
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
@@ -76,9 +79,6 @@ export async function claimGift(
   await queueFirst(m.db, userId, club, seat, input, now);
   // A gift pays for the place; the person taking it still agrees to the rules and answers the questions.
   const asked = answersTo(club, input, seat);
-  // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
-  const own = await ordersRepo.getPendingOrder(m.db, userId, { clubId: club.id });
-  if (own) await closeCheckout(m, own);
   const held = await ordersRepo.holdSeat(m.db, {
     clubId: club.id,
     userId,
@@ -87,7 +87,7 @@ export async function claimGift(
     shareEmail: false,
   });
   if (!held) throw domainErrors.readFull();
-  const period = periodDays(order.priceKind) * DAY;
+  const period = periodDays(order.priceKind) * DAY_MS;
   const mine = sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'paid' AND for_user_id = ${userId})`;
   const [claimed] = await m.db.batch([
     // The one that can lose: two people opening the link together seat only one.
@@ -119,12 +119,14 @@ export async function claimGift(
           mine,
         ),
       ),
-    ordersRepo.setSeatStmt(m.db, club.id, userId, "ended", ["pending_payment"]),
+    // Whoever loses gives back the seat held here, never one that was already theirs to pay for.
+    ...(seat?.status === "pending_payment"
+      ? []
+      : [ordersRepo.setSeatStmt(m.db, club.id, userId, "ended", ["pending_payment"])]),
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
-  await tellGiver(m.db, order, userId);
-  return { readId: club.id };
+  return claimedNow();
 }
 
 /** What a gift's link shows before it is claimed: where the seat is. Null when the gift is not there, was given back or is spent. */

@@ -163,7 +163,7 @@ app.get("/reader-assets/*", async (c) => {
 
 /**
  * The MEDIA bucket as the reader's files. A book's own scripts never run: Readium's frames are same-origin, so the
- * CSP ('self') would let an EPUB's external <script src> load; text/plain plus nosniff makes the browser refuse it.
+ * CSP ('self') would let an EPUB's external <script src> load, and a bare .xml page opened by its address runs what it holds; text/plain plus nosniff makes the browser refuse it.
  */
 function readerAssets(bucket: R2Bucket, path: string) {
   const typed = <T extends R2Object | null>(object: T): T => {
@@ -176,7 +176,7 @@ function readerAssets(bucket: R2Bucket, path: string) {
             const stored = headers.get("Content-Type") ?? readerAssetContentType(path);
             headers.set(
               "Content-Type",
-              /javascript|ecmascript/i.test(stored) ? "text/plain; charset=utf-8" : stored,
+              /javascript|ecmascript|\/xml\b/i.test(stored) ? "text/plain; charset=utf-8" : stored,
             );
           };
         const value = Reflect.get(target, property, target);

@@ -4,7 +4,7 @@ import { useWritersIndex, WRITERS_WORDS } from "@foxing/client/writers";
 import type { WriterRelease } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { dayText, Heading, Line } from "@/components/reads/lead-ui";
+import { dayText, Heading, Line } from "@/components/ui/form-parts";
 import { ListCard } from "@/components/reads/list-card";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export default function Writers() {
       title={() => "Writers"}
       refresh={[keys.writersIndex]}
       action={() => (
-        <Button quiet label="Share your own" onPress={() => router.push("/writer-page" as never)} />
+        <Button quiet label="Share your own" onPress={() => router.push("/writer-page")} />
       )}
     >
       {({ newest, rising }) => (

@@ -43,9 +43,21 @@ describe("cleanBookMarkup", () => {
     expect(await clean(declared)).toBe(declared);
   });
 
-  it("keeps entities, empty elements, comments and CDATA as written", async () => {
-    const input = '<p class="x">a&nbsp;b<br/><span></span><!--c--><![CDATA[<x>]]></p>';
+  it("keeps entities, empty elements and comments as written, and CDATA as text", async () => {
+    const input = '<p class="x">a&nbsp;b<br/><span></span><!--c--></p>';
     expect(await clean(input)).toBe(input);
+    expect(await clean("<p><![CDATA[<script>x</script>]]></p>")).not.toContain("<script");
+  });
+
+  it("fetches nothing from elsewhere: no remote picture, stylesheet or entity, while a link stays", async () => {
+    const out = await clean(
+      '<?xml-stylesheet href="https://x.example/a.css"?><!DOCTYPE html [<!ENTITY a SYSTEM "https://x.example/b">]>' +
+        '<html><head><meta name="title" content="A refreshing read"/></head><body><img src="https://x.example/p.png"/>' +
+        '<img src="//x.example/p.png"/><a href="https://x.example/">e</a></body></html>',
+    );
+    expect(out.match(/x\.example/g)).toHaveLength(1);
+    expect(out).toContain('<a href="https://x.example/">e</a>');
+    expect(out).toContain('content="A refreshing read"');
   });
 
   it("cleans the same however the file is cut up", async () => {

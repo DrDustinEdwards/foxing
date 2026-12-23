@@ -1,5 +1,6 @@
 // A meeting's own page, which prepares itself: what the members shared on the chapters it discusses, through the same gate as a
 // chapter's page, so each person sees only as far as they have read; how many are ready; and whose turn it is to host.
+import { personName } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Db } from "../db";
@@ -12,6 +13,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import { clubMeetings, clubMembers } from "../schema";
 import { readMeetings } from "./clubs";
+import { talkCounts } from "./read-progress";
 import { readChapterItems } from "./reads";
 
 type Club = clubsRepo.Club;
@@ -49,7 +51,7 @@ async function nextHost(db: Db, clubId: string): Promise<W.NextHost | null> {
   const person = (await getProfileSummaries(db, [next.userId])).get(next.userId);
   return {
     id: next.userId,
-    name: person?.displayName ?? person?.username ?? "A reader",
+    name: personName(person),
     hosted: turns(next.userId).length,
   };
 }
@@ -61,22 +63,29 @@ async function discussed(db: Db, viewerId: string, read: Club, fromId: string, t
     readGate(db, viewerId, read.id),
   ]);
   if (!seat || !gate?.seat) return null;
-  const all = await readChapterItems(db, read, seat);
+  const [all, written] = await Promise.all([
+    readChapterItems(db, read, seat, gate),
+    talkCounts(db, read.id),
+  ]);
   const [from, to] = [fromId, toId].map((id) => all.findIndex((c) => c.chapterId === id));
   if (from < 0 || to < from) return null;
   const chapters = await Promise.all(
     all.slice(from, to + 1).map(async (chapter): Promise<W.MeetingPrepChapter> => {
+      // A chapter nobody has written on is not asked about: a meeting may discuss a whole book.
+      const quiet = !written.has(chapter.chapterId);
       const [notes, thread] = await Promise.all([
-        chapterNotes(db, viewerId, gate, chapter.chapterId),
-        chapter.gate.group ? readTalk.chapterThread(db, read.id, chapter.chapterId) : null,
+        quiet ? null : chapterNotes(db, viewerId, gate, chapter.chapterId),
+        quiet || !chapter.gate.group
+          ? null
+          : readTalk.chapterThread(db, read.id, chapter.chapterId),
       ]);
-      const posts = thread ? (await readTalk.threadPage(db, viewerId, thread.id)).posts : null;
+      const talk = thread && (await readTalk.threadPage(db, viewerId, thread.id));
       return {
         chapter,
-        leaderNotes: notes.leader,
-        groupNotes: notes.group?.notes ?? null,
-        moreNotes: !!notes.group?.nextCursor,
-        talk: posts?.filter((p) => !p.parentPostId) ?? null,
+        leaderNotes: notes ? notes.leader : chapter.gate.guidance ? [] : null,
+        groupNotes: notes?.group?.notes ?? (chapter.gate.group ? [] : null),
+        moreNotes: !!notes?.group?.nextCursor || !!talk?.nextCursor,
+        talk: talk?.posts.filter((p) => !p.parentPostId) ?? (chapter.gate.group ? [] : null),
       };
     }),
   );

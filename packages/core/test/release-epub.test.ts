@@ -50,11 +50,6 @@ const resources = [
 describe("releaseEpubFiles", () => {
   it("writes an EPUB 3 package: mimetype first and stored, every file listed, chapters in order", async () => {
     const bytes = await compileEpub(meta, chapters, resources, "res/OPS/img/été.png");
-    if (process.env.RELEASE_EPUB_OUT)
-      (await import("node:fs")).writeFileSync(
-        `${process.env.RELEASE_EPUB_OUT}/compiled.epub`,
-        bytes,
-      );
 
     // The first local file header: signature, method 0 (stored) at byte 8, the name at byte 30, then its bytes.
     const view = new DataView(bytes.buffer, bytes.byteOffset);

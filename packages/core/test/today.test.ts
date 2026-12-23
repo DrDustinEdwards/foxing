@@ -111,6 +111,13 @@ describe("composeDaily", () => {
       title: "Emma starts within a day.",
       data: { readId: "r1" },
     });
+    const dune = read("r2", "Dune");
+    expect(composeDaily({ ...none, noted: [a], starting: [dune, read("r3", "Ulysses")] })).toEqual({
+      type: "read_starting",
+      title: "Dune and Ulysses start within a day.",
+      body: "New notes from the leader in Emma.",
+      data: { readId: "r2" },
+    });
     expect(composeDaily({ ...none, noted: [a] })?.type).toBe("leader_note");
     expect(composeDaily({ ...none, changed: [a] })?.type).toBe("read_changed");
   });

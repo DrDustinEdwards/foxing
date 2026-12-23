@@ -42,11 +42,11 @@ export const companionUsage = sqliteTable(
   "companion_usage",
   {
     userId: cascadeFk("user_id", () => user.id),
-    day: text("day").notNull(), // the quota month, YYYY-MM, UTC
+    month: text("day").notNull(), // YYYY-MM, UTC; the column was named for an earlier daily quota
     costCents: integer("cost_cents").notNull().default(0),
     requests: integer("requests").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
 );
 
 // One summary per chapter, made when first needed and again when text_hash no longer matches. Only for a book the AI may read.

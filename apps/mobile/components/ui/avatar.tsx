@@ -7,7 +7,7 @@ export function Avatar({
   size,
   style,
 }: {
-  profile: { avatarUrl: string | null; displayName: string | null; username: string } | null;
+  profile: { avatarUrl?: string | null; displayName: string | null; username: string } | null;
   size: number;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -15,16 +15,18 @@ export function Avatar({
   const initial = (profile?.displayName || profile?.username || "?")[0]?.toUpperCase() ?? "?";
   return (
     <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colors.brandSubtle,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        ...(style as object),
-      }}
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: colors.brandSubtle,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+        },
+        style,
+      ]}
     >
       {profile?.avatarUrl ? (
         <Image source={{ uri: profile.avatarUrl }} style={{ width: "100%", height: "100%" }} />

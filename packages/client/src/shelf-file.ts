@@ -28,9 +28,11 @@ function firstAuthor(raw: string, commaSeparates: boolean): string {
   return last && rest ? `${rest} ${last}` : first;
 }
 
+/** Noon where the reader is on the day the file names, so it is that day, and that year, wherever they count it from; never ahead of now. */
 function dayOf(date: string): number | undefined {
-  const t = date ? Date.parse(date.replace(/\//g, "-")) : Number.NaN;
-  return Number.isFinite(t) && t > 0 ? t : undefined;
+  const [y, m, d] = date.split(/[-/]/).map(Number);
+  const at = new Date(y, m - 1, d, 12).getTime();
+  return at > 0 ? Math.min(at, Date.now()) : undefined;
 }
 
 /** The books in the file, or null when it is not a Goodreads or StoryGraph export. Which of the two is told from its column names. */

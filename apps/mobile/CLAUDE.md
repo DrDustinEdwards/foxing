@@ -5,10 +5,12 @@ RN 0.88. Reader runs react-native-readium 5.3.0.
 
 ## Styling
 
-NativeWind (Tailwind for React Native). Never `StyleSheet.create`.
-Percentage-based sizing and Flexbox; no fixed pixel widths except for
-icon sizes and chrome heights. Design tokens come from `tailwind.config.js`
-in this directory.
+Layout, surfaces, and borders are NativeWind classes; text and anything that
+changes with state is an inline style, with `useColors()` and `Fonts`. Never
+`StyleSheet.create`. Tokens live once, in `constants/palette.js` and
+`constants/fonts.js`; `tailwind.config.js` reads the same two. Flexbox and
+percentages size the page; covers, cards, icons, and bars have fixed sizes.
+Links are typed: a path a function builds is an `Href`, never `as never`.
 
 ## Layout primitives
 
@@ -26,7 +28,8 @@ inside `SheetScaffold` (its `KeyboardAwareScrollView` is the only scroller; pass
 Every read and write goes through the Worker's `/api/v1` with the shared
 `@foxing/client` hooks (TanStack Query), the same ones the web app uses; `lib/api.ts`
 is the one connection (Better Auth's Expo client, the query client, the offline sync
-queue). Writes patch the cache optimistically. Reader writes that must survive being
+queue). Writes patch the cache optimistically. What the phone keeps for a reader goes
+under `readerKey()`; sign-out clears all of the app's storage but `PHONE_KEYS`. Reader writes that must survive being
 offline (progress, sessions, highlights, words) go through `queueWrite` and
 `/api/v1/sync`. Shelf status (`useSetBookStatus`) is queued too: the app's provider hands the hook
 `queueShelfStatus`, which sends it as a `user_book` op, and the server stamps and announces it like `PUT /library/:bookId`. A screen with no API behind it is removed, not stubbed.

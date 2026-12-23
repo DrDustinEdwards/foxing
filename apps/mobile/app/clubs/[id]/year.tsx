@@ -1,10 +1,10 @@
 import { keys } from "@foxing/client";
 import { useClubYear } from "@foxing/client/book-clubs";
 import { likedLine, yearLine } from "@foxing/client/talk-words";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { Heading, Line } from "@/components/reads/lead-ui";
+import { Heading, Line } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
 
@@ -14,11 +14,11 @@ export default function ClubYearScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [thisYear] = useState(() => new Date().getUTCFullYear());
   const [year, setYear] = useState(thisYear);
-  const open = (path: string) => () => router.push(path as never);
+  const open = (path: Href) => () => router.push(path);
 
   return (
     <ReadFrame
-      query={useClubYear(id ?? "", year)}
+      query={useClubYear(id, year)}
       notFound="We couldn't find that book club."
       title={(page) => `${page.club.name} in ${page.year}`}
       refresh={[keys.readPages]}
@@ -34,7 +34,7 @@ export default function ClubYearScreen() {
                 {books.map(({ read, book, finished }) => (
                   <View key={book.id} style={{ paddingVertical: 4 }}>
                     <Line size={15}>
-                      <Line size={15} tone="link" onPress={open(`/reads/${read.slug}`)}>
+                      <Line size={15} tone="link" onPress={open(`/reads/${read.id}`)}>
                         {book.title}
                       </Line>
                       {book.author ? ` by ${book.author}` : ""}
@@ -43,7 +43,7 @@ export default function ClubYearScreen() {
                     <Line
                       tone="link"
                       style={{ paddingVertical: 6 }}
-                      onPress={open(`/reads/${read.slug}/keepsake`)}
+                      onPress={open(`/reads/${read.id}/keepsake`)}
                     >
                       Our copy
                     </Line>
@@ -74,7 +74,7 @@ export default function ClubYearScreen() {
                 <Line
                   size={14}
                   tone="link"
-                  onPress={open(`/reads/${mostArgued.readSlug}/chapters/${mostArgued.chapterId}`)}
+                  onPress={open(`/reads/${mostArgued.readId}/chapters/${mostArgued.chapterId}`)}
                 >
                   {mostArgued.chapterTitle}
                   {mostArgued.bookTitle ? ` of ${mostArgued.bookTitle}` : ""}
@@ -90,7 +90,9 @@ export default function ClubYearScreen() {
               </View>
             ) : null}
             <View className="flex-row" style={{ gap: 10 }}>
-              <Button label={String(year - 1)} quiet onPress={() => setYear(year - 1)} />
+              {year > page.firstYear ? (
+                <Button label={String(year - 1)} quiet onPress={() => setYear(year - 1)} />
+              ) : null}
               {year < thisYear ? (
                 <Button label={String(year + 1)} quiet onPress={() => setYear(year + 1)} />
               ) : null}

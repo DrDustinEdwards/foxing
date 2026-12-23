@@ -1,4 +1,4 @@
-const DASH = /[–—]/;
+const DASH = /[\u2013\u2014]/;
 const message =
   "Em dash and en dash not allowed. Use a comma, period, colon, or a plain hyphen for ranges.";
 
@@ -9,8 +9,9 @@ const noDashes = {
       if (typeof text === "string" && DASH.test(text)) context.report({ node, message });
     };
     return {
-      Literal: (node) => check(node, node.value),
-      TemplateElement: (node) => check(node, node.value.cooked ?? node.value.raw),
+      // As written: a typed dash is copy, while an escaped one (\\u2014) is data, such as a book's own text.
+      Literal: (node) => check(node, node.raw),
+      TemplateElement: (node) => check(node, node.value.raw),
       JSXText: (node) => check(node, node.value),
     };
   },

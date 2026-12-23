@@ -1,22 +1,33 @@
+import { count } from "@foxing/client/read-words";
 import { useAuthor, useLibrary } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { View, Text, Pressable, ScrollView, Image, ActivityIndicator } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { BookOpen, CheckCircle, Bookmark, Clock } from "phosphor-react-native";
+import { Bookmark, CheckCircle, Clock, Pause, XCircle } from "phosphor-react-native";
+import { BookTile } from "@/components/book/book-tile";
+import { shelfLabel } from "@/components/library/library-types";
+import { BackHeader } from "@/components/ui/back-header";
 import { ErrorScreen } from "@/components/ui/error-state";
+import { Heading, Line } from "@/components/ui/form-parts";
+import { Screen } from "@/components/ui/screen";
+import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { SectionLabel } from "@/components/ui/section-label";
-import { BackHeader } from "@/components/ui/back-header";
-import { Screen } from "@/components/ui/screen";
+
+const STATUS_ICONS: Record<W.ShelfStatus, typeof Clock> = {
+  want: Bookmark,
+  reading: Clock,
+  paused: Pause,
+  finished: CheckCircle,
+  abandoned: XCircle,
+};
 
 export default function AuthorScreen() {
   const colors = useColors();
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const author = useAuthor(slug ?? "");
-  const library = useLibrary();
-  const statuses = new Map((library.data ?? []).map((e) => [e.bookId, e.status]));
+  const author = useAuthor(slug);
+  const statuses = new Map(useLibrary().data?.map((e) => [e.bookId, e.status]));
   const page = author.data;
 
   if (author.isPending) {
@@ -31,33 +42,15 @@ export default function AuthorScreen() {
   return (
     <Screen>
       <BackHeader />
-
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}>
-        <Text
-          style={{
-            fontFamily: Fonts.displayBold,
-            fontSize: 28,
-            color: colors.textPrimary,
-            marginBottom: 4,
-          }}
-        >
-          {page.name}
-        </Text>
-        <Text
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 12,
-            color: colors.textTertiary,
-            marginBottom: 16,
-          }}
-        >
-          {page.bookCount} {page.bookCount === 1 ? "work" : "works"} in Foxing
+        <Heading size={28}>{page.name}</Heading>
+        <Line size={12} tone="dim">
+          {count(page.bookCount, "work")} in Foxing
           {page.yearRange ? `, ${page.yearRange.first} to ${page.yearRange.last}` : ""}
-        </Text>
+        </Line>
 
         {page.bio ? (
-          <>
-            <SectionHeading>About</SectionHeading>
+          <SectionBlock inset={0} title="About">
             <Text
               style={{
                 fontFamily: Fonts.body,
@@ -68,76 +61,43 @@ export default function AuthorScreen() {
             >
               {page.bio}
             </Text>
-          </>
+          </SectionBlock>
         ) : null}
 
-        {/* Works grid */}
-        <SectionHeading>Works in Foxing</SectionHeading>
-        <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-          {page.books.map((b) => {
-            const status = statuses.get(b.id);
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={b.id}
-                onPress={() => router.push(`/book/${b.slug}` as never)}
-                style={{ width: "47%" }}
-              >
-                <View
-                  style={{
-                    aspectRatio: 2 / 3,
-                    borderRadius: 6,
-                    overflow: "hidden",
-                    backgroundColor: colors.bgSunken,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: 6,
-                  }}
-                >
-                  {b.coverUrl ? (
-                    <Image source={{ uri: b.coverUrl }} style={{ width: "100%", height: "100%" }} />
-                  ) : (
-                    <BookOpen color={colors.textTertiary} size={22} />
-                  )}
-                  {status ? (
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 6,
-                        right: 6,
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        backgroundColor: colors.brandUi,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <StatusIcon status={status} />
-                    </View>
-                  ) : null}
-                </View>
-                <Text
-                  style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}
-                  numberOfLines={2}
-                >
-                  {b.title}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SectionBlock inset={0} title="Works in Foxing">
+          <View className="flex-row flex-wrap justify-between" style={{ rowGap: 14 }}>
+            {page.books.map((b) => {
+              const status = statuses.get(b.id);
+              return (
+                <BookTile
+                  key={b.id}
+                  book={{ ...b, author: page.name }}
+                  state={status && `on ${shelfLabel(status)}`}
+                  badge={status ? <StatusBadge status={status} /> : null}
+                  onPress={() => router.push(`/book/${b.slug}`)}
+                />
+              );
+            })}
+          </View>
+        </SectionBlock>
       </ScrollView>
     </Screen>
   );
 }
 
-function StatusIcon({ status }: { status: W.ShelfStatus }) {
-  if (status === "finished") return <CheckCircle color="#fff" size={12} weight="fill" />;
-  if (status === "reading") return <Clock color="#fff" size={12} weight="regular" />;
-  return <Bookmark color="#fff" size={12} weight="regular" />;
-}
-
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return <SectionLabel style={{ marginTop: 18, marginBottom: 10 }}>{children}</SectionLabel>;
+function StatusBadge({ status }: { status: W.ShelfStatus }) {
+  const colors = useColors();
+  const Icon = STATUS_ICONS[status];
+  return (
+    <View
+      className="absolute items-center justify-center rounded-full"
+      style={{ top: 6, right: 6, width: 22, height: 22, backgroundColor: colors.brandUi }}
+    >
+      <Icon
+        color={colors.textOnBrand}
+        size={12}
+        weight={status === "finished" ? "fill" : "regular"}
+      />
+    </View>
+  );
 }

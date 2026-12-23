@@ -355,6 +355,50 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(queued).toHaveLength(companion.DIGESTS_PER_REQUEST + 1);
     expect(digested).toHaveLength(0);
     expect(await db().select().from(schema.companionUsage)).toHaveLength(0);
+    // Asked again while they wait, nothing is queued twice.
+    const again = await call(apiWith(stubCaller()), "u_far", { action: "story_so_far", bookId });
+    expect(again.status).toBe(409);
+    expect(queued).toHaveLength(companion.DIGESTS_PER_REQUEST + 1);
+  });
+
+  it("answers without a chapter the model will not summarize, and asks for it only once", async () => {
+    const bookId = await seedBook();
+    const [one] = await seedChapters(bookId);
+    let asked = 0;
+    const deps = (kind: string) => ({
+      caller: async () => {
+        asked += 1;
+        throw new companion.CompanionFailed(kind);
+      },
+      readText: async () => "Its text.",
+      enqueue: async (ids: string[]) => {
+        queued.push(...ids.map((chapterId) => ({ bookId, chapterId })));
+      },
+    });
+    const book = { id: bookId, title: "T", author: "A" };
+    const ask = (kind: string) =>
+      companion.digestsFor(db(), deps(kind), book, [{ id: one, title: "One" }]);
+    expect(await ask("unavailable")).toEqual({ digests: [], pending: 1 });
+    expect(queued).toHaveLength(1);
+    for (let i = 0; i < 2; i++)
+      expect((await ask("refusal")).digests[0].summary).toMatch(/no summary/);
+    expect(asked).toBe(2);
+  });
+
+  it("makes only the catalog texts a book is missing", async () => {
+    const bookId = await seedBook();
+    await companionRepo.upsertCachedAction(db(), bookId, "author_bio", "Checked.", "m");
+    const made: string[] = [];
+    const caller: companion.CompanionCaller = async function* (args) {
+      made.push(args.system);
+      yield { type: "text", delta: "A man keeps a shop in a small town in 1850." };
+      yield { type: "done", usage: companion.emptyUsage() };
+    };
+    const [book] = await db().select().from(schema.books).where(eq(schema.books.id, bookId));
+    await companion.generateCachedActionsForBook(db(), caller, book);
+    expect(made).toHaveLength(companion.CACHED_ACTION_NAMES.length - 1);
+    const kept = await companionRepo.getCachedAction(db(), bookId, "author_bio");
+    expect(kept?.content).toBe("Checked.");
   });
 
   it("refuses a book that does not allow AI, selected text included, and a book the reader may not open", async () => {
@@ -409,7 +453,11 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     const after = await ask();
     expect(after.status).toBe(200);
     const done = /event: done\ndata: (.*)/.exec(await after.text())?.[1] ?? "{}";
-    const { messageId } = JSON.parse(done) as { messageId: string };
+    const { messageId, threadId } = JSON.parse(done) as { messageId: string; threadId: string };
+    // The conversation is this book's: another book cannot carry it on.
+    const elsewhere = { action: "chat", bookId: await seedBook(), threadId, message: "And here?" };
+    const crossed = await call(api, "u_new", elsewhere);
+    expect(crossed.status).toBe(404);
 
     const report = (user: string) =>
       callApi(api, "/reports", {
@@ -515,7 +563,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     // Usage is keyed by the UTC month; from 80% of the ceiling, a reply's done event carries nearLimit.
     const month = eq(schema.companionUsage.userId, "u_plus");
     const [row] = await db().select().from(schema.companionUsage).where(month);
-    expect(row.day).toBe(new Date().toISOString().slice(0, 7));
+    expect(row.month).toBe(new Date().toISOString().slice(0, 7));
     await db()
       .update(schema.companionUsage)
       .set({ costCents: COMPANION_QUOTA.nearLimitCents })
@@ -548,7 +596,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
     expect(await failed.text()).toContain("event: error");
     // The model declining is told apart from a reply that broke off, so the reader is not asked to try the same thing again.
     const declined = await call(
-      apiWith(throwingCaller(new companion.CompanionRefused())),
+      apiWith(throwingCaller(new companion.CompanionFailed("refusal"))),
       "u_over",
       {
         action: "chat",
@@ -581,7 +629,7 @@ describe("companion route (forged x-test-user session, API-contract layer)", () 
       code: string;
       resets_at?: string;
     };
-    expect(refused.code).toBe("quota");
+    expect(refused.code).toBe("ai_quota");
     expect(refused.resets_at).toBeTruthy();
     await Promise.all(results.map((r) => r.text().catch(() => "")));
     expect((await usage()).requests).toBe(3);

@@ -1,9 +1,8 @@
 import {
-  isValidUsername,
   normalizeUsername,
   useChangeUsername,
   useUpdateMe,
-  useUsernameAvailable,
+  useUsernameStatus,
   USERNAME_HINT,
 } from "@foxing/client";
 import { useId, useState } from "react";
@@ -112,18 +111,8 @@ export function UsernameSection({ initial }: { initial: string }) {
   const { run, pending, error } = useChangeUsername();
   const inputId = useId();
   const normalized = normalizeUsername(value);
-  const changed = normalized !== saved;
-  const valid = isValidUsername(normalized);
-  const available = useUsernameAvailable(normalized, changed && valid);
-  const avail = !changed
-    ? "idle"
-    : !valid
-      ? "invalid"
-      : available === null
-        ? "checking"
-        : available
-          ? "available"
-          : "taken";
+  const avail = useUsernameStatus(value, saved);
+  const free = avail === "available" || avail === "unchecked";
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -175,7 +164,7 @@ export function UsernameSection({ initial }: { initial: string }) {
           </span>
         </label>
         <SubmitRow
-          disabled={!(changed && avail === "available") || pending}
+          disabled={!free || pending}
           pending={pending}
           label="Change username"
           pendingLabel="Saving..."

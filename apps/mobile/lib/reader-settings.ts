@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
 
 export type CanvasTheme = "default" | "sepia" | "dark" | "oled";
 export type FontSizeStep = "xs" | "s" | "m" | "l" | "xl" | "2xl" | "3xl";
@@ -27,15 +28,15 @@ export const FONT_SIZE_PX: Record<FontSizeStep, number> = {
   "3xl": 30,
 };
 
-const STORAGE_PREFIX = "foxing.reader-prefs.";
+const key = (kind: "prefs" | "themes", userId: string | null) => `reader.${userId}.${kind}`;
 
-function key(userId: string | null): string {
-  return `${STORAGE_PREFIX}${userId ?? "anon"}`;
+async function save(at: string, value: unknown): Promise<void> {
+  await AsyncStorage.setItem(at, JSON.stringify(value)).catch(Sentry.captureException);
 }
 
 export async function loadPrefs(userId: string | null): Promise<ReaderPrefs> {
   try {
-    const raw = await AsyncStorage.getItem(key(userId));
+    const raw = await AsyncStorage.getItem(key("prefs", userId));
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
     // Merge so newly added prefs default rather than undefined for existing users.
@@ -45,13 +46,8 @@ export async function loadPrefs(userId: string | null): Promise<ReaderPrefs> {
   }
 }
 
-export async function savePrefs(userId: string | null, prefs: ReaderPrefs): Promise<void> {
-  try {
-    await AsyncStorage.setItem(key(userId), JSON.stringify(prefs));
-  } catch (e) {
-    console.warn("[reader-settings] save failed:", e);
-  }
-}
+export const savePrefs = (userId: string | null, prefs: ReaderPrefs) =>
+  save(key("prefs", userId), prefs);
 
 export interface SavedTheme {
   id: string;
@@ -60,7 +56,8 @@ export interface SavedTheme {
   isPreset?: boolean;
 }
 
-const SAVED_KEY_PREFIX = "foxing.reader-themes.";
+/** A reader deletes one to save another. */
+export const MAX_THEMES = 5;
 
 export const PRESET_THEMES: SavedTheme[] = [
   {
@@ -83,7 +80,7 @@ export const PRESET_THEMES: SavedTheme[] = [
   },
   {
     id: "preset-low-vision",
-    name: "Low Vision",
+    name: "Low vision",
     isPreset: true,
     prefs: { ...DEFAULT_PREFS, fontSize: "3xl" },
   },
@@ -91,17 +88,14 @@ export const PRESET_THEMES: SavedTheme[] = [
 
 export async function loadSavedThemes(userId: string | null): Promise<SavedTheme[]> {
   try {
-    const raw = await AsyncStorage.getItem(`${SAVED_KEY_PREFIX}${userId ?? "anon"}`);
+    const raw = await AsyncStorage.getItem(key("themes", userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SavedTheme[];
-    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-export async function saveCustomTheme(userId: string | null, theme: SavedTheme): Promise<void> {
-  const existing = await loadSavedThemes(userId);
-  const next = [theme, ...existing.filter((t) => t.id !== theme.id)].slice(0, 5);
-  await AsyncStorage.setItem(`${SAVED_KEY_PREFIX}${userId ?? "anon"}`, JSON.stringify(next));
-}
+export const saveThemes = (userId: string | null, themes: SavedTheme[]): Promise<void> =>
+  save(key("themes", userId), themes);

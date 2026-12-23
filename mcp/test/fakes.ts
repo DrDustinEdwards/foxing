@@ -3,7 +3,7 @@
  * The fake records every request so a test can assert exactly what was sent.
  */
 import type { AuditRow } from "@dustinedwards/site-runtime/audit-log";
-import type { Caller } from "../src/auth.ts";
+import type { McpCaller } from "@dustinedwards/site-runtime/mcp-server";
 import type { ToolEnv } from "../src/tool-kit.ts";
 
 export const TOKEN = "t".repeat(40);
@@ -82,9 +82,9 @@ export function freshEnv(foxing: FakeFoxing, log: FakeLog): ToolEnv {
 
 const adminProps = { email: ADMIN_EMAIL };
 
-export const WRITER: Caller = {
+export const WRITER: McpCaller = {
   kind: "admin",
   props: adminProps,
   scopes: ["foxing.read", "foxing.write"],
 };
-export const READER: Caller = { kind: "admin", props: adminProps, scopes: ["foxing.read"] };
+export const READER: McpCaller = { kind: "admin", props: adminProps, scopes: ["foxing.read"] };

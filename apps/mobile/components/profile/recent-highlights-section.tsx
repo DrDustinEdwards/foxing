@@ -2,7 +2,8 @@ import type * as W from "@foxing/types";
 import { View, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { Section } from "@/components/profile/profile-section";
+import { SectionBlock } from "@/components/ui/section-label";
+import { CARD } from "@/components/ui/card";
 
 export function RecentHighlightsSection({
   highlights,
@@ -13,12 +14,13 @@ export function RecentHighlightsSection({
 }) {
   const colors = useColors();
   return (
-    <Section title="Recent Highlights" actionLabel="View all" onAction={onViewAll}>
+    <SectionBlock
+      inset={0}
+      title="Recent highlights"
+      action={{ label: "View all", onPress: onViewAll }}
+    >
       {highlights.map((h) => (
-        <View
-          key={h.id}
-          className="mb-2 rounded-2xl p-3 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-        >
+        <View key={h.id} className={`${CARD} mb-2 p-3`}>
           <Text
             style={{
               fontFamily: Fonts.body,
@@ -46,6 +48,6 @@ export function RecentHighlightsSection({
           ) : null}
         </View>
       ))}
-    </Section>
+    </SectionBlock>
   );
 }

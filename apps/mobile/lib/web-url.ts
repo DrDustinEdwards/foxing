@@ -1,3 +1,9 @@
+/** The Foxing this build talks to; a preview build names its own. */
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://foxing.app";
+
+/** A page of its website. */
+export const webPage = (path: string) => `${API_URL}/${path}`;
+
 /** The URL when it is an http(s) link, else null: an `openURL` or a saved link never takes another scheme (tel:, intent:, file:). */
 export function webUrlOrNull(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -16,21 +22,6 @@ export function stripeUrlOrNull(value: string | null | undefined): string | null
   const { hostname } = new URL(url);
   return hostname === "stripe.com" || hostname.endsWith(".stripe.com") ? url : null;
 }
-
-/** The link that admits a reader to a club: the invite link when the club has a code to give, else its page. */
-export function clubInviteUrl(club: {
-  id: string;
-  slug?: string | null;
-  joinCode?: string | null;
-}) {
-  return club.joinCode
-    ? `foxing.app/join/${club.joinCode}`
-    : `foxing.app/reads/${club.slug ?? club.id}`;
-}
-
-/** A book club's own page on the website, for a share. A read's stays foxing.app/reads/<slug>. */
-export const bookClubUrl = (club: { id: string; slug?: string | null }) =>
-  `foxing.app/clubs/${club.slug ?? club.id}`;
 
 /** Where an invite code waits while the person signs in (AsyncStorage); the root layout returns them to it once. */
 export const PENDING_JOIN_KEY = "pending_join_code";

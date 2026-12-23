@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { ClubSheet } from "@/components/clubs/club-sheet";
 import { BookSearch } from "@/components/reads/book-search";
 import { JoinLink } from "@/components/reads/lead-details";
-import { Line, Problem, TextField, confirmAct } from "@/components/reads/lead-ui";
+import { Line, Problem, TextField, confirmAct } from "@/components/ui/form-parts";
 import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
@@ -19,6 +19,7 @@ import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { shareFromApi } from "@/lib/share-file";
 import { readRow, startedReadPath } from "@/lib/club-words";
+import { failedRequestMessage } from "@foxing/client";
 
 export type ClubLeaderPage = BookClubMemberPage & {
   leading: NonNullable<BookClubMemberPage["leading"]>;
@@ -47,7 +48,7 @@ function NextBookSheet({
     const made = await start.run({ clubId, bookId });
     if (!made) return;
     close();
-    router.push(startedReadPath(made.read) as never);
+    router.push(startedReadPath(made.read));
   }
 
   return (
@@ -69,7 +70,7 @@ function NextBookSheet({
           <Line>Every member gets a seat and is told. Readers go at their own pace.</Line>
           <View className="flex-row flex-wrap" style={{ gap: 10 }}>
             <Button
-              label={start.pending ? "Starting..." : "Read this book"}
+              label={start.pending ? "Starting…" : "Read this book"}
               disabled={start.pending}
               onPress={() => void begin(book.id)}
             />
@@ -135,8 +136,8 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
 
   function file(name: "members" | "books") {
     setFileError(null);
-    shareFromApi(`/clubs/${club.id}/${name}.csv`, "text/csv", club.name).catch(() =>
-      setFileError("The file did not load. Try again in a moment."),
+    shareFromApi(`/clubs/${club.id}/${name}.csv`, "text/csv", club.name).catch((e) =>
+      setFileError(failedRequestMessage(e)),
     );
   }
 

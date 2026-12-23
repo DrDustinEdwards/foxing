@@ -1,19 +1,34 @@
-import { Share } from "react-native";
 import { useRouter } from "expo-router";
 import { ImageSquare, Link as LinkIcon, Megaphone } from "phosphor-react-native";
 import type * as W from "@foxing/types";
 import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
+import { shareText } from "@/lib/share-file";
+import { webPage } from "@/lib/web-url";
 
 export function BookShareMenu({
   book,
+  progressPct,
   visible,
   onClose,
 }: {
   book: W.BookPage["book"];
+  progressPct: number;
   visible: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
+  const card = (type: "quote" | "reading") =>
+    router.push({
+      pathname: "/quote-card",
+      params: {
+        type,
+        bookId: book.id,
+        bookTitle: book.title,
+        author: book.author,
+        coverUrl: book.coverUrl ?? "",
+        ...(progressPct > 0 ? { progress: String(progressPct / 100) } : {}),
+      },
+    });
   return (
     <BottomSheetMenu
       visible={visible}
@@ -22,33 +37,21 @@ export function BookShareMenu({
       items={[
         {
           id: "quote",
-          label: "Create Quote Card",
+          label: "Create quote card",
           Icon: ImageSquare,
-          onPress: () => {
-            router.push(
-              `/quote-card?bookId=${book.id}&bookTitle=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}` as never,
-            );
-          },
+          onPress: () => card("quote"),
         },
         {
           id: "reading",
-          label: "I'm Reading This",
+          label: "I'm reading this",
           Icon: Megaphone,
-          onPress: () =>
-            void Share.share({
-              message: `I'm reading "${book.title}" by ${book.author} on Foxing. https://foxing.app/books/${book.slug}`,
-            }).catch(() => {
-              /* user canceled */
-            }),
+          onPress: () => card("reading"),
         },
         {
           id: "link",
           label: "Share link",
           Icon: LinkIcon,
-          onPress: () =>
-            void Share.share({ message: `https://foxing.app/books/${book.slug}` }).catch(() => {
-              /* user canceled */
-            }),
+          onPress: () => shareText(webPage(`books/${book.slug}`)),
         },
       ]}
     />

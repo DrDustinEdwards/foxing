@@ -1,10 +1,14 @@
+import { act } from "react";
 import { expect, test, vi } from "vitest";
+import { renderHook } from "../../../packages/client/test/render-hook";
 
 const store = vi.hoisted(() => ({
   status: "SHARED" as string | null,
   range: { lowerBound: 13 as number | null, upperBound: 15 as number | null },
   sent: true,
   asked: false,
+  eligible: true,
+  failure: null as string | null,
   run: vi.fn(),
   fire: vi.fn(),
 }));
@@ -12,26 +16,29 @@ vi.mock("@foxing/client", () => ({
   useConfirmAdult: () => ({ run: store.fire, pending: false, error: null }),
   useSendAgeSignal: () => ({ run: store.run, pending: false, error: null }),
 }));
+const reported = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/react-native", () => ({ captureException: reported }));
 vi.mock("expo-age-range", () => ({
+  isEligibleForAgeFeaturesAsync: async () => store.eligible,
   requestAgeSignalsAccessAsync: async () => {
     store.asked = true;
     return store.status;
   },
-  requestAgeRangeAsync: async () => store.range,
+  requestAgeRangeAsync: async () => {
+    if (store.failure) throw Object.assign(new Error("store"), { code: store.failure });
+    return store.range;
+  },
 }));
-const effects = vi.hoisted(() => [] as { run: () => void; deps: unknown[] }[]);
-vi.mock("react", () => ({
-  useState: (v: unknown) => [v, () => {}],
-  useEffect: (run: () => void, deps: unknown[]) => void effects.push({ run, deps }),
-}));
-vi.mock("react-native", () => ({ Platform: { OS: "android", Version: 36 } }));
+const Platform = vi.hoisted(() => ({ OS: "android", Version: 36 as number | string }));
+vi.mock("react-native", () => ({ Platform }));
 
-const {
-  ageSignal,
-  stopsConfirm,
-  useConfirmAdultHere: confirmHere,
-  useStoreAge: storeAge,
-} = await import("../lib/store-age");
+const { ageSignal, stopsConfirm, useConfirmAdultHere, useStoreAge } =
+  await import("../lib/store-age");
+
+const confirm = (adult?: boolean) => {
+  const hook = renderHook(useConfirmAdultHere);
+  return act(() => hook.now.run(adult));
+};
 
 async function tap(over: Partial<typeof store>, adult?: boolean) {
   Object.assign(
@@ -41,7 +48,7 @@ async function tap(over: Partial<typeof store>, adult?: boolean) {
   );
   store.run.mockReset().mockImplementation(async () => (store.sent ? { ok: true } : undefined));
   store.fire.mockReset().mockImplementation(async () => ({ adultConfirmedAt: 1 }));
-  return confirmHere().run(adult);
+  return confirm(adult);
 }
 
 test("a reader who said 18 before is asked of the store again, and not for their word again", async () => {
@@ -114,18 +121,18 @@ test("an under-18 answer that was not sent stops the confirm; a sent one, or an 
 async function signIn(userId: string | undefined, over: Partial<typeof store> = {}) {
   Object.assign(store, { range: { lowerBound: 13, upperBound: 15 }, asked: false }, over);
   store.run.mockReset();
-  effects.length = 0;
-  storeAge(userId);
-  effects.forEach((effect) => effect.run());
-  await new Promise((done) => setTimeout(done));
+  const hook = renderHook(() => useStoreAge(userId));
+  await act(() => new Promise((done) => setTimeout(done)));
+  hook.rerender();
+  await act(() => new Promise((done) => setTimeout(done)));
 }
 
 test("a signed-in reader the store says is under 18 is told to the server, with no screen of Google's shown", async () => {
   await signIn("u1");
   expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 13, upperBound: 15 });
   expect(store.asked).toBe(false);
-  // Asked again only for another reader.
-  expect(effects[0].deps).toEqual(["u1", store.run]);
+  // Another render of the same reader does not ask again.
+  expect(store.run).toHaveBeenCalledTimes(1);
 });
 
 test("at sign-in nothing is sent for an adult, with nobody signed in, or with no answer", async () => {
@@ -148,5 +155,20 @@ test("Apple's range that starts at 18 is an adult's, whatever its upper gate", (
 test("the step stops when the server refuses the reader's word", async () => {
   Object.assign(store, { status: "NOT_SHARED" });
   store.fire.mockReset().mockImplementation(async () => undefined);
-  expect(await confirmHere().run()).toBe(false);
+  expect(await confirm()).toBe(false);
+});
+
+test("an iPhone is asked at sign-in only where age rules apply, and only a store that broke is reported", async () => {
+  Object.assign(Platform, { OS: "ios", Version: "26.1" });
+  const range = { lowerBound: null, upperBound: 18 };
+  await signIn("u1", { range });
+  expect(store.run).toHaveBeenCalledWith({ source: "apple", lowerBound: null, upperBound: 17 });
+  await signIn("u1", { range, eligible: false });
+  expect(store.run).not.toHaveBeenCalled();
+  await signIn("u1", { eligible: true, failure: "ERR_AGE_RANGE_USER_DECLINED" });
+  expect(reported).not.toHaveBeenCalled();
+  await signIn("u1", { failure: "ERR_AGE_RANGE_INVALID_REQUEST" });
+  expect(reported).toHaveBeenCalledTimes(1);
+  store.failure = null;
+  Object.assign(Platform, { OS: "android", Version: 36 });
 });

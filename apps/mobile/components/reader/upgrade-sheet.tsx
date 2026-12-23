@@ -8,7 +8,7 @@ import { Fonts } from "@/constants/fonts";
 interface UpgradeSheetProps {
   visible: boolean;
   onClose: () => void;
-  feature?: string;
+  feature: string | null;
 }
 
 export function UpgradeSheet({ visible, onClose, feature }: UpgradeSheetProps) {

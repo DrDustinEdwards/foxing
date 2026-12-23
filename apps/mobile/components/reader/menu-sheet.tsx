@@ -1,6 +1,5 @@
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { useEffect, useState } from "react";
-import { View, Text, Pressable, Share } from "react-native";
+import { SheetScaffold, useAfterClose } from "@/components/ui/sheet-scaffold";
+import { View, Text, Pressable } from "react-native";
 import {
   ClockCounterClockwise,
   Users,
@@ -11,12 +10,11 @@ import {
   Moon,
   SpeakerHigh,
   ChatCircle,
-  Lock,
   type Icon,
 } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { SectionLabel } from "@/components/ui/section-label";
+import { shareText } from "@/lib/share-file";
 import { LockBadge } from "./floating-pill-parts";
 
 export type CompanionTool = "story_so_far" | "character_map";
@@ -27,7 +25,7 @@ export type MenuAction =
   | "highlights"
   | "vocabulary"
   | "quote-card"
-  | "my-clubs"
+  | "my-read"
   | "listen"
   | "sleep-timer";
 
@@ -36,25 +34,7 @@ export const COMPANION_TOOL_TITLES: Record<CompanionTool, string> = {
   character_map: "Characters so far",
 };
 
-export type MenuInitialView = "secondary" | "companion";
-
-interface MenuSheetProps {
-  visible: boolean;
-  bookTitle: string;
-  bookAuthor: string;
-  currentChapterTitle?: string;
-  initialView?: MenuInitialView;
-  clubsReadingThis?: Array<{ id: string; name: string }>;
-  onAction: (action: MenuAction) => void;
-  locked?: boolean;
-  onUpgrade?: (feature: string) => void;
-  onClose: () => void;
-}
-
-const GATED_AI = new Set<MenuAction>([
-  "ask-chat",
-  ...(Object.keys(COMPANION_TOOL_TITLES) as CompanionTool[]),
-]);
+export type MenuView = "secondary" | "companion";
 
 interface MenuItem {
   key: MenuAction | "share";
@@ -64,175 +44,84 @@ interface MenuItem {
 
 const SECONDARY: MenuItem[] = [
   { key: "listen", Icon: SpeakerHigh, label: "Listen" },
-  { key: "sleep-timer", Icon: Moon, label: "Sleep Timer" },
+  { key: "sleep-timer", Icon: Moon, label: "Sleep timer" },
   { key: "highlights", Icon: Highlighter, label: "Highlights" },
   { key: "vocabulary", Icon: Books, label: "Vocabulary" },
-  { key: "quote-card", Icon: ImageSquare, label: "Quote Card" },
+  { key: "quote-card", Icon: ImageSquare, label: "Quote card" },
   { key: "share", Icon: ShareIcon, label: "Share" },
 ];
 
-const BOOK_TOOLS: MenuItem[] = [
-  { key: "story_so_far", Icon: ClockCounterClockwise, label: "Story so far" },
-  { key: "character_map", Icon: Users, label: "Characters" },
+/** What the AI companion does: Foxing Plus, every one. */
+const COMPANION: MenuItem[] = [
+  { key: "ask-chat", Icon: ChatCircle, label: "Ask a question" },
+  {
+    key: "story_so_far",
+    Icon: ClockCounterClockwise,
+    label: COMPANION_TOOL_TITLES.story_so_far,
+  },
+  { key: "character_map", Icon: Users, label: COMPANION_TOOL_TITLES.character_map },
 ];
 
 export function MenuSheet({
   visible,
+  view,
   bookTitle,
   bookAuthor,
-  currentChapterTitle,
-  initialView = "secondary",
-  clubsReadingThis,
+  chapterTitle,
+  inRead,
   onAction,
   locked,
   onUpgrade,
   onClose,
-}: MenuSheetProps) {
+}: {
+  visible: boolean;
+  view: MenuView;
+  bookTitle: string;
+  bookAuthor: string;
+  chapterTitle: string;
+  /** The reader holds a seat in a read of this book. */
+  inRead: boolean;
+  onAction: (action: MenuAction) => void;
+  locked: boolean;
+  onUpgrade: (feature: string) => void;
+  onClose: () => void;
+}) {
   const colors = useColors();
-  const [showCompanion, setShowCompanion] = useState(initialView === "companion");
-  // Resync on open so a different entry point does not show the previous view.
-  useEffect(() => {
-    if (visible) {
-      // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
-      setShowCompanion(initialView === "companion");
-    }
-  }, [visible, initialView]);
+  const { choose, onDismiss } = useAfterClose(onClose);
+  const companion = view === "companion";
+  const items: MenuItem[] = companion
+    ? COMPANION
+    : [
+        ...SECONDARY,
+        ...(inRead ? [{ key: "my-read" as const, Icon: Users, label: "My read" }] : []),
+      ];
 
-  async function handleShare() {
-    try {
-      const message = currentChapterTitle
-        ? `I'm reading ${bookTitle} by ${bookAuthor}, currently in "${currentChapterTitle}".`
-        : `I'm reading ${bookTitle} by ${bookAuthor}.`;
-      await Share.share({ message });
-    } catch (e) {
-      console.warn("[menu] share failed", e);
-    }
+  function select({ key, label }: MenuItem) {
+    if (companion && locked) onUpgrade(label);
+    else if (key !== "share") onAction(key);
+    else
+      shareText(
+        `I'm reading ${bookTitle} by ${bookAuthor}${chapterTitle ? `, currently in "${chapterTitle}"` : ""}.`,
+      );
   }
-
-  function handleSelect(key: MenuItem["key"], label?: string) {
-    if (key === "share") {
-      void handleShare();
-      onClose();
-      return;
-    }
-    if (locked && GATED_AI.has(key)) {
-      onUpgrade?.(label ?? "This feature");
-      return;
-    }
-    onAction(key);
-  }
-
-  function handleClose() {
-    setShowCompanion(false);
-    onClose();
-  }
-
-  const secondaryWithClubs: MenuItem[] = clubsReadingThis?.length
-    ? [...SECONDARY, { key: "my-clubs", Icon: Users, label: "My Clubs" }]
-    : SECONDARY;
 
   return (
     <SheetScaffold
       visible={visible}
-      onClose={handleClose}
+      onClose={onClose}
+      onDismiss={onDismiss}
       variant="bottom"
       scroll={false}
-      accessibilityLabel="Reader menu"
-      closeLabel="Close menu"
-      bottomGap={showCompanion ? 4 : 12}
-      header={
-        <View
-          style={{
-            alignSelf: "center",
-            width: 36,
-            height: 4,
-            borderRadius: 2,
-            backgroundColor: colors.borderSubtle,
-            marginTop: 2,
-            marginBottom: 10,
-          }}
-        />
-      }
+      title={companion ? "Companion" : "This book"}
     >
-      {showCompanion ? (
-        <View>
-          <View style={{ paddingHorizontal: 12 }}>
-            <SectionLabel style={{ marginTop: 4, marginBottom: 8, paddingHorizontal: 4 }}>
-              This book
-            </SectionLabel>
-            {/* Prominent standalone Ask/Chat entry: opens the companion
-               in general mode (book + chapter context, no seed). */}
-            <Pressable
-              onPress={() => handleSelect("ask-chat", "Ask")}
-              accessibilityRole="button"
-              accessibilityLabel={locked ? "Ask a question, Plus feature" : "Ask a question"}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                backgroundColor: colors.brandUi,
-                borderRadius: 14,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                marginBottom: 12,
-              }}
-            >
-              <ChatCircle color={colors.textOnBrand} size={20} weight="fill" />
-              <View style={{ marginLeft: 10, flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: Fonts.uiMedium,
-                    fontSize: 14,
-                    color: colors.textOnBrand,
-                  }}
-                >
-                  Ask a question
-                </Text>
-              </View>
-              {locked ? <Lock color={colors.textOnBrand} size={16} weight="fill" /> : null}
-            </Pressable>
-            <Row items={BOOK_TOOLS} onSelect={handleSelect} locked={locked} />
-          </View>
-        </View>
-      ) : (
-        <View style={{ paddingHorizontal: 12 }}>
-          <Row items={secondaryWithClubs} onSelect={handleSelect} />
-        </View>
-      )}
-    </SheetScaffold>
-  );
-}
-
-interface RowProps {
-  items: MenuItem[];
-  onSelect: (key: MenuItem["key"], label: string) => void;
-  locked?: boolean;
-}
-
-function Row({ items, onSelect, locked }: RowProps) {
-  const colors = useColors();
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-      }}
-    >
-      {items.map((item) => {
-        const isLocked = !!locked && GATED_AI.has(item.key as MenuAction);
-        return (
+      <View className="flex-row flex-wrap" style={{ paddingHorizontal: 12 }}>
+        {items.map((item) => (
           <Pressable
             key={item.key}
-            onPress={() => onSelect(item.key, item.label)}
+            onPress={() => choose(() => select(item))}
             accessibilityRole="button"
-            accessibilityLabel={isLocked ? `${item.label}, Plus feature` : item.label}
-            style={{
-              width: "30.5%",
-              alignItems: "center",
-              paddingVertical: 10,
-              marginBottom: 4,
-              borderRadius: 14,
-            }}
+            accessibilityLabel={companion && locked ? `${item.label}, Plus feature` : item.label}
+            style={{ width: "33.3%", alignItems: "center", paddingVertical: 10 }}
           >
             <View
               style={{
@@ -245,22 +134,23 @@ function Row({ items, onSelect, locked }: RowProps) {
                 marginBottom: 6,
               }}
             >
-              <item.Icon color={colors.brandUi} size={20} weight="regular" />
-              {isLocked ? <LockBadge colors={colors} size={16} /> : null}
+              <item.Icon color={colors.brandUi} size={20} />
+              {companion && locked ? <LockBadge size={16} /> : null}
             </View>
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               style={{
                 fontFamily: Fonts.uiMedium,
-                fontSize: 11,
+                fontSize: 12,
                 color: colors.textSecondary,
+                textAlign: "center",
               }}
             >
               {item.label}
             </Text>
           </Pressable>
-        );
-      })}
-    </View>
+        ))}
+      </View>
+    </SheetScaffold>
   );
 }

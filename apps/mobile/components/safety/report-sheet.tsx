@@ -1,12 +1,14 @@
 import { REPORT_REASONS, useBlock, useReport } from "@foxing/client";
 import type { ReportReason, ReportTarget } from "@foxing/types";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
-import { FieldLabel, SheetError, inputStyle } from "@/components/ui/form-field";
+import { Text, View } from "react-native";
+import { FieldLabel, Problem, TextField } from "@/components/ui/form-parts";
 import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { Button } from "@/components/ui/button";
+import { personName } from "@foxing/client/read-words";
 
 export interface Writer {
   id: string;
@@ -34,11 +36,11 @@ export function ReportSheet({
 }) {
   const colors = useColors();
   const [step, setStep] = useState<Step>("report");
-  const [reason, setReason] = useState<ReportReason>("spam");
+  const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const report = useReport();
   const block = useBlock();
-  const name = person?.displayName ?? person?.username ?? "this reader";
+  const name = personName(person, "this reader");
   const pending = report.pending || block.pending;
   const error = step === "block" ? block.error : report.error;
   const body = { fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary, lineHeight: 22 };
@@ -48,6 +50,7 @@ export function ReportSheet({
     report.reset();
     block.reset();
     setStep("report");
+    setReason(null);
     setNote("");
     onClose();
   };
@@ -60,34 +63,13 @@ export function ReportSheet({
         close();
         onBlocked?.();
       }
-    } else if (await report.run({ targetType, targetId, reason, note: note.trim() || undefined })) {
+    } else if (
+      reason &&
+      (await report.run({ targetType, targetId, reason, note: note.trim() || undefined }))
+    ) {
       setStep("sent");
     }
   }
-
-  const button = (label: string, onPress: () => void, fill?: string) => (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      disabled={pending}
-      className="px-5 py-2 rounded-full border"
-      style={{
-        backgroundColor: fill ?? colors.bgSurface,
-        borderColor: fill ?? colors.borderInteractive,
-        opacity: pending ? 0.7 : 1,
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 14,
-          color: fill ? colors.textOnBrand : colors.textPrimary,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
 
   return (
     <SheetScaffold
@@ -95,9 +77,7 @@ export function ReportSheet({
       onClose={close}
       variant="bottom"
       title={step === "block" ? `Block ${name}` : "Report"}
-      accessibilityLabel={step === "block" ? `Block ${name}` : "Report"}
-      closeLabel="Close"
-      contentContainerStyle={{ paddingHorizontal: 20 }}
+      contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
     >
       {step === "block" ? (
         <Text style={body}>Block {name}? You will not see what they write.</Text>
@@ -118,33 +98,33 @@ export function ReportSheet({
               />
             ))}
           </View>
-          <TextInput
+          <TextField
+            label="Add a note (optional)"
+            tall={72}
             value={note}
             onChangeText={setNote}
             maxLength={500}
-            multiline
-            placeholder="Add a note (optional)"
-            accessibilityLabel="Add a note (optional)"
-            placeholderTextColor={colors.textTertiary}
-            style={{
-              ...inputStyle(colors),
-              height: 72,
-              marginTop: 12,
-              textAlignVertical: "top",
-            }}
           />
         </>
       )}
-      {error ? <SheetError message={error} /> : null}
-      <View className="flex-row flex-wrap items-center" style={{ gap: 8, marginTop: 16 }}>
-        {step === "block"
-          ? button("Block", () => void submit(), colors.error)
-          : button(step === "sent" ? "Done" : "Send report", () => void submit(), colors.brandUi)}
-        {step === "block"
-          ? button("Cancel", () => setStep("report"))
-          : person
-            ? button(`Block ${name}`, () => setStep("block"))
-            : null}
+      <Problem error={error} />
+      <View className="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+        <Button
+          label={step === "block" ? "Block" : step === "sent" ? "Done" : "Send report"}
+          destructive={step === "block"}
+          disabled={pending || (step === "report" && !reason)}
+          onPress={() => void submit()}
+        />
+        {step === "block" ? (
+          <Button quiet label="Cancel" disabled={pending} onPress={() => setStep("report")} />
+        ) : person ? (
+          <Button
+            quiet
+            label={`Block ${name}`}
+            disabled={pending}
+            onPress={() => setStep("block")}
+          />
+        ) : null}
       </View>
     </SheetScaffold>
   );

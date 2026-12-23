@@ -1,8 +1,7 @@
 import { reserveSettle } from "@dustinedwards/site-runtime/ai-caps";
-import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { COMPANION_QUOTA } from "../config/companion";
-import type { Db } from "../db";
+import { type Db, inList, insertChunks } from "../db";
 import {
   bookAiCache,
   bookChapters,
@@ -12,6 +11,7 @@ import {
   companionThreads,
   companionUsage,
 } from "../schema";
+import { DAY_MS } from "../time";
 
 export type CompanionThread = typeof companionThreads.$inferSelect;
 export type CompanionMessageRow = typeof companionMessages.$inferSelect;
@@ -112,7 +112,18 @@ export async function upsertCachedAction(
     .values({ bookId, action, content, model, generatedAt: new Date() })
     .onConflictDoUpdate({
       target: [bookAiCache.bookId, bookAiCache.action],
-      set: { content, model, generatedAt: new Date(), checkFailedAt: null },
+      // New text has not been checked: what was found in the old one goes with it.
+      set: {
+        content,
+        model,
+        generatedAt: new Date(),
+        checkedAt: null,
+        checkFailedAt: null,
+        verdict: null,
+        issues: null,
+        original: null,
+        costMicros: null,
+      },
     });
 }
 
@@ -149,7 +160,7 @@ export async function saveFactCheck(
 }
 
 /** How long a fact-check that gave up on a book's text is left alone before the daily sweep tries it again (a model outage or a reply that was cut off may well be gone by then; a text that keeps failing costs one billed attempt set per window, not per day). */
-export const FACT_CHECK_RETRY_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+export const FACT_CHECK_RETRY_AFTER_MS = 14 * DAY_MS;
 
 /** Catalog books with a cached text not yet checked, skipping a text the check gave up on inside the retry window. */
 export async function findBooksNeedingFactCheck(
@@ -192,12 +203,12 @@ export async function reserveUsage(
   cents: number,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const day = now.toISOString().slice(0, 7); // the UTC month, YYYY-MM
+  const month = now.toISOString().slice(0, 7); // UTC, YYYY-MM
   const result = await db
     .insert(companionUsage)
-    .values({ userId, day, costCents: cents, requests: 1 })
+    .values({ userId, month, costCents: cents, requests: 1 })
     .onConflictDoUpdate({
-      target: [companionUsage.userId, companionUsage.day],
+      target: [companionUsage.userId, companionUsage.month],
       set: {
         costCents: sql`${companionUsage.costCents} + ${cents}`,
         requests: sql`${companionUsage.requests} + 1`,
@@ -206,21 +217,21 @@ export async function reserveUsage(
     })
     .run();
   // A skipped DO UPDATE changes no row (no trigger on this table can inflate the count).
-  return result.meta.changes > 0 ? day : null;
+  return result.meta.changes > 0 ? month : null;
 }
 
 /** Settle a reservation to the real cost. Returns whether the reader has now used most of the month, for the one-line notice. */
 export async function settleUsage(
   db: Db,
   userId: string,
-  day: string,
+  month: string,
   reservedCents: number,
   actualCents: number,
 ): Promise<boolean> {
   const [row] = await db
     .update(companionUsage)
     .set({ costCents: sql`max(0, ${companionUsage.costCents} + ${actualCents - reservedCents})` })
-    .where(and(eq(companionUsage.userId, userId), eq(companionUsage.day, day)))
+    .where(and(eq(companionUsage.userId, userId), eq(companionUsage.month, month)))
     .returning({ costCents: companionUsage.costCents });
   return (row?.costCents ?? 0) >= COMPANION_QUOTA.nearLimitCents;
 }
@@ -229,8 +240,8 @@ export async function settleUsage(
 export function companionQuota<T>(db: Db, userId: string, now: Date = new Date()) {
   return reserveSettle<T, string>({
     reserve: (cents) => reserveUsage(db, userId, cents, now),
-    settle: async (day, reserved, actual) => {
-      await settleUsage(db, userId, day, reserved, actual);
+    settle: async (month, reserved, actual) => {
+      await settleUsage(db, userId, month, reserved, actual);
     },
   });
 }
@@ -253,6 +264,32 @@ export async function upsertDigest(
       target: chapterDigests.chapterId,
       set: { ...digest, createdAt: new Date() },
     });
+}
+
+/** Marks chapters as waiting on the queue: a row with no text hash, newest mark kept. A digest already made stays. */
+export async function markDigestsQueued(
+  db: Db,
+  chapterIds: string[],
+  model: string,
+): Promise<void> {
+  const rows = chapterIds.map((chapterId) => ({
+    chapterId,
+    textHash: "",
+    summary: "",
+    characters: [],
+    model,
+  }));
+  for (const insert of insertChunks(rows, (some) =>
+    db
+      .insert(chapterDigests)
+      .values(some)
+      .onConflictDoUpdate({
+        target: chapterDigests.chapterId,
+        set: { createdAt: new Date() },
+        setWhere: eq(chapterDigests.textHash, ""),
+      }),
+  ))
+    await insert;
 }
 
 /** Switching AI off for a book removes what the model made from its text. */

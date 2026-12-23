@@ -1,11 +1,13 @@
-// Book clubs (book-clubs.ts in @foxing/types) and a book's forum. Its own entry, not part of the barrel, so the pages that never show a club do not load
-// it. A club's seats, talk, polls and people are the read hooks with the club's id: useJoinRead, useLeaveRead, useReadPeople,
+// Book clubs (book-clubs.ts in @foxing/types), a book's forum, and what reads and clubs share on their own pages: invites, joining, the
+// welcome, ratings, "For you", reading together, and a meeting's preparation. Its own entry, not part of the barrel, so the pages that
+// show none of these do not load it. A club's seats, talk, polls and people are the read hooks with the club's id: useJoinRead, useLeaveRead, useReadPeople,
 // useCreateThread and the rest.
 import type * as W from "@foxing/types";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
@@ -13,7 +15,6 @@ import { useCreatePoll } from "./read-talk";
 import { useReadPeople } from "./reads";
 import { ratingsWords } from "./talk-words";
 
-const enc = encodeURIComponent;
 const reads = (): QueryKey[] => [keys.reads, keys.accountClubs];
 
 /** The Book clubs page: the reader's own clubs, then public ones they are not in. */
@@ -57,7 +58,7 @@ export function useBookForum<S extends W.BookForumPage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: keys.bookForum(bookIdOrSlug),
-      queryFn: () => api.get<W.BookForumPage>(`/books/${enc(bookIdOrSlug)}/forum`),
+      queryFn: () => api.get<W.BookForumPage>(path`/books/${bookIdOrSlug}/forum`),
     },
     seed,
   );
@@ -70,7 +71,7 @@ export function useForumChapter(bookIdOrSlug: string, chapterId: string, enabled
     queryKey: [...keys.bookForum(bookIdOrSlug), chapterId],
     enabled,
     queryFn: () =>
-      api.get<W.ReadThreadPage>(`/books/${enc(bookIdOrSlug)}/forum/chapters/${enc(chapterId)}`),
+      api.get<W.ReadThreadPage>(path`/books/${bookIdOrSlug}/forum/chapters/${chapterId}`),
   });
 }
 
@@ -86,8 +87,7 @@ export function useBookClubPage<S extends W.BookClubPage | undefined = undefined
     {
       queryKey: keys.bookClubPage(idOrSlug, code),
       enabled,
-      queryFn: () =>
-        api.get<W.BookClubPage>(`/clubs/${enc(idOrSlug)}${code ? `?code=${enc(code)}` : ""}`),
+      queryFn: () => api.get<W.BookClubPage>(path`/clubs/${idOrSlug}` + qs({ code })),
     },
     seed,
   );
@@ -104,7 +104,7 @@ export function useCreateBookClub() {
 export function useUpdateBookClub() {
   const api = useApi();
   return useWrite<{ clubId: string } & W.UpdateBookClubInput, { club: W.BookClubCard }>({
-    write: ({ clubId, ...fields }) => api.patch(`/clubs/${clubId}`, fields),
+    write: ({ clubId, ...fields }) => api.patch(path`/clubs/${clubId}`, fields),
     invalidates: reads,
   });
 }
@@ -113,7 +113,7 @@ export function useUpdateBookClub() {
 export function useDeleteBookClub() {
   const api = useApi();
   return useWrite<{ clubId: string }, { ok: true }>({
-    write: ({ clubId }) => api.delete(`/clubs/${clubId}`),
+    write: ({ clubId }) => api.delete(path`/clubs/${clubId}`),
     invalidates: reads,
   });
 }
@@ -122,7 +122,7 @@ export function useDeleteBookClub() {
 export function useRestoreBookClub() {
   const api = useApi();
   return useWrite<{ clubId: string }, { club: W.BookClubCard }>({
-    write: ({ clubId }) => api.post(`/clubs/${clubId}/restore`),
+    write: ({ clubId }) => api.post(path`/clubs/${clubId}/restore`),
     invalidates: reads,
   });
 }
@@ -131,7 +131,7 @@ export function useRestoreBookClub() {
 export function useStartClubRead() {
   const api = useApi();
   return useWrite<{ clubId: string } & W.StartClubReadInput, { read: W.ReadInfo }>({
-    write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/reads`, input),
+    write: ({ clubId, ...input }) => api.post(path`/clubs/${clubId}/reads`, input),
     // A poll that started this read shows it, so the club's page is asked again too.
     invalidates: () => [...reads(), keys.readPages],
   });
@@ -142,7 +142,7 @@ export function useClubShelf(clubId: string) {
   const api = useApi();
   return useSeededQuery({
     queryKey: keys.clubShelf(clubId),
-    queryFn: () => api.get<W.ClubShelf>(`/clubs/${clubId}/shelf`),
+    queryFn: () => api.get<W.ClubShelf>(path`/clubs/${clubId}/shelf`),
   });
 }
 
@@ -151,7 +151,7 @@ export function useClubYear(idOrSlug: string, year: number) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.bookClubPage(idOrSlug), "year", year],
-    queryFn: () => api.get<W.ClubYear>(`/clubs/${enc(idOrSlug)}/year/${year}`),
+    queryFn: () => api.get<W.ClubYear>(path`/clubs/${idOrSlug}/year/${year}`),
   });
 }
 
@@ -160,7 +160,7 @@ export function useReadKeepsake(idOrSlug: string) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "keepsake", idOrSlug],
-    queryFn: () => api.get<W.ReadKeepsake>(`/reads/${enc(idOrSlug)}/keepsake`),
+    queryFn: () => api.get<W.ReadKeepsake>(path`/reads/${idOrSlug}/keepsake`),
   });
 }
 
@@ -168,20 +168,19 @@ export function useReadKeepsake(idOrSlug: string) {
 export function useAddWanted() {
   const api = useApi();
   return useWrite<{ clubId: string } & W.AddWantedInput>({
-    write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/want`, input),
+    write: ({ clubId, ...input }) => api.post(path`/clubs/${clubId}/want`, input),
     invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
   });
 }
 
-export function useRemoveWanted() {
+function useRemoveWanted() {
   const api = useApi();
   return useWrite<{ clubId: string; bookId: string }>({
-    write: ({ clubId, bookId }) => api.delete(`/clubs/${clubId}/want/${enc(bookId)}`),
+    write: ({ clubId, bookId }) => api.delete(path`/clubs/${clubId}/want/${bookId}`),
     invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
   });
 }
 
-// Joining and reopening, for reads and clubs alike. Here, outside the barrel, so the pages that never join anything do not load them.
 /** The people leading invite by username; the answer names who was invited and who was passed over. */
 function useInvite() {
   const api = useApi();
@@ -189,7 +188,7 @@ function useInvite() {
     { readId: string; usernames: string[] },
     { invited: string[]; skipped: string[] }
   >({
-    write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
+    write: ({ readId, usernames }) => api.post(path`/reads/${readId}/invites`, { usernames }),
     invalidates: reads,
   });
 }
@@ -224,13 +223,13 @@ export function useInviteBox(readId: string) {
 }
 
 /** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
-export function useJoinAsks(idOrSlug: string, code?: string) {
+export function useJoinAsks(idOrSlug: string, code?: string, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "joining", idOrSlug, code ?? ""],
-    queryFn: () =>
-      api.get<W.JoinAsks>(`/reads/${enc(idOrSlug)}/joining${code ? `?code=${enc(code)}` : ""}`),
+    queryFn: () => api.get<W.JoinAsks>(path`/reads/${idOrSlug}/joining` + qs({ code })),
     retry: false,
+    enabled,
   });
 }
 
@@ -276,24 +275,32 @@ const NEW_MEMBER_MS = 14 * 86_400_000;
  * first two weeks: a phone bought a year on does not welcome them again.
  */
 export function useWelcome(id: string, joinedAt: number | null): string | null {
-  const welcome = useJoinAsks(id).data?.welcome ?? null;
   const [now] = useState(() => Date.now());
-  return joinedAt !== null && now - joinedAt < NEW_MEMBER_MS ? welcome : null;
+  const isNew = joinedAt !== null && now - joinedAt < NEW_MEMBER_MS;
+  const asks = useJoinAsks(id, undefined, isNew).data;
+  return (isNew && asks?.welcome) || null;
 }
 
 /** The leader reopens a read they finished. */
 export function useReopenRead() {
   const api = useApi();
   return useWrite<{ readId: string }, { read: W.ReadInfo }>({
-    write: ({ readId }) => api.post(`/reads/${readId}/reopen`),
+    write: ({ readId }) => api.post(path`/reads/${readId}/reopen`),
     invalidates: reads,
   });
 }
 
 /** Whether a person may write in the read or the club: not while its leaders have muted them. A mute that has run out still comes with its past time. */
 export function useMayWrite(seat: W.MySeat): boolean {
-  const [now] = useState(() => Date.now());
-  return (seat.mutedUntil ?? 0) <= now;
+  const until = seat.mutedUntil ?? 0;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const left = until - Date.now();
+    if (left <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(left, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [until, now]);
+  return until <= now;
 }
 
 /** Everyone in a read or a club; `first` is the page that came with the club's own. */
@@ -328,7 +335,7 @@ function useReadRatings(readId: string, show = false) {
   const api = useApi();
   return useSeededQuery({
     queryKey: [...keys.reads, "ratings", readId, show],
-    queryFn: () => api.get<W.ReadRatings>(`/reads/${readId}/ratings${show ? "?show=1" : ""}`),
+    queryFn: () => api.get<W.ReadRatings>(path`/reads/${readId}/ratings` + qs({ show: show && 1 })),
   });
 }
 
@@ -336,24 +343,17 @@ function useReadRatings(readId: string, show = false) {
 export function useShareRating() {
   const api = useApi();
   return useWrite<W.ShareRatingInput & { readId: string }>({
-    write: ({ readId, ...input }) => api.put(`/reads/${readId}/rating`, input),
+    write: ({ readId, ...input }) => api.put(path`/reads/${readId}/rating`, input),
     invalidates: ({ readId }) => [[...keys.reads, "ratings", readId], keys.diary],
   });
 }
-
-const found = (query: { q?: string; genre?: string }) => {
-  const search = new URLSearchParams(
-    Object.entries(query).filter((e): e is [string, string] => !!e[1]),
-  ).toString();
-  return search ? `?${search}` : "";
-};
 
 /** Public clubs, the one talked in most lately first, narrowed by words or a genre (a slug of `GENRES`). */
 export function useFoundClubs(query: { q?: string; genre?: string } = {}) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "clubs", "found", query.q ?? "", query.genre ?? ""],
-    queryFn: () => api.get<{ clubs: W.BookClubCard[] }>(`/clubs${found(query)}`),
+    queryFn: () => api.get<{ clubs: W.BookClubCard[] }>(`/clubs${qs(query)}`),
   });
 }
 
@@ -363,7 +363,7 @@ export function useForYou<K extends "clubs" | "reads">(kind: K) {
   type Card = K extends "clubs" ? W.BookClubCard : W.ReadCard;
   return useQuery({
     queryKey: [...keys.reads, "for-you", kind],
-    queryFn: () => api.get<W.ForYou<Card>>(`/${kind}/for-you`),
+    queryFn: () => api.get<W.ForYou<Card>>(path`/${kind}/for-you`),
   });
 }
 
@@ -372,7 +372,7 @@ export function useReadTogether(bookId: string) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "together", bookId],
-    queryFn: () => api.get<W.ReadTogether>(`/books/${enc(bookId)}/together`),
+    queryFn: () => api.get<W.ReadTogether>(path`/books/${bookId}/together`),
   });
 }
 
@@ -380,7 +380,7 @@ export function useReadTogether(bookId: string) {
 export function useStartTogether() {
   const api = useApi();
   return useWrite<{ bookId: string; timezone: string }, { id: string; slug: string | null }>({
-    write: ({ bookId, timezone }) => api.post(`/books/${enc(bookId)}/together`, { timezone }),
+    write: ({ bookId, timezone }) => api.post(path`/books/${bookId}/together`, { timezone }),
     invalidates: reads,
   });
 }
@@ -394,7 +394,7 @@ export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: [...keys.meetings, meetingId],
-      queryFn: () => api.get<W.MeetingPrep>(`/meetings/${enc(meetingId)}/prep`),
+      queryFn: () => api.get<W.MeetingPrep>(path`/meetings/${meetingId}/prep`),
     },
     seed,
   );
@@ -404,15 +404,15 @@ export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
 export function useSetHost() {
   const api = useApi();
   return useWrite<{ meetingId: string; userId?: string }, { meeting: W.ReadMeeting }>({
-    write: ({ meetingId, userId }) => api.post(`/meetings/${enc(meetingId)}/host`, { userId }),
+    write: ({ meetingId, userId }) => api.post(path`/meetings/${meetingId}/host`, { userId }),
     invalidates: () => [keys.readPages],
   });
 }
 
 /** The want list's shelf and its three writes, the same on the web and the phone. */
 export function useWantList(clubId: string) {
-  const shelf = useClubShelf(clubId).data;
-  return { shelf, add: useAddWanted(), remove: useRemoveWanted(), poll: useCreatePoll() };
+  const list = useClubShelf(clubId);
+  return { list, add: useAddWanted(), remove: useRemoveWanted(), poll: useCreatePoll() };
 }
 
 /** What the web and phone want lists are told: whether the reader may add to it, and may start a poll from it. */

@@ -1,6 +1,6 @@
-import { csvRow, toCsv } from "@dustinedwards/site-runtime/csv";
+import { toCsv } from "@dustinedwards/site-runtime/csv";
 
-export interface ExportableHighlight {
+interface ExportableHighlight {
   text: string;
   note: string | null;
   color: string | null;
@@ -29,10 +29,17 @@ export function exportAsCsv(
   bookTitle: string,
   author: string,
 ): string {
-  const header = ["Chapter", "Highlight", "Note", "Color"];
-  const rows = highlights.map((h) => [h.chapter ?? "", h.text ?? "", h.note ?? "", h.color ?? ""]);
-  const titleRow = [`# ${bookTitle}${author ? `, ${author}` : ""}`];
-  return `${csvRow(titleRow)}\r\n${toCsv(header, rows)}`;
+  // The book is in its own columns: a row above the header would be read as the header.
+  const header = ["Book", "Author", "Chapter", "Highlight", "Note", "Color"];
+  const rows = highlights.map((h) => [
+    bookTitle,
+    author,
+    h.chapter ?? "",
+    h.text,
+    h.note ?? "",
+    h.color ?? "",
+  ]);
+  return toCsv(header, rows);
 }
 
 export function exportAsMarkdown(

@@ -150,19 +150,19 @@ describe("a read's money", () => {
     await seatLeader("r1");
     await buySeat(f, "r1", "ann");
     await buySeat(f, "r1", "bob");
-    const { reads } = await json<{ reads: W.AccountRead[] }>(
-      await call(f, "GET", "/account/reads", "leader"),
+    const { clubs } = await json<{ clubs: W.ClubHandover[] }>(
+      await call(f, "GET", "/account/clubs", "leader"),
     );
-    expect(reads).toMatchObject([{ outcome: "cancel", isPaid: true, refundCents: 1000 }]);
+    expect(clubs).toMatchObject([{ outcome: "cancel", refundCents: 1000 }]);
 
     const canceled = await post(f, "/reads/r1/cancel", "leader");
     expect(canceled.status).toBe(200);
     expect(f.asked.refunds.map((r) => r.amountCents)).toEqual([500, 500]);
     expect(await seatOf("r1", "ann")).toMatchObject({ status: "ended" });
-    const after = await json<{ reads: W.AccountRead[] }>(
-      await call(f, "GET", "/account/reads", "leader"),
+    const after = await json<{ clubs: W.ClubHandover[] }>(
+      await call(f, "GET", "/account/clubs", "leader"),
     );
-    expect(after.reads[0].refundCents).toBe(0);
+    expect(after.clubs[0].refundCents).toBe(0);
   });
 
   it("asks Stripe again when a removal, a leave or a cancel is asked again after Stripe failed", async () => {
@@ -258,10 +258,10 @@ describe("a read's money", () => {
         .insert(schema.orderPayments)
         .values(ids.map((id) => ({ orderId: id, amountCents: 1000, paidAt })));
     }
-    const { reads } = await json<{ reads: W.AccountRead[] }>(
-      await call(f, "GET", "/account/reads", "leader"),
+    const { clubs } = await json<{ clubs: W.ClubHandover[] }>(
+      await call(f, "GET", "/account/clubs", "leader"),
     );
-    expect(reads[0].refundCents).toBe(120_000);
+    expect(clubs[0].refundCents).toBe(120_000);
   });
 
   it("gives a co-leader who takes the read over its coming payments, and their own seat stops being paid for", async () => {
@@ -359,7 +359,13 @@ describe("a leader who deletes their account", () => {
     // The account is kept while the payout could still come back from the bank, and let go after.
     f.set.balanceCents = 0;
     f.set.payoutList = [
-      { id: "po_1", amountCents: share - back, status: "paid", arrivesAt: day(33).getTime() },
+      {
+        id: "po_1",
+        amountCents: share - back,
+        status: "paid",
+        sentAt: day(33).getTime(),
+        arrivesAt: day(33).getTime(),
+      },
     ];
     expect(await leaderDomain.payLeaders(f.m, day(35))).toEqual({ paid: 0 });
     expect(await db().select().from(schema.leftLeaders)).toHaveLength(1);

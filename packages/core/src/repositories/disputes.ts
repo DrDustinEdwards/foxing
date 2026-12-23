@@ -1,5 +1,5 @@
 // A bank's dispute of a payment, as its payment row remembers it.
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { orderPayments, orders } from "../schema";
 import type { Order, Stmt } from "./orders";
@@ -39,10 +39,15 @@ export function openedStmts(
   ];
 }
 
-/** The bank has decided the dispute: nothing is asked back any more. */
+/** The bank has decided the dispute: nothing is asked back any more. An older dispute that ends leaves a newer one marked. */
 export function closedStmt(db: Db, paymentId: string, disputeId: string): Stmt {
   return db
     .update(orderPayments)
     .set({ disputedCents: null, disputeId })
-    .where(eq(orderPayments.id, paymentId));
+    .where(
+      and(
+        eq(orderPayments.id, paymentId),
+        or(isNull(orderPayments.disputedCents), eq(orderPayments.disputeId, disputeId)),
+      ),
+    );
 }

@@ -1,14 +1,16 @@
 import { useCallback, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { Button } from "@/components/ui/button";
+import { Problem } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
-import { CaretLeft, CaretRight, X as XIcon } from "phosphor-react-native";
+import { CaretLeft } from "phosphor-react-native";
 import {
   failedRequestMessage,
-  isValidUsername,
   keys,
   useApi,
   useOnboarding,
-  useUsernameAvailable,
+  useUsernameStatus,
 } from "@foxing/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/api";
@@ -21,9 +23,9 @@ import {
   TasteStep,
   Welcome,
 } from "@/components/onboarding/onboarding-steps";
+import { ErrorState } from "@/components/ui/error-state";
 
-type StepId = "welcome" | "profile" | "taste" | "first_book";
-const STEP_ORDER: StepId[] = ["welcome", "profile", "taste", "first_book"];
+const STEPS = ["profile", "taste", "first_book"] as const;
 
 export default function OnboardingScreen() {
   const colors = useColors();
@@ -31,8 +33,10 @@ export default function OnboardingScreen() {
   const qc = useQueryClient();
   const { data: session } = authClient.useSession();
   const onboarding = useOnboarding();
-  const [step, setStep] = useState<StepId>("welcome");
-  const idx = STEP_ORDER.indexOf(step);
+  // -1 is the welcome, which is not counted as a step.
+  const [idx, setIdx] = useState(-1);
+  const step = STEPS[idx];
+  const last = idx === STEPS.length - 1;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,8 +47,7 @@ export default function OnboardingScreen() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const handle = username.trim().toLowerCase();
-  const handleOk = isValidUsername(handle);
-  const available = useUsernameAvailable(handle, handleOk);
+  const status = useUsernameStatus(handle);
 
   // One pass at the end: the profile first (a retry never meets "Already onboarded"), then
   // the goal and picked books, best-effort. Skipped steps are cleared, so only what is set is sent.
@@ -60,17 +63,24 @@ export default function OnboardingScreen() {
           favoriteGenres: genres.size > 0 ? [...genres] : undefined,
         });
         const target = parseInt(goalBooks, 10);
-        await Promise.allSettled([
-          isValidGoal(goalBooks)
-            ? api.post("/goals", {
-                type: "books",
-                target,
-                periodType: "year",
-                year: new Date().getFullYear(),
-              })
-            : null,
+        const extras = await Promise.allSettled([
+          ...(isValidGoal(goalBooks)
+            ? [
+                api.post("/goals", {
+                  type: "books",
+                  target,
+                  periodType: "year",
+                  year: new Date().getFullYear(),
+                }),
+              ]
+            : []),
           ...(save ? [...picked] : []).map((id) => api.put(`/library/${id}`, { status: "want" })),
         ]);
+        if (extras.some((r) => r.status === "rejected"))
+          Alert.alert(
+            "Some of that was not saved",
+            "Your profile is ready, but your goal or a book you picked did not save. Set the goal in Goals, and add the books from Browse.",
+          );
         await qc.invalidateQueries({ queryKey: keys.me });
       } catch (e) {
         setError(failedRequestMessage(e));
@@ -80,45 +90,34 @@ export default function OnboardingScreen() {
     [api, displayName, genres, goalBooks, handle, picked, qc],
   );
 
-  const next = useCallback(async () => {
-    if (idx === STEP_ORDER.length - 1) await finish(true);
-    else setStep(STEP_ORDER[idx + 1]);
-  }, [finish, idx]);
-
-  const back = useCallback(() => {
-    if (idx > 0) setStep(STEP_ORDER[idx - 1]);
-  }, [idx]);
+  const go = (save: boolean) => (last ? void finish(save) : setIdx(idx + 1));
 
   const canAdvance =
-    step === "welcome" ||
-    (step === "profile" && handleOk && available === true) ||
+    (step === "profile" && (status === "available" || status === "unchecked")) ||
     (step === "taste" && genres.size >= 2 && isValidGoal(goalBooks)) ||
     step === "first_book";
 
-  if (step === "welcome") {
-    return <Welcome onStart={() => void next()} />;
-  }
+  if (!step) return <Welcome onStart={() => setIdx(0)} />;
 
   return (
     <Screen>
       <View className="flex-row items-center justify-between px-3 py-2">
         <Pressable
-          onPress={back}
+          onPress={() => setIdx(idx - 1)}
           hitSlop={10}
           className="p-2"
-          disabled={idx === 0}
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <CaretLeft color={idx === 0 ? colors.borderSubtle : colors.textPrimary} size={20} />
+          <CaretLeft color={colors.textPrimary} size={20} />
         </Pressable>
         <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
-          {idx + 1} of {STEP_ORDER.length}
+          {idx + 1} of {STEPS.length}
         </Text>
         <View style={{ width: 36 }} />
       </View>
       <View className="flex-row gap-1 px-4 mb-3">
-        {STEP_ORDER.map((_, i) => (
+        {STEPS.map((_, i) => (
           <View
             key={i}
             style={{
@@ -131,101 +130,64 @@ export default function OnboardingScreen() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
+      <KeyboardAwareScrollView
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
+      >
         {step === "profile" ? (
           <ProfileStep
             username={username}
             setUsername={setUsername}
             displayName={displayName}
             setDisplayName={setDisplayName}
-            status={
-              !handle
-                ? null
-                : !handleOk
-                  ? "invalid"
-                  : available === null
-                    ? "checking"
-                    : available
-                      ? "available"
-                      : "taken"
-            }
+            status={handle ? status : null}
           />
+        ) : step === "taste" && onboarding.isError ? (
+          <ErrorState query={onboarding} />
+        ) : step === "taste" && onboarding.isPending ? (
+          <ActivityIndicator color={colors.brandUi} />
         ) : step === "taste" ? (
           <TasteStep
             genres={genres}
             setGenres={setGenres}
-            options={(onboarding.data?.genres ?? []).map((g) => g.subject)}
+            options={(onboarding.data?.genres ?? []).map((g) => ({
+              slug: g.subject,
+              label: g.label,
+            }))}
             goalBooks={goalBooks}
             setGoalBooks={setGoalBooks}
           />
         ) : (
-          <FirstBookStep
-            books={onboarding.data?.starters ?? []}
-            loading={onboarding.isPending}
-            picked={picked}
-            setPicked={setPicked}
+          <FirstBookStep starters={onboarding} picked={picked} setPicked={setPicked} />
+        )}
+        <Problem error={error} />
+      </KeyboardAwareScrollView>
+
+      <View
+        className="flex-row items-center px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark"
+        style={{ gap: 12, justifyContent: step === "profile" ? "flex-end" : "space-between" }}
+      >
+        {step === "profile" ? null : (
+          <Button
+            quiet
+            label={last ? "Skip for now" : "Skip"}
+            disabled={submitting}
+            onPress={() => {
+              if (step === "taste") {
+                setGenres(new Set());
+                setGoalBooks("");
+              }
+              go(false);
+            }}
           />
         )}
-        {error ? (
-          <View
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-            className="flex-row items-center gap-2 rounded-lg px-3 py-2 mt-4 bg-error-bg-light dark:bg-error-bg-dark"
-          >
-            <XIcon color={colors.error} size={16} />
-            <Text className="font-ui text-error-light dark:text-error-dark flex-1">{error}</Text>
-          </View>
-        ) : null}
-      </ScrollView>
-
-      <View className="flex-row items-center justify-between px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
-        <Pressable
-          onPress={() => {
-            if (step === "taste") {
-              setGenres(new Set());
-              setGoalBooks("");
-            }
-            if (idx === STEP_ORDER.length - 1) void finish(false);
-            else setStep(STEP_ORDER[idx + 1]);
-          }}
-          disabled={step === "profile" || submitting}
-          accessibilityRole="button"
-          accessibilityLabel="Skip step"
-          accessibilityState={{ disabled: step === "profile" || submitting }}
-          className="px-4 py-2"
-          style={{ opacity: step === "profile" ? 0 : 1 }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textTertiary, fontSize: 13 }}>
-            {step === "first_book" ? "Skip for now" : "Skip"}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => void next()}
-          disabled={!canAdvance || submitting}
-          accessibilityRole="button"
-          accessibilityLabel={
-            idx === STEP_ORDER.length - 1 ? "Finish onboarding" : "Continue to next step"
-          }
-          accessibilityState={{ disabled: !canAdvance || submitting, busy: submitting }}
-          className="flex-row items-center gap-1 px-5 py-2 rounded-full"
-          style={{
-            backgroundColor: canAdvance ? colors.brandUi : colors.bgDisabled,
-            opacity: submitting ? 0.7 : 1,
-          }}
-        >
-          {submitting ? (
-            <ActivityIndicator color={colors.textOnBrand} size="small" />
-          ) : (
-            <>
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>
-                {idx === STEP_ORDER.length - 1 ? "Start reading" : "Next"}
-              </Text>
-              {idx !== STEP_ORDER.length - 1 ? (
-                <CaretRight color={colors.textOnBrand} size={14} weight="bold" />
-              ) : null}
-            </>
-          )}
-        </Pressable>
+        <Button
+          label={last ? "Start reading" : "Next"}
+          disabled={!canAdvance}
+          busy={submitting}
+          onPress={() => go(true)}
+        />
       </View>
     </Screen>
   );

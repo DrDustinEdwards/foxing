@@ -1,16 +1,27 @@
 import type * as W from "@foxing/types";
+import type { Href } from "expo-router";
 
 type Place = Record<string, unknown>;
 
-/** A file's name as the book stores it. The chapter list has it as stored; the phone's reader reports it percent-encoded. */
-function file(href: unknown): string {
-  if (typeof href !== "string") return "";
-  const path = href.split("#")[0]!.replace(/^(?:\.?\/)+/, "");
+/**
+ * A file's name in the archive. An href is URL-encoded ("chapter%201.xhtml") while the zip entry is the decoded name, and may carry
+ * a fragment, "./" or "x/../".
+ */
+export function normalizeHref(ref: string): string {
+  const path = ref.split("#")[0] ?? "";
+  let decoded = path;
   try {
-    return decodeURIComponent(path).normalize("NFC");
+    decoded = decodeURIComponent(path);
   } catch {
-    return path.normalize("NFC");
+    // a stray % that is not an escape: keep the raw text
   }
+  const out: string[] = [];
+  for (const part of decoded.normalize("NFC").split("/")) {
+    if (part === "." || part === "") continue;
+    if (part === ".." && out.length > 0) out.pop();
+    else out.push(part);
+  }
+  return out.join("/");
 }
 
 /**
@@ -22,8 +33,12 @@ function readingNow(chapter: W.ReaderChapter, later: W.ReaderChapter[] = []): bo
 }
 
 /** The reader, at the saved place when it is already in this chapter and at the chapter's first line when not. */
-export function readerPath(bookId: string, chapter: W.ReaderChapter, later?: W.ReaderChapter[]) {
-  const path = `/reader/${bookId}`;
+export function readerPath(
+  bookId: string,
+  chapter: W.ReaderChapter,
+  later?: W.ReaderChapter[],
+): Href {
+  const path = `/reader/${bookId}` as const;
   return readingNow(chapter, later)
     ? path
     : `${path}?chapter=${encodeURIComponent(chapter.chapterId)}`;
@@ -42,12 +57,14 @@ export function chapterStart(
   const chapter = chapters[at];
   if (!chapter?.href) return null;
   const next = chapters[at + 1];
-  const here = file(chapter.href);
+  // The chapter list has the file as the book stores it; the phone's reader reports it percent-encoded.
+  const here = normalizeHref(chapter.href);
   const progression = (saved?.locations as { progression?: number } | undefined)?.progression ?? 0;
-  const end = next && file(next.href) === here ? next.startProgression : Infinity;
+  const end = next?.href && normalizeHref(next.href) === here ? next.startProgression : Infinity;
   if (
     saved &&
-    file(saved.href) === here &&
+    typeof saved.href === "string" &&
+    normalizeHref(saved.href) === here &&
     progression >= chapter.startProgression &&
     progression < end
   )

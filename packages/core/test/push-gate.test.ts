@@ -49,12 +49,6 @@ describe("planDelivery", () => {
       reason: "category_off",
     });
   });
-  it("suppresses an unknown notification type", () => {
-    expect(planDelivery({ notificationType: "mystery", ...base })).toEqual({
-      action: "skip",
-      reason: "unknown_category",
-    });
-  });
   it("pushes to a phone and sends no email copy unless asked", () => {
     expect(planDelivery({ notificationType: "chapter_open", ...base })).toMatchObject({
       action: "send",

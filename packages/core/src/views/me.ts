@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import type { Profile } from "../repositories/profiles";
 import { categoryEnabled, DEFAULT_DAILY_AT, PUSH_CATEGORIES } from "../domain/push";
-import { isPublicPref } from "./visibility";
+import { isPublicPref } from "../domain/visibility";
 import { PHONE_BUYING } from "../billing/config";
 import { ms } from "./wire";
 
@@ -41,7 +41,7 @@ export function myProfile(p: Profile, plusFrom: string | null): W.MyProfile {
   return {
     ...PHONE_BUYING,
     adultConfirmedAt: ms(p.adultConfirmedAt),
-    messagesOn: !!p.messagesOnAt && !!p.adultConfirmedAt && !p.storeUnder18At,
+    messagesOn: !!p.messagesOnAt && !!p.adultConfirmedAt,
     plusFrom: PLUS_FROM[plusFrom ?? ""] ?? null,
     id: p.id,
     username: p.username,

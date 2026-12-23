@@ -1,20 +1,24 @@
+import { count } from "@foxing/client/read-words";
 import { Screen } from "@/components/ui/screen";
 import {
-  useCreateShelf,
+  keys,
   useDeleteShelf,
   useLibrary,
   useSetBookStatus,
   useShelf,
   useShelves,
+  useToggleShelfBook,
 } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from "react-native";
+import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react-native";
 import { useRouter } from "expo-router";
+import { bookPath } from "@/lib/book-path";
 import {
   Plus,
   CaretDown,
   Check,
+  MinusCircle,
   Trash,
   ArrowsLeftRight,
   PencilSimple,
@@ -22,13 +26,15 @@ import {
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
+import { Heading, Problem } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
 import { ShelfTabs } from "@/components/library/shelf-tabs";
 import { LibraryEmptyState } from "@/components/library/library-empty-state";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
 import { BoughtBooks } from "@/components/library/bought-books";
 import { LibraryRow } from "@/components/library/library-row";
 import { BulkActionButton, BulkShelfPicker } from "@/components/library/bulk-actions";
-import { CreateShelfModal } from "@/components/library/library-modals";
+import { CreateShelfSheet } from "@/components/library/create-shelf-sheet";
 import {
   type BookRow,
   SORT_OPTIONS,
@@ -41,9 +47,10 @@ export default function Library() {
   const router = useRouter();
   const library = useLibrary();
   const shelves = useShelves().data ?? [];
-  const createShelf = useCreateShelf();
   const deleteShelf = useDeleteShelf();
   const setBookStatus = useSetBookStatus();
+  const toggleShelfBook = useToggleShelfBook();
+  const pull = usePull([keys.library, keys.shelves]);
   const [activeShelf, setActiveShelf] = useState<ShelfKey>({
     kind: "status",
     status: "reading",
@@ -75,11 +82,11 @@ export default function Library() {
         status: e?.status ?? null,
         progressPct: e?.progressPct ?? 0,
         updatedAt: e?.updatedAt ?? 0,
+        readable: e?.readable ?? false,
       };
     });
   }, [activeShelf, entries, customShelf.data]);
   const active = activeShelf.kind === "status" ? library : customShelf;
-  const loading = active.isPending;
 
   const visible = useMemo(() => {
     const list = [...books];
@@ -103,14 +110,6 @@ export default function Library() {
       exitBulkEdit();
     },
     [exitBulkEdit],
-  );
-
-  const onCreateShelf = useCallback(
-    async (name: string) => {
-      const shelf = (await createShelf.run({ name }))?.shelf;
-      if (shelf) selectShelf({ kind: "custom", shelfId: shelf.id, label: shelf.name });
-    },
-    [createShelf, selectShelf],
   );
 
   const setStatus = useCallback(
@@ -137,27 +136,31 @@ export default function Library() {
     });
   }, [books]);
 
-  const bulkSet = useCallback(
-    (status: W.ShelfStatus | null) => {
-      for (const row of books) if (selectedBookIds.has(row.bookId)) setStatus(row, status);
+  const bulk = useCallback(
+    (change: (row: BookRow) => void) => {
+      for (const row of books) if (selectedBookIds.has(row.bookId)) change(row);
       setBulkShelfPickerOpen(false);
       exitBulkEdit();
     },
-    [books, exitBulkEdit, selectedBookIds, setStatus],
+    [books, exitBulkEdit, selectedBookIds],
   );
 
   const bulkDelete = useCallback(() => {
     const n = selectedBookIds.size;
     if (n === 0) return;
     Alert.alert(
-      `Remove ${n} book${n === 1 ? "" : "s"}?`,
+      `Remove ${count(n, "book")}?`,
       "They'll be removed from your library. You can re-add them anytime.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Remove", style: "destructive", onPress: () => bulkSet(null) },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => bulk((row) => setStatus(row, null)),
+        },
       ],
     );
-  }, [bulkSet, selectedBookIds]);
+  }, [bulk, selectedBookIds, setStatus]);
 
   const onLongPressShelf = useCallback(
     (shelf: W.Shelf) => {
@@ -181,13 +184,13 @@ export default function Library() {
   return (
     <Screen>
       <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
-        <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
-          {editMode
-            ? selectedBookIds.size > 0
+        <Heading size={22}>
+          {!editMode
+            ? "Library"
+            : selectedBookIds.size > 0
               ? `${selectedBookIds.size} selected`
-              : "Select books"
-            : "Library"}
-        </Text>
+              : "Select books"}
+        </Heading>
         <View className="flex-row items-center" style={{ gap: 12 }}>
           {editMode ? (
             <Pressable
@@ -230,16 +233,16 @@ export default function Library() {
         onNewShelf={() => setCreateShelfOpen(true)}
       />
 
-      {/* Sort + filter row */}
       <View className="flex-row items-center px-4 pt-2 pb-1 gap-2">
         <Pressable
           onPress={() => setSortPickerOpen((v) => !v)}
           accessibilityRole="button"
+          accessibilityState={{ expanded: sortPickerOpen }}
           className="flex-row items-center gap-1 px-3 py-1 rounded-full border"
           style={{ borderColor: colors.borderSubtle }}
         >
           <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
-            Sort: {SORT_OPTIONS.find((o) => o.id === sort)?.label ?? "Date added"}
+            Sort: {SORT_OPTIONS.find((o) => o.id === sort)!.label}
           </Text>
           <CaretDown color={colors.textTertiary} size={10} />
         </Pressable>
@@ -250,6 +253,7 @@ export default function Library() {
           {SORT_OPTIONS.map((o) => (
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ selected: o.id === sort }}
               key={o.id}
               onPress={() => {
                 setSort(o.id);
@@ -275,55 +279,53 @@ export default function Library() {
         </View>
       ) : null}
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        {loading ? (
-          <ActivityIndicator color={colors.brandUi} />
-        ) : active.isError && !active.data ? (
-          <ErrorState onRetry={() => void active.refetch()} />
-        ) : visible.length === 0 ? (
-          <LibraryEmptyState activeShelf={activeShelf} />
-        ) : (
-          visible.map((entry) => (
-            <LibraryRow
-              key={entry.bookId}
-              row={entry}
-              editMode={editMode}
-              selected={selectedBookIds.has(entry.bookId)}
-              onToggleSelect={() => toggleSelected(entry.bookId)}
-              onOpen={() => router.push(`/reader/${entry.bookId}` as never)}
-              onLongPress={() => {
-                router.push({
-                  pathname: "/quote-card",
-                  params: {
-                    type: "reading",
-                    bookId: entry.bookId,
-                    bookTitle: entry.title,
-                    author: entry.author,
-                    coverUrl: entry.coverUrl ?? "",
-                    progress: String(entry.progressPct / 100),
-                  },
-                } as never);
-              }}
-              onReread={() => {
-                setStatus(entry, "reading");
-                router.push(`/reader/${entry.bookId}` as never);
-              }}
-              onResume={() => setStatus(entry, "reading")}
-            />
-          ))
+      <FlatList
+        data={visible}
+        keyExtractor={(row) => row.bookId}
+        contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
+        refreshControl={pull}
+        ListHeaderComponent={
+          <Problem
+            error={setBookStatus.error ?? toggleShelfBook.error ?? deleteShelf.error ?? null}
+          />
+        }
+        ListEmptyComponent={
+          active.isPending ? (
+            <ActivityIndicator color={colors.brandUi} />
+          ) : active.isError ? (
+            <ErrorState query={active} />
+          ) : (
+            <LibraryEmptyState activeShelf={activeShelf} />
+          )
+        }
+        renderItem={({ item }) => (
+          <LibraryRow
+            row={item}
+            editMode={editMode}
+            selected={selectedBookIds.has(item.bookId)}
+            onToggleSelect={() => toggleSelected(item.bookId)}
+            onOpen={() => router.push(bookPath({ ...item, id: item.bookId }))}
+            onReread={() => {
+              setStatus(item, "reading");
+              router.push(bookPath({ ...item, id: item.bookId }));
+            }}
+            onResume={() => setStatus(item, "reading")}
+          />
         )}
-        <BoughtBooks />
-      </ScrollView>
-
-      {/* Create shelf modal */}
-      <CreateShelfModal
-        visible={createShelfOpen}
-        onClose={() => setCreateShelfOpen(false)}
-        onCreate={onCreateShelf}
+        ListFooterComponent={<BoughtBooks />}
       />
 
-      {/* Add-a-book FAB, hidden in edit mode so it doesn't overlap with the
-          bulk action bar (which lands in roughly the same screen position). */}
+      {createShelfOpen ? (
+        <CreateShelfSheet
+          onClose={() => setCreateShelfOpen(false)}
+          onCreated={(shelf) => {
+            setCreateShelfOpen(false);
+            selectShelf({ kind: "custom", shelfId: shelf.id, label: shelf.name });
+          }}
+        />
+      ) : null}
+
+      {/* Hidden in edit mode: the bar of bulk actions is there. */}
       {!editMode ? (
         <Pressable
           onPress={() => setFabOpen(true)}
@@ -350,9 +352,6 @@ export default function Library() {
         </Pressable>
       ) : null}
 
-      {/* Bulk action bar, anchored to the bottom in edit mode. Rate is only
-          surfaced on the Finished shelf since rating a not-yet-finished book
-          is the rare case. */}
       {editMode ? (
         <Screen
           bare
@@ -366,6 +365,18 @@ export default function Library() {
               onPress={() => setBulkShelfPickerOpen(true)}
               disabled={selectedBookIds.size === 0}
             />
+            {activeShelf.kind === "custom" ? (
+              <BulkActionButton
+                Icon={MinusCircle}
+                label="Take off shelf"
+                onPress={() =>
+                  bulk(({ bookId }) =>
+                    toggleShelfBook.fire({ shelfId: activeShelf.shelfId, bookId, on: false }),
+                  )
+                }
+                disabled={selectedBookIds.size === 0}
+              />
+            ) : null}
             <BulkActionButton
               Icon={Trash}
               label="Delete"
@@ -381,21 +392,22 @@ export default function Library() {
       <BulkShelfPicker
         visible={bulkShelfPickerOpen}
         onClose={() => setBulkShelfPickerOpen(false)}
-        onPick={bulkSet}
+        onPick={(status) => bulk((row) => setStatus(row, status))}
       />
 
-      <AddBookSheet
-        visible={fabOpen}
-        onClose={() => setFabOpen(false)}
-        onBrowse={() => {
-          setFabOpen(false);
-          router.push("/browse" as never);
-        }}
-        onMatch={(slug) => {
-          setFabOpen(false);
-          router.push(`/book/${slug}` as never);
-        }}
-      />
+      {fabOpen ? (
+        <AddBookSheet
+          onClose={() => setFabOpen(false)}
+          onBrowse={() => {
+            setFabOpen(false);
+            router.push("/browse");
+          }}
+          onMatch={(slug) => {
+            setFabOpen(false);
+            router.push(`/book/${slug}`);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

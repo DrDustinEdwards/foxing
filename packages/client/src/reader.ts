@@ -1,20 +1,18 @@
 // Writes carry a client-made id, so a new highlight is on the page before the server answers and a failure takes it back off.
 import type * as W from "@foxing/types";
 import { type InfiniteData, useQuery } from "@tanstack/react-query";
+import { path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
-import { useWrite } from "./query";
+import { sendReaction, useWrite } from "./query";
 
 /** A book's notes for one viewer; with a read, the leaders' and the group's as the gate allows. */
 const notesPath = (bookId: string, readId?: string | null, cursor?: string | null) =>
-  `/books/${encodeURIComponent(bookId)}/notes?${new URLSearchParams({
-    ...(readId ? { read: readId } : {}),
-    ...(cursor ? { cursor } : {}),
-  })}`;
+  path`/books/${bookId}/notes` + qs({ read: readId, cursor });
 
-/** The reader draws every note it may show at once, so further pages are joined on here, up to this many. */
-const NOTE_PAGES = 20;
+/** The reader draws every note it may show at once, so further pages (250 notes each) are joined on here, up to this many. */
+const NOTE_PAGES = 4;
 
 /** The reader's layers: the viewer's own notes, their read's, and on a classic the passages many readers marked. */
 export function useBookNotes<S extends W.BookNotes | undefined = undefined>(
@@ -25,6 +23,7 @@ export function useBookNotes<S extends W.BookNotes | undefined = undefined>(
   const api = useApi();
   return useSeededQuery(
     {
+      enabled: !!bookId,
       // One answer per read: the book page asks with no read and the reader with one, and they are not the same notes.
       queryKey: [...keys.annotations(bookId), readId ?? ""],
       queryFn: async () => {
@@ -47,7 +46,7 @@ export function useReaderPage(idOrSlug: string) {
   const api = useApi();
   return useQuery({
     queryKey: keys.readerPage(idOrSlug),
-    queryFn: () => api.get<W.ReaderPage>(`/books/${encodeURIComponent(idOrSlug)}/reader`),
+    queryFn: () => api.get<W.ReaderPage>(path`/books/${idOrSlug}/reader`),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
@@ -123,7 +122,7 @@ const countReply = (parentId: string | undefined, by: number) => (n: W.ReadNote)
 export function useUpdateAnnotation() {
   const api = useApi();
   return useWrite<{ bookId: string | null; id: string } & W.UpdateNoteInput, W.SaveNoteResult>({
-    write: ({ id, bookId: _bookId, ...fields }) => api.patch(`/annotations/${id}`, fields),
+    write: ({ id, bookId: _bookId, ...fields }) => api.patch(path`/annotations/${id}`, fields),
     optimistic: ({ bookId, id, readId: _readId, ...fields }) => {
       const changed = <N extends W.ReadNote>(m: N): N => (m.id === id ? { ...m, ...fields } : m);
       return [
@@ -140,7 +139,8 @@ export function useDeleteAnnotation() {
   const api = useApi();
   const without = (id: string) => (list: W.ReadNote[]) => list.filter((n) => n.id !== id);
   return useWrite<{ bookId: string | null; id: string; reason?: string }>({
-    write: ({ id, reason }) => api.delete(`/annotations/${id}`, reason ? { reason } : undefined),
+    write: ({ id, reason }) =>
+      api.delete(path`/annotations/${id}`, reason ? { reason } : undefined),
     optimistic: ({ bookId, id }) => [
       patchMyLists((notes) => notes.filter((n) => n.id !== id)),
       ...(bookId
@@ -161,7 +161,7 @@ export function useDeleteAnnotation() {
 export function usePinNote() {
   const api = useApi();
   return useWrite<{ bookId: string | null; id: string; on: boolean }>({
-    write: ({ id, on }) => api.put(`/annotations/${id}/pin`, { on }),
+    write: ({ id, on }) => api.put(path`/annotations/${id}/pin`, { on }),
     invalidates: noteKeys,
   });
 }
@@ -169,10 +169,7 @@ export function usePinNote() {
 export function useLikeAnnotation() {
   const api = useApi();
   return useWrite<{ bookId: string; id: string; on: boolean }>({
-    write: ({ id, on }) => {
-      const body = { targetType: "annotation", targetId: id, kind: "like" };
-      return on ? api.put("/reactions", body) : api.delete("/reactions", body);
-    },
+    write: ({ id, on }) => sendReaction(api, on, { targetType: "annotation", targetId: id }),
     optimistic: ({ bookId, id, on }) => {
       const like = (n: W.ReadNote) =>
         n.id === id && n.likedByMe !== on
@@ -190,15 +187,17 @@ export function useLikeAnnotation() {
   });
 }
 
-/** Called on every settled page turn, so it patches the cached progress instead of refetching. */
-/** `talk` is the read's chapters already open to the reader: finishing another opens its notes, so the layers are read again. */
+/**
+ * Called on every settled page turn, so it patches the cached progress instead of refetching. `talk` is the read's chapters already
+ * open to the reader: finishing another opens its notes, so the layers are read again.
+ */
 export function useSaveProgress(talk?: string[] | null) {
   const api = useApi();
   return useWrite<
     { bookId: string; locator: W.Locator; progressPct: number },
     W.SaveProgressResult
   >({
-    write: ({ bookId, ...input }) => api.put(`/books/${bookId}/progress`, input),
+    write: ({ bookId, ...input }) => api.put(path`/books/${bookId}/progress`, input),
     optimistic: ({ bookId, locator, progressPct }) => [
       patch<W.MyBookState>(keys.myBook(bookId), (s) => ({
         ...s,

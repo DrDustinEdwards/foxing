@@ -2,8 +2,9 @@
 // order like any other, opened by checkout.ts, paid by Stripe's event (order-events.ts), split and sent by the five-minute job
 // (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts. book-sale.ts uses `sell` too.
 import type * as W from "@foxing/types";
+import { inList } from "@dustinedwards/site-runtime/d1";
 import { and, eq, inArray } from "drizzle-orm";
-import { GIVE_CENTS, MIN_CHARGE_CENTS, SEAT_HOLD_MS, STORE_STEPS, taxCode } from "../billing";
+import { MIN_CHARGE_CENTS, STORE_STEPS, taxCode } from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import { clubsRepo, ordersRepo } from "../repositories";
@@ -16,6 +17,7 @@ import {
   newOrder,
   openCheckout,
   clubPage,
+  payable,
   priceFor,
   requireOpenTo,
   sells,
@@ -73,7 +75,7 @@ export async function sell(
       taxCode: taxCode(order.kind, club.isWriter),
       amountCents: order.amountCents,
       currency: "usd",
-      monthly: false,
+      interval: null,
     },
     trialDays: null,
     successUrl: `${back}?order=${order.id}`,
@@ -89,21 +91,18 @@ async function requireMeeting(db: Db, meetingId: string): Promise<ClubMeeting> {
 
 const live = ["paid", "past_due", "disputed"];
 
-/** The paid orders of a meeting: its tickets, or the shares of its cost. With `open`, the checkouts still open for it too. */
-function meetingOrders(db: Db, meetingId: string, open = false): Promise<Order[]> {
+/** The paid orders of a meeting, or of several: tickets, or the shares of a cost. With `open`, the checkouts still open for it too. */
+function meetingOrders(db: Db, meetings: string | string[], open = false): Promise<Order[]> {
   return db
     .select()
     .from(orders)
     .where(
       and(
-        eq(orders.meetingId, meetingId),
+        inList(orders.meetingId, [meetings].flat()),
         inArray(orders.status, open ? ["pending", ...live] : live),
       ),
     );
 }
-
-const fresh = (order: Order, now: Date) =>
-  order.status === "pending" && order.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
 
 // A meeting's price or shared cost
 
@@ -134,13 +133,15 @@ export async function setMeetingMoney(
   for (const order of await meetingOrders(db, meetingId, true)) {
     if (order.status !== "pending")
       throw domainErrors.conflict("Someone has already paid. Refund them before you change it.");
-    if (fresh(order, now))
+    if (payable(order, now))
       throw domainErrors.conflict("Someone is paying right now. Try again in half an hour.");
     // Its checkout is past its time: a payment that still arrives finds the order closed and goes back.
     await ordersRepo.setOrder(db, order.id, { status: "expired" }, "pending");
   }
   if (priceCents && !sells(club))
-    throw domainErrors.conflict("Give the club or read a price before its meetings take money.");
+    throw domainErrors.conflict(
+      "Publish this read first: its meetings cannot take money until it is open.",
+    );
   if (priceCents && !(await payoutsEnabled(club.creatorId)))
     throw domainErrors.payoutsRequired("The leader sets up payouts before it can take money.");
   const [row] = await db
@@ -155,28 +156,38 @@ const paidCents = (rows: Order[]) =>
   rows.reduce((sum, o) => sum + o.amountCents - o.refundedCents, 0);
 
 /**
- * A meeting's money as every member sees it: the price, or the cost, what it was for, what each person pays toward it and who has
- * paid. A shared cost never takes more than the cost: the last share is what is left of it. Null for a free meeting.
+ * Each meeting's money as every member sees it: the price, or the cost, what it was for, what each person pays toward it and who has
+ * paid. A shared cost never takes more than the cost: the last share is what is left of it. A free meeting has none.
  */
 export async function meetingMoney(
   db: Db,
-  meeting: ClubMeeting,
+  meetings: ClubMeeting[],
   viewerId: string | null,
-): Promise<W.MeetingMoney | null> {
-  if (!meeting.priceCents) return null;
-  const paid = await meetingOrders(db, meeting.id);
-  const sum = paidCents(paid);
-  return {
-    priceCents: meeting.priceCents,
-    costCents: meeting.costCents,
-    costNote: meeting.costNote,
-    dueCents: meeting.costCents
-      ? Math.min(meeting.priceCents, leftOf(meeting.costCents, sum))
-      : meeting.priceCents,
-    paidCents: sum,
-    paidBy: paid.flatMap((o) => (o.userId ? [o.userId] : [])),
-    myOrderId: paid.find((o) => o.userId === viewerId)?.id ?? null,
-  };
+): Promise<Map<string, W.MeetingMoney>> {
+  const priced = meetings.filter((m) => m.priceCents);
+  const all = await meetingOrders(
+    db,
+    priced.map((m) => m.id),
+  );
+  return new Map(
+    priced.map(({ id, costCents, costNote, ...m }) => {
+      const priceCents = m.priceCents ?? 0;
+      const paid = all.filter((o) => o.meetingId === id);
+      const sum = paidCents(paid);
+      return [
+        id,
+        {
+          priceCents,
+          costCents,
+          costNote,
+          dueCents: costCents ? Math.min(priceCents, leftOf(costCents, sum)) : priceCents,
+          paidCents: sum,
+          paidBy: paid.flatMap((o) => (o.userId ? [o.userId] : [])),
+          myOrderId: paid.find((o) => o.userId === viewerId)?.id ?? null,
+        },
+      ];
+    }),
+  );
 }
 
 /** What is left of a shared cost: nothing once less than a card can be charged remains. */
@@ -190,7 +201,7 @@ const leftOf = (costCents: number, paid: number) =>
 function dueFor(club: clubsRepo.Club, meeting: ClubMeeting, others: Order[], now: Date): number {
   if (!meeting.priceCents || !sells(club) || meeting.isCancelled || meeting.meetingDate <= now)
     throw domainErrors.conflict("This meeting is not taking payments.");
-  const taken = others.filter((o) => o.status !== "pending" || fresh(o, now));
+  const taken = others.filter((o) => o.status !== "pending" || payable(o, now));
   if (meeting.costCents === null) {
     if (meeting.rsvpLimit && taken.length >= meeting.rsvpLimit)
       throw domainErrors.conflict("This meeting is full.");
@@ -221,7 +232,7 @@ export async function startMeetingCheckout(
   if (mine.some((o) => o.status !== "pending"))
     throw domainErrors.conflict("You have already paid for this meeting.");
   const [open] = mine;
-  if (open && !fresh(open, now))
+  if (open && !payable(open, now))
     await ordersRepo.setOrder(m.db, open.id, { status: "expired" }, "pending");
   const share = meeting.costCents !== null;
   // A shared cost, and a ticket to a meeting held in a place, are for things outside the app, which the stores leave to a card.
@@ -235,7 +246,7 @@ export async function startMeetingCheckout(
     ),
     share || meeting.meetingType !== "virtual",
   );
-  const held = open && fresh(open, now) ? open : undefined;
+  const held = open && payable(open, now) ? open : undefined;
   // What is left of a cost has changed since, while the first session can still be paid.
   if (held && (held.amountCents !== dueCents || held.provider !== (buyer.store ?? "stripe")))
     throw checkoutOpen();
@@ -334,8 +345,6 @@ export async function startGive(
   else await requireActive(m.db, clubId, buyer.userId);
   if (!club.isWriter && !sells(club))
     throw domainErrors.conflict("This club is not taking donations.");
-  if (amountCents < GIVE_CENTS.min || amountCents > GIVE_CENTS.max)
-    throw domainErrors.validation("Give between $1 and $500.");
   // In a phone app the amounts on offer are the store's own prices.
   if (buyer.store && !STORE_STEPS.includes(amountCents))
     throw domainErrors.validation("Choose one of the amounts shown.");

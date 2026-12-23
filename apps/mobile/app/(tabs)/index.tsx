@@ -17,8 +17,9 @@ import { BookOpen } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
-import { SectionRow } from "@/components/discover/discover-sections";
+
 import { FeedRow } from "@/components/feed/feed-row";
+import { CARD } from "@/components/ui/card";
 import { SectionBlock } from "@/components/ui/section-label";
 import { recordLine } from "@/lib/record-line";
 import { Button } from "@/components/ui/button";
@@ -29,10 +30,9 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { bookPath } from "@/lib/book-path";
 import { readerPath } from "@/lib/chapter-start";
-
-const CARD =
-  "flex-row mx-4 mb-3 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+import { BookRow } from "@/components/book/book-row";
 
 function timeOfDay(hour: number): string {
   if (hour < 12) return "morning";
@@ -52,13 +52,13 @@ export default function Today() {
   const profile = useMe().data?.profile;
   const queryClient = useQueryClient();
   // The tab stays mounted, so a seat taken or a chapter finished elsewhere shows when the reader comes back to it.
+  const [now, setNow] = useState(() => new Date());
   useFocusEffect(
-    useCallback(
-      () => void queryClient.invalidateQueries({ queryKey: keys.today, refetchType: "active" }),
-      [queryClient],
-    ),
+    useCallback(() => {
+      setNow(new Date());
+      void queryClient.invalidateQueries({ queryKey: keys.today, refetchType: "active" });
+    }, [queryClient]),
   );
-  const [now] = useState(() => new Date());
   const hour = now.getHours();
   const year = now.getFullYear();
   const streak = useStreak();
@@ -71,11 +71,12 @@ export default function Today() {
   const waiting = today.data?.waiting ?? [];
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(reads.map((r) => r.read.book.id));
-  const reading =
-    library.data?.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
+  const alone = library.data?.filter((e) => e.status === "reading" && !inReads.has(e.bookId));
+  // One Foxing has the text of comes first: it can go on from here.
+  const reading = alone?.find((e) => e.readable) ?? alone?.[0];
   const firstName = (profile?.displayName ?? profile?.username ?? "").split(/\s+/)[0];
 
-  const openBook = (slug: string) => router.push(`/book/${slug}` as never);
+  const openBook = (slug: string) => router.push(`/book/${slug}`);
   const recommended = recs.data?.recommendations ?? [];
   const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
   // The feed also carries "started following you" rows, which are not from people the reader follows.
@@ -87,9 +88,9 @@ export default function Today() {
       {waiting.map((w) => (
         <Pressable
           key={w.id}
-          onPress={() => router.push(`/reads/${w.id}` as never)}
+          onPress={() => router.push(`/reads/${w.id}`)}
           accessibilityRole="link"
-          className={CARD}
+          className={`${CARD} flex-row mx-4 mb-3 p-3`}
         >
           <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
             {w.seat.status === "invited"
@@ -158,8 +159,8 @@ export default function Today() {
             title={reading.title}
             ratio={reading.progressPct / 100}
             progress={`${Math.round(reading.progressPct)}% read`}
-            action="Continue reading"
-            onAction={() => router.push(`/reader/${reading.bookId}` as never)}
+            action={reading.readable ? "Continue reading" : "See the book"}
+            onAction={() => router.push(bookPath({ ...reading, id: reading.bookId }))}
           />
         ) : (
           groups
@@ -170,13 +171,13 @@ export default function Today() {
             icon={<BookOpen color={colors.brandSubtleText} size={32} weight="regular" />}
             title="Pick a book to start."
           >
-            <Button label="Find a book" onPress={() => router.push("/browse" as never)} />
+            <Button label="Find a book" onPress={() => router.push("/browse")} />
           </EmptyState>
         ) : null}
 
         {record ? (
           <Text
-            onPress={() => router.push("/goals" as never)}
+            onPress={() => router.push("/goals")}
             accessibilityRole="link"
             style={{
               fontFamily: Fonts.ui,
@@ -190,13 +191,11 @@ export default function Today() {
           </Text>
         ) : null}
 
-        {suggested.length > 0 ? (
-          <SectionRow
-            title={recommended.length > 0 ? "Recommended for you" : "Popular this month"}
-            books={suggested}
-            onPressBook={openBook}
-          />
-        ) : null}
+        <BookRow
+          title={recommended.length > 0 ? "Recommended for you" : "Popular this month"}
+          books={suggested}
+          onOpen={openBook}
+        />
 
         {friends.length > 0 ? (
           <SectionBlock title="From people you follow">
@@ -205,12 +204,12 @@ export default function Today() {
                 <FeedRow
                   key={`${row.kind}:${row.id}`}
                   row={row}
-                  onOpenActor={(username) => router.push(`/u/${username}` as never)}
+                  onOpenActor={(username) => router.push(`/u/${username}`)}
                   onOpenBook={openBook}
                 />
               ))}
               <View className="flex-row">
-                <Button label="See all" quiet onPress={() => router.push("/feed" as never)} />
+                <Button label="See all" quiet onPress={() => router.push("/feed")} />
               </View>
             </View>
           </SectionBlock>
@@ -251,11 +250,9 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
       action={chapter ? (done ? "Join the talk" : "Read today's chapter") : "See the read"}
       quiet={done || !chapter}
       onAction={() =>
-        router.push(
-          (chapter && !done ? readerPath(read.book.id, chapter) : `/reads/${read.id}`) as never,
-        )
+        router.push(chapter && !done ? readerPath(read.book.id, chapter) : `/reads/${read.id}`)
       }
-      onOpen={() => router.push(`/reads/${read.id}` as never)}
+      onOpen={() => router.push(`/reads/${read.id}`)}
     />
   );
 }
@@ -276,7 +273,7 @@ function BookCard(props: {
   const colors = useColors();
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   return (
-    <View className={CARD} style={{ gap: 12 }}>
+    <View className={`${CARD} flex-row mx-4 mb-3 p-3`} style={{ gap: 12 }}>
       <CoverBox uri={props.cover} width={72} height={108} imageLabel={props.book} />
       <View style={{ flex: 1, gap: 6 }}>
         <Text

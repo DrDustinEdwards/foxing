@@ -1,33 +1,30 @@
+import type { UpdateNoteInput } from "@foxing/types";
+import type { QueuedNoteInput } from "../validators/notes";
 // Notes on the gate. A note is private, or for the writer's close friends, or shared with one read, or public (classics only), never two. Everything a person sees
 // of other people's notes is decided by readGate: the leaders' notes with the chapter's guidance, the group's once the chapter's
 // talk is open to them. A person's own notes are never hidden from them.
 import type * as W from "@foxing/types";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { inList, type Db } from "../db";
 import * as catalogRepo from "../repositories/catalog";
 import type { StructuredCaller } from "../companion/client";
+import { noteVisibility } from "../enums";
 import type { Annotation } from "../repositories/annotations";
 import { getProfileSummaries, type Profile } from "../repositories/profiles";
-import { likeSummary } from "../repositories/reactions";
+import { reactionSummary } from "../repositories/reactions";
 import { forgetHeld } from "../repositories/safety";
 import { annotations, bookChapters } from "../schema";
-import type { SaveNoteInput, UpdateNoteInput } from "../validators/notes";
-import { bookKind } from "./chapters";
+import { bookKind, storedBookReader } from "./chapters";
+import { bookFileText } from "./epub-chapters";
 import { domainErrors } from "./errors";
 import { bookAccess, readGate } from "./read-gate";
-import { chapterAtLocator } from "./reader-chapters";
+import { chapterAtLocator, locatorPlace } from "./reader-chapters";
 import { changeHeld, queueHeld, screen } from "./screen";
 import { normalizeText } from "./text";
 import { assertAllowed, isAllowed } from "./word-filter";
 
 type Book = NonNullable<Awaited<ReturnType<typeof catalogRepo.getBookById>>>;
 type KeptPrivate = W.SaveNoteResult["keptPrivate"];
-export const NOTE_VISIBILITIES = [
-  "private",
-  "friends",
-  "read",
-  "public",
-] as const satisfies readonly W.NoteVisibility[];
 
 /** A row with a read is that read's; an old row that says club, with no read, is private. */
 const visibilityOf = (row: Pick<Annotation, "clubId" | "visibility">): W.NoteVisibility =>
@@ -50,13 +47,15 @@ export async function toReadNotes(
       db,
       rows.map((r) => r.userId),
     ),
-    likeSummary(db, "annotation", ids, viewerId),
+    reactionSummary(db, "annotation", ids, viewerId),
     db
       .select({ parentId: annotations.parentId, n: sql<number>`count(*)` })
       .from(annotations)
       .where(
         and(
           inList(annotations.parentId, ids),
+          // A reply its writer has since made private answers nobody.
+          isNotNull(annotations.clubId),
           isNull(annotations.removedAt),
           isNull(annotations.heldAt),
         ),
@@ -79,8 +78,8 @@ export async function toReadNotes(
     isPinned: r.isPinned,
     containsSpoilers: r.containsSpoilers,
     author: people.get(r.userId) ?? null,
-    likeCount: likes.get(r.id)?.likeCount ?? 0,
-    likedByMe: likes.get(r.id)?.likedByMe ?? false,
+    likeCount: likes.get(r.id)?.find((l) => l.kind === "like")?.count ?? 0,
+    likedByMe: !!likes.get(r.id)?.some((l) => l.kind === "like" && l.mine),
     replyCount: replyCount.get(r.id) ?? 0,
     createdAt: r.createdAt.getTime(),
     updatedAt: r.updatedAt.getTime(),
@@ -101,7 +100,7 @@ type Audience =
 async function settleAudience(
   db: Db,
   userId: string,
-  note: { book: Book | null; chapterId: string | null; body: string | null | undefined },
+  note: { book: Book | null; chapterId: string | null; words: string[] },
   wanted: { visibility: W.NoteVisibility; readId?: string | null },
   queued: boolean,
 ): Promise<{ audience: Audience; keptPrivate: KeptPrivate }> {
@@ -112,8 +111,8 @@ async function settleAudience(
   };
   if (wanted.visibility === "private")
     return { audience: { visibility: "private", readId: null }, keptPrivate: null };
-  if (!queued) assertAllowed(note.body);
-  else if (!isAllowed(note.body ?? null))
+  if (!queued) assertAllowed(...note.words);
+  else if (!note.words.every(isAllowed))
     return privately("not_allowed", "That note cannot be shared.");
 
   // Close friends see the note inside the book, which each of them opens by their own right to it.
@@ -135,8 +134,10 @@ async function settleAudience(
     return privately("seat_ended", "Read not found.");
   }
   if (!gate.seat) return privately("seat_ended", "You have no seat in this read.");
-  if (!note.chapterId || !gate.answers(note.chapterId).write)
+  if (!note.chapterId || !(gate.leads || gate.isOpen(note.chapterId)))
     return privately("chapter_closed", "This chapter is not open in this read yet.");
+  // Open, and still no: the read was canceled, or a leader muted them.
+  if (!gate.post) return privately("not_allowed", "You cannot write in this read.");
   return { audience: { visibility: "read", readId: wanted.readId }, keptPrivate: null };
 }
 
@@ -146,12 +147,31 @@ function defaultVisibility(profile: Profile, book: Book | null): W.NoteVisibilit
   return usual === "public" && book && bookKind(book) === "classic" ? "public" : "private";
 }
 
-/** The note a reply answers, when the viewer may answer it: one shared with a read they hold a seat in. */
+/**
+ * The words of a note that are the reader's own: what they wrote, the source they typed, and a quote unless the book holds it in the
+ * file its position names. A quote and its position both come from the app, so the book is asked.
+ */
+async function ownWords(
+  bucket: R2Bucket | undefined,
+  book: Book | null,
+  note: Pick<Annotation, "body" | "selectedText" | "sourceTitle" | "locator">,
+): Promise<string[]> {
+  const { body, selectedText: quote, sourceTitle } = note;
+  const place = quote ? locatorPlace(note.locator) : null;
+  const file =
+    place && book && bucket ? await storedBookReader(bucket, book.slug)(place.href) : null;
+  const isBooks = !!file && normalizeText(bookFileText(file)).includes(normalizeText(quote ?? ""));
+  return [body, isBooks ? null : quote, sourceTitle].filter((words) => words != null);
+}
+
+/** The note a reply answers: one shared with a read, still there and not held. Whether the viewer may answer it is the gate's to say. */
 async function replyTarget(db: Db, parentId: string): Promise<Annotation> {
   const [parent] = await db
     .select()
     .from(annotations)
-    .where(and(eq(annotations.id, parentId), isNull(annotations.removedAt)));
+    .where(
+      and(eq(annotations.id, parentId), isNull(annotations.removedAt), isNull(annotations.heldAt)),
+    );
   if (!parent?.clubId) throw domainErrors.notFound("That note is not there to answer.");
   return parent;
 }
@@ -163,7 +183,7 @@ async function replyTarget(db: Db, parentId: string): Promise<Annotation> {
 export async function saveNote(
   db: Db,
   profile: Profile,
-  input: SaveNoteInput,
+  input: QueuedNoteInput,
   opts: { queued?: boolean; bucket?: R2Bucket; now?: Date; screen?: StructuredCaller | null } = {},
 ): Promise<W.SaveNoteResult & { shared: { readId: string; chapterId: string } | null }> {
   const userId = profile.id;
@@ -178,7 +198,14 @@ export async function saveNote(
     return { ...(await done(stored, null)), shared: null };
   }
 
-  const parent = input.parentId ? await replyTarget(db, input.parentId) : null;
+  // A reply queued on a phone whose note has gone since is kept as the reader's own private note.
+  const parent = input.parentId
+    ? await replyTarget(db, input.parentId).catch((err: unknown) => {
+        if (opts.queued) return null;
+        throw err;
+      })
+    : null;
+  const lost = !!input.parentId && !parent;
   const bookId = parent?.bookId ?? input.bookId;
   const book = bookId ? await catalogRepo.getBookById(db, bookId, userId) : null;
   if (bookId && !book) throw domainErrors.notFound("Book not found.");
@@ -200,33 +227,41 @@ export async function saveNote(
   }
 
   // An app from before the rebuild may still queue "club": the note is kept, private.
-  const known = (NOTE_VISIBILITIES as readonly string[]).includes(input.visibility ?? "private");
+  const known = noteVisibility.safeParse(input.visibility ?? "private").success;
   const asked = known ? (input.visibility as W.NoteVisibility | undefined) : "private";
   const wanted = parent
     ? { visibility: "read" as const, readId: parent.clubId }
     : {
-        visibility: asked ?? defaultVisibility(profile, book),
+        visibility: lost ? "private" : (asked ?? defaultVisibility(profile, book)),
         readId: known ? input.readId : undefined,
       };
-  if (wanted.visibility !== "read" && input.readId)
-    throw domainErrors.validation("Only a note shared with a read names one.");
-  const { audience, keptPrivate } = await settleAudience(
+  const quote = input.quote ?? input.locator?.text?.highlight ?? null;
+  const text = {
+    body: input.body ?? null,
+    selectedText: quote,
+    sourceTitle: input.sourceTitle ?? null,
+    locator: input.locator ?? null,
+  };
+  const words = wanted.visibility === "private" ? [] : await ownWords(opts.bucket, book, text);
+  let { audience, keptPrivate } = await settleAudience(
     db,
     userId,
-    { book, chapterId, body: input.body },
+    { book, chapterId, words },
     wanted,
     opts.queued ?? false,
   );
+  if (lost) keptPrivate = "not_allowed";
   // A reply is to the group: it needs the chapter's talk to be open to its writer as well.
   if (parent && audience.readId) {
     const gate = await readGate(db, userId, audience.readId);
-    if (!chapterId || !gate?.answers(chapterId).group)
-      throw domainErrors.forbidden("Finish the chapter to join its talk.");
+    if (!chapterId || !gate?.answers(chapterId).group) {
+      if (!opts.queued) throw domainErrors.forbidden("Finish the chapter to join its talk.");
+      audience = { visibility: "private", readId: null };
+      keptPrivate = "chapter_closed";
+    }
   }
 
-  // The quoted passage is the book's; the screen reads what the reader wrote.
-  const hold = audience.visibility === "private" ? null : await screen(opts.screen, input.body);
-  const quote = input.quote ?? input.locator?.text?.highlight ?? null;
+  const hold = audience.visibility === "private" ? null : await screen(opts.screen, ...words);
   const now = opts.now ?? new Date();
   await db
     .insert(annotations)
@@ -236,13 +271,10 @@ export async function saveNote(
       type: input.type,
       bookId: book?.id ?? null,
       clubId: audience.readId,
-      locator: input.locator ?? null,
-      selectedText: quote,
+      ...text,
       normalizedText: quote ? normalizeText(quote) : null,
-      body: input.body ?? null,
       color: input.color ?? null,
       chapterId,
-      sourceTitle: input.sourceTitle ?? null,
       visibility: audience.visibility,
       containsSpoilers: input.containsSpoilers ?? false,
       parentId: parent?.id ?? null,
@@ -260,7 +292,7 @@ export async function saveNote(
     type: "annotation",
     id: row.id,
     readId: row.clubId,
-    text: row.body ?? "",
+    text: words.join("\n"),
   });
   return done(row, known ? keptPrivate : "unknown_visibility");
 }
@@ -271,18 +303,27 @@ export async function updateNote(
   userId: string,
   id: string,
   input: UpdateNoteInput,
-  opts: { queued?: boolean; now?: Date; screen?: StructuredCaller | null } = {},
+  opts: { queued?: boolean; bucket?: R2Bucket; now?: Date; screen?: StructuredCaller | null } = {},
 ): Promise<(W.SaveNoteResult & { shared: { readId: string; chapterId: string } | null }) | null> {
   const [before] = await db
     .select()
     .from(annotations)
-    .where(and(eq(annotations.id, id), eq(annotations.userId, userId)));
+    .where(
+      and(
+        eq(annotations.id, id),
+        eq(annotations.userId, userId),
+        // One a leader took down is not its writer's to change.
+        isNull(annotations.removedAt),
+      ),
+    );
   if (!before) return null;
   const visibility = input.visibility ?? visibilityOf(before);
   const body = input.body === undefined ? before.body : input.body;
   const book = before.bookId ? await catalogRepo.getBookById(db, before.bookId, userId) : null;
   // A change of color or of the spoiler mark leaves who sees the note, and what it says, as they were: nothing to ask the gate.
   const same = input.body === undefined && input.visibility === undefined && !input.readId;
+  const words =
+    same || visibility === "private" ? [] : await ownWords(opts.bucket, book, { ...before, body });
   const { audience, keptPrivate } = same
     ? {
         audience: { visibility, readId: before.clubId } as Audience,
@@ -291,7 +332,7 @@ export async function updateNote(
     : await settleAudience(
         db,
         userId,
-        { book, chapterId: before.chapterId, body },
+        { book, chapterId: before.chapterId, words },
         { visibility, readId: input.readId ?? before.clubId },
         opts.queued ?? false,
       );
@@ -302,7 +343,7 @@ export async function updateNote(
     !same &&
     !before.heldAt &&
     (input.body !== undefined || visibilityOf(before) === "private")
-      ? await screen(opts.screen, body)
+      ? await screen(opts.screen, ...words)
       : null;
   const [row] = await db
     .update(annotations)
@@ -313,8 +354,8 @@ export async function updateNote(
       ...(input.containsSpoilers === undefined ? {} : { containsSpoilers: input.containsSpoilers }),
       visibility: audience.visibility,
       clubId: audience.readId,
-      // A pin is the leaders' mark on a shared note; it does not follow the note out of the read.
-      ...(audience.readId === before.clubId ? {} : { isPinned: false }),
+      // A pin is the leaders' mark on a shared note, and a reply answers a note of its read: neither follows the note out of it.
+      ...(audience.readId === before.clubId ? {} : { isPinned: false, parentId: null }),
       updatedAt: opts.now ?? new Date(),
     })
     .where(eq(annotations.id, id))
@@ -323,15 +364,25 @@ export async function updateNote(
     type: "annotation",
     id,
     readId: row.clubId,
-    text: body ?? "",
+    text: words.join("\n"),
   });
-  await changeHeld(db, userId, "annotation", before, { shared, text: body ?? "" });
+  // A change that leaves the words as they were leaves what the person answering reads as it was too.
+  if (!same) await changeHeld(db, userId, "annotation", before, { shared, text: words.join("\n") });
   return {
     note: (await toReadNotes(db, userId, [row]))[0],
     keptPrivate,
     shared: row.clubId && row.chapterId ? { readId: row.clubId, chapterId: row.chapterId } : null,
   };
 }
+
+/** Cuts other readers' answers loose from a note of this writer's, or from all of them, before it goes: a deleted note takes its answers with it. */
+export const keepReplies = (db: Db, writerId: string, noteId?: string) =>
+  db
+    .update(annotations)
+    .set({ parentId: null, updatedAt: new Date() })
+    .where(
+      sql`user_id <> ${writerId} AND parent_id IN (SELECT gone.id FROM annotations gone WHERE gone.user_id = ${writerId} AND gone.id = ${noteId ?? sql`gone.id`})`,
+    );
 
 /** A shared note with the gate of its read for this viewer; null when it is not shared, or gone. */
 async function sharedNote(db: Db, viewerId: string, id: string) {
@@ -344,21 +395,27 @@ async function sharedNote(db: Db, viewerId: string, id: string) {
   return gate ? { note, gate } : null;
 }
 
-/** The writer deletes their own note; a leader takes down a shared one, which keeps the row and who removed it. */
+/**
+ * The writer deletes their own note, and the answers other readers wrote under it stay as notes of their own. A leader takes down a
+ * shared one, which keeps the row and who removed it.
+ */
 export async function removeNote(
   db: Db,
   userId: string,
   id: string,
   reason?: string,
 ): Promise<{ readId: string; chapterId: string } | null> {
-  const [own] = await db
-    .delete(annotations)
-    .where(and(eq(annotations.id, id), eq(annotations.userId, userId)))
-    .returning({
-      readId: annotations.clubId,
-      chapterId: annotations.chapterId,
-      heldAt: annotations.heldAt,
-    });
+  const [, [own]] = await db.batch([
+    keepReplies(db, userId, id),
+    db
+      .delete(annotations)
+      .where(and(eq(annotations.id, id), eq(annotations.userId, userId)))
+      .returning({
+        readId: annotations.clubId,
+        chapterId: annotations.chapterId,
+        heldAt: annotations.heldAt,
+      }),
+  ]);
   if (own) await forgetHeld(db, "annotation", { id, heldAt: own.heldAt });
   if (own)
     return own.readId && own.chapterId ? { readId: own.readId, chapterId: own.chapterId } : null;
@@ -368,6 +425,7 @@ export async function removeNote(
     .update(annotations)
     .set({ removedAt: new Date(), removedBy: userId, removedReason: reason ?? null })
     .where(eq(annotations.id, id));
+  await forgetHeld(db, "annotation", found.note);
   const { clubId, chapterId } = found.note;
   return clubId && chapterId ? { readId: clubId, chapterId } : null;
 }

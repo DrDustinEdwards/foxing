@@ -1,7 +1,13 @@
 // Shared EPUB -> Readium Web Publication explosion: an RWPM manifest.json, its resources and a Readium position list (rel "position-list"),
 // so the web reader gets an accurate scrubber. Files are read, cleaned and put one at a time, never the whole book. Hrefs are archive-relative paths, resolved against the manifest's self link.
 import { cleanBookMarkup } from "./epub-clean";
-import { contentsFromNav, contentsFromNcx, readPackage, type ContentsEntry } from "./epub-package";
+import {
+  contentsFromNav,
+  contentsFromNcx,
+  readPackage,
+  sectionTitle,
+  type ContentsEntry,
+} from "./epub-package";
 import { BookFileError, TOO_LARGE, UNREADABLE, type Zip } from "./zip";
 
 interface RwpmLink {
@@ -59,8 +65,8 @@ const MAX_POSITIONS = 20_000; // a longer book gets longer positions, so the lis
 const MAX_XML_BYTES = 2 * 1024 * 1024; // the package file, contents and the like are parsed whole
 // Cleaning markup is most of the work, and a Worker gets 30 seconds of it. The Bible is about 10 MB.
 const MAX_PAGE_BYTES = 30 * 1024 * 1024;
-/** A file up to this size is held while it is stored; a larger one goes through as it is read. */
-export const HELD_BYTES = 1024 * 1024;
+/** A file up to this size is held while it is stored, one at a time; a larger one goes through as it is read. */
+export const HELD_BYTES = 4 * 1024 * 1024;
 
 /** Counts text as it would read with each run of white space as one space. */
 function textCounter() {
@@ -87,7 +93,9 @@ export async function readEntryText(zip: Zip, name: string): Promise<string | nu
   if (entry.size > MAX_XML_BYTES) throw new BookFileError(TOO_LARGE);
   const chunks: Uint8Array[] = [];
   for await (const chunk of zip.read(entry)) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf-8");
+  return new TextDecoder().decode(
+    await new Blob(chunks as Uint8Array<ArrayBuffer>[]).arrayBuffer(),
+  );
 }
 
 export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult> {
@@ -112,7 +120,7 @@ export async function explodeEpub(zip: Zip, put: PutFile): Promise<ExplodeResult
   let toc = tocLinks(await contentsFromNav(read, navHref));
   if (toc.length === 0) toc = tocLinks(await contentsFromNcx(read, ncxHref));
   if (toc.length === 0) {
-    toc = readingOrder.map((r, i) => ({ href: r.href, title: `Section ${i + 1}` }));
+    toc = readingOrder.map((r, i) => ({ href: r.href, title: sectionTitle(i) }));
   }
 
   // Every entry is emitted but the reserved names; the OPF stays (harmless). Whatever the book calls a page is cleaned,

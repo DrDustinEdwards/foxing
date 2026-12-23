@@ -277,6 +277,22 @@ describe("a seat bought in a phone app", () => {
     }
     expect(f.asked.refunds).toHaveLength(0);
   });
+
+  it("is ended by a canceled read, which sends its buyer to the store and its leader nothing", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId } = await buyInApp(f, "r1", "ann");
+    expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(200);
+    expect((await orderOf(orderId)).status).toBe("expired");
+    expect((await paymentsOf(orderId))[0].leaderId).toBeNull();
+    const notices = (await db().select().from(schema.notifications)).filter(
+      (notice) => notice.userId === "ann" && notice.type === "money_back",
+    );
+    expect(notices).toMatchObject([{ title: "You can ask for your money back" }]);
+    await sweep(f, after(2));
+    expect(f.asked.transfers).toHaveLength(0);
+  });
 });
 
 describe("a month bought in a phone app", () => {
@@ -636,6 +652,12 @@ describe("what else a phone app sells", () => {
     await report("ann", give.productId);
     expect((await orderOf(seat.orderId)).status).toBe("pending");
     expect((await paymentsOf(give.orderId))[0]?.amountCents).toBe(424);
+    // Asked again for the same open donation: the same order.
+    const again = await ask(f, "/reads/r1/give", "ann", { amountCents: 499 });
+    expect((await ask(f, "/reads/r1/give", "ann", { amountCents: 499 })).orderId).toBe(
+      again.orderId,
+    );
+    expect(again.orderId).not.toBe(give.orderId);
   });
 
   it("refuses a class, which is paid for on the website", async () => {

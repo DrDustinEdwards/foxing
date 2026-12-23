@@ -4,11 +4,11 @@
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { CHARS_PER_POSITION, type ExplodeResult } from "./epub-explode";
+import { urlPath } from "./epub-package";
 
 export interface EpubChapterSource {
   id: string;
   title: string;
-  isBody: boolean;
   /** The stored XHTML; null when the file is gone. */
   read: () => Promise<string | null>;
 }
@@ -31,14 +31,9 @@ export interface ReleaseBookMeta {
 }
 
 const XHTML = "application/xhtml+xml";
-const PUBLISHER = "Foxing Press";
 
-const chapterFile = (id: string) => `ch-${id}.xhtml`;
-
-/** A path as a relative URL: each part escaped, the slashes kept. */
-function urlPath(path: string): string {
-  return path.split("/").map(encodeURIComponent).join("/");
-}
+/** Where a release's chapter sits among its files. */
+export const chapterPath = (chapterId: string) => `ch-${chapterId}.xhtml`;
 
 /** What the package document must say about a chapter's markup (EPUB 3.3, manifest item properties). */
 function chapterProperties(document: string): string[] {
@@ -86,12 +81,12 @@ export async function* releaseEpubFiles(
     if (document === null) continue;
     const properties = chapterProperties(document);
     items.push(
-      `<item id="c${packed.length}" href="${urlPath(chapterFile(c.id))}" media-type="${XHTML}"${
+      `<item id="c${packed.length}" href="${urlPath(chapterPath(c.id))}" media-type="${XHTML}"${
         properties.length ? ` properties="${properties.join(" ")}"` : ""
       }/>`,
     );
     packed.push(c);
-    yield file(`${chapterFile(c.id)}`, document);
+    yield file(chapterPath(c.id), document);
   }
   for (const [i, r] of resources.entries()) {
     const body = await r.open();
@@ -101,7 +96,7 @@ export async function* releaseEpubFiles(
         r.path === coverPath ? ' properties="cover-image"' : ""
       }/>`,
     );
-    yield { path: `${r.path}`, body };
+    yield { path: r.path, body };
   }
 
   const language = meta.language || "en";
@@ -115,7 +110,7 @@ export async function* releaseEpubFiles(
 <dc:title>${escapeHtml(meta.title)}</dc:title>
 <dc:creator>${escapeHtml(meta.author)}</dc:creator>
 <dc:language>${escapeHtml(language)}</dc:language>
-<dc:publisher>${PUBLISHER}</dc:publisher>
+<dc:publisher>Foxing Press</dc:publisher>
 ${meta.description ? `<dc:description>${escapeHtml(meta.description)}</dc:description>\n` : ""}${
       meta.rights ? `<dc:rights>${escapeHtml(meta.rights)}</dc:rights>\n` : ""
     }<meta property="dcterms:modified">${modified}</meta>
@@ -138,7 +133,7 @@ ${packed.map((_, i) => `<itemref idref="c${i}"/>`).join("\n")}
 <body>
 <nav epub:type="toc" id="toc"><h1>Contents</h1>
 <ol>
-${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${escapeHtml(c.title)}</a></li>`).join("\n")}
+${packed.map((c) => `<li><a href="${urlPath(chapterPath(c.id))}">${escapeHtml(c.title)}</a></li>`).join("\n")}
 </ol>
 </nav>
 </body>
@@ -155,7 +150,7 @@ ${packed.map((c) => `<li><a href="${urlPath(chapterFile(c.id))}">${escapeHtml(c.
 ${packed
   .map(
     (c, i) =>
-      `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(c.title)}</text></navLabel><content src="${urlPath(chapterFile(c.id))}"/></navPoint>`,
+      `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(c.title)}</text></navLabel><content src="${urlPath(chapterPath(c.id))}"/></navPoint>`,
   )
   .join("\n")}
 </navMap>
@@ -173,7 +168,7 @@ export function releaseManifest(
   chapters: { id: string; title: string; chars: number }[],
   resources: Pick<EpubResourceSource, "path" | "type">[],
 ): Pick<ExplodeResult, "manifest" | "positionList"> {
-  const readingOrder = chapters.map((c) => ({ href: chapterFile(c.id), type: XHTML }));
+  const readingOrder = chapters.map((c) => ({ href: chapterPath(c.id), type: XHTML }));
   const counts = chapters.map((c) => Math.max(1, Math.ceil(c.chars / CHARS_PER_POSITION)));
   const total = counts.reduce((a, b) => a + b, 0);
   const positions: ExplodeResult["positionList"]["positions"] = [];
@@ -210,7 +205,7 @@ export function releaseManifest(
       ],
       readingOrder,
       resources: resources.map((r) => ({ href: r.path, type: r.type })),
-      toc: chapters.map((c) => ({ href: chapterFile(c.id), title: c.title })),
+      toc: chapters.map((c) => ({ href: chapterPath(c.id), title: c.title })),
     },
     positionList: { total: positions.length, positions },
   };

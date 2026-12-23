@@ -16,7 +16,7 @@ export class StripeError extends Error {
     /** Stripe's error type, such as `idempotency_error`. */
     public stripeType: string | null = null,
     /** Which field Stripe would not take. Its names are ours, never a person's words. */
-    param: string | null = null,
+    public param: string | null = null,
   ) {
     const why = [stripeCode ?? stripeType, param && `param ${param}`].filter(Boolean).join(", ");
     super(`Stripe ${what} answered ${httpStatus}${why ? ` (${why})` : ""}.`);

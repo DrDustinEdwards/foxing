@@ -4,7 +4,6 @@ import { z } from "zod";
 export const billingCheckoutInput = z.object({
   plan: z.enum(["monthly", "annual"]),
 });
-export type BillingCheckoutInput = z.infer<typeof billingCheckoutInput>;
 
 const ageBound = z.number().int().min(0).max(150).nullable();
 /** POST /me/age-signal: the range the phone's app store declares. */

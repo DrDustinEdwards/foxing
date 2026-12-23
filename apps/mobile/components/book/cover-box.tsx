@@ -1,6 +1,14 @@
-import { Image, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Image,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+  type DimensionValue,
+} from "react-native";
 import { BookOpen } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
 
 export function CoverBox({
   uri,
@@ -8,14 +16,18 @@ export function CoverBox({
   height,
   radius = 6,
   iconSize = 20,
+  title,
   imageLabel,
   style,
 }: {
   uri: string | null | undefined;
-  width: number;
-  height: number;
+  width: DimensionValue;
+  /** Left out, the box keeps a cover's shape. */
+  height?: number;
   radius?: number;
   iconSize?: number;
+  /** Said in place of the picture when there is none; without it, a book icon. */
+  title?: string;
   imageLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -26,6 +38,7 @@ export function CoverBox({
         {
           width,
           height,
+          aspectRatio: height === undefined ? 2 / 3 : undefined,
           borderRadius: radius,
           overflow: "hidden",
           backgroundColor: colors.bgSunken,
@@ -41,6 +54,19 @@ export function CoverBox({
           style={{ width: "100%", height: "100%" }}
           {...(imageLabel ? { accessibilityRole: "image", accessibilityLabel: imageLabel } : {})}
         />
+      ) : title ? (
+        <Text
+          style={{
+            fontFamily: Fonts.display,
+            fontSize: 14,
+            color: colors.textTertiary,
+            textAlign: "center",
+            padding: 8,
+          }}
+          numberOfLines={4}
+        >
+          {title}
+        </Text>
       ) : (
         <BookOpen color={colors.textTertiary} size={iconSize} />
       )}

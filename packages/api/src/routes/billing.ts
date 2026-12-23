@@ -1,11 +1,12 @@
 // Buying and stopping: Plus, a seat in a read, a class's seats. These routes open an order and send the buyer to Stripe; only
-// Stripe's events (webhooks-stripe.ts) say an order is paid. An unconfigured Stripe answers 503.
+// Stripe's events (webhooks.ts) say an order is paid. An unconfigured Stripe answers 503.
 import { Hono } from "hono";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import {
   ageSignalInput,
   billingCheckoutInput,
   clubMoneyDomain,
+  ageDomain,
   giveInput,
   meetingMoneyInput,
   ordersDomain,
@@ -62,13 +63,13 @@ billingRoutes.post("/billing/pay-due", rateLimit("write"), async (c) =>
 );
 
 billingRoutes.post("/me/adult", rateLimit("write"), async (c) => {
-  const adultConfirmedAt = await ordersDomain.confirmAdult(c.get("db"), requireSession(c).id);
+  const adultConfirmedAt = await ageDomain.confirmAdult(c.get("db"), requireSession(c).id);
   return c.json({ adultConfirmedAt });
 });
 
 billingRoutes.post("/me/age-signal", rateLimit("write"), async (c) => {
   const signal = await parseJson(c, ageSignalInput);
-  await ordersDomain.sendAgeSignal(money(c), requireSession(c).id, signal);
+  await ageDomain.sendAgeSignal(money(c), requireSession(c).id, signal);
   return c.json({ ok: true });
 });
 

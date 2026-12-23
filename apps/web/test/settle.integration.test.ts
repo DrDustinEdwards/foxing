@@ -157,7 +157,9 @@ describe("a leader's share", () => {
     await sweep(f);
     expect(f.asked.transfers).toMatchObject([{ accountId: "acct_leader", orderId: before }]);
     f.set.refuseReversal = true;
-    await post(f, `/orders/${before}/refund`, "new");
+    // The old leader would bear the refund, so the new one cannot give it.
+    expect((await post(f, `/orders/${before}/refund`, "new")).status).toBe(409);
+    await refundedTo(f, before, 1000);
     await sweep(f);
     expect((await paymentsOf(before))[0]).toMatchObject({ leaderId: "leader", debtCents: 905 });
     // The debt is the old leader's: the new leader's first share goes out whole.

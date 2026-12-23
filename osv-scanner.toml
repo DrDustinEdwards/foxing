@@ -1,2 +1,0 @@
-# OSV-Scanner exceptions (devkit dependencies.yml). Each has a reason and a date it expires, so it is looked at again.
-# Each one is an advisory with a patched version that our dependency chain cannot take yet.

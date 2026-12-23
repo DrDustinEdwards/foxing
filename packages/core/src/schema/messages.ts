@@ -24,6 +24,7 @@ export const conversations = sqliteTable(
     uniqueIndex("conversations_pair_uq").on(t.userA, t.userB),
     index("conversations_a_idx").on(t.userA, t.lastMessageAt),
     index("conversations_b_idx").on(t.userB, t.lastMessageAt),
+    index("conversations_requested_by_idx").on(t.requestedBy),
   ],
 );
 
@@ -41,5 +42,8 @@ export const messages = sqliteTable(
     removedReason: text("removed_reason"),
     createdAt: createdAt(),
   },
-  (t) => [index("messages_conversation_idx").on(t.conversationId, t.createdAt)],
+  (t) => [
+    index("messages_conversation_idx").on(t.conversationId, t.createdAt),
+    index("messages_sender_idx").on(t.senderId),
+  ],
 );

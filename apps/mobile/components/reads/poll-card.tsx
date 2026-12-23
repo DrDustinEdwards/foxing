@@ -6,17 +6,15 @@ import type { PollOption, ReadPoll } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Line, Problem, whenText } from "@/components/reads/lead-ui";
-import { bookPath } from "@/lib/forum-words";
+import { Line, Problem, whenText, confirmAct } from "@/components/ui/form-parts";
+import { bookPath } from "@/lib/book-path";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { startedReadPath } from "@/lib/club-words";
-
-const CARD =
-  "p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+import { CARD } from "@/components/ui/card";
 
 /** A choice as a bar that fills with its share of the votes, once there is something to show. */
-function Choice({
+function PollOptionRow({
   option,
   poll,
   place,
@@ -83,9 +81,7 @@ function Choice({
           quiet
           label="Look"
           accessibilityLabel={`Look at ${option.label}`}
-          onPress={() =>
-            router.push(bookPath({ id: option.bookId!, slug: option.book!.slug }) as never)
-          }
+          onPress={() => router.push(bookPath({ id: option.bookId!, slug: option.book!.slug }))}
         />
       ) : null}
     </View>
@@ -112,13 +108,13 @@ function Winner({
       <Button
         quiet
         label={`The club is reading it: ${started.title}`}
-        onPress={() => router.push(`/reads/${started.slug ?? ""}` as never)}
+        onPress={() => router.push(`/reads/${started.id}`)}
       />
     );
   if (!clubId) return null;
   async function begin(bookId: string) {
     const made = await start.run({ clubId: clubId!, bookId, fromPollId: poll.id });
-    if (made) router.push(startedReadPath(made.read) as never);
+    if (made) router.push(startedReadPath(made.read));
   }
   return (
     <View style={{ gap: 8 }}>
@@ -169,7 +165,7 @@ export function PollCard({
   const send = (ranks: string[]) => vote.fire({ readId, pollId: poll.id, ranks });
 
   return (
-    <View className={CARD} style={{ gap: 8 }}>
+    <View className={`${CARD} p-3 mb-2`} style={{ gap: 8 }}>
       <View>
         <Line tone="strong" size={15}>
           {poll.title}
@@ -189,7 +185,7 @@ export function PollCard({
         {poll.options.map((o) => {
           const place = mine.indexOf(o.id);
           return (
-            <Choice
+            <PollOptionRow
               key={o.id}
               option={o}
               poll={poll}
@@ -231,7 +227,16 @@ export function PollCard({
           quiet
           label="Close poll"
           disabled={pending}
-          onPress={() => close.fire({ readId, pollId: poll.id })}
+          onPress={() =>
+            confirmAct({
+              title: "Close this poll?",
+              body: ["Nobody can vote after that, and it cannot be opened again."],
+              action: "Close it",
+              cancelLabel: "Keep it open",
+              destructive: true,
+              perform: () => close.fire({ readId, pollId: poll.id }),
+            })
+          }
         />
       ) : null}
       <Problem error={vote.error ?? close.error} />

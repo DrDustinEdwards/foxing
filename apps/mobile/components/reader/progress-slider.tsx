@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from "react";
-import { View, Text, PanResponder, type LayoutChangeEvent } from "react-native";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  View,
+  Text,
+  PanResponder,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-interface ProgressSliderProps {
+// Drawn here, not the community slider, which would be one more native dependency.
+export function ProgressSlider({
+  value,
+  onSlidingComplete,
+}: {
   value: number;
   onSlidingComplete: (fraction: number) => void;
-  onSlidingChange?: (fraction: number) => void;
-}
-
-// Custom PanResponder slider: the community slider is an extra native dep and does not expose an unquantized 0..1 fraction.
-export function ProgressSlider({ value, onSlidingComplete, onSlidingChange }: ProgressSliderProps) {
+}) {
   const colors = useColors();
   const [width, setWidth] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -18,9 +24,9 @@ export function ProgressSlider({ value, onSlidingComplete, onSlidingChange }: Pr
   const previewRef = useRef(value);
 
   const widthRef = useRef(0);
-  const callbacks = useRef({ onSlidingChange, onSlidingComplete });
-  useEffect(() => {
-    callbacks.current = { onSlidingChange, onSlidingComplete };
+  const completeRef = useRef(onSlidingComplete);
+  useLayoutEffect(() => {
+    completeRef.current = onSlidingComplete;
   });
 
   const handleLayout = (e: LayoutChangeEvent) => {
@@ -30,34 +36,24 @@ export function ProgressSlider({ value, onSlidingComplete, onSlidingChange }: Pr
 
   // oxlint-disable-next-line react/refs -- the handlers read the refs during a gesture, never during render
   const [responder] = useState(() => {
-    const computeFraction = (touchX: number): number => {
-      const w = widthRef.current;
-      if (w <= 0) return 0;
-      return Math.max(0, Math.min(1, touchX / w));
+    const slide = (e: GestureResponderEvent) => {
+      const f = Math.max(0, Math.min(1, e.nativeEvent.locationX / (widthRef.current || 1)));
+      previewRef.current = f;
+      setPreview(f);
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderGrant: (e) => {
         setDragging(true);
-        const f = computeFraction(e.nativeEvent.locationX);
-        previewRef.current = f;
-        setPreview(f);
-        callbacks.current.onSlidingChange?.(f);
+        slide(e);
       },
-      onPanResponderMove: (e) => {
-        const f = computeFraction(e.nativeEvent.locationX);
-        previewRef.current = f;
-        setPreview(f);
-        callbacks.current.onSlidingChange?.(f);
-      },
+      onPanResponderMove: slide,
       onPanResponderRelease: () => {
         setDragging(false);
-        callbacks.current.onSlidingComplete(previewRef.current);
+        completeRef.current(previewRef.current);
       },
-      onPanResponderTerminate: () => {
-        setDragging(false);
-      },
+      onPanResponderTerminate: () => setDragging(false),
     });
   });
 
@@ -68,14 +64,15 @@ export function ProgressSlider({ value, onSlidingComplete, onSlidingChange }: Pr
     <View
       onLayout={handleLayout}
       style={{ paddingVertical: 8 }}
+      accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={`Reading progress ${Math.round(filled * 100)} percent`}
+      accessibilityLabel="Reading progress"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(filled * 100) }}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => {
         // Screen-reader swipes step the progress by five percent.
         const step = e.nativeEvent.actionName === "increment" ? 0.05 : -0.05;
-        callbacks.current.onSlidingComplete(Math.max(0, Math.min(1, filled + step)));
+        completeRef.current(Math.max(0, Math.min(1, filled + step)));
       }}
       {...responder.panHandlers}
     >

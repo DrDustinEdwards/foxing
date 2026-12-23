@@ -6,9 +6,10 @@ import {
   CLUB_MEMBER_CAN,
   type ClubMemberCan,
   type CreateBookClubInput,
+  type GenreSlug,
   type UpdateBookClubInput,
 } from "@foxing/types";
-import { priceFrom, questionsFrom, whole, within } from "./read-form";
+import { dollars, priceFrom, questionsFrom, whole, within } from "./read-form";
 
 export type ClubLeading = NonNullable<BookClubMemberPage["leading"]>;
 
@@ -19,7 +20,7 @@ export interface ClubDraft {
   memberApproval: boolean;
   adultsOnly: boolean;
   /** Up to three genre slugs. */
-  genres: string[];
+  genres: GenreSlug[];
   priceKind: "free" | "once" | "monthly" | "yearly";
   priceDollars: string;
   goalBooks: string;
@@ -71,7 +72,7 @@ export function clubDraft(club?: BookClubCard, leading?: ClubLeading): ClubDraft
     genres: club?.genres ?? [],
     priceKind:
       price?.kind === "monthly" || price?.kind === "yearly" ? price.kind : price ? "once" : "free",
-    priceDollars: price ? String(price.cents / 100) : "",
+    priceDollars: price ? dollars(price.cents) : "",
     goalBooks: club?.goalBooks ? String(club.goalBooks) : "",
     rules: leading?.rules ?? "",
     joinQuestions: (leading?.joinQuestions ?? []).join("\n"),

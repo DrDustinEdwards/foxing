@@ -1,4 +1,5 @@
 import type * as W from "@foxing/types";
+import { DAY_MS } from "../time";
 
 // Plus is $7.99/month or $79.99/year, both with a 7-day free trial (Dustin, 2026-12-03). Price IDs come from Worker env and
 // their amounts must match these. The paywall reads its copy from here, so this is the one place to change a price.
@@ -66,8 +67,9 @@ export const STORE_STEPS: readonly number[] = [
 
 /**
  * What a website price costs inside the apps: the price less the card fee it would have paid (2.9% and 30 cents,
- * https://stripe.com/pricing), divided by the 85% a store leaves, up to the next step. So the leader earns about the same either
- * way: $10 on the website is $11.49 in the apps. Null above the last step, which is sold on the website only.
+ * https://stripe.com/pricing), divided by the 85% a store leaves a business in its 15% program, up to the next step. So the leader
+ * earns about the same either way: $10 on the website is $11.49 in the apps. A store that keeps 30% leaves the leader less. Null
+ * above the last step, which is sold on the website only.
  */
 export function storePriceCents(webCents: number): number | null {
   const need = Math.ceil((webCents - Math.round(webCents * 0.029) - 30) / 0.85);
@@ -91,16 +93,15 @@ export const STORE_FEE_MOST = 0.3;
  * end of the calendar month the sale's seventh day after falls in.
  */
 export function storePaysAt(soldAt: Date): Date {
-  const DAY = 24 * 60 * 60_000;
-  const later = new Date(soldAt.getTime() + 7 * DAY);
-  return new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 1) + 50 * DAY);
+  const later = new Date(soldAt.getTime() + 7 * DAY_MS);
+  return new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 1) + 50 * DAY_MS);
 }
 
 /** How long an approved reader has to pay for a seat. */
 export const APPROVED_PAY_MS = 72 * 60 * 60_000;
 
 /** A self-paced read is refunded on request for this long, to a reader who has finished no more than one chapter. */
-export const SELF_PACED_REFUND_MS = 7 * 24 * 60 * 60_000;
+export const SELF_PACED_REFUND_MS = 7 * DAY_MS;
 
 /** How long a school has to pay an invoice for a class's seats. */
 export const INVOICE_DAYS = 30;
@@ -109,7 +110,7 @@ export const INVOICE_DAYS = 30;
 export const recurs = (priceKind: string | null) =>
   priceKind === "monthly" || priceKind === "yearly";
 
-/** The days one payment of a recurring price covers, as a gift of it and a refund of its unused part count them. */
+/** The days one payment of a recurring price covers, as a gift of it and a refund of its unused part count them. A year of Plus is stored as `annual`, of a seat as `yearly`. */
 export const periodDays = (priceKind: string | null) =>
   priceKind === "yearly" || priceKind === "annual" ? 365 : 30;
 

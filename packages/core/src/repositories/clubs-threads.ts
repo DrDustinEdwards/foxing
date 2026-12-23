@@ -1,9 +1,9 @@
+import { nanoid } from "nanoid";
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type { Db } from "../db";
 import type { ClubPost, ClubThread } from "./clubs";
 import { clubPosts, clubThreads } from "../schema";
-import { and, eq } from "drizzle-orm";
-import { notBlocked, notHeld } from "./safety";
+import { eq } from "drizzle-orm";
 
 export async function createThread(
   db: Db,
@@ -17,11 +17,15 @@ export async function createThread(
     expiresAt?: number;
     isAiStarter?: boolean;
     heldAt?: Date | null;
+    /** The thread's first post, written with it. */
+    body?: string;
   },
 ): Promise<ClubThread> {
-  const [row] = await db
+  const id = nanoid();
+  const thread = db
     .insert(clubThreads)
     .values({
+      id,
       clubId,
       authorId,
       type: input.type ?? "discussion",
@@ -33,6 +37,19 @@ export async function createThread(
       heldAt: input.heldAt ?? null,
     })
     .returning();
+  const [[row]] = await db.batch([
+    thread,
+    ...(input.body
+      ? [
+          db.insert(clubPosts).values({
+            threadId: id,
+            authorId,
+            content: input.body,
+            hasSpoiler: input.hasSpoilers ?? false,
+          }),
+        ]
+      : []),
+  ]);
   return row;
 }
 
@@ -84,27 +101,6 @@ export async function createPost(
 export async function getPostById(db: Db, id: string): Promise<ClubPost | null> {
   const [row] = await db.select().from(clubPosts).where(eq(clubPosts.id, id)).limit(1);
   return row ?? null;
-}
-
-export async function listPosts(
-  db: Db,
-  threadId: string,
-  viewerId: string | null,
-  limit = 200,
-): Promise<ClubPost[]> {
-  return db
-    .select()
-    .from(clubPosts)
-    .where(
-      and(
-        eq(clubPosts.threadId, threadId),
-        eq(clubPosts.isRemoved, false),
-        notHeld(clubPosts.heldAt, clubPosts.authorId, viewerId),
-        notBlocked(db, viewerId, clubPosts.authorId),
-      ),
-    )
-    .orderBy(clubPosts.createdAt)
-    .limit(limit);
 }
 
 export async function removePost(

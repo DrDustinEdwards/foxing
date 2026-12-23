@@ -24,8 +24,15 @@ describe("resolveSyncOp - update (row-level LWW)", () => {
   });
 });
 
-describe("resolveSyncOp - delete idempotency", () => {
-  it("deletes an existing row", () => {
+describe("resolveSyncOp - delete", () => {
+  it("keeps a row changed after the delete was made", () => {
+    expect(resolveSyncOp(existingAt(30), { verb: "delete", clientTs: 20 })).toEqual({
+      action: "noop",
+      reason: "stale",
+    });
+  });
+  it("deletes an existing row, and takes one already gone as done", () => {
+    expect(resolveSyncOp(null, { verb: "delete", clientTs: 20 })).toMatchObject({ action: "noop" });
     expect(resolveSyncOp(existingAt(10), { verb: "delete", clientTs: 20 })).toEqual({
       action: "delete",
     });

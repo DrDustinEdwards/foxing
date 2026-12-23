@@ -138,7 +138,10 @@ async function refundUnseated(m: Money, payment: OrderPayment, order: Order, now
  */
 export async function refundAtStripe(
   m: Money,
-  payment: OrderPayment,
+  payment: Pick<
+    OrderPayment,
+    "id" | "stripePaymentIntentId" | "amountCents" | "taxCents" | "refundedCents"
+  >,
   cents: number,
   key = `${payment.id}:${payment.amountCents}:${cents}`,
 ) {

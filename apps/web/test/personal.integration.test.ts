@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { createDb, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi } from "./test-api";
 
 // Personal surfaces. The goal-edit contract drives the API directly (x-test-user stands
 // in for the Better Auth session the Worker injects). The visible /diary, /goals, and
@@ -60,5 +60,57 @@ describe("reading goal edit", () => {
       body: { target: 99 },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+it("a reader's year names their most highlighted book to them alone, and a saved word names its book", async () => {
+  const db = createDb(env.DB);
+  for (const t of [schema.annotations, schema.vocabulary, schema.books, schema.user])
+    await db.delete(t);
+  await seedUser("reader");
+  await seedBook("emma", { title: "Emma" });
+  await seedBook("persuasion", { title: "Persuasion" });
+  const at = new Date(Date.UTC(2026, 5, 1));
+  await db.insert(schema.annotations).values(
+    ["emma", "persuasion", "persuasion"].map((bookId, i) => ({
+      id: `h${i}`,
+      userId: "reader",
+      bookId,
+      type: "highlight",
+      selectedText: "x",
+      createdAt: at,
+      updatedAt: at,
+    })),
+  );
+  const year = (viewer: string | null) => views.recap(db, { username: "reader" }, 2026, viewer);
+  expect((await year("reader"))?.mostHighlighted).toMatchObject({ title: "Persuasion", count: 2 });
+  expect((await year(null))?.mostHighlighted).toBeNull();
+
+  await db.insert(schema.vocabulary).values({
+    userId: "reader",
+    bookId: "emma",
+    word: "valetudinarian",
+    definition: "d",
+    lookedUpAt: at,
+    createdAt: at,
+  });
+  const words = (await (await call("/vocabulary", "reader")).json()) as {
+    words: { bookTitle: string }[];
+  };
+  expect(words.words[0].bookTitle).toBe("Emma");
+});
+
+it("a shelf says which of its books Foxing has the text of", async () => {
+  const db = createDb(env.DB);
+  for (const t of [schema.books, schema.user]) await db.delete(t);
+  await seedUser("reader");
+  await seedBook("here", { epubUrl: "books/here.epub" });
+  await seedBook("listed");
+  for (const id of ["here", "listed"])
+    await call(`/library/${id}`, "reader", { method: "PUT", body: { status: "want" } });
+  const shelf = await views.library(db, "reader");
+  expect(Object.fromEntries(shelf.map((b) => [b.bookId, b.readable]))).toEqual({
+    here: true,
+    listed: false,
   });
 });

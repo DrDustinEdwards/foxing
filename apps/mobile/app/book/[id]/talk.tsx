@@ -8,7 +8,7 @@ import { ReadFrame } from "@/components/reads/read-frame";
 import { ThreadsSection } from "@/components/reads/threads-section";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
-import { Line } from "@/components/reads/lead-ui";
+import { Line } from "@/components/ui/form-parts";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { Screen } from "@/components/ui/screen";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -32,7 +32,7 @@ function ChapterDoor({ bookId, chapterId }: { bookId: string; chapterId: string 
   const chapter = useForumChapter(bookId, chapterId);
 
   if (chapter.data && !isChapterClosed(chapter.error))
-    return <Redirect href={`/reads/thread/${chapter.data.thread.id}` as never} />;
+    return <Redirect href={`/reads/thread/${chapter.data.thread.id}`} />;
   if (isChapterClosed(chapter.error)) {
     return (
       <Screen>
@@ -50,10 +50,7 @@ function ChapterDoor({ bookId, chapterId }: { bookId: string; chapterId: string 
             This chapter's talk is not open yet. It opens when you have read that far.
           </Text>
           <View className="flex-row mt-4">
-            <Button
-              label="Go to the book"
-              onPress={() => router.replace(`/book/${bookId}` as never)}
-            />
+            <Button label="Go to the book" onPress={() => router.replace(`/book/${bookId}`)} />
           </View>
         </View>
       </Screen>
@@ -94,7 +91,12 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
         gets ahead of you.
       </Line>
 
-      <ThreadsSection readId={page.forum.id} threads={page.threads} canWrite={page.canWrite} />
+      <ThreadsSection
+        readId={page.forum.id}
+        threads={page.threads}
+        nextCursor={page.nextCursor}
+        canWrite={page.canWrite}
+      />
 
       {page.chapters.length > 0 ? (
         <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapter by chapter</SectionLabel>
@@ -103,7 +105,7 @@ function TalkPage({ bookId, page }: { bookId: string; page: W.BookForumPage }) {
         <ChapterRow
           key={c.chapterId}
           chapter={c}
-          onOpen={() => router.push(forumChapterPath(bookId, c.chapterId) as never)}
+          onOpen={() => router.push(forumChapterPath(bookId, c.chapterId))}
         />
       ))}
     </View>

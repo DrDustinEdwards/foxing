@@ -1,104 +1,77 @@
 import { toCsv } from "@dustinedwards/site-runtime/csv";
-import { useVocabulary } from "@foxing/client";
+import { failedRequestMessage, useVocabulary } from "@foxing/client";
+import { translateLanguageValues } from "@foxing/core/enums";
 import type { ReaderPrefs } from "@/lib/reader-settings";
-import { useColors } from "@/constants/colors";
-import { useCallback, useState } from "react";
-import { Pressable, ScrollView, Share, Text, View } from "react-native";
-import { Section } from "./typography-controls";
-import { Fonts } from "@/constants/fonts";
+import { useState } from "react";
+import { View } from "react-native";
+import { Button } from "@/components/ui/button";
+import { Line } from "@/components/ui/form-parts";
 import { Pill } from "@/components/ui/pill";
-
-const LANGUAGES = [
-  "English",
-  "Spanish",
-  "French",
-  "German",
-  "Italian",
-  "Japanese",
-  "Mandarin",
-] as const;
+import { SectionBlock } from "@/components/ui/section-label";
+import { sharePrivateFile } from "@/lib/share-file";
 
 export function LanguageTab({
   prefs,
-  set,
+  onChange,
   bookId,
 }: {
   prefs: ReaderPrefs;
-  set: <K extends keyof ReaderPrefs>(k: K, v: ReaderPrefs[K]) => void;
-  bookId?: string;
+  onChange: (some: Partial<ReaderPrefs>) => void;
+  bookId: string;
 }) {
-  const colors = useColors();
   const vocabulary = useVocabulary();
-  const [toast, setToast] = useState<string | null>(null);
+  const words = (vocabulary.data ?? []).filter((w) => w.bookId === bookId);
+  const [failed, setFailed] = useState(false);
 
-  const exportAnki = useCallback(async () => {
-    const items = (vocabulary.data ?? []).filter((w) => w.bookId === bookId);
-    if (items.length === 0) {
-      setToast("No vocabulary saved for this book yet.");
-      setTimeout(() => setToast(null), 2000);
-      return;
+  async function exportAnki() {
+    setFailed(false);
+    try {
+      await sharePrivateFile("vocabulary.csv", "text/csv", "Your vocabulary", async () =>
+        toCsv(
+          ["Front", "Back"],
+          words.map((w) => [
+            w.word,
+            `${w.definition}${w.contextSentence ? `\n\n${w.contextSentence}` : ""}`,
+          ]),
+        ),
+      );
+    } catch {
+      setFailed(true);
     }
-    const csv = toCsv(
-      ["Front", "Back"],
-      items.map((r) => [
-        r.word,
-        `${r.definition}${r.contextSentence ? `\n\n${r.contextSentence}` : ""}`,
-      ]),
-    );
-    await Share.share({ message: csv }).catch(() => {});
-  }, [bookId, vocabulary.data]);
+  }
 
   return (
-    <View>
-      <Section label="Target language">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2">
-            {LANGUAGES.map((lng) => {
-              const active = lng === prefs.targetLanguage;
-              return (
-                <Pill
-                  key={lng}
-                  label={lng}
-                  active={active}
-                  onPress={() => set("targetLanguage", lng)}
-                />
-              );
-            })}
-          </View>
-        </ScrollView>
-      </Section>
-
-      <Section label="Vocabulary export">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void exportAnki()}
-          disabled={!bookId || vocabulary.isPending}
-          className="flex-row items-center justify-center py-3 rounded-full border"
-          style={{
-            borderColor: colors.borderInteractive,
-            opacity: !bookId || vocabulary.isPending ? 0.7 : 1,
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-            Export to Anki (CSV)
-          </Text>
-        </Pressable>
-      </Section>
-
-      {toast ? (
-        <View
-          style={{
-            marginTop: 8,
-            padding: 10,
-            borderRadius: 10,
-            backgroundColor: colors.bgSelected,
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textPrimary }}>
-            {toast}
-          </Text>
+    <>
+      <SectionBlock title="Translate into" inset={0}>
+        <View className="flex-row flex-wrap gap-2">
+          {translateLanguageValues.map((language) => (
+            <Pill
+              key={language}
+              label={language}
+              active={language === prefs.targetLanguage}
+              onPress={() => onChange({ targetLanguage: language })}
+            />
+          ))}
         </View>
-      ) : null}
-    </View>
+      </SectionBlock>
+      <SectionBlock title="Vocabulary" inset={0} style={{ gap: 8 }}>
+        {vocabulary.isError ? (
+          <>
+            <Line tone="crit">{failedRequestMessage(vocabulary.error)}</Line>
+            <Button quiet label="Try again" onPress={() => void vocabulary.refetch()} />
+          </>
+        ) : vocabulary.data && words.length === 0 ? (
+          <Line tone="dim">No words saved from this book yet.</Line>
+        ) : (
+          <Button
+            quiet
+            label="Export to Anki (CSV)"
+            disabled={vocabulary.isPending}
+            onPress={() => void exportAnki()}
+          />
+        )}
+        {failed ? <Line tone="crit">Could not export your words. Try again.</Line> : null}
+      </SectionBlock>
+    </>
   );
 }

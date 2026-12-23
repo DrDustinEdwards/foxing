@@ -111,8 +111,8 @@ export async function liveCommands(q: string, signal: AbortSignal, go: Go): Prom
     ...(data.clubs ?? []).map((c) => ({
       id: `club:${c.slug}`,
       label: c.name,
-      group: "Reads",
-      run: () => go(`/reads/${c.slug}`),
+      group: c.kind === "club" ? "Clubs" : "Reads",
+      run: () => go(`/${c.kind}s/${c.slug}`),
     })),
   ];
 }

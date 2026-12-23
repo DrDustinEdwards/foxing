@@ -1,21 +1,25 @@
 import {
   type CanvasTheme,
+  FONT_SIZE_PX,
   type FontSizeStep,
+  MAX_THEMES,
   PRESET_THEMES,
   type ReaderPrefs,
   type SavedTheme,
 } from "@/lib/reader-settings";
 import { useColors } from "@/constants/colors";
-import { Pressable, Text, TextInput, View } from "react-native";
-import { PreviewBox, Section, StepRow } from "./typography-controls";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { ToggleRow } from "@/components/settings/settings-rows";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
+import { confirmAct, Line, TextField } from "@/components/ui/form-parts";
+import { SectionBlock } from "@/components/ui/section-label";
 import { CANVAS_PALETTE } from "./reader-screen-helpers";
 import { Fonts } from "@/constants/fonts";
-import { CaretRight, CheckCircle } from "phosphor-react-native";
+import { CheckCircle, Trash } from "phosphor-react-native";
 
-const FONT_SIZE_STEPS: FontSizeStep[] = ["xs", "s", "m", "l", "xl", "2xl", "3xl"];
-
-const FONT_SIZE_LABELS: Record<FontSizeStep, string> = {
+const FONT_SIZES: Record<FontSizeStep, string> = {
   xs: "XS",
   s: "S",
   m: "M",
@@ -25,220 +29,199 @@ const FONT_SIZE_LABELS: Record<FontSizeStep, string> = {
   "3xl": "3XL",
 };
 
-const CANVAS_LABELS: Record<CanvasTheme, string> = {
+const CANVASES: Record<CanvasTheme, string> = {
   default: "Warm",
   sepia: "Sepia",
   dark: "Dark",
   oled: "OLED",
 };
 
-export function FontTab({
-  prefs,
-  set,
-}: {
+const steps = <K extends string>(labels: Record<K, string>) =>
+  Object.entries(labels) as [K, string][];
+
+interface TabProps {
   prefs: ReaderPrefs;
-  set: <K extends keyof ReaderPrefs>(k: K, v: ReaderPrefs[K]) => void;
-}) {
+  onChange: (some: Partial<ReaderPrefs>) => void;
+}
+
+export function FontTab({ prefs, onChange }: TabProps) {
+  const colors = useColors();
+  const page = CANVAS_PALETTE[prefs.canvasTheme];
+  const px = FONT_SIZE_PX[prefs.fontSize];
   return (
-    <Section label="Font size">
-      <StepRow
-        steps={FONT_SIZE_STEPS}
-        value={prefs.fontSize}
-        labelFor={(s) => FONT_SIZE_LABELS[s]}
-        onSelect={(v) => set("fontSize", v)}
-      />
-      <PreviewBox fontSize={prefs.fontSize} />
-    </Section>
+    <SectionBlock title="Font size" inset={0}>
+      <View className="flex-row gap-1.5">
+        {steps(FONT_SIZES).map(([size, label]) => {
+          const active = size === prefs.fontSize;
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              key={size}
+              onPress={() => onChange({ fontSize: size })}
+              className="flex-1 rounded-xl py-3 items-center border"
+              style={{
+                backgroundColor: active ? colors.brandUi : colors.bgSurface,
+                borderColor: active ? colors.brandUi : colors.borderSubtle,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: Fonts.uiMedium,
+                  fontSize: 12,
+                  color: active ? colors.textOnBrand : colors.textPrimary,
+                }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View
+        className="mt-3 rounded-2xl p-4 border"
+        style={{ backgroundColor: page.background, borderColor: colors.borderSubtle }}
+      >
+        <Text
+          style={{ fontFamily: Fonts.body, fontSize: px, lineHeight: px * 1.7, color: page.text }}
+        >
+          The fox knew of foxing too: pages mottled with brown spots, the way time itself reads a
+          beloved book.
+        </Text>
+      </View>
+    </SectionBlock>
   );
 }
 
-export function CanvasTab({
-  prefs,
-  set,
-}: {
-  prefs: ReaderPrefs;
-  set: <K extends keyof ReaderPrefs>(k: K, v: ReaderPrefs[K]) => void;
-}) {
+export function CanvasTab({ prefs, onChange }: TabProps) {
   const colors = useColors();
   return (
-    <View>
-      <Section label="Reading theme">
+    <>
+      <SectionBlock title="Page color" inset={0}>
         <View className="flex-row gap-2">
-          {(["default", "sepia", "dark", "oled"] as CanvasTheme[]).map((t) => {
-            const swatch = CANVAS_PALETTE[t];
-            const active = t === prefs.canvasTheme;
+          {steps(CANVASES).map(([canvas, label]) => {
+            const { background, text } = CANVAS_PALETTE[canvas];
+            const active = canvas === prefs.canvasTheme;
             return (
               <Pressable
-                key={t}
-                onPress={() => set("canvasTheme", t)}
+                key={canvas}
+                onPress={() => onChange({ canvasTheme: canvas })}
                 className="flex-1 rounded-2xl py-5 items-center justify-center"
                 style={{
-                  backgroundColor: swatch.background,
+                  backgroundColor: background,
                   borderWidth: 2,
-                  borderColor: active ? colors.brandUi : "transparent",
+                  borderColor: active ? colors.brandUi : colors.borderSubtle,
                 }}
                 accessibilityRole="button"
+                accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
               >
-                <Text
-                  style={{
-                    fontFamily: Fonts.body,
-                    fontSize: 16,
-                    color: swatch.text,
-                  }}
-                >
-                  Aa
-                </Text>
-                <View className="flex-row items-center mt-1">
-                  {active ? <CheckCircle color={swatch.text} size={12} /> : null}
-                  <Text
-                    style={{
-                      fontFamily: Fonts.ui,
-                      fontSize: 11,
-                      color: swatch.text,
-                      opacity: 0.7,
-                      marginLeft: active ? 4 : 0,
-                    }}
-                  >
-                    {CANVAS_LABELS[t]}
-                  </Text>
+                <Text style={{ fontFamily: Fonts.body, fontSize: 16, color: text }}>Aa</Text>
+                <View className="flex-row items-center mt-1 gap-1">
+                  {active ? <CheckCircle color={text} size={12} /> : null}
+                  <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: text }}>{label}</Text>
                 </View>
               </Pressable>
             );
           })}
         </View>
-      </Section>
-
-      <Section label="Popular highlights">
+      </SectionBlock>
+      <SectionBlock title="Popular highlights" inset={0}>
         <ToggleRow
           label="Show popular highlights"
           value={prefs.popularHighlightsEnabled}
-          onChange={(v) => set("popularHighlightsEnabled", v)}
+          onChange={(on) => onChange({ popularHighlightsEnabled: on })}
         />
-      </Section>
-    </View>
+      </SectionBlock>
+    </>
   );
 }
 
 export function ThemesTab({
-  savedThemes,
-  savingTheme,
-  themeName,
-  onStartSave,
-  onCancelSave,
-  onChangeName,
-  onCommitSave,
+  themes,
+  onKeep,
+  prefs,
   onApply,
 }: {
-  savedThemes: SavedTheme[];
-  savingTheme: boolean;
-  themeName: string;
-  onStartSave: () => void;
-  onCancelSave: () => void;
-  onChangeName: (n: string) => void;
-  onCommitSave: () => void;
+  themes: SavedTheme[];
+  /** Saves the reader's themes as this list. */
+  onKeep: (themes: SavedTheme[]) => void;
+  prefs: ReaderPrefs;
   onApply: (theme: SavedTheme) => void;
 }) {
   const colors = useColors();
-  return (
-    <View>
-      <Section label="Save current">
-        {savingTheme ? (
-          <View className="flex-row items-center gap-2">
-            <TextInput
-              value={themeName}
-              onChangeText={onChangeName}
-              placeholder="Theme name"
-              placeholderTextColor={colors.textTertiary}
-              className="flex-1 rounded-xl px-3 py-2 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark text-text-primary-light dark:text-text-primary-dark"
-              style={{ fontFamily: Fonts.ui, fontSize: 14 }}
-              onSubmitEditing={onCommitSave}
-              autoFocus
-            />
-            <Pressable
-              accessibilityRole="button"
-              onPress={onCommitSave}
-              className="rounded-xl px-4 py-2 bg-brand-ui-light dark:bg-brand-ui-dark"
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>Save</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={onCancelSave} className="px-2 py-2">
-              <Text style={{ fontFamily: Fonts.ui, color: colors.textTertiary }}>Cancel</Text>
-            </Pressable>
-          </View>
-        ) : (
+  const [name, setName] = useState("");
+  const save = () => {
+    if (!name.trim()) return;
+    onKeep([{ id: `custom-${Date.now()}`, name: name.trim(), prefs }, ...themes]);
+    setName("");
+  };
+  const card = (theme: SavedTheme) => {
+    const { fontSize, canvasTheme } = theme.prefs;
+    return (
+      <View key={theme.id} className={`${CARD} flex-row items-center`}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onApply(theme)}
+          className="px-4 py-3"
+          style={{ flex: 1 }}
+        >
+          <Line tone="strong" size={14}>
+            {theme.name}
+          </Line>
+          <Line tone="dim" size={12}>
+            {`Text size ${FONT_SIZES[fontSize]}${theme.isPreset ? "" : `, ${CANVASES[canvasTheme]} page`}`}
+          </Line>
+        </Pressable>
+        {theme.isPreset ? null : (
           <Pressable
             accessibilityRole="button"
-            onPress={onStartSave}
-            className="rounded-2xl py-3 items-center border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark"
+            accessibilityLabel={`Delete ${theme.name}`}
+            hitSlop={6}
+            className="p-3"
+            onPress={() =>
+              confirmAct({
+                title: `Delete ${theme.name}?`,
+                body: ["The page keeps the look it has now."],
+                action: "Delete",
+                cancelLabel: "Keep it",
+                destructive: true,
+                perform: () => onKeep(themes.filter((t) => t.id !== theme.id)),
+              })
+            }
           >
-            <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText }}>
-              + Save current settings as theme
-            </Text>
+            <Trash color={colors.textTertiary} size={16} />
           </Pressable>
         )}
-      </Section>
-
-      {savedThemes.length > 0 && (
-        <Section label="Your themes">
-          <View className="gap-2">
-            {savedThemes.map((t) => (
-              <ThemeCard key={t.id} theme={t} onPress={() => onApply(t)} />
-            ))}
-          </View>
-        </Section>
-      )}
-
-      <Section label="Presets">
-        <View className="gap-2">
-          {PRESET_THEMES.map((t) => (
-            <ThemeCard key={t.id} theme={t} onPress={() => onApply(t)} />
-          ))}
-        </View>
-      </Section>
-    </View>
-  );
-}
-
-function ThemeCard({ theme, onPress }: { theme: SavedTheme; onPress: () => void }) {
-  const colors = useColors();
-  const swatch = CANVAS_PALETTE[theme.prefs.canvasTheme];
+      </View>
+    );
+  };
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="rounded-2xl px-4 py-3 flex-row items-center border"
-      style={{
-        backgroundColor: colors.bgSurface,
-        borderColor: colors.borderSubtle,
-      }}
-    >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 8,
-          backgroundColor: swatch.background,
-          marginRight: 12,
-          alignItems: "center",
-          justifyContent: "center",
-          borderWidth: 1,
-          borderColor: colors.borderSubtle,
-        }}
-      >
-        <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: swatch.text }}>Aa</Text>
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
-          {theme.name}
-        </Text>
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 2 }}
-        >
-          {theme.isPreset ? "Preset" : "Custom"}
-        </Text>
-      </View>
-      <CaretRight color={colors.brandText} size={18} />
-    </Pressable>
+    <>
+      <SectionBlock title="Your themes" inset={0}>
+        <View className="gap-2">
+          {themes.map(card)}
+          {themes.length < MAX_THEMES ? (
+            <>
+              <TextField
+                label="Save the look you have now as"
+                value={name}
+                onChangeText={setName}
+                placeholder="Theme name"
+                maxLength={40}
+                returnKeyType="done"
+                onSubmitEditing={save}
+              />
+              <Button quiet label="Save theme" disabled={!name.trim()} onPress={save} />
+            </>
+          ) : (
+            <Line tone="dim">{`You have ${MAX_THEMES} themes, the most there can be. Delete one to save another.`}</Line>
+          )}
+        </View>
+      </SectionBlock>
+      <SectionBlock title="Presets" inset={0}>
+        <View className="gap-2">{PRESET_THEMES.map(card)}</View>
+      </SectionBlock>
+    </>
   );
 }

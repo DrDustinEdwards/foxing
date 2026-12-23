@@ -1,47 +1,41 @@
 import { describe, expect, it } from "vitest";
-import {
-  currentGoalPeriod,
-  goalIsCurrent,
-  isoWeek,
-  periodElapsedFraction,
-} from "../../client/src/goals";
+import { currentGoalPeriod } from "../../client/src/goals";
 import { periodRange } from "../src/repositories/goals";
 
-// Local dates, like the forms: new Date(y, m, d) is the reader's own day.
-describe("isoWeek", () => {
-  it("puts the last days of December in week 1 of the next year", () => {
-    expect(isoWeek(new Date(2029, 11, 31))).toEqual({ year: 2030, week: 1 });
+// periodRange is the pure date math behind books-goal progress. The D1-backed count and the event are covered by the API
+// integration tests in apps/web.
+describe("periodRange", () => {
+  it("month: December rolls the end into the next year", () => {
+    const { start, end } = periodRange("month", 2026, 12);
+    expect(start.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(end.toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
-  it("puts the first days of January in the last week of the previous year", () => {
-    expect(isoWeek(new Date(2027, 0, 1))).toEqual({ year: 2026, week: 53 });
-    expect(isoWeek(new Date(2026, 0, 1))).toEqual({ year: 2026, week: 1 });
+
+  it("week: ISO week 1 of 2026 starts Monday 2025-12-29", () => {
+    // 2026-01-01 is a Thursday, so ISO week 1 (contains the first Thursday)
+    // starts on Monday 2025-12-29.
+    const { start, end } = periodRange("week", 2026, undefined, 1);
+    expect(start.toISOString()).toBe("2025-12-29T00:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-01-05T00:00:00.000Z");
   });
-  it("is the same week the server reads back for that goal", () => {
+
+  it("falls back to the full year when month/week is missing", () => {
+    const { start, end } = periodRange("month", 2026);
+    expect(start.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(end.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+  });
+
+  it("runs from midnight to midnight where the reader is, across a clock change", () => {
+    const { start, end } = periodRange("month", 2026, 3, null, "America/New_York");
+    expect(start.toISOString()).toBe("2026-03-01T05:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-04-01T04:00:00.000Z");
+  });
+
+  it("reads back the week the apps save a goal under", () => {
     const now = new Date(2029, 11, 31, 12);
     const { year, week } = currentGoalPeriod("week", now);
     const { start, end } = periodRange("week", year, null, week, null);
     expect(start.getTime()).toBeLessThanOrEqual(Date.UTC(2029, 11, 31, 12));
     expect(end.getTime()).toBeGreaterThan(Date.UTC(2029, 11, 31, 12));
-  });
-});
-
-describe("goalIsCurrent", () => {
-  it("matches a week goal saved under the ISO week-year", () => {
-    const now = new Date(2029, 11, 31);
-    expect(goalIsCurrent({ periodType: "week", year: 2030, week: 1 }, now)).toBe(true);
-    expect(goalIsCurrent({ periodType: "week", year: 2029, week: 1 }, now)).toBe(false);
-  });
-  it("matches month and year goals on the calendar", () => {
-    const now = new Date(2026, 5, 15);
-    expect(goalIsCurrent({ periodType: "month", year: 2026, month: 6 }, now)).toBe(true);
-    expect(goalIsCurrent({ periodType: "month", year: 2026, month: 7 }, now)).toBe(false);
-    expect(goalIsCurrent({ periodType: "year", year: 2026 }, now)).toBe(true);
-  });
-});
-
-describe("periodElapsedFraction", () => {
-  it("is 0 at the start of the week and about half at midweek", () => {
-    expect(periodElapsedFraction("week", new Date(2026, 5, 15))).toBe(0); // a Monday
-    expect(periodElapsedFraction("week", new Date(2026, 5, 18, 12))).toBeCloseTo(0.5, 5);
   });
 });

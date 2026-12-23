@@ -1,73 +1,25 @@
 import { useColors } from "@/constants/colors";
 import { CoverBox } from "@/components/book/cover-box";
-import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
-import type { ReadCard } from "@foxing/types";
-import { BookOpen, CaretDown, CaretUp } from "phosphor-react-native";
+import type { BookRef, ReadCard } from "@foxing/types";
+import { CaretDown, CaretUp } from "phosphor-react-native";
 import { useState } from "react";
 import { SectionBlock, SectionLabel } from "@/components/ui/section-label";
+import { CARD } from "@/components/ui/card";
+import { Pill } from "@/components/ui/pill";
 
-export interface MiniBook {
-  slug: string;
-  title: string;
-  author: string;
-  coverUrl: string | null;
-}
-
-export function SectionRow({
-  title,
-  books,
-  onPressBook,
-}: {
-  title: string;
-  books: MiniBook[];
-  onPressBook: (slug: string) => void;
-}) {
-  return (
-    <SectionBlock title={title}>
-      <FlatList
-        horizontal
-        data={books}
-        keyExtractor={(b) => b.slug}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
-        showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => <BookMini book={item} onPress={() => onPressBook(item.slug)} />}
-      />
-    </SectionBlock>
-  );
-}
-
-function BookMini({ book, onPress }: { book: MiniBook; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ width: 110 }}>
-      <CoverBox uri={book.coverUrl} width={110} height={160} style={{ marginBottom: 6 }} />
-      <Text
-        style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}
-        numberOfLines={2}
-      >
-        {book.title}
-      </Text>
-      <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
-        numberOfLines={1}
-      >
-        {book.author}
-      </Text>
-    </Pressable>
-  );
-}
+type Chip = { slug: string; label: string };
 
 export function ChipRow({
   title,
-  values,
+  chips,
   onPress,
 }: {
   title: string;
-  values: string[];
-  onPress: (v: string) => void;
+  chips: readonly Chip[];
+  onPress: (chip: Chip) => void;
 }) {
-  const colors = useColors();
   return (
     <SectionBlock title={title}>
       <ScrollView
@@ -75,21 +27,8 @@ export function ChipRow({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}
       >
-        {values.map((v) => (
-          <Pressable
-            accessibilityRole="button"
-            key={v}
-            onPress={() => onPress(v)}
-            className="px-3 py-2 rounded-full border"
-            style={{
-              backgroundColor: colors.bgSurface,
-              borderColor: colors.borderSubtle,
-            }}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textPrimary }}>
-              {v}
-            </Text>
-          </Pressable>
+        {chips.map((c) => (
+          <Pill key={c.slug} label={c.label} onPress={() => onPress(c)} />
         ))}
       </ScrollView>
     </SectionBlock>
@@ -102,7 +41,7 @@ export function ReadMiniCard({ read, onPress }: { read: ReadCard; onPress: () =>
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+      className={`${CARD} p-3`}
       style={{ width: 200 }}
     >
       <Text
@@ -131,7 +70,13 @@ export function ReadMiniCard({ read, onPress }: { read: ReadCard; onPress: () =>
   );
 }
 
-export function TodaysPickHero({ book, onOpen }: { book: MiniBook; onOpen: () => void }) {
+export function TodaysPickHero({
+  book,
+  onOpen,
+}: {
+  book: Pick<BookRef, "title" | "author" | "coverUrl">;
+  onOpen: () => void;
+}) {
   const colors = useColors();
   return (
     <View style={{ marginTop: 18, marginBottom: 4 }}>
@@ -140,31 +85,10 @@ export function TodaysPickHero({ book, onOpen }: { book: MiniBook; onOpen: () =>
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel={`Today's pick: ${book.title} by ${book.author}`}
-        className="mx-4 flex-row rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+        className={`${CARD} mx-4 flex-row`}
         style={{ padding: 14, gap: 14 }}
       >
-        <View
-          style={{
-            width: 90,
-            height: 130,
-            borderRadius: 6,
-            overflow: "hidden",
-            backgroundColor: colors.bgSunken,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {book.coverUrl ? (
-            <Image
-              source={{ uri: book.coverUrl }}
-              style={{ width: "100%", height: "100%" }}
-              accessibilityRole="image"
-              accessibilityLabel={`${book.title} cover`}
-            />
-          ) : (
-            <BookOpen color={colors.textTertiary} size={22} />
-          )}
-        </View>
+        <CoverBox uri={book.coverUrl} width={90} height={130} />
         <View style={{ flex: 1, justifyContent: "space-between" }}>
           <View>
             <Text
@@ -190,7 +114,7 @@ export function TodaysPickHero({ book, onOpen }: { book: MiniBook; onOpen: () =>
             style={{ backgroundColor: colors.brandUi, marginTop: 12 }}
           >
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textOnBrand }}>
-              Start reading
+              See the book
             </Text>
           </View>
         </View>
@@ -204,18 +128,12 @@ export function BrowseBy({
   lengths,
   onPick,
 }: {
-  eras: ReadonlyArray<{ slug: string; label: string }>;
-  lengths: ReadonlyArray<{ slug: string; label: string }>;
-  onPick: (type: "era" | "length", slug: string, label: string) => void;
+  eras: readonly Chip[];
+  lengths: readonly Chip[];
+  onPick: (type: "era" | "length", chip: Chip) => void;
 }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
-  const pick =
-    (type: "era" | "length", list: ReadonlyArray<{ slug: string; label: string }>) =>
-    (label: string) => {
-      const match = list.find((x) => x.label === label);
-      if (match) onPick(type, match.slug, match.label);
-    };
   return (
     <View style={{ marginTop: 18 }}>
       <Pressable
@@ -223,7 +141,7 @@ export function BrowseBy({
         accessibilityRole="button"
         accessibilityLabel={open ? "Hide browse-by categories" : "Show browse-by categories"}
         accessibilityState={{ expanded: open }}
-        className="flex-row items-center mx-4 px-4 py-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+        className={`${CARD} flex-row items-center mx-4 px-4 py-3`}
       >
         <Text
           style={{
@@ -243,12 +161,8 @@ export function BrowseBy({
       </Pressable>
       {open ? (
         <View style={{ marginTop: 8 }}>
-          <ChipRow title="Era" values={eras.map((e) => e.label)} onPress={pick("era", eras)} />
-          <ChipRow
-            title="Length"
-            values={lengths.map((l) => l.label)}
-            onPress={pick("length", lengths)}
-          />
+          <ChipRow title="Era" chips={eras} onPress={(c) => onPick("era", c)} />
+          <ChipRow title="Length" chips={lengths} onPress={(c) => onPick("length", c)} />
         </View>
       ) : null}
     </View>

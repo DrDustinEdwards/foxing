@@ -1,7 +1,7 @@
-// Notifications are WRITTEN only by the core event emitter; this is the read + mark-read surface. Push delivery is gated in domain/push.ts.
-import { inList, olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import type { Db } from "../db";
+// A reader's notifications: listing them, marking them read, and what the push sweep takes up. Rows are written where the news happens
+// (the event handlers, the money notices, the sweeps). What goes out as a push is domain/push.ts.
+import { and, asc, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { type Db, inList, olderThan } from "../db";
 import { notifications } from "../schema";
 
 export type Notification = typeof notifications.$inferSelect;
@@ -44,7 +44,7 @@ export async function markRead(db: Db, userId: string, ids: string[]): Promise<v
   await db
     .update(notifications)
     .set({ isRead: true })
-    .where(and(eq(notifications.userId, userId), inArray(notifications.id, ids)));
+    .where(and(eq(notifications.userId, userId), inList(notifications.id, ids)));
 }
 
 export async function markAllRead(db: Db, userId: string): Promise<void> {

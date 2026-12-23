@@ -2,22 +2,26 @@ import { decodeLocator } from "@/components/reader/readium-helpers";
 import { CompanionChat } from "@/components/reader/companion-chat";
 import { COMPANION_TOOL_TITLES, type CompanionTool } from "@/components/reader/menu-sheet";
 import { CompanionSheet } from "@/components/reader/companion-sheet";
-import { PassageAnalysisSheet } from "@/components/reader/passage-analysis-sheet";
+import {
+  COMPANION_TEXT_MAX,
+  CutLine,
+  PassageAnalysisSheet,
+} from "@/components/reader/passage-analysis-sheet";
 import type { PassagePillState, WordPillState } from "@/components/reader/reader-types";
 import { WordLookupSheet } from "@/components/reader/word-lookup-sheet";
 import type { useReaderWrites } from "@/lib/reader-data";
 
+/** The dictionary and the companion's sheets, each open while what it is about is set. */
 export function ReaderAiSheets({
   bookId,
   bookTitle,
   readId,
   targetLanguage,
   writes,
-  wordSheet,
+  word,
   onCloseWord,
-  passageSheet,
+  passage,
   onClosePassage,
-  chatOpen,
   chatSeed,
   onCloseChat,
   companionTool,
@@ -31,11 +35,10 @@ export function ReaderAiSheets({
   readId?: string;
   targetLanguage: string;
   writes: ReturnType<typeof useReaderWrites>;
-  wordSheet: WordPillState | null;
+  word: WordPillState | null;
   onCloseWord: () => void;
-  passageSheet: PassagePillState | null;
+  passage: PassagePillState | null;
   onClosePassage: () => void;
-  chatOpen: boolean;
   chatSeed: string | null;
   onCloseChat: () => void;
   companionTool: CompanionTool | null;
@@ -45,79 +48,67 @@ export function ReaderAiSheets({
 }) {
   return (
     <>
-      {wordSheet ? (
+      {word ? (
         <WordLookupSheet
-          visible
-          word={wordSheet.word}
-          sentence={wordSheet.surroundingText}
+          word={word.text}
+          sentence={word.surroundingText}
           bookId={bookId}
           readId={readId}
           onSaveWord={writes.saveWord}
-          onClose={() => onCloseWord()}
+          onClose={onCloseWord}
         />
       ) : null}
 
-      {passageSheet ? (
+      {passage ? (
         <PassageAnalysisSheet
-          visible
-          passage={passageSheet.text}
+          passage={passage.text}
           bookId={bookId}
           readId={readId}
           onSavePassage={() =>
             writes.addAnnotation({
               type: "commonplace",
               visibility: "private",
-              locator: passageSheet.cfi
-                ? (decodeLocator(passageSheet.cfi) as unknown as Record<string, unknown>)
-                : null,
-              // Without a place in the book the server takes 300 characters at most.
-              quote: passageSheet.text.slice(0, passageSheet.cfi ? 4000 : 300),
+              locator: decodeLocator(passage.spot) ?? null,
+              quote: passage.text,
             })
           }
-          onClose={() => onClosePassage()}
+          onClose={onClosePassage}
         />
       ) : null}
 
-      <CompanionChat
-        visible={chatOpen}
-        bookTitle={bookTitle}
-        bookId={bookId}
-        readId={readId}
-        seedQuestion={chatSeed}
-        onClose={onCloseChat}
-      />
+      {chatSeed !== null ? (
+        <CompanionChat
+          bookTitle={bookTitle}
+          bookId={bookId}
+          readId={readId}
+          seedQuestion={chatSeed}
+          onClose={onCloseChat}
+        />
+      ) : null}
 
-      <CompanionSheet
-        visible={companionTool !== null}
-        title={companionTool ? COMPANION_TOOL_TITLES[companionTool] : ""}
-        request={
-          companionTool
-            ? {
-                action: companionTool,
-                bookId: bookId,
-                readId,
-              }
-            : null
-        }
-        onClose={() => onCloseTool()}
-      />
+      {companionTool ? (
+        <CompanionSheet
+          title={COMPANION_TOOL_TITLES[companionTool]}
+          request={{ action: companionTool, bookId, readId }}
+          onClose={onCloseTool}
+        />
+      ) : null}
 
-      <CompanionSheet
-        visible={translateText !== null}
-        title={`Translate to ${targetLanguage}`}
-        request={
-          translateText
-            ? {
-                action: "bilingual_paragraph",
-                bookId: bookId,
-                readId,
-                selection: { text: translateText.slice(0, 4000) },
-                targetLanguage: targetLanguage,
-              }
-            : null
-        }
-        onClose={() => onCloseTranslate()}
-      />
+      {translateText !== null ? (
+        <CompanionSheet
+          title={`Translate to ${targetLanguage}`}
+          request={{
+            action: "bilingual_paragraph",
+            bookId,
+            readId,
+            selection: { text: translateText.slice(0, COMPANION_TEXT_MAX) },
+            targetLanguage,
+          }}
+          onClose={onCloseTranslate}
+        >
+          <CutLine text={translateText} />
+        </CompanionSheet>
+      ) : null}
     </>
   );
 }

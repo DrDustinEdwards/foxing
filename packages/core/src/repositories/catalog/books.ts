@@ -1,21 +1,10 @@
-// Catalog reads are hard-scoped to source_type='catalog'; readability is derived (catalog AND epub_url), never a column.
-import {
-  and,
-  asc,
-  type Column,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+// Lists are of catalog books alone; the reads of one book (getBookByIdOrSlug, getBookById) return any kind its viewer may see, and
+// the caller decides. Readability is derived (catalog AND epub_url), never a column.
+import { and, asc, type Column, desc, eq, gt, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
-import { inList } from "@dustinedwards/site-runtime/d1";
 import { clampPageSize } from "./page-size";
-import { chunked, type Db } from "../../db";
+import { type Db, inList } from "../../db";
 import { bookAwards, books, userBooks } from "../../schema";
 import { resolveEra, resolveLength, toGenres } from "./facets";
 
@@ -29,7 +18,7 @@ export const visibleTo = (bookId: Column | SQL, viewerId: string | null): SQL =>
   sql`NOT EXISTS (SELECT 1 FROM books up WHERE up.id = ${bookId} AND up.source_type = 'upload'
     AND coalesce(up.added_by = ${viewerId}, 0) = 0)`;
 
-const CARD_COLUMNS = {
+export const CARD_COLUMNS = {
   id: books.id,
   slug: books.slug,
   title: books.title,
@@ -51,7 +40,7 @@ export type BookCard = {
   readable: boolean;
 };
 
-function toCard(row: {
+export function toCard(row: {
   id: string;
   slug: string;
   title: string;
@@ -124,10 +113,10 @@ export async function listBooks(db: Db, params: BrowseParams = {}): Promise<Brow
 
   const order =
     params.sort === "year-desc"
-      ? [sql`${books.publicationYear} DESC NULLS LAST`, asc(books.title)]
+      ? [sql`${books.publicationYear} DESC NULLS LAST`, asc(books.title), asc(books.id)]
       : params.sort === "year-asc"
-        ? [sql`${books.publicationYear} ASC NULLS LAST`, asc(books.title)]
-        : [asc(sql`${books.title} COLLATE NOCASE`)];
+        ? [sql`${books.publicationYear} ASC NULLS LAST`, asc(books.title), asc(books.id)]
+        : [asc(sql`${books.title} COLLATE NOCASE`), asc(books.id)];
 
   const [{ count }] = await db
     .select({ count: sql<number>`COUNT(*)` })
@@ -240,18 +229,18 @@ export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<Bo
 type RelatedRow = Parameters<typeof toCard>[0];
 
 export async function getNextInSeries(db: Db, book: Book): Promise<BookCard | null> {
-  if (!book.seriesName) return null;
-  const conds = [
-    eq(books.seriesName, book.seriesName),
-    eq(books.sourceType, "catalog"),
-    sql`${books.id} != ${book.id}`,
-  ];
-  if (book.seriesOrder != null) conds.push(sql`${books.seriesOrder} > ${book.seriesOrder}`);
+  if (!book.seriesName || book.seriesOrder == null) return null;
   const rows = await db
     .select(CARD_COLUMNS)
     .from(books)
-    .where(and(...conds))
-    .orderBy(sql`${books.seriesOrder} ASC NULLS LAST`)
+    .where(
+      and(
+        eq(books.seriesName, book.seriesName),
+        eq(books.sourceType, "catalog"),
+        gt(books.seriesOrder, book.seriesOrder),
+      ),
+    )
+    .orderBy(asc(books.seriesOrder))
     .limit(1);
   return rows[0] ? toCard(rows[0]) : null;
 }
@@ -309,10 +298,6 @@ export async function findBooksNeedingCache(
   actionNames: readonly string[],
   limit: number,
 ): Promise<Book[]> {
-  const actionsList = sql.join(
-    actionNames.map((a) => sql`${a}`),
-    sql`, `,
-  );
   const rows = await db
     .select()
     .from(books)
@@ -321,11 +306,12 @@ export async function findBooksNeedingCache(
         eq(books.sourceType, "catalog"),
         sql`(
           SELECT COUNT(*) FROM book_ai_cache
-          WHERE book_ai_cache.book_id = ${books.id} AND book_ai_cache.action IN (${actionsList})
+          WHERE book_ai_cache.book_id = ${books.id} AND ${inList(sql`book_ai_cache.action`, actionNames)}
         ) < ${actionNames.length}`,
       ),
     )
-    .orderBy(asc(books.updatedAt))
+    // Any of them, so a book whose generation keeps failing does not hold up the ones behind it.
+    .orderBy(sql`random()`)
     .limit(limit);
   return rows;
 }
@@ -389,14 +375,10 @@ export function listRecCandidatesByAuthors(
     .filter(Boolean)
     .slice(0, 40);
   if (list.length === 0) return Promise.resolve([]);
-  const placeholders = sql.join(
-    list.map((a) => sql`${a}`),
-    sql`, `,
-  );
   return db
     .select(REC_COLUMNS)
     .from(books)
-    .where(and(readableCatalog, sql`lower(${books.author}) IN (${placeholders})`))
+    .where(and(readableCatalog, inList(sql`lower(${books.author})`, list)))
     .orderBy(sql`${books.weightedRating} DESC NULLS LAST`, asc(books.title))
     .limit(limit);
 }
@@ -408,17 +390,13 @@ export function listRecCandidatesBySubjects(
 ): Promise<RecCandidate[]> {
   const list = [...new Set(subjects.map((s) => s.toLowerCase()).filter(Boolean))].slice(0, 40);
   if (list.length === 0) return Promise.resolve([]);
-  const placeholders = sql.join(
-    list.map((s) => sql`${s}`),
-    sql`, `,
-  );
   return db
     .select(REC_COLUMNS)
     .from(books)
     .where(
       and(
         readableCatalog,
-        sql`EXISTS (SELECT 1 FROM book_subjects bs WHERE bs.book_id = ${books.id} AND lower(bs.subject) IN (${placeholders}))`,
+        sql`EXISTS (SELECT 1 FROM book_subjects bs WHERE bs.book_id = ${books.id} AND ${inList(sql`lower(bs.subject)`, list)})`,
       ),
     )
     .orderBy(
@@ -431,17 +409,11 @@ export function listRecCandidatesBySubjects(
 
 export async function listAwardWinnerIds(db: Db, bookIds: string[]): Promise<string[]> {
   if (bookIds.length === 0) return [];
-  // The recommendation pool can be several hundred ids; a flat inArray would pass D1's
-  // bound-parameter limit (db.ts) and 500.
-  const found = new Set<string>();
-  for (const chunk of chunked(bookIds)) {
-    const rows = await db
-      .selectDistinct({ bookId: bookAwards.bookId })
-      .from(bookAwards)
-      .where(inArray(bookAwards.bookId, chunk));
-    for (const r of rows) found.add(r.bookId);
-  }
-  return [...found];
+  const rows = await db
+    .selectDistinct({ bookId: bookAwards.bookId })
+    .from(bookAwards)
+    .where(inList(bookAwards.bookId, bookIds));
+  return rows.map((r) => r.bookId);
 }
 
 export async function listSitemapAuthors(

@@ -34,10 +34,21 @@ const DROP = new Set(
   ),
 );
 const VOID = new Set(["br", "hr", "img"]);
-const INLINE = new Set("em strong i b u s sub sup small q cite abbr a span code".split(" "));
 const PICTURE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 const REMOTE_PICTURE =
   "A picture here is linked from another site. Put the picture in the file itself.";
+const MISSING_PICTURE = "A picture here is not in the file. Put the picture in the file itself.";
+const OTHER_PICTURE =
+  "A picture here is of a kind Foxing cannot show. Save it as a PNG, JPEG, GIF, or WebP.";
+/** Why a picture's address is no picture of the chapter's own. */
+const pictureRefusal = (src: string) =>
+  refuse(
+    /^\s*data:/i.test(src)
+      ? OTHER_PICTURE
+      : /^\s*(?:[a-z][\w+.-]*:|\/\/)/i.test(src)
+        ? REMOTE_PICTURE
+        : MISSING_PICTURE,
+  );
 
 const NUMBER = /^\d{1,5}$/;
 const ATTRIBUTES: Record<string, (value: string, tag: string) => boolean> = {
@@ -55,16 +66,16 @@ const ATTRIBUTES: Record<string, (value: string, tag: string) => boolean> = {
   start: (v, tag) => tag === "ol" && NUMBER.test(v),
 };
 
-const escapeText = (s: string) =>
+export const escapeText = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const escapeAttribute = (s: string) => escapeText(s).replaceAll('"', "&quot;");
+export const escapeAttribute = (s: string) => escapeText(s).replaceAll('"', "&quot;");
 
-/** HTML of any kind in, the allowed tags out as well-formed XHTML. `stats` counts what a reader would see. */
-function clean(nodes: Node[], stats: { text: string[]; pictures: number }): string {
+/** HTML of any kind in, the allowed tags out as well-formed XHTML. `seen` turns true once there is something for a reader to see. */
+function clean(nodes: Node[], seen: { any: boolean }): string {
   let out = "";
   for (const node of nodes) {
     if (node.type === "text") {
-      stats.text.push(node.data);
+      seen.any ||= /\S/.test(node.data);
       out += escapeText(node.data);
       continue;
     }
@@ -72,15 +83,16 @@ function clean(nodes: Node[], stats: { text: string[]; pictures: number }): stri
     const tag = node.name.toLowerCase();
     // Prelum's "#" link beside each heading is page furniture, not the writer's text.
     if (DROP.has(tag) || /\bheading-anchor\b/.test(node.attribs.class ?? "")) continue;
-    const inner = () => clean(node.children as Node[], stats);
+    const inner = () => clean(node.children as Node[], seen);
     if (!KEEP.has(tag)) {
       out += inner();
       continue;
     }
     if (tag === "img") {
-      if (node.attribs.srcset !== undefined || !PICTURE.test(node.attribs.src ?? ""))
-        throw refuse(REMOTE_PICTURE);
-      stats.pictures++;
+      const { src = "", srcset } = node.attribs;
+      if (srcset !== undefined) throw refuse(REMOTE_PICTURE);
+      if (!PICTURE.test(src)) throw pictureRefusal(src);
+      seen.any = true;
     }
     let open = `<${tag}`;
     for (const [name, value] of Object.entries(node.attribs)) {
@@ -89,7 +101,6 @@ function clean(nodes: Node[], stats: { text: string[]; pictures: number }): stri
     }
     if (tag === "img" && node.attribs.alt === undefined) open += ' alt=""';
     out += VOID.has(tag) ? `${open}/>` : `${open}>${inner()}</${tag}>`;
-    if (!INLINE.has(tag)) stats.text.push(" "); // a word ends where a block does
   }
   return out;
 }
@@ -105,16 +116,15 @@ export async function heldBytes(chunks: AsyncIterable<Uint8Array> | Iterable<Uin
 export const cleanMarkup = async (markup: string): Promise<string> =>
   (await heldBytes(cleanBookMarkup([new TextEncoder().encode(markup)]))).toString("utf-8");
 
-async function cleanBody(html: string): Promise<{ body: string; words: number }> {
-  const stats = { text: [] as string[], pictures: 0 };
-  const body = (await cleanMarkup(clean(parseDocument(html).children, stats))).trim();
-  const words = stats.text.join("").split(/\s+/).filter(Boolean).length;
-  if (words === 0 && stats.pictures === 0) throw refuse("This chapter has no text.");
+async function cleanBody(html: string): Promise<string> {
+  const seen = { any: false };
+  const body = (await cleanMarkup(clean(parseDocument(html).children, seen))).trim();
+  if (!seen.any) throw refuse("This chapter has no text.");
   if (new TextEncoder().encode(body).byteLength > CHAPTER_MAX_BYTES)
     throw refuse(
       "This chapter is over 2 MB. Split it in two, or make its pictures smaller before adding them.",
     );
-  return { body, words };
+  return body;
 }
 
 // Markdown
@@ -122,7 +132,9 @@ async function cleanBody(html: string): Promise<{ body: string; words: number }>
 /** Prelum refuses a data: picture, the only kind a chapter may hold, so each is taken out before the render and put back after. */
 async function markdownHtml(content: string): Promise<string> {
   // Prelum drops a typed <img> without a word, so a linked one is refused here, as it is everywhere else.
-  if (/<img\b[^>]*\ssrc\s*=\s*["']?(?!data:)/i.test(content)) throw refuse(REMOTE_PICTURE);
+  const prose = content.replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)|(`+)[^`][\s\S]*?\2/g, "");
+  const linked = /<img\b[^>]*\ssrc\s*=\s*(?!["']?data:)["']?([^"'\s>]*)/i.exec(prose);
+  if (linked) throw pictureRefusal(linked[1]);
   const pictures: string[] = [];
   const marker = `fxpicture${crypto.randomUUID().replaceAll("-", "")}x`;
   const body = content.replace(
@@ -256,13 +268,17 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
   };
   const cited: Xml[] = [];
 
+  /** A picture the chapter cannot carry refuses it, as in the other formats. A drawing with no picture in it (a shape) is nothing. */
   async function picture(relId: string | undefined, alt: string): Promise<string> {
-    const rel = relId ? targets.get(relId) : undefined;
-    const type = PICTURE_TYPES[rel?.target.split(".").pop()?.toLowerCase() ?? ""];
-    if (!rel || rel.external || !type) return "";
-    const path = rel.target.startsWith("/") ? rel.target.slice(1) : `word/${rel.target}`;
+    if (!relId) return "";
+    const rel = targets.get(relId);
+    if (rel?.external) throw refuse(REMOTE_PICTURE);
+    const path = rel?.target.startsWith("/") ? rel.target.slice(1) : `word/${rel?.target}`;
     const data = (await file(path))?.toString("base64");
-    return data ? `<img src="data:${type};base64,${data}" alt="${escapeAttribute(alt)}">` : "";
+    if (!data) throw refuse(MISSING_PICTURE);
+    const type = PICTURE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""];
+    if (!type) throw refuse(OTHER_PICTURE);
+    return `<img src="data:${type};base64,${data}" alt="${escapeAttribute(alt)}">`;
   }
 
   type Piece = { html: string; marks: string; href: string };
@@ -287,15 +303,16 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
       else if (c.name === "w:tab") add("\t");
       else if (c.name === "w:noBreakHyphen") add("\u2011");
       else if (c.name === "w:cr" || (c.name === "w:br" && !c.attribs["w:type"])) add("<br>");
-      else if (c.name === "w:drawing")
+      else if (c.name === "w:drawing") {
+        const image = find(c, "a:blip")?.attribs;
         add(
           await picture(
-            find(c, "a:blip")?.attribs["r:embed"],
+            image?.["r:embed"] || image?.["r:link"],
             find(c, "wp:docPr")?.attribs.descr ?? "",
           ),
           "",
         );
-      else if (c.name === "w:pict") {
+      } else if (c.name === "w:pict") {
         const image = find(c, "v:imagedata");
         add(await picture(image?.attribs["r:id"], image?.attribs["o:title"] ?? ""), "");
       } else if (c.name === "w:footnoteReference" || c.name === "w:endnoteReference") {
@@ -433,17 +450,14 @@ async function docxHtml(bytes: ArrayBuffer): Promise<string> {
 
 // The stored file
 
-export async function chapterBody(source: ChapterSource): Promise<{ body: string; words: number }> {
+export async function chapterBody(source: ChapterSource): Promise<string> {
   if (source.format === "docx") return cleanBody(await docxHtml(source.bytes));
   if (new TextEncoder().encode(source.content).byteLength > CHAPTER_MAX_BYTES * 2)
-    throw refuse("This chapter is over 2 MB. Split it in two.");
+    throw refuse("This chapter is too long. Split it in two.");
   return cleanBody(
     source.format === "markdown" ? await markdownHtml(source.content) : source.content,
   );
 }
-
-const BODY_OPEN = "<body>\n";
-const BODY_CLOSE = "\n</body>";
 
 export function chapterDocument(input: { title: string; language: string; body: string }): string {
   const language = /^[a-z0-9-]{1,35}$/i.test(input.language) ? input.language : "en";
@@ -451,13 +465,10 @@ export function chapterDocument(input: { title: string; language: string; body: 
     `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n` +
     `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${language}" xml:lang="${language}">\n` +
     `<head><meta charset="utf-8"/><title>${escapeText(input.title)}</title></head>\n` +
-    `${BODY_OPEN}${input.body}${BODY_CLOSE}\n</html>\n`
+    `<body>\n${input.body}\n</body>\n</html>\n`
   );
 }
 
-/** A cleaned body cannot hold a body tag of its own, so the first opening and the last closing are the document's. */
-export function chapterBodyOf(document: string): string {
-  const start = document.indexOf(BODY_OPEN);
-  const end = document.lastIndexOf(BODY_CLOSE);
-  return start < 0 || end < start ? "" : document.slice(start + BODY_OPEN.length, end);
-}
+/** A stored body cannot hold a body tag of its own, so the first opening and the last closing are the document's, an imported one's too. */
+export const chapterBodyOf = (document: string): string =>
+  /<body\b[^>]*>\n?([\s\S]*?)\n?<\/body>\s*<\/html>\s*$/.exec(document)?.[1] ?? "";

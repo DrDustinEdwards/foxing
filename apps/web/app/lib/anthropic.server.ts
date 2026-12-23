@@ -1,19 +1,9 @@
 // The Worker's companion model callers, on site-runtime's Anthropic caller. A reply that did not finish throws here, so nothing stores it as complete. Null with no key.
-import {
-  type MessageFailure,
-  MODEL_IDS,
-  messages,
-  stream,
-  structured,
-} from "@dustinedwards/site-runtime/anthropic";
+import { MODEL_IDS, messages, stream, structured } from "@dustinedwards/site-runtime/anthropic";
 import { recordAiOutcome } from "@dustinedwards/site-runtime/health";
 import { companion } from "@foxing/core";
 
 const APP = "foxing";
-
-function failed(result: MessageFailure): Error {
-  return new Error(`The model call did not finish (${result.kind}).`);
-}
 
 function outcome(env: Env) {
   return (result: Record<string, unknown>) =>
@@ -45,11 +35,7 @@ export function anthropicCaller(env: Env): companion.CompanionCaller | null {
       onResult: outcome(env),
     })) {
       if (event.type === "text") yield event;
-      // Only a reader's own request says the AI would not answer. The screen and the fact check read the kind from `failed`.
-      else if (!event.result.ok)
-        throw event.result.kind === "refusal"
-          ? new companion.CompanionRefused()
-          : failed(event.result);
+      else if (!event.result.ok) throw new companion.CompanionFailed(event.result.kind);
       else {
         yield { type: "done", usage: event.result.usage };
       }
@@ -65,7 +51,7 @@ export function anthropicStructured(env: Env): companion.StructuredCaller | null
       timeoutMs: args.timeoutMs,
       onResult: outcome(env),
     });
-    if (!result.ok) throw failed(result);
+    if (!result.ok) throw new companion.CompanionFailed(result.kind);
     return { value: result.value, usage: result.usage };
   };
 }
@@ -104,7 +90,7 @@ export function anthropicFactChecker(env: Env): companion.FactChecker | null {
       },
       { feature: "catalog-fact-check", timeoutMs: 180_000, onResult: outcome(env) },
     );
-    if (!result.ok) throw failed(result as MessageFailure);
+    if (!result.ok) throw new companion.CompanionFailed(String(result.kind));
     const searches = (result.content as { type: string; name?: string }[]).filter(
       (b) => b.type === "server_tool_use" && b.name === "web_search",
     ).length;

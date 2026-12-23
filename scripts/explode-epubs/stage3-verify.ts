@@ -1,110 +1,88 @@
-// Stage 3: verify the explode run. Counts manifests present in R2 vs the work
-// list, sample-parses manifests + position lists, and (when --base is given)
-// confirms the served asset path returns X-Robots-Tag: noindex (R3).
+// Stage 3: verify the explode run. Every book on the work list has its manifest in R2, a sample spread over the list parses
+// and has chapters and positions, and with --base a sampled book's manifest and first chapter are served with
+// X-Robots-Tag: noindex, which keeps duplicate book text out of search. Exits 1 when any of it is not so.
 //
 //   node scripts/explode-epubs/stage3-verify.ts
-//   node scripts/explode-epubs/stage3-verify.ts --base https://foxing.dustin-edwards.workers.dev
+//   node scripts/explode-epubs/stage3-verify.ts --base https://foxing.app
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
-import { isNotFound, KEY_PREFIX, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
+import { existsInR2, KEY_PREFIX, R2_BUCKET, r2Client, strArg } from "./r2.ts";
 
 const SAMPLE = 8;
+const BASE = strArg("--base");
+const r2 = r2Client();
 
-const args = process.argv.slice(2);
-const BASE = (() => {
-  const i = args.indexOf("--base");
-  return i >= 0 ? args[i + 1] : null;
-})();
-const REPORTS = resolve(process.cwd(), "scripts/explode-epubs/reports");
-
-const r2 = new S3Client({
-  region: "auto",
-  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: env("R2_ACCESS_KEY_ID"),
-    secretAccessKey: env("R2_SECRET_ACCESS_KEY"),
-  },
-});
-function env(n: string): string {
-  const v = process.env[n];
-  if (!v) {
-    console.error(`Missing ${n}`);
-    process.exit(1);
-  }
-  return v;
+function problem(text: string) {
+  console.error(`[stage3] ${text}`);
+  process.exitCode = 1;
 }
 
-async function head(key: string): Promise<boolean> {
-  try {
-    await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
-    return true;
-  } catch (e) {
-    if (isNotFound(e)) return false;
-    throw e;
-  }
-}
 async function getJson(key: string): Promise<unknown> {
   const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }));
-  return JSON.parse((await res.Body?.transformToString()) ?? "null");
+  return JSON.parse((await res.Body?.transformToString()) ?? "");
 }
 
-async function main() {
-  const work = JSON.parse(readFileSync(resolve(REPORTS, "work.json"), "utf-8")) as Array<{
-    slug: string;
-  }>;
-  console.log(`[stage3] verifying ${work.length} books`);
-
-  const limit = pLimit(12);
-  let present = 0;
-  const missing: string[] = [];
-  await Promise.all(
-    work.map((b) =>
-      limit(async () => {
-        if (await head(`${KEY_PREFIX}/${b.slug}/manifest.json`)) present++;
-        else missing.push(b.slug);
-      }),
-    ),
-  );
-  console.log(`[stage3] manifests present: ${present}/${work.length}, missing: ${missing.length}`);
-  if (missing.length) console.log(`  first missing: ${missing.slice(0, 10).join(", ")}`);
-
-  const sample = work.slice(0, SAMPLE);
-  for (const b of sample) {
-    try {
-      const m = (await getJson(`${KEY_PREFIX}/${b.slug}/manifest.json`)) as {
-        readingOrder?: unknown[];
-        links?: Array<{ rel?: string[] }>;
-      };
-      const pl = (await getJson(`${KEY_PREFIX}/${b.slug}/position-list.json`)) as {
-        total?: number;
-      };
-      const hasPosLink = (m.links ?? []).some((l) => (l.rel ?? []).includes("position-list"));
-      console.log(
-        `  ${b.slug}: readingOrder=${m.readingOrder?.length ?? 0} positions=${pl.total ?? 0} posLink=${hasPosLink}`,
-      );
-    } catch (e) {
-      console.log(`  ${b.slug}: SAMPLE FAILED ${(e as Error).message}`);
-    }
+/** The sampled book's first chapter file, or null when the book is not whole. */
+async function checkBook(slug: string): Promise<string | null> {
+  try {
+    const manifest = (await getJson(`${KEY_PREFIX}/${slug}/manifest.json`)) as {
+      readingOrder?: { href: string }[];
+      links?: { rel?: string[] }[];
+    };
+    const positions = (await getJson(`${KEY_PREFIX}/${slug}/position-list.json`)) as {
+      total?: number;
+    };
+    const chapters = manifest.readingOrder ?? [];
+    const linked = (manifest.links ?? []).some((l) => l.rel?.includes("position-list"));
+    console.log(
+      `  ${slug}: readingOrder=${chapters.length} positions=${positions.total ?? 0} posLink=${linked}`,
+    );
+    if (chapters.length && positions.total && linked) return chapters[0].href;
+    problem(`${slug} has no chapters, no positions, or no link to its positions`);
+  } catch (e) {
+    problem(`${slug}: ${String(e)}`);
   }
+  return null;
+}
 
-  // Served noindex check (R3).
-  if (BASE && sample.length === 0) {
-    console.error("[stage3] the work list is empty, so there is no book to check against --base");
-    process.exitCode = 1;
-  } else if (BASE) {
-    const url = `${BASE}/reader-assets/${sample[0].slug}/manifest.json`;
-    const res = await fetch(url);
-    const xrt = res.headers.get("x-robots-tag");
-    console.log(`[stage3] served ${url} -> ${res.status}, X-Robots-Tag: ${xrt ?? "(none)"}`);
-    if (!xrt?.includes("noindex")) console.error("[stage3] WARNING: served asset is not noindex");
-  } else {
-    console.log("[stage3] pass --base <url> to verify served X-Robots-Tag: noindex");
+async function checkServed(url: URL) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    const robots = res.headers.get("x-robots-tag");
+    console.log(`[stage3] served ${url} -> ${res.status}, X-Robots-Tag: ${robots ?? "(none)"}`);
+    if (!res.ok) problem(`${url} answered ${res.status}`);
+    else if (!robots?.includes("noindex")) problem(`${url} is served without noindex`);
+  } catch (e) {
+    problem(`${url} could not be read: ${String(e)}`);
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+const work = JSON.parse(readFileSync(new URL("reports/work.json", import.meta.url), "utf-8")) as {
+  slug: string;
+}[];
+console.log(`[stage3] verifying ${work.length} books`);
+if (!work.length) problem("the work list is empty, so there is nothing to verify");
+
+const limit = pLimit(12);
+const present = await Promise.all(
+  work.map((b) => limit(() => existsInR2(r2, `${KEY_PREFIX}/${b.slug}/manifest.json`))),
+);
+const missing = work.filter((_, i) => !present[i]).map((b) => b.slug);
+if (missing.length)
+  problem(`${missing.length} of ${work.length} have no manifest: ${missing.join(", ")}`);
+
+const stored = work.filter((_, i) => present[i]);
+const step = Math.max(1, Math.floor(stored.length / SAMPLE));
+let served: { slug: string; chapter: string } | undefined;
+for (const { slug } of stored.filter((_, i) => i % step === 0).slice(0, SAMPLE)) {
+  const chapter = await checkBook(slug);
+  if (chapter) served ??= { slug, chapter };
+}
+
+if (!BASE) console.log("[stage3] pass --base <url> to check what the site serves");
+else if (!served) problem("no sampled book is whole, so there is none to check against --base");
+else
+  // The manifest and a chapter go through different branches of the Worker (apps/web/workers/hono-step.ts).
+  for (const file of ["manifest.json", served.chapter])
+    await checkServed(new URL(`/reader-assets/${served.slug}/${file}`, BASE));

@@ -20,8 +20,8 @@ export function pickCurrentSubscription<T extends { status: string }>(newestFirs
 export type BillingIntent =
   | {
       op: "checkout";
-      /** Null for a checkout that never took money: it expired, or its bank payment failed. */
-      paid: boolean | null;
+      /** False for a checkout that expired and never took money. Cards are all it takes, so a completed one is paid. */
+      paid: boolean;
       orderId: string | null;
       sessionId: string;
       userId: string | null;
@@ -79,18 +79,12 @@ export function interpretStripeEvent(event: BillingEventLite): BillingIntent {
   if (event.account && event.type !== "account.updated") return { op: "ignore" };
   switch (event.type) {
     case "checkout.session.completed":
-    case "checkout.session.async_payment_succeeded":
-    case "checkout.session.async_payment_failed":
     case "checkout.session.expired": {
       const sessionId = str(o.id);
       if (!sessionId) return { op: "ignore" };
-      const over =
-        event.type === "checkout.session.expired" ||
-        event.type === "checkout.session.async_payment_failed";
       return {
         op: "checkout",
-        // "unpaid" on completed is a bank payment still on its way; the async event settles it.
-        paid: over ? null : o.payment_status !== "unpaid",
+        paid: event.type === "checkout.session.completed",
         orderId,
         sessionId,
         userId: str(o.client_reference_id),

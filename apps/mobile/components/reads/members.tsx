@@ -8,11 +8,12 @@ import type { GroupBell, Order, ReadPeoplePage, ReadPerson, ReadPrice } from "@f
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { Check, Choice, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
+import { Check, Choice, Line, Problem, ShowMore } from "@/components/ui/form-parts";
 import { SeatPayment } from "@/components/reads/pay";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
+import { ErrorState } from "@/components/ui/error-state";
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
 
@@ -25,7 +26,7 @@ function Member({ person }: { person: ReadPerson }) {
     <Pressable
       accessibilityRole="link"
       disabled={!profile}
-      onPress={() => router.push(`/u/${profile!.username}` as never)}
+      onPress={() => router.push(`/u/${profile!.username}`)}
       className="flex-row items-center"
       style={{ gap: 10, paddingVertical: 6 }}
     >
@@ -54,11 +55,11 @@ export function Members({
   return (
     <View>
       <SectionLabel style={LABEL}>{title}</SectionLabel>
-      {people.length === 0 ? (
-        <Line tone="dim">
-          {list.isError ? "The list did not load. Pull down to try again." : "Loading..."}
-        </Line>
-      ) : null}
+      {people.length > 0 ? null : list.isError ? (
+        <ErrorState query={list} />
+      ) : (
+        <Line tone="dim">{list.isPending ? "Loading…" : "Nobody yet."}</Line>
+      )}
       {people.map((p) => (
         <Member key={p.userId} person={p} />
       ))}
@@ -129,7 +130,7 @@ export function Leave({
       ) : null}
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
         <Button
-          label={leave.pending ? "Leaving..." : label}
+          label={leave.pending ? "Leaving…" : label}
           disabled={leave.pending}
           onPress={() =>
             void leave.run({ readId, keepWriting: !takeDown }).then((done) => done && left())

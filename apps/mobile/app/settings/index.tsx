@@ -1,31 +1,26 @@
+import { webPage } from "@/lib/web-url";
 import {
+  failedRequestMessage,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   useMe,
   useSetNotificationPrefs,
   useSetVisibility,
+  useStreak,
 } from "@foxing/client";
+import { WORDS_PER_PAGE } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
-import { useCallback, useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, Linking } from "react-native";
-import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import { Trash } from "phosphor-react-native";
-import { shareAccountExport } from "@/lib/account-export";
-import { rescheduleAll } from "@/lib/local-notifications";
-import { getHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Linking, ScrollView, View } from "react-native";
 import {
-  DEFAULT_USER_PREFS,
-  type UserPrefs,
-  getCalibratedWpm,
-  getUserPrefs,
-  setUserPrefs,
-} from "@/lib/user-prefs";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { BackHeader } from "@/components/ui/back-header";
-import { Screen } from "@/components/ui/screen";
+  ChangeEmailSheet,
+  DeleteAccountSheet,
+  LinkedAccounts,
+} from "@/components/settings/account-sheets";
 import {
   LinkRow,
   MetaHeader,
@@ -34,366 +29,323 @@ import {
   TimeRow,
   ToggleRow,
 } from "@/components/settings/settings-rows";
+import { BackHeader } from "@/components/ui/back-header";
+import { ErrorState } from "@/components/ui/error-state";
+import { Line, Problem } from "@/components/ui/form-parts";
+import { Screen } from "@/components/ui/screen";
+import { useColors } from "@/constants/colors";
+import { shareAccountExport } from "@/lib/account-export";
+import { getHapticsEnabled, setHapticsEnabled } from "@/lib/haptics";
 import {
-  ChangeEmailSheet,
-  DeleteAccountSheet,
-  LinkedAccounts,
-} from "@/components/settings/account-sheets";
+  DEFAULT_REMINDERS,
+  readReminders,
+  type ReminderPrefs,
+  saveReminders,
+} from "@/lib/local-notifications";
+import { DEFAULT_USER_PREFS, getUserPrefs, setUserPrefs, type UserPrefs } from "@/lib/user-prefs";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "";
-const LOCAL_REMINDERS_KEY = "notification_prefs";
-const READING_DEFAULTS_KEY = "reading_defaults";
-
-interface LocalReminders {
-  master: boolean;
-  dailyReminder: boolean;
-  reminderTime: string;
-  streakAtRisk: boolean;
-}
-
-const DEFAULT_LOCAL_REMINDERS: LocalReminders = {
-  master: true,
-  dailyReminder: false,
-  reminderTime: "20:00",
-  streakAtRisk: false,
-};
-
-interface ReadingDefaults {
-  keepAwake: boolean;
-}
-
-const DEFAULT_READING_DEFAULTS: ReadingDefaults = { keepAwake: false };
-
-type Sheet = "email" | "delete" | null;
 
 const LINKS = [
-  ["Privacy policy", "https://foxing.app/privacy"],
-  ["Terms of service", "https://foxing.app/terms"],
+  ["Privacy policy", webPage("privacy")],
+  ["Terms of service", webPage("terms")],
   ["Send feedback", "mailto:feedback@foxing.app"],
 ] as const;
 
 export default function SettingsScreen() {
-  const colors = useColors();
-  const router = useRouter();
-  const me = useMe().data;
-  const profile = me?.profile ?? null;
-  const setVisibility = useSetVisibility();
-  const setPrefs = useSetNotificationPrefs();
+  const me = useMe();
+  const profile = me.data?.profile;
+  return (
+    <Screen>
+      <BackHeader title="Settings" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }}>
+        <PhoneSettings />
+        <MetaHeader>Account</MetaHeader>
+        {me.data && profile ? (
+          <AccountSettings email={me.data.user.email} profile={profile} />
+        ) : me.isPending ? (
+          <Loading />
+        ) : (
+          <ErrorState query={me} />
+        )}
+        <About />
+      </ScrollView>
+    </Screen>
+  );
+}
 
+function Loading() {
+  return <ActivityIndicator color={useColors().brandUi} style={{ marginVertical: 24 }} />;
+}
+
+/** A row of the card with words in it and nothing to press. */
+function FactRow({ label, children }: { label: string; children: string }) {
+  const colors = useColors();
+  return (
+    <View className="px-3 py-3 border-t" style={{ borderTopColor: colors.borderSubtle }}>
+      <Line size={12} tone="dim">
+        {label}
+      </Line>
+      <Line tone="strong">{children}</Line>
+    </View>
+  );
+}
+
+/** What this phone keeps for the reader. */
+function PhoneSettings() {
+  const streak = useStreak().data;
   const [hapticsOn, setHapticsOn] = useState(true);
-  const [readingDefaults, setReadingDefaults] = useState<ReadingDefaults>(DEFAULT_READING_DEFAULTS);
-  const [reminders, setReminders] = useState<LocalReminders>(DEFAULT_LOCAL_REMINDERS);
-  const [userPrefs, setUserPrefsState] = useState<UserPrefs>(DEFAULT_USER_PREFS);
-  const [calibratedWpm, setCalibratedWpmState] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<Sheet>(null);
-  const [exporting, setExporting] = useState(false);
-  const [dataError, setDataError] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<UserPrefs>(DEFAULT_USER_PREFS);
+  const [reminders, setReminders] = useState<ReminderPrefs>(DEFAULT_REMINDERS);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-    void (async () => {
-      const [local, defaults] = await Promise.all([
-        AsyncStorage.getItem(LOCAL_REMINDERS_KEY),
-        AsyncStorage.getItem(READING_DEFAULTS_KEY),
-      ]);
-      if (!mounted) return;
-      if (local) {
-        try {
-          // Saved reminders from before the streak switch had the streak notice on.
-          setReminders({ ...DEFAULT_LOCAL_REMINDERS, streakAtRisk: true, ...JSON.parse(local) });
-        } catch {
-          /* ignore */
-        }
-      }
-      if (defaults) {
-        try {
-          setReadingDefaults({ ...DEFAULT_READING_DEFAULTS, ...JSON.parse(defaults) });
-        } catch {
-          /* ignore */
-        }
-      }
-      setHapticsOn(await getHapticsEnabled());
-      setUserPrefsState(await getUserPrefs());
-      setCalibratedWpmState(await getCalibratedWpm());
-    })();
-    return () => {
-      mounted = false;
-    };
+    void Promise.all([getHapticsEnabled(), getUserPrefs(), readReminders()])
+      .then(([haptics, stored, reminding]) => {
+        setHapticsOn(haptics);
+        setPrefs(stored);
+        setReminders(reminding);
+      })
+      .catch(Sentry.captureException)
+      .finally(() => setLoaded(true));
   }, []);
 
-  const updateReadingDefaults = useCallback(async (next: ReadingDefaults) => {
-    setReadingDefaults(next);
-    await AsyncStorage.setItem(READING_DEFAULTS_KEY, JSON.stringify(next));
-  }, []);
+  const change = (next: Partial<UserPrefs>) => {
+    setPrefs({ ...prefs, ...next });
+    void setUserPrefs(next);
+  };
+  const remind = (next: Partial<ReminderPrefs>) => {
+    const all = { ...reminders, ...next };
+    setReminders(all);
+    void saveReminders(all, streak)
+      .then((allowed) => {
+        if (allowed) return;
+        // Left on, the switch would promise a reminder that never comes.
+        const off = { ...all, dailyReminder: false, streakAtRisk: false };
+        setReminders(off);
+        Alert.alert(
+          "Notifications are off for Foxing",
+          "Allow them in your phone's settings, then turn the reminder on again.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open settings", onPress: () => void Linking.openSettings() },
+          ],
+        );
+        return saveReminders(off, streak);
+      })
+      .catch((error) => {
+        Sentry.captureException(error);
+        Alert.alert("Could not set the reminder", "Try again.");
+      });
+  };
 
-  const updateReminders = useCallback(async (next: LocalReminders) => {
-    setReminders(next);
-    await AsyncStorage.setItem(LOCAL_REMINDERS_KEY, JSON.stringify(next));
-    rescheduleAll().catch(() => {});
-  }, []);
+  if (!loaded) return <Loading />;
+  const pace = prefs.calibratedWpm;
+  return (
+    <>
+      <MetaHeader>Reading</MetaHeader>
+      <Section title="Defaults">
+        <ToggleRow
+          label="Keep screen awake while reading"
+          value={prefs.keepAwake}
+          onChange={(keepAwake) => change({ keepAwake })}
+        />
+        <ToggleRow
+          label="Haptic feedback"
+          value={hapticsOn}
+          onChange={(on) => {
+            setHapticsOn(on);
+            void setHapticsEnabled(on);
+          }}
+        />
+      </Section>
 
-  const updateUserPrefs = useCallback(async (next: UserPrefs) => {
-    setUserPrefsState(next);
-    await setUserPrefs(next);
-  }, []);
+      <Section title="Reading speed">
+        <SegmentedRow
+          label="Unit"
+          value={prefs.speedUnit}
+          options={[
+            { value: "wpm", label: "Words/min" },
+            { value: "pages_per_hour", label: "Pages/hr" },
+          ]}
+          onChange={(speedUnit) => change({ speedUnit })}
+        />
+        <FactRow label="Your pace">
+          {!pace
+            ? "Still learning your pace…"
+            : prefs.speedUnit === "wpm"
+              ? `${pace} words a minute`
+              : `${Math.round((pace * 60) / WORDS_PER_PAGE)} pages an hour`}
+        </FactRow>
+      </Section>
 
-  const visibility = profile?.visibility ?? {};
-  const saveVisibility = (patch: Partial<Required<W.MyProfile["visibility"]>>) =>
-    setVisibility.fire({
-      profile: visibility.profile ?? "public",
-      progress: visibility.progress ?? "public",
-      defaultAnnotation: visibility.defaultAnnotation ?? "private",
-      ...patch,
-    });
+      <Section title="Reminders on this phone">
+        <ToggleRow
+          label="Daily reading reminder"
+          value={reminders.dailyReminder}
+          onChange={(dailyReminder) => remind({ dailyReminder })}
+        />
+        {reminders.dailyReminder ? (
+          <TimeRow
+            label="Reminder time"
+            value={reminders.reminderTime}
+            onChange={(reminderTime) => remind({ reminderTime })}
+          />
+        ) : null}
+        <ToggleRow
+          label="Streak reminder at 8 PM"
+          sub="Only on a day you have not read yet"
+          value={reminders.streakAtRisk}
+          onChange={(streakAtRisk) => remind({ streakAtRisk })}
+        />
+      </Section>
+    </>
+  );
+}
 
-  const categories = profile?.notificationPrefs.categories ?? {};
-  const quietHours = profile?.notificationPrefs.quietHours ?? null;
-  const savePrefs = (next: {
-    categories?: Record<string, boolean>;
-    quietHours?: { start: string; end: string } | null;
-  }) =>
-    setPrefs.fire({
-      categories: next.categories ?? categories,
-      quietHours: next.quietHours !== undefined ? next.quietHours : quietHours,
-    });
-  const toggleCategory = (cat: string, on: boolean) =>
-    savePrefs({ categories: { ...categories, [cat]: on } });
+/** What the server keeps, once it is here: a switch shown before that would save a guess over it. */
+function AccountSettings({ email, profile }: { email: string; profile: W.MyProfile }) {
+  const router = useRouter();
+  const setVisibility = useSetVisibility();
+  const setPrefs = useSetNotificationPrefs();
+  const [sheet, setSheet] = useState<"email" | "delete" | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const visibility = {
+    profile: "public",
+    progress: "public",
+    defaultAnnotation: "private",
+    ...profile.visibility,
+  } as const;
+  const show = (change: Partial<W.MyProfile["visibility"]>) =>
+    setVisibility.fire({ ...visibility, ...change });
+  const { categories, quietHours } = profile.notificationPrefs;
 
   const exportData = async () => {
-    if (exporting) return;
     setExporting(true);
-    setDataError(null);
+    setExportError(null);
     try {
       await shareAccountExport();
-    } catch {
-      setDataError("Could not prepare your data export. Check your connection and try again.");
+    } catch (error) {
+      Sentry.captureException(error);
+      setExportError(failedRequestMessage(error));
     } finally {
       setExporting(false);
     }
   };
 
-  const accountError = setVisibility.error ?? setPrefs.error;
-
   return (
-    <Screen>
-      <BackHeader title="Settings" />
+    <>
+      <Problem error={setVisibility.error ?? setPrefs.error} />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48 }}>
-        <MetaHeader>Reading</MetaHeader>
+      <Section title="Sign-in">
+        <LinkRow label={`Email: ${email}`} onPress={() => setSheet("email")} />
+        <LinkedAccounts Row={(row) => <LinkRow {...row} />} />
+      </Section>
 
-        <Section title="Defaults">
+      <Section title="Notifications">
+        {NOTIFICATION_CATEGORIES.map((category) => (
           <ToggleRow
-            label="Keep screen awake while reading"
-            value={readingDefaults.keepAwake}
-            onChange={(v) => void updateReadingDefaults({ ...readingDefaults, keepAwake: v })}
+            key={category}
+            label={NOTIFICATION_LABELS[category]}
+            value={categories[category] ?? false}
+            onChange={(on) => setPrefs.fire({ categories: { [category]: on } })}
           />
-          <ToggleRow
-            label="Haptic feedback"
-            value={hapticsOn}
-            onChange={(v) => {
-              setHapticsOn(v);
-              void setHapticsEnabled(v);
-            }}
-          />
-        </Section>
-
-        <Section title="Reading speed">
-          <SegmentedRow
-            label="Unit"
-            value={userPrefs.speedUnit}
-            options={[
-              { value: "wpm", label: "Words/min" },
-              { value: "pages_per_hour", label: "Pages/hr" },
-            ]}
-            onChange={(v) =>
-              void updateUserPrefs({ ...userPrefs, speedUnit: v as UserPrefs["speedUnit"] })
-            }
-          />
-          <View className="px-3 py-3 border-t" style={{ borderTopColor: colors.borderSubtle }}>
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
-              Your pace
-            </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.mono,
-                fontSize: 14,
-                color: colors.textPrimary,
-                marginTop: 4,
-              }}
-            >
-              {calibratedWpm
-                ? userPrefs.speedUnit === "pages_per_hour"
-                  ? `${Math.round((calibratedWpm * 60) / 250)} pages/hr`
-                  : `${calibratedWpm} wpm`
-                : "Still learning your pace…"}
-            </Text>
-          </View>
-        </Section>
-
-        <MetaHeader>Account</MetaHeader>
-
-        {accountError ? (
-          <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, marginTop: 12 }}
-            accessibilityRole="alert"
-          >
-            {accountError}
-          </Text>
-        ) : null}
-
-        <Section title="Sign-in">
-          <LinkRow
-            label={me ? `Email: ${me.user.email}` : "Email"}
-            onPress={() => setSheet("email")}
-          />
-          <LinkedAccounts Row={(row) => <LinkRow {...row} />} />
-        </Section>
-
-        <Section title="Notifications">
-          <ToggleRow
-            label="Daily reading reminder"
-            value={reminders.dailyReminder}
-            onChange={(v) => void updateReminders({ ...reminders, dailyReminder: v })}
-          />
-          {reminders.dailyReminder ? (
+        ))}
+        <ToggleRow
+          label="Quiet hours"
+          value={quietHours !== null}
+          onChange={(on) =>
+            setPrefs.fire({ quietHours: on ? { start: "22:00", end: "07:00" } : null })
+          }
+        />
+        {quietHours ? (
+          <>
             <TimeRow
-              label="Reminder time"
-              value={reminders.reminderTime}
-              onChange={(t) => void updateReminders({ ...reminders, reminderTime: t })}
+              label="From"
+              value={quietHours.start}
+              onChange={(start) => setPrefs.fire({ quietHours: { ...quietHours, start } })}
             />
-          ) : null}
-          <ToggleRow
-            label="Streak reminder at 8 PM"
-            value={reminders.streakAtRisk}
-            onChange={(v) => void updateReminders({ ...reminders, streakAtRisk: v })}
-          />
-          {NOTIFICATION_CATEGORIES.map((cat) => (
-            <ToggleRow
-              key={cat}
-              label={NOTIFICATION_LABELS[cat].label}
-              value={categories[cat] ?? false}
-              onChange={(on) => toggleCategory(cat, on)}
+            <TimeRow
+              label="To"
+              value={quietHours.end}
+              onChange={(end) => setPrefs.fire({ quietHours: { ...quietHours, end } })}
             />
-          ))}
-          <ToggleRow
-            label="Quiet hours"
-            value={quietHours !== null}
-            onChange={(on) =>
-              savePrefs({ quietHours: on ? { start: "22:00", end: "07:00" } : null })
-            }
-          />
-          {quietHours ? (
-            <>
-              <TimeRow
-                label="From"
-                value={quietHours.start}
-                onChange={(start) => savePrefs({ quietHours: { ...quietHours, start } })}
-              />
-              <TimeRow
-                label="To"
-                value={quietHours.end}
-                onChange={(end) => savePrefs({ quietHours: { ...quietHours, end } })}
-              />
-            </>
-          ) : null}
-        </Section>
+          </>
+        ) : null}
+      </Section>
 
-        <Section title="Privacy">
-          <ToggleRow
-            label="Public profile"
-            value={visibility.profile !== "private"}
-            onChange={(on) => saveVisibility({ profile: on ? "public" : "private" })}
-          />
-          <ToggleRow
-            label="Share reading progress"
-            value={visibility.progress !== "private"}
-            onChange={(on) => saveVisibility({ progress: on ? "public" : "private" })}
-          />
-          <SegmentedRow
-            label="New highlights and notes are seen by"
-            value={visibility.defaultAnnotation ?? "private"}
-            options={[
-              { value: "private", label: "Only me" },
-              { value: "friends", label: "Close friends" },
-              { value: "public", label: "Everyone" },
-            ]}
-            onChange={(v) => saveVisibility({ defaultAnnotation: v })}
-          />
-        </Section>
+      <Section title="Privacy">
+        <ToggleRow
+          label="Public profile"
+          value={visibility.profile === "public"}
+          onChange={(on) => show({ profile: on ? "public" : "private" })}
+        />
+        <ToggleRow
+          label="Share reading progress"
+          value={visibility.progress === "public"}
+          onChange={(on) => show({ progress: on ? "public" : "private" })}
+        />
+        <SegmentedRow
+          label="New highlights and notes are seen by"
+          value={visibility.defaultAnnotation}
+          options={[
+            { value: "private", label: "Only me" },
+            { value: "friends", label: "Close friends" },
+            { value: "public", label: "Everyone" },
+          ]}
+          onChange={(defaultAnnotation) => show({ defaultAnnotation })}
+        />
+      </Section>
 
-        <Section title="Data">
-          <LinkRow
-            label="Import from Goodreads or StoryGraph"
-            onPress={() => router.push("/import" as never)}
-          />
-          <LinkRow
-            label={exporting ? "Preparing export…" : "Export my data"}
-            onPress={() => void exportData()}
-          />
-          {dataError ? (
-            <Text
-              style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, padding: 12 }}
-              accessibilityRole="alert"
-            >
-              {dataError}
-            </Text>
-          ) : null}
-        </Section>
-
-        <Section title="People">
-          <LinkRow
-            label="Manage close friends"
-            onPress={() => router.push("/close-friends" as never)}
-          />
-          <LinkRow
-            label="Blocked people"
-            onPress={() => router.push("/settings/blocked" as never)}
-          />
-        </Section>
-
-        <Section title="About">
-          <View className="px-3 py-3 border-t" style={{ borderTopColor: colors.borderSubtle }}>
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
-              Version
-            </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.mono,
-                fontSize: 13,
-                color: colors.textPrimary,
-                marginTop: 4,
-              }}
-            >
-              {APP_VERSION}
-            </Text>
+      <Section title="Data">
+        <LinkRow
+          label="Import from Goodreads or StoryGraph"
+          onPress={() => router.push("/import")}
+        />
+        <LinkRow
+          label={exporting ? "Preparing export…" : "Export my data"}
+          onPress={() => {
+            if (!exporting) void exportData();
+          }}
+        />
+        {exportError ? (
+          <View className="p-3">
+            <Problem error={exportError} />
           </View>
-          {LINKS.map(([label, url]) => (
-            <LinkRow key={url} label={label} onPress={() => void Linking.openURL(url)} />
-          ))}
-        </Section>
+        ) : null}
+        <LinkRow
+          label="Delete account"
+          Icon={Trash}
+          destructive
+          onPress={() => setSheet("delete")}
+        />
+      </Section>
 
-        <View style={{ marginTop: 24 }}>
-          <Pressable
-            onPress={() => setSheet("delete")}
-            accessibilityRole="button"
-            accessibilityLabel="Delete account"
-            className="flex-row items-center justify-center gap-2 px-3 py-3 rounded-xl border"
-            style={{ borderColor: colors.errorBorderInteractive }}
-          >
-            <Trash color={colors.error} size={14} />
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.error }}>
-              Delete account
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+      <Section title="People">
+        <LinkRow label="Manage close friends" onPress={() => router.push("/close-friends")} />
+        <LinkRow label="Blocked people" onPress={() => router.push("/settings/blocked")} />
+      </Section>
 
-      <ChangeEmailSheet
-        visible={sheet === "email"}
-        email={me?.user.email ?? ""}
-        onClose={() => setSheet(null)}
-      />
-      <DeleteAccountSheet visible={sheet === "delete"} onClose={() => setSheet(null)} />
-    </Screen>
+      {sheet === "email" ? <ChangeEmailSheet email={email} onClose={() => setSheet(null)} /> : null}
+      {sheet === "delete" ? <DeleteAccountSheet onClose={() => setSheet(null)} /> : null}
+    </>
+  );
+}
+
+function About() {
+  // A phone with no mail app cannot open the last one.
+  const open = (url: string) =>
+    void Linking.openURL(url).catch(() =>
+      Alert.alert("Could not open that", url.replace("mailto:", "Write to us at ")),
+    );
+  return (
+    <Section title="About">
+      <FactRow label="Version">{APP_VERSION}</FactRow>
+      {LINKS.map(([label, url]) => (
+        <LinkRow key={url} label={label} onPress={() => open(url)} />
+      ))}
+    </Section>
   );
 }

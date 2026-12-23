@@ -52,7 +52,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
       author: "Jane Austen",
       isbn13: "9780141439518",
       status: "finished",
-      finishedAt: Date.parse("2024-03-09"),
+      finishedAt: new Date(2024, 2, 9, 12).getTime(),
       ratingHalf: 10,
       review: "Loved it, twice.",
     });
@@ -87,7 +87,7 @@ describe("importing shelves from Goodreads and StoryGraph", () => {
     expect(books).toHaveLength(4);
     const pride = books.find((b) => b.title === "Pride and Prejudice");
     expect(pride).toMatchObject({ source: "gutenberg", status: "finished" });
-    expect(pride?.finishedAt?.getTime()).toBe(Date.parse("2024-03-09"));
+    expect(pride?.finishedAt?.getTime()).toBe(new Date(2024, 2, 9, 12).getTime());
     const kept = books.filter((b) => b.source === "import");
     expect(kept.map((b) => b.title).sort()).toEqual([
       "A Book Nobody Carries",

@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { type ApiDeps, createApi } from "@foxing/api";
 import {
   addUpload,
@@ -41,6 +41,14 @@ export function testApi(deps: Partial<ApiDeps> = {}) {
 
 type Req = { method?: string; user?: string; body?: unknown };
 
+/** One request to the API, answered once the work it left for after its answer is done. No rate limit: a suite is one busy minute. */
+export async function fetchApi(api: ReturnType<typeof testApi>, request: Request) {
+  const ctx = createExecutionContext();
+  const res = await api.fetch(request, { ...env, RATE_LIMITER: undefined } as never, ctx);
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
 /** One JSON request to the API, as `user` or signed out. */
 export function callApi(
   api: ReturnType<typeof testApi>,
@@ -49,13 +57,13 @@ export function callApi(
 ) {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (user) headers["x-test-user"] = user;
-  return api.fetch(
+  return fetchApi(
+    api,
     new Request(`https://test.local${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
-    env as never,
   );
 }
 

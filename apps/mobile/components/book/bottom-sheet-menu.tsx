@@ -1,5 +1,5 @@
 import { View, Text, Pressable } from "react-native";
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
+import { SheetScaffold, useAfterClose } from "@/components/ui/sheet-scaffold";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
@@ -20,10 +20,12 @@ export function BottomSheetMenu({
   onClose: () => void;
 }) {
   const colors = useColors();
+  const { choose, onDismiss } = useAfterClose(onClose);
   return (
     <SheetScaffold
       visible={visible}
       onClose={onClose}
+      onDismiss={onDismiss}
       variant="bottom"
       scroll={false}
       title={title}
@@ -32,10 +34,7 @@ export function BottomSheetMenu({
         <Pressable
           accessibilityRole="button"
           key={item.id}
-          onPress={() => {
-            item.onPress();
-            onClose();
-          }}
+          onPress={() => choose(item.onPress)}
           className="flex-row items-center px-5"
           style={{
             minHeight: 56,

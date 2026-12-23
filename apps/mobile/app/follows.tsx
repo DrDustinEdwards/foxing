@@ -1,15 +1,18 @@
 import { Screen } from "@/components/ui/screen";
-import { usePeople } from "@foxing/client";
+import { keys, usePeople } from "@foxing/client";
+import type * as W from "@foxing/types";
 import { useState } from "react";
-import { View, Text, ScrollView, ActivityIndicator } from "react-native";
+import { ActivityIndicator, FlatList } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
+import { Line } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
 import { BackHeader } from "@/components/ui/back-header";
 import { FollowButton } from "@/components/profile/follow-button";
 import { PersonRow } from "@/components/profile/person-row";
+import { personName } from "@foxing/client/read-words";
 
 type Tab = "followers" | "following";
 
@@ -24,9 +27,8 @@ export default function FollowsScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "followers" ? "followers" : "following");
   const people = usePeople();
-  const following = people.data?.following ?? [];
-  const followers = people.data?.followers ?? [];
-  const open = (username: string) => router.push(`/u/${username}` as never);
+  const shown: (W.PeoplePage["following"][number] | W.PeoplePage["followers"][number])[] =
+    people.data?.[tab] ?? [];
 
   return (
     <Screen>
@@ -39,46 +41,37 @@ export default function FollowsScreen() {
         onChange={setTab}
       />
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
-        {people.isPending ? (
-          <View className="py-12 items-center">
-            <ActivityIndicator color={colors.brandUi} />
-          </View>
-        ) : people.isError && !people.data ? (
-          <ErrorState onRetry={() => void people.refetch()} />
-        ) : (tab === "following" ? following.length : followers.length) === 0 ? (
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 14,
-              color: colors.textTertiary,
-              textAlign: "center",
-              paddingVertical: 48,
-              paddingHorizontal: 24,
-            }}
-          >
-            {tab === "following" ? "You're not following anyone yet." : "No followers yet."}
-          </Text>
-        ) : tab === "following" ? (
-          following.map((p) => (
-            <PersonRow
-              key={p.id}
-              person={p}
-              onPress={() => open(p.username)}
-              action={<FollowButton userId={p.id} isFollowing size="sm" />}
-            />
-          ))
-        ) : (
-          followers.map((p) => (
-            <PersonRow
-              key={p.id}
-              person={p}
-              onPress={() => open(p.username)}
-              action={<FollowButton userId={p.id} isFollowing={p.isFollowing} size="sm" />}
-            />
-          ))
+      <FlatList
+        data={shown}
+        keyExtractor={(p) => p.id}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
+        refreshControl={usePull([keys.people])}
+        ListEmptyComponent={
+          people.isPending ? (
+            <ActivityIndicator color={colors.brandUi} style={{ marginTop: 48 }} />
+          ) : people.isError ? (
+            <ErrorState query={people} />
+          ) : (
+            <Line size={14} style={{ textAlign: "center", marginTop: 48 }}>
+              {tab === "following" ? "You're not following anyone yet." : "No followers yet."}
+            </Line>
+          )
+        }
+        renderItem={({ item: p }) => (
+          <PersonRow
+            person={p}
+            onPress={() => router.push(`/u/${p.username}`)}
+            action={
+              <FollowButton
+                userId={p.id}
+                name={personName(p)}
+                isFollowing={"isFollowing" in p ? p.isFollowing : true}
+                size="sm"
+              />
+            }
+          />
         )}
-      </ScrollView>
+      />
     </Screen>
   );
 }

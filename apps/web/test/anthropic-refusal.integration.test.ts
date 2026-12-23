@@ -19,7 +19,7 @@ const args = {
   feature: "test",
 };
 
-it("a reader's request the model declines throws CompanionRefused; the screen's call keeps the kind in its message", async () => {
+it("a request the model declines throws CompanionFailed with its kind, streamed or structured", async () => {
   const keyed = { ...env, ANTHROPIC_API_KEY: "sk-test" } as unknown as Env;
   vi.stubGlobal("fetch", async () =>
     sse([
@@ -35,12 +35,12 @@ it("a reader's request the model declines throws CompanionRefused; the screen's 
   const read = async () => {
     for await (const event of call!(args)) expect(event.type).not.toBe("done");
   };
-  await expect(read()).rejects.toBeInstanceOf(companion.CompanionRefused);
+  await expect(read()).rejects.toSatisfy((err) => companion.failedAs(err, "refusal"));
 
   vi.stubGlobal("fetch", async () =>
     Response.json({ id: "m", type: "message", content: [], stop_reason: "refusal", usage }),
   );
   await expect(
     anthropicStructured(keyed)!(args, { type: "object", properties: {} }),
-  ).rejects.toThrow("(refusal)");
+  ).rejects.toSatisfy((err) => companion.failedAs(err, "refusal"));
 });

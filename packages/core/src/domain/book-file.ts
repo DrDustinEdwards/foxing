@@ -2,6 +2,7 @@
 // saved on one lands in the same place on the other. Packed as it streams: no file is ever held whole, whatever the book's size.
 // The archive is a plain ZIP: `mimetype` first and stored, as EPUB requires; every other entry deflated, its size and checksum
 // written after its data (a data descriptor) and again in the directory at the end, which is where readers look.
+import { logEvent } from "@dustinedwards/site-runtime/log";
 
 /** The reader's own files beside the book's: left out of the EPUB. */
 const NOT_IN_EPUB = new Set(["manifest.json", "position-list.json"]);
@@ -145,7 +146,10 @@ export function epubStream(
     });
     await writer.write(end);
     await writer.close();
-  })().catch((err) => writer.abort(err));
+  })().catch((error) => {
+    logEvent("book_file_failed", { error }, { level: "error" });
+    return writer.abort(error);
+  });
 
   return readable;
 }

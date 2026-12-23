@@ -1,7 +1,7 @@
 import { GENRES } from "@foxing/types";
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
-import { inputStyle } from "@/components/ui/form-field";
+import { inputStyle } from "@/components/ui/form-parts";
 import { Pill } from "@/components/ui/pill";
 import { useColors } from "@/constants/colors";
 

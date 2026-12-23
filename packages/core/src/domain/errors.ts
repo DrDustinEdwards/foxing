@@ -15,9 +15,8 @@ export const domainErrors = {
   notFound: (message = "Not found.") => new DomainError("not_found", message, 404),
   forbidden: (message = "Not allowed.") => new DomainError("forbidden", message, 403),
   conflict: (message: string) => new DomainError("conflict", message, 409),
-  planRequired: () => new DomainError("plus_required", "This is a Foxing Plus feature.", 403),
   validation: (message = "Invalid request.") => new DomainError("validation", message, 422),
-  // The refusals a read's screens act on (ReadErrorCode in @foxing/types).
+  // The refusals a read's screens act on.
   seatRequired: (message = "Join this read first.") =>
     new DomainError("seat_required", message, 403),
   chapterClosed: () => new DomainError("chapter_closed", "This chapter is not open yet.", 403),

@@ -1,113 +1,73 @@
-import type { ComponentProps, ReactNode } from "react";
-import { View, Text, Pressable } from "react-native";
+import { type ReactNode, useState } from "react";
+import { Pressable, Text } from "react-native";
 import { Eye, EyeSlash } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-export function Byline({
-  name,
-  meta,
-  onPressName,
-  action,
-}: {
-  name: string;
-  meta: string;
-  onPressName?: () => void;
-  /** Sits at the end of the line. */
-  action?: ReactNode;
-}) {
-  const colors = useColors();
-  return (
-    <View className="flex-row items-center" style={{ marginBottom: 2 }}>
-      <Text
-        onPress={onPressName}
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 13,
-          color: colors.textPrimary,
-          marginRight: 6,
-          flexShrink: 1,
-        }}
-        numberOfLines={1}
-      >
-        {name}
-      </Text>
-      <Text
-        numberOfLines={1}
-        style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}
-      >
-        {meta}
-      </Text>
-      {action}
-    </View>
-  );
-}
+/** Beside the switch with which a writer marks what they wrote. */
+export const SPOILER_SWITCH = "Gives something away: cover it until a reader asks";
 
-/** A post or comment body that can sit behind a tap-to-reveal veil. */
+/** What someone wrote; when it `covers` something, behind a veil until the reader taps. `children` come after it, under the same veil. */
 export function SpoilerGate({
-  hidden,
-  gated,
+  covers,
   body,
-  hiddenLabel,
-  shownLabel,
-  onToggle,
-  accessibilityRole,
+  children,
 }: {
-  hidden: boolean;
-  gated: boolean;
-  body: string | null;
-  hiddenLabel: string;
-  shownLabel: string;
-  onToggle: () => void;
-  accessibilityRole?: ComponentProps<typeof Pressable>["accessibilityRole"];
+  covers: boolean;
+  body?: string | null;
+  children?: ReactNode;
 }) {
   const colors = useColors();
-  if (hidden) {
+  const [shown, setShown] = useState(false);
+  if (covers && !shown) {
     return (
-      <Pressable onPress={onToggle} accessibilityRole={accessibilityRole}>
-        <View
-          style={{
-            paddingVertical: 12,
-            paddingHorizontal: 10,
-            borderRadius: 8,
-            backgroundColor: colors.bgSelected,
-            borderColor: colors.borderBrand,
-            borderWidth: 1,
-            borderStyle: "dashed",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <EyeSlash color={colors.brandText} size={14} weight="regular" />
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
-            {hiddenLabel}
-          </Text>
-        </View>
+      <Pressable
+        onPress={() => setShown(true)}
+        accessibilityRole="button"
+        className="flex-row items-center"
+        style={{
+          paddingVertical: 12,
+          paddingHorizontal: 10,
+          borderRadius: 8,
+          backgroundColor: colors.bgSelected,
+          borderColor: colors.borderBrand,
+          borderWidth: 1,
+          borderStyle: "dashed",
+          gap: 8,
+        }}
+      >
+        <EyeSlash color={colors.brandText} size={14} weight="regular" />
+        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.brandText }}>
+          Contains spoilers. Tap to read.
+        </Text>
       </Pressable>
     );
   }
   return (
     <>
-      <Text
-        style={{
-          fontFamily: Fonts.body,
-          fontSize: 14,
-          color: colors.textPrimary,
-          lineHeight: 21,
-        }}
-      >
-        {body}
-      </Text>
-      {gated ? (
+      {body ? (
+        <Text
+          style={{
+            fontFamily: Fonts.body,
+            fontSize: 14,
+            color: colors.textPrimary,
+            lineHeight: 21,
+          }}
+        >
+          {body}
+        </Text>
+      ) : null}
+      {children}
+      {covers ? (
         <Pressable
           accessibilityRole="button"
-          onPress={onToggle}
+          onPress={() => setShown(false)}
+          hitSlop={12}
           className="flex-row items-center gap-1 mt-2"
         >
-          <Eye color={colors.textTertiary} size={11} />
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textTertiary }}>
-            {shownLabel}
+          <Eye color={colors.textTertiary} size={12} />
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
+            Cover it again
           </Text>
         </Pressable>
       ) : null}

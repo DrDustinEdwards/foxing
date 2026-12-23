@@ -1,287 +1,173 @@
-import { clubInviteUrl } from "@/lib/web-url";
-import { useMemo, useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, TextInput, Share } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { Screen } from "@/components/ui/screen";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import ViewShot, { captureRef, type ViewShotRef } from "react-native-view-shot";
+import { webPage } from "@/lib/web-url";
 import * as MediaLibrary from "expo-media-library";
-import { CaretLeft, Share as ShareIcon, DownloadSimple, Check } from "phosphor-react-native";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+import { useLocalSearchParams } from "expo-router";
+import * as Sharing from "expo-sharing";
+import { DownloadSimple, Share as ShareIcon } from "phosphor-react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Alert, Platform, Pressable, Share, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 import { CardPreview } from "@/components/quote/card-preview";
 import { TemplatePicker } from "@/components/quote/template-picker";
-import { TEMPLATES, type CardType, type TemplateId } from "@/components/quote/types";
+import { type CardType, TEMPLATES, type TemplateId } from "@/components/quote/types";
+import { BackHeader } from "@/components/ui/back-header";
+import { Line, TextField } from "@/components/ui/form-parts";
+import { Screen } from "@/components/ui/screen";
 import { SectionLabel } from "@/components/ui/section-label";
+import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
+
+const CARDS: Record<CardType, { title: string; template: TemplateId }> = {
+  quote: { title: "Quote card", template: "minimal" },
+  finished: { title: "I finished", template: "ornate" },
+  reading: { title: "I'm reading", template: "dark" },
+};
+
+/** A number from the route; null when it carries none. */
+const count = (param: string | undefined) => (param && Number(param) >= 0 ? Number(param) : null);
 
 export default function QuoteCardScreen() {
   const colors = useColors();
-  const router = useRouter();
   const params = useLocalSearchParams<{
-    type?: CardType;
+    type?: string;
     passageText?: string;
     bookTitle?: string;
     author?: string;
     bookId?: string;
     coverUrl?: string;
-    rating?: string;
+    ratingHalf?: string;
     daysToRead?: string;
     highlightCount?: string;
     progress?: string;
-    clubId?: string;
-    joinCode?: string;
-    clubName?: string;
-    memberCount?: string;
   }>();
+  const cardType = params.type === "finished" || params.type === "reading" ? params.type : "quote";
+  const [template, setTemplate] = useState(CARDS[cardType].template);
+  const [passage, setPassage] = useState((params.passageText ?? "").slice(0, 500));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const shot = useRef<ViewShotRef | null>(null);
 
-  const cardType: CardType = (params.type as CardType) ?? "quote";
-  const defaultTemplate: TemplateId =
-    cardType === "finished"
-      ? "ornate"
-      : cardType === "reading"
-        ? "dark"
-        : cardType === "club_invite"
-          ? "sepia"
-          : "minimal";
-
-  const [template, setTemplate] = useState<TemplateId>(defaultTemplate);
-  const [passage, setPassage] = useState<string>((params.passageText ?? "").slice(0, 500));
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const viewShotRef = useRef<ViewShotRef | null>(null);
-
-  const captureCard = useCallback(async (): Promise<string | null> => {
-    try {
-      const uri = await captureRef(viewShotRef, {
-        format: "png",
-        quality: 0.95,
-      });
-      return uri;
-    } catch (e) {
-      console.warn("[quote-card] capture failed:", e instanceof Error ? e.message : e);
-      return null;
-    }
-  }, []);
-
-  const def = TEMPLATES[template];
-  const bookTitle = params.bookTitle ?? "Unknown title";
+  const bookTitle = params.bookTitle || "Unknown title";
   const author = params.author ?? "";
-  const bookId = params.bookId ?? null;
-  const coverUrl = params.coverUrl ?? null;
-  const rating = params.rating ? parseInt(params.rating, 10) : 0;
-  const daysToRead = params.daysToRead ? parseInt(params.daysToRead, 10) : null;
-  const highlightCount = params.highlightCount ? parseInt(params.highlightCount, 10) : null;
-  const progress = params.progress ? parseFloat(params.progress) : null;
-  const clubName = params.clubName ?? null;
-  const clubId = params.clubId ?? null;
-  const memberCount = params.memberCount ? parseInt(params.memberCount, 10) : null;
+  const link = webPage(params.bookId ? `books/${params.bookId}` : "").replace(/\/$/, "");
+  const by = `"${bookTitle}"${author ? ` by ${author}` : ""}`;
+  const message = {
+    finished: `I just finished ${by} on Foxing. ${link}`,
+    reading: `I'm reading ${by} on Foxing. Join me: ${link}`,
+    quote: `"${passage.trim()}"\n\n${[bookTitle, author].filter(Boolean).join(", ")}\n\nShared from Foxing`,
+  }[cardType];
 
-  const deepLink =
-    cardType === "club_invite" && clubId
-      ? clubInviteUrl({ id: clubId, joinCode: params.joinCode })
-      : bookId
-        ? `foxing.app/books/${bookId}`
-        : "foxing.app";
+  useEffect(() => {
+    if (!notice) return;
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(notice);
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const shareText = useMemo(() => {
-    const meta = author ? `${bookTitle}, ${author}` : bookTitle;
-    if (cardType === "finished") {
-      return `I just finished "${bookTitle}" by ${author} on Foxing. ${deepLink}`;
-    }
-    if (cardType === "reading") {
-      return `I'm reading "${bookTitle}" by ${author} on Foxing. Join me: ${deepLink}`;
-    }
-    if (cardType === "club_invite") {
-      return `Join "${clubName ?? "our book club"}" on Foxing, we're reading "${bookTitle}". ${deepLink}`;
-    }
-    return `"${passage}"\n\n${meta}\n\nShared from Foxing`;
-  }, [author, bookTitle, cardType, clubName, deepLink, passage]);
-
-  const onShare = useCallback(async () => {
-    if (cardType === "quote" && !passage.trim()) {
-      setToast("Add a passage first.");
-      setTimeout(() => setToast(null), 1800);
-      return;
-    }
-    // Share.share's `url` is iOS-only for files; Android takes message-only, so always pass the message.
-    const uri = await captureCard();
+  /** Takes the picture and does something with it; `failed` is said when either cannot be done. */
+  async function withCard(failed: string, send: (uri: string) => Promise<unknown>) {
+    if (cardType === "quote" && !passage.trim()) return setNotice("Add a passage first.");
+    setBusy(true);
     try {
-      if (uri) {
-        await Share.share({ url: uri, message: shareText });
-      } else {
-        await Share.share({ message: shareText });
-      }
-    } catch (e) {
-      console.warn("[quote-card] share failed:", e instanceof Error ? e.message : e);
+      await send(await shot.current!.capture!());
+    } catch {
+      setNotice(failed);
+    } finally {
+      setBusy(false);
     }
-  }, [captureCard, cardType, passage, shareText]);
+  }
 
-  const onSave = useCallback(async () => {
-    if (cardType === "quote" && !passage.trim()) {
-      setToast("Add a passage first.");
-      setTimeout(() => setToast(null), 1800);
-      return;
-    }
-    setSaving(true);
-    let toastMessage = "Couldn't save the card to Photos.";
-    let ok = false;
-    try {
-      const perm = await MediaLibrary.requestPermissionsAsync(true, ["photo"]);
-      if (perm.status !== "granted") {
-        toastMessage = "Allow Photos access to save the card.";
-      } else {
-        const uri = await captureCard();
-        if (uri) {
-          await MediaLibrary.saveToLibraryAsync(uri);
-          toastMessage = "Saved to Photos.";
-          ok = true;
-        }
-      }
-    } catch (e) {
-      console.warn("[quote-card] image save failed:", e instanceof Error ? e.message : e);
-    }
-    setSaved(ok);
-    setSaving(false);
-    setToast(toastMessage);
-    setTimeout(() => {
-      setToast(null);
-      setSaved(false);
-    }, 3000);
-  }, [captureCard, cardType, passage]);
+  // Android's share sheet takes a picture as a file or words, not both, and the card carries its book and link.
+  const share = () =>
+    withCard("The card could not be shared. Try again.", (uri) =>
+      Platform.OS === "ios"
+        ? Share.share({ url: uri, message })
+        : Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share the card" }),
+    );
+  const save = () =>
+    withCard("The card could not be saved to Photos. Try again.", async (uri) => {
+      const { granted } = await MediaLibrary.requestPermissionsAsync(true, ["photo"]);
+      if (!granted)
+        return Alert.alert(
+          "Photos is off for Foxing",
+          "Allow it in your phone's settings to save the card.",
+        );
+      await MediaLibrary.saveToLibraryAsync(uri);
+      setNotice("Saved to Photos.");
+    });
 
   return (
     <Screen>
-      <View className="flex-row items-center px-3 py-2">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          hitSlop={10}
-          className="p-2"
-        >
-          <CaretLeft color={colors.textPrimary} size={22} />
-        </Pressable>
-        <Text
-          style={{
-            fontFamily: Fonts.display,
-            fontSize: 18,
-            color: colors.textPrimary,
-            marginLeft: 4,
-          }}
-        >
-          {cardType === "finished"
-            ? "I finished"
-            : cardType === "reading"
-              ? "I'm reading"
-              : cardType === "club_invite"
-                ? "Club invitation"
-                : "Quote card"}
-        </Text>
-      </View>
-
+      <BackHeader title={CARDS[cardType].title} />
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
-        {/* Wrapped in ViewShot so capture targets exactly the card rect
-              (not the surrounding ScrollView padding). The inner View has
-              collapsable={false} because Android RN may otherwise flatten
-              it and the screenshot would miss it. */}
-        <ViewShot ref={viewShotRef} options={{ format: "png", quality: 0.95 }}>
+        {/* The picture is of this box alone. collapsable={false}: Android would otherwise flatten it away and miss it. */}
+        <ViewShot ref={shot} options={{ format: "png" }}>
           <View collapsable={false}>
             <CardPreview
               cardType={cardType}
-              template={def}
+              template={TEMPLATES[template]}
               passage={passage}
               bookTitle={bookTitle}
               author={author}
-              coverUrl={coverUrl}
-              rating={rating}
-              daysToRead={daysToRead}
-              highlightCount={highlightCount}
-              progress={progress}
-              clubName={clubName}
-              memberCount={memberCount}
-              deepLink={deepLink}
+              coverUrl={params.coverUrl || null}
+              ratingHalf={count(params.ratingHalf) ?? 0}
+              daysToRead={count(params.daysToRead)}
+              highlightCount={count(params.highlightCount)}
+              progress={count(params.progress)}
+              deepLink={link.replace("https://", "")}
             />
           </View>
         </ViewShot>
 
-        {/* Template picker, quote type is fully editable; the content
-              types ship with a sensible default but the picker stays
-              available in case the user wants a different look. */}
         <SectionLabel style={{ marginTop: 18, marginBottom: 8 }}>Template</SectionLabel>
-        <TemplatePicker template={template} setTemplate={setTemplate} colors={colors} />
+        <TemplatePicker template={template} setTemplate={setTemplate} />
 
         {cardType === "quote" ? (
-          <>
-            <SectionLabel style={{ marginTop: 18, marginBottom: 8 }}>Passage</SectionLabel>
-            <TextInput
+          <View style={{ marginTop: 18 }}>
+            <TextField
+              label="Passage"
+              tall={110}
+              maxLength={500}
               value={passage}
               onChangeText={setPassage}
-              placeholder="Paste or type a passage…"
-              placeholderTextColor={colors.textTertiary}
-              multiline
-              maxLength={500}
-              style={{
-                fontFamily: Fonts.body,
-                fontSize: 14,
-                color: colors.textPrimary,
-                backgroundColor: colors.bgSurface,
-                borderColor: colors.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-                padding: 12,
-                minHeight: 100,
-                textAlignVertical: "top",
-              }}
             />
-          </>
-        ) : null}
-
-        {toast ? (
-          <View
-            style={{
-              marginTop: 12,
-              padding: 12,
-              borderRadius: 10,
-              backgroundColor: colors.bgSelected,
-            }}
-          >
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textPrimary }}>
-              {toast}
-            </Text>
           </View>
         ) : null}
+        <View accessibilityLiveRegion="polite" style={{ marginTop: 12 }}>
+          {notice ? (
+            <Line tone="strong" size={14}>
+              {notice}
+            </Line>
+          ) : null}
+        </View>
       </KeyboardAwareScrollView>
 
       <View className="flex-row items-center gap-2 px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
         <Pressable
           accessibilityRole="button"
-          onPress={() => void onSave()}
-          disabled={saving}
+          onPress={() => void save()}
+          disabled={busy}
           className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full border"
-          style={{ borderColor: colors.borderInteractive, opacity: saving ? 0.7 : 1 }}
+          style={{ borderColor: colors.borderInteractive, opacity: busy ? 0.7 : 1 }}
         >
-          {saved ? (
-            <Check color={colors.success} size={16} weight="bold" />
-          ) : (
-            <DownloadSimple color={colors.textPrimary} size={16} />
-          )}
+          <DownloadSimple color={colors.textPrimary} size={16} />
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 13 }}>
-            {saved ? "Saved" : "Save"}
+            Save
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => void onShare()}
+          onPress={() => void share()}
+          disabled={busy}
           className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full"
           style={{ backgroundColor: colors.brandUi }}
         >
-          <ShareIcon color={colors.textOnBrand} size={16} weight="regular" />
+          <ShareIcon color={colors.textOnBrand} size={16} />
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 13 }}>
             Share
           </Text>

@@ -1,7 +1,7 @@
-// What a payment provider's event does to Foxing's copy. Stripe is the record (plan 4a, stack check part 4): an event is read, any
-// Stripe lookups it needs are made, and then its event id and every change it causes are written in ONE batch, each change conditional
-// on the state it expects. Whatever must then be done at Stripe (a leader's transfer, taking a refund's share back) is the five-minute
-// job's alone (sweepPayments), which repeats it until it has happened, and compareWithStripe reads Stripe again every night.
+// What a payment provider's event does to Foxing's copy. Stripe is the record: an event is read, any Stripe lookups it needs are
+// made, and then its event id and every change it causes are written in ONE batch, each change conditional on the state it expects.
+// Whatever must then be done at Stripe (a leader's transfer, taking a refund's share back) is the five-minute job's alone
+// (sweepPayments), which repeats it until it has happened, and compareWithStripe reads Stripe again every night.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
   type BillingEventLite,
@@ -12,13 +12,19 @@ import {
   interpretStripeEvent,
   tierForStatus,
 } from "../billing";
+import { DAY_MS } from "../time";
 import { boughtRepo, ordersRepo, paymentsRepo, plusRepo, profilesRepo } from "../repositories";
+import {
+  listLiveSubscriptions,
+  listPaymentsSince,
+  listPlusWithoutOrder,
+} from "../repositories/nightly-compare";
 import type { LeaderAccountRow, Order, Stmt } from "../repositories/orders";
 import { moneyBackNotice, noticeStmt, payoutsPausedNotice } from "../repositories/money-notices";
 
 import { disputeStmts, fraudWarningStmts } from "./disputes";
 import type { Money } from "./orders";
-import { applyRefund, each, refundStmts, sweepPayments as sweep } from "./settle";
+import { applyRefund, each, refundAtStripe, refundStmts, sweepPayments as sweep } from "./settle";
 
 /**
  * The five-minute job. After the money is moved, a subscription whose card is still failing is ended before it would be charged for
@@ -190,13 +196,12 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           ...(await plusStmts(m, intent.userId, intent.customerId)),
         ];
       }
-      if (intent.paid === null)
+      if (!intent.paid)
         return [ordersRepo.setOrderStmt(db, order.id, { status: "expired" }, ["pending"])];
       const stmts: Stmt[] = [];
       // One Stripe customer per reader; a reader who already has one keeps it.
       if (order.userId && intent.customerId)
         stmts.push(profilesRepo.linkStripeCustomerStmt(db, order.userId, intent.customerId));
-      if (!intent.paid) return stmts;
       const ids = {
         stripeCheckoutId: intent.sessionId,
         stripeSubscriptionId: intent.subscriptionId,
@@ -268,11 +273,15 @@ async function intentStmts(m: Money, intent: BillingIntent, now: Date): Promise<
           ordersRepo.CANCELED;
       if (ended) {
         logEvent("billing_late_invoice_refunded", { orderId: order.id }, { level: "warn" });
-        await m.client.createRefund({
-          paymentIntentId,
+        const late = {
+          id: paymentIntentId,
+          stripePaymentIntentId: paymentIntentId,
           amountCents: intent.amountCents,
-          idempotencyKey: `refund:late:${paymentIntentId}`,
-        });
+          taxCents: 0,
+          refundedCents: 0,
+        };
+        const back = await refundAtStripe(m, late, late.amountCents, `late:${paymentIntentId}`);
+        if (back < late.amountCents) throw new Error(`Stripe would not refund ${paymentIntentId}.`);
         const { userId } = order;
         // No payment is written for it, so the refund's own event finds nothing to say this.
         return userId
@@ -372,21 +381,22 @@ const COMPARE_LIMIT = 300;
 const COMPARE_DAYS = 120;
 /** A phone store's Plus that ended this long ago with no word of a renewal has ended: well past any store's grace period. */
 const STORE_LAPSE_DAYS = 35;
-const DAY_MS = 24 * 60 * 60_000;
 
 /**
- * The nightly compare: Stripe is read again for every live subscription and every recent payment, and Foxing's copy is corrected by
- * the same statements an event would have run. A correction means an event was missed, so each one is logged as an error. It also
+ * The nightly compare: Stripe is read again for the live subscriptions and the recent payments, and Foxing's copy is corrected by
+ * the same statements an event would have run. A night reads up to COMPARE_LIMIT of each, and the next takes up the ones after,
+ * so all are read in turn. A correction means an event was missed, so each one is logged as an error. It also
  * gives an order to a Plus subscription from before orders existed, and ends a phone store's Plus whose end was never reported.
  */
 export async function compareWithStripe(m: Money, now = new Date()) {
   const { db, client } = m;
+  const night = Math.floor(now.getTime() / DAY_MS);
   let corrected = 0;
   const fixed = (what: Record<string, unknown>) => {
     corrected += 1;
     logEvent("billing_compare_corrected", what, { level: "error" });
   };
-  const subscriptions = await paymentsRepo.listLiveSubscriptions(db, COMPARE_LIMIT);
+  const subscriptions = await listLiveSubscriptions(db, COMPARE_LIMIT, night);
   await each(
     "compare_subscription",
     subscriptions,
@@ -399,7 +409,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
       await ordersRepo.runBatch(db, await subscriptionStmts(m, sub.id, sub.customerId, order.id));
     },
   );
-  const legacy = await paymentsRepo.listPlusWithoutOrder(db, COMPARE_LIMIT);
+  const legacy = await listPlusWithoutOrder(db, COMPARE_LIMIT);
   await each(
     "compare_plus",
     legacy,
@@ -431,7 +441,7 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     },
   );
   const since = new Date(now.getTime() - COMPARE_DAYS * DAY_MS);
-  const payments = await paymentsRepo.listPaymentsSince(db, since, COMPARE_LIMIT);
+  const payments = await listPaymentsSince(db, since, COMPARE_LIMIT, night);
   await each(
     "compare_payment",
     payments,
@@ -452,7 +462,5 @@ export async function compareWithStripe(m: Money, now = new Date()) {
     (l) => l.userId,
     async (row) => ordersRepo.runBatch(db, await leaderAccountStmts(m, row)),
   );
-  if (subscriptions.length === COMPARE_LIMIT || payments.length === COMPARE_LIMIT)
-    logEvent("billing_compare_capped", { limit: COMPARE_LIMIT }, { level: "error" });
   return { subscriptions: subscriptions.length, payments: payments.length, corrected };
 }

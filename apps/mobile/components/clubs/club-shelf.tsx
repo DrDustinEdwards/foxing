@@ -15,12 +15,14 @@ import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { BookSearch } from "@/components/reads/book-search";
-import { Line, Problem, TextField } from "@/components/reads/lead-ui";
+import { Line, Problem, TextField, dayText } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
-import { bookPath } from "@/lib/forum-words";
+import { bookPath } from "@/lib/book-path";
+import { ErrorState } from "@/components/ui/error-state";
+import { ProgressBar } from "@/components/ui/progress-bar";
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
 
@@ -42,7 +44,7 @@ function ShelfBook({
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`${book.title} by ${book.author}`}
-        onPress={() => router.push(bookPath(book) as never)}
+        onPress={() => router.push(bookPath(book))}
       >
         <CoverBox uri={book.coverUrl} width={44} height={66} radius={4} iconSize={16} />
       </Pressable>
@@ -99,10 +101,10 @@ function SuggestSheet({ clubId, onClose }: { clubId: string; onClose: () => void
 
 /** The want list with its poll button, and the books that fit the club. */
 export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
-  const { shelf, add, remove, poll } = useWantList(clubId);
+  const { list, add, remove, poll } = useWantList(clubId);
   const [suggesting, setSuggesting] = useState(false);
-  if (!shelf) return null;
-  const { want, suggestions } = shelf;
+  if (!list.data) return list.error ? <ErrorState query={list} /> : null;
+  const { want, suggestions } = list.data;
 
   return (
     <View>
@@ -134,7 +136,7 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
         ) : null}
         {want.length >= 2 && canPoll ? (
           <Button
-            label={poll.pending ? "Making the poll..." : "Make a poll from these"}
+            label={poll.pending ? "Making the poll…" : "Make a poll from these"}
             quiet
             disabled={poll.pending}
             onPress={() => poll.fire({ readId: clubId, ...pollFromWanted(want) })}
@@ -170,10 +172,10 @@ export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
 export function ClubRecord({ clubId }: { clubId: string }) {
   const colors = useColors();
   const router = useRouter();
-  const shelf = useClubShelf(clubId).data;
-  if (!shelf) return null;
-  const { goal, comingUp, record } = shelf;
-  const openRead = (id: string) => router.push(`/reads/${id}` as never);
+  const shelf = useClubShelf(clubId);
+  if (!shelf.data) return shelf.error ? <ErrorState query={shelf} /> : null;
+  const { goal, comingUp, record } = shelf.data;
+  const openRead = (id: string) => router.push(`/reads/${id}`);
 
   return (
     <View>
@@ -181,18 +183,8 @@ export function ClubRecord({ clubId }: { clubId: string }) {
         <>
           <SectionLabel style={LABEL}>Our goal</SectionLabel>
           <Line size={14}>{goalWords(goal)}</Line>
-          <View
-            accessible={false}
-            className="overflow-hidden rounded-full"
-            style={{ height: 6, marginTop: 8, backgroundColor: colors.borderSubtle }}
-          >
-            <View
-              style={{
-                height: 6,
-                width: `${Math.min(100, (goal.finished / goal.books) * 100)}%`,
-                backgroundColor: colors.brandUi,
-              }}
-            />
+          <View style={{ marginTop: 8 }}>
+            <ProgressBar ratio={goal.finished / goal.books} />
           </View>
         </>
       ) : null}
@@ -206,7 +198,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
               style={{ paddingVertical: 4 }}
               onPress={e.readSlug ? () => openRead(e.readSlug!) : undefined}
             >
-              {new Date(e.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              {dayText(e.at)}
               {` · ${COMING_UP[e.kind]}: `}
               <Line size={14} style={e.readSlug ? { color: colors.brandText } : undefined}>
                 {e.title}

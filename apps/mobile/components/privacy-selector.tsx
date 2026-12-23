@@ -20,7 +20,7 @@ const OPTIONS: Array<{
   Icon: React.ComponentType<{ color: string; size: number }>;
 }> = [
   { id: "public", label: "Public", Icon: Globe },
-  { id: "friends", label: "Friends", Icon: Heart },
+  { id: "friends", label: "Close friends", Icon: Heart },
   { id: "read", label: "My read", Icon: UsersThree },
   { id: "private", label: "Private", Icon: Lock },
 ];
@@ -32,7 +32,7 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
   const fontSize = dense ? 12 : 13;
   return (
     <View
-      className="flex-row"
+      className="flex-row flex-wrap"
       style={{ gap: 6 }}
       accessibilityRole="radiogroup"
       accessibilityLabel="Privacy"
@@ -44,9 +44,8 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
             key={o.id}
             onPress={() => onChange(o.id)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={o.id === "friends" ? "Close friends" : o.label}
-            className="flex-1 flex-row items-center justify-center rounded-full border"
+            accessibilityState={{ checked: active }}
+            className="flex-row items-center justify-center rounded-full border"
             style={{
               paddingVertical: padY,
               paddingHorizontal: padX,
@@ -65,7 +64,6 @@ export function PrivacySelector({ value, onChange, readId, dense }: PrivacySelec
                 fontSize,
                 color: active ? colors.brandText : colors.textSecondary,
               }}
-              numberOfLines={1}
             >
               {o.label}
             </Text>

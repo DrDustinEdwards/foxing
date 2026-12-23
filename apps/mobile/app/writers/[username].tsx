@@ -1,4 +1,5 @@
 // A writer's page: who they are, following, the membership, and their books a chapter at a time.
+import { webPage } from "@/lib/web-url";
 import { keys } from "@foxing/client";
 import { personName, priceWords } from "@foxing/client/read-words";
 import { chapterDay, freeWords, useWriterPage } from "@foxing/client/writers";
@@ -8,7 +9,7 @@ import { Linking, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { BookLinks } from "@/components/library/bought-books";
 import { FollowButton } from "@/components/profile/follow-button";
-import { dayText, Heading, Line } from "@/components/reads/lead-ui";
+import { dayText, Heading, Line } from "@/components/ui/form-parts";
 import { ListCard } from "@/components/reads/list-card";
 import { AdultStep } from "@/components/reads/pay";
 import { ReadFrame } from "@/components/reads/read-frame";
@@ -47,7 +48,7 @@ function Chapter({
       accessibilityLabel={[chapter.title, when].filter(Boolean).join(", ")}
       accessibilityState={{ disabled: !chapter.isOpen }}
       disabled={!chapter.isOpen}
-      onPress={() => router.push(`/reader/${book.book.id}?chapter=${chapter.chapterId}` as never)}
+      onPress={() => router.push(`/reader/${book.book.id}?chapter=${chapter.chapterId}`)}
       className="flex-row items-center justify-between border-b border-border-subtle-light dark:border-border-subtle-dark"
       style={{ gap: 12, paddingVertical: 10 }}
     >
@@ -101,7 +102,7 @@ function Page({ page }: { page: WriterPage }) {
   const reads = useJoinable(page.reads);
   const { writer, viewer } = page;
   const name = personName(writer);
-  const url = `https://foxing.app/writers/${writer.username}`;
+  const url = webPage(`writers/${writer.username}`);
   return (
     <View style={{ gap: 28 }}>
       <View style={{ gap: 12 }}>
@@ -114,7 +115,7 @@ function Page({ page }: { page: WriterPage }) {
         <Line
           tone="link"
           style={{ paddingVertical: 4 }}
-          onPress={() => router.push(`/u/${writer.username}` as never)}
+          onPress={() => router.push(`/u/${writer.username}`)}
         >
           @{writer.username}
         </Line>
@@ -126,15 +127,15 @@ function Page({ page }: { page: WriterPage }) {
         {viewer.isOwner ? (
           <>
             {page.isOpen ? null : <Line>Closed: only you and your members see this page.</Line>}
-            <Button
-              quiet
-              label="Change your page"
-              onPress={() => router.push("/writer-page" as never)}
-            />
+            <Button quiet label="Change your page" onPress={() => router.push("/writer-page")} />
           </>
         ) : (
           <View className="flex-row">
-            <FollowButton userId={writer.id} isFollowing={viewer.isFollowing} />
+            <FollowButton
+              userId={writer.id}
+              name={personName(writer)}
+              isFollowing={viewer.isFollowing}
+            />
           </View>
         )}
         {viewer.isFollowing ? <ShareEmail page={page} /> : null}
@@ -171,7 +172,7 @@ function Page({ page }: { page: WriterPage }) {
             <Pressable
               key={w.id}
               accessibilityRole="link"
-              onPress={() => router.push(`/writers/${w.username}` as never)}
+              onPress={() => router.push(`/writers/${w.username}`)}
               style={{ paddingVertical: 6, gap: 2 }}
             >
               <Line tone="strong" size={15}>
@@ -203,7 +204,7 @@ export default function WriterScreen() {
           person={p.writer}
           targetType="read"
           targetId={p.id}
-          onBlocked={() => router.replace("/writers" as never)}
+          onBlocked={() => router.replace("/writers")}
         />
       )}
     >

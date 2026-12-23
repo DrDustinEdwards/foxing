@@ -10,9 +10,10 @@ import {
   updateReleaseInput,
   writersDomain,
 } from "@foxing/core";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { Hono, type Context } from "hono";
 import { errors } from "../error";
-import { parseJson, readFile, requireSession } from "../http";
+import { hasVersion, parseJson, readFile, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { readBilling } from "./reads";
@@ -121,15 +122,11 @@ releaseRoutes.post("/releases/:id/import", rateLimit("write"), async (c) => {
     c.req.param("id"),
     bytes,
   );
-  // The file is split after the answer; without a Worker's context (a test) it is split first.
-  let background: Pick<ExecutionContext, "waitUntil"> | undefined;
-  try {
-    background = c.executionCtx;
-  } catch {
-    background = undefined;
-  }
-  if (background) background.waitUntil(job());
-  else await job();
+  c.executionCtx.waitUntil(
+    job().catch((error: unknown) =>
+      logEvent("release_import_failed", { book_id: c.req.param("id"), error }, { level: "error" }),
+    ),
+  );
   return c.json({ release }, 202);
 });
 
@@ -181,10 +178,11 @@ releaseRoutes.get("/releases/:id/epub", async (c) => {
     c.req.param("id"),
   );
   const etag = `"${version}"`;
-  if (c.req.header("if-none-match") === etag) return c.body(null, 304, { ETag: etag });
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
+  if (hasVersion(c, etag)) return c.body(null, 304, headers);
   return c.body(body(), 200, {
     "Content-Type": "application/epub+zip",
     "Content-Disposition": download(filename),
-    ETag: etag,
+    ...headers,
   });
 });

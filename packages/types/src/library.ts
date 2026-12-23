@@ -11,6 +11,8 @@ export interface LibraryEntry {
   coverUrl: string | null;
   updatedAt: number;
   finishedAt: number | null;
+  /** Foxing has its text, so it opens in the reader. */
+  readable: boolean;
   /** The reader's own upload: it opens once it is ready. Null for any other book. */
   fileStatus: FileStatus | null;
   /** Why it failed, to show the reader. */
@@ -57,6 +59,7 @@ export interface Streak {
 export interface VocabularyWord {
   id: string;
   bookId: string | null;
+  bookTitle: string | null;
   word: string;
   definition: string;
   contextSentence: string | null;
@@ -88,6 +91,8 @@ export interface RecapPage {
   username: string;
   monthly: number[];
   genres: { name: string; value: number }[];
+  /** The book the reader highlighted most that year; null when there is none, or for anyone but them. */
+  mostHighlighted: { title: string; author: string; count: number } | null;
 }
 
 /** GET /stats: the reader's year in numbers, and the last week of reading sessions. */
@@ -98,7 +103,7 @@ export interface ReadingStats {
   genres: { name: string; value: number }[];
   booksYearGoalTarget: number | null;
   streak: Streak;
-  /** The last 7 days, oldest first; day is the UTC midnight it starts on. */
+  /** The last 7 days, oldest first; `day` is the reader's own date written as its UTC midnight, so show it in UTC. */
   week: { day: number; minutes: number; pages: number }[];
 }
 

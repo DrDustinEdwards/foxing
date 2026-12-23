@@ -45,6 +45,13 @@ async function eventTypes(user: string) {
   return rows.map((r) => r.type);
 }
 
+/** Every insert into the table fails, as it does while the store is down. */
+const storeFails = (table: string) =>
+  env.DB.prepare(
+    `CREATE TRIGGER store_down BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'down'); END`,
+  ).run();
+const storeWorks = () => env.DB.prepare("DROP TRIGGER store_down").run();
+
 describe("sync API (web -> api -> core -> D1)", () => {
   beforeEach(async () => {
     const d = db();
@@ -140,6 +147,26 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(row.body).toBe("v2");
   });
 
+  it("a queued review goes through the word filter: refused words are kept, and only as private", async () => {
+    await seedUser("alice");
+    await seedBook("b1");
+    const review = (id: string, text: string) => ({
+      id,
+      resource: "diary",
+      verb: "create",
+      clientTs: 5000,
+      payload: { bookId: "b1", review: text, visibility: "public" },
+    });
+    await push("alice", [review("d-fine", "Loved it"), review("d-bad", "kys")]);
+    // Sent again, it is the same entry.
+    await push("alice", [review("d-fine", "Loved it")]);
+    const rows = await db().select().from(schema.diaryEntries).orderBy(schema.diaryEntries.id);
+    expect(rows.map((r) => [r.id, r.review, r.visibility])).toEqual([
+      ["d-bad", "kys", "private"],
+      ["d-fine", "Loved it", "public"],
+    ]);
+  });
+
   it("user_book progress: greatest client_ts wins regardless of arrival order", async () => {
     await seedUser("alice");
     await seedBook("b1");
@@ -169,11 +196,14 @@ describe("sync API (web -> api -> core -> D1)", () => {
       .where(and(eq(schema.userBooks.userId, "alice"), eq(schema.userBooks.bookId, "b1")));
     expect(row.progressPct).toBe(80);
 
-    // A re-read is its own read-through and keeps the first finish.
+    // "Finished" taken back within minutes is a slip, not a re-read; a week later it is one, and it keeps the first finish.
+    const week = 7 * 24 * 60 * 60_000;
     for (const [clientTs, status] of [
+      [5500, "finished"],
+      [5600, "reading"],
       [6000, "finished"],
-      [7000, "reading"],
-      [8000, "finished"],
+      [week, "reading"],
+      [2 * week, "finished"],
     ] as const) {
       await push("alice", [
         {
@@ -189,7 +219,7 @@ describe("sync API (web -> api -> core -> D1)", () => {
       .select()
       .from(schema.readThroughs)
       .orderBy(schema.readThroughs.startedAt);
-    expect(throughs.map((t) => t.finishedAt?.getTime())).toEqual([6000, 8000]);
+    expect(throughs.map((t) => t.finishedAt?.getTime())).toEqual([6000, 2 * week]);
   });
 
   it("delete is idempotent (deleting a missing row succeeds)", async () => {
@@ -259,18 +289,20 @@ describe("sync API (web -> api -> core -> D1)", () => {
       note("n-read", { visibility: "read", readId: "no-such-read" }),
       // An older app sends null for what it leaves out; the note is kept all the same.
       note("n-mine", { color: null, chapterId: null, locator: null }),
+      // An old visibility with a read, and a reply to a note that has gone since: both are the reader's own words.
+      note("n-both", { visibility: "club", readId: "no-such-read" }),
+      note("n-reply", { parentId: "no-such-note" }),
     ]);
     expect(results.map((r) => [r.status, r.keptPrivate])).toEqual([
       ["applied", "unknown_visibility"],
       ["applied", "seat_ended"],
       ["applied", null],
+      ["applied", "unknown_visibility"],
+      ["applied", "not_allowed"],
     ]);
     const rows = await db().select().from(schema.annotations);
-    expect(rows.map((r) => [r.visibility, r.clubId])).toEqual([
-      ["private", null],
-      ["private", null],
-      ["private", null],
-    ]);
+    expect(rows).toHaveLength(5);
+    for (const r of rows) expect([r.visibility, r.clubId]).toEqual(["private", null]);
     const change = await push("alice", [
       {
         id: "n-mine",
@@ -463,24 +495,30 @@ describe("sync API (web -> api -> core -> D1)", () => {
 
   it("a store error is marked retry, so the device keeps the op; a bad payload is final", async () => {
     await seedUser("alice");
-    // The book does not exist: the insert fails on its foreign key, which is the store's fault, not the op's.
-    const failed = await push("alice", [
-      {
-        id: "ub-fk",
-        resource: "user_book",
-        verb: "create",
-        clientTs: Date.now(),
-        payload: { bookId: "gone", status: "reading" },
-      },
-    ]);
-    expect(failed.results[0]).toMatchObject({
+    const shelve = (bookId: string) =>
+      push("alice", [
+        {
+          id: "ub-1",
+          resource: "user_book",
+          verb: "create",
+          clientTs: Date.now(),
+          payload: { bookId, status: "reading" },
+        },
+      ]);
+    await seedBook("here");
+    await storeFails("user_books");
+    expect((await shelve("here")).results[0]).toMatchObject({
       status: "skipped",
       error: "apply_failed",
       retry: true,
     });
-    // A note for a book that is gone will be refused every time: final, so the phone stops sending it.
+    await storeWorks();
+    // A book that is gone will be refused every time: final, so the phone stops sending it.
     const gone = await push("alice", [annOp("ann-fk", Date.now())]);
-    expect(gone.results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+    for (const { results } of [gone, await shelve("gone")]) {
+      expect(results[0]).toMatchObject({ status: "skipped", error: "invalid_payload" });
+      expect(results[0]).not.toHaveProperty("retry");
+    }
     const bad = await push("alice", [
       {
         id: "ann-bad",
@@ -501,10 +539,12 @@ describe("sync API (web -> api -> core -> D1)", () => {
       resource: "session",
       verb: "create",
       clientTs: Date.now(),
-      payload: { bookId: "b-missing", startedAt: Date.now(), pagesRead: 5 },
+      payload: { bookId: "b1", startedAt: Date.now(), pagesRead: 5 },
     };
+    await seedBook("b1");
+    await storeFails("reading_sessions");
     expect((await push("alice", [op])).results[0]).toMatchObject({ retry: true });
-    await seedBook("b-missing");
+    await storeWorks();
     expect((await push("alice", [op])).results[0]).toMatchObject({ status: "applied" });
     const [streak] = await db().select().from(schema.readingStreaks);
     expect(streak.currentStreak).toBeGreaterThan(0);

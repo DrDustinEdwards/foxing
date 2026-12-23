@@ -3,10 +3,7 @@ import { video } from "@foxing/core";
 import { Hono } from "hono";
 import { errorHandler } from "./error";
 import { adminAccessMw } from "./middleware/admin-access";
-import { billingDepsMw } from "./middleware/billing-deps";
-import { companionDepsMw } from "./middleware/companion-deps";
 import { contextMw } from "./middleware/context";
-import { hubDepsMw } from "./middleware/hub-deps";
 import { operatorMw } from "./middleware/operator";
 import { profileMw } from "./middleware/profile";
 import { sessionMw } from "./middleware/session";
@@ -23,7 +20,6 @@ import { chapterRoutes } from "./routes/chapters";
 import { readTalkRoutes } from "./routes/read-talk";
 import { readRoutes } from "./routes/reads";
 import { companionRoutes } from "./routes/companion";
-import { companionOpsRoutes } from "./routes/companion-ops";
 import { diaryRoutes } from "./routes/diary";
 import { dictionaryRoutes } from "./routes/dictionary";
 import { leaderRoutes } from "./routes/leader";
@@ -39,10 +35,19 @@ import { uploadRoutes } from "./routes/uploads";
 import { videoRoomRoutes } from "./routes/video-rooms";
 import { webhookRoutes } from "./routes/webhooks";
 import { writerRoutes } from "./routes/writers";
-import type { ApiDeps, Env } from "./types";
+import type { ApiDeps, ClubLiveHub, Env } from "./types";
 
 /** What an API answer gets when its route names no Cache-Control: the reader's own, never stored. */
 const PRIVATE_BY_DEFAULT = { "Cache-Control": "private, no-store" } as const;
+
+/** Without a live layer: nothing is sent, and a socket is refused. */
+const noopHub: ClubLiveHub = {
+  async broadcast() {},
+  async disconnect() {},
+  async connect() {
+    return new Response("Live layer unavailable.", { status: 503 });
+  },
+};
 
 export function createApi(deps: ApiDeps) {
   const app = new Hono<Env>();
@@ -64,17 +69,13 @@ export function createApi(deps: ApiDeps) {
   app.use("*", sessionMw(deps));
   app.use("/admin/*", operatorMw);
   app.use("/admin/*", adminAccessMw(deps));
-  app.use("/ops/*", adminAccessMw(deps));
   app.use("*", profileMw);
-  app.use("*", companionDepsMw(deps));
-  app.use("*", billingDepsMw(deps));
-  app.use("*", hubDepsMw(deps.resolveHub));
   app.use("*", async (c, next) => {
+    c.set("streamCompanion", deps.resolveCompanionCaller(c.env));
+    c.set("structuredCompanion", deps.resolveStructuredCaller?.(c.env) ?? null);
+    c.set("billing", deps.resolveBilling(c.env));
+    c.set("hub", deps.resolveHub?.(c.env) ?? noopHub);
     c.set("rooms", (deps.resolveRooms ?? video.roomClient)(c.env));
-    await next();
-  });
-  // The account routes' ties to Better Auth (the Worker's deleteUser and isFresh).
-  app.use("*", async (c, next) => {
     c.set("deleteUser", deps.deleteUser);
     c.set("isFresh", deps.isFresh);
     await next();
@@ -91,7 +92,6 @@ export function createApi(deps: ApiDeps) {
   app.route("/", annotationRoutes);
   app.route("/", accountRoutes);
   app.route("/", companionRoutes);
-  app.route("/", companionOpsRoutes);
   app.route("/", dictionaryRoutes);
   app.route("/", billingRoutes);
   app.route("/", leaderRoutes);

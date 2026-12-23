@@ -4,6 +4,7 @@ import { CoverBox } from "@/components/book/cover-box";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import type { ListRow } from "@/lib/club-words";
+import { CARD } from "@/components/ui/card";
 
 /** A read or a book club in a list: its cover, its name, its book and one line of words. Opens the row's own screen. */
 export function ListCard({ row }: { row: ListRow }) {
@@ -13,8 +14,8 @@ export function ListCard({ row }: { row: ListRow }) {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(row.href as never)}
-      className="flex-row p-3 mb-2 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+      onPress={() => router.push(row.href)}
+      className={`${CARD} flex-row p-3 mb-2`}
     >
       <CoverBox uri={row.coverUrl} width={56} height={80} />
       <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>

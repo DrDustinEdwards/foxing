@@ -1,11 +1,13 @@
 import { Screen } from "@/components/ui/screen";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, type ViewProps } from "react-native";
 import { CaretLeft, TextAa, BookmarkSimple } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
 interface ReaderTopBarProps {
   chromeBg: string;
+  /** Keep the bar up while it is touched. */
+  touches: ViewProps;
   isTablet: boolean;
   bookTitle: string;
   chapterTitle: string;
@@ -18,6 +20,7 @@ interface ReaderTopBarProps {
 
 export function ReaderTopBar({
   chromeBg,
+  touches,
   isTablet,
   bookTitle,
   chapterTitle,
@@ -31,6 +34,7 @@ export function ReaderTopBar({
   return (
     <Screen bare edges={["top"]} pointerEvents="box-none" className="absolute top-0 left-0 right-0">
       <View
+        {...touches}
         style={{
           backgroundColor: chromeBg,
           borderBottomWidth: 1,

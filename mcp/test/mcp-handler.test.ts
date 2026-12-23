@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 
-import type { Caller } from "../src/auth.ts";
 import {
+  type McpCaller,
   OUTSIDE_DATA_NOTICE,
   toolListHash,
   toolListProblems,
@@ -23,7 +23,7 @@ import {
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
 const ERA = "2025-11-25";
 /** The read grant's tools/list hash; the daily check pins the same. Update after reviewing a tool change. */
-const READ_LIST_HASH = "f198a9a8985c704c9bb633bca80fbf359c96337274158989204c5edb9d0d09ca";
+const READ_LIST_HASH = "c6600601281470d0c891c30491fe03a4a61d0627d3d6a555a112d71150f1ebb9";
 
 let foxing: FakeFoxing;
 let log: FakeLog;
@@ -39,7 +39,7 @@ beforeEach(() => {
 async function rpc(
   method: string,
   params: Record<string, unknown>,
-  caller: Caller | null = WRITER,
+  caller: McpCaller | null = WRITER,
 ) {
   const response = await handleMcp(
     new Request("https://admin-mcp.test/mcp", {
@@ -106,7 +106,7 @@ describe("handleMcp", () => {
     assert.deepEqual(message.result.structuredContent, {
       notice: OUTSIDE_DATA_NOTICE,
       ...stats,
-      notFound: { days: 7, totalHits: 0, top: [] },
+      notFound: { days: 7, listedHits: 0, top: [] },
     });
     assert.deepEqual(
       log.rows.map((r) => r.phase),

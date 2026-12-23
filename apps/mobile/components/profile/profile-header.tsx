@@ -1,16 +1,26 @@
 import type * as W from "@foxing/types";
-import { View, Text, Pressable } from "react-native";
-import { PencilSimple } from "phosphor-react-native";
+import type { ReactNode } from "react";
+import { View, Text } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { Avatar } from "@/components/ui/avatar";
 
-export function ProfileHeader({ profile, onEdit }: { profile: W.MyProfile; onEdit: () => void }) {
+/** Who a profile is; `children` are what the viewer can do about it. */
+export function ProfileHeader({
+  profile,
+  children,
+}: {
+  profile: Pick<W.PublicProfile, "username" | "displayName" | "avatarUrl"> & {
+    bio?: string | null;
+  };
+  children?: ReactNode;
+}) {
   const colors = useColors();
   return (
     <View className="items-center mt-2 mb-6">
       <Avatar profile={profile} size={80} />
       <Text
+        accessibilityRole="header"
         style={{
           fontFamily: Fonts.displayBold,
           fontSize: 22,
@@ -41,17 +51,7 @@ export function ProfileHeader({ profile, onEdit }: { profile: W.MyProfile; onEdi
         </Text>
       ) : null}
 
-      <Pressable
-        onPress={onEdit}
-        accessibilityRole="button"
-        accessibilityLabel="Edit profile"
-        className="mt-4 flex-row items-center gap-2 px-4 py-2 rounded-full border border-border-interactive-light dark:border-border-interactive-dark bg-bg-surface-light dark:bg-bg-surface-dark"
-      >
-        <PencilSimple color={colors.textPrimary} size={14} />
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-          Edit Profile
-        </Text>
-      </Pressable>
+      {children}
     </View>
   );
 }

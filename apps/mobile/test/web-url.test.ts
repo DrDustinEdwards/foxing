@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clubInviteUrl, inviteCodeFrom, stripeUrlOrNull, webUrlOrNull } from "../lib/web-url";
+import { inviteCodeFrom, stripeUrlOrNull, webUrlOrNull } from "../lib/web-url";
 
 describe("inviteCodeFrom", () => {
   it("reads a bare code in any case", () => {
@@ -18,16 +18,6 @@ describe("inviteCodeFrom", () => {
 
   it("is empty for nothing", () => {
     expect(inviteCodeFrom("   ")).toBe("");
-  });
-});
-
-describe("clubInviteUrl", () => {
-  it("is the invite link when the club has a code, else its page", () => {
-    expect(clubInviteUrl({ id: "c1", slug: "night-owls", joinCode: "ABC123" })).toBe(
-      "foxing.app/join/ABC123",
-    );
-    expect(clubInviteUrl({ id: "c1", slug: "night-owls" })).toBe("foxing.app/reads/night-owls");
-    expect(clubInviteUrl({ id: "c1" })).toBe("foxing.app/reads/c1");
   });
 });
 

@@ -1,3 +1,4 @@
+import { count } from "@foxing/client/read-words";
 import { usePickClubs } from "@foxing/client";
 import { useRouter } from "expo-router";
 import { PickCard } from "@/components/book/pick-row";
@@ -8,14 +9,14 @@ export default function Picks() {
   const clubs = usePickClubs();
 
   return (
-    <PickScreen title="Book club picks" loading={clubs.isPending}>
+    <PickScreen title="Book club picks" query={clubs}>
       {(clubs.data ?? []).map((c) => (
         <PickCard
           key={c.slug}
           title={c.name}
           body={c.description}
-          meta={`${c.pickCount} ${c.pickCount === 1 ? "pick" : "picks"}`}
-          onPress={() => router.push(`/picks/${c.slug}` as never)}
+          meta={count(c.pickCount, "pick")}
+          onPress={() => router.push(`/picks/${c.slug}`)}
         />
       ))}
     </PickScreen>

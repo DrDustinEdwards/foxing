@@ -260,8 +260,6 @@ describe("splitEpub", () => {
       })),
       split.coverPath,
     );
-    if (process.env.RELEASE_EPUB_OUT)
-      (await import("node:fs")).writeFileSync(`${process.env.RELEASE_EPUB_OUT}/import.epub`, bytes);
     const zip = await JSZip.loadAsync(bytes);
     expect(
       Object.keys(zip.files)

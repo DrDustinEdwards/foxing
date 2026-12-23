@@ -13,6 +13,7 @@ import {
   fetchExpoReceipts,
   sendExpoPush,
 } from "./expo";
+import { DAY_MS } from "../time";
 
 /** What the mailer is handed. Text of notes, posts and chapters is never in it: only names and titles. */
 export type NotificationEmail = {
@@ -38,7 +39,7 @@ export type DeliverResult = {
   delivered: number;
   pruned: number;
   emailed: boolean;
-  reason: "ok" | "no_context" | "no_channel" | "category_off" | "quiet_hours" | "unknown_category";
+  reason: "ok" | "no_context" | "no_channel" | "category_off" | "quiet_hours";
   /** With `quiet_hours`: when they end. */
   until?: number;
 };
@@ -49,7 +50,7 @@ const nothing = { delivered: 0, pruned: 0, emailed: false };
 export class NotSent extends Error {}
 
 /** How long past its time a notification is still worth sending. */
-export const DELIVERY_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const DELIVERY_WINDOW_MS = DAY_MS;
 /** A send that did not go is tried again after this long. */
 const RETRY_AFTER_MS = 15 * 60 * 1000;
 
@@ -109,15 +110,13 @@ export async function deliverPush(
         data: { notificationId, type: notification.type, ...notification.data },
       },
     );
-    const tickets = await sendExpoPush(messages, deps.fetchImpl).catch((err: unknown) => {
-      throw new NotSent("push not delivered", { cause: err });
-    });
+    const tickets = await sendExpoPush(messages, deps.fetchImpl);
     const dead = deadTokensFromTickets(messages, tickets);
-    pruned = dead.length;
     delivered = tickets.filter((t) => t.status === "ok").length;
     // The push has gone: a failed write here costs a receipt or leaves a dead token for the receipt sweep, never a second push.
     try {
-      if (dead.length > 0) await pushRepo.pruneTokens(db, dead);
+      await pushRepo.pruneTokens(db, dead);
+      pruned = dead.length;
       await pushRepo.saveTickets(
         db,
         tickets.flatMap((t, i) =>
@@ -128,6 +127,9 @@ export async function deliverPush(
     } catch (err) {
       logEvent("push_ticket_save_failed", { error: err }, { level: "error" });
     }
+    // Every phone was gone: planned again with none, the notification goes by email.
+    if (pruned === messages.length && !emailed)
+      return { ...(await deliverPush(db, deps, notificationId)), pruned };
     // Nothing got through and the cause was one a later try can cure (Expo down, its rate limit): NotSent, so the sweep
     // tries again instead of recording a notification nobody received as delivered.
     const failure = tickets.find(
@@ -185,7 +187,7 @@ export async function sweepPushDeliveries(db: Db, deps: PushDeps): Promise<Sweep
 
 /** Expo has a receipt about 15 minutes after a send and drops it after 24 hours (docs.expo.dev/push-notifications/sending-notifications). */
 const RECEIPT_READY_MS = 15 * 60 * 1000;
-const RECEIPT_GONE_MS = 24 * 60 * 60 * 1000;
+const RECEIPT_GONE_MS = DAY_MS;
 
 export type ReceiptSweepResult = { checked: number; pruned: number; errors: number };
 

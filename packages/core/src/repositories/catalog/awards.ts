@@ -1,123 +1,76 @@
-// book_awards rows group by award_slug into award pages; award-winning books are catalog titles.
-import { sql } from "drizzle-orm";
+// book_awards rows group by award_slug into award pages; only catalog titles are listed.
+import type { AwardDetail, AwardSummary } from "@foxing/types";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../../db";
-import type { BookCard } from "./books";
+import { bookAwards, books } from "../../schema";
+import { CARD_COLUMNS, toCard } from "./books";
 
-export type AwardSummary = {
-  slug: string;
-  name: string;
-  scope: string | null;
-  count: number;
+const award = {
+  slug: bookAwards.awardSlug,
+  name: bookAwards.awardName,
+  scope: bookAwards.scope,
 };
 
-export type AwardEntry = {
-  year: number | null;
-  distinction: string;
-  book: BookCard;
-};
-
-export type AwardDetail = {
-  slug: string;
-  name: string;
-  scope: string | null;
-  entries: AwardEntry[];
-};
-
-export type BookAward = {
-  awardSlug: string;
-  awardName: string;
-  year: number | null;
-  distinction: string;
-};
-
-export async function getBookAwards(db: Db, bookId: string): Promise<BookAward[]> {
-  const rows = await db.all<{
-    award_slug: string;
-    award_name: string;
-    year: number | null;
-    distinction: string;
-  }>(sql`
-    SELECT award_slug, award_name, year, distinction
-    FROM book_awards WHERE book_id = ${bookId}
-    ORDER BY year DESC
-  `);
-  return rows.map((r) => ({
-    awardSlug: r.award_slug,
-    awardName: r.award_name,
-    year: r.year,
-    distinction: r.distinction,
-  }));
+export function getBookAwards(db: Db, bookId: string) {
+  return db
+    .select({
+      awardSlug: bookAwards.awardSlug,
+      awardName: bookAwards.awardName,
+      year: bookAwards.year,
+      distinction: bookAwards.distinction,
+    })
+    .from(bookAwards)
+    .where(eq(bookAwards.bookId, bookId))
+    .orderBy(desc(bookAwards.year));
 }
 
-export async function listAwards(db: Db): Promise<AwardSummary[]> {
-  const rows = await db.all<{
-    slug: string;
-    name: string;
-    scope: string | null;
-    count: number;
-  }>(sql`
-    SELECT award_slug AS slug, award_name AS name, MAX(scope) AS scope, COUNT(*) AS count
-    FROM book_awards
-    GROUP BY award_slug
-    ORDER BY count DESC, name ASC
-  `);
-  return rows.map((r) => ({ ...r, count: Number(r.count) }));
+export function listAwards(db: Db): Promise<AwardSummary[]> {
+  const count = sql<number>`count(*)`;
+  return db
+    .select({ ...award, scope: sql<string | null>`max(${bookAwards.scope})`, count })
+    .from(bookAwards)
+    .innerJoin(books, eq(books.id, bookAwards.bookId))
+    .where(eq(books.sourceType, "catalog"))
+    .groupBy(bookAwards.awardSlug)
+    .orderBy(desc(count), asc(bookAwards.awardName));
 }
 
 export async function listSitemapAwards(db: Db): Promise<Array<{ slug: string; updatedAt: Date }>> {
-  const rows = await db.all<{ slug: string; updated_at: number }>(sql`
-    SELECT ba.award_slug AS slug, MAX(MAX(b.updated_at), MAX(ba.created_at)) AS updated_at
-    FROM book_awards ba
-    JOIN books b ON b.id = ba.book_id
-    WHERE b.source_type = 'catalog'
-    GROUP BY ba.award_slug
-    ORDER BY ba.award_slug
-  `);
-  return rows.map((r) => ({ slug: r.slug, updatedAt: new Date(Number(r.updated_at)) }));
+  const rows = await db
+    .select({
+      slug: bookAwards.awardSlug,
+      updatedAt: sql<number>`max(max(${books.updatedAt}), max(${bookAwards.createdAt}))`,
+    })
+    .from(bookAwards)
+    .innerJoin(books, eq(books.id, bookAwards.bookId))
+    .where(eq(books.sourceType, "catalog"))
+    .groupBy(bookAwards.awardSlug)
+    .orderBy(asc(bookAwards.awardSlug));
+  return rows.map((r) => ({ slug: r.slug, updatedAt: new Date(r.updatedAt) }));
 }
 
 export async function getAwardBySlug(db: Db, slug: string): Promise<AwardDetail | null> {
-  const rows = await db.all<{
-    name: string;
-    scope: string | null;
-    year: number | null;
-    distinction: string;
-    id: string;
-    b_slug: string;
-    title: string;
-    author: string;
-    author_slug: string | null;
-    cover_url: string | null;
-    publication_year: number | null;
-    epub_url: string | null;
-  }>(sql`
-    SELECT ba.award_name AS name, ba.scope AS scope, ba.year AS year, ba.distinction AS distinction,
-           b.id AS id, b.slug AS b_slug, b.title AS title, b.author AS author,
-           b.author_slug AS author_slug, b.cover_url AS cover_url,
-           b.publication_year AS publication_year, b.epub_url AS epub_url
-    FROM book_awards ba
-    JOIN books b ON b.id = ba.book_id
-    WHERE ba.award_slug = ${slug} AND b.source_type = 'catalog'
-    ORDER BY ba.year DESC, b.title ASC
-  `);
-  if (rows.length === 0) return null;
+  const rows = await db
+    .select({
+      ...award,
+      year: bookAwards.year,
+      distinction: bookAwards.distinction,
+      book: CARD_COLUMNS,
+    })
+    .from(bookAwards)
+    .innerJoin(books, eq(books.id, bookAwards.bookId))
+    .where(and(eq(bookAwards.awardSlug, slug), eq(books.sourceType, "catalog")))
+    .orderBy(desc(bookAwards.year), asc(books.title));
+  const [first] = rows;
+  if (!first) return null;
   return {
     slug,
-    name: rows[0].name,
-    scope: rows[0].scope,
+    name: first.name,
+    scope: first.scope,
     entries: rows.map((r) => ({
       year: r.year,
       distinction: r.distinction,
-      book: {
-        id: r.id,
-        slug: r.b_slug,
-        title: r.title,
-        author: r.author,
-        authorSlug: r.author_slug,
-        coverUrl: r.cover_url,
-        publicationYear: r.publication_year,
-        readable: !!r.epub_url,
-      },
+      book: toCard(r.book),
     })),
   };
 }

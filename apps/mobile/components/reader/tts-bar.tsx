@@ -1,183 +1,120 @@
 import { Screen } from "@/components/ui/screen";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { Play, Pause, SkipBack, SkipForward, X as XIcon, Moon } from "phosphor-react-native";
+import { type Icon, Play, Pause, SkipBack, SkipForward, X as XIcon } from "phosphor-react-native";
 import * as Speech from "expo-speech";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { useCountdown } from "./use-countdown";
+import { Line } from "@/components/ui/form-parts";
+import { Pill } from "@/components/ui/pill";
 import { SectionLabel } from "@/components/ui/section-label";
-import { splitSentences } from "./readium-helpers";
+import type { ChapterText } from "./reader-types";
+import { sentenceAt, splitSentences } from "./readium-helpers";
 
-const SPEED_OPTIONS = [0.75, 1.0, 1.25, 1.5, 2.0] as const;
-const SLEEP_TIMERS = [15, 30, 45, 60] as const;
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
 
-interface TtsBarProps {
-  visible: boolean;
-  chapterText: string;
-  /** The book's language code ("en"), so the voice matches the text, not the device. */
-  language?: string;
-  onCurrentSentence?: (index: number | null, text: string | null) => void;
-  onClose: () => void;
-}
-
+/** Reads the book aloud from the page in view, on through the chapters. Mount it only while it is open: unmounting is what stops the voice. */
 export function TtsBar({
-  visible,
-  chapterText,
+  start,
   language,
-  onCurrentSentence,
+  onSentence,
+  onChapterEnd,
   onClose,
-}: TtsBarProps) {
+}: {
+  start: ChapterText;
+  /** The book's language code ("en"), so the voice matches the text, not the device. */
+  language: string;
+  /** The sentence to mark on the page; null for none. */
+  onSentence: (sentence: string | null) => void;
+  /** The next chapter's words, or null to stop there. */
+  onChapterEnd: () => Promise<ChapterText | null>;
+  onClose: () => void;
+}) {
   const colors = useColors();
+  const [sentences, setSentences] = useState(() => splitSentences(start.text));
+  const [index, setIndex] = useState(() => sentenceAt(sentences, start.progression));
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
-  const [index, setIndex] = useState(0);
-  const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
-  // The parent passes an inline callback; read it through a ref so no effect or callback below re-runs on every parent render.
-  const onCurrentSentenceRef = useRef(onCurrentSentence);
+  const [speed, setSpeed] = useState(1);
+  const [failed, setFailed] = useState(false);
+  // The parent's callbacks change every render; the voice answers long after the one it was started in.
+  const host = useRef({ onSentence, onChapterEnd });
   useLayoutEffect(() => {
-    onCurrentSentenceRef.current = onCurrentSentence;
+    host.current = { onSentence, onChapterEnd };
   });
+  // Counts what was asked of the voice, so an answer about something since stopped or skipped is ignored.
+  const asked = useRef(0);
 
-  const sentences = useMemo(() => splitSentences(chapterText), [chapterText]);
+  useEffect(
+    () => () => {
+      asked.current += 1;
+      void Speech.stop();
+      host.current.onSentence(null);
+    },
+    [],
+  );
 
-  // Closing the bar starts the next opening from the top with no timer.
-  const [wasVisible, setWasVisible] = useState(visible);
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (!visible) {
-      setPlaying(false);
-      setIndex(0);
-      setSleepMinutes(null);
-    }
+  function show(list: string[], i: number) {
+    setIndex(i);
+    host.current.onSentence(list[i] ?? null);
+  }
+  function stop() {
+    asked.current += 1;
+    void Speech.stop();
+    setPlaying(false);
   }
 
-  // The sentence's onDone callback advances by calling speakAt again; it goes through a ref because speakAt can't name itself while it is being defined.
-  const speakAtRef = useRef<(i: number, rate?: number) => void>(() => {});
-
-  const silence = useCallback(() => {
-    try {
-      void Speech.stop();
-    } catch {}
-  }, []);
-
-  const stop = useCallback(() => {
-    silence();
-    setPlaying(false);
-  }, [silence]);
-
-  const speakAt = useCallback(
-    (i: number, rate: number = speed) => {
-      if (i < 0 || i >= sentences.length) {
+  function speak(list: string[], i: number, rate: number) {
+    const ask = ++asked.current;
+    const answer = (then: () => void) => () => {
+      if (ask === asked.current) then();
+    };
+    setPlaying(true);
+    setFailed(false);
+    show(list, i);
+    Speech.speak(list[i]!.slice(0, Speech.maxSpeechInputLength), {
+      rate,
+      // Only a well-formed code is passed; anything else leaves the device default.
+      ...(/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? { language } : {}),
+      // Only a sentence that finished gets here; one that was stopped does not.
+      onDone: answer(() => {
+        if (i + 1 < list.length) speak(list, i + 1, rate);
+        else void turnChapter(ask, rate);
+      }),
+      onError: answer(() => {
         setPlaying(false);
-        return;
-      }
-      const text = sentences[i];
-      onCurrentSentenceRef.current?.(i + 1, text);
-      setIndex(i);
-      try {
-        Speech.speak(text, {
-          rate,
-          // Only a well-formed code is passed; anything else leaves the device default.
-          ...(language && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(language) ? { language } : {}),
-          onDone: () => {
-            // Auto-advance. onDone fires only when a sentence finishes; stop() (pause, skip, close) fires onStopped
-            // instead, so a paused bar never advances.
-            const next = i + 1;
-            if (next >= sentences.length) {
-              setPlaying(false);
-              onCurrentSentenceRef.current?.(null, null);
-              return;
-            }
-            speakAtRef.current(next);
-          },
-          onStopped: () => {
-            /* expected on transitions */
-          },
-        });
-      } catch (e) {
-        console.warn("[tts] speak failed:", e instanceof Error ? e.message : e);
-        setPlaying(false);
-      }
-    },
-    [sentences, speed, language],
-  );
-  useLayoutEffect(() => {
-    speakAtRef.current = speakAt;
-  });
+        setFailed(true);
+        host.current.onSentence(null);
+      }),
+    });
+  }
 
-  useEffect(() => {
-    if (!visible) {
-      silence();
-      onCurrentSentenceRef.current?.(null, null);
-    }
-  }, [visible, silence]);
-
-  // Restart the current sentence so a speed change takes effect.
-  const changeSpeed = (next: (typeof SPEED_OPTIONS)[number]) => {
-    setSpeed(next);
-    if (playing) {
-      silence();
-      speakAt(index, next);
-    }
-  };
-
-  const togglePlay = useCallback(() => {
-    if (playing) {
-      stop();
+  async function turnChapter(ask: number, rate: number) {
+    const next = await host.current.onChapterEnd().catch(() => null);
+    if (ask !== asked.current) return;
+    const list = splitSentences(next?.text ?? "");
+    if (list.length > 0) {
+      setSentences(list);
+      speak(list, 0, rate);
       return;
     }
-    setPlaying(true);
-    speakAt(index);
-  }, [index, playing, speakAt, stop]);
+    // Play starts the chapter over.
+    setPlaying(false);
+    setIndex(0);
+    host.current.onSentence(null);
+  }
 
-  const next = useCallback(() => {
-    stop();
-    const i = Math.min(sentences.length - 1, index + 1);
-    setIndex(i);
-    if (playing) {
-      setPlaying(true);
-      speakAt(i);
+  /** Goes to a sentence, or says the same one at another speed. */
+  function go(i: number, rate = speed) {
+    if (!playing) {
+      show(sentences, i);
+      return;
     }
-  }, [index, playing, sentences.length, speakAt, stop]);
-
-  const prev = useCallback(() => {
     stop();
-    const i = Math.max(0, index - 1);
-    setIndex(i);
-    if (playing) {
-      setPlaying(true);
-      speakAt(i);
-    }
-  }, [index, playing, speakAt, stop]);
+    speak(sentences, i, rate);
+  }
 
-  const sleep = useCountdown(() => {
-    stop();
-    setSleepMinutes(null);
-  }, 10_000);
-  const { start: startCountdown, cancel: cancelCountdown } = sleep;
-
-  const startSleepTimer = useCallback(
-    (minutes: number) => {
-      setSleepMinutes(minutes);
-      startCountdown(minutes * 60_000);
-    },
-    [startCountdown],
-  );
-
-  const cancelSleepTimer = useCallback(() => {
-    cancelCountdown();
-    setSleepMinutes(null);
-  }, [cancelCountdown]);
-
-  // Closing the bar ends the timer too (the state reset is above).
-  useEffect(() => {
-    if (!visible) cancelCountdown();
-  }, [visible, cancelCountdown]);
-
-  if (!visible) return null;
-
-  const currentText = sentences[index] ?? "";
+  const empty = sentences.length === 0;
+  const PlayIcon = playing ? Pause : Play;
 
   return (
     <Screen
@@ -190,155 +127,114 @@ export function TtsBar({
         className="mx-3 mb-2 rounded-2xl border bg-bg-elevated-light dark:bg-bg-elevated-dark border-border-subtle-light dark:border-border-subtle-dark"
         style={{
           padding: 12,
-          shadowColor: "#000",
-          shadowOpacity: 0.18,
+          gap: 10,
+          shadowColor: colors.shadowMd,
+          shadowOpacity: 1,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: -2 },
           elevation: 8,
         }}
       >
-        <View className="flex-row items-center" style={{ marginBottom: 8 }}>
+        <View className="flex-row items-center">
           <SectionLabel style={{ flex: 1 }}>Listen</SectionLabel>
-          {sleep.remainingMs !== null ? (
-            <Pressable
-              onPress={cancelSleepTimer}
-              hitSlop={6}
-              style={{ marginRight: 12 }}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel sleep timer"
-            >
-              <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.brandText }}>
-                {Math.ceil(sleep.remainingMs / 60_000)}m
-              </Text>
-            </Pressable>
-          ) : null}
           <Pressable
             onPress={onClose}
-            hitSlop={8}
+            hitSlop={14}
             accessibilityRole="button"
-            accessibilityLabel="Close read aloud"
+            accessibilityLabel="Close Listen"
           >
             <XIcon color={colors.textPrimary} size={16} />
           </Pressable>
         </View>
-
-        <>
+        {failed ? (
+          <Line tone="crit">This phone could not read that aloud. Press Play to try again.</Line>
+        ) : (
           <Text
             style={{
               fontFamily: Fonts.body,
               fontSize: 13,
               color: colors.textPrimary,
               lineHeight: 19,
-              marginBottom: 10,
             }}
             numberOfLines={2}
           >
-            {currentText || (sentences.length === 0 ? "Nothing to read on this page." : "…")}
+            {empty ? "Nothing to read in this chapter." : sentences[index]}
           </Text>
-
-          <View className="flex-row items-center justify-center" style={{ gap: 18 }}>
-            <Pressable
-              onPress={prev}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Previous sentence"
-            >
-              <SkipBack color={colors.textPrimary} size={20} weight="regular" />
-            </Pressable>
-            <Pressable
-              onPress={togglePlay}
-              accessibilityRole="button"
-              accessibilityLabel={playing ? "Pause" : "Play"}
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                backgroundColor: colors.brandUi,
-                alignItems: "center",
-                justifyContent: "center",
+        )}
+        <View className="flex-row items-center justify-center" style={{ gap: 24 }}>
+          <Skip
+            label="Previous sentence"
+            Icon={SkipBack}
+            disabled={index === 0}
+            onPress={() => go(index - 1)}
+          />
+          <Pressable
+            onPress={() => (playing ? stop() : speak(sentences, index, speed))}
+            disabled={empty}
+            accessibilityRole="button"
+            accessibilityLabel={playing ? "Pause" : "Play"}
+            accessibilityState={{ disabled: empty }}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              opacity: empty ? 0.4 : 1,
+              backgroundColor: colors.brandUi,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <PlayIcon color={colors.textOnBrand} size={22} weight="fill" />
+          </Pressable>
+          <Skip
+            label="Next sentence"
+            Icon={SkipForward}
+            disabled={index + 1 >= sentences.length}
+            onPress={() => go(index + 1)}
+          />
+        </View>
+        <View className="flex-row justify-center" style={{ gap: 8 }}>
+          {SPEED_OPTIONS.map((s) => (
+            <Pill
+              key={s}
+              label={`${s}x`}
+              accessibilityLabel={`Speed ${s} times`}
+              active={s === speed}
+              onPress={() => {
+                setSpeed(s);
+                if (playing) go(index, s);
               }}
-            >
-              {playing ? (
-                <Pause color={colors.textOnBrand} size={22} weight="fill" />
-              ) : (
-                <Play color={colors.textOnBrand} size={22} weight="fill" />
-              )}
-            </Pressable>
-            <Pressable
-              onPress={next}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Next sentence"
-            >
-              <SkipForward color={colors.textPrimary} size={20} weight="regular" />
-            </Pressable>
-          </View>
-
-          <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
-            <View className="flex-row" style={{ gap: 4 }}>
-              {SPEED_OPTIONS.map((s) => (
-                <OptionChip
-                  key={s}
-                  label={`${s}x`}
-                  accessibilityLabel={`Speed ${s}x`}
-                  active={s === speed}
-                  onPress={() => changeSpeed(s)}
-                />
-              ))}
-            </View>
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <Moon color={colors.textTertiary} size={12} />
-              {SLEEP_TIMERS.map((m) => (
-                <OptionChip
-                  key={m}
-                  label={String(m)}
-                  accessibilityLabel={`Sleep in ${m} minutes`}
-                  active={sleepMinutes === m}
-                  onPress={() => (sleepMinutes === m ? cancelSleepTimer() : startSleepTimer(m))}
-                />
-              ))}
-            </View>
-          </View>
-        </>
+            />
+          ))}
+        </View>
       </View>
     </Screen>
   );
 }
 
-function OptionChip({
+function Skip({
   label,
-  accessibilityLabel,
-  active,
+  Icon,
+  disabled,
   onPress,
 }: {
   label: string;
-  accessibilityLabel: string;
-  active: boolean;
+  Icon: Icon;
+  disabled: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      hitSlop={12}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected: active }}
-      className="px-2 py-1 rounded-full"
-      style={{
-        backgroundColor: active ? colors.bgSelected : "transparent",
-        borderWidth: 1,
-        borderColor: active ? colors.borderBrand : colors.borderSubtle,
-      }}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={{ opacity: disabled ? 0.4 : 1 }}
     >
-      <Text
-        style={{
-          fontFamily: Fonts.mono,
-          fontSize: 10,
-          color: active ? colors.brandText : colors.textSecondary,
-        }}
-      >
-        {label}
-      </Text>
+      <Icon color={colors.textPrimary} size={22} />
     </Pressable>
   );
 }

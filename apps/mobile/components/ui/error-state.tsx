@@ -1,17 +1,15 @@
-import { ApiError } from "@foxing/client";
+import { ApiError, failedRequestMessage } from "@foxing/client";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { BackHeader } from "@/components/ui/back-header";
 import { Screen } from "@/components/ui/screen";
 
-export function ErrorState({
-  onRetry,
-  message = "Couldn't load. Check your connection.",
-}: {
-  onRetry?: () => void;
-  message?: string;
-}) {
+type Query = { error: unknown; refetch: () => unknown };
+
+/** Why a page did not load, in the server's words or the connection's, with a retry. `notFound` is said for a page that is not there, which trying again cannot help. */
+export function ErrorState({ query, notFound }: { query: Query; notFound?: string }) {
+  const missing = notFound !== undefined && (!query.error || isNotFound(query.error));
   const colors = useColors();
   return (
     <View className="flex-1 items-center justify-center px-8 py-12">
@@ -23,13 +21,12 @@ export function ErrorState({
           textAlign: "center",
         }}
       >
-        {message}
+        {missing ? notFound : failedRequestMessage(query.error)}
       </Text>
-      {onRetry ? (
+      {missing ? null : (
         <Pressable
-          onPress={onRetry}
+          onPress={() => void query.refetch()}
           accessibilityRole="button"
-          accessibilityLabel="Retry"
           className="mt-4 rounded-full px-5 py-2"
           style={{ backgroundColor: colors.brandUi }}
         >
@@ -37,7 +34,7 @@ export function ErrorState({
             Retry
           </Text>
         </Pressable>
-      ) : null}
+      )}
     </View>
   );
 }
@@ -46,21 +43,11 @@ export function isNotFound(error: unknown) {
   return error instanceof ApiError && error.status === 404;
 }
 
-export function ErrorScreen({
-  query,
-  notFound,
-}: {
-  query: { isError: boolean; error: unknown; refetch: () => unknown };
-  notFound: string;
-}) {
-  const failed = query.isError && !isNotFound(query.error);
+export function ErrorScreen(props: { query: Query; notFound: string }) {
   return (
     <Screen>
       <BackHeader title="" />
-      <ErrorState
-        message={failed ? undefined : notFound}
-        onRetry={failed ? () => void query.refetch() : undefined}
-      />
+      <ErrorState {...props} />
     </Screen>
   );
 }

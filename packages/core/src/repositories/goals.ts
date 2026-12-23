@@ -1,5 +1,5 @@
 // Reading goals, their periods, streaks and reading sessions, all user-scoped.
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { readingGoals, readingSessions, readingStreaks, readThroughs } from "../schema";
 import type { CreateGoalInput, UpdateGoalInput } from "../validators/library";
@@ -128,6 +128,21 @@ function utcPeriodRange(
     start: new Date(Date.UTC(year, 0, 1)),
     end: new Date(Date.UTC(year + 1, 0, 1)),
   };
+}
+
+/** Goals with how many books the reader has finished in each one's period. */
+export async function goalsWithProgress(db: Db, userId: string, timezone: string | null) {
+  const [goals, finished] = await Promise.all([
+    listGoals(db, userId),
+    db
+      .select({ at: readThroughs.finishedAt })
+      .from(readThroughs)
+      .where(and(eq(readThroughs.userId, userId), isNotNull(readThroughs.finishedAt))),
+  ]);
+  return goals.map((goal) => {
+    const { start, end } = periodRange(goal.periodType, goal.year, goal.month, goal.week, timezone);
+    return { goal, progress: finished.filter(({ at }) => at! >= start && at! < end).length };
+  });
 }
 
 export async function countFinishedInPeriod(

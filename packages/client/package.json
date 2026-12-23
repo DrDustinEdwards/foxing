@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -28,7 +29,8 @@
     "./video-call": "./src/video-call.ts"
   },
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.3.0",
@@ -39,7 +41,10 @@
   "devDependencies": {
     "@tanstack/react-query": "5.108.4",
     "@types/react": "19.3.3",
-    "typescript": "7.0.2"
+    "@types/react-test-renderer": "19.3.1",
+    "react-test-renderer": "19.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.104.0",

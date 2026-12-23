@@ -19,7 +19,10 @@ export function SheetCloseBar({ onClose, children }: { onClose: () => void; chil
         <XIcon color={colors.textPrimary} size={20} />
       </Pressable>
       {typeof children === "string" ? (
-        <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
+        <Text
+          accessibilityRole="header"
+          style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}
+        >
           {children}
         </Text>
       ) : (

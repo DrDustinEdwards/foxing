@@ -4,9 +4,18 @@ import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import type { Db } from "../db";
-import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
+import {
+  RESTORE_DAYS,
+  closedClubs,
+  clubReads,
+  clubsOf,
+  isBookClub,
+  readsOfClubs,
+} from "../domain/book-clubs";
 import { sells } from "../domain/checkout";
 import { canModerate, isActiveMember } from "../domain/membership";
+import { knownZone } from "../domain/push";
+import { dayOf } from "../domain/read-schedule";
 import { readThreads } from "../domain/read-talk";
 import { findClubs, type FindQuery } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
@@ -17,11 +26,12 @@ import { readMeetings, readPolls } from "./clubs";
 import { forYou } from "./finding";
 import { booksOf, readCards, withSeats } from "./reads";
 import { mySeat, readPeople } from "./seats";
+import { DAY_MS } from "../time";
 
 type Row = clubsRepo.Club;
 
 async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
-  const [members, leaders, reads] = await Promise.all([
+  const [members, leaders, ofClubs] = await Promise.all([
     clubsRepo.countActiveMembersFor(
       db,
       rows.map((r) => r.id),
@@ -30,8 +40,19 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       db,
       rows.map((r) => r.creatorId),
     ),
-    Promise.all(rows.map((r) => clubReads(db, r.id).then((all) => readCards(db, all.reading)))),
+    readsOfClubs(
+      db,
+      rows.map((r) => r.id),
+    ),
   ]);
+  const reading = new Map(
+    (
+      await readCards(
+        db,
+        ofClubs.flatMap((c) => c.reading),
+      )
+    ).map((card) => [card.id, card]),
+  );
   return rows.map((r, i) => {
     const memberCount = members.get(r.id) ?? 0;
     return {
@@ -60,7 +81,7 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
               kind: r.priceKind as W.ReadPrice["kind"],
             }
           : null,
-      reading: reads[i],
+      reading: ofClubs[i].reading.flatMap((read) => reading.get(read.id) ?? []),
       isVerified: r.isVerified,
       websiteUrl: r.isVerified ? r.websiteUrl : null,
       shopUrl: r.isVerified ? r.shopUrl : null,
@@ -101,7 +122,7 @@ export async function closedBookClubs(db: Db, userId: string): Promise<W.ClosedC
   return (await closedClubs(db, userId)).map((c) => ({
     id: c.id,
     name: c.name,
-    restoreBy: (c.deletedAt?.getTime() ?? 0) + RESTORE_DAYS * 86_400_000,
+    restoreBy: (c.deletedAt?.getTime() ?? 0) + RESTORE_DAYS * DAY_MS,
   }));
 }
 
@@ -137,11 +158,9 @@ async function getTheBook(
   }));
 }
 
-const day = (at: Date | null) => at?.toISOString().slice(0, 10) ?? "";
-
 /** The leaders' file of what the club has read and is reading, oldest first. */
-export async function clubBooksFile(db: Db, clubId: string) {
-  const reads = await clubReads(db, clubId);
+export async function clubBooksFile(db: Db, club: Row) {
+  const reads = await clubReads(db, club.id);
   const rows = [...reads.reading, ...reads.before].sort(
     (a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0),
   );
@@ -152,7 +171,7 @@ export async function clubBooksFile(db: Db, clubId: string) {
     return {
       title: book?.title ?? r.name,
       author: book?.author ?? "",
-      started: r.startsOn ?? day(r.publishedAt),
+      started: r.startsOn ?? (r.publishedAt ? dayOf(r.publishedAt, knownZone(club.timezone)) : ""),
       status: reading.has(r.id) ? "reading" : "finished",
     };
   });
@@ -169,8 +188,7 @@ export async function pageKind(
   idOrSlug: string,
   viewerId: string,
 ): Promise<{ kind: "club" | "read" | "writer"; slug: string } | null> {
-  const row =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const row = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   if (!row || row.isForum) return null;
   const listed = row.visibility === "public" && !!row.publishedAt;
   if (!listed && !(await clubsRepo.getMembership(db, row.id, viewerId))) return null;
@@ -188,8 +206,7 @@ export async function bookClubPage(
   viewerId: string | null,
   opts: { code?: string; affiliate?: AffiliateConfig; isAdmin?: (email: string) => boolean } = {},
 ): Promise<W.BookClubPage | null> {
-  const club =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const club = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   if (!club || !isBookClub(club)) return null;
   const seat = viewerId ? await clubsRepo.getMembership(db, club.id, viewerId) : null;
   const card = await bookClubCard(db, club);
@@ -209,8 +226,8 @@ export async function bookClubPage(
   const leads = canModerate(seat.role as W.SeatRole);
   const [reads, people, threads, polls, meetings, statuses] = await Promise.all([
     clubReads(db, club.id),
-    readPeople(db, seat, {}),
-    readThreads(db, viewerId, club.id).then((page) => page.threads),
+    readPeople(db, club, seat, {}),
+    readThreads(db, viewerId, club.id),
     clubsRepo.listPolls(db, club.id).then((rows) => readPolls(db, rows, viewerId)),
     clubsRepo.listMeetings(db, club.id).then((rows) => readMeetings(db, rows, viewerId)),
     leads ? readsRepo.countByStatus(db, club.id) : null,
@@ -225,7 +242,7 @@ export async function bookClubPage(
     getTheBook: links,
     readBefore: await readCards(db, reads.before),
     people,
-    threads,
+    ...threads,
     polls,
     meetings,
     leading: statuses && {

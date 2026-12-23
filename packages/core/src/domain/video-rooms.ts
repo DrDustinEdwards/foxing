@@ -15,7 +15,8 @@
 // | microphones and cameras off on entry              | the room screen joins with both off           |
 // | a report button in the call                       | `reportInCall`, into the reports table        |
 import type { RoomJoin, RoomRefusalCode, RoomState, RoomStatus, MeetingKind } from "@foxing/types";
-import { and, count, eq, gte, isNotNull, isNull } from "drizzle-orm";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
@@ -25,15 +26,14 @@ import { clubMeetingRsvps, clubMeetings, clubMembers, profiles, reports } from "
 import type { CreateReportInput } from "../validators/social";
 import { type RoomClient, ROOM_MAX_PEOPLE, roomsNotSetUp } from "../video";
 import { DomainError, domainErrors } from "./errors";
-import { holdsSeat } from "./membership";
 import { readGate } from "./read-gate";
 
 /** The host may open the room this long before the meeting's time. */
-export const ROOM_EARLY_MS = 15 * 60_000;
+const ROOM_EARLY_MS = 15 * 60_000;
 /** A room never runs longer than this past the meeting's time, whatever end the meeting names. */
 export const ROOM_MAX_MS = 2 * 60 * 60_000;
 /** How long someone must have been a member before they may come into a room. Leaders are not held to it. */
-export const MEMBER_FOR_MS = 24 * 60 * 60_000;
+const MEMBER_FOR_MS = 24 * 60 * 60_000;
 /** The rooms one club may open in any 30 days. */
 export const ROOMS_PER_MONTH = 8;
 const MONTH_MS = 30 * 24 * 60 * 60_000;
@@ -64,10 +64,7 @@ const refusals: Record<Exclude<RoomRefusalCode, "video_not_set_up">, (m: string)
   conflict: (m) => domainErrors.conflict(m),
 };
 
-const refuse = (code: Exclude<RoomRefusalCode, "video_not_set_up">, message: string) => ({
-  code,
-  message,
-});
+const refuse = <C extends keyof typeof refusals>(code: C, message: string) => ({ code, message });
 
 /** A video meeting and this person's seat in its club. Anyone without a seat is told there is no such meeting. */
 async function seated(db: Db, userId: string, meetingId: string) {
@@ -98,7 +95,7 @@ type Seated = Awaited<ReturnType<typeof seated>> & { rsvp: Rsvp | undefined };
 function personRefusal(profile: Profile) {
   if (profile.isSuspended || profile.videoRemovedAt)
     return refuse("forbidden", "You cannot use video rooms on Foxing.");
-  if (!profile.adultConfirmedAt || profile.storeUnder18At)
+  if (!profile.adultConfirmedAt)
     return refuse("adult_required", "Video rooms are for readers 18 or older.");
   return null;
 }
@@ -125,48 +122,81 @@ export async function roomStatus(
   now: Date = new Date(),
 ): Promise<RoomStatus> {
   const s = await seated(db, userId, meetingId);
+  const state = clock(s.meeting, now);
   return {
     meetingId,
     readId: s.meeting.clubId,
     title: s.meeting.title,
     kind: s.meeting.kind as MeetingKind,
-    state: clock(s.meeting, now),
+    state,
     ...roomHours(s.meeting),
     isHost: s.isHost,
-    refusal: refusalFor(s, now),
+    refusal: await refusalNow(db, s, state, now),
   };
 }
 
-/** A meeting may be given a room only in a private club and by someone with Plus; the same is asked again when the room opens. */
+/** Why this person may not host a room in this club, or null. */
+function hostRefusal(club: Pick<Seated["club"], "visibility">, profile: Profile) {
+  if (club.visibility !== "private")
+    return refuse("forbidden", "Video rooms are for private clubs only for now.");
+  if (profile.subscriptionTier !== "plus")
+    return refuse("plus_required", "Hosting a video room is a Foxing Plus feature.");
+  return personRefusal(profile);
+}
+
+/** Asked when a meeting is given a room; the same is asked again when the room opens. */
 export async function assertMayHost(db: Db, userId: string, clubId: string): Promise<void> {
   const [club, profile] = await Promise.all([
     clubsRepo.getClubById(db, clubId),
     getProfileById(db, userId),
   ]);
-  if (club?.visibility !== "private")
-    throw domainErrors.forbidden("Video rooms are for private clubs only for now.");
-  const person = profile ? personRefusal(profile) : refuse("forbidden", "Not allowed.");
-  if (person) throw refusals[person.code](person.message);
-  if (profile?.subscriptionTier !== "plus")
-    throw refusals.plus_required("Hosting a video room is a Foxing Plus feature.");
+  const refusal =
+    club && profile ? hostRefusal(club, profile) : refuse("forbidden", "Not allowed.");
+  if (refusal) throw refusals[refusal.code](refusal.message);
 }
 
-/** The host's first join: the club's rooms this month are counted, then the room is made at the video service. */
-async function openRoom(db: Db, rooms: RoomClient, s: Seated, now: Date): Promise<Meeting> {
-  await assertMayHost(db, s.profile.id, s.club.id);
-  const [used] = await db
-    .select({ n: count() })
-    .from(clubMeetings)
-    .where(
+/**
+ * Everything that keeps this person out now, the clock aside: what `refusalFor` says, for the host whether the club may still have a
+ * room opened, and for anyone new to an open room whether it is full.
+ */
+async function refusalNow(db: Db, s: Seated, state: RoomState, now: Date) {
+  const refusal = refusalFor(s, now);
+  if (refusal || state === "ended") return refusal;
+  if (state !== "open") {
+    if (!s.isHost) return null;
+    const hosting = hostRefusal(s.club, s.profile);
+    if (hosting || state === "early") return hosting;
+    const used = await db.$count(
+      clubMeetings,
       and(
         eq(clubMeetings.clubId, s.club.id),
         gte(clubMeetings.roomOpenedAt, new Date(now.getTime() - MONTH_MS)),
       ),
     );
-  if ((used?.n ?? 0) >= ROOMS_PER_MONTH)
-    throw domainErrors.conflict(
-      `A club can open ${ROOMS_PER_MONTH} video rooms in 30 days, and this one has.`,
-    );
+    return used < ROOMS_PER_MONTH
+      ? null
+      : refuse(
+          "conflict",
+          `A club can open ${ROOMS_PER_MONTH} video rooms in 30 days, and this one has.`,
+        );
+  }
+  // Coming back (a closed tab, a second device) is the same person, not a second place.
+  if (s.rsvp?.roomParticipantId) return null;
+  const inRoom = await db.$count(
+    clubMeetingRsvps,
+    and(
+      eq(clubMeetingRsvps.meetingId, s.meeting.id),
+      isNotNull(clubMeetingRsvps.roomParticipantId),
+      isNull(clubMeetingRsvps.roomRemovedAt),
+    ),
+  );
+  return inRoom >= ROOM_MAX_PEOPLE
+    ? refuse("conflict", `This call is full: a room holds ${ROOM_MAX_PEOPLE} people.`)
+    : null;
+}
+
+/** The host's first join: the room is made at the video service. */
+async function openRoom(db: Db, rooms: RoomClient, s: Seated, now: Date): Promise<Meeting> {
   await rooms.ensurePresets();
   const { roomId } = await rooms.createRoom(s.meeting.title);
   // Two tabs at once: the first to write wins, and the other's room is shut unused.
@@ -192,9 +222,9 @@ export async function joinRoom(
   now: Date = new Date(),
 ): Promise<RoomJoin> {
   const s = await seated(db, actor.userId, meetingId);
-  const refusal = refusalFor(s, now);
-  if (refusal) throw refusals[refusal.code](refusal.message);
   const state = clock(s.meeting, now);
+  const refusal = await refusalNow(db, s, state, now);
+  if (refusal) throw refusals[refusal.code](refusal.message);
   if (state === "ended") throw domainErrors.conflict("This call has ended.");
   if (state === "early")
     throw domainErrors.conflict("The room opens 15 minutes before the meeting.");
@@ -212,24 +242,10 @@ export async function joinRoom(
     endsAt: expiresAt.getTime(),
   });
 
-  // Coming back (a closed tab, a second device) is the same person: a fresh token, not a second place.
   if (s.rsvp?.roomParticipantId) {
     const { token } = await rooms.refreshToken(roomId, s.rsvp.roomParticipantId, expiresAt);
     return answer(token);
   }
-  const [inRoom] = await db
-    .select({ n: count() })
-    .from(clubMeetingRsvps)
-    .where(
-      and(
-        eq(clubMeetingRsvps.meetingId, meetingId),
-        isNotNull(clubMeetingRsvps.roomParticipantId),
-        isNull(clubMeetingRsvps.roomRemovedAt),
-      ),
-    );
-  if ((inRoom?.n ?? 0) >= ROOM_MAX_PEOPLE)
-    throw domainErrors.conflict(`This call is full: a room holds ${ROOM_MAX_PEOPLE} people.`);
-
   const added = await rooms.addParticipant(roomId, {
     userId: actor.userId,
     name: s.profile.displayName ?? s.profile.username,
@@ -239,19 +255,25 @@ export async function joinRoom(
   // Coming in is an answer to the invitation too, for someone who had given none.
   await db
     .insert(clubMeetingRsvps)
-    .values({
-      meetingId,
-      userId: actor.userId,
-      status: "going",
-      roomParticipantId: added.participantId,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [clubMeetingRsvps.meetingId, clubMeetingRsvps.userId],
-      set: { roomParticipantId: added.participantId, updatedAt: now },
-    });
-  return answer(added.token);
+    .values({ meetingId, userId: actor.userId, status: "going", createdAt: now, updatedAt: now })
+    .onConflictDoNothing();
+  // The place is taken in one statement: of two people at the last place, or one person's two tabs, only the first gets it.
+  const [place] = await db
+    .update(clubMeetingRsvps)
+    .set({ roomParticipantId: added.participantId, updatedAt: now })
+    .where(
+      and(
+        eq(clubMeetingRsvps.meetingId, meetingId),
+        eq(clubMeetingRsvps.userId, actor.userId),
+        isNull(clubMeetingRsvps.roomParticipantId),
+        sql`(SELECT count(*) FROM club_meeting_rsvps r WHERE r.meeting_id = ${meetingId}
+          AND r.room_participant_id IS NOT NULL AND r.room_removed_at IS NULL) < ${ROOM_MAX_PEOPLE}`,
+      ),
+    )
+    .returning();
+  if (place) return answer(added.token);
+  await rooms.removeParticipant(roomId, added.participantId);
+  return joinRoom(db, rooms, actor, meetingId, now);
 }
 
 async function hostOf(db: Db, userId: string, meetingId: string) {
@@ -270,12 +292,22 @@ export async function closeRoom(
 ): Promise<void> {
   const { meeting } = await hostOf(db, actor.userId, meetingId);
   if (!meeting.roomId || meeting.roomClosedAt) return;
+  if (!rooms) throw roomsNotSetUp();
+  await shutRoom(db, rooms, { id: meetingId, roomId: meeting.roomId }, now);
+}
+
+/** At the service first: a room it could not close is not marked closed, so the host's next try and the cron's sweep ask again. */
+async function shutRoom(
+  db: Db,
+  rooms: RoomClient,
+  meeting: Pick<Meeting, "id" | "roomId">,
+  now: Date,
+) {
+  await rooms.closeRoom(meeting.roomId as string);
   await db
     .update(clubMeetings)
     .set({ roomClosedAt: now, updatedAt: now })
-    .where(eq(clubMeetings.id, meetingId));
-  if (!rooms) throw roomsNotSetUp();
-  await rooms.closeRoom(meeting.roomId);
+    .where(eq(clubMeetings.id, meeting.id));
 }
 
 /** The host puts one person out of this meeting's room; they are not let back into it. Kept first, so it holds if the service fails. */
@@ -310,17 +342,24 @@ export async function closeEndedRooms(
   const open = await db
     .select()
     .from(clubMeetings)
-    .where(and(isNotNull(clubMeetings.roomId), isNull(clubMeetings.roomClosedAt)))
+    .where(
+      and(
+        isNotNull(clubMeetings.roomId),
+        isNull(clubMeetings.roomClosedAt),
+        or(eq(clubMeetings.isCancelled, true), lte(clubMeetings.meetingDate, now)),
+      ),
+    )
+    .orderBy(asc(clubMeetings.meetingDate))
     .limit(50);
   let closed = 0;
   for (const meeting of open) {
     if (!meeting.isCancelled && now.getTime() < roomHours(meeting).endsAt) continue;
-    await db
-      .update(clubMeetings)
-      .set({ roomClosedAt: now, updatedAt: now })
-      .where(eq(clubMeetings.id, meeting.id));
-    await rooms.closeRoom(meeting.roomId as string);
-    closed++;
+    try {
+      await shutRoom(db, rooms, meeting, now);
+      closed++;
+    } catch (err) {
+      logEvent("room_close_failed", { id: meeting.id, error: err }, { level: "error" });
+    }
   }
   return { closed };
 }
@@ -339,10 +378,13 @@ export async function reportInCall(
   const s = await seated(db, actor.userId, meetingId);
   if (reportedUserId === actor.userId) throw domainErrors.validation("You cannot report yourself.");
   const [other] = await db
-    .select({ status: clubMembers.status })
-    .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, s.club.id), eq(clubMembers.userId, reportedUserId)));
-  if (!s.meeting.roomOpenedAt || !holdsSeat(other?.status))
+    .select({ roomParticipantId: clubMeetingRsvps.roomParticipantId })
+    .from(clubMeetingRsvps)
+    .where(
+      and(eq(clubMeetingRsvps.meetingId, meetingId), eq(clubMeetingRsvps.userId, reportedUserId)),
+    );
+  // Only what one person who came into the call says of another who did.
+  if (!s.rsvp?.roomParticipantId || !other?.roomParticipantId)
     throw domainErrors.notFound("There is nothing here to report.");
   await safetyRepo.createReport(db, {
     ...input,

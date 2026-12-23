@@ -1,8 +1,10 @@
-// Expo push delivery. The fetch is injected (the queue consumer passes the Worker's, tests a stub); message building and ticket parsing are pure.
+// Expo push delivery. The fetch is injected (the cron sweep passes the Worker's, tests a stub); message building and ticket parsing are pure.
 
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { chunked } from "../db";
 
 const EXPO_BATCH = 100;
+const EXPO_TIMEOUT_MS = 20_000;
 
 export type ExpoMessage = {
   to: string;
@@ -57,12 +59,17 @@ export async function sendExpoPush(
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
       });
-      const json = (await res.json().catch(() => null)) as { data?: ExpoTicket[] } | null;
+      const json = (await res.json().catch(() => null)) as {
+        data?: ExpoTicket[];
+        errors?: { message?: string }[];
+      } | null;
       const data = json?.data ?? [];
+      const refused = `Expo answered ${res.status}: ${json?.errors?.[0]?.message ?? "no ticket"}`;
       // Pad/truncate to the batch length so index alignment holds even on a short reply.
       for (let i = 0; i < batch.length; i++) {
-        tickets.push(data[i] ?? { status: "error", message: "no_ticket" });
+        tickets.push(data[i] ?? { status: "error", message: refused });
       }
     } catch (err) {
       for (const _m of batch) {
@@ -98,13 +105,16 @@ export async function fetchExpoReceipts(
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ ids }),
+        signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
       });
+      if (!res.ok) throw new Error(`Expo answered ${res.status}`);
       const json = (await res.json().catch(() => null)) as {
         data?: Record<string, ExpoReceipt>;
       } | null;
       Object.assign(receipts, json?.data ?? {});
-    } catch {
+    } catch (err) {
       // Left for the next sweep.
+      logEvent("push_receipts_failed", { error: err }, { level: "error" });
     }
   }
   return receipts;

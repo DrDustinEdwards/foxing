@@ -3,11 +3,10 @@
 // the page skips. A call that did not finish throws and writes nothing, so the queue retries the book.
 import { checkProse, OUT_OF_PLACE, WRITING_RULES } from "@dustinedwards/site-runtime/prose";
 import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anthropic";
-import { costMicros } from "@dustinedwards/site-runtime/ai-engine";
 import type { Db } from "../db";
 import * as companionRepo from "../repositories/companion";
 import type { FactChecker } from "./client";
-import { resolveModel } from "./models";
+import { callCostMicros, resolveModel } from "./models";
 import { CACHED_ACTION_NAMES } from "./registry";
 
 const SEARCH_MICROS = 10_000;
@@ -137,7 +136,7 @@ export async function factCheckBook(
       `the fact-check reply for ${book.id} left out ${missing.map((r) => r.action).join(", ")}`,
     );
 
-  const cost = Math.ceil((costMicros(model, reply.usage) ?? 0) + reply.searches * SEARCH_MICROS);
+  const cost = Math.ceil(callCostMicros("fast", reply.usage) + reply.searches * SEARCH_MICROS);
   const share = Math.ceil(cost / cached.length);
   const own = `${book.title} ${book.author}`.toLowerCase();
   const allow = OUT_OF_PLACE.filter((w) => own.includes(w));

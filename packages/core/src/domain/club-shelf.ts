@@ -2,10 +2,12 @@
 // books it has finished and how members rated them; its goal for the year; and what is coming up. The want list is a reading list
 // row kept in the name of the club's maker (clubs.want_list_id), which the reader's own list pages never show.
 import type * as W from "@foxing/types";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { dayKey } from "@dustinedwards/site-runtime/time";
+import { and, count, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { nanoid } from "nanoid";
 import type { z } from "zod";
 import type { EventActor } from "../events";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
@@ -20,11 +22,13 @@ import {
   readingLists,
 } from "../schema";
 import type { addWantedInput } from "../validators/reads";
-import { isPublicPref } from "../views/visibility";
+import { isPublicPref } from "./visibility";
 import { bookRefs } from "../views/wire";
 import { clubReads, requireBookClub } from "./book-clubs";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
+import { DAY_MS } from "../time";
+import { knownZone } from "./push";
 import { finishedAtMs, usableBook } from "./reads";
 import { groupRecommendations } from "./recommendations";
 import { assertAllowed } from "./word-filter";
@@ -32,7 +36,7 @@ import { assertAllowed } from "./word-filter";
 type Row = clubsRepo.Club;
 const WANT_LIMIT = 100;
 const SUGGESTIONS = 6;
-const YEAR_MS = 366 * 86_400_000;
+const YEAR_MS = 366 * DAY_MS;
 
 async function member(db: Db, clubId: string, userId: string) {
   const club = await requireBookClub(db, clubId);
@@ -60,12 +64,26 @@ export async function addWanted(
   await usableBook(db, actor.userId, input.bookId);
   let listId = club.wantListId;
   if (!listId) {
-    const [list] = await db
-      .insert(readingLists)
-      .values({ userId: club.creatorId, title: "Books we want to read" })
-      .returning({ id: readingLists.id });
-    listId = list.id;
-    await clubsRepo.updateClub(db, clubId, { wantListId: listId });
+    // The first list named on the club is its list: of two made at once, the other goes.
+    const id = nanoid();
+    await db.batch([
+      db
+        .insert(readingLists)
+        .values({ id, userId: club.creatorId, title: "Books we want to read" }),
+      db
+        .update(clubs)
+        .set({ wantListId: id })
+        .where(and(eq(clubs.id, clubId), isNull(clubs.wantListId))),
+      db
+        .delete(readingLists)
+        .where(
+          and(
+            eq(readingLists.id, id),
+            sql`NOT EXISTS (SELECT 1 FROM clubs WHERE id = ${clubId} AND want_list_id = ${id})`,
+          ),
+        ),
+    ]);
+    listId = (await requireBookClub(db, clubId)).wantListId!;
   }
   const have = await wanted(db, listId);
   if (have.some((row) => row.bookId === input.bookId))
@@ -110,7 +128,7 @@ async function record(db: Db, club: Row, finished: Row[], nowMs: number) {
             ratings: count(),
           })
           .from(diaryEntries)
-          .where(and(inArray(diaryEntries.clubId, ids), isNotNull(diaryEntries.ratingHalf)))
+          .where(and(inList(diaryEntries.clubId, ids), isNotNull(diaryEntries.ratingHalf)))
           .groupBy(diaryEntries.clubId),
     db
       .select({ n: count() })
@@ -120,7 +138,7 @@ async function record(db: Db, club: Row, finished: Row[], nowMs: number) {
       .where(
         and(
           or(eq(clubs.id, club.id), eq(clubs.clubId, club.id)),
-          isNull(clubPosts.removedAt),
+          eq(clubPosts.isRemoved, false),
           isNull(clubPosts.heldAt),
         ),
       ),
@@ -199,7 +217,7 @@ async function suggestions(db: Db, clubId: string, exclude: (string | null)[]) {
   const prefs = await db
     .select({ id: profiles.id, visibility: profiles.visibility })
     .from(profiles)
-    .where(inArray(profiles.id, ids.slice(0, 90)));
+    .where(inList(profiles.id, ids));
   const sharing = prefs.filter((p) => isPublicPref(p.visibility?.progress)).map((p) => p.id);
   if (sharing.length === 0) return [];
   const recs = await groupRecommendations(
@@ -248,7 +266,9 @@ export async function clubShelf(
       ...[...reads.reading, ...reads.before, ...reads.drafts].map((r) => r.currentBookId),
     ]),
   ]);
-  const year = new Date(nowMs).getUTCFullYear();
+  const zone = knownZone(club.timezone);
+  const yearOf = (ms: number) => Number(dayKey(new Date(ms), zone).slice(0, 4));
+  const year = yearOf(nowMs);
   return {
     want: rows.flatMap((r) => {
       const book = books.get(r.bookId);
@@ -267,9 +287,8 @@ export async function clubShelf(
       ? {
           books: club.goalBooks,
           year,
-          finished: done.books.filter(
-            (b) => b.finishedAt !== null && new Date(b.finishedAt).getUTCFullYear() === year,
-          ).length,
+          finished: done.books.filter((b) => b.finishedAt !== null && yearOf(b.finishedAt) === year)
+            .length,
         }
       : null,
     comingUp: ahead,

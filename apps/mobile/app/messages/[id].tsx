@@ -9,14 +9,22 @@ import {
 import { personName } from "@foxing/client/read-words";
 import type { ConversationPage, MessageItem } from "@foxing/types";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, type ScrollViewInstance, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
-import { Line, Problem, TextField, whenText } from "@/components/reads/lead-ui";
+import {
+  confirmRemove,
+  Line,
+  Problem,
+  ShowMore,
+  TextField,
+  whenText,
+} from "@/components/ui/form-parts";
 import { ReportButton } from "@/components/safety/report-button";
 import { BackHeader } from "@/components/ui/back-header";
 import { Button } from "@/components/ui/button";
 import { ErrorScreen, isNotFound } from "@/components/ui/error-state";
+import { useToNewest } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 
@@ -46,7 +54,7 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
             label="Delete"
             accessibilityLabel={`Delete your message from ${whenText(m.createdAt)}`}
             disabled={remove.pending}
-            onPress={() => remove.fire({ messageId: m.id })}
+            onPress={() => confirmRemove("message", true, () => remove.fire({ messageId: m.id }))}
           />
         ) : (
           <ReportButton person={them} targetType="message" targetId={m.id} />
@@ -67,44 +75,23 @@ function Conversation({ page }: { page: ConversationPage }) {
   const them = conversation.with;
   const asked = conversation.state === "request_in";
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/messages"));
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  // A conversation opens at its newest message; after that the page stays where the reader put it, but for their own send.
-  const opened = useRef(false);
-  const toEnd = (animated: boolean) => scrollRef.current?.scrollToEnd({ animated });
+  // Opens at its newest message; after that the page stays where the reader put it, but for their own send.
+  const { scroll, toNewest } = useToNewest(true);
 
   return (
     <Screen>
       <BackHeader title={personName(them)}>
         {/* Blocking ends the conversation for both, so the screen has nothing left to show. */}
-        <ReportButton
-          person={them}
-          targetType="profile"
-          targetId={them?.id ?? ""}
-          onBlocked={leave}
-        />
+        {them ? (
+          <ReportButton person={them} targetType="profile" targetId={them.id} onBlocked={leave} />
+        ) : null}
       </BackHeader>
       <ScrollView
-        ref={scrollRef}
+        {...scroll}
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingBottom: 16 }}
-        onContentSizeChange={() => {
-          if (opened.current) return;
-          opened.current = true;
-          toEnd(false);
-        }}
       >
-        {more.hasNextPage ? (
-          <Button
-            quiet
-            label={
-              more.isFetchNextPageError
-                ? "The earlier messages did not load. Try again"
-                : "Earlier messages"
-            }
-            disabled={more.isFetchingNextPage}
-            onPress={() => void more.fetchNextPage()}
-          />
-        ) : null}
+        <ShowMore list={more} label="Earlier messages" />
         {messages.map((m) => (
           <Message key={m.id} m={m} page={page} />
         ))}
@@ -163,7 +150,7 @@ function Conversation({ page }: { page: ConversationPage }) {
                     .then((sent) => {
                       if (!sent) return;
                       setBody("");
-                      setTimeout(() => toEnd(true), 300);
+                      setTimeout(() => toNewest(), 300);
                     })
                 }
               />

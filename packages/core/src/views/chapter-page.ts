@@ -15,8 +15,7 @@ export async function chapterPage(
   idOrSlug: string,
   chapterId: string,
 ): Promise<W.ChapterPage | null> {
-  const read =
-    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const read = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   const [gate, seat] = read
     ? await Promise.all([
         readGate(db, viewerId, read.id),
@@ -25,7 +24,7 @@ export async function chapterPage(
     : [null, null];
   if (!read?.currentBookId || !gate?.seat || !seat) return null;
 
-  const chapters = await readChapterItems(db, read, seat);
+  const chapters = await readChapterItems(db, read, seat, gate);
   const at = chapters.findIndex((c) => c.chapterId === chapterId);
   if (at < 0) return null;
   const chapter = chapters[at];

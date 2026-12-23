@@ -1,5 +1,6 @@
 // Invites are join_code links (no invite table); poll options + ballots are JSON (IRV computed in core); no denormalized counts.
 // A club's current read may be a catalog OR community book.
+import type { GenreSlug } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import {
   integer,
@@ -33,7 +34,7 @@ export const clubs = sqliteTable(
     visibility: text("visibility").notNull().default("public"), // public | private
     memberApproval: bool("member_approval").notNull().default(false),
     maxMembers: integer("max_members"),
-    genreTags: json<string[]>("genre_tags"),
+    genreTags: json<GenreSlug[]>("genre_tags"),
     joinCode: text("join_code"), // replaces per-row invite codes
     isVerified: bool("is_verified").notNull().default(false),
     verifiedAt: ts("verified_at"),
@@ -46,7 +47,7 @@ export const clubs = sqliteTable(
     adultsOnly: bool("adults_only").notNull().default(false), // the leader marked it for adults: joining asks for the 18-or-older confirm
     priceCents: integer("price_cents"), // null: free
     currency: text("currency"),
-    priceKind: text("price_kind"), // once | monthly | group
+    priceKind: text("price_kind"), // once | monthly | yearly | group
     seatsPaid: integer("seats_paid").notNull().default(0), // a class: seats its payer has bought
     publishedAt: ts("published_at"),
     finishedAt: ts("finished_at"),
@@ -74,12 +75,19 @@ export const clubs = sqliteTable(
     index("clubs_creator_idx").on(t.creatorId),
     index("clubs_join_code_idx").on(t.joinCode),
     index("clubs_club_idx").on(t.clubId),
+    index("clubs_book_idx").on(t.currentBookId),
     uniqueIndex("clubs_forum_book_uq")
       .on(t.currentBookId)
       .where(sql`is_forum = 1`),
     uniqueIndex("clubs_writer_uq")
       .on(t.creatorId)
       .where(sql`is_writer = 1`),
+    index("clubs_from_poll_idx")
+      .on(t.fromPollId)
+      .where(sql`from_poll_id IS NOT NULL`),
+    index("clubs_want_list_idx")
+      .on(t.wantListId)
+      .where(sql`want_list_id IS NOT NULL`),
   ],
 );
 
@@ -112,6 +120,9 @@ export const clubMembers = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.clubId, t.userId] }),
     index("club_members_user_idx").on(t.userId),
+    index("club_members_pay_by_idx")
+      .on(t.payBy)
+      .where(sql`pay_by IS NOT NULL`),
   ],
 );
 
@@ -144,6 +155,7 @@ export const clubThreads = sqliteTable(
     index("club_threads_club_idx").on(t.clubId),
     uniqueIndex("club_threads_chapter_uq").on(t.chapterId, t.clubId),
     uniqueIndex("club_threads_meeting_uq").on(t.meetingId),
+    index("club_threads_author_idx").on(t.authorId),
   ],
 );
 
@@ -186,12 +198,17 @@ export const clubPosts = sqliteTable(
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedReason: text("removed_reason"),
     imageKey: text("image_key"), // one picture, in MEDIA
-    audioKey: text("audio_key"), // a voice note, in MEDIA
     heldAt: ts("held_at"), // the screen was unsure: its writer sees it, marked as waiting, until a person looks
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("club_posts_thread_idx").on(t.threadId)],
+  (t) => [
+    index("club_posts_thread_idx").on(t.threadId),
+    index("club_posts_author_idx").on(t.authorId),
+    index("club_posts_parent_idx")
+      .on(t.parentPostId)
+      .where(sql`parent_post_id IS NOT NULL`),
+  ],
 );
 
 export const clubPolls = sqliteTable(
@@ -210,7 +227,13 @@ export const clubPolls = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("club_polls_club_idx").on(t.clubId)],
+  (t) => [
+    index("club_polls_club_idx").on(t.clubId),
+    index("club_polls_creator_idx").on(t.createdBy),
+    index("club_polls_closes_idx")
+      .on(t.closesAt)
+      .where(sql`closes_at IS NOT NULL`),
+  ],
 );
 
 export const clubPollVotes = sqliteTable(
@@ -221,7 +244,10 @@ export const clubPollVotes = sqliteTable(
     ranks: json<string[]>("ranks").notNull(), // ordered option ids; single-choice = length 1
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.pollId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.pollId, t.userId] }),
+    index("club_poll_votes_user_idx").on(t.userId),
+  ],
 );
 
 export const clubMeetings = sqliteTable(
@@ -269,6 +295,14 @@ export const clubMeetings = sqliteTable(
   (t) => [
     index("club_meetings_club_idx").on(t.clubId),
     index("club_meetings_series_idx").on(t.seriesId),
+    index("club_meetings_date_idx").on(t.meetingDate),
+    index("club_meetings_creator_idx").on(t.createdBy),
+    index("club_meetings_host_idx")
+      .on(t.hostId)
+      .where(sql`host_id IS NOT NULL`),
+    index("club_meetings_read_idx")
+      .on(t.readId)
+      .where(sql`read_id IS NOT NULL`),
   ],
 );
 
@@ -285,5 +319,8 @@ export const clubMeetingRsvps = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [primaryKey({ columns: [t.meetingId, t.userId] })],
+  (t) => [
+    primaryKey({ columns: [t.meetingId, t.userId] }),
+    index("club_meeting_rsvps_user_idx").on(t.userId),
+  ],
 );

@@ -2,18 +2,16 @@
 // each reader uses their own copy. It sits inside the read's form.
 import { useListingDraft } from "@foxing/client/lead";
 import { View } from "react-native";
-import { Line, Problem, TextField } from "@/components/reads/lead-ui";
+import { Line, Problem, TextField } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import type { PickedBook } from "@foxing/client/read-form";
+import { CARD } from "@/components/ui/card";
 
 export function ListingForm({ onMade }: { onMade: (book: PickedBook) => void }) {
   const draft = useListingDraft(onMade);
 
   return (
-    <View
-      className="p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-      style={{ gap: 12 }}
-    >
+    <View className={`${CARD} p-3`} style={{ gap: 12 }}>
       <Line>
         For a book Foxing does not have. Readers bring their own copy; the read follows your chapter
         list.

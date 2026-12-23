@@ -20,7 +20,15 @@ import {
   withTax,
 } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
+import {
+  boughtRepo,
+  clubsRepo,
+  leftLeadersRepo,
+  ordersRepo,
+  plusRepo,
+  profilesRepo,
+} from "../repositories";
+import { askStoreNotice } from "../repositories/money-notices";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -46,8 +54,6 @@ export type { Buyer };
 
 export { APPROVED_PAY_MS, orderViews };
 
-const { adultRequired, readFull } = domainErrors;
-
 export async function listOrders(db: Db, userId: string): Promise<W.Order[]> {
   return orderViews(db, await ordersRepo.listOrdersForUser(db, userId), "buyer");
 }
@@ -57,32 +63,6 @@ export async function getOrder(db: Db, userId: string, orderId: string): Promise
   const order = await ordersRepo.getOrder(db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
   return (await orderViews(db, [order], "buyer"))[0];
-}
-
-export async function confirmAdult(db: Db, userId: string): Promise<number> {
-  const profile = await profilesRepo.getProfileById(db, userId);
-  if (!profile) throw domainErrors.notFound();
-  if (profile.storeUnder18At) throw adultRequired();
-  if (profile.adultConfirmedAt) return profile.adultConfirmedAt.getTime();
-  const now = new Date();
-  // Nothing written: the store's signal, or a second tap, got there first. What is stored is the answer.
-  if (!(await profilesRepo.confirmAdult(db, userId, now))) return confirmAdult(db, userId);
-  return now.getTime();
-}
-
-/**
- * The age range the phone's app store gave for the reader. Foxing keeps no age, only whether the store says under 18. A range that
- * says neither (no upper bound and a lower bound under 18) changes nothing.
- */
-export async function sendAgeSignal(m: Money, userId: string, signal: W.AgeSignalInput) {
-  if (!(await profilesRepo.getProfileById(m.db, userId))) throw domainErrors.notFound();
-  const under18 = signal.upperBound !== null && signal.upperBound < 18;
-  if (!under18 && !(signal.lowerBound !== null && signal.lowerBound >= 18)) return;
-  await profilesRepo.setStoreUnder18(m.db, userId, under18, new Date());
-  if (!under18) return;
-  // A checkout opened before the store spoke cannot be paid now. Plus is the store's own to sell.
-  for (const order of await ordersRepo.listChargeableOrders(m.db, userId))
-    if (order.kind !== "plus") await closeCheckout(m, order);
 }
 
 // Checkout
@@ -233,7 +213,7 @@ export async function startSeatCheckout(
     });
     if (!held) {
       await ordersRepo.setOrder(m.db, claimed.id, { status: "expired" }, "pending");
-      throw readFull();
+      throw domainErrors.readFull();
     }
   }
   return openCheckout(m, claimed, buyer, {
@@ -242,8 +222,7 @@ export async function startSeatCheckout(
       taxCode: taxCode(order.kind, club.isWriter),
       amountCents: club.priceCents,
       currency: "usd",
-      monthly: recurs(club.priceKind),
-      yearly: club.priceKind === "yearly",
+      interval: recurs(club.priceKind) ? (club.priceKind === "yearly" ? "year" : "month") : null,
     },
     trialDays: null,
     successUrl: `${page}?order=${claimed.id}`,
@@ -253,7 +232,7 @@ export async function startSeatCheckout(
 
 // Stopping and refunding
 
-/** Stops a monthly seat at the end of the month already paid for. */
+/** Stops a seat paid each month or year at the end of the time already paid for. */
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
@@ -276,12 +255,21 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
  * Refunds what the rule allows of the order's newest payment, then stops a monthly seat at once. Returns the cents refunded, 0 when
  * the rule allows nothing. The money goes back first: a subscription stopped first would end the order, and an ended order is refunded
  * nothing. The refund is written down here by the code Stripe's own event runs; the five-minute job takes the leader's share back.
+ * What was bought in a phone app only its store can give back: the order closes, no leader is paid for it, and its buyer is told to ask.
  */
 export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
-  if (cents > 0 && order.provider !== "stripe")
+  if (cents > 0 && order.provider !== "stripe") {
     logEvent("billing_store_refund_owed", { orderId: order.id, cents }, { level: "error" });
+    await ordersRepo.runBatch(m.db, [
+      ordersRepo.setOrderStmt(m.db, order.id, { status: "expired" }, ["paid", "past_due"]),
+      leftLeadersRepo.noLeaderStmt(m.db, payment.id),
+      ...boughtRepo.endStmts(m.db, order),
+      ...(order.userId ? [askStoreNotice(m.db, order, order.userId)] : []),
+    ]);
+    return 0;
+  }
   if (cents > 0 && payment?.stripePaymentIntentId) {
     const total = payment.refundedCents + cents;
     await m.client.createRefund({
@@ -295,7 +283,10 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;
-  if (order.stripeSubscriptionId && (cents > 0 || by !== "buyer" || refunded))
+  if (
+    order.stripeSubscriptionId &&
+    (cents > 0 || by === "removed" || by === "canceled" || refunded)
+  )
     await m.client.endSubscription(order.stripeSubscriptionId, "now");
   return payment?.stripePaymentIntentId ? cents : 0;
 }
@@ -313,15 +304,14 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
       `This was bought in the app, so ${order.provider === "apple" ? "Apple" : "Google"} gives the refund.`,
     );
   const by = leads ? "leader" : "buyer";
-  const now = new Date();
-  const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
-  // A seat that goes back ends: its reader's tickets to the coming meetings go back first, as when they leave.
+  const cents = await refund(m, order, by, new Date());
+  // A seat that went back has ended, and its reader's tickets to the coming meetings go back after it, as when they leave. Also when
+  // the seat went back in an earlier try that could not then return the tickets.
   const reader = boughtRepo.seatOf(order);
-  const seat = (order.kind === "seat" || order.kind === "gift") && order.clubId && reader;
-  if (seat && (await refundable(m.db, order, payment ?? null, by, now)) > 0)
-    await refundTickets(m, order.clubId ?? "", reader);
-  if ((await refund(m, order, by, now)) === 0)
-    throw domainErrors.conflict("This order can no longer be refunded.");
+  const seat = order.kind === "seat" || order.kind === "gift";
+  if (seat && order.clubId && reader && (cents > 0 || order.status === "refunded"))
+    await refundTickets(m, order.clubId, reader);
+  if (cents === 0) throw domainErrors.conflict("This order can no longer be refunded.");
   const after = await ordersRepo.getOrder(m.db, orderId);
   return (await orderViews(m.db, [after ?? order], by))[0];
 }
@@ -346,7 +336,7 @@ export async function refundSeat(m: Money, clubId: string, userId: string): Prom
 }
 
 /**
- * A read ends. Canceled: every paid seat and class gets its unopened share back, monthly seats stop, and open checkouts close.
+ * A read ends. Canceled: every paid seat and class gets back what the refund rule allows, monthly seats stop, and open checkouts close.
  * Finished: monthly seats stop charging and nothing is refunded. Returns how many orders were refunded. Every order is tried, so
  * one Stripe refuses never keeps the rest from their money; the first failure is then thrown, and asking again finishes the job.
  */

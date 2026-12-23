@@ -166,7 +166,7 @@ export function baseWords(senses: StoredSense[], limit = 3): string[] {
 const publicSenses = (senses: StoredSense[]): DictionaryEntry["senses"] =>
   senses.map(([partOfSpeech, definition, example]) => ({ partOfSpeech, definition, example }));
 
-export const wiktionaryUrl = (language: string, word: string) =>
+const wiktionaryUrl = (language: string, word: string) =>
   `https://${language}.wiktionary.org/wiki/${encodeURIComponent(word.replaceAll(" ", "_"))}`;
 
 /**
@@ -190,6 +190,11 @@ export function dictionaryEntry(
         senses: publicSenses(r.senses.filter((s) => !s[3])),
       }))
       .filter((r) => r.senses.length > 0),
-    credit: { source: "Wiktionary", license: "CC BY-SA 4.0", url: wiktionaryUrl(language, word) },
+    credit: {
+      source: "Wiktionary",
+      license: "CC BY-SA 4.0",
+      licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+      url: wiktionaryUrl(language, word),
+    },
   };
 }

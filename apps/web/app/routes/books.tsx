@@ -1,3 +1,4 @@
+import { parsePage } from "capsomer/behavior/pagination";
 import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo, views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
@@ -29,7 +30,7 @@ export function parseFilters(url: URL): Filters {
     era: p.get("era") || undefined,
     length: p.get("length") || undefined,
     sort: sort === "year-desc" || sort === "year-asc" ? sort : "title",
-    page: Math.max(1, Number(p.get("page")) || 1),
+    page: parsePage(p.get("page")),
   };
 }
 

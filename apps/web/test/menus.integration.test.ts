@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { clubsRepo, createDb, libraryRepo, profilesRepo, schema } from "@foxing/core";
+import { clubsRepo, createDb, libraryRepo, profilesRepo, schema, views } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser } from "./test-api";
 
@@ -31,6 +31,18 @@ describe("command-palette federated search (public only)", () => {
     expect(usernames).not.toContain("marlowe_private");
   });
 
+  it("gives a private profile's id, which a report or a block names, and nothing they read", async () => {
+    expect(await views.profilePage(db(), "marlowe_private", "marlowe")).toEqual({
+      isPrivate: true,
+      profile: {
+        id: "marlowe_private",
+        username: "marlowe_private",
+        displayName: "Marlowe Hidden",
+        avatarUrl: null,
+      },
+    });
+  });
+
   it("finds public clubs and hides private ones and drafts", async () => {
     const club = { creatorId: "clubowner", createdAt: new Date(), updatedAt: new Date() };
     await db()
@@ -57,6 +69,8 @@ describe("command-palette federated search (public only)", () => {
     const hits = await clubsRepo.searchClubs(db(), "gothic", 10);
     const slugs = hits.map((h) => h.slug);
     expect(slugs).toContain("gothic-readers");
+    // A club has its own page, a read another.
+    expect(hits[0].kind).toBe("club");
     expect(slugs).not.toContain("gothic-secret");
     expect(slugs).not.toContain("gothic-draft");
   });
@@ -89,6 +103,6 @@ describe("account-menu vocabulary count", () => {
         { ...base, id: "v2", word: "two", mastered: false },
         { ...base, id: "v3", word: "three", mastered: true },
       ]);
-    expect(await libraryRepo.countVocabularyToMaster(db(), "learner")).toBe(2);
+    expect(await libraryRepo.countVocabulary(db(), "learner", false)).toBe(2);
   });
 });

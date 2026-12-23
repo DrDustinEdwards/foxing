@@ -1,10 +1,9 @@
 // Admin data access for the operator surfaces: dashboard, audit, users. Catalog, journal and announcement surfaces live in their own
 // modules, re-exported below so adminRepo stays one namespace. Reads run in-process from loaders; writes are called by the
 // /api/v1/admin routes, each audit-logged at the route layer.
-import { and, desc, eq, or, sql, type SQL } from "drizzle-orm";
-import { likeContains } from "@dustinedwards/site-runtime/d1";
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import type { Db } from "../db";
+import { type Db, likeContains } from "../db";
 import { type AdminSettings, isAdminEmail } from "@dustinedwards/site-runtime/access";
 import {
   adminAuditLog,
@@ -15,12 +14,13 @@ import {
   clubs,
   diaryEntries,
   journalPosts,
-  notifications,
   profiles,
   session,
   user,
   userBooks,
 } from "../schema";
+import { SEATED } from "../domain/membership";
+import { isBookClub } from "./clubs";
 
 async function countWhere(db: Db, table: SQLiteTable, where?: SQL): Promise<number> {
   const [row] = await db
@@ -50,7 +50,7 @@ export async function getAdminStats(db: Db): Promise<AdminStats> {
       countWhere(db, profiles, eq(profiles.isSuspended, true)),
       countWhere(db, books),
       countWhere(db, books, eq(books.isStaffPick, true)),
-      countWhere(db, clubs),
+      countWhere(db, clubs, and(isBookClub, isNull(clubs.deletedAt))),
     ]);
 
   const [publishedJournal, publishedBotm, recentSignups] = await Promise.all([
@@ -163,25 +163,36 @@ export async function getOperatorActor(
 }
 
 export async function getUserDetail(db: Db, id: string, admins: AdminSettings) {
-  const [row] = await db.select().from(profiles).where(eq(profiles.id, id)).limit(1);
-  if (!row) return null;
-  // Email lives on the Better Auth user row; last-active is the latest session start.
-  const [authRow] = await db
-    .select({ email: user.email })
-    .from(user)
-    .where(eq(user.id, id))
+  const [row] = await db
+    .select({
+      id: profiles.id,
+      username: profiles.username,
+      displayName: profiles.displayName,
+      email: user.email,
+      bio: profiles.bio,
+      favoriteGenres: profiles.favoriteGenres,
+      subscriptionTier: profiles.subscriptionTier,
+      subscriptionStatus: profiles.subscriptionStatus,
+      isSuspended: profiles.isSuspended,
+      timezone: profiles.timezone,
+      onboardedAt: profiles.onboardedAt,
+      createdAt: profiles.createdAt,
+    })
+    .from(profiles)
+    .leftJoin(user, eq(user.id, profiles.id))
+    .where(eq(profiles.id, id))
     .limit(1);
+  if (!row) return null;
+  // Last-active is the latest session start.
   const [lastSession] = await db
     .select({ createdAt: session.createdAt })
     .from(session)
     .where(eq(session.userId, id))
     .orderBy(desc(session.createdAt))
     .limit(1);
-  const email = authRow?.email ?? null;
   return {
     ...row,
-    email,
-    isAdmin: isAdminEmail(admins, email ?? ""),
+    isAdmin: isAdminEmail(admins, row.email ?? ""),
     lastActiveAt: lastSession?.createdAt ?? null,
   };
 }
@@ -197,7 +208,15 @@ export async function getUserActivityStats(db: Db, id: string): Promise<UserActi
   const [booksFinished, highlights, clubsJoined, diary] = await Promise.all([
     countWhere(db, userBooks, and(eq(userBooks.userId, id), eq(userBooks.status, "finished"))),
     countWhere(db, annotations, and(eq(annotations.userId, id), eq(annotations.type, "highlight"))),
-    countWhere(db, clubMembers, eq(clubMembers.userId, id)),
+    countWhere(
+      db,
+      clubMembers,
+      and(
+        eq(clubMembers.userId, id),
+        inArray(clubMembers.status, SEATED),
+        inArray(clubMembers.clubId, db.select({ id: clubs.id }).from(clubs).where(isBookClub)),
+      ),
+    ),
     countWhere(db, diaryEntries, eq(diaryEntries.userId, id)),
   ]);
   return { booksFinished, highlights, clubsJoined, diaryEntries: diary };
@@ -256,20 +275,6 @@ export async function setUserTier(
     .where(and(eq(profiles.id, id), eq(profiles.subscriptionTier, from)))
     .returning({ id: profiles.id });
   return rows.length > 0;
-}
-
-export async function notifyUser(
-  db: Db,
-  userId: string,
-  input: { type: string; title: string; body?: string | null },
-): Promise<void> {
-  await db.insert(notifications).values({
-    userId,
-    type: input.type,
-    title: input.title,
-    body: input.body ?? null,
-    createdAt: new Date(),
-  });
 }
 
 export * from "./admin-announcements";

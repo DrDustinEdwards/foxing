@@ -1,6 +1,6 @@
-import { readCapped, readJsonWith, requireJson } from "@dustinedwards/site-runtime/body";
+import { readCapped, readJsonWith } from "@dustinedwards/site-runtime/body";
 import type { Context } from "hono";
-import type { z } from "zod";
+import { z } from "zod";
 import { errors } from "./error";
 import type { Env, SessionUser } from "./types";
 
@@ -29,24 +29,24 @@ const BODY_MAX_BYTES = 1024 * 1024;
 export const SYNC_BODY_MAX_BYTES = 16 * 1024 * 1024;
 
 /** A Stripe webhook event: Stripe's largest (an invoice with many lines) is well under this. */
-export const WEBHOOK_BODY_MAX_BYTES = 1024 * 1024;
+const WEBHOOK_BODY_MAX_BYTES = 1024 * 1024;
 
-/**
- * The request body as text, read to `max` as it arrives (site-runtime ./body); 413 over it. A session's body is JSON, so
- * one of any other type is a 415 (requireJson): a form or text/plain post is one any page can send with the session
- * cookie and no preflight. An empty body (DELETE /account with no choices) needs no type, and a signed webhook passes
- * `anyType`, since its signature, not a cookie, is what it carries.
- */
-export async function readBody(
-  c: Context<Env>,
-  max = BODY_MAX_BYTES,
-  anyType = false,
-): Promise<string> {
-  const text = await readCapped(c.req.raw, max);
+/** A payment provider's event as text, read to its limit as it arrives; 413 over it. Its signature, not a cookie, is what it carries. */
+export async function readWebhook(c: Context<Env>): Promise<string> {
+  const text = await readCapped(c.req.raw, WEBHOOK_BODY_MAX_BYTES);
   if (text === null) throw errors.tooLarge();
-  if (!anyType && text !== "" && requireJson(c.req.raw)) throw errors.unsupportedType();
   return text;
 }
+
+/** One value of the query string, refused over `max` characters; undefined when it is empty or not there. */
+export const queryText = (c: Context<Env>, name: string, max = 200): string | undefined =>
+  z.string().max(max).optional().parse(c.req.query(name)) || undefined;
+
+/** Whether the caller already holds this version: If-None-Match may list several tags, each strong or weak. */
+export const hasVersion = (c: Context<Env>, etag: string): boolean =>
+  (c.req.header("If-None-Match") ?? "")
+    .split(",")
+    .some((tag) => tag.trim().replace(/^W\//, "") === etag);
 
 export function parseJson<S extends z.ZodTypeAny>(
   c: Context<Env>,

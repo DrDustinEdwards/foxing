@@ -1,7 +1,8 @@
 // What a group keeps of its reading: a read's own copy of its book with everyone's shared notes, and a book club's year.
+import { personName } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
-import type { Db } from "../db";
+import { and, count, desc, eq, gte, isNotNull, isNull, lt, type SQL, sql } from "drizzle-orm";
+import { inList, type Db } from "../db";
 import { clubReads, isBookClub } from "../domain/book-clubs";
 import { keepsakeNotes } from "../domain/note-lists";
 import { readGate } from "../domain/read-gate";
@@ -20,27 +21,20 @@ import {
 } from "../schema";
 import { bookRefs } from "./wire";
 
-const bySlug = async (db: Db, idOrSlug: string) =>
-  (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
-
 /** GET /reads/:id/keepsake. Null is "not found": no such read, no book, or no seat in it. */
 export async function readKeepsake(
   db: Db,
   viewerId: string,
   idOrSlug: string,
 ): Promise<W.ReadKeepsake | null> {
-  const read = await bySlug(db, idOrSlug);
+  const read = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   const gate = read && (await readGate(db, viewerId, read.id));
   const book = read?.currentBookId
     ? (await bookRefs(db, [read.currentBookId])).get(read.currentBookId)
     : null;
   if (!read || !gate?.seat || !book) return null;
   const { chapters, closed } = await keepsakeNotes(db, viewerId, gate);
-  const people = new Set(
-    chapters.flatMap((c) =>
-      c.notes.map((n) => n.author?.displayName ?? n.author?.username ?? "A reader"),
-    ),
-  );
+  const people = new Set(chapters.flatMap((c) => c.notes.map((n) => personName(n.author))));
   return {
     read: { id: read.id, slug: read.slug, title: read.name },
     book,
@@ -58,7 +52,7 @@ export async function clubYear(
   year: number,
   nowMs = Date.now(),
 ): Promise<W.ClubYear | null> {
-  const club = await bySlug(db, idOrSlug);
+  const club = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   const gate = club && isBookClub(club) ? await readGate(db, viewerId, club.id) : null;
   if (!club || !gate?.talk) return null;
   const zone = knownZone(club.timezone);
@@ -76,7 +70,35 @@ export async function clubYear(
   const inYear = <C extends typeof clubPosts.createdAt | typeof annotations.createdAt>(at: C) =>
     and(gte(at, from), lt(at, to));
 
-  const [refs, members, [met], threads, [shared], liked] = await Promise.all([
+  /** The thread most was said in this year, with what was said in all of its kind. A chapter's thread has no writer of its own. */
+  const busiest = (kind: SQL | undefined) =>
+    db
+      .select({
+        id: clubThreads.id,
+        title: clubThreads.title,
+        readId: clubThreads.clubId,
+        chapterId: clubThreads.chapterId,
+        posts: count(),
+        all: sql<number>`sum(count(*)) OVER ()`,
+      })
+      .from(clubPosts)
+      .innerJoin(clubThreads, eq(clubThreads.id, clubPosts.threadId))
+      .where(
+        and(
+          kind,
+          inList(clubThreads.clubId, scope),
+          eq(clubPosts.isRemoved, false),
+          isNull(clubPosts.heldAt),
+          eq(clubThreads.isRemoved, false),
+          isNull(clubThreads.heldAt),
+          inYear(clubPosts.createdAt),
+        ),
+      )
+      .groupBy(clubThreads.id)
+      .orderBy(desc(count()), clubThreads.createdAt)
+      .limit(1);
+
+  const [refs, members, [met], [argued], [longest], [shared], liked] = await Promise.all([
     bookRefs(
       db,
       reads.map((r) => r.currentBookId),
@@ -87,43 +109,20 @@ export async function clubYear(
       .from(clubMeetings)
       .where(
         and(
-          inArray(clubMeetings.clubId, scope),
+          inList(clubMeetings.clubId, scope),
           eq(clubMeetings.isCancelled, false),
           gte(clubMeetings.meetingDate, from),
           lt(clubMeetings.meetingDate, new Date(Math.min(to.getTime(), nowMs))),
         ),
       ),
-    // Each thread with what was said in it this year, the busiest first.
-    db
-      .select({
-        id: clubThreads.id,
-        title: clubThreads.title,
-        readId: clubThreads.clubId,
-        chapterId: clubThreads.chapterId,
-        posts: count(),
-      })
-      .from(clubPosts)
-      .innerJoin(clubThreads, eq(clubThreads.id, clubPosts.threadId))
-      .where(
-        and(
-          inArray(clubThreads.clubId, scope),
-          eq(clubPosts.isRemoved, false),
-          isNull(clubPosts.heldAt),
-          eq(clubThreads.isRemoved, false),
-          isNull(clubThreads.heldAt),
-          // A chapter's thread has no writer of its own.
-          or(isNotNull(clubThreads.chapterId), notBlocked(db, viewerId, clubThreads.authorId)),
-          inYear(clubPosts.createdAt),
-        ),
-      )
-      .groupBy(clubThreads.id)
-      .orderBy(desc(count()), clubThreads.createdAt),
+    busiest(isNotNull(clubThreads.chapterId)),
+    busiest(and(isNull(clubThreads.chapterId), notBlocked(db, viewerId, clubThreads.authorId))),
     db
       .select({ n: count() })
       .from(annotations)
       .where(
         and(
-          inArray(annotations.clubId, scope),
+          inList(annotations.clubId, scope),
           isNull(annotations.removedAt),
           isNull(annotations.heldAt),
           inYear(annotations.createdAt),
@@ -150,7 +149,7 @@ export async function clubYear(
       )
       .where(
         and(
-          inArray(annotations.clubId, scope),
+          inList(annotations.clubId, scope),
           isNotNull(annotations.selectedText),
           isNotNull(annotations.chapterId),
           isNull(annotations.removedAt),
@@ -164,8 +163,6 @@ export async function clubYear(
       .limit(1),
   ]);
 
-  const argued = threads.find((t) => t.chapterId);
-  const longest = threads.find((t) => !t.chapterId);
   const quote = liked[0];
   const chapterIds = [argued?.chapterId, quote?.chapterId].filter((id) => id != null);
   const [titles, names, quoteGate] = await Promise.all([
@@ -173,7 +170,7 @@ export async function clubYear(
       ? db
           .select({ id: bookChapters.id, title: bookChapters.title })
           .from(bookChapters)
-          .where(inArray(bookChapters.id, chapterIds))
+          .where(inList(bookChapters.id, chapterIds))
       : [],
     getProfileSummaries(db, quote ? [quote.userId] : []),
     quote?.readId ? readGate(db, viewerId, quote.readId) : null,
@@ -182,24 +179,30 @@ export async function clubYear(
     titles.find((t) => t.id === id)?.title ?? "";
   const bookTitle = (readId: string | null | undefined) =>
     refs.get(reads.find((r) => r.id === readId)?.currentBookId ?? "")?.title ?? "";
-  const by = quote && names.get(quote.userId);
 
   return {
     club: { id: club.id, slug: club.slug, name: club.name },
     year,
+    firstYear: Number(club.createdAt.toLocaleDateString("en-CA", { timeZone: zone }).slice(0, 4)),
     books: reads.flatMap((r) => {
       const book = refs.get(r.currentBookId ?? "");
       return book
-        ? [{ read: { slug: r.slug, title: r.name }, book, finished: finishedIds.has(r.id) }]
+        ? [
+            {
+              read: { id: r.id, slug: r.slug, title: r.name },
+              book,
+              finished: finishedIds.has(r.id),
+            },
+          ]
         : [];
     }),
     members,
     meetings: met?.n ?? 0,
-    posts: threads.reduce((n, t) => n + t.posts, 0),
+    posts: (argued?.all ?? 0) + (longest?.all ?? 0),
     notes: shared?.n ?? 0,
     mostArgued: argued?.chapterId
       ? {
-          readSlug: reads.find((r) => r.id === argued.readId)?.slug ?? null,
+          readId: argued.readId,
           chapterId: argued.chapterId,
           chapterTitle: chapterTitle(argued.chapterId),
           bookTitle: bookTitle(argued.readId),
@@ -213,7 +216,7 @@ export async function clubYear(
           ? {
               hidden: false,
               quote: quote.quote,
-              by: by?.displayName ?? by?.username ?? "A reader",
+              by: personName(names.get(quote.userId)),
               chapterTitle: chapterTitle(quote.chapterId),
               bookTitle: bookTitle(quote.readId),
               likes: quote.likes,

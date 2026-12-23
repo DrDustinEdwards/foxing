@@ -52,26 +52,41 @@ export function SectionHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
+const FOLDED = 4;
+
+/** Longer writing, folded until the reader asks for the rest. */
 export function ExpandableText({ text }: { text: string }) {
   const colors = useColors();
   const [expanded, setExpanded] = useState(false);
-  if (!text) {
-    return (
-      <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
-        No description yet.
-      </Text>
-    );
-  }
+  const [lines, setLines] = useState(0);
+  const style = {
+    fontFamily: Fonts.body,
+    fontSize: 14,
+    color: colors.textPrimary,
+    lineHeight: 21,
+  };
   return (
     <View>
+      {/* The whole text, laid out unseen: a folded Text reports only the lines it shows on Android. */}
       <Text
-        style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textPrimary, lineHeight: 21 }}
-        numberOfLines={expanded ? undefined : 4}
+        style={[style, { position: "absolute", left: 0, right: 0, opacity: 0 }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        onTextLayout={(e) => setLines(e.nativeEvent.lines.length)}
       >
         {text}
       </Text>
-      {text.length > 220 ? (
-        <Pressable accessibilityRole="button" onPress={() => setExpanded((v) => !v)} hitSlop={4}>
+      <Text style={style} numberOfLines={expanded ? undefined : FOLDED}>
+        {text}
+      </Text>
+      {lines > FOLDED ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((v) => !v)}
+          hitSlop={12}
+        >
           <Text
             style={{
               fontFamily: Fonts.uiMedium,

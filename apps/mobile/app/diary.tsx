@@ -1,54 +1,55 @@
 import { useDeleteDiaryEntry, useDiary } from "@foxing/client";
-import { opensInReader } from "@foxing/client/book-links";
 import { useRouter } from "expo-router";
-import { Alert, Text } from "react-native";
+import { Trash } from "phosphor-react-native";
+import { Pressable, View } from "react-native";
 import { PickRow } from "@/components/book/pick-row";
 import { PickScreen } from "@/components/book/pick-screen";
 import { RatingStars } from "@/components/book/rating-stars";
+import { confirmAct, Line, Problem, dayText } from "@/components/ui/form-parts";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+import { bookPath } from "@/lib/book-path";
 
 export default function Diary() {
   const colors = useColors();
   const router = useRouter();
   const diary = useDiary();
   const remove = useDeleteDiaryEntry();
-  const entries = (diary.data ?? []).filter((e) => e.book);
-
-  const confirmDelete = (id: string, title: string) =>
-    Alert.alert("Delete this entry?", title, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => void remove.run({ id }) },
-    ]);
+  const entries = (diary.data ?? []).flatMap((e) => (e.book ? [{ ...e, book: e.book }] : []));
 
   return (
-    <PickScreen title="Diary" loading={diary.isPending}>
-      {entries.length === 0 ? (
-        <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textTertiary }}>
-          {diary.isError ? "Could not load your diary." : "Rate or review a book to start."}
-        </Text>
-      ) : null}
-      {entries.map((e) => (
-        <PickRow
-          key={e.id}
-          book={e.book!}
-          date={
-            e.logDate
-              ? new Date(e.logDate).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })
-              : undefined
-          }
-          trailing={e.ratingHalf ? <RatingStars ratingHalf={e.ratingHalf} size={12} /> : null}
-          note={e.review}
-          onPress={() => {
-            const { id, slug } = e.book!;
-            router.push((opensInReader(slug) ? `/reader/${id}` : `/book/${slug}`) as never);
-          }}
-          onLongPress={() => confirmDelete(e.id, e.book!.title)}
-        />
+    <PickScreen title="Diary" query={diary}>
+      <Problem error={remove.error} />
+      {entries.length === 0 ? <Line size={14}>Rate or review a book to start.</Line> : null}
+      {entries.map(({ book, ...e }) => (
+        <View key={e.id} className="flex-row items-start">
+          <View className="flex-1">
+            <PickRow
+              book={book}
+              date={e.logDate ? dayText(e.logDate) : undefined}
+              trailing={e.ratingHalf ? <RatingStars ratingHalf={e.ratingHalf} size={12} /> : null}
+              note={e.review}
+              onPress={() => router.push(bookPath(book))}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete the entry for ${book.title}`}
+            hitSlop={8}
+            className="p-2"
+            onPress={() =>
+              confirmAct({
+                title: "Delete this entry?",
+                body: [`Your diary entry for ${book.title} cannot be brought back.`],
+                action: "Delete",
+                cancelLabel: "Keep it",
+                destructive: true,
+                perform: () => remove.fire({ id: e.id }),
+              })
+            }
+          >
+            <Trash color={colors.textTertiary} size={18} />
+          </Pressable>
+        </View>
       ))}
     </PickScreen>
   );

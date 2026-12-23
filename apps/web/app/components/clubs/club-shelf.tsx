@@ -64,7 +64,8 @@ function AddWanted({ clubId }: { clubId: string }) {
 
 /** The left column: the want list, with its poll button, and the books that fit the club. */
 export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
-  const { shelf, add, remove, poll } = useWantList(clubId);
+  const { list, add, remove, poll } = useWantList(clubId);
+  const shelf = list.data;
   if (!shelf) return null;
   const { want, suggestions } = shelf;
 

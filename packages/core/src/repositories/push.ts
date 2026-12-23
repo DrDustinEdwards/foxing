@@ -1,6 +1,5 @@
 import { and, eq, lt, ne } from "drizzle-orm";
-import { inList } from "@dustinedwards/site-runtime/d1";
-import type { Db } from "../db";
+import { type Db, inList, insertChunks } from "../db";
 import type { NotificationPrefs } from "../domain/push";
 import { notifications, profiles, pushTickets, pushTokens, user } from "../schema";
 
@@ -31,7 +30,7 @@ export async function deleteToken(db: Db, userId: string, token: string): Promis
     .where(and(eq(pushTokens.userId, userId), eq(pushTokens.token, token)));
 }
 
-export async function listTokens(db: Db, userId: string): Promise<PushToken[]> {
+async function listTokens(db: Db, userId: string): Promise<PushToken[]> {
   return db.select().from(pushTokens).where(eq(pushTokens.userId, userId));
 }
 
@@ -48,13 +47,10 @@ export async function saveTickets(db: Db, tickets: PushTicket[], nowMs: number):
   if (tickets.length === 0) return;
   const createdAt = new Date(nowMs);
   const rows = tickets.map((t) => ({ ...t, createdAt }));
-  // 3 bound values a row, well inside D1's 100 a statement.
-  for (let i = 0; i < rows.length; i += 30) {
-    await db
-      .insert(pushTickets)
-      .values(rows.slice(i, i + 30))
-      .onConflictDoNothing();
-  }
+  for (const insert of insertChunks(rows, (some) =>
+    db.insert(pushTickets).values(some).onConflictDoNothing(),
+  ))
+    await insert;
 }
 
 /** Tickets sent before a cutoff, oldest first: Expo has their receipts by then. */

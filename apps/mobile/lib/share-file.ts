@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Platform } from "react-native";
-import { API_URL, sessionHeaders } from "@/lib/api";
+import { Alert, Platform, Share } from "react-native";
+import { api } from "@/lib/api";
 
 /**
  * Opens the share sheet on private text as a file. The file is deleted: at once on iOS (shareAsync resolves when the sheet is
@@ -28,6 +28,10 @@ export async function sharePrivateFile(
   }
 }
 
+/** Opens the share sheet on some words or a link. Closing the sheet is not a failure; what is caught here is one. */
+export const shareText = (message: string) =>
+  void Share.share({ message }).catch(() => Alert.alert("Could not share that", "Try again."));
+
 /** Opens the share sheet on a file the API makes for the signed-in reader; `path` ends in its name, or `name` says it. */
 export const shareFromApi = (
   path: string,
@@ -35,11 +39,9 @@ export const shareFromApi = (
   dialogTitle: string,
   name = `foxing-${path.split("/").slice(-2).join("-")}`,
 ) =>
-  sharePrivateFile(name, mimeType, dialogTitle, async () => {
-    const res = await fetch(`${API_URL}/api/v1${path}`, {
-      credentials: "omit",
-      headers: await sessionHeaders(),
-    });
-    if (!res.ok) throw new Error(`${path} ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
-  });
+  sharePrivateFile(
+    name,
+    mimeType,
+    dialogTitle,
+    async () => new Uint8Array(await (await api.file("GET", path)).arrayBuffer()),
+  );

@@ -228,6 +228,11 @@
 .fx-input-ground {
   background: var(--ground);
 }
+input[type="file"] {
+  /* Its own width is wider than a phone. */
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 textarea.cap-input {
   min-block-size: 5rem;
   padding-block: var(--space-3);

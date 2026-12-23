@@ -63,7 +63,7 @@
 
   "durable_objects": {
     "bindings": [
-      // The rate limiter: site-runtime's RateLimiter, src/rate-limit.ts.
+      // The rate limiter: site-runtime's RateLimiter.
       { "name": "MCP_RATE_LIMIT", "class_name": "McpRateLimit" },
       // The append-only tool-call log, rule 12.4, @dustinedwards/site-runtime/audit-log.
       { "name": "TOOL_CALL_LOG", "class_name": "ToolCallLog" }
@@ -81,6 +81,7 @@
   //   ACCESS_SAAS_CLIENT_ID      the Access for SaaS (OIDC) app used for sign-in,
   //                              with redirect URL PUBLIC_ORIGIN + /callback.
   //   ACCESS_SAAS_CLIENT_SECRET  ditto.
+  //   AUDIT_SIGNING_KEY     signs the tool-call log. The deploy mints it (ci-mcp.yml generated-secrets).
   //   MCP_PROBE_KEY         optional: the list-only test key for the daily live check. It can list
   //                         tools and runs none (site-runtime probeDoor). At least 32 characters.
 }

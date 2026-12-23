@@ -11,7 +11,7 @@ import { AppError } from "./error";
 export type RoleChangeKind = "tier" | "suspend";
 export type RoleValue = boolean | string;
 
-export type RoleChange = {
+type RoleChange = {
   actor: string;
   target: string;
   kind: RoleChangeKind;

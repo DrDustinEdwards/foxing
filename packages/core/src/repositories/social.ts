@@ -1,7 +1,6 @@
 // Social data access: follows, close_friends, reading lists and the activity_events feed query. No authorization or event emission (domain/social.ts).
-import { inList, olderThan } from "@dustinedwards/site-runtime/d1";
 import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
-import type { Db } from "../db";
+import { type Db, inList, olderThan } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import {
   activityEvents,
@@ -13,6 +12,7 @@ import {
   readingLists,
 } from "../schema";
 import { visibleTo } from "./catalog/books";
+import { DAY_MS } from "../time";
 
 export type ReadingList = typeof readingLists.$inferSelect;
 export type ReadingListBook = typeof readingListBooks.$inferSelect;
@@ -83,6 +83,16 @@ export async function removeCloseFriend(db: Db, userId: string, friendId: string
   await db
     .delete(closeFriends)
     .where(and(eq(closeFriends.userId, userId), eq(closeFriends.friendId, friendId)));
+}
+
+/** Whether `userId` keeps `friendId` on their close-friends list. */
+export async function isCloseFriend(db: Db, userId: string, friendId: string): Promise<boolean> {
+  return (
+    (await db.$count(
+      closeFriends,
+      and(eq(closeFriends.userId, userId), eq(closeFriends.friendId, friendId)),
+    )) > 0
+  );
 }
 
 export async function listCloseFriendIds(db: Db, userId: string): Promise<string[]> {
@@ -159,11 +169,6 @@ export async function getListById(db: Db, listId: string): Promise<ReadingList |
   return row ?? null;
 }
 
-export async function getListBySlug(db: Db, slug: string): Promise<ReadingList | null> {
-  const [row] = await db.select().from(readingLists).where(eq(readingLists.slug, slug)).limit(1);
-  return row ?? null;
-}
-
 export async function listListsForUser(
   db: Db,
   userId: string,
@@ -219,12 +224,16 @@ export async function listBooks(
     .orderBy(readingListBooks.position, readingListBooks.addedAt);
 }
 
+/** Lists stand in the order they last changed, and a book put on or taken off is a change. */
+const touched = (db: Db, listId: string) =>
+  db.update(readingLists).set({ updatedAt: new Date() }).where(eq(readingLists.id, listId));
+
 export async function addBookToList(
   db: Db,
   listId: string,
   input: { bookId: string; position?: number; note?: string | null },
 ): Promise<ReadingListBook> {
-  const [row] = await db
+  const insert = db
     .insert(readingListBooks)
     .values({
       listId,
@@ -234,6 +243,7 @@ export async function addBookToList(
     })
     .onConflictDoNothing()
     .returning();
+  const [[row]] = await db.batch([insert, touched(db, listId)]);
   if (row) return row;
   // Already on the list (a double tap or a retry): answer with the entry that is there.
   const [existing] = await db
@@ -245,9 +255,12 @@ export async function addBookToList(
 }
 
 export async function removeBookFromList(db: Db, listId: string, bookId: string): Promise<void> {
-  await db
-    .delete(readingListBooks)
-    .where(and(eq(readingListBooks.listId, listId), eq(readingListBooks.bookId, bookId)));
+  await db.batch([
+    db
+      .delete(readingListBooks)
+      .where(and(eq(readingListBooks.listId, listId), eq(readingListBooks.bookId, bookId))),
+    touched(db, listId),
+  ]);
 }
 
 // Raw rows: visibility filtering per viewer happens in domain/social.ts (the pure resolver), so it stays unit-testable without D1.
@@ -304,12 +317,13 @@ export async function listActivityForUser(
         activityFor(viewerId),
       ),
     )
-    .orderBy(desc(activityEvents.createdAt))
+    .orderBy(desc(activityEvents.createdAt), desc(activityEvents.id))
     .limit(Math.min(opts.limit ?? 30, 100));
 }
 
-export async function pruneActivity(db: Db, now = Date.now()): Promise<void> {
-  const cutoff = new Date(now - 365 * 86_400_000);
+/** Activity and notices are kept a year. */
+export async function pruneActivityAndNotices(db: Db, now = Date.now()): Promise<void> {
+  const cutoff = new Date(now - 365 * DAY_MS);
   await db.batch([
     db.delete(activityEvents).where(lt(activityEvents.createdAt, cutoff)),
     db.delete(notifications).where(lt(notifications.createdAt, cutoff)),

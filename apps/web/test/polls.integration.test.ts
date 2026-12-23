@@ -206,8 +206,11 @@ describe("the winner starts the book", () => {
     expect((await page()).club.reading).toEqual([]);
 
     expect((await start("ann", "book")).status).toBe(403);
-    expect((await start("lead", "book")).status).toBe(201);
-    expect((await shown(id)).started).not.toBeNull();
+    // Pressed twice at once: one read.
+    const both = await Promise.all([start("lead", "book"), start("lead", "book")]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await shown(id)).started).toMatchObject({ id: expect.any(String) });
+    expect((await page()).club.reading).toHaveLength(1);
     expect((await start("lead", "other")).status).toBe(409);
   });
 

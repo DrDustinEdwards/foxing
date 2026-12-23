@@ -1,26 +1,22 @@
 // Wire helpers: Dates leave core as epoch milliseconds, so loader data and JSON agree.
 import type * as W from "@foxing/types";
-import { inArray } from "drizzle-orm";
-import { chunked, type Db } from "../db";
+import { inList, type Db } from "../db";
 import { books } from "../schema";
 
 export { toMs as ms } from "@dustinedwards/site-runtime/time";
 
 export async function bookRefs(db: Db, ids: (string | null)[]): Promise<Map<string, W.BookRef>> {
-  const map = new Map<string, W.BookRef>();
-  const wanted = [...new Set(ids.filter((id): id is string => !!id))];
-  for (const chunk of chunked(wanted)) {
-    const rows = await db
-      .select({
-        id: books.id,
-        slug: books.slug,
-        title: books.title,
-        author: books.author,
-        coverUrl: books.coverUrl,
-      })
-      .from(books)
-      .where(inArray(books.id, chunk));
-    for (const r of rows) map.set(r.id, r);
-  }
-  return map;
+  const wanted = ids.filter((id) => id !== null);
+  if (wanted.length === 0) return new Map();
+  const rows = await db
+    .select({
+      id: books.id,
+      slug: books.slug,
+      title: books.title,
+      author: books.author,
+      coverUrl: books.coverUrl,
+    })
+    .from(books)
+    .where(inList(books.id, wanted));
+  return new Map(rows.map((r) => [r.id, r]));
 }

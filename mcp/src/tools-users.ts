@@ -1,17 +1,19 @@
 // Foxing Admin tools for readers: the platform snapshot, finding and reading a user, the audit log and suspension.
 import { z } from "zod";
 import { callAdmin } from "./api-client";
-import { READ_ONLY, offsetOf } from "@dustinedwards/site-runtime/admin-mcp-kit";
+import { READ_ONLY } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import {
   READER_DATA,
   apiPage,
   apiPageResult,
   confirmSchema,
+  confirmationFields,
   cursorSchema,
   guarded,
   idSchema,
   limitSchema,
   ok,
+  pageQuery,
   querySchema,
   record,
   refusal,
@@ -31,7 +33,7 @@ export const userTools: ToolDefinition[] = [
         "One look at foxing.app: total users, Plus users, suspended users, books, staff picks, reader " +
         "clubs, published Journal posts, published Book of the Month entries, the ten newest sign-ups " +
         "(id, username, tier, when), and notFound: the pages visitors asked for that do not exist " +
-        "(broken links), most-hit first, over the last 7 days, each with its hits and the sites that " +
+        "(broken links), the ten most hit, over the last 7 days, each with its hits and the sites that " +
         "linked to it. Scanner probes (/wp-admin, .env and the like) are left out. If the 404 report " +
         "cannot be read, notFound says so and the rest is still returned. Read only. It does not yet " +
         "report errors, logs or the deploy: the admin API has no route for those. For problems in the " +
@@ -50,7 +52,7 @@ export const userTools: ToolDefinition[] = [
         notFound: z
           .object({
             days: z.number().int().optional(),
-            totalHits: z.number().int().optional(),
+            listedHits: z.number().int().optional().describe("The hits of the paths in top."),
             top: z.array(record).optional(),
             unavailable: z.string().optional(),
           })
@@ -72,7 +74,7 @@ export const userTools: ToolDefinition[] = [
             []) as Array<{ hits?: number }>;
           notFound = {
             days: NOT_FOUND_DAYS,
-            totalHits: items.reduce((n, row) => n + Number(row.hits ?? 0), 0),
+            listedHits: items.reduce((n, row) => n + Number(row.hits ?? 0), 0),
             top: items,
           };
         } else {
@@ -103,8 +105,7 @@ export const userTools: ToolDefinition[] = [
         "/users",
         {
           q: args.query as string | undefined,
-          limit: args.limit as number | undefined,
-          offset: args.cursor ? offsetOf(args) : undefined,
+          ...pageQuery(args),
         },
         READER_DATA,
         signal,
@@ -152,8 +153,7 @@ export const userTools: ToolDefinition[] = [
         env,
         "/audit-log",
         {
-          limit: args.limit as number | undefined,
-          offset: args.cursor ? offsetOf(args) : undefined,
+          ...pageQuery(args),
         },
         READER_DATA,
         signal,
@@ -183,10 +183,7 @@ export const userTools: ToolDefinition[] = [
         ok: z.boolean().optional(),
         user_id: z.string().optional(),
         suspended: z.boolean().optional(),
-        confirmation_required: z.literal(true).optional(),
-        confirm: z.string().optional(),
-        expires_at: z.string().optional(),
-        preview: record.optional(),
+        ...confirmationFields,
         next_step: z.string().optional(),
       }),
       annotations: {

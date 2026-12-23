@@ -18,6 +18,7 @@ concurrency:
 jobs:
   load:
     name: Load dictionary
+    if: github.ref == 'refs/heads/main' # it writes the live database, so only merged code runs
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

@@ -71,7 +71,7 @@ export function LeadEarnings({
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{personName(o.buyer)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                  {saleLine(o, total.currency, writer)} · <Time at={o.createdAt} format="exact" />
+                  {saleLine(o, writer)} · <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
               {o.refundableCents > 0 && !helper ? (

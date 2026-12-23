@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { GiveAmount } from "@/components/clubs/give-section";
 import { Join } from "@/components/reads/join";
-import { Check, Heading, Line, Problem } from "@/components/reads/lead-ui";
+import { Check, Heading, Line, Problem } from "@/components/ui/form-parts";
 import { Leave } from "@/components/reads/members";
 import { AdultStep, SeatPayment } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";

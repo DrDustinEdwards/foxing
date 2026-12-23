@@ -1,8 +1,9 @@
 name: dependencies
 
-# OSV-Scanner, daily (devkit dependencies.yml): the run that finds an advisory published after a merge. A pull request is
-# scanned in checks.yml (devkit pr.yml), where only a vulnerability the change adds fails. Exceptions go in
-# osv-scanner.toml at the repository root, each with its reason. No push to main (devkit README, "No second run on main").
+# OSV-Scanner, daily (devkit dependencies.yml): lists every known vulnerability in the run's summary and never fails, so
+# nobody is told by it. Renovate's pull requests and GitHub's security alerts do the telling, and a pull request that adds
+# a vulnerability fails in checks.yml (devkit pr.yml). Exceptions go in an osv-scanner.toml at the repository root, each
+# with its reason. No push to main (devkit README, "No second run on main").
 
 on:
   schedule:

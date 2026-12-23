@@ -2,13 +2,18 @@
 // changed, and the read's socket carries ids only: an open screen refetches what the id names.
 import { PING_FRAME, type ReadLiveMessage } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { patchAll, useLiveRoom, useSeededQuery } from "capsomer/react/data";
 import { useState } from "react";
-import { qs } from "./http";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
-import { useWrite } from "./query";
+import { sendReaction, useWrite } from "./query";
 
 const talk = {
   chapters: (readId: string) => [...keys.readChapters, readId] as const,
@@ -37,7 +42,7 @@ export function useChapterPage<S extends W.ChapterPage | undefined = undefined>(
   return useSeededQuery(
     {
       queryKey: talk.chapter(readId, chapterId),
-      queryFn: () => api.get<W.ChapterPage>(`/reads/${readId}/chapters/${chapterId}`),
+      queryFn: () => api.get<W.ChapterPage>(path`/reads/${readId}/chapters/${chapterId}`),
     },
     seed,
   );
@@ -51,7 +56,7 @@ export function useChapterNotes(readId: string, chapterId: string, firstCursor: 
     enabled: firstCursor !== null,
     queryFn: ({ pageParam }) =>
       api.get<W.ReadNotesPage>(
-        `/reads/${readId}/chapters/${chapterId}/notes${qs({ cursor: pageParam })}`,
+        path`/reads/${readId}/chapters/${chapterId}/notes` + qs({ cursor: pageParam }),
       ),
     initialPageParam: firstCursor,
     getNextPageParam: (last) => last.nextCursor,
@@ -65,7 +70,7 @@ export function useReadThreads(readId: string, q?: string, enabled = true) {
     queryKey: [...talk.threads(readId), q ?? ""],
     enabled,
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadThreadsPage>(`/reads/${readId}/threads${qs({ cursor: pageParam, q })}`),
+      api.get<W.ReadThreadsPage>(path`/reads/${readId}/threads` + qs({ cursor: pageParam, q })),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -79,7 +84,7 @@ export function useThreadPage<S extends W.ReadThreadPage | undefined = undefined
   return useSeededQuery(
     {
       queryKey: talk.thread(threadId),
-      queryFn: () => api.get<W.ReadThreadPage>(`/threads/${threadId}`),
+      queryFn: () => api.get<W.ReadThreadPage>(path`/threads/${threadId}`),
     },
     seed,
   );
@@ -88,7 +93,7 @@ export function useThreadPage<S extends W.ReadThreadPage | undefined = undefined
 export function useCreateThread() {
   const api = useApi();
   return useWrite<W.CreateReadThreadInput & { readId: string }, { thread: W.ReadThreadItem }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/threads`, input),
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/threads`, input),
     invalidates: shows,
   });
 }
@@ -97,7 +102,7 @@ export function useCreatePost() {
   const api = useApi();
   return useWrite<W.CreatePostInput & Required<Place>, { post: W.ReadPostItem }>({
     write: ({ threadId, content, parentPostId, hasSpoiler, imageKey }) =>
-      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler, imageKey }),
+      api.post(path`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler, imageKey }),
     invalidates: shows,
   });
 }
@@ -110,7 +115,7 @@ export function useCreateChapterPost() {
     { post: W.ReadPostItem; threadId: string }
   >({
     write: ({ readId, chapterId, ...input }) =>
-      api.post(`/reads/${readId}/chapters/${chapterId}/posts`, input),
+      api.post(path`/reads/${readId}/chapters/${chapterId}/posts`, input),
     invalidates: ({ readId }) => shows({ readId }),
   });
 }
@@ -119,7 +124,7 @@ export function useRemoveThread() {
   const api = useApi();
   return useWrite<Required<Place> & W.RemoveInput>({
     write: ({ threadId, reason }) =>
-      api.delete(`/threads/${threadId}`, reason ? { reason } : undefined),
+      api.delete(path`/threads/${threadId}`, reason ? { reason } : undefined),
     invalidates: shows,
   });
 }
@@ -127,23 +132,30 @@ export function useRemoveThread() {
 export function usePinThread() {
   const api = useApi();
   return useWrite<Required<Place> & { on: boolean }>({
-    write: ({ threadId, on }) => api.put(`/threads/${threadId}/pin`, { on }),
+    write: ({ threadId, on }) => api.put(path`/threads/${threadId}/pin`, { on }),
     invalidates: shows,
   });
 }
 
 /** The post leaves the open thread at once, wherever that thread is shown. */
-const withoutPost = (postId: string) => [
-  patchAll<W.ReadThreadPage>(talk.threadPages, (page) => ({
+const withoutPost = (postId: string) => {
+  const drop = (page: W.ReadThreadPage) => ({
     ...page,
     posts: page.posts.filter((p) => p.id !== postId),
-  })),
-];
+  });
+  return [
+    // Under the thread's own page are the further ones asked for (post-edits.ts), several to an entry.
+    patchAll<W.ReadThreadPage | InfiniteData<W.ReadThreadPage>>(talk.threadPages, (data) =>
+      "pages" in data ? { ...data, pages: data.pages.map(drop) } : drop(data),
+    ),
+  ];
+};
 
 export function useRemovePost() {
   const api = useApi();
   return useWrite<Required<Place> & W.RemoveInput & { postId: string }>({
-    write: ({ postId, reason }) => api.delete(`/posts/${postId}`, reason ? { reason } : undefined),
+    write: ({ postId, reason }) =>
+      api.delete(path`/posts/${postId}`, reason ? { reason } : undefined),
     optimistic: ({ postId }) => withoutPost(postId),
     invalidates: shows,
   });
@@ -153,10 +165,8 @@ export function useRemovePost() {
 export function useLikePost() {
   const api = useApi();
   return useWrite<Required<Place> & { postId: string; on: boolean; kind?: W.PostReaction }>({
-    write: ({ postId, on, kind = "like" }) => {
-      const body = { targetType: "club_post", targetId: postId, kind };
-      return on ? api.put("/reactions", body) : api.delete("/reactions", body);
-    },
+    write: ({ postId, on, kind = "like" }) =>
+      sendReaction(api, on, { targetType: "club_post", targetId: postId, kind }),
     invalidates: shows,
   });
 }
@@ -164,7 +174,7 @@ export function useLikePost() {
 export function usePinPost() {
   const api = useApi();
   return useWrite<Required<Place> & { postId: string; on: boolean }>({
-    write: ({ postId, on }) => api.put(`/posts/${postId}/pin`, { on }),
+    write: ({ postId, on }) => api.put(path`/posts/${postId}/pin`, { on }),
     invalidates: shows,
   });
 }
@@ -173,7 +183,7 @@ export function usePinPost() {
 export function useRevealChapter() {
   const api = useApi();
   return useWrite<{ readId: string; chapterId: string }, { chapter: W.ReadChapterItem }>({
-    write: ({ readId, chapterId }) => api.post(`/reads/${readId}/chapters/${chapterId}/reveal`),
+    write: ({ readId, chapterId }) => api.post(path`/reads/${readId}/chapters/${chapterId}/reveal`),
     invalidates: ({ readId }) => [talk.chapters(readId), keys.readPages, keys.allAnnotations],
   });
 }
@@ -208,7 +218,7 @@ const patchMeeting = (readId: string, id: string, update: (m: W.ReadMeeting) => 
 export function useCreatePoll() {
   const api = useApi();
   return useWrite<OfRead & W.CreatePollInput, { poll: W.ReadPoll }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/polls`, input),
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/polls`, input),
     invalidates: readPage,
   });
 }
@@ -216,7 +226,7 @@ export function useCreatePoll() {
 export function useVotePoll() {
   const api = useApi();
   return useWrite<OfRead & { pollId: string; ranks: string[] }>({
-    write: ({ pollId, ranks }) => api.post(`/polls/${pollId}/vote`, { ranks }),
+    write: ({ pollId, ranks }) => api.post(path`/polls/${pollId}/vote`, { ranks }),
     optimistic: ({ readId, pollId, ranks }) => [
       patchPoll(readId, pollId, (p) => {
         // What a ballot counts toward while the poll is open: every choice of a pick-several ballot, else its first.
@@ -234,7 +244,7 @@ export function useVotePoll() {
 export function useClosePoll() {
   const api = useApi();
   return useWrite<OfRead & { pollId: string }>({
-    write: ({ pollId }) => api.post(`/polls/${pollId}/close`),
+    write: ({ pollId }) => api.post(path`/polls/${pollId}/close`),
     optimistic: ({ readId, pollId }) => [
       patchPoll(readId, pollId, (p) => ({ ...p, isClosed: true })),
     ],
@@ -245,18 +255,15 @@ export function useClosePoll() {
 export function useCreateMeeting() {
   const api = useApi();
   return useWrite<OfRead & W.CreateMeetingInput, { meeting: W.ReadMeeting }>({
-    write: ({ readId, ...input }) => api.post(`/reads/${readId}/meetings`, input),
+    write: ({ readId, ...input }) => api.post(path`/reads/${readId}/meetings`, input),
     invalidates: readPage,
   });
 }
 
 export function useUpdateMeeting() {
   const api = useApi();
-  return useWrite<
-    OfRead & { meetingId: string } & W.UpdateMeetingInput,
-    { meeting: W.ReadMeeting }
-  >({
-    write: ({ readId: _read, meetingId, ...input }) => api.patch(`/meetings/${meetingId}`, input),
+  return useWrite<{ meetingId: string } & W.UpdateMeetingInput, { meeting: W.ReadMeeting }>({
+    write: ({ meetingId, ...input }) => api.patch(path`/meetings/${meetingId}`, input),
     invalidates: readPage,
   });
 }
@@ -267,7 +274,7 @@ export function useCancelMeeting() {
     OfRead & { meetingId: string; scope?: W.MeetingScope },
     { meeting: W.ReadMeeting }
   >({
-    write: ({ meetingId, scope }) => api.post(`/meetings/${meetingId}/cancel`, { scope }),
+    write: ({ meetingId, scope }) => api.post(path`/meetings/${meetingId}/cancel`, { scope }),
     optimistic: ({ readId, meetingId }) => [
       patchMeeting(readId, meetingId, (m) => ({ ...m, isCancelled: true })),
     ],
@@ -279,7 +286,7 @@ export function useCancelMeeting() {
 export function useRsvp() {
   const api = useApi();
   return useWrite<
-    OfRead & {
+    {
       meetingId: string;
       status: W.RsvpAnswer;
       bringing?: string | null;
@@ -287,7 +294,7 @@ export function useRsvp() {
     { status: W.RsvpStatus }
   >({
     write: ({ meetingId, status, bringing }) =>
-      api.post(`/meetings/${meetingId}/rsvp`, { status, bringing }),
+      api.post(path`/meetings/${meetingId}/rsvp`, { status, bringing }),
     invalidates: readPage,
   });
 }
@@ -296,7 +303,7 @@ export function useMarkAttended() {
   const api = useApi();
   return useWrite<OfRead & { meetingId: string; userId: string; attended: boolean }>({
     write: ({ meetingId, userId, attended }) =>
-      api.post(`/meetings/${meetingId}/attended`, { userId, attended }),
+      api.post(path`/meetings/${meetingId}/attended`, { userId, attended }),
     invalidates: readPage,
   });
 }
@@ -305,7 +312,7 @@ export function useMarkAttended() {
 export function useMeetingThread() {
   const api = useApi();
   return useWrite<OfRead & { meetingId: string }, { threadId: string }>({
-    write: ({ meetingId }) => api.post(`/meetings/${meetingId}/thread`),
+    write: ({ meetingId }) => api.post(path`/meetings/${meetingId}/thread`),
     invalidates: readPage,
   });
 }
@@ -315,7 +322,7 @@ export function useMeetingReads(readId: string, enabled: boolean) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "meeting-reads", readId],
-    queryFn: () => api.get<{ reads: W.MeetingRead[] }>(`/reads/${readId}/meeting-reads`),
+    queryFn: () => api.get<{ reads: W.MeetingRead[] }>(path`/reads/${readId}/meeting-reads`),
     enabled,
   });
 }
@@ -344,41 +351,42 @@ export function useReadLive(readId: string | null) {
         setPresence(msg.users);
         break;
       case "thread":
-      case "post":
         for (const key of shows({ readId, threadId: msg.threadId })) again(key);
+        break;
+      case "post":
+        // Busy clubs post often: only what holds the thread is asked for again, not the whole read's page.
+        again(talk.thread(msg.threadId));
+        again(talk.threads(readId));
+        if (msg.chapterId) again(talk.chapter(readId, msg.chapterId));
         break;
       case "note":
         again(talk.chapter(readId, msg.chapterId));
         again(keys.meetings);
         again(keys.allAnnotations);
         break;
-      case "tally":
-        qc.setQueriesData<AnyPage>({ queryKey: keys.readPages }, (page) =>
-          isTalkOf(page, readId)
-            ? {
-                ...page,
-                polls: page.polls.map((p) =>
-                  p.id === msg.pollId
-                    ? { ...p, tallies: msg.tallies, isClosed: p.isClosed || !!msg.closed }
-                    : p,
-                ),
-              }
-            : page,
-        );
+      case "tally": {
+        const [queryKey, update] = patchPoll(readId, msg.pollId, (p) => ({
+          ...p,
+          tallies: msg.tallies,
+          isClosed: p.isClosed || !!msg.closed,
+        }));
+        qc.setQueriesData({ queryKey }, update);
         break;
+      }
       case "schedule":
       case "seat":
         again(keys.reads);
         break;
     }
   };
-  const { connected } = useLiveRoom(readId, (id) => api.socket(`/reads/${id}/live`), {
+  const { connected } = useLiveRoom(readId, (id) => api.socket(path`/reads/${id}/live`), {
     onMessage,
     onDrop: () => setPresence([]),
     ping: PING_FRAME,
   });
 
-  return { presence, connected };
+  // The list holds the reader too, once however many devices they are on.
+  return { presence, others: Math.max(0, presence.length - 1), connected };
 }
 
 // For post-edits.ts, which is this file's own and outside the barrel.

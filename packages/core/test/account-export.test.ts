@@ -9,24 +9,25 @@ import {
 import * as schema from "../src/schema";
 
 // The export/delete registry is the single source of truth for user-scoped tables.
-// This enumerates every schema table with a foreign key to `user` and fails if one
-// is neither exported nor explicitly excluded. A user-owned table added later cannot
-// silently drop out of the GDPR export: it will land here first.
-function tablesReferencingUser(): string[] {
+// This enumerates every schema table with a foreign key to `user` or a user_id column
+// and fails if one is neither exported nor explicitly excluded. A user-owned table added
+// later cannot silently drop out of the GDPR export: it will land here first.
+function tablesNamingUser(): string[] {
   const names: string[] = [];
   for (const value of Object.values(schema)) {
     if (!is(value, SQLiteTable)) continue;
     const refsUser = getTableConfig(value).foreignKeys.some(
       (fk) => getTableName(fk.reference().foreignTable) === getTableName(schema.user),
     );
-    if (refsUser) names.push(getTableName(value));
+    const { columns } = getTableConfig(value);
+    if (refsUser || columns.some((c) => c.name === "user_id")) names.push(getTableName(value));
   }
   return names;
 }
 
 describe("account export completeness", () => {
-  it("every table with a foreign key to user is exported or explicitly excluded", () => {
-    const enumerated = tablesReferencingUser();
+  it("every table that names a user is exported or explicitly excluded", () => {
+    const enumerated = tablesNamingUser();
     // Sanity: enumeration actually found the user-scoped surface, not zero tables.
     expect(enumerated.length).toBeGreaterThan(10);
 

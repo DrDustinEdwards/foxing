@@ -27,7 +27,7 @@ export const books = sqliteTable(
     coverUrl: text("cover_url"),
     epubUrl: text("epub_url"),
     source: text("source").notNull(),
-    sourceType: text("source_type").notNull(), // catalog | community | upload
+    sourceType: text("source_type").notNull(), // catalog | community | upload | release
     language: text("language").notNull(),
     subjects: json<string[]>("subjects"),
     moodTags: json<string[]>("mood_tags"),
@@ -65,11 +65,18 @@ export const books = sqliteTable(
   },
   (t) => [
     index("books_source_type_idx").on(t.sourceType),
+    index("books_source_title_idx").on(t.sourceType, sql`title COLLATE NOCASE`),
     index("books_isbn13_idx").on(t.isbn13),
     index("books_on_page_idx")
       .on(t.addedBy)
       .where(sql`free_chapters IS NOT NULL`),
     index("books_author_source_idx").on(t.authorSlug, t.sourceType, t.publicationYear),
+    index("books_added_by_idx")
+      .on(t.addedBy, t.sourceType)
+      .where(sql`added_by IS NOT NULL`),
+    index("books_series_idx")
+      .on(t.seriesName, t.seriesOrder)
+      .where(sql`series_name IS NOT NULL`),
   ],
 );
 
@@ -128,7 +135,10 @@ export const bookAwards = sqliteTable(
     url: text("url"),
     createdAt: createdAt(),
   },
-  (t) => [index("book_awards_book_id_idx").on(t.bookId)],
+  (t) => [
+    index("book_awards_book_id_idx").on(t.bookId),
+    index("book_awards_slug_idx").on(t.awardSlug),
+  ],
 );
 
 export const externalBookClubs = sqliteTable("external_book_clubs", {
@@ -140,7 +150,6 @@ export const externalBookClubs = sqliteTable("external_book_clubs", {
   curator: text("curator"),
   websiteUrl: text("website_url"),
   logoUrl: text("logo_url"),
-  cadence: text("cadence"),
   focus: text("focus"),
   eras: json<string[]>("eras"),
   sortOrder: integer("sort_order").notNull().default(0),
@@ -154,19 +163,12 @@ export const externalBookClubPicks = sqliteTable(
     id: idPk(),
     clubId: cascadeFk("club_id", () => externalBookClubs.id),
     bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
-    pickedAt: ts("picked_at"),
     pickMonth: integer("pick_month"),
     pickYear: integer("pick_year"),
     category: text("category"),
     officialUrl: text("official_url"),
     notes: text("notes"),
     curatorQuote: text("curator_quote"),
-    eraLabel: text("era_label"),
-    eraStartYear: integer("era_start_year"),
-    eraEndYear: integer("era_end_year"),
-    autoSource: text("auto_source"),
-    autoConfidence: real("auto_confidence"),
-    isAutoDiscovered: bool("is_auto_discovered").notNull().default(false),
     isPublished: bool("is_published").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
+import { Alert } from "react-native";
 
 export type SyncResource = "annotation" | "user_book" | "session" | "vocabulary" | "diary";
 export type SyncVerb = "create" | "update" | "delete";
@@ -29,13 +31,10 @@ interface SyncPushResponse {
 
 export type SyncTransport = (path: string, init: RequestInit) => Promise<Response>;
 
-const QUEUE_KEY = "sync_queue_v1";
 const MAX_BATCH = 500;
 
-let flushing = false;
-
-// Math.random id: nanoid is not installed and a native crypto dep is a device gate; a collision only replays as an idempotent no-op.
 const ID_ALPHABET = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict";
+/** The id a new row is saved under, made here so it can be written before the server answers. */
 export function clientId(): string {
   let out = "";
   for (let i = 0; i < 21; i++) {
@@ -44,20 +43,24 @@ export function clientId(): string {
   return out;
 }
 
-async function readQueue(): Promise<SyncOp[]> {
+/** Throws when the storage cannot be read, so nothing is written over a queue that was not seen. */
+async function readQueue(key: string): Promise<SyncOp[]> {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return [];
   try {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
+    return JSON.parse(raw) as SyncOp[];
+  } catch (error) {
+    Sentry.captureException(error);
+    await AsyncStorage.removeItem(key);
+    Alert.alert(
+      "Some changes were lost",
+      "Changes made on this phone that had not reached Foxing yet could not be read.",
+    );
     return [];
   }
 }
 
-async function writeQueue(ops: SyncOp[]): Promise<void> {
-  await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(ops));
-}
+const writeQueue = (key: string, ops: SyncOp[]) => AsyncStorage.setItem(key, JSON.stringify(ops));
 
 let chain: Promise<unknown> = Promise.resolve();
 function exclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -66,16 +69,16 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export function clearQueue(): Promise<void> {
-  return exclusive(() => AsyncStorage.removeItem(QUEUE_KEY));
-}
-
-export async function enqueue(input: {
-  resource: SyncResource;
-  verb: SyncVerb;
-  payload?: Record<string, unknown>;
-  id?: string;
-}): Promise<string> {
+/** `key` is where the signed-in reader's queue is kept. */
+export async function enqueue(
+  key: string,
+  input: {
+    resource: SyncResource;
+    verb: SyncVerb;
+    payload?: Record<string, unknown>;
+    id?: string;
+  },
+): Promise<void> {
   const op: SyncOp = {
     id: input.id ?? clientId(),
     resource: input.resource,
@@ -84,55 +87,67 @@ export async function enqueue(input: {
     payload: input.verb === "delete" ? input.payload : (input.payload ?? {}),
     clientTs: Date.now(),
   };
-  await exclusive(async () => writeQueue([...(await readQueue()), op]));
-  return op.id;
+  await exclusive(async () => writeQueue(key, [...(await readQueue(key)), op]));
 }
 
-// Flush in <=500 batches; applied and skipped ops are terminal and dropped, unanswered ops stay queued. The `flushing` latch makes it re-entrant safe.
+/**
+ * Sends the queue in batches. The server answers a batch op by op, in order; an answered op leaves the queue, whether it was applied
+ * or refused. One pass at a time: the caller sees to that. `answered` counts the ops the server settled.
+ */
 export async function flush(
+  key: string,
   transport: SyncTransport,
-): Promise<{ pushed: number; remaining: number; keptPrivate: string[] }> {
-  if (flushing) return { pushed: 0, remaining: (await readQueue()).length, keptPrivate: [] };
-  flushing = true;
-  let pushed = 0;
+): Promise<{ answered: number; keptPrivate: string[] }> {
+  let answered = 0;
   const keptPrivate: string[] = [];
-  try {
-    for (;;) {
-      const queue = await readQueue();
-      if (queue.length === 0) break;
-      const batch = queue.slice(0, MAX_BATCH);
-      let res: Response;
-      try {
-        res = await transport("/api/v1/sync", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ops: batch }),
-        });
-      } catch (e) {
-        console.warn("[sync-queue] flush network error:", e instanceof Error ? e.message : e);
-        break;
-      }
-      if (!res.ok) {
-        console.warn("[sync-queue] flush rejected:", res.status);
-        break;
-      }
-      const body = (await res.json().catch(() => null)) as SyncPushResponse | null;
-      const results = body?.results ?? [];
-      // An op the server marked retry (a store error) stays queued. Every other answer is final, a bad payload included,
-      // because it will not become valid on retry.
-      const answered = new Set(results.filter((r) => !r.retry).map((r) => r.id));
-      pushed += results.filter((r) => r.status === "applied").length;
-      for (const r of results) if (r.keptPrivate) keptPrivate.push(r.keptPrivate);
-      const rest = await exclusive(async () => {
-        const fresh = (await readQueue()).filter((op) => !answered.has(op.id));
-        await writeQueue(fresh);
-        return fresh;
+  for (;;) {
+    const batch = (await exclusive(() => readQueue(key))).slice(0, MAX_BATCH);
+    if (batch.length === 0) break;
+    let res: Response;
+    try {
+      res = await transport("/api/v1/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ops: batch }),
       });
-      // No forward progress: stop rather than hot-loop on a failing head op.
-      if (answered.size === 0 || rest.length === 0) break;
+    } catch {
+      // No connection: the queue waits for one.
+      break;
     }
-    return { pushed, remaining: (await readQueue()).length, keptPrivate };
-  } finally {
-    flushing = false;
+    if (!res.ok) {
+      // A signed-out reader, a full minute, or a server having a bad moment passes. Any other refusal of a whole batch is a bug.
+      if (res.status < 500 && res.status !== 401 && res.status !== 429)
+        Sentry.captureMessage(`sync refused: HTTP ${res.status}`, "error");
+      break;
+    }
+    const body = (await res.json().catch(() => null)) as SyncPushResponse | null;
+    // An op the server marked retry (a store error) stays queued, and so do the later ones on the same row, which must follow it.
+    const held = new Set<string>();
+    const settled = batch.map((op, i) => {
+      const result = body?.results[i];
+      if (!result || result.retry || held.has(op.id)) {
+        held.add(op.id);
+        return false;
+      }
+      // What the op said is the reader's own and is not reported.
+      if (result.error)
+        Sentry.captureMessage(
+          `sync op refused: ${op.resource} ${op.verb} ${result.error}`,
+          "error",
+        );
+      if (result.keptPrivate) keptPrivate.push(result.keptPrivate);
+      return true;
+    });
+    const done = settled.filter(Boolean).length;
+    answered += done;
+    // Ops are only ever added at the end, so the batch is still the head of the queue (or the queue was cleared).
+    const left = await exclusive(async () => {
+      const rest = (await readQueue(key)).filter((_, i) => !settled[i]);
+      await writeQueue(key, rest);
+      return rest.length;
+    });
+    // No forward progress: stop rather than hot-loop on a failing head op.
+    if (done === 0 || left === 0) break;
   }
+  return { answered, keptPrivate };
 }

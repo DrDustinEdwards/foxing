@@ -1,12 +1,14 @@
 // What a group's polls and meetings do by the clock, run by the five-minute job: a poll closes itself at its closing time, and a
 // meeting reminds its people a week and a day ahead. Each is written once whatever a second run does.
-import { chunked, rowsPerInsert, type Db } from "../db";
+import { insertChunks, type Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { notifications } from "../schema";
-import { finishPoll } from "./club-polls-meetings";
+import { DAY_MS } from "../time";
+import { finishPoll } from "./club-polls";
 import { bellAllows, knownZone } from "./push";
+import { dayOf } from "./read-schedule";
+import { each } from "./settle";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long after a reminder's moment a run may still write it: a missed sweep costs nothing, a late one says nothing stale. */
 const LATE_MS = 6 * 60 * 60 * 1000;
 
@@ -21,13 +23,17 @@ const AHEAD = [
  */
 export async function closeDuePolls(db: Db, nowMs: number, bucket?: R2Bucket): Promise<number> {
   let closed = 0;
-  for (const poll of await clubsRepo.listPollsDue(db, nowMs - DAY_MS, nowMs)) {
-    if (await finishPoll(db, poll, bucket)) closed += 1;
-  }
+  const due = await clubsRepo.listPollsDue(db, nowMs - DAY_MS, nowMs);
+  await each(
+    "poll_close",
+    due,
+    (poll) => poll.id,
+    async (poll) => {
+      if (await finishPoll(db, poll, bucket)) closed += 1;
+    },
+  );
   return closed;
 }
-
-const dayOf = (date: Date, timeZone: string) => date.toLocaleDateString("en-CA", { timeZone });
 
 /** "Thursday, January 7 at 7:00 PM", on the reader's own clock. */
 function when(date: Date, timeZone: string): string {
@@ -80,14 +86,14 @@ export async function writeMeetingReminders(db: Db, nowMs: number): Promise<numb
           createdAt: new Date(nowMs),
         };
       });
-    for (const chunk of chunked(rows, rowsPerInsert(7))) {
-      const made = await db
+    for (const insert of insertChunks(rows, (some) =>
+      db
         .insert(notifications)
-        .values(chunk)
+        .values(some)
         .onConflictDoNothing()
-        .returning({ id: notifications.id });
-      written += made.length;
-    }
+        .returning({ id: notifications.id }),
+    ))
+      written += (await insert).length;
   }
   return written;
 }

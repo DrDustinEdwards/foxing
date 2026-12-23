@@ -6,7 +6,7 @@ import type { BookRef, Order } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { confirmAct, Line, Problem } from "@/components/reads/lead-ui";
+import { confirmAct, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 import { shareFromApi } from "@/lib/share-file";
@@ -39,7 +39,7 @@ export function BookLinks({ book }: { book: BookRef }) {
         <Button
           label="Read it"
           accessibilityLabel={`Read ${book.title}`}
-          onPress={() => router.push(`/reader/${book.id}` as never)}
+          onPress={() => router.push(`/reader/${book.id}`)}
         />
         <Button
           quiet

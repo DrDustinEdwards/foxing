@@ -1,61 +1,52 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { useCountdown } from "@/components/reader/use-countdown";
 import type { SleepTimerOption } from "@/components/reader/sleep-timer-sheet";
 
-// Sleep timer, sheet visibility, active option, and remaining ms for the
-// countdown badge. The countdown itself is useCountdown (the read-aloud bar's too).
-export function useSleepTimer(
-  saveProgressRef: RefObject<() => void>,
-  setToast: (m: string) => void,
-) {
+/** The reader's one sleep timer: when it ends, reading aloud stops, the place is saved, and the book closes. */
+export function useSleepTimer({
+  saveProgress,
+  stopListening,
+  setToast,
+}: {
+  saveProgress: () => boolean;
+  stopListening: () => void;
+  setToast: (m: string) => void;
+}) {
   const router = useRouter();
   const [sleepSheetOpen, setSleepSheetOpen] = useState(false);
   const [sleepTimer, setSleepTimer] = useState<SleepTimerOption | null>(null);
-  const sleepNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const expireSleepTimer = useCallback(async () => {
-    setSleepTimer(null);
-    try {
-      saveProgressRef.current();
-    } catch {}
-    setToast("Your place is saved.");
-    // Brief delay so the toast registers before the reader unmounts and
-    // the library tab paints over it.
-    sleepNavTimerRef.current = setTimeout(() => {
-      router.replace("/(tabs)/library" as never);
-    }, 1200);
-  }, [router, saveProgressRef, setToast]);
-
-  const countdown = useCountdown(() => void expireSleepTimer());
-  const { start: startCountdown, cancel: cancelCountdown } = countdown;
-
-  const onPickSleepOption = useCallback(
-    (opt: SleepTimerOption) => {
-      setSleepSheetOpen(false);
-      cancelCountdown();
-      if (opt.kind === "cancel") {
-        setSleepTimer(null);
-        return;
-      }
-      setSleepTimer(opt);
-      if (opt.kind !== "end_of_chapter") startCountdown(opt.minutes * 60_000);
-    },
-    [cancelCountdown, startCountdown],
-  );
-
+  const leaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
-      if (sleepNavTimerRef.current) clearTimeout(sleepNavTimerRef.current);
+      if (leaveRef.current) clearTimeout(leaveRef.current);
     },
     [],
   );
+
+  const expireSleepTimer = useCallback(() => {
+    setSleepTimer(null);
+    stopListening();
+    if (saveProgress()) setToast("Your place is saved.");
+    // Long enough to read the toast before the library covers it.
+    leaveRef.current = setTimeout(() => router.replace("/(tabs)/library"), 1200);
+  }, [router, saveProgress, stopListening, setToast]);
+
+  const { remainingMs, start, cancel } = useCountdown(expireSleepTimer);
+
+  /** Sets the timer; null turns it off. */
+  function onPickSleepOption(option: SleepTimerOption | null) {
+    setSleepSheetOpen(false);
+    setSleepTimer(option);
+    if (option?.kind === "minutes") start(option.minutes * 60_000);
+    else cancel();
+  }
 
   return {
     sleepSheetOpen,
     setSleepSheetOpen,
     sleepTimer,
-    sleepRemainingMs: countdown.remainingMs,
+    sleepRemainingMs: remainingMs,
     expireSleepTimer,
     onPickSleepOption,
   };

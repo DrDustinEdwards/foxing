@@ -2,20 +2,21 @@
 // have not finished, across all their reads and the writers they follow, with the leaders' new notes, a changed schedule and a read about to start folded in.
 // Nothing is written when there is nothing to say. It names reads and chapters only, never the text of a note, post or chapter.
 import { dayKey } from "@dustinedwards/site-runtime/time";
-import type { Db } from "../db";
+import { insertChunks, type Db } from "../db";
 import * as notificationsRepo from "../repositories/notifications";
 import * as todayRepo from "../repositories/today";
 import type { SeatChapter, SeatRead } from "../repositories/today";
 import { notifications } from "../schema";
 import type { NotificationType } from "../enums";
+import { DAY_MS } from "../time";
 import { dailyMessageDue, dailyTimeLastCame, knownZone } from "./push";
 
 /** How long after a reader's chosen time a run may still write their message: six sweeps, so a missed one costs nothing. */
 const DUE_WINDOW_MINUTES = 30;
 /** A reader who has never had a daily message is told about the last day only. */
-const FIRST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+const FIRST_LOOKBACK_MS = DAY_MS;
 /** "Starts tomorrow" covers a first chapter opening within this long. */
-const STARTING_WITHIN_MS = 24 * 60 * 60 * 1000;
+const STARTING_WITHIN_MS = DAY_MS;
 
 export type DailyParts = {
   /** Chapters opened since the last message and not finished, in read then chapter order. */
@@ -33,16 +34,31 @@ export type DailyMessage = {
   data: { readId: string; chapterId?: string };
 };
 
-const names = (reads: SeatRead[]) => [...new Set(reads.map((r) => r.title))].join(", ");
+const listed = new Intl.ListFormat("en", { type: "conjunction" });
+const names = (reads: SeatRead[]) => listed.format(new Set(reads.map((r) => r.title)));
 
 /** The message for one reader, or null when there is nothing to say. */
 export function composeDaily(parts: DailyParts): DailyMessage | null {
   const { opened, noted, changed, starting } = parts;
+  // The first of these with anything in it leads when no chapter opened: its line, its type, and its read.
   const extras = [
-    noted.length > 0 ? `New notes from the leader in ${names(noted)}.` : null,
-    changed.length > 0 ? `The schedule changed in ${names(changed)}.` : null,
-    starting.length > 0 ? `${names(starting)} starts within a day.` : null,
-  ].filter((line): line is string => line !== null);
+    {
+      type: "read_starting" as const,
+      reads: starting,
+      line: `${names(starting)} ${new Set(starting.map((r) => r.title)).size > 1 ? "start" : "starts"} within a day.`,
+    },
+    {
+      type: "leader_note" as const,
+      reads: noted,
+      line: `New notes from the leader in ${names(noted)}.`,
+    },
+    {
+      type: "read_changed" as const,
+      reads: changed,
+      line: `The schedule changed in ${names(changed)}.`,
+    },
+  ].filter((extra) => extra.reads.length > 0);
+  const lines = extras.map((extra) => extra.line);
 
   if (opened.length > 0) {
     const first = opened[0];
@@ -60,19 +76,17 @@ export function composeDaily(parts: DailyParts): DailyMessage | null {
     return {
       type: "chapter_open",
       title,
-      body: [...list, ...extras].join("\n") || null,
+      body: [...list, ...lines].join("\n") || null,
       data: { readId: first.read.readId, chapterId: first.chapter.chapterId },
     };
   }
-  const lead = starting[0] ?? noted[0] ?? changed[0];
+  const [lead] = extras;
   if (!lead) return null;
-  const type =
-    starting.length > 0 ? "read_starting" : noted.length > 0 ? "leader_note" : "read_changed";
   return {
-    type,
-    title: extras[0],
-    body: extras.slice(1).join("\n") || null,
-    data: { readId: lead.readId },
+    type: lead.type,
+    title: lead.line,
+    body: lines.slice(1).join("\n") || null,
+    data: { readId: lead.reads[0].readId },
   };
 }
 
@@ -97,22 +111,31 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
     todayRepo.readChangesSince(db, userIds, nowMs - 7 * FIRST_LOOKBACK_MS),
   ]);
 
-  let written = 0;
+  const seatsOf = byKey(seats, (s) => s.userId);
+  const chaptersOf = byKey(chapters, (c) => `${c.userId}|${c.readId}`);
+  const freedOf = byKey(freed, (f) => f.read.userId);
+  const rows: (typeof notifications.$inferInsert)[] = [];
   for (const reader of due) {
     const since = lastAt.get(reader.userId) ?? nowMs - FIRST_LOOKBACK_MS;
     // A read whose bell the reader turned down is left out of their daily message.
-    const mine = seats.filter((s) => s.userId === reader.userId && s.notify === "all");
+    const mine = (seatsOf.get(reader.userId) ?? []).filter((s) => s.notify === "all");
     const parts: DailyParts = { opened: [], noted: [], changed: [], starting: [] };
     for (const read of mine) {
       // A seat taken since the last message hears only of what opened after it was taken.
       const from = Math.max(since, read.joinedAt?.getTime() ?? 0);
-      const own = chapters.filter((c) => c.userId === reader.userId && c.readId === read.readId);
+      const own = chaptersOf.get(`${reader.userId}|${read.readId}`) ?? [];
       for (const chapter of own) {
         const opens = chapter.opensAt?.getTime() ?? null;
         if (opens !== null && opens > from && opens <= nowMs && !chapter.finishedAt)
           parts.opened.push({ read, chapter });
       }
-      if (notes.some((n) => n.readId === read.readId && n.newest.getTime() > from))
+      // Notes that are all a leader's own are no news to them.
+      if (
+        notes.some(
+          (n) =>
+            n.readId === read.readId && n.newest.getTime() > from && n.authors !== reader.userId,
+        )
+      )
         parts.noted.push(read);
       if (
         changes.some(
@@ -124,49 +147,62 @@ export async function writeDailyMessages(db: Db, nowMs: number): Promise<DailyRe
       if (firstOpens !== null && firstOpens > nowMs && firstOpens - nowMs <= STARTING_WITHIN_MS)
         parts.starting.push(read);
     }
-    for (const { read, chapter } of freed) {
+    for (const { read, chapter } of freedOf.get(reader.userId) ?? []) {
       const from = Math.max(since, read.joinedAt?.getTime() ?? 0);
-      if (read.userId === reader.userId && chapter.opensAt!.getTime() > from && !chapter.finishedAt)
+      if (chapter.opensAt!.getTime() > from && !chapter.finishedAt)
         parts.opened.push({ read, chapter });
     }
     const message = composeDaily(parts);
     if (!message) continue;
-    const rows = await db
-      .insert(notifications)
-      .values({
-        userId: reader.userId,
-        ...message,
-        // One for each coming of the reader's daily time, whatever a second run or a second Worker does, and
-        // whichever side of midnight the run falls on.
-        dedupeKey: `daily:${dayKey(new Date(dailyTimeLastCame(nowMs, reader.timezone, reader.prefs)), reader.timezone)}`,
-        createdAt: new Date(nowMs),
-      })
-      .onConflictDoNothing()
-      .returning({ id: notifications.id });
-    written += rows.length;
+    rows.push({
+      userId: reader.userId,
+      ...message,
+      // One for each coming of the reader's daily time, whatever a second run or a second Worker does, and
+      // whichever side of midnight the run falls on.
+      dedupeKey: `daily:${dayKey(new Date(dailyTimeLastCame(nowMs, reader.timezone, reader.prefs)), reader.timezone)}`,
+      createdAt: new Date(nowMs),
+    });
   }
-  return { due: due.length, written };
+  return { due: due.length, written: await tellOnce(db, rows) };
+}
+
+function byKey<Row>(rows: Row[], key: (row: Row) => string): Map<string, Row[]> {
+  const map = new Map<string, Row[]>();
+  for (const row of rows) {
+    const same = map.get(key(row));
+    if (same) same.push(row);
+    else map.set(key(row), [row]);
+  }
+  return map;
+}
+
+/** Writes the notices whose dedupe key is new, and says how many those were. */
+async function tellOnce(db: Db, rows: (typeof notifications.$inferInsert)[]): Promise<number> {
+  let written = 0;
+  for (const insert of insertChunks(rows, (chunk) =>
+    db
+      .insert(notifications)
+      .values(chunk)
+      .onConflictDoNothing()
+      .returning({ id: notifications.id }),
+  ))
+    written += (await insert).length;
+  return written;
 }
 
 /** Tells a read's leader, once, that a chapter due to open within a day is not ready. It opens when it is, so readers wait on them. */
 export async function writeChapterNotReady(db: Db, nowMs: number): Promise<number> {
   const late = await todayRepo.chaptersNotReady(db, nowMs, STARTING_WITHIN_MS);
-  let written = 0;
-  for (const c of late) {
-    const rows = await db
-      .insert(notifications)
-      .values({
-        userId: c.leaderId,
-        type: "chapter_not_ready",
-        title: `${c.chapterTitle} is not ready`,
-        body: `It is due to open in ${c.readTitle} within a day, and opens once it is ready.`,
-        data: { readId: c.readId, chapterId: c.chapterId },
-        dedupeKey: `not-ready:${c.readId}:${c.chapterId}`,
-        createdAt: new Date(nowMs),
-      })
-      .onConflictDoNothing()
-      .returning({ id: notifications.id });
-    written += rows.length;
-  }
-  return written;
+  return tellOnce(
+    db,
+    late.map((c) => ({
+      userId: c.leaderId,
+      type: "chapter_not_ready",
+      title: `${c.chapterTitle} is not ready`,
+      body: `It is due to open in ${c.readTitle} within a day, and opens once it is ready.`,
+      data: { readId: c.readId, chapterId: c.chapterId },
+      dedupeKey: `not-ready:${c.readId}:${c.chapterId}`,
+      createdAt: new Date(nowMs),
+    })),
+  );
 }

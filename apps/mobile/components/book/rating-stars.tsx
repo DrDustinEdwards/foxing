@@ -3,8 +3,18 @@ import { Pressable, View } from "react-native";
 import { useColors } from "@/constants/colors";
 
 /** A rating in half-stars (1 to 10), shown as five stars. */
-export function RatingStars({ ratingHalf, size = 10 }: { ratingHalf: number; size?: number }) {
+export function RatingStars({
+  ratingHalf,
+  size = 10,
+  color,
+}: {
+  ratingHalf: number;
+  size?: number;
+  /** The rating color, unless the stars sit on artwork of their own. */
+  color?: string;
+}) {
   const colors = useColors();
+  const fill = color ?? colors.brandSecondary;
   return (
     <View
       className="flex-row"
@@ -14,11 +24,11 @@ export function RatingStars({ ratingHalf, size = 10 }: { ratingHalf: number; siz
     >
       {[1, 2, 3, 4, 5].map((n) =>
         n * 2 - 1 === ratingHalf ? (
-          <StarHalf key={n} color={colors.brandSecondary} size={size} weight="fill" />
+          <StarHalf key={n} color={fill} size={size} weight="fill" />
         ) : (
           <Star
             key={n}
-            color={colors.brandSecondary}
+            color={fill}
             size={size}
             weight={n * 2 <= ratingHalf ? "fill" : "regular"}
           />
@@ -31,7 +41,7 @@ export function RatingStars({ ratingHalf, size = 10 }: { ratingHalf: number; siz
 /** Five stars to press, a half at a time; pressing the rating already given clears it. */
 export function HalfStarRow({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const colors = useColors();
-  const SIZE = 32;
+  const SIZE = 44;
   return (
     <View
       className="flex-row"
@@ -49,18 +59,16 @@ export function HalfStarRow({ value, onChange }: { value: number; onChange: (n: 
           <View key={n} style={{ flexDirection: "row", position: "relative" }}>
             <Pressable
               onPress={() => onChange(value === n - 0.5 ? 0 : n - 0.5)}
-              hitSlop={4}
               accessibilityRole="radio"
               accessibilityLabel={`${n - 0.5} stars`}
-              accessibilityState={{ selected: half }}
+              accessibilityState={{ checked: value === n - 0.5 }}
               style={{ width: SIZE / 2, height: SIZE, zIndex: 1 }}
             />
             <Pressable
               onPress={() => onChange(value === n ? 0 : n)}
-              hitSlop={4}
               accessibilityRole="radio"
               accessibilityLabel={`${n} ${n === 1 ? "star" : "stars"}`}
-              accessibilityState={{ selected: filled }}
+              accessibilityState={{ checked: value === n }}
               style={{ width: SIZE / 2, height: SIZE, zIndex: 1 }}
             />
             <View

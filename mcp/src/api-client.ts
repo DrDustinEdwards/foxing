@@ -4,6 +4,7 @@
  * Worker may do; it is never the client's OAuth token (no token passthrough).
  */
 
+import type { ApiCallResult } from "@dustinedwards/site-runtime/admin-mcp-kit";
 import { ApiLegError, callApi } from "@dustinedwards/site-runtime/mcp-server";
 import { readProblem } from "@dustinedwards/site-runtime/http-errors";
 
@@ -15,30 +16,23 @@ export interface ApiEnv {
   FOXING_ADMIN_ID: string;
 }
 
-export interface ApiCallResult {
-  status: number;
-  ok: boolean;
-  data?: unknown;
-  /** On failure, the API's message VERBATIM. Never summarized or softened. */
-  error?: string;
-  code?: string;
-  details?: unknown;
-}
-
 export { ApiLegError };
 
-export const ACTOR_HEADER = "X-Foxing-Admin-Id";
+/** This server's version, in its MCP server info and in the user agent the API logs. */
+export const VERSION = "1.0.0";
+
+const ACTOR_HEADER = "X-Foxing-Admin-Id";
 const LEG = {
   binding: "FOXING",
   token: "ADMIN_OPERATOR_TOKEN",
   api: "The Foxing admin API",
-  userAgent: "foxing-admin-mcp/0.1",
+  userAgent: `foxing-admin-mcp/${VERSION}`,
   require: ["FOXING_ADMIN_ID"],
 };
 
 export type Query = Record<string, string | number | undefined>;
 
-/** One request to the admin API (`path` under /api/v1/admin). The API's JSON comes back as sent. */
+/** One request to the admin API (`path` under /api/v1/admin). The API's JSON, and its message on a failure, come back as sent. */
 export async function callAdmin(
   env: Partial<ApiEnv>,
   method: "GET" | "POST" | "PATCH",

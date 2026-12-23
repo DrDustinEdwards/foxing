@@ -9,8 +9,14 @@ import { decodeHTML } from "entities";
 import { Parser } from "htmlparser2";
 import { extractChapters } from "./epub-chapters";
 import { explodeEpub } from "./epub-explode";
-import { archivePath, readPackage } from "./epub-package";
-import { cleanMarkup, heldBytes, openZipBytes } from "./release-text";
+import { archivePath, localName as local, readPackage, urlPath } from "./epub-package";
+import {
+  cleanMarkup,
+  escapeAttribute as escAttr,
+  escapeText as escText,
+  heldBytes,
+  openZipBytes,
+} from "./release-text";
 import { refuseDrm } from "./uploads";
 
 export interface ImportedRelease {
@@ -30,27 +36,38 @@ const VOID = new Set(["area", "br", "col", "hr", "img", "input", "link", "meta",
 const MARK = "\u0001";
 const SEP = "\u0002";
 
-const local = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
-const escText = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const escAttr = (s: string) => escText(s).replaceAll('"', "&quot;");
-const urlPath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
-
 /** A relative reference as an archive path and its fragment; null for one that cannot be read. */
 function resolve(fromFile: string, ref: string): { path: string; fragment: string } | null {
   const hash = ref.indexOf("#");
-  const fragment = hash < 0 ? "" : ref.slice(hash + 1);
-  const raw = (hash < 0 ? ref : ref.slice(0, hash)).split("?")[0];
-  if (!raw) return { path: fromFile, fragment };
   try {
-    return {
-      path: archivePath(fromFile, decodeURIComponent(raw)),
-      fragment,
-    };
+    const fragment = hash < 0 ? "" : decodeURIComponent(ref.slice(hash + 1));
+    const raw = (hash < 0 ? ref : ref.slice(0, hash)).split("?")[0];
+    return { path: raw ? archivePath(fromFile, decodeURIComponent(raw)) : fromFile, fragment };
   } catch {
     return null;
   }
 }
+
+type Resources = Map<string, Uint8Array>;
+
+/** A reference from one of the book's files to a resource it carries, as written from a chapter; null for anything else. */
+function assetUrl(resources: Resources, file: string, ref: string): string | null {
+  if (ref.startsWith("#") || /^data:/i.test(ref)) return ref;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith("//")) return null;
+  const to = resolve(file, ref);
+  if (!to || !resources.has(`res/${to.path}`)) return null;
+  return urlPath(`res/${to.path}`) + (to.fragment ? `#${encodeURIComponent(to.fragment)}` : "");
+}
+
+/** A stylesheet with every address in it pointed at the book's own files: another site would learn who opens the book. */
+const cleanCss = (css: string, address: (ref: string) => string | null) =>
+  css
+    // An @import may name its sheet as a plain string; as url() it is read with the rest.
+    .replace(/(@import\s+)(["'])([^"']*)\2/gi, '$1url("$3")')
+    .replace(/url\(\s*(["']?)([^"')]*)\1\s*\)/gi, (_m, _q, ref: string) => {
+      const to = address(ref.trim());
+      return to ? `url("${to}")` : "none";
+    });
 
 interface Chapter {
   title: string;
@@ -63,6 +80,209 @@ interface Chapter {
   hasContent: boolean;
   wrapperOpen: boolean;
   files: Set<string>;
+}
+
+/** What the files of one book share while they are read in order: the chapter being written, and where each file and id went. */
+interface Book {
+  at: { cur: Chapter | null };
+  /** Text ahead of any chapter is the first one's. */
+  first: Chapter;
+  inSpine: Set<string>;
+  resources: Resources;
+  /** Keyed "file#id". */
+  idChapter: Map<string, Chapter>;
+  fileChapter: Map<string, Chapter>;
+}
+
+/** Writes one file into the chapters it holds: `top` starts at its beginning, `splits` at the elements carrying their ids. */
+function splitFile(
+  { at, first, inSpine, resources, idChapter, fileChapter }: Book,
+  file: string,
+  source: string,
+  top: Chapter | null,
+  splits: Map<string, Chapter>,
+) {
+  const sheets: string[] = [];
+  const styles: string[] = [];
+  const namespaces = new Map<string, string>();
+  let bodyAttrs = "";
+  const hasBody = /<(?:[\w-]+:)?body[\s>]/i.test(source);
+  let inBody = false;
+  let depth = 0;
+  let headStyle: string[] | null = null;
+  let inCdata = false;
+  // Elements open inside the body. `written` is false while the tag waits for the first real content of its piece.
+  const open: {
+    name: string;
+    full: string;
+    noId: string;
+    anchor: string | null;
+    written: boolean;
+  }[] = [];
+
+  const asset = (ref: string) => assetUrl(resources, file, ref);
+  const cssUrls = (css: string) => cleanCss(css, asset);
+
+  /** One attribute as written out, a link mark, or nothing when it is dropped. */
+  const attribute = (tag: string, name: string, raw: string): string => {
+    const value = decodeHTML(raw).replaceAll(MARK, "").replaceAll(SEP, "");
+    const key = local(name);
+    const plain = (v: string) => ` ${name}="${escAttr(v)}"`;
+    if (key === "href" && (tag === "a" || tag === "area")) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return plain(value);
+      const to = resolve(file, value);
+      if (!to) return "";
+      if (inSpine.has(to.path)) return `${MARK}${to.path}${SEP}${to.fragment}${MARK}`;
+      const picture = asset(value);
+      return picture ? plain(picture) : "";
+    }
+    if (key === "href" || key === "src" || key === "poster") {
+      const to = asset(value);
+      return to === null ? "" : plain(to);
+    }
+    if (key === "srcset") {
+      const kept = value
+        .split(",")
+        .map((part) => part.trim().split(/\s+/))
+        .map(([ref, ...size]) => [asset(ref ?? ""), ...size])
+        .filter(([ref]) => ref)
+        .map((part) => part.join(" "));
+      return kept.length ? plain(kept.join(", ")) : "";
+    }
+    if (key === "style") return plain(cssUrls(value));
+    return plain(value);
+  };
+
+  /** Brings this file into the chapter: a later file keeps its own body's class on a wrapper, and the open elements open again. */
+  const join = (c: Chapter) => {
+    if (c.files.has(file)) return;
+    c.files.add(file);
+    if (c.out.length) {
+      c.out.push(`<div${bodyAttrs}>`);
+      c.wrapperOpen = true;
+    } else c.bodyAttrs = bodyAttrs;
+    if (!fileChapter.has(file)) fileChapter.set(file, c);
+    for (const s of sheets) c.sheets.add(s);
+    for (const s of styles) if (!c.styles.includes(s)) c.styles.push(s);
+    for (const [k, v] of namespaces) c.namespaces.set(k, v);
+    for (const el of open) {
+      c.out.push(`<${el.name}${el.written ? el.noId : el.full}>`);
+      if (!el.written && el.anchor !== null && !idChapter.has(`${file}#${el.anchor}`))
+        idChapter.set(`${file}#${el.anchor}`, c);
+      el.written = true;
+    }
+  };
+  /** Markup without content waits: no file joins a chapter until something is in it. Text ahead of the first chapter is the first's. */
+  const write = (markup: string, content: boolean): boolean => {
+    const c = (at.cur ??= first);
+    if (!c.files.has(file)) {
+      if (!content) return false;
+      join(c);
+    }
+    c.out.push(markup);
+    if (content) c.hasContent = true;
+    return true;
+  };
+  const endPiece = () => {
+    const c = at.cur;
+    if (!c) return;
+    if (c.files.has(file)) for (const el of [...open].reverse()) c.out.push(`</${el.name}>`);
+    if (c.wrapperOpen) c.out.push("</div>");
+    c.wrapperOpen = false;
+  };
+
+  new Parser(
+    {
+      onopentag(name, attrs) {
+        const tag = local(name);
+        depth++;
+        if (!inBody) {
+          if (depth === 1) {
+            for (const [k, v] of Object.entries(attrs))
+              if (k.startsWith("xmlns:")) namespaces.set(k, decodeHTML(v));
+          }
+          if (tag === "body" || (depth === 1 && !hasBody)) {
+            inBody = true;
+            if (tag === "body")
+              for (const [k, v] of Object.entries(attrs))
+                if (local(k) !== "id" && !local(k).startsWith("on"))
+                  bodyAttrs += ` ${k}="${escAttr(decodeHTML(v))}"`;
+            if (top) at.cur = top;
+          } else if (tag === "link" && /stylesheet/i.test(attrs["rel"] ?? "") && attrs["href"]) {
+            const to = asset(decodeHTML(attrs["href"]));
+            if (to) sheets.push(to);
+          } else if (tag === "style") headStyle = [];
+          return;
+        }
+        const id = attrs["id"] ?? attrs["xml:id"];
+        const anchor =
+          id !== undefined
+            ? decodeHTML(id)
+            : tag === "a" && attrs["name"]
+              ? decodeHTML(attrs["name"])
+              : null;
+        const starts = anchor === null ? undefined : splits.get(anchor);
+        if (starts) {
+          splits.delete(anchor!); // a repeated id splits once
+          if (starts !== at.cur) {
+            endPiece();
+            at.cur = starts;
+            join(starts);
+          }
+        }
+        let full = "";
+        let noId = "";
+        for (const [k, v] of Object.entries(attrs)) {
+          const written = attribute(tag, k, v);
+          full += written;
+          if (local(k) !== "id") noId += written;
+        }
+        const written = write(
+          `<${name}${full}>`,
+          tag === "img" || tag === "image" || tag === "svg",
+        );
+        if (written && anchor !== null && !idChapter.has(`${file}#${anchor}`))
+          idChapter.set(`${file}#${anchor}`, at.cur!);
+        open.push({ name, full, noId, anchor, written });
+      },
+      onclosetag(name) {
+        depth--;
+        if (!inBody) {
+          if (headStyle && local(name) === "style") {
+            styles.push(cssUrls(headStyle.join("")));
+            headStyle = null;
+          }
+          return;
+        }
+        if (depth === 0 || (hasBody && local(name) === "body" && open.length === 0)) {
+          endPiece();
+          inBody = false;
+          return;
+        }
+        const el = open.pop();
+        if (!el?.written) return;
+        // An element that cannot hold anything is written closed, so no reader takes <br> for an open one.
+        const out = at.cur!.out;
+        if (VOID.has(local(name)) && out.at(-1) === `<${el.name}${el.full}>`)
+          out[out.length - 1] = `<${el.name}${el.full}/>`;
+        else out.push(`</${name}>`);
+      },
+      oncdatastart() {
+        inCdata = true;
+      },
+      oncdataend() {
+        inCdata = false;
+      },
+      ontext(raw) {
+        if (headStyle) return void headStyle.push(raw);
+        if (!inBody) return;
+        const value = (inCdata ? raw : decodeHTML(raw)).replaceAll(MARK, "").replaceAll(SEP, "");
+        write(escText(value), /\S/.test(value));
+      },
+    },
+    { xmlMode: true, decodeEntities: false, recognizeSelfClosing: true },
+  ).end(source);
+  if (inBody) endPiece(); // a file that ends with elements still open
 }
 
 /** Puts each chapter's id where splitEpub left its place in the list. */
@@ -120,6 +340,13 @@ export async function splitEpub(
       resourceTypes.set(`res/${r.href}`, r.type);
     }
   }
+  // A stylesheet's own addresses stay as written, from where it sits, when the book has the file.
+  for (const [path, type] of resourceTypes)
+    if (type === "text/css") {
+      const sheet = path.slice("res/".length);
+      const css = cleanCss(text(sheet), (ref) => (assetUrl(resources, sheet, ref) ? ref : null));
+      resources.set(path, new TextEncoder().encode(css));
+    }
   const reading = manifest.readingOrder.map((r) => r.href);
   const spine = [...reading, ...later];
   const inSpine = new Set(spine);
@@ -140,9 +367,10 @@ export async function splitEpub(
     files: new Set(),
   }));
   if (!chapters.length) throw new Error("no readable text");
-  const at: { cur: Chapter | null } = { cur: null };
-  const idChapter = new Map<string, Chapter>(); // "file#id"
+  const idChapter = new Map<string, Chapter>();
   const fileChapter = new Map<string, Chapter>();
+  const at: Book["at"] = { cur: null };
+  const book: Book = { at, first: chapters[0], inSpine, resources, idChapter, fileChapter };
 
   for (const file of spine) {
     const type = typeOf.get(file) ?? XHTML;
@@ -159,7 +387,6 @@ export async function splitEpub(
       fileChapter.set(file, c);
       continue;
     }
-    const source = text(file);
     // The chapters that start in this file: at its top, or at the element carrying an id.
     let top: Chapter | null = null;
     const splits = new Map<string, Chapter>();
@@ -168,198 +395,7 @@ export async function splitEpub(
       if (e.fragment === null) top = chapters[i];
       else splits.set(e.fragment, chapters[i]);
     });
-
-    const sheets: string[] = [];
-    const styles: string[] = [];
-    const namespaces = new Map<string, string>();
-    let bodyAttrs = "";
-    const hasBody = /<(?:[\w-]+:)?body[\s>]/i.test(source);
-    let inBody = false;
-    let depth = 0;
-    let headStyle: string[] | null = null;
-    let inCdata = false;
-    // Elements open inside the body. `written` is false while the tag waits for the first real content of its piece.
-    const open: {
-      name: string;
-      full: string;
-      noId: string;
-      anchor: string | null;
-      written: boolean;
-    }[] = [];
-
-    const asset = (ref: string): string | null => {
-      if (ref.startsWith("#") || /^data:/i.test(ref)) return ref;
-      if (/^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith("//")) return null;
-      const to = resolve(file, ref);
-      if (!to || !resources.has(`res/${to.path}`)) return null;
-      return urlPath(`res/${to.path}`) + (to.fragment ? `#${to.fragment}` : "");
-    };
-    const cssUrls = (css: string) =>
-      css.replace(/url\(\s*(["']?)([^"')]*)\1\s*\)/gi, (_m, _q, ref: string) => {
-        const to = asset(ref.trim());
-        return to ? `url("${to}")` : "none";
-      });
-
-    /** One attribute as written out, a link mark, or nothing when it is dropped. */
-    const attribute = (tag: string, name: string, raw: string): string => {
-      const value = decodeHTML(raw).replaceAll(MARK, "").replaceAll(SEP, "");
-      const key = local(name);
-      const plain = (v: string) => ` ${name}="${escAttr(v)}"`;
-      if (key === "href" && (tag === "a" || tag === "area")) {
-        if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return plain(value);
-        const to = resolve(file, value);
-        if (!to) return "";
-        if (inSpine.has(to.path)) return `${MARK}${to.path}${SEP}${to.fragment}${MARK}`;
-        const picture = asset(value);
-        return picture ? plain(picture) : "";
-      }
-      if (key === "href" || key === "src" || key === "poster") {
-        const to = asset(value);
-        return to === null ? "" : plain(to);
-      }
-      if (key === "srcset") {
-        const kept = value
-          .split(",")
-          .map((part) => part.trim().split(/\s+/))
-          .map(([ref, ...size]) => [asset(ref ?? ""), ...size])
-          .filter(([ref]) => ref)
-          .map((part) => part.join(" "));
-        return kept.length ? plain(kept.join(", ")) : "";
-      }
-      if (key === "style") return plain(cssUrls(value));
-      return plain(value);
-    };
-
-    /** Brings this file into the chapter: a later file keeps its own body's class on a wrapper, and the open elements open again. */
-    const join = (c: Chapter) => {
-      if (c.files.has(file)) return;
-      c.files.add(file);
-      if (c.out.length) {
-        c.out.push(`<div${bodyAttrs}>`);
-        c.wrapperOpen = true;
-      } else c.bodyAttrs = bodyAttrs;
-      if (!fileChapter.has(file)) fileChapter.set(file, c);
-      for (const s of sheets) c.sheets.add(s);
-      for (const s of styles) if (!c.styles.includes(s)) c.styles.push(s);
-      for (const [k, v] of namespaces) c.namespaces.set(k, v);
-      for (const el of open) {
-        c.out.push(`<${el.name}${el.written ? el.noId : el.full}>`);
-        if (!el.written && el.anchor !== null && !idChapter.has(`${file}#${el.anchor}`))
-          idChapter.set(`${file}#${el.anchor}`, c);
-        el.written = true;
-      }
-    };
-    /** Markup without content waits: no file joins a chapter until something is in it. Text ahead of the first chapter is the first's. */
-    const write = (markup: string, content: boolean): boolean => {
-      const c = (at.cur ??= chapters[0]);
-      if (!c.files.has(file)) {
-        if (!content) return false;
-        join(c);
-      }
-      c.out.push(markup);
-      if (content) c.hasContent = true;
-      return true;
-    };
-    const endPiece = () => {
-      const c = at.cur;
-      if (!c) return;
-      if (c.files.has(file)) for (const el of [...open].reverse()) c.out.push(`</${el.name}>`);
-      if (c.wrapperOpen) c.out.push("</div>");
-      c.wrapperOpen = false;
-    };
-
-    new Parser(
-      {
-        onopentag(name, attrs) {
-          const tag = local(name);
-          depth++;
-          if (!inBody) {
-            if (depth === 1) {
-              for (const [k, v] of Object.entries(attrs))
-                if (k.startsWith("xmlns:")) namespaces.set(k, decodeHTML(v));
-            }
-            if (tag === "body" || (depth === 1 && !hasBody)) {
-              inBody = true;
-              if (tag === "body")
-                for (const [k, v] of Object.entries(attrs))
-                  if (local(k) !== "id" && !local(k).startsWith("on"))
-                    bodyAttrs += ` ${k}="${escAttr(decodeHTML(v))}"`;
-              if (top) at.cur = top;
-            } else if (tag === "link" && /stylesheet/i.test(attrs["rel"] ?? "") && attrs["href"]) {
-              const to = asset(decodeHTML(attrs["href"]));
-              if (to) sheets.push(to);
-            } else if (tag === "style") headStyle = [];
-            return;
-          }
-          const id = attrs["id"] ?? attrs["xml:id"];
-          const anchor =
-            id !== undefined
-              ? decodeHTML(id)
-              : tag === "a" && attrs["name"]
-                ? decodeHTML(attrs["name"])
-                : null;
-          const starts = anchor === null ? undefined : splits.get(anchor);
-          if (starts) {
-            splits.delete(anchor!); // a repeated id splits once
-            if (starts !== at.cur) {
-              endPiece();
-              at.cur = starts;
-              join(starts);
-            }
-          }
-          let full = "";
-          let noId = "";
-          for (const [k, v] of Object.entries(attrs)) {
-            const written = attribute(tag, k, v);
-            full += written;
-            if (local(k) !== "id") noId += written;
-          }
-          const written = write(
-            `<${name}${full}>`,
-            tag === "img" || tag === "image" || tag === "svg",
-          );
-          if (written && anchor !== null && !idChapter.has(`${file}#${anchor}`))
-            idChapter.set(`${file}#${anchor}`, at.cur!);
-          open.push({ name, full, noId, anchor, written });
-        },
-        onclosetag(name) {
-          depth--;
-          if (!inBody) {
-            if (headStyle && local(name) === "style") {
-              styles.push(cssUrls(headStyle.join("")));
-              headStyle = null;
-            }
-            return;
-          }
-          if (depth === 0 || (hasBody && local(name) === "body" && open.length === 0)) {
-            endPiece();
-            inBody = false;
-            return;
-          }
-          const el = open.pop();
-          if (!el?.written) return;
-          // An element that cannot hold anything is written closed, so no reader takes <br> for an open one.
-          const out = at.cur!.out;
-          if (VOID.has(local(name)) && out.at(-1) === `<${el.name}${el.full}>`)
-            out[out.length - 1] = `<${el.name}${el.full}/>`;
-          else out.push(`</${name}>`);
-        },
-        oncdatastart() {
-          inCdata = true;
-        },
-        oncdataend() {
-          inCdata = false;
-        },
-        ontext(raw) {
-          if (headStyle) return void headStyle.push(raw);
-          if (!inBody) return;
-          const value = (inCdata ? raw : decodeHTML(raw)).replaceAll(MARK, "").replaceAll(SEP, "");
-          write(escText(value), /\S/.test(value));
-        },
-      },
-      { xmlMode: true, decodeEntities: false, recognizeSelfClosing: true },
-    ).end(source);
-    if (inBody) endPiece(); // a file that ends with elements still open
+    splitFile(book, file, text(file), top, splits);
     if (!fileChapter.has(file) && at.cur) fileChapter.set(file, at.cur);
   }
 

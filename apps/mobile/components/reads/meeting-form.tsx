@@ -15,7 +15,7 @@ import {
 import type { MeetingRepeat, MeetingScope, ReadMeeting } from "@foxing/types";
 import { useState } from "react";
 import { View } from "react-native";
-import { Choice, Line, ShowMore, TextField } from "@/components/reads/lead-ui";
+import { Choice, Line, ShowMore, TextField } from "@/components/ui/form-parts";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { MomentField } from "@/components/ui/moment-field";
 import { webUrlOrNull } from "@/lib/web-url";
@@ -42,7 +42,7 @@ export function MeetingForm({
   const [repeat, setRepeat] = useState<MeetingRepeat | "">("");
   const [scope, setScope] = useState<MeetingScope>("one");
   const [problem, setProblem] = useState<string | null>(null);
-  const edit = (change: Partial<MeetingDraft>) => setDraft({ ...draft, ...change });
+  const edit = (change: Partial<MeetingDraft>) => setDraft((d) => ({ ...d, ...change }));
   const reads = useMeetingReads(readId, true).data?.reads ?? [];
   const read = discussedRead(reads, draft.readId);
   const list = useReadPeople(readId);
@@ -65,7 +65,7 @@ export function MeetingForm({
       return setProblem("The video link must start with https:// or http://");
     setProblem(null);
     const done = meeting
-      ? await update.run({ readId, meetingId: meeting.id, ...fields, scope })
+      ? await update.run({ meetingId: meeting.id, ...fields, scope })
       : await create.run({ readId, ...fields, ...(repeat && { repeat }) });
     if (done) onDone();
   }

@@ -1,5 +1,14 @@
-import { useRecommendations, useRefreshRecommendations, useSetBookStatus } from "@foxing/client";
+import {
+  useLibrary,
+  useRecommendations,
+  useRefreshRecommendations,
+  useSetBookStatus,
+} from "@foxing/client";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import { shelfLabel } from "@/components/library/library-types";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { Line, Problem } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
 import { BackHeader } from "@/components/ui/back-header";
 import { useRouter } from "expo-router";
@@ -14,10 +23,11 @@ export default function FindNextBookScreen() {
   const refresh = useRefreshRecommendations();
   const setBookStatus = useSetBookStatus();
   const data = recs.data;
+  const shelves = new Map(useLibrary().data?.map((e) => [e.bookId, shelfLabel(e.status)]));
 
   return (
     <Screen>
-      <BackHeader title="Find Your Next Book">
+      <BackHeader title="Find your next book">
         <Pressable
           onPress={() => refresh.fire()}
           disabled={refresh.pending}
@@ -37,9 +47,7 @@ export default function FindNextBookScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
         {!data ? (
           recs.isError ? (
-            <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.error }}>
-              We couldn't load recommendations. Check your connection and try again.
-            </Text>
+            <ErrorState query={recs} />
           ) : (
             <ActivityIndicator color={colors.brandUi} />
           )
@@ -67,18 +75,7 @@ export default function FindNextBookScreen() {
                 </Text>
               </View>
             ) : null}
-            {refresh.error ? (
-              <Text
-                style={{
-                  fontFamily: Fonts.body,
-                  fontSize: 13,
-                  color: colors.error,
-                  marginBottom: 12,
-                }}
-              >
-                {refresh.error}
-              </Text>
-            ) : null}
+            <Problem error={refresh.error ?? setBookStatus.error} />
             {data.recommendations.length === 0 ? (
               <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textTertiary }}>
                 No recommendations yet.
@@ -120,46 +117,27 @@ export default function FindNextBookScreen() {
                     className="flex-row items-center justify-end"
                     style={{ marginTop: 10, gap: 10 }}
                   >
-                    <Pressable
-                      onPress={() =>
-                        setBookStatus.fire({
-                          bookId: r.bookId,
-                          status: "want",
-                          book: { ...r, id: r.bookId },
-                        })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${r.title} to Want to Read`}
-                      className="px-3 py-1 rounded-full border"
-                      style={{ borderColor: colors.borderInteractive }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: Fonts.uiMedium,
-                          fontSize: 12,
-                          color: colors.textPrimary,
-                        }}
-                      >
-                        Add to Want to Read
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => router.push(`/book/${r.slug}` as never)}
-                      accessibilityRole="button"
+                    {shelves.has(r.bookId) ? (
+                      <Line accessibilityLiveRegion="polite">{`On ${shelves.get(r.bookId)}`}</Line>
+                    ) : (
+                      <Button
+                        quiet
+                        label="Add to Want to Read"
+                        accessibilityLabel={`Add ${r.title} to Want to Read`}
+                        onPress={() =>
+                          setBookStatus.fire({
+                            bookId: r.bookId,
+                            status: "want",
+                            book: { ...r, id: r.bookId },
+                          })
+                        }
+                      />
+                    )}
+                    <Button
+                      label="Open"
                       accessibilityLabel={`Open ${r.title}`}
-                      className="px-3 py-1 rounded-full"
-                      style={{ backgroundColor: colors.brandUi }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: Fonts.uiMedium,
-                          fontSize: 12,
-                          color: colors.textOnBrand,
-                        }}
-                      >
-                        Open
-                      </Text>
-                    </Pressable>
+                      onPress={() => router.push(`/book/${r.slug}`)}
+                    />
                   </View>
                 </View>
               ))

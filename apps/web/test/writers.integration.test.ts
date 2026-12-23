@@ -78,7 +78,11 @@ describe("a writer's page", () => {
       (await views.readerPage(db(), "fan", book.slug, chapter))!.initialLocator;
     expect(await at(book.ids[0])).toMatchObject({ href: `ch-${book.ids[0]}.xhtml` });
     expect(await at(book.ids[1])).toBeNull();
-    const progress = { href: `ch-${book.ids[0]}.xhtml`, locations: { progression: 0.4 } };
+    const progress = {
+      href: `ch-${book.ids[0]}.xhtml`,
+      type: "application/xhtml+xml",
+      locations: { progression: 0.4 },
+    };
     await db()
       .insert(schema.userBooks)
       .values({ userId: "fan", bookId: book.id, status: "reading", progress });
@@ -253,7 +257,7 @@ describe("a writer's money", () => {
     const id = await writer();
     const orderId = await buySeat(f, id, "mem");
     expect(f.asked.sessions[0]).toMatchObject({
-      line: { name: "Membership: ada", amountCents: 500, monthly: true },
+      line: { name: "Membership: ada", amountCents: 500, interval: "month" },
       successUrl: expect.stringContaining(`/writers/ada?order=${orderId}`),
       cancelUrl: expect.stringMatching(/\/writers\/ada$/),
     });
@@ -274,7 +278,7 @@ describe("a writer's money", () => {
     expect(res.status).toBe(200);
     const { orderId } = await json<{ orderId: string }>(res);
     expect(f.asked.sessions[0]).toMatchObject({
-      line: { name: "For ada", amountCents: 1000, monthly: false },
+      line: { name: "For ada", amountCents: 1000, interval: null },
       cancelUrl: expect.stringMatching(/\/writers\/ada$/),
     });
     await paid(f, orderId);
@@ -355,7 +359,7 @@ describe("a writer's money", () => {
   it("sells the finished book, keeps 80% for the writer, and opens all of it to its buyer alone", async () => {
     const { book, orderId } = await bought();
     expect(f.asked.sessions[0]).toMatchObject({
-      line: { name: "Ebook: The Salt Road", amountCents: 499, monthly: false },
+      line: { name: "Ebook: The Salt Road", amountCents: 499, interval: null },
       successUrl: expect.stringContaining(`/writers/ada?order=${orderId}`),
     });
     // $4.99 less the card fee, and eight tenths of that.

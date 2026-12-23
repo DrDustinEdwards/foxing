@@ -9,7 +9,7 @@ export function firstPreferenceTallies(
   const counts: Record<string, number> = {};
   for (const id of optionIds) counts[id] = 0;
   for (const ballot of ballots) {
-    const top = ballot.find((id) => id in counts);
+    const top = ballot.find((id) => Object.hasOwn(counts, id));
     if (top !== undefined) counts[top] += 1;
   }
   return counts;
@@ -128,7 +128,8 @@ export function talliesOf(poll: Counted, ballots: readonly Ballot[]): Record<str
   const ids = (poll.options ?? []).map((o) => o.id);
   if (!poll.maxChoices) return firstPreferenceTallies(ids, ballots);
   const counts = Object.fromEntries(ids.map((id) => [id, 0]));
-  for (const ballot of ballots) for (const id of new Set(ballot)) if (id in counts) counts[id] += 1;
+  for (const ballot of ballots)
+    for (const id of new Set(ballot)) if (Object.hasOwn(counts, id)) counts[id] += 1;
   return counts;
 }
 

@@ -2,10 +2,11 @@ import { useListings, useSearch } from "@foxing/client";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
-import { Line } from "@/components/reads/lead-ui";
-import { FieldLabel, inputStyle } from "@/components/ui/form-field";
+import { FieldLabel, inputStyle, Line, Problem } from "@/components/ui/form-parts";
 import { useColors } from "@/constants/colors";
 import type { PickedBook } from "@foxing/client/read-form";
+import { CARD } from "@/components/ui/card";
+import { type ListingItem } from "@foxing/types";
 
 type Found = PickedBook & { coverUrl?: string | null; hint: string };
 
@@ -15,7 +16,7 @@ function Result({ book, onPick }: { book: Found; onPick: (book: PickedBook) => v
       accessibilityRole="button"
       accessibilityLabel={`${book.title}, ${book.hint}`}
       onPress={() => onPick({ id: book.id, title: book.title, author: book.author })}
-      className="flex-row mt-2 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+      className={`${CARD} flex-row mt-2 p-3`}
     >
       <CoverBox uri={book.coverUrl} width={40} height={60} radius={4} iconSize={16} />
       <View style={{ flex: 1, marginLeft: 12, justifyContent: "center" }}>
@@ -31,14 +32,19 @@ function Result({ book, onPick }: { book: Found; onPick: (book: PickedBook) => v
 }
 
 /** Books Foxing holds no text for, with a chapter list someone typed. */
-function Listings({ term, onPick }: { term: string; onPick: (book: PickedBook) => void }) {
-  const listed = useListings(term).data?.listings ?? [];
+function Listings({
+  listed,
+  onPick,
+}: {
+  listed: ListingItem[];
+  onPick: (book: PickedBook) => void;
+}) {
   return listed
     .slice(0, 5)
     .map((l) => (
       <Result
         key={l.book.id}
-        book={{ ...l.book, hint: `${l.book.author} · a listing` }}
+        book={{ ...l.book, hint: `${l.book.author} · bring your own copy` }}
         onPick={onPick}
       />
     ));
@@ -62,6 +68,8 @@ export function BookSearch({
     return () => clearTimeout(t);
   }, [query]);
   const search = useSearch(term);
+  const listings = useListings(term);
+  const listed = term ? (listings.data?.listings ?? []) : [];
   const results = term ? (search.data?.books ?? []).slice(0, 10) : [];
   const pick = (book: PickedBook) => {
     setQuery("");
@@ -94,7 +102,17 @@ export function BookSearch({
       {results.map((b) => (
         <Result key={b.id} book={{ ...b, hint: b.author }} onPick={pick} />
       ))}
-      {term ? <Listings term={term} onPick={pick} /> : null}
+      <Listings listed={listed} onPick={pick} />
+      {term &&
+      !search.isFetching &&
+      !listings.isFetching &&
+      results.length + listed.length === 0 ? (
+        search.isError || listings.isError ? (
+          <Problem error="The search did not work. Try again." />
+        ) : (
+          <Line accessibilityLiveRegion="polite">No books found.</Line>
+        )
+      ) : null}
     </View>
   );
 }

@@ -3,8 +3,7 @@
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
-import { requireClub } from "./club-guards";
-import { mayEnd, seatIn } from "./club-polls-meetings";
+import { mayEnd, requireClub, seatIn } from "./club-guards";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
 
@@ -28,16 +27,24 @@ export async function setHost(
   if (meeting.hostId === userId) return meeting;
 
   const changed = await clubsRepo.updateMeeting(db, meetingId, { hostId: userId });
-  if (userId !== actor.userId) {
-    const club = await requireClub(db, meeting.clubId);
-    await emit(db, "club.meeting.created", actor, {
-      recipientIds: [userId],
-      clubId: club.id,
-      clubName: club.name,
-      meetingTitle: meeting.title,
-      meetingId,
-      news: "It is your turn to host",
-    });
-  }
+  await tellHost(db, actor, await requireClub(db, meeting.clubId), changed);
   return changed;
+}
+
+/** Tells a person that someone else has given them a meeting to host. */
+export async function tellHost(
+  db: Db,
+  actor: EventActor,
+  club: clubsRepo.Club,
+  meeting: clubsRepo.ClubMeeting,
+) {
+  if (!meeting.hostId || meeting.hostId === actor.userId) return;
+  await emit(db, "club.meeting.created", actor, {
+    recipientIds: [meeting.hostId],
+    clubId: club.id,
+    clubName: club.name,
+    meetingTitle: meeting.title,
+    meetingId: meeting.id,
+    news: "It is your turn to host",
+  });
 }

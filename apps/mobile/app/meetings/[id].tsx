@@ -6,7 +6,7 @@ import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, View } from "react-native";
 import { HeldBack } from "@/components/reads/held-back";
-import { Heading, Line, Problem, useNow, whenText } from "@/components/reads/lead-ui";
+import { Heading, Line, Problem, useNow, whenText } from "@/components/ui/form-parts";
 import { Answers } from "@/components/reads/meeting-card";
 import { MeetingMoney } from "@/components/reads/meeting-money";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
@@ -15,8 +15,6 @@ import { Button } from "@/components/ui/button";
 import { RoomEntry } from "@/components/video/room-entry";
 import { authClient } from "@/lib/api";
 import { webUrlOrNull } from "@/lib/web-url";
-
-const WEEK = 7 * 86_400_000;
 
 /** One meeting: the answer, how many have read far enough, whose turn it is to host, and the notes on its chapters, gathered. */
 export default function MeetingScreen() {
@@ -82,7 +80,7 @@ function Facts({ page }: { page: MeetingPrep }) {
           <Answers
             m={m}
             owner={page.owner}
-            answer={(status) => rsvp.fire({ readId: page.read?.id ?? "", meetingId: m.id, status })}
+            answer={(status) => rsvp.fire({ meetingId: m.id, status })}
           />
           <Line tone="dim">{placesLine(m)}</Line>
           <MeetingMoney m={m} owner={page.owner} />
@@ -93,7 +91,7 @@ function Facts({ page }: { page: MeetingPrep }) {
         tone="link"
         onPress={() =>
           router.push(
-            `/${page.place.kind === "club" ? "clubs" : "reads"}/${page.place.slug}` as never,
+            page.place.kind === "club" ? `/clubs/${page.place.slug}` : `/reads/${page.place.slug}`,
           )
         }
       >
@@ -104,7 +102,7 @@ function Facts({ page }: { page: MeetingPrep }) {
 }
 
 /** For whoever may change the meeting, one press gives everyone another week. */
-function Ready({ page: { meeting: m, ready, read } }: { page: MeetingPrep }) {
+function Ready({ page: { meeting: m, ready } }: { page: MeetingPrep }) {
   const move = useUpdateMeeting();
   const now = useNow();
   if (!ready) return null;
@@ -118,13 +116,7 @@ function Ready({ page: { meeting: m, ready, read } }: { page: MeetingPrep }) {
             quiet
             label="Move it a week later"
             disabled={move.pending}
-            onPress={() =>
-              move.fire({
-                readId: read?.id ?? "",
-                meetingId: m.id,
-                meetingDate: m.meetingDate + WEEK,
-              })
-            }
+            onPress={() => move.fire({ meetingId: m.id, weeksLater: 1 })}
           />
           <Line tone="dim">Everyone who has not said no is told the new date.</Line>
         </>
@@ -194,7 +186,7 @@ function Chapters({
 function Chapter({ item, place }: { item: MeetingPrepChapter; place: NotePlace }) {
   const router = useRouter();
   const { chapter, leaderNotes, groupNotes, talk } = item;
-  const open = () => router.push(`/reads/${place.readId}/chapters/${chapter.chapterId}` as never);
+  const open = () => router.push(`/reads/${place.readId}/chapters/${chapter.chapterId}`);
   return (
     <View style={{ gap: 8 }}>
       <Heading>{chapter.title}</Heading>

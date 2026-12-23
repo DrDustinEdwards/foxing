@@ -138,6 +138,8 @@ describe("video rooms", () => {
     const res = await join("host");
     expect(res.status).toBe(403);
     expect(await detail(res)).toBe("Hosting a video room is a Foxing Plus feature.");
+    // The door says so before they press it.
+    expect((await status("host")).refusal?.code).toBe("plus_required");
     // A co-leader with Plus did not make this meeting: they wait for the host like anyone.
     await profile("mem", { subscriptionTier: "plus" });
     await seat("mem", { role: "moderator" });
@@ -247,6 +249,9 @@ describe("video rooms", () => {
     );
     expect(await videoRooms.closeEndedRooms(db(), rooms.client)).toEqual({ closed: 0 });
     await meeting({ meetingDate: ago(3 * 60 * MIN), endDate: null });
+    // The service fails: the room is not marked closed, and the next sweep tries again.
+    const down = { ...rooms.client, closeRoom: () => Promise.reject(new Error("down")) };
+    expect(await videoRooms.closeEndedRooms(db(), down)).toEqual({ closed: 0 });
     expect(await videoRooms.closeEndedRooms(db(), rooms.client)).toEqual({ closed: 1 });
     expect(rooms.asked.at(-1)).toBe("close room1");
     expect(await videoRooms.closeEndedRooms(db(), rooms.client)).toEqual({ closed: 0 });

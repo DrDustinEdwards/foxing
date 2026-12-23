@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * A countdown to a fixed deadline, shared by the reader's sleep timer and the read-aloud bar's. It reads the
- * clock, so a re-render or a slow tick never drifts it; `onExpire` runs once, outside any state updater;
- * the interval is cleared on cancel, on expiry and on unmount. `remainingMs` is null while idle.
+ * A countdown to a fixed deadline. It reads the clock, so a re-render or a slow tick never drifts it; `onExpire` runs once, outside any
+ * state updater; the interval is cleared on cancel, on expiry and on unmount. `remainingMs` is null while idle.
  */
-export function useCountdown(onExpire: () => void, tickMs = 1000) {
+export function useCountdown(onExpire: () => void) {
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onExpireRef = useRef(onExpire);
@@ -32,9 +31,9 @@ export function useCountdown(onExpire: () => void, tickMs = 1000) {
         }
         cancel();
         onExpireRef.current();
-      }, tickMs);
+      }, 1000);
     },
-    [cancel, tickMs],
+    [cancel],
   );
 
   useEffect(

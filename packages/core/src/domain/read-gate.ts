@@ -23,7 +23,7 @@
 // last scheduled chapter follows that last one: it opens when the chapter it follows opens, and counts as finished or revealed with it.
 import type { GateAnswers } from "@foxing/types";
 import { and, eq, isNotNull, or } from "drizzle-orm";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import { ownsBook } from "../repositories/bought";
 import type { Book } from "../repositories/catalog/books";
 import {
@@ -36,7 +36,7 @@ import {
   userBooks,
 } from "../schema";
 import { bookKind, listChapters } from "./chapters";
-import { canModerate, holdsSeat } from "./membership";
+import { canModerate, isActiveMember } from "./membership";
 import type { ClubMemberRole } from "../enums";
 import { pageAccess, type PageBook } from "./writer-page";
 
@@ -89,7 +89,7 @@ export interface ReadGate {
 }
 
 /** A chapter finished on any trip through the book counts; "Show me anyway" is kept apart and never counts as finished. */
-async function readerMarks(db: Db, viewerId: string, bookId: string) {
+async function readerMarks(db: Db, viewerId: string, bookIds: string[]) {
   const rows = await db
     .select({
       chapterId: readerChapters.chapterId,
@@ -100,7 +100,7 @@ async function readerMarks(db: Db, viewerId: string, bookId: string) {
     .where(
       and(
         eq(readerChapters.userId, viewerId),
-        eq(readerChapters.bookId, bookId),
+        inList(readerChapters.bookId, bookIds),
         or(isNotNull(readerChapters.finishedAt), isNotNull(readerChapters.revealedAt)),
       ),
     );
@@ -111,11 +111,16 @@ async function readerMarks(db: Db, viewerId: string, bookId: string) {
 }
 
 function seatIn(read: ReadRow, member: SeatRow) {
-  const leads = !!member && holdsSeat(member.status) && canModerate(member.role as ClubMemberRole);
+  const leads =
+    !!member && isActiveMember(member.status) && canModerate(member.role as ClubMemberRole);
   // A draft is its leaders' alone until it is published.
-  const seat = leads || (!!member && holdsSeat(member.status) && !!read.publishedAt);
+  const seat = leads || (!!member && isActiveMember(member.status) && !!read.publishedAt);
   return { leads, seat };
 }
+
+/** A ready chapter's time has come by `until`. A self-paced read has no times. */
+export const hasOpened = (selfPaced: boolean, opensAt: Date | null, until: Date): boolean =>
+  selfPaced || (!!opensAt && opensAt <= until);
 
 /**
  * Open: the chapter's text is ready and its time has come; a self-paced read opens every ready chapter at once, and nothing opens in a
@@ -127,13 +132,12 @@ export function chapterIsOpen(
   now: Date,
 ): boolean {
   if (!read.publishedAt || chapter.status !== "ready") return false;
-  if (read.selfPaced) return true;
   const until = read.cancelledAt && read.cancelledAt < now ? read.cancelledAt : now;
-  return !!chapter.opensAt && chapter.opensAt <= until;
+  return hasOpened(read.selfPaced, chapter.opensAt, until);
 }
 
 /** For each chapter of a book in order, the scheduled chapter it follows: itself when scheduled. See the top of the file. */
-export function followedChapters(
+function followedChapters(
   order: readonly string[],
   scheduled: ReadonlySet<string>,
 ): (chapterId: string) => string {
@@ -146,18 +150,18 @@ export function followedChapters(
   return (chapterId) => follows.get(chapterId) ?? chapterId;
 }
 
-const bookOrder = async (db: Db, bookId: string) =>
-  (
-    await db
-      .select({ id: bookChapters.id })
-      .from(bookChapters)
-      .where(eq(bookChapters.bookId, bookId))
-      .orderBy(bookChapters.position)
-  ).map((c) => c.id);
+/** The chapters of these books, each book's in order. */
+const bookOrder = (db: Db, bookIds: string[]) =>
+  db
+    .select({ id: bookChapters.id, bookId: bookChapters.bookId })
+    .from(bookChapters)
+    .where(inList(bookChapters.bookId, bookIds))
+    .orderBy(bookChapters.position);
 
-const readChapterRows = (db: Db, readId: string) =>
+const readChapterRows = (db: Db, readIds: string[]) =>
   db
     .select({
+      readId: readChapters.clubId,
       chapterId: readChapters.chapterId,
       position: readChapters.position,
       opensAt: readChapters.opensAt,
@@ -167,19 +171,19 @@ const readChapterRows = (db: Db, readId: string) =>
     })
     .from(readChapters)
     .innerJoin(bookChapters, eq(bookChapters.id, readChapters.chapterId))
-    .where(eq(readChapters.clubId, readId))
+    .where(inList(readChapters.clubId, readIds))
     .orderBy(readChapters.position);
 
-/** A forum's gate: see the top of the file. `muted` is an admin's mute of this reader there. */
+/** A forum's gate: see the top of the file. An admin can mute a reader there. */
 async function forumGate(
   db: Db,
   viewerId: string | null,
   forum: { id: string; currentBookId: string | null },
+  ids: string[],
   muted: boolean,
 ): Promise<ReadGate> {
   const bookId = forum.currentBookId;
-  const [order, reached, [shelf]] = await Promise.all([
-    bookId ? bookOrder(db, bookId) : [],
+  const [reached, [shelf]] = await Promise.all([
     viewerId && bookId
       ? db
           .selectDistinct({ chapterId: readerChapters.chapterId })
@@ -194,7 +198,6 @@ async function forumGate(
       : [],
   ]);
   const got = new Set<string>(reached.map((r: { chapterId: string }) => r.chapterId));
-  const ids: string[] = order;
   const far =
     shelf?.status === "finished"
       ? ids.length
@@ -222,36 +225,79 @@ async function forumGate(
 }
 
 /** The gate for one viewer in one read; null when there is no such read. A viewer with no seat gets answers too, all of them no. */
-export async function readGate(
+export const readGate = async (db: Db, viewerId: string | null, readId: string, now?: Date) =>
+  (await readGates(db, viewerId, [readId], now)).get(readId) ?? null;
+
+/** The same for several reads at once, by read id: a read that is not there has no gate. */
+export async function readGates(
   db: Db,
   viewerId: string | null,
-  readId: string,
+  readIds: string[],
   now: Date = new Date(),
-): Promise<ReadGate | null> {
-  const [read] = await db.select().from(clubs).where(eq(clubs.id, readId)).limit(1);
+): Promise<Map<string, ReadGate>> {
+  if (readIds.length === 0) return new Map();
   // A writer's page has members and chapters but no group: no talk, notes or polls of its own.
-  if (!read || read.isWriter) return null;
-  const bookId = read.currentBookId;
-  const [[member], [book], chapters, marks, order] = await Promise.all([
+  const reads = (await db.select().from(clubs).where(inList(clubs.id, readIds))).filter(
+    (r) => !r.isWriter,
+  );
+  const bookIds = reads.flatMap((r) => r.currentBookId ?? []);
+  const [members, bookRows, chapters, marks, order] = await Promise.all([
     viewerId
       ? db
-          .select({
-            status: clubMembers.status,
-            role: clubMembers.role,
-            mutedUntil: clubMembers.mutedUntil,
-          })
+          .select()
           .from(clubMembers)
-          .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.userId, viewerId)))
+          .where(and(inList(clubMembers.clubId, readIds), eq(clubMembers.userId, viewerId)))
       : [],
-    bookId ? db.select().from(books).where(eq(books.id, bookId)) : [],
-    readChapterRows(db, readId),
-    viewerId && bookId
-      ? readerMarks(db, viewerId, bookId)
+    bookIds.length > 0 ? db.select().from(books).where(inList(books.id, bookIds)) : [],
+    readChapterRows(db, readIds),
+    viewerId && bookIds.length > 0
+      ? readerMarks(db, viewerId, bookIds)
       : { finished: new Set<string>(), revealed: new Set<string>() },
-    bookId ? bookOrder(db, bookId) : [],
+    bookIds.length > 0 ? bookOrder(db, bookIds) : [],
   ]);
-  if (read.isForum)
-    return forumGate(db, viewerId, read, !!member?.mutedUntil && member.mutedUntil > now);
+  const gates = await Promise.all(
+    reads.map((read) => {
+      const member = members.find((m) => m.clubId === read.id);
+      const muted = !!member?.mutedUntil && member.mutedUntil > now;
+      const ids = order.filter((c) => c.bookId === read.currentBookId).map((c) => c.id);
+      if (read.isForum) return forumGate(db, viewerId, read, ids, muted);
+      return groupGate(db, viewerId, now, {
+        read,
+        member,
+        muted,
+        book: bookRows.find((b) => b.id === read.currentBookId),
+        chapters: chapters.filter((c) => c.readId === read.id),
+        order: ids,
+        marks,
+      });
+    }),
+  );
+  return new Map(gates.map((g) => [g.readId, g]));
+}
+
+/** One read's gate from its rows. */
+async function groupGate(
+  db: Db,
+  viewerId: string | null,
+  now: Date,
+  {
+    read,
+    member,
+    muted,
+    book,
+    chapters,
+    order,
+    marks,
+  }: {
+    read: typeof clubs.$inferSelect;
+    member: SeatRow;
+    muted: boolean;
+    book: Book | undefined;
+    chapters: ReadChapterRow[];
+    order: string[];
+    marks: Awaited<ReturnType<typeof readerMarks>>;
+  },
+): Promise<ReadGate> {
   const { leads, seat } = seatIn(read, member);
   const classic = !!book && bookKind(book) === "classic";
   const elsewhere =
@@ -264,12 +310,10 @@ export async function readGate(
     chapters.filter((c) => chapterIsOpen(read, c, now)).map((c) => c.chapterId),
   );
   const followed = followedChapters(order, new Set(chapters.map((c) => c.chapterId)));
-  const closed =
-    (!!read.cancelledAt && read.cancelledAt <= now) ||
-    (!!member?.mutedUntil && member.mutedUntil > now);
+  const closed = (!!read.cancelledAt && read.cancelledAt <= now) || muted;
   return {
-    readId,
-    bookId,
+    readId: read.id,
+    bookId: read.currentBookId,
     leads,
     seat,
     talk: seat,
@@ -335,13 +379,17 @@ export async function bookAccess(
         eq(clubs.creatorId, book.addedBy),
       ),
     );
-  const held = seats.filter((s) => seatIn(s.read, s).seat);
+  const held = seats.map((s) => ({ read: s.read, ...seatIn(s.read, s) })).filter((s) => s.seat);
   if (held.length === 0) return onPage;
-  if (held.some((s) => seatIn(s.read, s).leads)) return "all";
+  if (held.some((s) => s.leads)) return "all";
 
-  const order = await bookOrder(db, book.id);
+  const readIds = held.map((s) => s.read.id);
+  const [order, chapters] = await Promise.all([
+    bookOrder(db, [book.id]).then((rows) => rows.map((c) => c.id)),
+    readChapterRows(db, readIds),
+  ]);
   for (const s of held) {
-    const rows = await readChapterRows(db, s.read.id);
+    const rows = chapters.filter((c) => c.readId === s.read.id);
     const opened = new Set(
       rows.filter((c) => chapterIsOpen(s.read, c, now)).map((c) => c.chapterId),
     );
@@ -417,8 +465,7 @@ export async function canOpenBookFile(
   now: Date = new Date(),
 ): Promise<boolean> {
   const files = await openBookFiles(db, viewerId, slug, now);
-  if (!files) return false;
-  return files === "all" || (!BOOK_INDEX_FILES.has(path) && files(path));
+  return files === "all" || (!!files && !BOOK_INDEX_FILES.has(path) && files(path));
 }
 
 /**

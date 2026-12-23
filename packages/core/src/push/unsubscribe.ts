@@ -2,9 +2,9 @@
 // Using it turns off that category's email copies and leaves push and the in-app list as they are.
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { readSignedToken, signToken } from "@dustinedwards/site-runtime/signed-token";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
-import { PUSH_CATEGORIES, type NotificationPrefs, type PushCategory } from "../domain/push";
+import { PUSH_CATEGORIES, type PushCategory } from "../domain/push";
 import { profiles } from "../schema";
 
 /** The Worker's EMAIL_LINK_SECRET as the hex key signed tokens take. */
@@ -34,22 +34,14 @@ export async function setEmailCategory(
   category: PushCategory,
   on: boolean,
 ): Promise<boolean> {
-  const [row] = await db
-    .select({ prefs: profiles.notificationPrefs })
-    .from(profiles)
-    .where(eq(profiles.id, userId))
-    .limit(1);
-  if (!row) return false;
-  const prefs = (row.prefs as NotificationPrefs | null) ?? {};
-  await db
+  // One key in SQL, so a change to the others made at the same moment is kept.
+  const rows = await db
     .update(profiles)
     .set({
-      notificationPrefs: {
-        ...prefs,
-        emailCategories: { ...prefs.emailCategories, [category]: on },
-      },
+      notificationPrefs: sql`json_set(coalesce(${profiles.notificationPrefs}, '{}'), ${`$.emailCategories.${category}`}, json(${String(on)}))`,
       updatedAt: new Date(),
     })
-    .where(eq(profiles.id, userId));
-  return true;
+    .where(eq(profiles.id, userId))
+    .returning({ id: profiles.id });
+  return rows.length > 0;
 }

@@ -6,6 +6,8 @@ import { and, asc, desc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db";
 import { canModerate, SEATED } from "../domain/membership";
 import { orderViews } from "../domain/orders";
+import { knownZone } from "../domain/push";
+import { dayOf } from "../domain/read-schedule";
 import * as clubsRepo from "../repositories/clubs";
 import * as ordersRepo from "../repositories/orders";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -38,15 +40,17 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
   };
 }
 
-async function people(db: Db, readId: string, seats: Seat[], leads: boolean, viewerId?: string) {
+type Group = Pick<clubsRepo.Club, "id" | "joinQuestions">;
+
+async function people(db: Db, group: Group, seats: Seat[], leads: boolean, viewerId?: string) {
+  const readId = group.id;
   const ids = seats.map((s) => s.userId);
-  const [summaries, progress, shared, group] = await Promise.all([
+  const [summaries, progress, shared] = await Promise.all([
     getProfileSummaries(db, ids),
     leads ? readsRepo.progressByPerson(db, readId, ids) : null,
     viewerId ? sharedProgress(db, readId, ids, viewerId) : null,
-    leads ? clubsRepo.getClubById(db, readId) : null,
   ]);
-  const questions = group?.joinQuestions ?? [];
+  const questions = group.joinQuestions ?? [];
   return seats.map((s): W.ReadPerson => ({
     userId: s.userId,
     profile: summaries.get(s.userId) ?? null,
@@ -74,7 +78,8 @@ async function people(db: Db, readId: string, seats: Seat[], leads: boolean, vie
 
 /** One person as the leaders see them: what a seat action answers with. */
 export async function readPerson(db: Db, seat: Seat): Promise<W.ReadPerson> {
-  return (await people(db, seat.clubId, [seat], true))[0];
+  const group = await clubsRepo.getClubById(db, seat.clubId);
+  return (await people(db, group ?? { id: seat.clubId, joinQuestions: null }, [seat], true))[0];
 }
 
 /**
@@ -83,6 +88,7 @@ export async function readPerson(db: Db, seat: Seat): Promise<W.ReadPerson> {
  */
 export async function readPeople(
   db: Db,
+  group: Group,
   viewer: Seat,
   query: { status?: string; cursor?: string },
 ): Promise<W.ReadPeoplePage> {
@@ -116,7 +122,7 @@ export async function readPeople(
   return {
     people: await people(
       db,
-      viewer.clubId,
+      group,
       page.map((r) => r.seat),
       leads,
       viewer.userId,
@@ -126,16 +132,21 @@ export async function readPeople(
 }
 
 /** Current seats with each person's name, oldest first. */
-function seated(db: Db, clubId: string, ...only: (SQL | undefined)[]) {
+function seated<Extra extends { email?: typeof user.email }>(
+  db: Db,
+  clubId: string,
+  extra: Extra,
+  ...only: (SQL | undefined)[]
+) {
   return db
     .select({
       userId: clubMembers.userId,
       name: sql<string>`coalesce(${profiles.displayName}, ${profiles.username}, ${user.name})`,
       username: profiles.username,
-      email: user.email,
       role: clubMembers.role,
       sharedAt: clubMembers.shareEmailAt,
       joinedAt: clubMembers.joinedAt,
+      ...extra,
     })
     .from(clubMembers)
     .innerJoin(user, eq(user.id, clubMembers.userId))
@@ -148,6 +159,7 @@ export async function readEmails(db: Db, readId: string, leaderId: string): Prom
   const rows = await seated(
     db,
     readId,
+    { email: user.email },
     eq(clubMembers.shareEmail, true),
     ne(clubMembers.userId, leaderId),
   ).orderBy(clubMembers.shareEmailAt);
@@ -181,12 +193,12 @@ export async function readEmails(db: Db, readId: string, leaderId: string): Prom
 }
 
 /** The leaders' file of who is in a book club: a name, a username, the role and the day each joined. No email is in it. */
-export async function clubMembersFile(db: Db, clubId: string) {
-  const rows = await seated(db, clubId).orderBy(clubMembers.joinedAt);
+export async function clubMembersFile(db: Db, club: clubsRepo.Club) {
+  const rows = await seated(db, club.id, {}).orderBy(clubMembers.joinedAt);
   return rows.map((r) => ({
     name: r.name,
     username: r.username ?? "",
     role: r.role === "owner" ? "leader" : r.role === "moderator" ? "co-leader" : "member",
-    joined: r.joinedAt?.toISOString().slice(0, 10) ?? "",
+    joined: r.joinedAt ? dayOf(r.joinedAt, knownZone(club.timezone)) : "",
   }));
 }

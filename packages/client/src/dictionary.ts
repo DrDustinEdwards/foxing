@@ -2,7 +2,7 @@
 // tries its spellings. An entry never changes while the app is open, so it is fetched once per word.
 import type * as W from "@foxing/types";
 import { useQuery } from "@tanstack/react-query";
-import { qs } from "./http";
+import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 
@@ -13,9 +13,7 @@ export function useDictionary(word: string | null, language?: string) {
   return useQuery({
     queryKey: keys.dictionary(language ?? "", asked),
     queryFn: () =>
-      api.get<{ entry: W.DictionaryEntry | null }>(
-        `/dictionary/${encodeURIComponent(asked)}${qs({ language })}`,
-      ),
+      api.get<{ entry: W.DictionaryEntry | null }>(path`/dictionary/${asked}` + qs({ language })),
     // Punctuation alone is not a word, and "." as a path segment would not reach the endpoint.
     enabled: /[\p{L}\p{N}]/u.test(asked),
     staleTime: Number.POSITIVE_INFINITY,

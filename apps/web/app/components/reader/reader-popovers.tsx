@@ -1,4 +1,5 @@
-import { type HighlightColor, highlightColorValues } from "@foxing/core";
+import { personName } from "@foxing/client/read-words";
+import { HIGHLIGHT_COLORS, type HighlightColor } from "@foxing/types";
 import type { ReaderNote } from "./reader-types";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -71,10 +72,6 @@ function useAnchoredPopover(
   };
 }
 
-function authorName(a: ReaderNote["author"]): string {
-  return a?.displayName ?? a?.username ?? "A reader";
-}
-
 // A note someone shared with the read: who wrote it, the note (behind a tap when its writer marked a spoiler), like, and replies.
 export function AttributionPopover({
   other,
@@ -118,17 +115,17 @@ export function AttributionPopover({
   };
 
   return (
-    <div role="dialog" aria-label={`Annotation by ${authorName(other.author)}`} {...pop}>
+    <div role="dialog" aria-label={`Annotation by ${personName(other.author)}`} {...pop}>
       <div className="cap-cluster" data-gap="3">
         <span
           className="fx-reader-popovers-label"
           style={{ background: tintFor((other.color as HighlightColor) ?? "amber", "light") }}
           aria-hidden
         >
-          {authorName(other.author).charAt(0).toUpperCase()}
+          {personName(other.author).charAt(0).toUpperCase()}
         </span>
         <span className="cap-clamp fx-reader-popovers-label-2" data-lines="1">
-          {authorName(other.author)}
+          {personName(other.author)}
         </span>
         {other.isPinned ? <span className="fx-reader-popovers-label-3">Pinned</span> : null}
         <button
@@ -183,7 +180,7 @@ export function AttributionPopover({
         <ul className="fx-reader-popovers-stack">
           {replies.map((r) => (
             <li key={r.id} className="fx-reader-popovers-item">
-              <span className="fx-reader-popovers-label-7">{authorName(r.author)}:</span>
+              <span className="fx-reader-popovers-label-7">{personName(r.author)}:</span>
               <span>{r.body}</span>
               <Suspense>
                 <SafetyActions person={r.author} targetType="annotation" targetId={r.id} />
@@ -248,7 +245,7 @@ export function SelectionToolbar({
       className="fx-reader-popovers-row-4"
       style={{ background: canvas.bg, color: canvas.text }}
     >
-      {highlightColorValues.map((c) => (
+      {HIGHLIGHT_COLORS.map((c) => (
         <button
           key={c}
           type="button"
@@ -311,7 +308,7 @@ export function NoteComposer({
       style={{ background: canvas.bg, color: canvas.text }}
     >
       <div className="fx-reader-popovers-row-5">
-        {highlightColorValues.map((c) => (
+        {HIGHLIGHT_COLORS.map((c) => (
           <button
             key={c}
             type="button"
@@ -383,7 +380,7 @@ export function EditPopover({
       className={`${pop.className} fx-reader-pop-narrow`}
     >
       <div className="fx-reader-popovers-row-5">
-        {highlightColorValues.map((c) => (
+        {HIGHLIGHT_COLORS.map((c) => (
           <button
             key={c}
             type="button"

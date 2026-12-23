@@ -156,7 +156,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
   const leads = page.leading !== null;
   const mayWrite = useMayWrite(seat);
   const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
-  const { presence, connected } = useReadLive(read.id);
+  const { others, connected } = useReadLive(read.id);
 
   return (
     <>
@@ -177,10 +177,12 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             <Link to={`/reads/${slug}/lead`}>Lead this read</Link>
           </>
         ) : null}
-        {connected ? (
+        {connected && others > 0 ? (
           <span className="fx-club-detail-label">
             <span aria-hidden="true" className="fx-club-detail-label-2" />
-            <span aria-live="polite">{presence.length} here now</span>
+            <span aria-live="polite">
+              {others === 1 ? "1 other person" : `${others} others`} here now
+            </span>
           </span>
         ) : null}
       </p>

@@ -1,9 +1,10 @@
 // The one shape a note is saved with (SaveNoteInput in @foxing/types): POST /annotations and the `annotation` payload of POST /sync.
+import type * as W from "@foxing/types";
 import { z } from "zod";
-import { annotationType, highlightColor } from "../enums";
+import { annotationType, highlightColor, noteVisibility } from "../enums";
 import { locator } from "./annotation";
+import { wire } from "./wire";
 
-const noteVisibility = z.enum(["private", "friends", "read", "public"]);
 /** A quote typed from the reader's own copy, with no position to hold it. */
 const TYPED_QUOTE = 300;
 
@@ -46,28 +47,36 @@ const noteRules = <T extends z.ZodType<NoteShape>>(shape: T) =>
       message: "A note with a position does not name its chapter.",
       path: ["chapterId"],
     })
-    .refine((v) => (v.visibility === "read") === !!v.readId || !!v.parentId, {
-      message: "A note shared with a read names that read, and no other note does.",
-      path: ["readId"],
-    });
+    // A visibility only an older app knows is saved as private, whatever read it names.
+    .refine(
+      (v) =>
+        (v.visibility === "read") === !!v.readId ||
+        !!v.parentId ||
+        !noteVisibility.safeParse(v.visibility ?? "private").success,
+      {
+        message: "A note shared with a read names that read, and no other note does.",
+        path: ["readId"],
+      },
+    );
 
-export const saveNoteInput = noteRules(
-  z.object({ ...noteFields, visibility: noteVisibility.optional() }),
+export const saveNoteInput = wire<W.SaveNoteInput>()(
+  noteRules(z.object({ ...noteFields, visibility: noteVisibility.optional() })),
 );
 /** From a phone's queue: a visibility this server no longer knows is kept, as private, never refused. */
 export const queuedNoteInput = noteRules(
   z.object({ ...noteFields, visibility: z.string().max(20).optional() }),
 );
-export type SaveNoteInput = z.infer<typeof queuedNoteInput>;
+export type QueuedNoteInput = z.infer<typeof queuedNoteInput>;
 
-export const updateNoteInput = z.object({
-  body: z.string().max(20000).nullable().optional(),
-  color: highlightColor.optional(),
-  visibility: noteVisibility.optional(),
-  readId: z.string().min(1).optional(),
-  containsSpoilers: z.boolean().optional(),
-});
-export type UpdateNoteInput = z.infer<typeof updateNoteInput>;
+export const updateNoteInput = wire<W.UpdateNoteInput>()(
+  z.object({
+    body: z.string().max(20000).nullable().optional(),
+    color: highlightColor.optional(),
+    visibility: noteVisibility.optional(),
+    readId: z.string().min(1).optional(),
+    containsSpoilers: z.boolean().optional(),
+  }),
+);
 
 export const removeInput = z.object({ reason: z.string().trim().max(500).optional() });
 export const pinInput = z.object({ on: z.boolean() });

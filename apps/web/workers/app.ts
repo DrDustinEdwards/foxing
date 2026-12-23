@@ -144,7 +144,7 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
   "prune-activity": (env) =>
     runSteps([
-      () => socialRepo.pruneActivity(createDb(env.DB)),
+      () => socialRepo.pruneActivityAndNotices(createDb(env.DB)),
       () => bookClubsDomain.clearClosedClubs(createDb(env.DB)),
     ]),
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
@@ -267,7 +267,7 @@ const withMarkdownCopies = (handler: FetchHandler<Env>) =>
   });
 
 const ADMIN_PAGES = "/admin";
-const ADMIN_APIS = ["/api/v1/admin", "/api/v1/ops"];
+const ADMIN_API = "/api/v1/admin";
 
 const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -276,12 +276,12 @@ const under = (pathname: string, prefix: string) =>
 // an API answers 401 instead. The admin MCP's service-binding calls carry no Access token and skip the check.
 async function withAdminIdleSignOut(request: Request, env: Env, handle: () => Promise<Response>) {
   const res = await withAdminIdle(request, handle, {
-    prefixes: [ADMIN_PAGES, ...ADMIN_APIS],
+    prefixes: [ADMIN_PAGES, ADMIN_API],
     secret: env.ADMIN_IDLE_SECRET,
   });
   const { pathname } = new URL(request.url);
   if (res.status !== 302 || res.headers.get("Location") !== ACCESS_LOGOUT_PATH) return res;
-  if (!ADMIN_APIS.some((prefix) => under(pathname, prefix))) return res;
+  if (!under(pathname, ADMIN_API)) return res;
   const idle = problemResponse({
     status: 401,
     code: "admin_idle",

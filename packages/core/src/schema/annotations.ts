@@ -1,3 +1,4 @@
+import type { Locator } from "@foxing/types";
 import {
   sqliteTable,
   text,
@@ -9,8 +10,6 @@ import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helper
 import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
 import { clubs } from "./clubs";
-
-type Locator = Record<string, unknown>;
 
 export const annotations = sqliteTable(
   "annotations",
@@ -34,7 +33,7 @@ export const annotations = sqliteTable(
     removedBy: text("removed_by").references(() => user.id, { onDelete: "set null" }),
     removedReason: text("removed_reason"),
     sourceTitle: text("source_title"), // external commonplace
-    visibility: text("visibility").notNull().default("private"), // private | friends | club | public; the rebuild adds read
+    visibility: text("visibility").notNull().default("private"), // private | friends | read | public; club on notes from before reads
     containsSpoilers: bool("contains_spoilers").notNull().default(false),
     isPinned: bool("is_pinned").notNull().default(false),
     parentId: text("parent_id").references((): AnySQLiteColumn => annotations.id, {

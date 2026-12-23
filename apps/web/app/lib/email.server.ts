@@ -129,7 +129,7 @@ export async function sendNotificationEmail(env: Env, mail: push.NotificationEma
   if (!env.EMAIL_LINK_SECRET) throw new EmailNotSent("not_configured");
   const token = await push.unsubscribeToken(env.EMAIL_LINK_SECRET, mail.userId, mail.category);
   const at = (path: string) => new URL(path, env.BETTER_AUTH_URL).href;
-  const label = NOTIFICATION_LABELS[mail.category].label.toLowerCase();
+  const label = NOTIFICATION_LABELS[mail.category].toLowerCase();
   const rendered = renderEmail(notification, {
     ...common,
     footer: [

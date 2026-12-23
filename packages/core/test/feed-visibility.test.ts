@@ -1,15 +1,4 @@
-// The critical Phase 6 test: the feed visibility resolution matrix. resolveFeed is the
-// pure core function that decides, per viewer, which activity events are visible. The
-// contract (reviewed + approved): the follow graph and the close-friends graph are
-// INDEPENDENT.
-//   - public event by A:  shown IFF the viewer follows A.
-//   - friends event by A: shown IFF the viewer is on A's close-friends list (NOT enough
-//                         to merely follow A).
-//   - private event:      never shown to anyone.
-// The bug this guards against is "follows implies friends" leaking friends-only content
-// to every follower. Every cell of {follower, close-friend, both, stranger} x
-// {public, friends, private} is asserted below, with an explicit check that a plain
-// follower does NOT see a friends-only event.
+// Every cell of the feed visibility contract at the top of src/domain/social.ts.
 import { describe, expect, it } from "vitest";
 import { resolveFeed } from "../src/domain/social";
 

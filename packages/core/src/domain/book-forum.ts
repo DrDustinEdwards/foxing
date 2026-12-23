@@ -8,10 +8,8 @@ import type { Book } from "../repositories/catalog/books";
 import { clubPosts, clubThreads, clubs, user } from "../schema";
 import { bookKind, ensureChapters } from "./chapters";
 import { domainErrors } from "./errors";
-import { readGate } from "./read-gate";
+import { bookAccess, readGate } from "./read-gate";
 import { openChapterThread, readThreads, threadPage } from "./read-talk";
-
-type ForumBook = Pick<Book, "id" | "slug" | "title" | "sourceType" | "addedBy" | "withdrawnBy">;
 
 /** Foxing's own account: the oldest account on the admin list. Null when none has signed up. */
 async function houseId(db: Db, admins: ReadonlyArray<string>): Promise<string | null> {
@@ -33,23 +31,33 @@ const forumRow = async (db: Db, bookId: string) =>
       .where(and(eq(clubs.currentBookId, bookId), eq(clubs.isForum, true)))
   )[0];
 
-/** The book's forum, made on first need (clubs_forum_book_uq: two arrivals share one). A reader's own upload has none. */
-export async function forumOf(
+/**
+ * The book's forum, made on first need (clubs_forum_book_uq: two arrivals share one). A reader's own upload has none, and a release's
+ * is only there for someone who may open some of it.
+ */
+async function forumOf(
   db: Db,
-  book: ForumBook,
+  viewerId: string,
+  book: Book,
   admins: ReadonlyArray<string>,
 ): Promise<string> {
-  if (bookKind(book) === "upload" || book.withdrawnBy === "admin")
+  const kind = bookKind(book);
+  if (
+    kind === "upload" ||
+    book.withdrawnBy === "admin" ||
+    (kind === "release" && !(await bookAccess(db, viewerId, book)))
+  )
     throw domainErrors.notFound("Book not found.");
   const found = await forumRow(db, book.id);
   if (found) return found.id;
   const creatorId = await houseId(db, admins);
   if (!creatorId) throw domainErrors.notFound("This book has no talk page yet.");
-  await db
+  const [made] = await db
     .insert(clubs)
     .values({ name: book.title, creatorId, currentBookId: book.id, isForum: true })
-    .onConflictDoNothing();
-  return (await forumRow(db, book.id)).id;
+    .onConflictDoNothing()
+    .returning({ id: clubs.id });
+  return (made ?? (await forumRow(db, book.id))).id;
 }
 
 /** GET /books/:id/forum: the general threads, and each chapter with whether its talk is open to this reader and how much is there. */
@@ -61,7 +69,7 @@ export async function forumPage(
   admins: ReadonlyArray<string>,
   q?: string,
 ): Promise<W.BookForumPage> {
-  const forumId = await forumOf(db, book, admins);
+  const forumId = await forumOf(db, viewerId, book, admins);
   const [gate, threads, chapters, counts] = await Promise.all([
     readGate(db, viewerId, forumId),
     readThreads(db, viewerId, forumId, undefined, q),
@@ -109,7 +117,7 @@ export async function forumChapter(
   chapterId: string,
   cursor?: string,
 ): Promise<W.ReadThreadPage> {
-  const forumId = await forumOf(db, book, admins);
+  const forumId = await forumOf(db, viewerId, book, admins);
   const gate = await readGate(db, viewerId, forumId);
   const thread = gate?.isOpen(chapterId) ? await openChapterThread(db, forumId, chapterId) : null;
   if (!thread) throw domainErrors.chapterClosed();

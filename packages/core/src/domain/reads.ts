@@ -1,38 +1,21 @@
 // A read's own life: draft, published, finished or canceled, with its schedule and its leader. A read is a row of `clubs`. Its
 // state is worked out from its dates and never stored. Seats are in seats.ts; who may see what is read-gate.ts.
-import type { ReadState } from "@foxing/types";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import { chunked, rowsPerInsert, type Db } from "../db";
+import type { ReadState, UpdateBookClubInput, UpdateReadInput } from "@foxing/types";
+import { and, eq, sql } from "drizzle-orm";
+import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
-import type { ChapterSpan } from "../repositories/reads";
-import {
-  bookRights,
-  books,
-  clubMeetings,
-  clubMembers,
-  clubPolls,
-  clubThreads,
-  clubs,
-  notifications,
-} from "../schema";
-import type { UpdateBookClubInput, UpdateReadInput } from "../validators/reads";
+import type { ReadSpan } from "../repositories/reads";
+import { bookRights, books, clubMembers, clubs } from "../schema";
+import { DAY_MS } from "../time";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
-import {
-  requireClub,
-  requireLeader,
-  requireModerator,
-  requireRead,
-  type SeatBilling,
-} from "./club-guards";
+import { requireLeader, requireModerator, requireRead, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { assertAllowed } from "./word-filter";
-import { canModerate, isActiveMember, SEATED } from "./membership";
+import { SEATED } from "./membership";
 import { bookKind } from "./chapters";
 import { respace } from "./read-schedule";
 
@@ -40,11 +23,11 @@ type Read = clubsRepo.Club;
 type Dates = Pick<Read, "publishedAt" | "finishedAt" | "cancelledAt" | "selfPaced" | "isWriter">;
 
 /** A person leads at most this many unfinished reads. */
-export const LEADING_LIMIT = 20;
+const LEADING_LIMIT = 20;
 /** A scheduled read finishes by itself this long after its last chapter opens, once every chapter has a date. */
-const FINISHES_AFTER_MS = 14 * 86_400_000;
+export const FINISHES_AFTER_MS = 14 * DAY_MS;
 
-export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: number): ReadState {
+export function readState(read: Dates, span: ReadSpan | undefined, nowMs: number): ReadState {
   if (read.cancelledAt) return "cancelled"; // codespell:ignore
   if (!read.publishedAt) return "draft";
   if (read.finishedAt) return "finished";
@@ -57,7 +40,7 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
 }
 
 /** When a finished read ended: the day its leader closed it, or two weeks after its last chapter opened. */
-export function finishedAtMs(read: Dates, span: ChapterSpan | undefined): number | null {
+export function finishedAtMs(read: Dates, span: ReadSpan | undefined): number | null {
   if (read.finishedAt) return read.finishedAt.getTime();
   return span?.last ? span.last.getTime() + FINISHES_AFTER_MS : null;
 }
@@ -68,9 +51,14 @@ export function isJoinable(read: Dates, state: ReadState): boolean {
 }
 
 /** A read's book is a classic, a listing, the leader's own release, or one on its writer's page that they let clubs pick. Never an upload. */
-export async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
+export async function usableBook(
+  db: Db,
+  userId: string,
+  bookId: string,
+): Promise<{ title: string }> {
   const [book] = await db
     .select({
+      title: books.title,
       sourceType: books.sourceType,
       addedBy: books.addedBy,
       withdrawnAt: books.withdrawnAt,
@@ -84,6 +72,7 @@ export async function usableBook(db: Db, userId: string, bookId: string): Promis
     throw domainErrors.notFound("Book not found.");
   }
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
+  return book;
 }
 
 /** A read's changes; a book club's own row may also take yearly dues and its own links (validators: updateBookClubInput). */
@@ -127,8 +116,10 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
+  const book = input.bookId ? await usableBook(db, actor.userId, input.bookId) : null;
   assertAllowed(
-    input.title,
+    // A book's own title is not the leader's words.
+    book ? input.title.replace(book.title, "") : input.title,
     input.about,
     input.rules,
     input.welcome,
@@ -137,22 +128,13 @@ export async function createRead(
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
-  if (input.bookId) await usableBook(db, actor.userId, input.bookId);
-  const read = await clubsRepo.createClub(db, actor.userId, { name: input.title });
-  const seats = invite.map((userId) => ({
-    clubId: read.id,
-    userId,
-    status: "invited",
-    invitedBy: actor.userId,
-  }));
-  for (const rows of chunked(seats, rowsPerInsert(8))) await db.insert(clubMembers).values(rows);
-  return (await clubsRepo.updateClub(db, read.id, columns(input))) ?? read;
+  return clubsRepo.createClub(db, actor.userId, { ...columns(input), name: input.title }, invite);
 }
 
 /** The settings a read's dates are worked out from: a change to one moves the unopened chapters. */
 const SCHEDULE_FIELDS = ["startsOn", "openTime", "pace", "timezone"] as const;
 
-/** The leader changes anything; a co-leader the about text only. The book is fixed once the read is published. */
+/** The leader changes anything; a co-leader the about text only. The book, and whether it has dates, are fixed once it is published. */
 export async function updateRead(
   db: Db,
   actor: EventActor,
@@ -180,6 +162,9 @@ export async function updateRead(
     await usableBook(db, actor.userId, patch.bookId);
     await readsRepo.writeSchedule(db, readId, []); // the old book's chapters are not this book's
   }
+  // Dated chapters would close to the people already in them, and undated ones all open at once.
+  if (read.publishedAt && (patch.selfPaced ?? read.selfPaced) !== read.selfPaced)
+    throw domainErrors.conflict("A published read stays at its own pace, or on its dates.");
   const set = columns(patch);
   // A published read takes a price, or the mark for adults, only from a leader who could have published it with one.
   if (read.publishedAt && (set.priceCents || set.adultsOnly)) {
@@ -202,7 +187,7 @@ export async function deleteRead(db: Db, actor: EventActor, readId: string): Pro
   await clubsRepo.deleteClub(db, readId);
 }
 
-export type PublishNeed = "book" | "chapters" | "payouts" | "adult" | "not_in_select";
+type PublishNeed = "book" | "chapters" | "payouts" | "adult" | "not_in_select";
 
 /**
  * What publishing still needs: a book, one chapter or more and, for a price, a leader of 18 or over who can be paid. A read for
@@ -259,12 +244,14 @@ export async function publishRead(
   if (read.publishedAt) return read;
   requirePublishable(await publishNeeds(db, read, billing));
   const published = (await clubsRepo.updateClub(db, readId, { publishedAt: now })) ?? read;
-  // A book club's read seats its members as it is made, so publishing is when they hear of it.
-  if (published.clubId && !published.priceCents) {
-    for (const userId of await clubsRepo.listActiveMemberIds(db, readId, actor.userId)) {
-      await emit(db, "read.seat.confirmed", { userId }, { readId, readTitle: read.name });
-    }
-  }
+  // A book club's read seats its members as it is made, and the next read invites the last one's: publishing is when they hear of it.
+  const about = { readId, readTitle: read.name };
+  const seated = await clubsRepo.listActiveMemberIds(db, readId, actor.userId);
+  if (seated.length > 0)
+    await emit(db, "read.seat.confirmed", actor, { ...about, recipientIds: seated });
+  const invited = await clubsRepo.listInvitedIds(db, readId);
+  if (invited.length > 0)
+    await emit(db, "read.seat.invited", actor, { ...about, recipientIds: invited });
   return published;
 }
 
@@ -301,6 +288,11 @@ export async function finishRead(
  */
 export async function reopenRead(db: Db, actor: EventActor, readId: string): Promise<Read> {
   const read = await running(db, actor, readId);
+  const span = (await readsRepo.chapterSpans(db, [readId])).get(readId);
+  if (readState({ ...read, finishedAt: null }, span, Date.now()) === "finished")
+    throw domainErrors.conflict(
+      "Its last chapter opened more than two weeks ago, so this read is over. Start the next read with the same people.",
+    );
   if (!read.finishedAt) return read;
   if (read.priceCents && read.priceKind === "monthly")
     throw domainErrors.conflict(
@@ -326,32 +318,23 @@ export async function cancelRead(
   const read = await requireLeader(db, readId, actor.userId);
   if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
   const paid = !!read.priceCents && read.priceKind !== "group";
-  if (read.cancelledAt) {
-    // Asked again: the refunds Stripe could not make the first time are made now, and the seats that ended are said again.
-    const refunds = await billing.closeReadBilling(readId, "canceled");
-    const rows = await db
-      .select({ userId: clubMembers.userId })
-      .from(clubMembers)
-      .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.status, "ended")));
-    return { read, refunds, ended: rows.map((r) => r.userId) };
-  }
-  const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: now });
-  await readsRepo.moveUnopened(db, readId, now, null);
-  const told = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
-  const ended = await readsRepo.endSeats(
-    db,
-    readId,
-    paid ? [...SEATED, ...WAITING] : WAITING,
-    read.creatorId,
-  );
-  // Readers are told before Stripe is asked, so a fault at Stripe never leaves them untold.
-  const recipientIds = told.filter((id) => id !== actor.userId);
+  // Asked again, every step runs again and changes only what the first time did not finish: nobody is told twice, a seat ends once.
+  const at = read.cancelledAt ?? now;
+  const canceled = await clubsRepo.updateClub(db, readId, { cancelledAt: at });
+  await readsRepo.dropUnopenedDates(db, readId, at);
+  // Readers are told before their seats end and Stripe is asked, so a fault at either never leaves them untold.
+  const recipientIds = await clubsRepo.listActiveMemberIds(db, readId, read.creatorId);
   if (recipientIds.length > 0) {
     const payload = { recipientIds, readId, readTitle: read.name, refunded: paid };
     await emit(db, "read.canceled", actor, payload);
   }
+  await readsRepo.endSeats(db, readId, paid ? [...SEATED, ...WAITING] : WAITING, read.creatorId);
   const refunds = await billing.closeReadBilling(readId, "canceled");
-  return { read: canceled ?? read, refunds, ended };
+  const ended = await db
+    .select({ userId: clubMembers.userId })
+    .from(clubMembers)
+    .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.status, "ended")));
+  return { read: canceled ?? read, refunds, ended: ended.map((seat) => seat.userId) };
 }
 
 export async function rotateInviteCode(db: Db, actor: EventActor, readId: string): Promise<string> {
@@ -359,115 +342,7 @@ export async function rotateInviteCode(db: Db, actor: EventActor, readId: string
   return clubsRepo.rotateJoinCode(db, readId);
 }
 
-/**
- * The statements that move a read whole to a new leader. `leaving` is an account being deleted: then everything the old leader
- * started in the read moves too, so one person going never deletes everyone else's talk. Otherwise the chapter threads move alone.
- */
-export function handOverStatements(
-  db: Db,
-  read: Pick<Read, "id" | "name">,
-  fromId: string,
-  toId: string,
-  leaving: boolean,
-): BatchItem<"sqlite">[] {
-  const inRead = (t: { clubId: SQLiteColumn }) => eq(t.clubId, read.id);
-  const now = new Date();
-  return [
-    db.update(clubs).set({ creatorId: toId, updatedAt: now }).where(eq(clubs.id, read.id)),
-    db
-      .update(clubMembers)
-      .set({ role: "moderator" })
-      .where(and(inRead(clubMembers), eq(clubMembers.userId, fromId))),
-    db
-      .update(clubMembers)
-      .set({ role: "owner", status: "active", payBy: null })
-      .where(and(inRead(clubMembers), eq(clubMembers.userId, toId))),
-    db
-      .update(clubThreads)
-      .set({ authorId: toId })
-      .where(
-        and(
-          inRead(clubThreads),
-          eq(clubThreads.authorId, fromId),
-          leaving ? undefined : isNotNull(clubThreads.chapterId),
-        ),
-      ),
-    ...(leaving
-      ? [
-          db
-            .update(clubPolls)
-            .set({ createdBy: toId })
-            .where(and(inRead(clubPolls), eq(clubPolls.createdBy, fromId))),
-          db
-            .update(clubMeetings)
-            .set({ createdBy: toId })
-            .where(and(inRead(clubMeetings), eq(clubMeetings.createdBy, fromId))),
-        ]
-      : []),
-    db.insert(notifications).values({
-      userId: toId,
-      type: "club_ownership",
-      title: `You now lead ${read.name}`,
-      body: leaving
-        ? "Its leader deleted their account and handed the read to you."
-        : "Its leader handed the read to you.",
-      data: { clubId: read.id },
-    }),
-  ];
-}
-
-/** Who may take a read over: a seat, and for a read with a price a co-leader who can be paid. Never for the leader's own release. */
-export async function canTakeOver(
-  db: Db,
-  read: Read,
-  seat: { userId: string; status: string; role: string } | null,
-  billing: SeatBilling,
-): Promise<"ok" | "no_seat" | "own_release" | "writer" | "payouts"> {
-  if (!seat || seat.userId === read.creatorId || !isActiveMember(seat.status)) return "no_seat";
-  if (read.isWriter) return "own_release";
-  if (read.currentBookId) {
-    const [book] = await db
-      .select({ sourceType: books.sourceType, addedBy: books.addedBy })
-      .from(books)
-      .where(eq(books.id, read.currentBookId));
-    const release = !!book && bookKind(book) === "release";
-    if (release && book.addedBy === read.creatorId) return "own_release";
-    // Its leader's reads open the text, so the writer leading this one would give the whole book to everyone in it.
-    if (release && book.addedBy === seat.userId) return "writer";
-  }
-  if (!read.priceCents) return "ok";
-  const paid = canModerate(seat.role as "member") && (await billing.payoutsEnabled(seat.userId));
-  return paid ? "ok" : "payouts";
-}
-
-export async function handOverRead(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  toUserId: string,
-  billing: SeatBilling,
-): Promise<Read> {
-  const read = await requireLeader(db, readId, actor.userId);
-  const seat = await clubsRepo.getMembership(db, readId, toUserId);
-  const answer = await canTakeOver(db, read, seat, billing);
-  if (answer === "no_seat") throw domainErrors.validation("Pick someone with a seat in this read.");
-  if (answer === "own_release") {
-    throw domainErrors.conflict("A read of your own release cannot be handed over.");
-  }
-  if (answer === "writer")
-    throw domainErrors.conflict("A read cannot be handed to the writer of its book.");
-  if (answer === "payouts") {
-    throw domainErrors.payoutsRequired(
-      "A read with a price can only go to a co-leader who has set up payouts.",
-    );
-  }
-  const stmts = handOverStatements(db, read, actor.userId, toUserId, false);
-  await db.batch(stmts as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
-  await billing.leaderChanged(readId, toUserId);
-  return requireClub(db, readId);
-}
-
-/** "Start the next read with these people": a draft with this read's settings, and an invitation for every seat. */
+/** "Start the next read with these people": a draft with this read's settings but its price, and an invitation for every seat. */
 export async function startNextRead(
   db: Db,
   actor: EventActor,
@@ -487,6 +362,9 @@ export async function startNextRead(
       memberApproval: from.memberApproval,
       selfPaced: from.selfPaced,
       adultsOnly: from.adultsOnly,
+      ...(from.rules && { rules: from.rules }),
+      ...(from.welcome && { welcome: from.welcome }),
+      ...(from.joinQuestions && { joinQuestions: from.joinQuestions }),
       ...(from.pace && { pace: from.pace }),
       ...(from.maxMembers && { seatLimit: from.maxMembers }),
     },
@@ -494,4 +372,5 @@ export async function startNextRead(
   );
 }
 
+export { handOverRead } from "./read-handover";
 export * from "./read-schedule";

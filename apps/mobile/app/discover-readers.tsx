@@ -1,82 +1,50 @@
-import { Screen } from "@/components/ui/screen";
-import { useSuggest } from "@foxing/client";
+import { useSearch } from "@foxing/client";
 import { useState } from "react";
-import { View, Text, ScrollView, TextInput } from "react-native";
+import { ActivityIndicator, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { MagnifyingGlass } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import { BackHeader } from "@/components/ui/back-header";
 import { PersonRow } from "@/components/profile/person-row";
+import { BackHeader } from "@/components/ui/back-header";
+import { ErrorState } from "@/components/ui/error-state";
+import { Line } from "@/components/ui/form-parts";
+import { Screen } from "@/components/ui/screen";
+import { SearchField } from "@/components/ui/search-field";
 
 export default function DiscoverReadersScreen() {
   const colors = useColors();
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const people = useSuggest(query).people;
+  const search = useSearch(query);
+  const people = search.data?.people ?? [];
+  const hint = { textAlign: "center", marginTop: 24 } as const;
 
   return (
     <Screen>
       <BackHeader title="Find readers" />
-      <View
-        className="flex-row items-center mx-4 mb-3 px-3 py-2 rounded-full border"
-        style={{ borderColor: colors.borderSubtle, backgroundColor: colors.bgSurface }}
-      >
-        <MagnifyingGlass color={colors.textTertiary} size={16} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          autoFocus
-          placeholder="Search by name or @username"
-          placeholderTextColor={colors.textTertiary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={{
-            flex: 1,
-            fontFamily: Fonts.body,
-            fontSize: 14,
-            color: colors.textPrimary,
-            marginLeft: 8,
-          }}
-        />
-      </View>
+      <SearchField
+        className="mx-4 mb-3"
+        label="Search by name or @username"
+        value={query}
+        onChangeText={setQuery}
+        autoFocus
+      />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
       >
-        {query.trim().length < 2 ? (
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 13,
-              color: colors.textTertiary,
-              textAlign: "center",
-              marginTop: 24,
-            }}
-          >
-            Type 2+ letters.
-          </Text>
-        ) : people.length === 0 ? (
-          <Text
-            style={{
-              fontFamily: Fonts.body,
-              fontSize: 13,
-              color: colors.textTertiary,
-              textAlign: "center",
-              marginTop: 24,
-            }}
-          >
-            No readers match "{query.trim()}".
-          </Text>
+        {people.map((p) => (
+          <PersonRow key={p.username} person={p} onPress={() => router.push(`/u/${p.username}`)} />
+        ))}
+        {people.length > 0 ? null : query.trim().length < 2 ? (
+          <Line style={hint}>Type at least two letters.</Line>
+        ) : search.isFetching ? (
+          <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+        ) : search.isError ? (
+          <ErrorState query={search} />
         ) : (
-          people.map((p) => (
-            <PersonRow
-              key={p.username}
-              person={p}
-              onPress={() => router.push(`/u/${p.username}` as never)}
-            />
-          ))
+          <Line accessibilityLiveRegion="polite" style={hint}>
+            {`No readers match "${query.trim()}".`}
+          </Line>
         )}
       </ScrollView>
     </Screen>

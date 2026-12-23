@@ -1,4 +1,4 @@
-// A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
+// A leader's money: the one-time "18 or older", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
   keys,
   useLeaderAccount,
@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { View } from "react-native";
-import { dayText, Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
+import { dayText, Heading, Line, Problem, ShowMore } from "@/components/ui/form-parts";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
 import { AdultStep } from "@/components/reads/pay";
@@ -63,6 +63,7 @@ function Payouts({ adult }: { adult: boolean }) {
 
   /** Stripe's own page, in a browser over the app; what it changed is read again when the leader comes back. */
   async function go(link: typeof onboarding) {
+    setRefused(false);
     const made = await link.run();
     if (!made) return;
     const url = stripeUrlOrNull(made.url);

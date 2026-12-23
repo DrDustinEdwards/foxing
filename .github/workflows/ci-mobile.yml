@@ -1,12 +1,10 @@
 name: CI (mobile)
 
-# Lints and format-checks apps/mobile with the root Oxlint and Oxfmt configs (oxlint.config.ts, oxfmt.config.ts).
+# apps/mobile: lint, format, types, tests, both apps' JavaScript bundles, the iOS project, and a real Android build.
 # Pull requests only: no deploy reads it, and the merge was checked as a pull request (devkit README, "No second run on
 # main").
 on:
-  # Every pull request, with no paths filter: these jobs are required checks, and a required check whose workflow a
-  # paths filter skips stays Pending and blocks the merge (GitHub Docs, "Troubleshooting required status checks").
-  # GitHub's auto-merge waits only for required checks, so they must run on every pull request (2026-11-27).
+  # Every pull request, with no paths filter (why: ci-cf.yml).
   pull_request:
 
 permissions:
@@ -37,14 +35,16 @@ jobs:
         run: npm run lint -- apps/mobile
       - name: Format check
         run: npm run format:check -- apps/mobile
-      # The root type-check (CLAUDE.md) covers apps/mobile first; ci-cf.yml's type-check steps cover the rest.
+      # ci-cf.yml type-checks the rest.
       - name: Type check
-        run: npm exec -w mobile -- tsc --noEmit
+        run: npm run type-check -w mobile
       - name: Test
         run: npm test -w mobile
 
-  # Type checks pass on an app whose native build is broken (2026-12-22: two stale version pins had
-  # stopped every Android build). This compiles the real Android app, one architecture, unsigned.
+  # Type checks pass on an app that does not build (2026-12-22: two stale version pins had stopped every Android build).
+  # Gradle compiles the native code, one architecture, in the debug variant, which leaves the JavaScript out; the export
+  # step bundles that for both phones with Hermes, as a release does. iOS gets its project generated, not compiled:
+  # that needs a Mac.
   android:
     name: Android build
     runs-on: ubuntu-latest
@@ -58,11 +58,21 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Generate the Android project
+      - name: Bundle the JavaScript for both phones
         working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
+        run: npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/expo"
+      - name: Generate the native projects
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform all --no-install
         env:
           CI: "1"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/app.config.*') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Build
         working-directory: apps/mobile/android
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain

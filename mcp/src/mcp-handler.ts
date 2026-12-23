@@ -2,29 +2,28 @@
  * routeMcpEra, whose header carries the shim's removal condition: drop `isLegacyRequest` below to go modern-only. */
 
 import { adminMcpHandler } from "@dustinedwards/site-runtime/admin-mcp-kit";
-import type { McpServerInfo } from "@dustinedwards/site-runtime/mcp-server";
+import { mcpScopes, type McpServerInfo } from "@dustinedwards/site-runtime/mcp-server";
 import { isLegacyRequest, McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 
-import { SCOPES } from "./auth";
+import { VERSION } from "./api-client";
 import type { ToolEnv } from "./tool-kit";
 import { TOOLS } from "./tools";
 
-export const MCP_ROUTE = "/mcp";
-
-export const SERVER_INFO = {
+const SERVER_INFO = {
   name: "foxing-admin-mcp",
   title: "Foxing Admin",
-  version: "1.0.0",
+  version: VERSION,
   websiteUrl: "https://foxing.app",
   icons: [{ src: "https://foxing.app/icon.svg", mimeType: "image/svg+xml" }],
 };
 
 export const SERVER: McpServerInfo = {
   site: "foxing.app",
-  scopes: SCOPES,
+  // Every connection gets read; write is ticked on the consent page, and only then do the tools that change foxing.app run.
+  scopes: mcpScopes("foxing"),
   name: SERVER_INFO.name,
-  version: SERVER_INFO.version,
+  version: VERSION,
 };
 
 const INSTRUCTIONS =
@@ -43,6 +42,5 @@ export const handleMcp = adminMcpHandler<ToolEnv>({
   server: SERVER,
   instructions: INSTRUCTIONS,
   tools: TOOLS,
-  route: MCP_ROUTE,
   sdk: { McpServer, createMcpHandler, isLegacyRequest },
 });

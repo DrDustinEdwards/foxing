@@ -1,13 +1,14 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { WORDS_PER_MINUTE } from "@foxing/client/read-words";
+import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import type * as W from "@foxing/types";
+import { type BookPage, GENRES } from "@foxing/types";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-export function BookIdentity({ book }: { book: W.BookPage["book"] }) {
+export function BookIdentity({ book }: { book: BookPage["book"] }) {
   const colors = useColors();
   const router = useRouter();
-  const readMinutes = book.wordCount ? Math.round(book.wordCount / 250) : null;
+  const readMinutes = book.wordCount ? Math.round(book.wordCount / WORDS_PER_MINUTE) : null;
   const readingTimeLabel = readMinutes
     ? readMinutes >= 60
       ? `~${Math.round(readMinutes / 60)} hr read`
@@ -26,22 +27,20 @@ export function BookIdentity({ book }: { book: W.BookPage["book"] }) {
       >
         {book.title}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => book.authorSlug && router.push(`/author/${book.authorSlug}` as never)}
+      <Text
+        accessibilityRole={book.authorSlug ? "link" : undefined}
+        onPress={book.authorSlug ? () => router.push(`/author/${book.authorSlug}`) : undefined}
+        style={{
+          fontFamily: Fonts.uiMedium,
+          fontSize: 14,
+          color: book.authorSlug ? colors.brandText : colors.textSecondary,
+          textAlign: "center",
+          marginTop: 4,
+          paddingVertical: 4,
+        }}
       >
-        <Text
-          style={{
-            fontFamily: Fonts.uiMedium,
-            fontSize: 14,
-            color: colors.brandText,
-            textAlign: "center",
-            marginTop: 4,
-          }}
-        >
-          {book.author}
-        </Text>
-      </Pressable>
+        {book.author}
+      </Text>
       {book.seriesName ? (
         <Text
           style={{
@@ -90,10 +89,7 @@ export function BookIdentity({ book }: { book: W.BookPage["book"] }) {
                 }}
                 numberOfLines={1}
               >
-                {s
-                  .split(/[\u2014\u2013:]| - /)[0]
-                  .trim()
-                  .slice(0, 40)}
+                {GENRES.find((g) => g.slug === s)?.label ?? s}
               </Text>
             </View>
           ))}

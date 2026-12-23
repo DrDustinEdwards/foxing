@@ -1,4 +1,8 @@
 import { Screen } from "@/components/ui/screen";
+import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { ErrorState, isNotFound } from "@/components/ui/error-state";
+import { useRouter } from "expo-router";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { CaretLeft, X as XIcon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
@@ -50,11 +54,7 @@ export function ReaderLoadOverlays({
           >
             {readerError}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onBack()}
-            className="flex-row items-center"
-          >
+          <Pressable accessibilityRole="button" onPress={onBack} className="flex-row items-center">
             <CaretLeft color={colors.brandUi} size={18} />
             <Text className="font-ui text-base ml-1" style={{ color: colors.brandUi }}>
               Back to library
@@ -75,17 +75,24 @@ export function ReaderPending() {
   );
 }
 
-export function ReaderMissingBook({ onBack }: { onBack: () => void }) {
-  const colors = useColors();
+/** The book did not load, or has no text to open here. */
+export function ReaderMissingBook({
+  id,
+  query,
+}: {
+  id: string;
+  query: { error: unknown; refetch: () => unknown };
+}) {
+  const router = useRouter();
   return (
-    <Screen className="items-center justify-center px-8">
-      <Text className="font-ui mb-4 text-text-primary-light dark:text-text-primary-dark">
-        We couldn't load that book.
-      </Text>
-      <Pressable accessibilityRole="button" onPress={onBack} className="flex-row items-center">
-        <CaretLeft color={colors.brandText} size={18} />
-        <Text className="font-ui text-brand-text-light dark:text-brand-text-dark ml-1">Back</Text>
-      </Pressable>
+    <Screen>
+      <BackHeader />
+      <ErrorState query={query} notFound="This book can't be read in the app." />
+      {isNotFound(query.error) ? (
+        <View className="items-center pb-6">
+          <Button label="See the book's page" onPress={() => router.replace(`/book/${id}`)} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

@@ -112,6 +112,14 @@ describe("a class", () => {
   });
 });
 
+const SENT = {
+  id: "po_1",
+  amountCents: 6000,
+  status: "paid" as const,
+  sentAt: Date.parse("2027-02-12"),
+  arrivesAt: Date.parse("2027-02-12"),
+};
+
 describe("a leader", () => {
   it("sets up payouts on Stripe's form, once", async () => {
     const f = fakeStripe();
@@ -207,9 +215,7 @@ describe("a leader", () => {
         idempotencyKey: "payout:acct_leader:2027-02:6000",
       },
     ]);
-    f.set.payoutList = [
-      { id: "po_1", amountCents: 6000, status: "paid", arrivesAt: Date.parse("2027-02-12") },
-    ];
+    f.set.payoutList = [SENT];
     expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-20T09:00:00Z"))).toEqual({
       paid: 0,
     });
@@ -232,9 +238,7 @@ describe("a leader", () => {
     const f = fakeStripe();
     await seedRead("r1");
     f.set.balanceCents = 1200;
-    f.set.payoutList = [
-      { id: "po_1", amountCents: 6000, status: "paid", arrivesAt: Date.parse("2027-02-12") },
-    ];
+    f.set.payoutList = [SENT];
     expect(await leaderDomain.payLeaders(f.m, new Date("2028-02-11T09:00:00Z"))).toEqual({
       paid: 0,
     });

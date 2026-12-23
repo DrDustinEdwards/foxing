@@ -6,10 +6,10 @@ import { UNTRUSTED_DATA_RULE, untrusted } from "@dustinedwards/site-runtime/anth
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { ReportReason } from "@foxing/types";
 import { reportReasonValues } from "../enums";
-import type { StructuredCaller } from "./client";
+import { failedAs, type StructuredCaller } from "./client";
 import { resolveModel } from "./models";
 
-/** Posts are capped at 20,000 characters where they are written; the screen reads all of one. */
+/** Posts are capped at 20,000 characters where they are written; the screen reads all of each text it is given. */
 const SCREEN_TEXT_CAP = 20_000;
 const SCREEN_MAX_TOKENS = 200;
 /** The writer is waiting on this call; past it the word filter alone decides. */
@@ -63,10 +63,7 @@ export async function screenWriting(
   texts: (string | null | undefined)[],
   kind: ScreenKind = "shared",
 ): Promise<ScreenAnswer> {
-  const text = texts
-    .filter((t): t is string => !!t?.trim())
-    .join("\n\n")
-    .slice(0, SCREEN_TEXT_CAP);
+  const text = texts.flatMap((t) => (t?.trim() ? [t.slice(0, SCREEN_TEXT_CAP)] : [])).join("\n\n");
   if (!caller || !text) return CLEAR;
   try {
     const { value } = await caller(
@@ -86,8 +83,7 @@ export async function screenWriting(
     const reason = reportReasonValues.find((r) => r === answer.reason) ?? "other";
     return { hold: true, reason };
   } catch (err) {
-    if (err instanceof Error && err.message.includes("(refusal)"))
-      return { hold: true, reason: "other" };
+    if (failedAs(err, "refusal")) return { hold: true, reason: "other" };
     logEvent("screen_failed", { error: err }, { level: "error" });
     return CLEAR;
   }

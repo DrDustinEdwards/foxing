@@ -1,13 +1,17 @@
 // The meeting's and the poll's forms, for the website and the phone: their choices, and what was entered turned into what the API takes.
 // Each app only gathers the fields. Its own entry, loaded with a form.
-import type {
-  CreatePollInput,
-  MeetingFields,
-  MeetingRead,
-  MeetingRepeat,
-  ReadMeeting,
-  WantedBook,
+import {
+  type CreatePollInput,
+  MAX_POLL_OPTIONS,
+  type MeetingFields,
+  type MeetingRead,
+  type MeetingRepeat,
+  type ReadMeeting,
+  type WantedBook,
 } from "@foxing/types";
+import { whole } from "./read-form";
+
+export { MAX_POLL_OPTIONS };
 
 type Options<T extends string> = readonly { value: T; label: string }[];
 
@@ -67,6 +71,9 @@ export function meetingFieldsFrom(d: MeetingDraft, read?: MeetingRead): MeetingF
   if (!d.title.trim()) return "Say what the meeting is.";
   // A blank or unreadable date is refused, not turned into "now".
   if (d.startsAt === null) return "Give the date and time.";
+  if (d.endsAt !== null && d.endsAt <= d.startsAt) return "The meeting ends after it starts.";
+  if (d.limit.trim() && !(whole(d.limit) >= 1))
+    return "The most people is a whole number from 1, or empty for no limit.";
   const text = (value: string) => value.trim() || null;
   const from = read && text(d.from);
   return {
@@ -78,7 +85,7 @@ export function meetingFieldsFrom(d: MeetingDraft, read?: MeetingRead): MeetingF
     locationName: d.kind === "virtual" ? null : text(d.place),
     locationAddress: d.kind === "virtual" ? null : text(d.address),
     locationUrl: d.kind === "in_person" ? null : text(d.link),
-    rsvpLimit: Number(d.limit) || null,
+    rsvpLimit: whole(d.limit) || null,
     hostId: text(d.hostId),
     discussesReadId: from ? read.id : null,
     fromChapterId: from || null,
@@ -99,7 +106,6 @@ export const POLL_VOTING: Options<PollVoting> = [
   { value: "irv", label: "Ranked: put the choices in order" },
   { value: "several", label: "Pick several" },
 ];
-export const MAX_POLL_OPTIONS = 12;
 export const POLL_HELP = {
   books: "When the poll closes, the club starts reading the winner. Every member gets a seat.",
   ranked:
@@ -159,7 +165,7 @@ export function pollInputFrom(
 export const pollFromWanted = (want: WantedBook[]): CreatePollInput => ({
   title: "Which book next?",
   pollType: "irv",
-  options: want.slice(0, 20).map(({ book }) => ({
+  options: want.slice(0, MAX_POLL_OPTIONS).map(({ book }) => ({
     id: book.id,
     label: `${book.title} by ${book.author}`.slice(0, 240),
     bookId: book.id,

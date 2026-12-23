@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import { View, Text, Pressable, useWindowDimensions } from "react-native";
+import { type ReactNode, useState } from "react";
+import { View, Pressable } from "react-native";
 import { useMe } from "@foxing/client";
+import { type HighlightColor, HIGHLIGHT_COLORS } from "@foxing/types";
 import {
   MagnifyingGlass,
   ClipboardText,
+  DotsThree,
   Palette,
   ChatCircle,
   UsersThree,
@@ -11,384 +13,207 @@ import {
   X as XIcon,
   type Icon,
 } from "phosphor-react-native";
+import { BottomSheetMenu } from "@/components/book/bottom-sheet-menu";
+import { Button } from "@/components/ui/button";
+import { Line } from "@/components/ui/form-parts";
+import { Screen } from "@/components/ui/screen";
 import { highlightSwatch, useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
 import {
   PrivacySelector,
   visibilityToPrivacy,
   type PrivacyTier,
 } from "@/components/privacy-selector";
-import { AllOptionsSheet, PillAction } from "./floating-pill-parts";
-
-export const HIGHLIGHT_COLORS = [
-  "amber",
-  "auburn",
-  "yellow",
-  "sage",
-  "cobalt",
-  "crimson",
-  "purple",
-] as const;
-
-export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
-
-export interface PillAnchor {
-  x: number; // WebView-local px (already in screen coords because WebView fills the View)
-  y: number;
-  width: number;
-  height: number;
-}
-
-export type PillMode = "word" | "passage";
-
-interface FloatingPillProps {
-  visible: boolean;
-  mode: PillMode;
-  anchor: PillAnchor | null;
-  onDismiss: () => void;
-  onLookup?: () => void;
-  onAnalyze?: () => void;
-  onAsk?: () => void;
-  onTranslate?: () => void;
-  /** The read the reader holds a seat in for this book, to comment in and share a highlight with. */
-  readId: string | null;
-  onClub?: () => void;
-  onHighlight: (color: HighlightColor, privacy: PrivacyTier) => void;
-  locked?: boolean;
-  onUpgrade?: (feature: string) => void;
-}
+import { PillAction } from "./floating-pill-parts";
 
 interface PillActionDef {
-  key: string;
+  id: string;
   label: string;
   Icon: Icon;
   onPress: () => void;
-  primary?: boolean;
   gated?: boolean;
 }
 
-const PILL_HEIGHT = 44;
-const PILL_VERTICAL_GAP = 10; // gap between word and pill
-const PILL_HORIZONTAL_PAD = 8;
-
+/** What can be done with the words selected. Key it by the selection, so each one starts at its first step. */
 export function FloatingPill({
-  visible,
-  mode,
-  anchor,
+  word,
   onDismiss,
   onLookup,
   onAnalyze,
   onAsk,
   onTranslate,
   readId,
-  onClub,
+  onComment,
   onHighlight,
   locked,
   onUpgrade,
-}: FloatingPillProps) {
+}: {
+  /** One word is selected, not a passage. */
+  word: boolean;
+  onDismiss: () => void;
+  onLookup: () => void;
+  onAnalyze: () => void;
+  onAsk: () => void;
+  onTranslate: () => void;
+  /** The read the reader holds a seat in for this book, to comment in and share a highlight with. */
+  readId: string | null;
+  onComment: () => void;
+  onHighlight: (color: HighlightColor, privacy: PrivacyTier) => void;
+  locked: boolean;
+  onUpgrade: (feature: string) => void;
+}) {
   const colors = useColors();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const [showColors, setShowColors] = useState(false);
-  const [pendingColor, setPendingColor] = useState<HighlightColor | null>(null);
+  const [highlighting, setHighlighting] = useState(false);
+  const [color, setColor] = useState<HighlightColor | null>(null);
   // New highlights start at the reader's own default audience (private unless they chose otherwise), never public.
-  const defaultTier = visibilityToPrivacy(useMe().data?.profile?.visibility.defaultAnnotation);
-  const [privacyDraft, setPrivacyDraft] = useState<PrivacyTier>(defaultTier);
+  const usual = visibilityToPrivacy(useMe().data?.profile?.visibility.defaultAnnotation);
+  const [chosen, setChosen] = useState<PrivacyTier | null>(null);
   const [allOptionsOpen, setAllOptionsOpen] = useState(false);
+  const privacy = chosen ?? usual;
 
-  useEffect(() => {
-    if (!visible) {
-      // oxlint-disable-next-line react/set-state-in-effect -- resets the pill each time it hides
-      setShowColors(false);
-      setPendingColor(null);
-      setPrivacyDraft(defaultTier);
-      setAllOptionsOpen(false);
-    }
-  }, [visible, anchor?.x, anchor?.y, defaultTier]);
-
-  if (!visible || !anchor) return null;
-
-  const swatchColor = (c: HighlightColor): string => highlightSwatch(colors, c);
-
-  const actions: PillActionDef[] =
-    mode === "word"
-      ? [
-          {
-            key: "lookup",
-            label: "Look up",
-            Icon: MagnifyingGlass,
-            onPress: () => onLookup?.(),
-            primary: true,
-          },
-          {
-            key: "highlight",
-            label: "Highlight",
-            Icon: Palette,
-            onPress: () => setShowColors(true),
-          },
-          {
-            key: "translate",
-            label: "Translate",
-            Icon: Translate,
-            onPress: () => onTranslate?.(),
-            gated: true,
-          },
-          { key: "ask", label: "Ask", Icon: ChatCircle, onPress: () => onAsk?.(), gated: true },
-        ]
-      : [
-          {
-            key: "analyze",
-            label: "Analyze",
-            Icon: ClipboardText,
-            onPress: () => onAnalyze?.(),
-            primary: true,
-            gated: true,
-          },
-          { key: "ask", label: "Ask", Icon: ChatCircle, onPress: () => onAsk?.(), gated: true },
-          {
-            key: "highlight",
-            label: "Highlight",
-            Icon: Palette,
-            onPress: () => setShowColors(true),
-          },
-          ...(readId
-            ? [{ key: "comment", label: "Comment", Icon: UsersThree, onPress: () => onClub?.() }]
-            : []),
-          {
-            key: "translate",
-            label: "Translate",
-            Icon: Translate,
-            onPress: () => onTranslate?.(),
-            gated: true,
-          },
-        ];
-
-  const LABELED_W = 116;
-  const ICON_W = 42;
-  const DISMISS_W = 46;
-  const approxPillWidth = showColors
-    ? 280
-    : LABELED_W + (actions.length - 1) * ICON_W + DISMISS_W + 12;
-  const idealLeft = anchor.x + anchor.width / 2 - approxPillWidth / 2;
-  const left = Math.max(
-    PILL_HORIZONTAL_PAD,
-    Math.min(idealLeft, screenWidth - approxPillWidth - PILL_HORIZONTAL_PAD),
-  );
-  const aboveTop = anchor.y - PILL_HEIGHT - PILL_VERTICAL_GAP;
-  const belowTop = anchor.y + anchor.height + PILL_VERTICAL_GAP;
-  const BOTTOM_LIMIT = screenHeight - 100;
-  let top: number;
-  if (aboveTop >= 60) {
-    top = aboveTop;
-  } else if (belowTop + PILL_HEIGHT <= BOTTOM_LIMIT) {
-    top = belowTop;
-  } else {
-    top = Math.max(60, aboveTop);
-  }
-
-  const pillStyle = {
-    position: "absolute" as const,
-    left,
-    top,
-    height: PILL_HEIGHT,
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    backgroundColor: colors.bgSurface,
-    borderColor: colors.borderSubtle,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 6,
-    shadowColor: colors.shadowMd,
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  };
-
-  const ICON_SIZE = 18;
-  const iconColor = colors.brandText;
-
-  if (showColors) {
-    if (pendingColor === null) {
-      return (
-        <View
-          style={pillStyle}
-          accessible
-          accessibilityViewIsModal
-          accessibilityLabel="Choose highlight color"
-        >
-          {HIGHLIGHT_COLORS.map((c, idx) => (
-            <Pressable
-              key={c}
-              accessibilityRole="button"
-              accessibilityLabel={`Highlight ${c}`}
-              // oxlint-disable-next-line typescript/no-explicit-any -- accessibilityAutoFocus is missing from React Native's Pressable props type
-              {...(idx === 0 ? ({ accessibilityAutoFocus: true } as any) : {})}
-              onPress={() => setPendingColor(c)}
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor: swatchColor(c),
-                marginHorizontal: 3,
-                borderWidth: 1,
-                borderColor: colors.borderSubtle,
-              }}
-            />
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel highlight"
-            onPress={() => setShowColors(false)}
-            style={{ paddingHorizontal: 8, paddingVertical: 6 }}
-          >
-            <XIcon color={iconColor} size={ICON_SIZE} />
-          </Pressable>
-        </View>
-      );
-    }
-    const privacyPillStyle = {
-      ...pillStyle,
-      left: Math.max(PILL_HORIZONTAL_PAD, anchor.x + anchor.width / 2 - 160),
-      width: 320,
-      height: undefined,
-      flexDirection: "column" as const,
-      alignItems: "stretch" as const,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-    };
+  if (color)
     return (
-      <View
-        style={privacyPillStyle}
-        accessible
-        accessibilityViewIsModal
-        accessibilityLabel="Choose highlight privacy"
-      >
+      <Card label="Choose who can see the highlight" wide>
         <View className="flex-row items-center" style={{ marginBottom: 8, gap: 8 }}>
-          <View
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 9,
-              backgroundColor: swatchColor(pendingColor),
-              borderWidth: 1,
-              borderColor: colors.borderSubtle,
-            }}
-          />
-          <Text
-            style={{
-              fontFamily: Fonts.uiMedium,
-              fontSize: 12,
-              color: colors.textSecondary,
-              flex: 1,
-            }}
-          >
-            Who can see this?
-          </Text>
+          <Swatch color={color} size={18} />
+          <Line>Who can see this?</Line>
         </View>
-        <PrivacySelector value={privacyDraft} onChange={setPrivacyDraft} readId={readId} dense />
+        <PrivacySelector value={privacy} onChange={setChosen} readId={readId} dense />
         <View className="flex-row items-center justify-end" style={{ marginTop: 10, gap: 10 }}>
-          <Pressable
-            onPress={() => setPendingColor(null)}
-            accessibilityRole="button"
-            accessibilityLabel="Back to color picker"
-            hitSlop={4}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
-              Back
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              onHighlight(pendingColor, privacyDraft);
-              onDismiss();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Save highlight"
-            className="px-3 py-1 rounded-full"
-            style={{ backgroundColor: colors.brandUi }}
-          >
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textOnBrand }}>
-              Save
-            </Text>
-          </Pressable>
+          <Button quiet label="Back" onPress={() => setColor(null)} />
+          <Button label="Save" onPress={() => onHighlight(color, privacy)} />
         </View>
-      </View>
+      </Card>
     );
-  }
+  if (highlighting)
+    return (
+      <Card label="Choose a highlight color">
+        {HIGHLIGHT_COLORS.map((c) => (
+          <Pressable
+            key={c}
+            accessibilityRole="button"
+            accessibilityLabel={`Highlight in ${c}`}
+            onPress={() => setColor(c)}
+            hitSlop={{ top: 8, bottom: 8 }}
+            style={{ paddingHorizontal: 5 }}
+          >
+            <Swatch color={c} size={30} />
+          </Pressable>
+        ))}
+        <PillAction Icon={XIcon} label="Cancel" onPress={() => setHighlighting(false)} />
+      </Card>
+    );
+
+  const highlight = {
+    id: "highlight",
+    label: "Highlight",
+    Icon: Palette,
+    onPress: () => setHighlighting(true),
+  };
+  const ask = { id: "ask", label: "Ask", Icon: ChatCircle, onPress: onAsk, gated: true };
+  const translate = {
+    id: "translate",
+    label: "Translate",
+    Icon: Translate,
+    onPress: onTranslate,
+    gated: true,
+  };
+  const all: PillActionDef[] = word
+    ? [
+        { id: "lookup", label: "Look up", Icon: MagnifyingGlass, onPress: onLookup },
+        highlight,
+        translate,
+        ask,
+      ]
+    : [
+        { id: "analyze", label: "Analyze", Icon: ClipboardText, onPress: onAnalyze, gated: true },
+        ask,
+        highlight,
+        ...(readId
+          ? [{ id: "comment", label: "Comment", Icon: UsersThree, onPress: onComment }]
+          : []),
+        translate,
+      ];
+  const actions = all.map((a) =>
+    locked && a.gated
+      ? { ...a, locked, onPress: () => onUpgrade(a.label) }
+      : { ...a, locked: false },
+  );
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        onLongPress={() => setAllOptionsOpen(true)}
-        delayLongPress={350}
-        style={pillStyle}
-        accessible
-        accessibilityViewIsModal
-        accessibilityLabel={mode === "word" ? "Word actions" : "Passage actions"}
-        accessibilityHint="Long press for all options"
-      >
-        {actions.map((a, i) => {
-          const isLocked = !!locked && !!a.gated;
-          return (
-            <PillAction
-              key={a.key}
-              Icon={a.Icon}
-              label={a.label}
-              a11yLabel={isLocked ? `${a.label}, Plus feature` : a.label}
-              primary={a.primary}
-              iconOnly={!a.primary}
-              autoFocus={i === 0}
-              showLock={isLocked}
-              onPress={() => (isLocked ? onUpgrade?.(a.label) : a.onPress())}
-            />
-          );
-        })}
-
+      <Card label={word ? "Word actions" : "Passage actions"}>
+        {actions.map(({ id, ...action }, i) => (
+          <PillAction key={id} {...action} primary={i === 0} />
+        ))}
         <View
           style={{
             width: 1,
             height: 22,
             backgroundColor: colors.borderSubtle,
-            marginHorizontal: 4,
+            marginHorizontal: 2,
           }}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss pill"
-          onPress={onDismiss}
-          style={{ paddingHorizontal: 10, paddingVertical: 8 }}
-        >
-          <XIcon color={iconColor} size={ICON_SIZE} />
-        </Pressable>
-      </Pressable>
-
-      <AllOptionsSheet
+        <PillAction Icon={DotsThree} label="All options" onPress={() => setAllOptionsOpen(true)} />
+        <PillAction Icon={XIcon} label="Dismiss" onPress={onDismiss} />
+      </Card>
+      <BottomSheetMenu
         visible={allOptionsOpen}
-        mode={mode}
-        showClub={!!readId}
-        locked={locked}
-        onUpgrade={onUpgrade}
+        title={word ? "This word" : "This passage"}
+        items={actions.map((a) => (a.locked ? { ...a, label: `${a.label} (Plus)` } : a))}
         onClose={() => setAllOptionsOpen(false)}
-        onLookup={onLookup}
-        onAnalyze={onAnalyze}
-        onAsk={onAsk}
-        onTranslate={onTranslate}
-        onClub={onClub}
-        onHighlight={() => {
-          setAllOptionsOpen(false);
-          setShowColors(true);
-        }}
-        onSavePassage={() => {
-          // Through the same audience picker as Highlight, with amber chosen.
-          setAllOptionsOpen(false);
-          setPendingColor("amber");
-        }}
-        onDismissAll={() => {
-          setAllOptionsOpen(false);
-          onDismiss();
-        }}
       />
     </>
+  );
+}
+
+function Swatch({ color, size }: { color: HighlightColor; size: number }) {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: highlightSwatch(colors, color),
+        borderWidth: 1,
+        borderColor: colors.borderSubtle,
+      }}
+    />
+  );
+}
+
+/** Along the bottom, so it never covers Android's own selection bar or the words selected at the top of the page. */
+function Card({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  const colors = useColors();
+  return (
+    <Screen
+      bare
+      edges={["bottom"]}
+      pointerEvents="box-none"
+      className="absolute bottom-0 left-0 right-0 items-center px-2"
+    >
+      {/* Not `accessible`: that would make one element of it and hide its buttons from VoiceOver. */}
+      <View
+        accessibilityViewIsModal
+        accessibilityLabel={label}
+        className={wide ? "border" : "flex-row items-center border"}
+        style={{
+          marginBottom: 56,
+          maxWidth: "100%",
+          width: wide ? 340 : undefined,
+          backgroundColor: colors.bgSurface,
+          borderColor: colors.borderSubtle,
+          borderRadius: wide ? 20 : 999,
+          padding: wide ? 14 : 4,
+          shadowColor: colors.shadowMd,
+          shadowOpacity: 1,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 6,
+        }}
+      >
+        {children}
+      </View>
+    </Screen>
   );
 }

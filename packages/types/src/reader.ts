@@ -1,8 +1,22 @@
-/** A reading position (Readium locator JSON); the server stores it as given. */
-export type Locator = Record<string, unknown>;
+/** A reading position (Readium locator JSON). The server keeps every other field it is sent as it is. */
+export type Locator = {
+  href: string;
+  type: string;
+  title?: string;
+  locations?: {
+    fragments?: string[];
+    progression?: number;
+    totalProgression?: number;
+    position?: number;
+  };
+  text?: { before?: string; highlight?: string; after?: string };
+};
 
 export interface PopularHighlight {
+  /** The key it is counted by: lowercased, without accents or punctuation. */
   normalizedText: string;
+  /** The passage as the first reader marked it. */
+  quote: string;
   count: number;
   locator: Locator | null;
 }

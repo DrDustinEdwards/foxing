@@ -2,11 +2,11 @@
 import { useConfirmAdult } from "@foxing/client";
 import { FormError } from "~/components/ui";
 
-export function AdultStep({ why, onConfirmed }: { why: string; onConfirmed?: () => void }) {
+export function AdultStep({ why, onConfirmed }: { why?: string; onConfirmed?: () => void }) {
   const confirmAdult = useConfirmAdult();
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
-      <p className="cap-text">{why}</p>
+      {why ? <p className="cap-text">{why}</p> : null}
       <button
         type="button"
         className="cap-btn"

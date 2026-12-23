@@ -2,8 +2,7 @@ const { withGradleProperties, withPlugins } = require("expo/config-plugins");
 
 // Everything a Foxing video room needs from the native build, in one place: Cloudflare RealtimeKit's own two plugins, with the
 // sentences the phone shows when the camera and the microphone are asked for, and the Gradle property its quickstart ("Android")
-// requires for a release build's dexing. The camera sentence is expo-camera's, set in app.json: one sentence covers both uses.
-// In app.json this sits before expo-camera, which is told to ask for no microphone and would drop the sentence set here.
+// requires for a release build's dexing. Nothing else in the app uses the camera or the microphone.
 const SDK = "@cloudflare/realtimekit-react-native";
 const DEXING = "android.useFullClasspathForDexingTransform";
 
@@ -17,6 +16,7 @@ module.exports = (config) => {
     [
       SDK,
       {
+        cameraPermission: "Foxing uses the camera when you turn it on in a video room.",
         microphonePermission: "Foxing uses the microphone when you turn it on in a video room.",
         // Nothing in a room reads the photo library.
         libraryPermission: false,

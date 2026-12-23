@@ -117,7 +117,7 @@ export function useReaderWrites(bookId: string | null) {
 
 export interface BookmarkRow {
   id: string;
-  cfi: string;
+  spot: string;
   name: string | null;
 }
 
@@ -134,7 +134,7 @@ export function useBookmarks(
     () =>
       (mine ?? [])
         .filter((m) => m.type === "bookmark" && m.locator)
-        .map((m) => ({ id: m.id, cfi: encodeLocator(m.locator as W.Locator), name: m.body })),
+        .map((m) => ({ id: m.id, spot: encodeLocator(m.locator as W.Locator), name: m.body })),
     [mine],
   );
   return { bookmarks, loading: layers.isPending };

@@ -1,12 +1,12 @@
 export * as profilesRepo from "./profiles";
-export * from "./profiles";
+export type * from "./profiles";
 
 // Catalog reads are namespaced (catalogRepo.getBookBySlug, ...) so function names do not collide; types are re-exported flat.
 export * as catalogRepo from "./catalog";
 export type * from "./catalog";
 
 export * as libraryRepo from "./library";
-export type { LibraryEntry, UserBook, CustomShelf, VocabularyEntry } from "./library";
+export type { LibraryEntry, SignalBook, UserBook, CustomShelf, VocabularyEntry } from "./library";
 
 export * as goalsRepo from "./goals";
 export type { ReadingGoal, ReadingStreak } from "./goals";

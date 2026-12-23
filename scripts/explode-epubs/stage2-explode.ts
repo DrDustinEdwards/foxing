@@ -1,69 +1,35 @@
 // Stage 2: explode each readable EPUB to an RWPM and upload to R2 foxing-epubs
 // under reader/<slug>/. Idempotent (skips a book whose manifest.json already
-// exists in R2 unless --force). Mirrors the epub migrate script's S3 pattern.
+// exists in R2 unless --force). Core imports its own files without an extension, so node needs the MCP tests' resolve hook.
 //
-//   npx tsx scripts/explode-epubs/stage2-explode.ts            # full run -> R2
-//   npx tsx scripts/explode-epubs/stage2-explode.ts --local    # write to out/ only
-//   npx tsx scripts/explode-epubs/stage2-explode.ts --slug slocum --local
-//   npx tsx scripts/explode-epubs/stage2-explode.ts --limit 20 --force
+//   node --import ./mcp/test/resolve-ts.mjs scripts/explode-epubs/stage2-explode.ts   # every book, to R2
+//       --local                 write to out/ only
+//       --slug <slug>           one book
+//       --limit <n> --force     the first n, uploaded again
 //
-// R2 creds (S3 API) come from env: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+// R2 (S3 API) comes from env: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import pLimit from "p-limit";
 import { readerAssetContentType } from "../../apps/web/app/lib/reader-asset-type.ts";
 import { explodeEpub } from "../../packages/core/src/domain/epub-explode.ts";
 import { openZip } from "../../packages/core/src/domain/zip.ts";
-import { isNotFound, KEY_PREFIX, numArg, R2_ACCOUNT_ID, R2_BUCKET } from "./r2.ts";
+import { existsInR2, KEY_PREFIX, numArg, R2_BUCKET, r2Client, strArg } from "./r2.ts";
 
 const BOOK_CONCURRENCY = 6;
 
 const args = process.argv.slice(2);
 const LOCAL = args.includes("--local");
 const FORCE = args.includes("--force");
-const LIMIT = numArg(args, "--limit");
+const LIMIT = numArg("--limit");
 const ONLY_SLUG = strArg("--slug");
 
 const ROOT = process.cwd();
 const REPORTS = resolve(ROOT, "scripts/explode-epubs/reports");
 const OUT_DIR = resolve(ROOT, "scripts/explode-epubs/out");
 
-function strArg(flag: string): string | null {
-  const i = args.indexOf(flag);
-  return i >= 0 && args[i + 1] ? args[i + 1] : null;
-}
-
-const r2 = LOCAL
-  ? null
-  : new S3Client({
-      region: "auto",
-      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId: requireEnv("R2_ACCESS_KEY_ID"),
-        secretAccessKey: requireEnv("R2_SECRET_ACCESS_KEY"),
-      },
-    });
-
-function requireEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) {
-    console.error(`Missing ${name} (needed for R2 upload; use --local to write to disk instead)`);
-    process.exit(1);
-  }
-  return v;
-}
-
-async function existsInR2(key: string): Promise<boolean> {
-  if (!r2) return false;
-  try {
-    await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
-    return true;
-  } catch (e) {
-    if (isNotFound(e)) return false;
-    throw e; // credentials or network: stop, do not treat the book as missing and upload it again
-  }
-}
+const r2 = LOCAL ? null : r2Client();
 
 async function putR2(key: string, body: Buffer, type: string): Promise<void> {
   if (!r2) return;
@@ -90,7 +56,7 @@ async function processBook(book: Book): Promise<Result> {
   const { slug, epubUrl } = book;
   const manifestKey = `${KEY_PREFIX}/${slug}/manifest.json`;
 
-  if (!FORCE && (await existsInR2(manifestKey))) {
+  if (r2 && !FORCE && (await existsInR2(r2, manifestKey))) {
     return { slug, status: "skipped", objects: 0 };
   }
 
@@ -173,7 +139,7 @@ async function main() {
           objects += r.objects;
         } else if (r.status === "skipped") {
           skipped++;
-        } else {
+        } else if (r.status === "failed") {
           failed++;
           errors.push({ slug: r.slug, error: r.error });
           console.error(`  FAILED ${r.slug}: ${r.error}`);

@@ -27,7 +27,7 @@ export function formFields(form: FormData): ReadFields {
     memberApproval: form.get("memberApproval") === "on",
     adultsOnly: form.get("adultsOnly") === "on",
     seatLimit: text("seatLimit"),
-    priceKind: kind === "once" || kind === "monthly" || kind === "yearly" ? kind : "free",
+    priceKind: kind === "once" || kind === "monthly" ? kind : "free",
     priceDollars: text("priceDollars"),
     joinQuestions: text("joinQuestions"),
     rules: text("rules"),

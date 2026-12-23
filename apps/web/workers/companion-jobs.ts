@@ -123,7 +123,7 @@ async function factCheckMessage(
     if (result) logEvent("companion_fact_checked", { ...result });
     message.ack();
   } catch (err) {
-    const limited = err instanceof Error && err.message.includes("(rate_limited)");
+    const limited = companion.failedAs(err, "rate_limited");
     logEvent(
       "companion_fact_check_failed",
       {
@@ -134,8 +134,7 @@ async function factCheckMessage(
       { level: limited ? "warn" : "error" },
     );
     // Every attempt is billed, so a failing book is given up after three; a reply cut off at max_tokens recurs.
-    const cutOff = err instanceof Error && err.message.includes("(truncated)");
-    if (cutOff || message.attempts >= 3) {
+    if (companion.failedAs(err, "truncated") || message.attempts >= 3) {
       // Without a mark the next daily run would pick the same book again and bill it again; the sweep retries it after FACT_CHECK_RETRY_AFTER_MS.
       try {
         await companionRepo.markFactCheckFailed(db, message.body.bookId);
@@ -168,7 +167,7 @@ export async function queue(
   // reply or prose-check failure recurs, so anything else is given up after three; the next daily run, or the next reader to need the
   // chapter, asks again.
   const failed = (message: Message<CacheJobMessage>, event: string, err: unknown) => {
-    const limited = err instanceof Error && err.message.includes("(rate_limited)");
+    const limited = companion.failedAs(err, "rate_limited");
     logEvent(
       event,
       { book_id: message.body.bookId, chapter_id: message.body.chapterId, error: err },

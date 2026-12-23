@@ -1,29 +1,47 @@
+import { getTableColumns, type Column } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { getTableColumns } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
-import { D1_MAX_BOUND_PARAMS, rowsPerInsert } from "../src/db";
-import { notifications } from "../src/schema";
+import { D1_MAX_BOUND_PARAMS, insertChunks } from "../src/db";
+import { clubMembers, notifications } from "../src/schema";
 
-// D1 refuses a statement with more than 100 bound parameters. A broadcast once
-// inserted 200 notification rows at a time and failed past about 14 readers. chunked and rowsPerInsert
-// themselves are tested in site-runtime ./d1; this proves the notifications table fits.
-describe("D1 chunking", () => {
-  it("a full notifications insert chunk binds at most 100 parameters", () => {
-    const db = drizzle({} as D1Database);
-    const columns = Object.keys(getTableColumns(notifications)).length;
-    const size = rowsPerInsert(columns);
-    const row = {
-      id: "n",
-      userId: "u",
-      type: "system",
-      title: "t",
-      body: "b",
-    } as typeof notifications.$inferInsert;
-    const { params } = db
-      .insert(notifications)
-      .values(Array.from({ length: size }, () => row))
-      .toSQL();
-    expect(params.length).toBeLessThanOrEqual(D1_MAX_BOUND_PARAMS);
-    expect(size).toBeGreaterThan(0);
+const db = drizzle({} as D1Database);
+const valueOf = (c: Column) =>
+  c.dataType.includes("date") ? new Date() : c.dataType.includes("boolean") ? true : "x";
+const whole = (table: SQLiteTable) =>
+  Object.fromEntries(Object.entries(getTableColumns(table)).map(([k, c]) => [k, valueOf(c)]));
+
+// D1 refuses a statement with more than 100 bound parameters. A broadcast once inserted 200 notification rows at a time and
+// failed past about 14 readers.
+describe("insertChunks", () => {
+  it.each([
+    ["every column of a wide row", notifications, whole(notifications), false],
+    [
+      "a row that leaves most columns out",
+      notifications,
+      { userId: "u", type: "x", title: "t" },
+      false,
+    ],
+    ["an upsert, whose own values are bound too", clubMembers, whole(clubMembers), true],
+  ])("fits D1's bound parameters for %s, and fills them", (_name, table, row, upsert) => {
+    const queries = insertChunks(
+      Array.from({ length: 200 }, () => row),
+      (rows) => {
+        const insert = db.insert(table).values(rows as never);
+        return upsert
+          ? insert.onConflictDoUpdate({
+              target: [clubMembers.clubId, clubMembers.userId],
+              set: { status: "active", role: "member" } as never,
+            })
+          : insert;
+      },
+    );
+    const sizes = queries.map((q) => q.toSQL().params.length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(D1_MAX_BOUND_PARAMS);
+    expect(sizes[0]).toBeGreaterThan(D1_MAX_BOUND_PARAMS / 2);
+  });
+
+  it("writes nothing for no rows", () => {
+    expect(insertChunks([], () => db.insert(notifications).values([]))).toEqual([]);
   });
 });

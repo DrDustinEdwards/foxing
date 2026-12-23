@@ -1,7 +1,7 @@
-import { inputStyle } from "@/components/ui/form-field";
+import { dayText, inputStyle, Line, Problem } from "@/components/ui/form-parts";
 import { inviteCodeFrom } from "@/lib/web-url";
 import { Screen } from "@/components/ui/screen";
-import { useReads, useReadsIndex } from "@foxing/client";
+import { keys, useReads, useReadsIndex } from "@foxing/client";
 import {
   useBookClubsIndex,
   useForYou,
@@ -18,14 +18,12 @@ import {
   SectionList,
   ActivityIndicator,
   Alert,
-  RefreshControl,
   TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Plus } from "phosphor-react-native";
 import { ClubSheet } from "@/components/clubs/club-sheet";
 import { Finder, type Found } from "@/components/reads/finder";
-import { Line, Problem } from "@/components/reads/lead-ui";
 import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -34,6 +32,7 @@ import { storeSells, useJoinable, usePriceLine, useSeatLink } from "@/lib/store"
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { usePull } from "@/components/ui/pull-scroll";
 import { ErrorState } from "@/components/ui/error-state";
 import { StartReadSheet } from "@/components/reads/start-read-sheet";
 
@@ -102,6 +101,13 @@ export default function ReadsScreen() {
     setTab(next);
   };
   const words = WORDS[tab];
+  const pull = usePull([keys.reads]);
+  const code = inviteCodeFrom(invite);
+  const join = () => {
+    if (!code) return;
+    setInvite("");
+    router.push(`/join/${code}`);
+  };
   const [shown, finding] = tab === "clubs" ? [clubs, clubsFound] : [reads, readsFound];
 
   const readOf = (r: W.ReadCard) => readRow(r, linePrice(r.price));
@@ -127,6 +133,7 @@ export default function ReadsScreen() {
     <Screen>
       <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
         <Text
+          accessibilityRole="header"
           style={{
             fontFamily: Fonts.displayBold,
             fontSize: 22,
@@ -157,30 +164,34 @@ export default function ReadsScreen() {
 
       <UnderlineTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={openTab} />
 
-      <TextInput
-        value={invite}
-        onChangeText={setInvite}
-        onSubmitEditing={() => {
-          const code = inviteCodeFrom(invite);
-          if (!code) return;
-          setInvite("");
-          router.push(`/join/${code}` as never);
-        }}
-        placeholder="Have an invite? Paste the code or link"
-        placeholderTextColor={colors.textTertiary}
-        accessibilityLabel="Invite code or link"
-        autoCapitalize="characters"
-        autoCorrect={false}
-        returnKeyType="join"
-        style={[inputStyle(colors), { marginHorizontal: 12, marginBottom: 12 }]}
-      />
+      <View className="flex-row items-center px-3 mb-3" style={{ gap: 8 }}>
+        <TextInput
+          value={invite}
+          onChangeText={setInvite}
+          onSubmitEditing={join}
+          placeholder="Have an invite? Paste the code or link"
+          placeholderTextColor={colors.textTertiary}
+          accessibilityLabel="Invite code or link"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="join"
+          style={[inputStyle(colors), { flex: 1 }]}
+        />
+        <Button
+          label="Join"
+          quiet
+          accessibilityLabel="Join with this invite"
+          disabled={!code}
+          onPress={join}
+        />
+      </View>
 
       {shown.isPending ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
       ) : shown.isError && !shown.data ? (
-        <ErrorState onRetry={() => void shown.refetch()} />
+        <ErrorState query={shown} />
       ) : (
         <SectionList
           sections={[
@@ -230,8 +241,7 @@ export default function ReadsScreen() {
                 {closed.map((club) => (
                   <View key={club.id} style={{ gap: 6 }}>
                     <Line size={14}>
-                      {club.name} · can come back until{" "}
-                      {new Date(club.restoreBy).toLocaleDateString()}
+                      {club.name} · can come back until {dayText(club.restoreBy)}
                     </Line>
                     <Button
                       label="Bring it back"
@@ -248,17 +258,7 @@ export default function ReadsScreen() {
           }
           stickySectionHeadersEnabled={false}
           contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 64 }}
-          refreshControl={
-            <RefreshControl
-              refreshing={shown.isRefetching}
-              onRefresh={() => {
-                void shown.refetch();
-                void finding.refetch();
-              }}
-              tintColor={colors.brandUi}
-              colors={[colors.brandUi]}
-            />
-          }
+          refreshControl={pull}
           onEndReached={() => {
             if (tab === "reads" && readsFound.hasNextPage && !readsFound.isFetchingNextPage)
               void readsFound.fetchNextPage();
@@ -272,19 +272,20 @@ export default function ReadsScreen() {
           onSaved={(club) => {
             setMaking(null);
             openTab("clubs");
-            router.push(clubPath(club.id) as never);
+            router.push(clubPath(club.id));
           }}
         />
       ) : null}
-      <StartReadSheet
-        visible={making === "read"}
-        onClose={() => setMaking(null)}
-        onStarted={(readId) => {
-          setMaking(null);
-          openTab("reads");
-          router.push(`/reads/${readId}/lead` as never);
-        }}
-      />
+      {making === "read" ? (
+        <StartReadSheet
+          onClose={() => setMaking(null)}
+          onStarted={(readId) => {
+            setMaking(null);
+            openTab("reads");
+            router.push(`/reads/${readId}/lead`);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

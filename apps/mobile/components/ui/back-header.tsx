@@ -29,6 +29,7 @@ export function BackHeader({
       </Pressable>
       {title ? (
         <Text
+          accessibilityRole="header"
           numberOfLines={1}
           style={{
             flex: 1,

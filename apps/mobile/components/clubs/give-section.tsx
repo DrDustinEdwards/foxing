@@ -1,22 +1,25 @@
 // What a member can pay for beyond their own place: a seat for someone else, with the link to send them, and a donation. Only where
 // this app's store takes payments.
 import { useGifts } from "@foxing/client";
-import { money } from "@foxing/client/read-words";
 import type { ReadPrice } from "@foxing/types";
 import { useState } from "react";
-import { Share, View } from "react-native";
-import { Line } from "@/components/reads/lead-ui";
+import { View } from "react-native";
+import { Line } from "@/components/ui/form-parts";
 import { Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { SectionLabel } from "@/components/ui/section-label";
-import { appCents, PAID_TIME, storeSells } from "@/lib/store";
+import { appCents, appMoney, isPaid, PAID_TIME, storeSells, useStoreCountry } from "@/lib/store";
+import { ErrorState } from "@/components/ui/error-state";
+import { shareText } from "@/lib/share-file";
+import { webPage } from "@/lib/web-url";
 
 /** The amounts offered, each one of the store's price steps. */
 const AMOUNTS = [499, 999, 1999, 4999, 9999];
 
 /** A payment that buys nothing, to a club or a writer: one of the amounts, and the button. Only where `storeSells`. */
 export function GiveAmount({ readId, to }: { readId: string; to: string }) {
+  const country = useStoreCountry();
   const [amount, setAmount] = useState(AMOUNTS[0]);
   return (
     <>
@@ -24,7 +27,7 @@ export function GiveAmount({ readId, to }: { readId: string; to: string }) {
         {AMOUNTS.map((step) => (
           <Pill
             key={step}
-            label={money(step, "usd")}
+            label={appMoney(step, country)}
             active={step === amount}
             onPress={() => setAmount(step)}
           />
@@ -52,9 +55,10 @@ export function GiveSection({
   /** The leader approves each member, so a seat is not given but asked for. */
   memberApproval: boolean;
 }) {
-  const gifts = useGifts(readId, !!price && price.kind !== "group").data ?? [];
+  const bought = useGifts(readId, isPaid(price));
+  const gifts = bought.data ?? [];
   const cents = memberApproval ? null : appCents(price);
-  if (!storeSells && gifts.length === 0) return null;
+  if (!storeSells && gifts.length === 0 && !bought.error) return null;
   return (
     <View style={{ gap: 10, marginTop: 24 }}>
       <SectionLabel>Give</SectionLabel>
@@ -66,13 +70,14 @@ export function GiveSection({
           label={(paid) => `Give someone a place (${paid})`}
         />
       ) : null}
+      {bought.error && !bought.data ? <ErrorState query={bought} /> : null}
       {gifts.map(({ order, code }) =>
         code ? (
           <Button
             key={order.id}
             quiet
             label="Send your gift's link"
-            onPress={() => void Share.share({ message: `https://foxing.app/gifts/${code}` })}
+            onPress={() => shareText(webPage(`gifts/${code}`))}
           />
         ) : (
           <Line key={order.id} tone="dim">

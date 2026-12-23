@@ -34,8 +34,8 @@ export interface ClubPollItem {
   myVote: string[] | null;
   /** Once closed: who won and, for ranked choice, each round. Null while open. */
   result: PollOutcome | null;
-  /** The read the winning book started in the club. */
-  started: { slug: string | null; title: string } | null;
+  /** The read the winning book started in the club, once it is published. */
+  started: { id: string; slug: string | null; title: string } | null;
 }
 
 /** One choice: plain words, a book of Foxing's (`book` is filled in by the server) or a date for a meeting. */
@@ -47,7 +47,7 @@ export interface PollOption {
   startsAt?: number;
 }
 
-export interface PollOutcome {
+interface PollOutcome {
   /** Null when nobody voted. */
   winnerId: string | null;
   /** The lead was shared; `winnerId` is then the first of them as listed, and nothing starts by itself. */

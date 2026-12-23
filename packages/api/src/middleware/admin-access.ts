@@ -1,4 +1,4 @@
-// The operator-only paths (/admin/*, /ops/*) sit behind Cloudflare Access (the family
+// The operator-only paths (/admin/*) sit behind Cloudflare Access (the family
 // sign-in: admins through Access, everyone else through Better Auth). Access stops a
 // browser that has not signed in through it before the request reaches the Worker; this
 // checks what Access signed: the Worker's checkAdminAccess verifies the token and that its

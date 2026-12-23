@@ -26,6 +26,8 @@ import {
 // D1 refuses a statement over 100,000 bytes (developers.cloudflare.com/d1/platform/limits); a request carries a batch of them.
 const STATEMENT_BYTES = 90_000;
 const STATEMENTS_PER_REQUEST = 8;
+/** One word in this many is read back from the live database after the load. */
+const SAMPLE_EVERY = 20_000;
 const INSERT = "INSERT OR REPLACE INTO dictionary_words (language, word, senses) VALUES ";
 
 type Send = (statements: string[]) => Promise<void>;
@@ -114,6 +116,7 @@ async function main() {
 
   const count = { lines: 0, words: 0, senses: 0, skipped: 0, bytes: 0, requests: 0 };
   const seen = new Set<string>();
+  const sample: { word: string; senses: string }[] = [];
   let statements: string[] = [];
   let rows: string[] = [];
   let rowBytes = 0;
@@ -144,8 +147,11 @@ async function main() {
     seen.add(word);
     const row = rowSql(word, senses);
     const bytes = Buffer.byteLength(row) + 1;
+    if (bytes > STATEMENT_BYTES - INSERT.length)
+      throw new Error(`"${word}" is ${bytes} bytes, more than one D1 statement holds`);
     if (rowBytes + bytes > STATEMENT_BYTES - INSERT.length) await flushStatement();
     rows.push(row);
+    if (count.words % SAMPLE_EVERY === 0) sample.push({ word, senses: JSON.stringify(senses) });
     rowBytes += bytes;
     count.words++;
     count.senses += senses.length;
@@ -186,6 +192,15 @@ async function main() {
   // More than were written is an earlier load's words that Wiktionary has since dropped; fewer is a failed load.
   if (!(stored >= count.words))
     throw new Error(`Expected at least ${count.words} words, found ${stored}.`);
+  // The count passes on a refresh whatever this run did, so a sample of its rows is compared by what they hold.
+  const words = sample.map((s) => quote(s.word)).join(",");
+  const read = `SELECT word, senses FROM dictionary_words WHERE language = ${quote(DICTIONARY_LANGUAGE)} AND word IN (${words})`;
+  const found = new Map(
+    (await live([read])).result?.[0]?.results?.map((r) => [r.word, r.senses]) ?? [],
+  );
+  const wrong = sample.filter((s) => found.get(s.word) !== s.senses).map((s) => s.word);
+  if (wrong.length) throw new Error(`Not stored as written: ${wrong.join(", ")}.`);
+  console.log(`${sample.length} words read back, each as written.`);
 }
 
 await main();

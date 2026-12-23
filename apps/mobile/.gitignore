@@ -9,7 +9,6 @@ package-lock.json
 *.key
 *.mobileprovision
 *.orig.*
-web-build/
 .env
 .env.local
 .DS_Store
@@ -22,4 +21,3 @@ expo-env.d.ts
 /android
 /ios
 .claude/
-scripts/catalog-cache.json

@@ -1,3 +1,4 @@
+import { webPage } from "@/lib/web-url";
 import { keys, useReadLive, useReadPage } from "@foxing/client";
 import { personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
@@ -5,7 +6,7 @@ import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
-import { Line } from "@/components/reads/lead-ui";
+import { Line, dayText } from "@/components/ui/form-parts";
 import { Bell, Leave, Members } from "@/components/reads/members";
 import { MeetingsPollsSection } from "@/components/reads/meetings-polls-section";
 import { ThreadsSection } from "@/components/reads/threads-section";
@@ -20,13 +21,10 @@ import { clubPath } from "@/lib/club-words";
 import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { usePriceLine } from "@/lib/store";
-import { bookPath } from "@/lib/forum-words";
+import { bookPath } from "@/lib/book-path";
 
 const ROW =
   "flex-row items-center justify-between p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
-
-const day = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 /** A read: to a person without a seat, what it is and how to join; to its seats, the chapters and the talk. */
 export default function ReadScreen() {
@@ -35,22 +33,20 @@ export default function ReadScreen() {
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
   const linePrice = usePriceLine();
-  const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
+  // A notification or an old link may name a book club by a read's address, which answers not found for a club.
+  const missing = isNotFound(readPage.error);
+  const club = useBookClubPage(id ?? "", undefined, code, missing);
 
   const writer = useWriterInstead(readPage, id ?? "");
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
 
-  // A notification or an old link may name a book club by a read's address, which answers not found for a club.
-  if (readPage.isError && isNotFound(readPage.error) && isClub.data)
-    return <Redirect href={clubPath(isClub.data.club.id, code) as never} />;
-  if (writer.path) return <Redirect href={writer.path as never} />;
+  if (missing && club.data) return <Redirect href={clubPath(club.data.club.id, code)} />;
+  if (writer.path) return <Redirect href={writer.path} />;
 
   return (
     <ReadFrame
-      query={
-        isClub.isPending && readPage.isError ? { ...writer.query, isPending: true } : writer.query
-      }
+      query={missing && club.isPending ? { ...writer.query, isPending: true } : writer.query}
       notFound="We couldn't find that read."
       title={(page) => page.read.title}
       refresh={[keys.readPages]}
@@ -63,7 +59,7 @@ export default function ReadScreen() {
             {read.book ? (
               <Text
                 accessibilityRole="link"
-                onPress={() => router.push(bookPath(read.book!) as never)}
+                onPress={() => router.push(bookPath(read.book!))}
                 style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary }}
               >
                 {read.book.title}
@@ -87,7 +83,7 @@ export default function ReadScreen() {
             {read.leader ? (
               <Text
                 accessibilityRole="link"
-                onPress={() => router.push(`/u/${read.leader!.username}` as never)}
+                onPress={() => router.push(`/u/${read.leader!.username}`)}
                 style={[small, { color: colors.brandText, paddingVertical: 8 }]}
               >
                 About {personName(read.leader)}
@@ -111,7 +107,7 @@ function ClubLink({ club, words }: { club: W.BookClubRef; words: string }) {
   return (
     <Text
       accessibilityRole="link"
-      onPress={() => router.push(clubPath(club.id) as never)}
+      onPress={() => router.push(clubPath(club.id))}
       style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.brandText, paddingVertical: 8 }}
     >
       {words}
@@ -127,7 +123,7 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
       <Join
         {...read}
         what="read"
-        url={`https://foxing.app/reads/${read.slug ?? read.id}`}
+        url={webPage(`reads/${read.slug ?? read.id}`)}
         memberApproval={page.memberApproval}
         seat={page.seat}
         code={code}
@@ -143,7 +139,7 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
           </Text>
           {c.opensAt ? (
             <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
-              {day(c.opensAt)}
+              {dayText(c.opensAt)}
             </Text>
           ) : null}
         </View>
@@ -167,7 +163,7 @@ function ChapterRow({
     : c.isOpen
       ? "Open"
       : c.opensAt
-        ? day(c.opensAt)
+        ? dayText(c.opensAt)
         : "No date yet";
   const group = chapterLine(c, seats);
   return (
@@ -205,36 +201,33 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const leads = page.leading !== null;
   const mayWrite = useMayWrite(seat);
   const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
-  const { presence, connected } = useReadLive(read.id);
+  const { others, connected } = useReadLive(read.id);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   return (
     <View style={{ marginTop: 4 }}>
       <Welcome id={read.id} joinedAt={seat.joinedAt} />
       <View className="flex-row flex-wrap items-center" style={{ gap: 12 }}>
         {read.book && read.bookKind !== "listing" ? (
-          <Button
-            label="Open the book"
-            onPress={() => router.push(`/reader/${read.book!.id}` as never)}
-          />
+          <Button label="Open the book" onPress={() => router.push(`/reader/${read.book!.id}`)} />
         ) : null}
         {read.book ? (
           <Button
             label="Our copy"
             quiet
             accessibilityLabel="Our copy, with everyone's notes"
-            onPress={() => router.push(`/reads/${read.id}/keepsake` as never)}
+            onPress={() => router.push(`/reads/${read.id}/keepsake`)}
           />
         ) : null}
         {leads ? (
           <Button
             label="Lead this read"
             quiet
-            onPress={() => router.push(`/reads/${read.id}/lead` as never)}
+            onPress={() => router.push(`/reads/${read.id}/lead`)}
           />
         ) : null}
-        {connected ? (
+        {connected && others > 0 ? (
           <Text style={small} accessibilityLiveRegion="polite">
-            {presence.length} here now
+            {others === 1 ? "1 other person" : `${others} others`} here now
           </Text>
         ) : null}
       </View>
@@ -258,11 +251,17 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
           key={c.chapterId}
           chapter={c}
           seats={read.seatsTaken}
-          onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}` as never)}
+          onOpen={() => router.push(`/reads/${read.id}/chapters/${c.chapterId}`)}
         />
       ))}
 
-      <ThreadsSection readId={read.id} threads={page.threads} canWrite={canWrite} leads={leads} />
+      <ThreadsSection
+        readId={read.id}
+        threads={page.threads}
+        nextCursor={page.nextCursor}
+        canWrite={canWrite}
+        leads={leads}
+      />
 
       <MeetingsPollsSection
         readId={read.id}

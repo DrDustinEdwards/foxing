@@ -61,9 +61,10 @@ export type CompanionAction = {
   buildContext: (ctx: CompanionContext) => { userContent: string };
 };
 
+/** The title and author are a writer's or an uploader's own words, so they are data too. */
 function bookLine(ctx: CompanionContext): string {
   const year = ctx.book.publicationYear ? ` (${ctx.book.publicationYear})` : "";
-  return `"${ctx.book.title}" by ${ctx.book.author}${year}`;
+  return untrusted("book", `"${ctx.book.title}" by ${ctx.book.author}${year}`);
 }
 
 function bookBrief(ctx: CompanionContext): string {
@@ -110,10 +111,6 @@ function readingBlock(ctx: CompanionContext): string {
   return parts.join("\n\n");
 }
 
-function selectionLine(ctx: CompanionContext): string {
-  return ctx.selection ? `Selected passage:\n${untrusted("selection", ctx.selection.text)}` : "";
-}
-
 function requireSelection(ctx: CompanionContext): string {
   if (!ctx.selection?.text) {
     throw new Error("This action requires a text selection.");
@@ -127,11 +124,11 @@ const PLUS_ACTIONS: CompanionAction[] = [
     tier: "plus",
     role: "fast",
     systemPrompt: (ctx) =>
-      `You define a single word as it is used in "${ctx.book.title}" by ${ctx.book.author}. ` +
-      "Give the sense that fits this context first, then the general definition if it differs. " +
+      `You define a single word for a reader of ${bookLine(ctx)}. You are not shown the sentence it is in. ` +
+      "Give the sense a book of that time and kind most likely means first, then another common sense if there is one. " +
       "Two to three sentences. Plain language, no filler.",
     buildContext: (ctx) => ({
-      userContent: `Define ${untrusted("word", requireSelection(ctx))} as used here.`,
+      userContent: `Define ${untrusted("word", requireSelection(ctx))}.`,
     }),
   },
   {
@@ -218,7 +215,7 @@ const PLUS_ACTIONS: CompanionAction[] = [
       `You translate a passage from ${bookLine(ctx)} into ${ctx.targetLanguage || "the requested language"}, ` +
       "preserving tone and register, and present the original alongside the translation.",
     buildContext: (ctx) => ({
-      userContent: `Translate this passage into ${ctx.targetLanguage || "the requested language"}.\n${selectionLine(ctx)}`,
+      userContent: `Translate this passage into ${ctx.targetLanguage || "the requested language"}.\n${untrusted("selection", requireSelection(ctx))}`,
     }),
   },
 ];

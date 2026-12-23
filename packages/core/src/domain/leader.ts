@@ -1,12 +1,14 @@
 // A leader's side of the money: their Stripe account (Stripe's own form collects the tax and bank details; Foxing stores neither),
 // what their reads have earned, and the payout job.
 import type * as W from "@foxing/types";
+import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { LEFT_PAYOUT_DAYS, MIN_PAYOUT_CENTS, PAYOUT_AT_LEAST_DAYS } from "../billing";
+import { DAY_MS } from "../time";
 import { leftLeadersRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
 import { requireClub } from "./club-guards";
 import { seesMoney } from "./club-money";
-import { DomainError, domainErrors } from "./errors";
+import { domainErrors } from "./errors";
 import { leaderAccountStmts } from "./order-events";
 import { type Money, orderViews } from "./orders";
 
@@ -46,8 +48,7 @@ export async function startOnboarding(
   origin: string,
 ): Promise<string> {
   const profile = await profilesRepo.getProfileById(m.db, leader.userId);
-  if (!profile?.adultConfirmedAt)
-    throw new DomainError("adult_required", "Confirm that you are 18 or older first.", 403);
+  if (!profile?.adultConfirmedAt) throw domainErrors.adultRequired();
   let row = await paymentsRepo.getLeaderAccount(m.db, leader.userId);
   if (!row) {
     const made = await m.client.createLeaderAccount({
@@ -109,13 +110,12 @@ export async function getReadEarnings(
   const club = await requireClub(m.db, clubId);
   if (!(await seesMoney(m.db, club, userId)))
     throw domainErrors.forbidden("Only the leader sees earnings.");
-  const before = cursor ? Number(cursor) : null;
-  if (before !== null && !Number.isFinite(before)) throw domainErrors.validation("Bad cursor.");
   const [sums, rows] = await Promise.all([
     paymentsRepo.sumOrdersForRead(m.db, clubId),
-    paymentsRepo.listOrdersForRead(m.db, clubId, before, EARNINGS_PAGE + 1),
+    paymentsRepo.listOrdersForRead(m.db, clubId, decodeCursor(cursor), EARNINGS_PAGE + 1),
   ]);
   const page = rows.slice(0, EARNINGS_PAGE);
+  const last = rows.length > EARNINGS_PAGE ? page.at(-1) : null;
   const [buyers, seen] = await Promise.all([
     profilesRepo.getProfileSummaries(
       m.db,
@@ -127,17 +127,16 @@ export async function getReadEarnings(
     currency: club.currency ?? "usd",
     ...sums,
     orders: page.map((o, i) => ({ ...seen[i], buyer: (o.userId && buyers.get(o.userId)) || null })),
-    nextCursor: rows.length > EARNINGS_PAGE ? String(page.at(-1)?.createdAt.getTime()) : null,
+    nextCursor: last ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
 
-const DAY_MS = 86_400_000;
 /** A payout still counts for this long after it should have arrived: a bank sends one back within days. */
 const PAYOUT_SETTLES_MS = 7 * DAY_MS;
 
 /**
  * The daily payout job. Stripe bills Foxing for each month a leader is paid out, so a leader is paid at most once a calendar month:
- * the first day what they can be paid has reached the minimum and no payout of theirs is arriving this month. Less than the minimum
+ * the first day what they can be paid has reached the minimum and no payout was sent to them this month. Less than the minimum
  * is paid once a year has passed with no payout. What a refund or a bank may still take back is never paid out: it stays in their
  * Stripe balance until it is taken. A leader who deleted their account is paid all the rest a month after, and their Stripe
  * account is let go once it is empty and its last payout has had time to arrive. A debt they left cannot be taken from shares
@@ -160,15 +159,15 @@ export async function payLeaders(m: Money, now = new Date()) {
       logEvent("leader_payout_failed", { accountId, error: String(err) }, { level: "error" });
     }
   };
-  /** When the account's payouts were sent, those that failed or were canceled left out. */
-  const sentAt = async (accountId: string) =>
-    (await client.listLeaderPayouts(accountId, null)).payouts
-      .filter((p) => p.status !== "failed" && p.status !== "canceled")
-      .map((p) => p.arrivesAt);
+  /** The account's payouts, those that failed or were canceled left out. */
+  const payoutsOf = async (accountId: string) =>
+    (await client.listLeaderPayouts(accountId, null)).payouts.filter(
+      (p) => p.status !== "failed" && p.status !== "canceled",
+    );
   for (const row of await paymentsRepo.listEnabledLeaderAccounts(db)) {
     const currency = row.currency ?? "usd";
     await each(row.stripeAccountId, currency, async () => {
-      const sent = await sentAt(row.stripeAccountId);
+      const sent = (await payoutsOf(row.stripeAccountId)).map((p) => p.sentAt);
       if (sent.some((at) => at >= monthStart)) return 0;
       const balance = await client.getLeaderBalance(row.stripeAccountId, currency);
       const held = await paymentsRepo.sumAwaitingReversal(db, row.userId);
@@ -197,9 +196,9 @@ export async function payLeaders(m: Money, now = new Date()) {
       }
       if (gone < LEFT_PAYOUT_DAYS * DAY_MS) return 0;
       try {
-        const sent = await sentAt(accountId);
+        const sent = await payoutsOf(accountId);
         // A payout still on its way may come back; nothing more is decided until it has had time to.
-        if (sent.some((at) => at + PAYOUT_SETTLES_MS > now.getTime())) return 0;
+        if (sent.some((p) => p.arrivesAt + PAYOUT_SETTLES_MS > now.getTime())) return 0;
         const balance = await client.getLeaderBalance(accountId, currency);
         const held = await paymentsRepo.sumAwaitingReversal(db, null, accountId);
         const unsent = await leftLeadersRepo.hasUnsent(db, accountId);

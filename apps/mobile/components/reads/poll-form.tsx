@@ -11,7 +11,7 @@ import {
 import { useState } from "react";
 import { View } from "react-native";
 import { BookSearch } from "@/components/reads/book-search";
-import { Choice, Line, TextField, whenText } from "@/components/reads/lead-ui";
+import { Choice, Line, TextField, whenText } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { MomentField } from "@/components/ui/moment-field";
@@ -40,7 +40,7 @@ export function PollForm({
     closesAt: null,
   });
   const [problem, setProblem] = useState<string | null>(null);
-  const edit = (change: Partial<PollDraft>) => setDraft({ ...draft, ...change });
+  const edit = (change: Partial<PollDraft>) => setDraft((d) => ({ ...d, ...change }));
   const { kind, voting, books, texts, dates } = draft;
 
   async function save() {

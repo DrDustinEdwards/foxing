@@ -1,20 +1,29 @@
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
 import { keys, useDiscover, useRecommendations } from "@foxing/client";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { MagnifyingGlass, Sparkle } from "phosphor-react-native";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import {
   BrowseBy,
   ChipRow,
   ReadMiniCard,
-  SectionRow,
   TodaysPickHero,
 } from "@/components/discover/discover-sections";
+import { ErrorState } from "@/components/ui/error-state";
 import { SectionBlock } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { useJoinable } from "@/lib/store";
+import { BookRow } from "@/components/book/book-row";
+
+const LINKS: [label: string, href: Href][] = [
+  ["Writers", "/writers"],
+  ["Book of the Month", "/botm"],
+  ["Book club picks", "/picks"],
+  ["Awards", "/awards"],
+  ["Journal", "/journal"],
+];
 
 export default function Discover() {
   const colors = useColors();
@@ -22,10 +31,13 @@ export default function Discover() {
   const discover = useDiscover();
   const recs = useRecommendations();
 
-  const openBook = (slug: string) => router.push(`/book/${slug}` as never);
-  const openFilter = (type: "subject" | "era" | "length", value: string, label: string) =>
+  const openBook = (slug: string) => router.push(`/book/${slug}`);
+  const openFilter = (
+    type: "subject" | "era" | "length",
+    { slug, label }: { slug: string; label: string },
+  ) =>
     router.push(
-      `/discover/filter?type=${type}&value=${encodeURIComponent(value)}&label=${encodeURIComponent(label)}` as never,
+      `/discover/filter?type=${type}&value=${encodeURIComponent(slug)}&label=${encodeURIComponent(label)}`,
     );
 
   const page = discover.data;
@@ -49,7 +61,7 @@ export default function Discover() {
       <PullScroll refresh={[keys.discover, keys.recommendations]}>
         <View className="px-4 pt-2 pb-3">
           <Pressable
-            onPress={() => router.push("/search" as never)}
+            onPress={() => router.push("/search")}
             accessibilityRole="button"
             accessibilityLabel="Search for books or authors"
             className="flex-row items-center"
@@ -73,18 +85,7 @@ export default function Discover() {
         {discover.isPending ? (
           <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
         ) : null}
-        {discover.isError ? (
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 13,
-              color: colors.textSecondary,
-              marginHorizontal: 16,
-            }}
-          >
-            Couldn't load Discover. Pull down to try again.
-          </Text>
-        ) : null}
+        {discover.isError && !page ? <ErrorState query={discover} /> : null}
 
         {page?.todaysPick ? (
           <TodaysPickHero
@@ -96,14 +97,14 @@ export default function Discover() {
         {page && page.genres.length > 0 ? (
           <ChipRow
             title="Browse by genre"
-            values={page.genres.map((g) => g.subject)}
-            onPress={(subject) => openFilter("subject", subject, subject)}
+            chips={page.genres.map((g) => ({ slug: g.subject, label: g.label }))}
+            onPress={(genre) => openFilter("subject", genre)}
           />
         ) : null}
 
         <View style={{ marginTop: 12 }}>
           <Pressable
-            onPress={() => router.push("/find-next-book" as never)}
+            onPress={() => router.push("/find-next-book")}
             accessibilityRole="button"
             accessibilityLabel="What are you in the mood for?"
             className="mx-4 p-3 rounded-2xl flex-row items-center justify-between"
@@ -132,16 +133,10 @@ export default function Discover() {
         </View>
 
         <View className="flex-row flex-wrap mx-4 mt-3" style={{ gap: 10 }}>
-          {[
-            ["Writers", "/writers"],
-            ["Book of the Month", "/botm"],
-            ["Book club picks", "/picks"],
-            ["Awards", "/awards"],
-            ["Journal", "/journal"],
-          ].map(([label, href]) => (
+          {LINKS.map(([label, href]) => (
             <Pressable
-              key={href}
-              onPress={() => router.push(href as never)}
+              key={label}
+              onPress={() => router.push(href)}
               accessibilityRole="button"
               className="p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
               style={{ flexGrow: 1, flexBasis: "30%" }}
@@ -153,28 +148,15 @@ export default function Discover() {
           ))}
         </View>
 
-        {recommended.length > 0 ? (
-          <SectionRow title="Recommended for you" books={recommended} onPressBook={openBook} />
-        ) : null}
-        {page && page.staffPicks.length > 0 ? (
-          <SectionRow title="Staff picks" books={page.staffPicks} onPressBook={openBook} />
-        ) : null}
-        {page && page.trending.length > 0 ? (
-          <SectionRow title="Popular this month" books={page.trending} onPressBook={openBook} />
-        ) : null}
-        {page && page.awardWinners.length > 0 ? (
-          <SectionRow title="Award winners" books={page.awardWinners} onPressBook={openBook} />
-        ) : null}
-        {page && page.newest.length > 0 ? (
-          <SectionRow title="New to Foxing" books={page.newest} onPressBook={openBook} />
-        ) : null}
-
+        <BookRow title="Recommended for you" books={recommended} onOpen={openBook} />
         {page ? (
-          <BrowseBy
-            eras={page.eras}
-            lengths={page.lengths}
-            onPick={(type, slug, label) => openFilter(type, slug, label)}
-          />
+          <>
+            <BookRow title="Staff picks" books={page.staffPicks} onOpen={openBook} />
+            <BookRow title="Popular this month" books={page.trending} onOpen={openBook} />
+            <BookRow title="Award winners" books={page.awardWinners} onOpen={openBook} />
+            <BookRow title="New to Foxing" books={page.newest} onOpen={openBook} />
+            <BrowseBy eras={page.eras} lengths={page.lengths} onPick={openFilter} />
+          </>
         ) : null}
 
         {reads.length > 0 ? (
@@ -185,11 +167,7 @@ export default function Discover() {
               contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
             >
               {reads.map((r) => (
-                <ReadMiniCard
-                  key={r.id}
-                  read={r}
-                  onPress={() => router.push(`/reads/${r.id}` as never)}
-                />
+                <ReadMiniCard key={r.id} read={r} onPress={() => router.push(`/reads/${r.id}`)} />
               ))}
             </ScrollView>
           </SectionBlock>

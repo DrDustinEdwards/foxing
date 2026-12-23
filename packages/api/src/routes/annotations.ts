@@ -22,7 +22,7 @@ import {
   updateNoteInput,
 } from "@foxing/core";
 import { errors } from "../error";
-import { parseJson, parseOptionalJson, requireSession } from "../http";
+import { parseJson, parseOptionalJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { tellRead } from "./read-talk";
@@ -40,9 +40,9 @@ annotationRoutes.get("/books/:id/notes", async (c) => {
   if (!book || !(await maySeeBook(db, viewerId, book))) throw errors.notFound("Book not found.");
   return c.json(
     await bookNotes(db, viewerId, book, {
-      read: c.req.query("read") || undefined,
-      chapter: c.req.query("chapter") || undefined,
-      cursor: c.req.query("cursor") || undefined,
+      read: queryText(c, "read"),
+      chapter: queryText(c, "chapter"),
+      cursor: queryText(c, "cursor"),
     }),
   );
 });
@@ -53,9 +53,7 @@ annotationRoutes.get("/annotations", async (c) => {
     .split(",")
     .map((t) => t.trim())
     .filter((t): t is AnnotationType => (annotationTypeValues as readonly string[]).includes(t));
-  return c.json(
-    await myNotes(c.get("db"), session.id, { types, cursor: c.req.query("cursor") || undefined }),
-  );
+  return c.json(await myNotes(c.get("db"), session.id, { types, cursor: queryText(c, "cursor") }));
 });
 
 annotationRoutes.post("/annotations", rateLimit("write"), async (c) => {
@@ -75,6 +73,7 @@ annotationRoutes.patch("/annotations/:id", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, updateNoteInput);
   const saved = await updateNote(c.get("db"), session.id, c.req.param("id"), input, {
+    bucket: c.env.MEDIA,
     screen: c.get("structuredCompanion"),
   });
   if (!saved) throw errors.notFound("Note not found.");

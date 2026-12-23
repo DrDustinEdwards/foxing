@@ -49,3 +49,6 @@ the anonymous suite locally: `npx playwright test --project=public`.
 - `setup` runs `auth.setup.ts` (real passkey sign-in, saves the session).
 - `public` runs everything in `e2e/` except `authed/` and the setup, anonymously.
 - `authed` runs `e2e/authed/` with the saved session; depends on `setup`.
+
+Tag a test `@live` when it needs what only the live site has (a book's files, the dictionary, the edge): the pull
+request's Browser check skips it, and the run after the deploy does not.

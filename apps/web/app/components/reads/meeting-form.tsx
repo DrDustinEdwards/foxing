@@ -82,7 +82,6 @@ export default function MeetingForm({
     const repeat = text("repeat") as MeetingRepeat | "";
     const done = meeting
       ? await update.run({
-          readId,
           meetingId: meeting.id,
           ...fields,
           scope: form.get("scope") === "following" ? "following" : "one",

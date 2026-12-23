@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import {
   assertAllowed,
+  catalogRepo,
   changeBookStatus,
   createGoalInput,
   createShelfInput,
@@ -82,15 +83,11 @@ libraryRoutes.delete("/shelves/:id", rateLimit("write"), async (c) => {
   return c.json({ ok });
 });
 
-libraryRoutes.get("/shelves/:id/books", async (c) => {
-  const session = requireSession(c);
-  const books = await libraryRepo.listShelfBooks(c.get("db"), session.id, c.req.param("id"));
-  return c.json({ books });
-});
-
 libraryRoutes.post("/shelves/:id/books", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { bookId } = await parseJson(c, shelfBookInput);
+  if (!(await catalogRepo.getBookById(c.get("db"), bookId, session.id)))
+    throw errors.notFound("Book not found.");
   const ok = await libraryRepo.addBookToShelf(c.get("db"), session.id, c.req.param("id"), bookId);
   if (!ok) throw errors.notFound("Shelf not found.");
   return c.json({ ok }, 201);

@@ -1,416 +1,212 @@
-import { useLibrary, useSetMastered, useVocabulary } from "@foxing/client";
-import type * as W from "@foxing/types";
-import { useMemo, useState } from "react";
-import { View, Text, Pressable, ScrollView, ActivityIndicator, TextInput } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { keys, useSetMastered, useVocabulary } from "@foxing/client";
+import type { VocabularyWord } from "@foxing/types";
+import { useLocalSearchParams } from "expo-router";
+import { Check, TextAa } from "phosphor-react-native";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from "react-native";
+import { BackHeader } from "@/components/ui/back-header";
+import { Button } from "@/components/ui/button";
+import { CARD } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { Heading, Line, Problem } from "@/components/ui/form-parts";
+import { usePull } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
-import { useRouter, useLocalSearchParams } from "expo-router";
-import { CaretLeft, X as XIcon, Check } from "phosphor-react-native";
+import { SearchField } from "@/components/ui/search-field";
+import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-type VocabRow = W.VocabularyWord & { bookTitle: string | null };
-
 export default function VocabularyScreen() {
   const colors = useColors();
-  const router = useRouter();
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
-
-  const vocabulary = useVocabulary();
-  const library = useLibrary();
-  const setMastered = useSetMastered();
-  const loading = vocabulary.isPending;
-  const error = vocabulary.error ? "Could not load your words." : null;
+  const query = useVocabulary();
+  const pull = usePull([keys.vocabulary]);
   const [filter, setFilter] = useState("");
-  const [bookFilter, setBookFilter] = useState<string | null>(bookId ?? null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [flashMode, setFlashMode] = useState(false);
+  const [oneBook, setOneBook] = useState(!!bookId);
+  const [studying, setStudying] = useState(false);
 
-  const rows = useMemo<VocabRow[]>(() => {
-    const titles = new Map((library.data ?? []).map((e) => [e.bookId, e.title]));
-    return (vocabulary.data ?? [])
-      .filter((w) => !bookFilter || w.bookId === bookFilter)
-      .map((w) => ({ ...w, bookTitle: w.bookId ? (titles.get(w.bookId) ?? null) : null }));
-  }, [vocabulary.data, library.data, bookFilter]);
+  const words = (query.data ?? []).filter((w) => !oneBook || w.bookId === bookId);
+  const shown = words.filter((w) => w.word.toLowerCase().includes(filter.trim().toLowerCase()));
+  const mastered = words.filter((w) => w.mastered).length;
 
-  const filtered = filter
-    ? rows.filter((r) => r.word.toLowerCase().includes(filter.toLowerCase()))
-    : rows;
-  const masteredCount = rows.filter((r) => r.mastered).length;
-
-  if (flashMode) {
-    return (
-      <FlashcardMode
-        rows={filtered.filter((r) => !r.mastered)}
-        masteredCount={masteredCount}
-        total={rows.length}
-        onMaster={(id) => setMastered.fire({ id, mastered: true })}
-        onExit={() => setFlashMode(false)}
-      />
-    );
-  }
+  if (studying) return <Flashcards words={shown} onExit={() => setStudying(false)} />;
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between px-5 py-3">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          className="flex-row items-center"
-        >
-          <CaretLeft color={colors.brandText} size={18} />
-          <Text
-            style={{
-              fontFamily: Fonts.uiMedium,
-              color: colors.brandText,
-              fontSize: 16,
-              marginLeft: 2,
-            }}
-          >
-            Back
-          </Text>
-        </Pressable>
-        <Text style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}>
-          Vocabulary
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setFlashMode(true)}
-          disabled={rows.length === 0}
-          style={{ opacity: rows.length === 0 ? 0.4 : 1 }}
-        >
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText, fontSize: 14 }}>
-            Flashcards
-          </Text>
-        </Pressable>
-      </View>
-
-      <View className="px-5 mb-3">
-        <TextInput
-          value={filter}
-          onChangeText={setFilter}
-          placeholder="Search your words…"
-          placeholderTextColor={colors.textTertiary}
-          className="rounded-xl px-4 py-3 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark text-text-primary-light dark:text-text-primary-dark"
-          style={{ fontFamily: Fonts.ui, fontSize: 14 }}
+      <BackHeader title="Vocabulary">
+        <Button
+          label="Flashcards"
+          quiet
+          disabled={shown.every((w) => w.mastered)}
+          onPress={() => setStudying(true)}
         />
-        {rows.length > 0 && (
-          <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 6 }}
-          >
-            {masteredCount} of {rows.length} words mastered
-          </Text>
-        )}
-        {bookFilter && (
-          <Pressable accessibilityRole="button" onPress={() => setBookFilter(null)}>
-            <Text
-              style={{
-                fontFamily: Fonts.uiMedium,
-                color: colors.brandText,
-                fontSize: 12,
-                marginTop: 6,
-              }}
-            >
-              Showing one book, tap to see all
-            </Text>
-          </Pressable>
-        )}
+      </BackHeader>
+      <View className="px-4 mb-3" style={{ gap: 6 }}>
+        <SearchField label="Search your words" value={filter} onChangeText={setFilter} />
+        {words.length > 0 ? (
+          <Line tone="dim" size={12}>
+            {mastered} of {words.length} words mastered
+          </Line>
+        ) : null}
+        {oneBook ? (
+          <Button label="Show the words from every book" quiet onPress={() => setOneBook(false)} />
+        ) : null}
       </View>
-
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}>
-        {loading ? (
-          <View className="py-16 items-center">
-            <ActivityIndicator color={colors.brandUi} />
-          </View>
-        ) : error ? (
-          <View className="rounded-xl p-3 flex-row gap-2 items-start bg-error-bg-light dark:bg-error-bg-dark">
-            <XIcon color={colors.error} size={16} />
-            <Text style={{ fontFamily: Fonts.ui, color: colors.error, flex: 1 }}>{error}</Text>
-          </View>
-        ) : filtered.length === 0 ? (
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 14,
-              color: colors.textTertiary,
-              textAlign: "center",
-              marginTop: 32,
-            }}
-          >
-            {rows.length === 0 ? "No words yet." : "No matches."}
-          </Text>
-        ) : (
-          filtered.map((r) => {
-            const expanded = expandedId === r.id;
-            const sentence = r.contextSentence ?? "";
-            return (
-              <Pressable
-                accessibilityRole="button"
-                key={r.id}
-                onPress={() => setExpandedId(expanded ? null : r.id)}
-                className="mb-3 rounded-2xl p-4 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-              >
-                <View className="flex-row items-baseline justify-between">
-                  <Text
-                    style={{
-                      fontFamily: Fonts.display,
-                      fontSize: 22,
-                      color: colors.textPrimary,
-                      flex: 1,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {r.word}
-                  </Text>
-                  {r.mastered && (
-                    <View className="flex-row items-center" style={{ marginLeft: 8 }}>
-                      <Check color={colors.success} size={12} />
-                      <Text
-                        style={{
-                          fontFamily: Fonts.uiMedium,
-                          fontSize: 11,
-                          color: colors.success,
-                          marginLeft: 2,
-                        }}
-                      >
-                        Mastered
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                {r.bookTitle ? (
-                  <Text
-                    style={{
-                      fontFamily: Fonts.ui,
-                      fontSize: 11,
-                      color: colors.textTertiary,
-                      marginTop: 2,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {r.bookTitle}
-                  </Text>
-                ) : null}
-                <Text
-                  style={{
-                    fontFamily: Fonts.body,
-                    fontSize: 14,
-                    color: colors.textSecondary,
-                    marginTop: 8,
-                  }}
-                  numberOfLines={expanded ? undefined : 2}
-                >
-                  {r.definition || "(no definition yet)"}
-                </Text>
-                {expanded && sentence ? (
-                  <View className="mt-3 pt-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
-                    <Text
-                      style={{
-                        fontFamily: Fonts.uiMedium,
-                        fontSize: 11,
-                        color: colors.textTertiary,
-                        textTransform: "uppercase",
-                        letterSpacing: 0.5,
-                        marginBottom: 6,
-                      }}
-                    >
-                      In context
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: Fonts.bodyItalic,
-                        fontSize: 13,
-                        color: colors.textSecondary,
-                      }}
-                    >
-                      “{sentence}”
-                    </Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })
-        )}
-      </ScrollView>
+      {query.isPending ? (
+        <ActivityIndicator color={colors.brandUi} style={{ marginTop: 24 }} />
+      ) : !query.data ? (
+        <ErrorState query={query} />
+      ) : (
+        <FlatList
+          data={shown}
+          keyExtractor={(w) => w.id}
+          renderItem={({ item }) => <Word w={item} />}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 16,
+            paddingBottom: 32,
+            gap: 12,
+          }}
+          refreshControl={pull}
+          ListEmptyComponent={
+            <EmptyState
+              icon={<TextAa color={colors.brandSubtleText} size={28} />}
+              title={words.length === 0 ? "No words yet." : "No matches."}
+            />
+          }
+        />
+      )}
     </Screen>
   );
 }
 
-interface FlashcardProps {
-  rows: VocabRow[];
-  masteredCount: number;
-  total: number;
-  onMaster: (id: string) => void;
-  onExit: () => void;
+const meaning = (w: VocabularyWord) => w.definition || "No definition yet.";
+
+function Context({ w }: { w: VocabularyWord }) {
+  if (!w.contextSentence) return null;
+  return (
+    <View className="pt-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
+      <SectionLabel style={{ marginBottom: 6 }}>Where you saw it</SectionLabel>
+      <Line style={{ fontFamily: Fonts.bodyItalic }}>“{w.contextSentence}”</Line>
+    </View>
+  );
 }
 
-function FlashcardMode({ rows, masteredCount, total, onMaster, onExit }: FlashcardProps) {
+function Word({ w }: { w: VocabularyWord }) {
   const colors = useColors();
-  const [idx, setIdx] = useState(0);
+  const setMastered = useSetMastered();
+  const [open, setOpen] = useState(false);
+  return (
+    <View className={`${CARD} p-4`} style={{ gap: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ gap: 6 }}
+      >
+        <View className="flex-row items-center justify-between" style={{ gap: 8 }}>
+          <Heading size={22} style={{ flex: 1 }}>
+            {w.word}
+          </Heading>
+          {w.mastered ? (
+            <View className="flex-row items-center" style={{ gap: 2 }}>
+              <Check color={colors.success} size={12} />
+              <Line size={11} style={{ color: colors.success }}>
+                Mastered
+              </Line>
+            </View>
+          ) : null}
+        </View>
+        {w.bookTitle ? (
+          <Line tone="dim" size={11} numberOfLines={1}>
+            {w.bookTitle}
+          </Line>
+        ) : null}
+        <Line size={14} style={{ fontFamily: Fonts.body }} numberOfLines={open ? undefined : 2}>
+          {meaning(w)}
+        </Line>
+      </Pressable>
+      {open ? (
+        <>
+          <Context w={w} />
+          <Button
+            label={w.mastered ? "Unmark" : "Mark mastered"}
+            quiet
+            disabled={setMastered.pending}
+            onPress={() => setMastered.fire({ id: w.id, mastered: !w.mastered })}
+          />
+        </>
+      ) : null}
+      <Problem error={setMastered.error} />
+    </View>
+  );
+}
+
+/** The words not mastered when the cards were opened, one at a time. */
+function Flashcards({ words, onExit }: { words: VocabularyWord[]; onExit: () => void }) {
+  const setMastered = useSetMastered();
+  const [cards] = useState(() => words.filter((w) => !w.mastered));
+  const [at, setAt] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const card = cards[at];
 
-  const card = rows[idx];
-  const done = !card;
-
-  function reset() {
+  function next(mastered: boolean) {
+    if (mastered) setMastered.fire({ id: card.id, mastered });
     setFlipped(false);
-  }
-
-  function next() {
-    reset();
-    setIdx((i) => i + 1);
-  }
-
-  // Mastering drops the card from `rows`, so the next card slides into this index.
-  function markMastered() {
-    if (!card) return;
-    onMaster(card.id);
-    reset();
+    setAt(at + 1);
   }
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between px-5 py-3">
-        <Pressable accessibilityRole="button" onPress={onExit}>
-          <Text style={{ fontFamily: Fonts.uiMedium, color: colors.brandText, fontSize: 16 }}>
-            Done
-          </Text>
-        </Pressable>
-        <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textTertiary, fontSize: 13 }}>
-          {masteredCount} / {total} mastered
-        </Text>
-        <View style={{ width: 60 }} />
-      </View>
-
-      <View className="flex-1 items-center justify-center px-6">
-        {done ? (
-          <>
-            <Text
-              style={{
-                fontFamily: Fonts.display,
-                fontSize: 26,
-                color: colors.textPrimary,
-                textAlign: "center",
-              }}
-            >
-              You’ve gone through every unmastered word.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onExit}
-              className="mt-6 rounded-full px-6 py-3 bg-brand-ui-light dark:bg-brand-ui-dark"
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 15 }}>
-                Back to vocabulary
-              </Text>
-            </Pressable>
-          </>
-        ) : !flipped ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setFlipped(true)}
-            className="rounded-3xl px-8 py-16 items-center justify-center w-full border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
-          >
-            <Text
-              style={{
-                fontFamily: Fonts.display,
-                fontSize: 36,
-                color: colors.textPrimary,
-                textAlign: "center",
-              }}
-            >
-              {card.word}
-            </Text>
-            <Text
-              style={{
-                fontFamily: Fonts.ui,
-                fontSize: 12,
-                color: colors.textTertiary,
-                marginTop: 12,
-              }}
-            >
-              Tap to flip
-            </Text>
-          </Pressable>
+      <BackHeader
+        title={card ? `Word ${at + 1} of ${cards.length}` : "Flashcards"}
+        onBack={onExit}
+      />
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 24 }}
+      >
+        <Problem error={setMastered.error} />
+        {!card ? (
+          <View className="items-center" style={{ gap: 24 }}>
+            <Heading size={26} style={{ textAlign: "center" }}>
+              You have gone through these words.
+            </Heading>
+            <Button label="Back to vocabulary" onPress={onExit} />
+          </View>
         ) : (
-          <KeyboardAwareScrollView
-            style={{ flex: 1, width: "100%" }}
-            contentContainerStyle={{ paddingVertical: 24 }}
-            keyboardShouldPersistTaps="handled"
-            bottomOffset={24}
-          >
+          <>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setFlipped(false)}
-              className="rounded-3xl px-6 py-6 border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+              accessibilityHint={flipped ? "Shows the word alone" : "Shows what it means"}
+              onPress={() => setFlipped(!flipped)}
+              className={flipped ? `${CARD} p-6` : `${CARD} px-8 py-16 items-center`}
+              style={{ gap: 12 }}
             >
-              <Text style={{ fontFamily: Fonts.display, fontSize: 24, color: colors.textPrimary }}>
-                {card.word}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: Fonts.body,
-                  fontSize: 16,
-                  color: colors.textSecondary,
-                  marginTop: 12,
-                  lineHeight: 24,
-                }}
-              >
-                {card.definition || "(no definition saved)"}
-              </Text>
-              {card.contextSentence && (
-                <View className="mt-4 pt-4 border-t border-border-subtle-light dark:border-border-subtle-dark">
-                  <Text
-                    style={{
-                      fontFamily: Fonts.uiMedium,
-                      fontSize: 11,
-                      color: colors.textTertiary,
-                      textTransform: "uppercase",
-                      letterSpacing: 0.5,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Where you saw it
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: Fonts.bodyItalic,
-                      fontSize: 14,
-                      color: colors.textSecondary,
-                    }}
-                  >
-                    “{card.contextSentence}”
-                  </Text>
-                </View>
+              <Heading size={flipped ? 24 : 36}>{card.word}</Heading>
+              {flipped ? (
+                <>
+                  <Line size={16} style={{ fontFamily: Fonts.body, lineHeight: 24 }}>
+                    {meaning(card)}
+                  </Line>
+                  <Context w={card} />
+                </>
+              ) : (
+                <Line tone="dim" size={12}>
+                  Tap to flip
+                </Line>
               )}
             </Pressable>
-
-            <View className="flex-row gap-3 mt-6">
-              <Pressable
-                accessibilityRole="button"
-                onPress={next}
-                className="flex-1 rounded-full py-3 items-center border border-border-interactive-light dark:border-border-interactive-dark"
-              >
-                <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary }}>
-                  Keep studying
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={markMastered}
-                className="flex-1 rounded-full py-3 items-center flex-row justify-center bg-brand-ui-light dark:bg-brand-ui-dark"
-              >
-                <Text
-                  style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, marginRight: 6 }}
-                >
-                  Mastered
-                </Text>
-                <Check color={colors.textOnBrand} size={14} />
-              </Pressable>
-            </View>
-          </KeyboardAwareScrollView>
+            {flipped ? (
+              <View className="flex-row justify-center" style={{ gap: 12 }}>
+                <Button label="Keep studying" quiet onPress={() => next(false)} />
+                <Button label="Mastered" onPress={() => next(true)} />
+              </View>
+            ) : null}
+          </>
         )}
-      </View>
+      </ScrollView>
     </Screen>
   );
 }

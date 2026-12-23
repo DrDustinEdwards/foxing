@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { isUniqueViolation } from "@dustinedwards/site-runtime/d1";
 import {
   assertAllowed,
+  isAllowed,
   onboardInput,
   onboardProfile,
   plusRepo,
@@ -22,8 +23,8 @@ import type { Env } from "../types";
 
 export const profileRoutes = new Hono<Env>();
 
-/** The loser of a username race hits the unique index: that is the same 409 as a name seen taken. */
-function usernameRace(err: unknown): never {
+/** The unique index is what says a name is taken. */
+function usernameTaken(err: unknown): never {
   throw isUniqueViolation(err) ? errors.conflict("That username is taken.") : err;
 }
 
@@ -49,9 +50,7 @@ profileRoutes.post("/me/onboard", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (c.get("profile")) throw errors.conflict("Already onboarded.");
   const input = await parseJson(c, onboardInput);
-  const taken = await profilesRepo.getProfileByUsername(c.get("db"), input.username);
-  if (taken) throw errors.conflict("That username is taken.");
-  const profile = await onboardProfile(c.get("db"), session.id, input).catch(usernameRace);
+  const profile = await onboardProfile(c.get("db"), session.id, input).catch(usernameTaken);
   return c.json({ profile: await mine(c, profile) }, 201);
 });
 
@@ -59,7 +58,7 @@ profileRoutes.patch("/me", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   if (!c.get("profile")) throw errors.notFound("Onboard before editing your profile.");
   const patch = await parseJson(c, updateMeInput);
-  assertAllowed(patch.displayName, patch.bio, patch.customUrl, ...(patch.favoriteGenres ?? []));
+  assertAllowed(patch.displayName, patch.bio, ...(patch.favoriteGenres ?? []));
   const profile = await profilesRepo.updateProfile(c.get("db"), session.id, patch);
   return c.json({ profile: profile && (await mine(c, profile)) });
 });
@@ -68,7 +67,7 @@ profileRoutes.patch("/me", rateLimit("write"), async (c) => {
 profileRoutes.get("/me/username-available", async (c) => {
   requireSession(c);
   const parsed = usernameSchema.safeParse(c.req.query("username") ?? "");
-  if (!parsed.success) return c.json({ available: false });
+  if (!parsed.success || !isAllowed(parsed.data)) return c.json({ available: false });
   const existing = await profilesRepo.getProfileByUsername(c.get("db"), parsed.data);
   const mine = c.get("profile")?.username;
   return c.json({ available: !existing || existing.username === mine });
@@ -79,11 +78,9 @@ profileRoutes.patch("/me/username", rateLimit("write"), async (c) => {
   if (!c.get("profile")) throw errors.notFound("Onboard before editing your profile.");
   const { username } = await parseJson(c, z.object({ username: usernameSchema }));
   assertAllowed(username);
-  const existing = await profilesRepo.getProfileByUsername(c.get("db"), username);
-  if (existing && existing.id !== session.id) throw errors.conflict("That username is taken.");
   const profile = await profilesRepo
     .updateUsername(c.get("db"), session.id, username)
-    .catch(usernameRace);
+    .catch(usernameTaken);
   return c.json({ profile: profile && (await mine(c, profile)) });
 });
 

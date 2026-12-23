@@ -2,7 +2,7 @@
 // so every other page does not load it.
 import type * as W from "@foxing/types";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { qs } from "./http";
+import { qs, path } from "./http";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
 import { talkKeys as talk, talkShows as shows, type TalkPlace as Place } from "./read-talk";
@@ -14,7 +14,7 @@ export function useMorePosts(threadId: string, firstCursor: string | null) {
     queryKey: [...talk.thread(threadId), "more", firstCursor],
     enabled: firstCursor !== null,
     queryFn: ({ pageParam }) =>
-      api.get<W.ReadThreadPage>(`/threads/${threadId}${qs({ cursor: pageParam })}`),
+      api.get<W.ReadThreadPage>(path`/threads/${threadId}` + qs({ cursor: pageParam })),
     initialPageParam: firstCursor,
     getNextPageParam: (last) => last.nextCursor,
   });
@@ -33,7 +33,7 @@ export function useEditPost() {
   return useWrite<Required<Place> & W.EditPostInput & { postId: string }, { post: W.ReadPostItem }>(
     {
       write: ({ postId, content, hasSpoiler }) =>
-        api.patch(`/posts/${postId}`, { content, hasSpoiler }),
+        api.patch(path`/posts/${postId}`, { content, hasSpoiler }),
       invalidates: shows,
     },
   );

@@ -4,14 +4,30 @@
 // for a person (domain/screen.ts); nobody at Foxing reads a message that is neither held nor reported.
 import type * as W from "@foxing/types";
 import { decodeCursor, encodeCursor, olderThan } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, gt, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import type { Db } from "../db";
+import { nanoid } from "nanoid";
+import { inList, type Db } from "../db";
 import { emit, type EventActor } from "../events";
 import { getProfileById, getProfileSummaries } from "../repositories/profiles";
 import { forgetHeld, hasBlocked, notHeld } from "../repositories/safety";
 import { blocks, clubMembers, clubs, conversations, messages, profiles } from "../schema";
+import { DAY_MS } from "../time";
 import { domainErrors } from "./errors";
+import { SEATED } from "./membership";
 import { queueHeld, screenMessage } from "./screen";
 import { assertAllowed } from "./word-filter";
 
@@ -20,24 +36,26 @@ type Conversation = typeof conversations.$inferSelect;
 const PAGE = 50;
 /** Requests one reader may send in a day that have not been accepted: enough for a new club, too few to canvass one. */
 const REQUESTS_A_DAY = 10;
-const DAY_MS = 86_400_000;
 /** The messages before a reported one that go to the admin with it. */
 const REPORT_CONTEXT = 5;
 const DELETED = "Deleted by its sender.";
 
 const pairOf = (a: string, b: string) => (a < b ? ([a, b] as const) : ([b, a] as const));
 const otherOf = (c: Conversation, me: string) => (c.userA === me ? c.userB : c.userA);
-const seenBy = (c: Conversation, me: string) => (c.userA === me ? c.seenA : c.seenB);
 
-/** 18 or older by the reader's own word, and not marked under 18 by a phone's app store. */
-const isAdult = (p: typeof profiles.$inferSelect) => !!p.adultConfirmedAt && !p.storeUnder18At;
 const takes = (p: typeof profiles.$inferSelect | null) =>
-  !!p && isAdult(p) && !!p.messagesOnAt && !p.isSuspended;
+  !!p && !!p.adultConfirmedAt && !!p.messagesOnAt && !p.isSuspended;
 
 const eitherBlocked = async (db: Db, a: string, b: string) =>
   (await hasBlocked(db, a, b)) || (await hasBlocked(db, b, a));
+/** The same in a query, for a row's `other` person. */
+const neverBlocked = (me: string, other: SQLWrapper) =>
+  sql`not exists (select 1 from ${blocks} where (${blocks.blockerId} = ${me} and ${blocks.blockedId} = ${other}) or (${blocks.blockedId} = ${me} and ${blocks.blockerId} = ${other}))`;
 
-/** Seats both hold in one club or read that is open now. A book's forum seats nobody, so it never counts. */
+/**
+ * Seats both hold in one published club or read, one that is over included: people who read together may go on talking. A book's forum
+ * seats nobody, so it never counts.
+ */
 async function share(db: Db, a: string, b: string): Promise<boolean> {
   const theirs = alias(clubMembers, "theirs");
   const [row] = await db
@@ -50,8 +68,8 @@ async function share(db: Db, a: string, b: string): Promise<boolean> {
         eq(clubMembers.userId, a),
         eq(theirs.userId, b),
         or(eq(clubs.isWriter, false), eq(clubs.creatorId, a), eq(clubs.creatorId, b)),
-        eq(clubMembers.status, "active"),
-        eq(theirs.status, "active"),
+        inArray(clubMembers.status, SEATED),
+        inArray(theirs.status, SEATED),
         isNotNull(clubs.publishedAt),
       ),
     )
@@ -76,14 +94,20 @@ async function barTo(
   conversation: Conversation | null,
 ): Promise<W.MessageBar | null> {
   const mine = await getProfileById(db, me);
-  if (!mine || !isAdult(mine)) return "adult";
+  if (!mine?.adultConfirmedAt) return "adult";
   if (!mine.messagesOnAt) return "off";
   if (!takes(await getProfileById(db, otherId)) || (await eitherBlocked(db, me, otherId)))
     return "them";
   if (!(await share(db, me, otherId))) return "apart";
-  // A request waits for its answer. One that was declined waits for good: its sender is never told.
-  if (conversation && !conversation.acceptedAt && conversation.requestedBy === me) return "waiting";
-  return null;
+  if (!conversation || conversation.acceptedAt || conversation.requestedBy !== me) return null;
+  // A request waits for its answer. One that was declined waits for good: its sender is never told. One whose words are all gone,
+  // taken back or taken down, was never seen, and can be asked again.
+  const [asked] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversation.id), isNull(messages.removedAt)))
+    .limit(1);
+  return conversation.declinedAt || asked ? "waiting" : null;
 }
 
 const BARRED: Record<W.MessageBar, () => Error> = {
@@ -99,7 +123,7 @@ const BARRED: Record<W.MessageBar, () => Error> = {
 export async function setMessagesOn(db: Db, userId: string, on: boolean): Promise<void> {
   const profile = await getProfileById(db, userId);
   if (!profile) throw domainErrors.notFound();
-  if (on && !isAdult(profile)) throw domainErrors.adultRequired();
+  if (on && !profile.adultConfirmedAt) throw domainErrors.adultRequired();
   if (on === !!profile.messagesOnAt) return;
   await db
     .update(profiles)
@@ -115,32 +139,35 @@ const fromOther = (me: string) =>
   and(ne(messages.senderId, me), isNull(messages.heldAt), isNull(messages.removedAt));
 
 async function items(db: Db, me: string, rows: Conversation[]): Promise<W.ConversationItem[]> {
-  const people = await getProfileSummaries(
-    db,
-    rows.map((c) => otherOf(c, me)),
-  );
-  return Promise.all(
-    rows.map(async (c) => {
-      const seen = seenBy(c, me);
-      const [{ n }] = await db
-        .select({ n: sql<number>`count(*)` })
-        .from(messages)
-        .where(
-          and(
-            eq(messages.conversationId, c.id),
-            fromOther(me),
-            seen ? gt(messages.createdAt, seen) : undefined,
+  const [people, counts] = await Promise.all([
+    getProfileSummaries(
+      db,
+      rows.map((c) => otherOf(c, me)),
+    ),
+    db
+      .select({ id: messages.conversationId, n: count() })
+      .from(messages)
+      .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+      .where(
+        and(
+          inList(
+            messages.conversationId,
+            rows.map((c) => c.id),
           ),
-        );
-      return {
-        id: c.id,
-        with: people.get(otherOf(c, me)) ?? null,
-        state: conversationState(c, me),
-        unread: n,
-        lastMessageAt: c.lastMessageAt.getTime(),
-      };
-    }),
-  );
+          fromOther(me),
+          sql`${messages.createdAt} > coalesce(case when ${conversations.userA} = ${me} then ${conversations.seenA} else ${conversations.seenB} end, 0)`,
+        ),
+      )
+      .groupBy(messages.conversationId),
+  ]);
+  const unread = new Map(counts.map((c) => [c.id, c.n]));
+  return rows.map((c) => ({
+    id: c.id,
+    with: people.get(otherOf(c, me)) ?? null,
+    state: conversationState(c, me),
+    unread: unread.get(c.id) ?? 0,
+    lastMessageAt: c.lastMessageAt.getTime(),
+  }));
 }
 
 /**
@@ -162,7 +189,7 @@ export async function listConversations(
     .where(
       and(
         or(eq(conversations.userA, me), eq(conversations.userB, me)),
-        sql`not exists (select 1 from ${blocks} where (${blocks.blockerId} = ${me} and ${blocks.blockedId} = ${other}) or (${blocks.blockedId} = ${me} and ${blocks.blockerId} = ${other}))`,
+        neverBlocked(me, other),
         or(
           isNotNull(conversations.acceptedAt),
           eq(conversations.requestedBy, me),
@@ -181,8 +208,8 @@ export async function listConversations(
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   return {
-    on: !!profile.messagesOnAt && isAdult(profile),
-    adult: isAdult(profile),
+    on: !!profile.messagesOnAt && !!profile.adultConfirmedAt,
+    adult: !!profile.adultConfirmedAt,
     conversations: await items(db, me, page),
     nextCursor: rows.length > PAGE ? encodeCursor(last.lastMessageAt.getTime(), last.id) : null,
   };
@@ -198,6 +225,14 @@ async function mine(db: Db, me: string, id: string): Promise<Conversation> {
     throw domainErrors.notFound("Conversation not found.");
   return row;
 }
+
+const shown = (m: typeof messages.$inferSelect, me: string): W.MessageItem => ({
+  id: m.id,
+  mine: m.senderId === me,
+  body: m.body,
+  createdAt: m.createdAt.getTime(),
+  ...(m.heldAt && { held: true as const }),
+});
 
 /** One conversation with a page of its messages, newest first. Opening its first page marks it read. */
 export async function openConversation(
@@ -234,13 +269,7 @@ export async function openConversation(
   return {
     conversation: { ...item, unread: after ? item.unread : 0 },
     bar: await barTo(db, me, otherOf(conversation, me), conversation),
-    messages: page.map((m) => ({
-      id: m.id,
-      mine: m.senderId === me,
-      body: m.body,
-      createdAt: m.createdAt.getTime(),
-      ...(m.heldAt ? { held: true as const } : {}),
-    })),
+    messages: page.map((m) => shown(m, me)),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -265,8 +294,13 @@ export async function messageWith(db: Db, me: string, userId: string): Promise<W
 /** The readers this one shares a club or a read with who take messages, by name. */
 export async function messagePeople(db: Db, me: string): Promise<W.MessagePeople> {
   const theirs = alias(clubMembers, "theirs");
-  const rows = await db
-    .selectDistinct({ id: theirs.userId })
+  const people = await db
+    .selectDistinct({
+      id: profiles.id,
+      username: profiles.username,
+      displayName: profiles.displayName,
+      avatarUrl: profiles.avatarUrl,
+    })
     .from(clubMembers)
     .innerJoin(theirs, eq(theirs.clubId, clubMembers.clubId))
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
@@ -276,25 +310,15 @@ export async function messagePeople(db: Db, me: string): Promise<W.MessagePeople
         eq(clubMembers.userId, me),
         ne(theirs.userId, me),
         or(eq(clubs.isWriter, false), eq(clubs.creatorId, me), eq(clubs.creatorId, theirs.userId)),
-        eq(clubMembers.status, "active"),
-        eq(theirs.status, "active"),
+        inArray(clubMembers.status, SEATED),
+        inArray(theirs.status, SEATED),
         isNotNull(clubs.publishedAt),
         isNotNull(profiles.messagesOnAt),
         isNotNull(profiles.adultConfirmedAt),
-        isNull(profiles.storeUnder18At),
         eq(profiles.isSuspended, false),
-        sql`not exists (select 1 from ${blocks} where (${blocks.blockerId} = ${me} and ${blocks.blockedId} = ${theirs.userId}) or (${blocks.blockedId} = ${me} and ${blocks.blockerId} = ${theirs.userId}))`,
+        neverBlocked(me, theirs.userId),
       ),
-    )
-    .limit(200);
-  const people = [
-    ...(
-      await getProfileSummaries(
-        db,
-        rows.map((r) => r.id),
-      )
-    ).values(),
-  ];
+    );
   const name = (p: W.ProfileSummary) => (p.displayName ?? p.username).toLowerCase();
   return { people: people.sort((a, b) => name(a).localeCompare(name(b))) };
 }
@@ -317,26 +341,17 @@ export async function sendMessage(
   if (bar) throw BARRED[bar]();
   const now = new Date();
   if (!conversation) {
-    const [{ n }] = await db
-      .select({ n: sql<number>`count(*)` })
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.requestedBy, me),
-          isNull(conversations.acceptedAt),
-          gt(conversations.createdAt, new Date(now.getTime() - DAY_MS)),
-        ),
-      );
-    if (n >= REQUESTS_A_DAY)
-      throw domainErrors.quota("You have sent as many message requests as one day allows.");
     const [userA, userB] = pairOf(me, toUserId);
-    // Two first messages at once make one conversation: the second finds the first's row.
-    await db
-      .insert(conversations)
-      .values({ userA, userB, requestedBy: me, lastMessageAt: now })
-      .onConflictDoNothing();
+    // Two first messages at once make one conversation: the second finds the first's row. The day's requests are counted by the write.
+    await db.run(sql`INSERT INTO conversations
+      (id, user_a, user_b, requested_by, last_message_at, created_at)
+      SELECT ${nanoid()}, ${userA}, ${userB}, ${me}, ${now.getTime()}, ${now.getTime()}
+      WHERE (SELECT count(*) FROM conversations WHERE requested_by = ${me} AND accepted_at IS NULL
+        AND created_at > ${now.getTime() - DAY_MS}) < ${REQUESTS_A_DAY}
+      ON CONFLICT DO NOTHING`);
     conversation = await between(db, me, toUserId);
-    if (!conversation) throw domainErrors.conflict("Try that again.");
+    if (!conversation)
+      throw domainErrors.quota("You have sent as many message requests as one day allows.");
   }
   // Answering a request accepts it, and so does writing again to a reader whose request was declined.
   const answering = !conversation.acceptedAt && conversation.requestedBy !== me;
@@ -349,7 +364,8 @@ export async function sendMessage(
   await db
     .update(conversations)
     .set({
-      lastMessageAt: now,
+      // A held message moves nothing in the other reader's list until someone lets it through.
+      ...(!hold && { lastMessageAt: now }),
       ...(conversation.userA === me ? { seenA: now } : { seenB: now }),
       ...(answering && { acceptedAt: now, declinedAt: null }),
     })
@@ -357,16 +373,7 @@ export async function sendMessage(
   await queueHeld(db, me, hold, { type: "message", id: row.id, readId: null, text: body });
   if (!hold)
     await tell(db, actor, conversation.id, toUserId, !!conversation.acceptedAt || answering, now);
-  return {
-    conversationId: conversation.id,
-    message: {
-      id: row.id,
-      mine: true,
-      body,
-      createdAt: row.createdAt.getTime(),
-      ...(hold ? { held: true as const } : {}),
-    },
-  };
+  return { conversationId: conversation.id, message: shown(row, me) };
 }
 
 /** The notice of a message: who wrote, never what (events/message-notices.ts). */
@@ -387,22 +394,33 @@ async function tell(
   });
 }
 
+async function withConversation(db: Db, messageId: string) {
+  const [found] = await db
+    .select({ message: messages, conversation: conversations })
+    .from(messages)
+    .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+    .where(eq(messages.id, messageId));
+  return found;
+}
+
 /** A person let a held message through: the reader it was sent to is told now, as if it had just been sent. */
 export async function tellReleased(db: Db, messageId: string): Promise<void> {
-  const [message] = await db.select().from(messages).where(eq(messages.id, messageId));
-  if (!message || message.heldAt || message.removedAt) return;
-  const [conversation] = await db
-    .select()
-    .from(conversations)
-    .where(eq(conversations.id, message.conversationId));
-  if (!conversation || (await eitherBlocked(db, conversation.userA, conversation.userB))) return;
+  const found = await withConversation(db, messageId);
+  if (!found || found.message.heldAt || found.message.removedAt) return;
+  const { message, conversation } = found;
+  if (await eitherBlocked(db, conversation.userA, conversation.userB)) return;
+  const now = new Date();
+  await db
+    .update(conversations)
+    .set({ lastMessageAt: now })
+    .where(eq(conversations.id, conversation.id));
   await tell(
     db,
     { userId: message.senderId },
     conversation.id,
     otherOf(conversation, message.senderId),
     !!conversation.acceptedAt,
-    new Date(),
+    now,
   );
 }
 
@@ -433,14 +451,14 @@ export async function answerRequest(
     .where(eq(conversations.id, conversationId));
 }
 
-/** The sender takes their own message back. A report already made keeps its words. */
+/** The sender takes their own message back, words and all. A report already made keeps them. */
 export async function removeMessage(db: Db, me: string, messageId: string): Promise<void> {
   const [message] = await db.select().from(messages).where(eq(messages.id, messageId));
   if (!message || message.senderId !== me || message.removedAt)
     throw domainErrors.notFound("Message not found.");
   await db
     .update(messages)
-    .set({ removedAt: new Date(), removedBy: me, removedReason: DELETED })
+    .set({ body: "", removedAt: new Date(), removedBy: me, removedReason: DELETED })
     .where(eq(messages.id, messageId));
   await forgetHeld(db, "message", message);
 }
@@ -454,20 +472,15 @@ export async function messageForReport(
   reporterId: string,
   messageId: string,
 ): Promise<string | null> {
-  const [message] = await db.select().from(messages).where(eq(messages.id, messageId));
-  if (!message || message.senderId === reporterId) return null;
-  const [conversation] = await db
-    .select()
-    .from(conversations)
-    .where(eq(conversations.id, message.conversationId));
-  if (!conversation || (conversation.userA !== reporterId && conversation.userB !== reporterId))
-    return null;
+  const found = await withConversation(db, messageId);
+  const message = found?.message;
+  if (!message || otherOf(found.conversation, message.senderId) !== reporterId) return null;
   const before = await db
     .select()
     .from(messages)
     .where(
       and(
-        eq(messages.conversationId, conversation.id),
+        eq(messages.conversationId, message.conversationId),
         lt(messages.createdAt, message.createdAt),
         isNull(messages.removedAt),
         isNull(messages.heldAt),
@@ -475,7 +488,7 @@ export async function messageForReport(
     )
     .orderBy(desc(messages.createdAt))
     .limit(REPORT_CONTEXT);
-  const who = (m: typeof message) => (m.senderId === reporterId ? "Reporter" : "Reported");
+  const who = (m: { senderId: string }) => (m.senderId === reporterId ? "Reporter" : "Reported");
   return [
     ...before.reverse().map((m) => `${who(m)}: ${m.body}`),
     `${who(message)} (the reported message): ${message.body}`,

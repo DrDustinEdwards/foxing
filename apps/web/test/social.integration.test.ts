@@ -1,12 +1,10 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema, socialDomain } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "./reads-seed";
 import { callApi, seedUser, testApi, seedBook } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
-
-const db = () => createDb(env.DB);
 
 describe("social API (web -> api -> core -> D1)", () => {
   beforeEach(async () => {
@@ -151,6 +149,31 @@ describe("social API (web -> api -> core -> D1)", () => {
       body: { targetType: "reading_list", targetId: priv.id, kind: "like" },
     });
     expect(denied.status).toBe(404);
+    // So does a public list once its owner's whole profile is private, and a note the check is holding.
+    await seedBook("b-held");
+    await db().insert(schema.annotations).values({
+      id: "held",
+      userId: "alice",
+      bookId: "b-held",
+      type: "note",
+      body: "Waiting",
+      visibility: "public",
+      heldAt: new Date(),
+    });
+    const like = (targetType: string, targetId: string) =>
+      call("/reactions", {
+        method: "PUT",
+        user: "bob",
+        body: { targetType, targetId, kind: "like" },
+      });
+    expect((await like("annotation", "held")).status).toBe(404);
+    expect((await call(`/lists/${list.id}`, { user: "bob" })).status).toBe(200);
+    await db()
+      .update(schema.profiles)
+      .set({ visibility: { profile: "private" } })
+      .where(eq(schema.profiles.id, "alice"));
+    expect((await call(`/lists/${list.id}`, { user: "bob" })).status).toBe(404);
+    expect((await like("reading_list", list.id)).status).toBe(404);
   });
 
   it("a public list emits a list_created activity event; a private list does not", async () => {
@@ -165,16 +188,48 @@ describe("social API (web -> api -> core -> D1)", () => {
       user: "alice",
       body: { title: "Private", isPublic: false },
     });
-    const events = await db()
-      .select()
-      .from(schema.activityEvents)
-      .where(
-        and(
-          eq(schema.activityEvents.userId, "alice"),
-          eq(schema.activityEvents.type, "list_created"),
-        ),
-      );
-    expect(events).toHaveLength(1);
+    const events = () =>
+      db()
+        .select()
+        .from(schema.activityEvents)
+        .where(
+          and(
+            eq(schema.activityEvents.userId, "alice"),
+            eq(schema.activityEvents.type, "list_created"),
+          ),
+        );
+    const [line, ...more] = await events();
+    expect(more).toHaveLength(0);
+    // Its one line follows the list: hidden while private, never told twice, gone with it.
+    const path = `/lists/${line.targetId}`;
+    const show = (isPublic: boolean) =>
+      call(path, { method: "PATCH", user: "alice", body: { isPublic } });
+    await show(false);
+    expect((await events()).map((e) => e.visibility)).toEqual(["private"]);
+    await show(true);
+    expect((await events()).map((e) => e.visibility)).toEqual(["public"]);
+    await call(path, { method: "DELETE", user: "alice" });
+    expect(await events()).toHaveLength(0);
+  });
+
+  it("the feed gives every row once across its pages, the one at each page's edge too", async () => {
+    await seedUser("me");
+    for (let i = 0; i < 7; i++) {
+      await seedUser(`f${i}`);
+      await call("/follows/me", { method: "PUT", user: `f${i}` });
+    }
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: socialDomain.FeedPage = await socialDomain.getFeed(db(), "me", {
+        cursor,
+        limit: 3,
+      });
+      seen.push(...page.items.map((i) => (i.kind === "follower" ? i.notification.id : i.event.id)));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toHaveLength(7);
+    expect(new Set(seen).size).toBe(7);
   });
 
   it("GET /diary/:id answers a public entry, but not once its author's profile is private (only the author still reads it)", async () => {

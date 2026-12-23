@@ -1,8 +1,8 @@
-import { View, Text, TextInput, Pressable, ActivityIndicator, Switch } from "react-native";
-import { PaperPlaneRight } from "phosphor-react-native";
+import { View, TextInput } from "react-native";
+import { Button } from "@/components/ui/button";
+import { Check, inputStyle, Line, Problem } from "@/components/ui/form-parts";
+import { SPOILER_SWITCH } from "@/components/ui/spoiler-gate";
 import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
-import type * as W from "@foxing/types";
 
 export function PassageCommentComposer({
   body,
@@ -10,7 +10,9 @@ export function PassageCommentComposer({
   hasSpoilers,
   onChangeHasSpoilers,
   posting,
+  error,
   canPost,
+  inRead,
   replyTo,
   onCancelReply,
   onSend,
@@ -20,105 +22,51 @@ export function PassageCommentComposer({
   hasSpoilers: boolean;
   onChangeHasSpoilers: (value: boolean) => void;
   posting: boolean;
+  /** Why the last one was refused. */
+  error: string | null;
   canPost: boolean;
-  replyTo: W.ReadNote | null;
+  inRead: boolean;
+  /** The name of the reader being answered. */
+  replyTo: string | null;
   onCancelReply: () => void;
   onSend: () => void;
 }) {
   const colors = useColors();
-
+  if (!inRead) return <Line tone="dim">Join a read of this book to post here.</Line>;
+  const label = replyTo ? `Your reply to ${replyTo}` : "Your take on this passage";
   return (
-    <>
+    <View style={{ gap: 8 }}>
+      <Problem error={error} />
       {replyTo ? (
-        <View
-          className="flex-row items-center justify-between px-2 py-1 mb-2 rounded-md"
-          style={{ backgroundColor: colors.bgSelected }}
-        >
-          <Text
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 11,
-              color: colors.textSecondary,
-              flex: 1,
-            }}
-            numberOfLines={1}
-          >
-            Replying to {replyTo.author?.displayName ?? replyTo.author?.username ?? "reader"}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={onCancelReply} hitSlop={8}>
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
-              Cancel
-            </Text>
-          </Pressable>
+        <View className="flex-row items-center" style={{ gap: 8 }}>
+          <Line style={{ flex: 1 }} numberOfLines={1}>
+            Replying to {replyTo}
+          </Line>
+          <Button quiet label="Cancel" accessibilityLabel="Cancel reply" onPress={onCancelReply} />
         </View>
       ) : null}
-      <View className="flex-row items-end gap-2">
+      <View className="flex-row items-end" style={{ gap: 8 }}>
         <TextInput
           value={body}
           onChangeText={onChangeBody}
-          placeholder={
-            !canPost
-              ? "Join a read of this book to post"
-              : replyTo
-                ? "Write a reply…"
-                : "Share your take on this passage…"
-          }
+          accessibilityLabel={label}
+          placeholder={`${label}…`}
           placeholderTextColor={colors.textTertiary}
           multiline
-          editable={canPost}
-          style={{
-            flex: 1,
-            maxHeight: 140,
-            fontFamily: Fonts.body,
-            fontSize: 15,
-            color: colors.textPrimary,
-            backgroundColor: colors.bgBase,
-            borderColor: colors.borderSubtle,
-            borderWidth: 1,
-            borderRadius: 14,
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-          }}
+          style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}
         />
-        <Pressable
-          accessibilityRole="button"
-          onPress={onSend}
+        <Button
+          label={posting ? "Sending…" : "Send"}
           disabled={!body.trim() || posting || !canPost}
-          accessibilityLabel="Send"
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: body.trim() && canPost ? colors.brandUi : colors.bgDisabled,
-            opacity: posting ? 0.7 : 1,
-          }}
-        >
-          {posting ? (
-            <ActivityIndicator color={colors.textOnBrand} size="small" />
-          ) : (
-            <PaperPlaneRight color={colors.textOnBrand} size={16} weight="regular" />
-          )}
-        </Pressable>
-      </View>
-      <View className="flex-row items-center mt-2">
-        <Switch
-          value={hasSpoilers}
-          onValueChange={onChangeHasSpoilers}
-          trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
+          onPress={onSend}
         />
-        <Text
-          style={{
-            fontFamily: Fonts.ui,
-            fontSize: 12,
-            color: colors.textSecondary,
-            marginLeft: 8,
-          }}
-        >
-          Contains spoilers
-        </Text>
       </View>
-    </>
+      <Check
+        label={SPOILER_SWITCH}
+        on={hasSpoilers}
+        disabled={!canPost}
+        onChange={onChangeHasSpoilers}
+      />
+    </View>
   );
 }

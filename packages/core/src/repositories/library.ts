@@ -1,6 +1,6 @@
-// Shelf state, custom shelves, reading goals and streaks, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
-import { and, desc, eq, sql } from "drizzle-orm";
-import type { Db } from "../db";
+// Shelf state, custom shelves and saved words, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
+import { and, desc, eq, getTableColumns, isNotNull, sql, type SQL } from "drizzle-orm";
+import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
 import {
   books,
@@ -59,6 +59,9 @@ export async function getUserBook(
   return rows[0] ?? null;
 }
 
+/** Reading again this soon after finishing takes the finish back: a slip of the menu, not a second trip through the book. */
+const SLIP_MS = 10 * 60_000;
+
 /** Reading opens a read-through or updates the open one; finished closes it, or records one if the book has none. */
 export async function recordReadThrough(
   db: Db,
@@ -72,18 +75,20 @@ export async function recordReadThrough(
     .select()
     .from(readThroughs)
     .where(and(eq(readThroughs.userId, userId), eq(readThroughs.bookId, bookId)))
-    .orderBy(desc(readThroughs.startedAt));
-  const open = last?.finishedAt ? null : last;
+    .orderBy(desc(readThroughs.startedAt))
+    .limit(1);
   const done = status === "finished";
   const pct = done ? 100 : progressPct;
+  const finished = last?.finishedAt;
+  const slip = !done && !!finished && now.getTime() - finished.getTime() < SLIP_MS;
 
-  if (open) {
-    const finishedAt = done ? (now < open.startedAt ? open.startedAt : now) : undefined;
-    if (pct !== undefined) {
+  if (last && (!finished || slip)) {
+    const finishedAt = done ? (now < last.startedAt ? last.startedAt : now) : null;
+    if (pct !== undefined || slip) {
       await db
         .update(readThroughs)
         .set({ progressPct: pct, finishedAt })
-        .where(eq(readThroughs.id, open.id));
+        .where(eq(readThroughs.id, last.id));
     }
   } else if (!done || !last) {
     await db.insert(readThroughs).values({
@@ -96,40 +101,27 @@ export async function recordReadThrough(
   }
 }
 
-/** First write starts the book ('reading'); later writes update progress and never downgrade status. */
+/** First write starts the book ('reading'), as it does for a book waiting to be read; later writes update progress and never downgrade status. */
 export async function upsertProgress(
   db: Db,
   userId: string,
   input: SaveProgressInput,
 ): Promise<UserBook> {
   const now = new Date();
-  const existing = await getUserBook(db, userId, input.bookId);
-
-  if (!existing) {
-    const [row] = await db
-      .insert(userBooks)
-      .values({
-        userId,
-        bookId: input.bookId,
-        status: "reading",
-        progress: input.locator,
-        progressPct: input.progressPct,
-        startedAt: now,
-      })
-      .returning();
-    await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
-    return row;
-  }
-
+  const place = { progress: input.locator, progressPct: input.progressPct };
+  const wanted = sql`${userBooks.status} = 'want'`;
   const [row] = await db
-    .update(userBooks)
-    .set({
-      progress: input.locator,
-      progressPct: input.progressPct,
-      status: existing.status === "want" ? "reading" : existing.status,
-      updatedAt: now,
+    .insert(userBooks)
+    .values({ userId, bookId: input.bookId, status: "reading", startedAt: now, ...place })
+    .onConflictDoUpdate({
+      target: [userBooks.userId, userBooks.bookId],
+      set: {
+        ...place,
+        status: sql`CASE WHEN ${wanted} THEN 'reading' ELSE ${userBooks.status} END`,
+        startedAt: sql`CASE WHEN ${wanted} THEN coalesce(${userBooks.startedAt}, ${now.getTime()}) ELSE ${userBooks.startedAt} END`,
+        updatedAt: now,
+      },
     })
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, input.bookId)))
     .returning();
   if (row.status === "reading") {
     await recordReadThrough(db, userId, input.bookId, "reading", now, input.progressPct);
@@ -137,56 +129,39 @@ export async function upsertProgress(
   return row;
 }
 
-export function statusTimestamp(status: UserBookStatus, now: Date): Partial<UserBook> {
-  switch (status) {
-    case "finished":
-      return { finishedAt: now };
-    case "paused":
-      return { pausedAt: now };
-    case "abandoned":
-      return { abandonedAt: now };
-    default:
-      return {};
-  }
-}
+/** The dates a status sets. One that moves on takes the last one's date with it: a book being read again is not a finished one. */
+export const statusTimestamp = (status: UserBookStatus, now: Date) => ({
+  finishedAt: status === "finished" ? now : null,
+  pausedAt: status === "paused" ? now : null,
+  abandonedAt: status === "abandoned" ? now : null,
+});
 
 export async function upsertStatus(
   db: Db,
   userId: string,
   bookId: string,
   status: UserBookStatus,
-): Promise<{ row: UserBook; wasFinished: boolean }> {
+): Promise<{ row: UserBook; before: string | null }> {
   const now = new Date();
   const existing = await getUserBook(db, userId, bookId);
   const startsReading = status === "reading" || status === "finished";
-
-  if (!existing) {
-    const [row] = await db
-      .insert(userBooks)
-      .values({
-        userId,
-        bookId,
-        status,
-        startedAt: startsReading ? now : null,
-        ...statusTimestamp(status, now),
-      })
-      .returning();
-    if (startsReading) await recordReadThrough(db, userId, bookId, status, now);
-    return { row, wasFinished: false };
-  }
-
+  const set = { status, ...statusTimestamp(status, now) };
   const [row] = await db
-    .update(userBooks)
-    .set({
-      status,
-      startedAt: existing.startedAt ?? (startsReading ? now : null),
-      ...statusTimestamp(status, now),
-      updatedAt: now,
+    .insert(userBooks)
+    .values({ userId, bookId, startedAt: startsReading ? now : null, ...set })
+    .onConflictDoUpdate({
+      target: [userBooks.userId, userBooks.bookId],
+      set: {
+        ...set,
+        startedAt: startsReading
+          ? sql`coalesce(${userBooks.startedAt}, ${now.getTime()})`
+          : userBooks.startedAt,
+        updatedAt: now,
+      },
     })
-    .where(and(eq(userBooks.userId, userId), eq(userBooks.bookId, bookId)))
     .returning();
   if (startsReading) await recordReadThrough(db, userId, bookId, status, now);
-  return { row, wasFinished: existing.status === "finished" };
+  return { row, before: existing?.status ?? null };
 }
 
 export async function removeFromLibrary(db: Db, userId: string, bookId: string): Promise<boolean> {
@@ -203,6 +178,7 @@ export async function listLibrary(
 ): Promise<
   (LibraryEntry & {
     finishedAt: Date | null;
+    readable: boolean;
     fileStatus: string | null;
     fileProblem: string | null;
   })[]
@@ -214,6 +190,7 @@ export async function listLibrary(
       progressPct: userBooks.progressPct,
       updatedAt: userBooks.updatedAt,
       finishedAt: userBooks.finishedAt,
+      readable: isNotNull(books.epubUrl).mapWith(Boolean) as SQL<boolean>,
       fileStatus: books.fileStatus,
       fileProblem: books.fileProblem,
       ...bookRef,
@@ -243,10 +220,7 @@ export async function listFinishedBooks(
   limit = 8,
 ): Promise<ProfileBook[]> {
   return db
-    .select({
-      bookId: userBooks.bookId,
-      ...bookRef,
-    })
+    .select({ bookId: userBooks.bookId, ...bookRef })
     .from(userBooks)
     .innerJoin(books, eq(userBooks.bookId, books.id))
     .where(shelved(userId, viewerId, "finished"))
@@ -317,25 +291,32 @@ export async function listOwnedBookIds(db: Db, userId: string): Promise<string[]
   return rows.map((r) => r.bookId);
 }
 
-export interface ReadSignalBook {
-  bookId: string;
-  title: string;
-  author: string;
-  subjects: string[] | null;
-}
+export const signalBook = {
+  bookId: books.id,
+  title: books.title,
+  author: books.author,
+  subjects: books.subjects,
+  sourceType: books.sourceType,
+  aiAllowed: books.aiAllowed,
+};
+export type SignalBook = Pick<
+  typeof books.$inferSelect,
+  "title" | "author" | "subjects" | "sourceType" | "aiAllowed"
+> & { bookId: string };
 
-/** What suggestions are made from. They reach the model and other members of a club, so no upload is among them. */
-export async function listFinishedForSignals(db: Db, userId: string): Promise<ReadSignalBook[]> {
+/** What suggestions are made from. They reach other members of a club, so no upload is among them. */
+export async function listFinishedForSignals(db: Db, userIds: string[]): Promise<SignalBook[]> {
   return db
-    .select({
-      bookId: userBooks.bookId,
-      title: books.title,
-      author: books.author,
-      subjects: books.subjects,
-    })
+    .select(signalBook)
     .from(userBooks)
     .innerJoin(books, eq(books.id, userBooks.bookId))
-    .where(shelved(userId, null, "finished"));
+    .where(
+      and(
+        inList(userBooks.userId, userIds),
+        eq(userBooks.status, "finished"),
+        visibleTo(books.id, null),
+      ),
+    );
 }
 
 export interface FinishedStatBook {
@@ -365,21 +346,22 @@ export async function listFinishedInRangeForStats(
 
 export type VocabularyEntry = typeof vocabulary.$inferSelect;
 
-export async function countVocabularyToMaster(db: Db, userId: string): Promise<number> {
-  return db.$count(vocabulary, and(eq(vocabulary.userId, userId), eq(vocabulary.mastered, false)));
+/** Every word looked up, or those of them (not) mastered. */
+export async function countVocabulary(db: Db, userId: string, mastered?: boolean): Promise<number> {
+  const of = mastered === undefined ? undefined : eq(vocabulary.mastered, mastered);
+  return db.$count(vocabulary, and(eq(vocabulary.userId, userId), of));
 }
 
-export async function countVocabulary(db: Db, userId: string): Promise<number> {
-  return db.$count(vocabulary, eq(vocabulary.userId, userId));
-}
-
-export async function listVocabulary(db: Db, userId: string): Promise<VocabularyEntry[]> {
+export async function listVocabulary(
+  db: Db,
+  userId: string,
+): Promise<(VocabularyEntry & { bookTitle: string | null })[]> {
   return db
-    .select()
+    .select({ ...getTableColumns(vocabulary), bookTitle: books.title })
     .from(vocabulary)
+    .leftJoin(books, eq(books.id, vocabulary.bookId))
     .where(eq(vocabulary.userId, userId))
-    .orderBy(desc(vocabulary.lookedUpAt))
-    .limit(500);
+    .orderBy(desc(vocabulary.lookedUpAt));
 }
 
 export async function setVocabularyMastered(
@@ -401,7 +383,7 @@ export async function listShelves(db: Db, userId: string): Promise<CustomShelf[]
     .select()
     .from(customShelves)
     .where(eq(customShelves.userId, userId))
-    .orderBy(customShelves.position, desc(customShelves.createdAt));
+    .orderBy(desc(customShelves.createdAt));
 }
 
 export async function createShelf(
@@ -429,13 +411,18 @@ export async function deleteShelf(db: Db, userId: string, shelfId: string): Prom
   return rows.length > 0;
 }
 
-async function ownsShelf(db: Db, userId: string, shelfId: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: customShelves.id })
+/** The reader's own shelf; null for anyone else's. */
+export async function getShelf(
+  db: Db,
+  userId: string,
+  shelfId: string,
+): Promise<CustomShelf | null> {
+  const [row] = await db
+    .select()
     .from(customShelves)
     .where(and(eq(customShelves.id, shelfId), eq(customShelves.userId, userId)))
     .limit(1);
-  return rows.length > 0;
+  return row ?? null;
 }
 
 export async function addBookToShelf(
@@ -444,7 +431,7 @@ export async function addBookToShelf(
   shelfId: string,
   bookId: string,
 ): Promise<boolean> {
-  if (!(await ownsShelf(db, userId, shelfId))) return false;
+  if (!(await getShelf(db, userId, shelfId))) return false;
   await db
     .insert(customShelfBooks)
     .values({ shelfId, bookId, addedAt: new Date() })
@@ -458,7 +445,7 @@ export async function removeBookFromShelf(
   shelfId: string,
   bookId: string,
 ): Promise<boolean> {
-  if (!(await ownsShelf(db, userId, shelfId))) return false;
+  if (!(await getShelf(db, userId, shelfId))) return false;
   await db
     .delete(customShelfBooks)
     .where(and(eq(customShelfBooks.shelfId, shelfId), eq(customShelfBooks.bookId, bookId)));
@@ -469,17 +456,14 @@ export async function listShelfBooks(
   db: Db,
   userId: string,
   shelfId: string,
-): Promise<LibraryEntry[]> {
-  if (!(await ownsShelf(db, userId, shelfId))) return [];
+): Promise<ProfileBook[]> {
   return db
-    .select({
-      bookId: customShelfBooks.bookId,
-      status: sql<string>`'shelf'`,
-      progressPct: sql<number>`0`,
-      updatedAt: customShelfBooks.addedAt,
-      ...bookRef,
-    })
+    .select({ bookId: customShelfBooks.bookId, ...bookRef })
     .from(customShelfBooks)
+    .innerJoin(
+      customShelves,
+      and(eq(customShelves.id, customShelfBooks.shelfId), eq(customShelves.userId, userId)),
+    )
     .innerJoin(books, eq(customShelfBooks.bookId, books.id))
     .where(and(eq(customShelfBooks.shelfId, shelfId), visibleTo(books.id, userId)))
     .orderBy(desc(customShelfBooks.addedAt));

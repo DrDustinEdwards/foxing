@@ -1,6 +1,6 @@
 /**
  * The no-second-path guarantees, read from the files themselves:
- * - the Worker's bindings are exactly the allowlist (no D1, R2, Stripe or any
+ * - the Worker's bindings are exactly the allowlist (no D1, no R2 bucket of Foxing's, no Stripe, and no
  *   binding that reaches Foxing's data; FOXING is the only service binding),
  * - nothing in src/ imports Foxing's app or packages, so the admin API is the
  *   only way in.
@@ -11,6 +11,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
+import { GENRES as API_GENRES } from "../../packages/types/src/catalog.ts";
+import { GENRES } from "../src/tools-catalog.ts";
+
 const config = JSON.parse(
   readFileSync(new URL("../wrangler.jsonc.example", import.meta.url), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -19,22 +22,26 @@ const config = JSON.parse(
 
 describe("bindings", () => {
   test("are exactly the allowlist", () => {
-    const keys = Object.keys(config).filter((k) =>
-      [
-        "d1_databases",
-        "r2_buckets",
-        "kv_namespaces",
-        "services",
-        "durable_objects",
-        "queues",
-        "ai",
-        "vectorize",
-        "hyperdrive",
-        "analytics_engine_datasets",
-        "secrets_store_secrets",
-      ].includes(k),
-    );
-    assert.deepEqual(keys.sort(), ["durable_objects", "kv_namespaces", "r2_buckets", "services"]);
+    // Every top-level key, so a binding of any kind not listed here fails, one Cloudflare adds later included.
+    assert.deepEqual(Object.keys(config).sort(), [
+      "$schema",
+      "compatibility_date",
+      "compatibility_flags",
+      "durable_objects",
+      "kv_namespaces",
+      "main",
+      "migrations",
+      "minify",
+      "name",
+      "observability",
+      "r2_buckets",
+      "routes",
+      "services",
+      "triggers",
+      "upload_source_maps",
+      "vars",
+      "workers_dev",
+    ]);
     assert.deepEqual(config.services, [{ binding: "FOXING", service: "foxing" }]);
     // The one bucket is this server's own copy of its tool-call log (L6), never one of Foxing's.
     assert.deepEqual(config.r2_buckets, [
@@ -55,6 +62,13 @@ describe("bindings", () => {
     assert.doesNotMatch(Object.keys(config.vars).join(" "), /STRIPE/i);
     assert.doesNotMatch(text.replace(/\/\/.*$/gm, ""), /STRIPE/i);
   });
+});
+
+test("the genres foxing_edit_book takes are the ones the admin API takes", () => {
+  assert.deepEqual(
+    GENRES,
+    API_GENRES.map((g) => g.slug),
+  );
 });
 
 describe("imports", () => {

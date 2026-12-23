@@ -1,4 +1,6 @@
 // profiles.id == better-auth user id. Ratings/reviews live ONLY in diary_entries; user_books is shelf state only. FKs cascade from the user root for GDPR deletion.
+import type { Locator } from "@foxing/types";
+import { sql } from "drizzle-orm";
 import {
   integer,
   primaryKey,
@@ -14,48 +16,50 @@ import { user } from "./auth";
 import { bookChapters, books } from "./catalog";
 import { clubs } from "./clubs";
 
-type Locator = Record<string, unknown>;
-
 type VisibilityPrefs = {
   profile?: string;
   progress?: string;
   defaultAnnotation?: string;
 };
 
-export const profiles = sqliteTable("profiles", {
-  id: text("id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  username: text("username").notNull().unique(),
-  displayName: text("display_name"),
-  avatarUrl: text("avatar_url"),
-  backdropUrl: text("backdrop_url"),
-  bio: text("bio"),
-  customUrl: text("custom_url"),
-  favoriteGenres: json<string[]>("favorite_genres"),
-  languagePreference: text("language_preference"),
-  themePreference: text("theme_preference"),
-  subscriptionTier: text("subscription_tier").notNull().default("free"), // free | plus
-  // Stripe billing. The webhook is the single writer of these + tier.
-  stripeCustomerId: text("stripe_customer_id"),
-  // No longer written: the open checkout is now the reader's pending order (orders_pending_plus_uq).
-  // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
-  aiConsentAt: ts("ai_consent_at"),
-  subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
-  subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
-  visibility: json<VisibilityPrefs>("visibility"),
-  notificationPrefs: json<NotificationPrefs>("notification_prefs"),
-  isSuspended: bool("is_suspended").notNull().default(false),
-  timezone: text("timezone"),
-  onboardedAt: ts("onboarded_at"),
-  adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
-  videoRemovedAt: ts("video_removed_at"), // removed from video for abuse: no room anywhere on Foxing
-  storeUnder18At: ts("store_under_18_at"), // the phone's app store said under 18; while set, nobody can confirm 18 or older
-  // When the reader turned one-to-one messages on, which is also their yes to the screen reading what they send; null is off.
-  messagesOnAt: ts("messages_on_at"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const profiles = sqliteTable(
+  "profiles",
+  {
+    id: text("id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    username: text("username").notNull().unique(),
+    displayName: text("display_name"),
+    avatarUrl: text("avatar_url"),
+    backdropUrl: text("backdrop_url"),
+    bio: text("bio"),
+    favoriteGenres: json<string[]>("favorite_genres"),
+    subscriptionTier: text("subscription_tier").notNull().default("free"), // free | plus
+    // Billing. The tier and these follow the reader's orders (repositories/plus.ts); an admin may set the tier too, until their next order event.
+    stripeCustomerId: text("stripe_customer_id"),
+    // When the reader agreed that their selections, questions and reading go to Anthropic; null until they do, and no AI call before.
+    aiConsentAt: ts("ai_consent_at"),
+    subscriptionStatus: text("subscription_status"), // Stripe status: active|trialing|past_due|canceled|...
+    subscriptionPeriodEnd: ts("subscription_period_end"), // current period end (renewal / trial end)
+    visibility: json<VisibilityPrefs>("visibility"),
+    notificationPrefs: json<NotificationPrefs>("notification_prefs"),
+    isSuspended: bool("is_suspended").notNull().default(false),
+    timezone: text("timezone"),
+    onboardedAt: ts("onboarded_at"),
+    adultConfirmedAt: ts("adult_confirmed_at"), // "I am 18 or older": paying, selling, sharing an email
+    videoRemovedAt: ts("video_removed_at"), // removed from video for abuse: no room anywhere on Foxing
+    storeUnder18At: ts("store_under_18_at"), // the phone's app store said under 18; while set, nobody can confirm 18 or older
+    // When the reader turned one-to-one messages on, which is also their yes to the screen reading what they send; null is off.
+    messagesOnAt: ts("messages_on_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("profiles_stripe_customer_idx")
+      .on(t.stripeCustomerId)
+      .where(sql`stripe_customer_id IS NOT NULL`),
+  ],
+);
 
 export const userBooks = sqliteTable(
   "user_books",
@@ -80,6 +84,7 @@ export const userBooks = sqliteTable(
     unique("user_books_user_book_uq").on(t.userId, t.bookId),
     index("user_books_book_idx").on(t.bookId),
     index("user_books_updated_idx").on(t.updatedAt),
+    index("user_books_created_idx").on(t.createdAt),
   ],
 );
 
@@ -95,7 +100,10 @@ export const readThroughs = sqliteTable(
     finishedAt: ts("finished_at"),
     progressPct: real("progress_pct").notNull().default(0),
   },
-  (t) => [index("read_throughs_ub_idx").on(t.userId, t.bookId)],
+  (t) => [
+    index("read_throughs_ub_idx").on(t.userId, t.bookId),
+    index("read_throughs_book_idx").on(t.bookId),
+  ],
 );
 
 // What a reader did with each chapter on one trip through the book. Jumping past a chapter finishes nothing, and revealed_at ("Show me
@@ -116,6 +124,7 @@ export const readerChapters = sqliteTable(
     primaryKey({ columns: [t.readThroughId, t.chapterId] }),
     index("reader_chapters_user_book_idx").on(t.userId, t.bookId),
     index("reader_chapters_chapter_idx").on(t.chapterId),
+    index("reader_chapters_book_idx").on(t.bookId),
   ],
 );
 
@@ -157,7 +166,10 @@ export const readingSessions = sqliteTable(
     lastWpm: real("last_wpm"),
     createdAt: createdAt(),
   },
-  (t) => [index("sessions_user_book_idx").on(t.userId, t.bookId)],
+  (t) => [
+    index("sessions_user_book_idx").on(t.userId, t.bookId),
+    index("sessions_book_idx").on(t.bookId),
+  ],
 );
 
 export const readingStreaks = sqliteTable("reading_streaks", {
@@ -217,7 +229,6 @@ export const customShelves = sqliteTable(
     name: text("name").notNull(),
     description: text("description"),
     isPublic: bool("is_public").notNull().default(false),
-    position: integer("position").notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -231,7 +242,10 @@ export const customShelfBooks = sqliteTable(
     bookId: cascadeFk("book_id", () => books.id),
     addedAt: ts("added_at").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.shelfId, t.bookId] })],
+  (t) => [
+    primaryKey({ columns: [t.shelfId, t.bookId] }),
+    index("custom_shelf_books_book_idx").on(t.bookId),
+  ],
 );
 
 // The pull log: a trigger on each synced table appends (user, resource, row key) with a server-assigned seq, so a device pulls "everything after seq N" however the row was written (offline push, web, cascade) and a delete shows as a key whose row is gone. user_book's row_id is its book id. Pruned by the prune-sync-changes cron.

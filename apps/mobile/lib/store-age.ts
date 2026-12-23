@@ -1,8 +1,9 @@
 // What the phone's app store says of the reader's age: asked for every signed-in reader where the store answers (Texas SB 2420
-// has the app check the store's age category for each user), and again before a step that needs 18 or over. Foxing keeps only
+// has the app check the store's age category for each user), and again before a step that needs 18 or older. Foxing keeps only
 // "under 18 or not"; the server refuses an adult step for a reader the store says is under 18.
-import { useConfirmAdult, useSendAgeSignal } from "@foxing/client";
+import { useConfirmAdult, useMe, useSendAgeSignal } from "@foxing/client";
 import type { AgeSignalInput } from "@foxing/types";
+import * as Sentry from "@sentry/react-native";
 import * as AgeRange from "expo-age-range";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
@@ -11,7 +12,7 @@ type Bounds = { lowerBound: number | null; upperBound: number | null };
 
 /** The signal to send, or null when the store gave no age: nothing is sent then, and the reader's own word stands. */
 export function ageSignal(os: string, osVersion: number, bounds: Bounds): AgeSignalInput | null {
-  // Before iOS 26 there is no store answer and the library fills in "18 or over" by itself; that is not the store speaking.
+  // Before iOS 26 there is no store answer and the library fills in "18 or older" by itself; that is not the store speaking.
   if (os === "ios" ? osVersion < 26 : os !== "android") return null;
   if (bounds.lowerBound === null && bounds.upperBound === null) return null;
   if (os !== "ios") return { source: "google", ...bounds };
@@ -49,7 +50,10 @@ async function askStore(quiet = false): Promise<Bounds | null> {
       return null;
     const { lowerBound, upperBound } = await AgeRange.requestAgeRangeAsync({ threshold1: 18 });
     return { lowerBound, upperBound };
-  } catch {
+  } catch (error) {
+    // No answer either way, but a store that breaks is reported; one the reader declined, or that is not on this phone, is not.
+    const code = (error as { code?: string }).code ?? "";
+    if (!/USER_DECLINED|NOT_AVAILABLE/.test(code)) Sentry.captureException(error);
     return null;
   }
 }
@@ -75,7 +79,13 @@ export function useStoreAge(userId: string | undefined) {
   }, [userId, run]);
 }
 
-/** "I am 18 or over", and any other step that is for adults: the store's answer goes to the server first, so the confirm is refused for a reader it says is under 18. */
+/** Whether the reader has said they are 18 or older; null until their profile is here, so nobody is asked twice. */
+export function useAdult(): boolean | null {
+  const me = useMe();
+  return me.isPending ? null : !!me.data?.profile?.adultConfirmedAt;
+}
+
+/** "I am 18 or older", and any other step that is for adults: the store's answer goes to the server first, so the confirm is refused for a reader it says is under 18. */
 export function useConfirmAdultHere() {
   const confirm = useConfirmAdult();
   const send = useSendAgeSignal();

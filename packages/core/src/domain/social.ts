@@ -8,9 +8,9 @@
 // follower. A plain follower must never see a friends-only event. resolveFeed is a PURE
 // function so the whole matrix is unit-tested without D1.
 import { getClubById, getMembership } from "../repositories/clubs";
-import { holdsSeat } from "./membership";
+import { isActiveMember } from "./membership";
 import { decodeCursor, encodeCursor } from "@dustinedwards/site-runtime/d1";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { ReadLiveMessage } from "@foxing/types";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
@@ -19,9 +19,10 @@ import * as companionRepo from "../repositories/companion";
 import * as notificationsRepo from "../repositories/notifications";
 import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
-import { user as authUser } from "../schema";
+import { activityEvents, user as authUser } from "../schema";
 import type { CreateReportInput } from "../validators/social";
 import { requireModerator } from "./club-guards";
+import { feedLine } from "./diary";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
 import { reportInCall } from "./video-rooms";
@@ -30,8 +31,6 @@ import { messageForReport } from "./messages";
 import { removePost } from "./read-posts";
 import * as readTalk from "./read-talk";
 import { assertAllowed } from "./word-filter";
-
-export type FeedItemKind = "activity" | "follower";
 
 export type FeedItem =
   | { kind: "activity"; event: socialRepo.ActivityEvent }
@@ -86,7 +85,7 @@ export async function blockUser(db: Db, actor: EventActor, targetUserId: string)
 async function paysThePage(db: Db, clubId: string, userId: string): Promise<boolean> {
   if (!(await getClubById(db, clubId))?.isWriter) return false;
   const seat = await getMembership(db, clubId, userId);
-  return !!seat && holdsSeat(seat.status);
+  return !!seat && isActiveMember(seat.status);
 }
 
 export async function report(db: Db, actor: EventActor, input: CreateReportInput): Promise<void> {
@@ -242,15 +241,25 @@ export async function updateList(
   }
   const updated = await socialRepo.updateList(db, listId, patch);
   if (!updated) throw domainErrors.notFound("List not found.");
-  if (!before.isPublic && updated.isPublic) {
+  // The feed tells of a list once: its line follows the list, hidden while it is private.
+  const told = await db
+    .update(activityEvents)
+    .set({
+      visibility: updated.isPublic ? "public" : "private",
+      data: sql`json_set(${activityEvents.data}, '$.title', ${updated.title})`,
+    })
+    .where(feedLine(updated))
+    .returning({ id: activityEvents.id });
+  if (updated.isPublic && !before.isPublic && told.length === 0) {
     await emit(db, "list.created", actor, { listId: updated.id, title: updated.title });
   }
   return updated;
 }
 
 export async function deleteList(db: Db, actor: EventActor, listId: string): Promise<void> {
-  await requireOwnedList(db, actor, listId);
+  const list = await requireOwnedList(db, actor, listId);
   await socialRepo.deleteList(db, listId);
+  await db.delete(activityEvents).where(feedLine(list));
 }
 
 export async function addBookToList(
@@ -285,7 +294,7 @@ export async function getFeed(
   viewerId: string,
   opts: { cursor?: string | null; limit?: number } = {},
 ): Promise<FeedPage> {
-  const limit = Math.min(opts.limit ?? 30, 100);
+  const limit = Math.min(opts.limit ?? 30, 33); // three times as many events are read, and a read stops at 100
   const cursor = decodeCursor(opts.cursor);
   const [followingIds, closeFriendAuthorIds] = await Promise.all([
     socialRepo.listFollowingIds(db, viewerId),
@@ -311,7 +320,7 @@ export async function getFeed(
   items.sort((a, b) => compareKeys(keyOf(b), keyOf(a)));
 
   // Each source was read only down to its last row. Below the higher of those edges a full source may still hold
-  // rows, so the page stops there and the next page starts from it. A page the visibility filter thinned keeps
+  // rows, so the page stops with that row and the next page starts after it. A page the visibility filter thinned keeps
   // paging instead of ending early.
   const edges = [
     candidates.length === limit * 3 ? candidates.at(-1) : undefined,
@@ -320,7 +329,7 @@ export async function getFeed(
     .filter((row) => row !== undefined)
     .map((row) => ({ at: row.createdAt?.getTime() ?? 0, id: row.id }));
   const edge = edges.sort((a, b) => compareKeys(b, a))[0];
-  const known = edge ? items.filter((item) => compareKeys(keyOf(item), edge) > 0) : items;
+  const known = edge ? items.filter((item) => compareKeys(keyOf(item), edge) >= 0) : items;
   const page = known.slice(0, limit);
   const last = page.length === limit ? keyOf(page[page.length - 1]) : edge;
   return { items: page, nextCursor: last ? encodeCursor(last.at, last.id) : null };
@@ -346,9 +355,7 @@ export async function visibleVisibilitiesFor(
   viewerId: string | null,
 ): Promise<string[]> {
   if (viewerId && viewerId === targetUserId) return ["private", "friends", "public"];
-  if (viewerId) {
-    const closeFriendIds = await socialRepo.listCloseFriendIds(db, targetUserId);
-    if (closeFriendIds.includes(viewerId)) return ["friends", "public"];
-  }
+  if (viewerId && (await socialRepo.isCloseFriend(db, targetUserId, viewerId)))
+    return ["friends", "public"];
   return ["public"];
 }

@@ -1,6 +1,6 @@
-// The chapter page, notes, threads, polls and meetings of a read (CONTRACT.md).
+// The chapter page, notes, threads, polls and meetings of a read.
 import type { ClubMeetingItem, ClubPollItem, MeetingKind, MeetingRepeat } from "./clubs";
-import type { BookRef, NextCursor, ProfileSummary } from "./common";
+import type { HighlightColor, BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Locator, PopularHighlight } from "./reader";
 import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
 
@@ -52,7 +52,7 @@ export interface SaveNoteInput {
   /** The selected text, or up to 300 typed characters without a locator. */
   quote?: string;
   body?: string;
-  color?: string;
+  color?: HighlightColor;
   /** The note this replies to. */
   parentId?: string;
   containsSpoilers?: boolean;
@@ -61,7 +61,10 @@ export interface SaveNoteInput {
 }
 
 export type UpdateNoteInput = Partial<
-  Pick<ReadNote, "body" | "color" | "visibility" | "containsSpoilers"> & { readId: string }
+  Pick<ReadNote, "body" | "visibility" | "containsSpoilers"> & {
+    color: HighlightColor;
+    readId: string;
+  }
 >;
 
 export interface SaveNoteResult {
@@ -216,7 +219,8 @@ export type ReadMeeting = ClubMeetingItem;
 export interface CreatePollInput {
   title: string;
   description?: string;
-  pollType: ReadPoll["pollType"];
+  /** `single` when left out. */
+  pollType?: ReadPoll["pollType"];
   /** Pick several: 2 or more, on a `single` poll only. */
   maxChoices?: number;
   options: Pick<ReadPoll["options"][number], "id" | "label" | "bookId" | "startsAt">[];
@@ -248,7 +252,11 @@ export type CreateMeetingInput = Pick<MeetingFields, "title" | "meetingDate"> &
   };
 /** `following` also changes each later meeting of the same repeat. */
 export type MeetingScope = "one" | "following";
-export type UpdateMeetingInput = Partial<MeetingFields> & { scope?: MeetingScope };
+export type UpdateMeetingInput = Partial<MeetingFields> & {
+  scope?: MeetingScope;
+  /** Moves it this many weeks on, at the same time of day where the club is. */
+  weeksLater?: number;
+};
 /** What a meeting can discuss: a read and its chapters. */
 export interface MeetingRead {
   id: string;
@@ -267,19 +275,6 @@ export type ReadLiveMessage =
   | { t: "tally"; pollId: string; tallies: Record<string, number>; closed?: boolean }
   | { t: "pong" };
 
-// Offline
-
-/** `reader_chapter` in POST /sync: the earliest time wins, and it is never stale. */
-export interface SyncReaderChapterPayload {
-  bookId: string;
-  chapterId: string;
-  reachedAt?: number;
-  finishedAt?: number;
-}
-
-/** What POST /sync says about one queued note, beside its usual status. */
-export type SyncNoteOutcome = Pick<SaveNoteResult, "keptPrivate">;
-
 /** A chapter of the book on its forum: its talk opens once the reader has got that far. */
 export interface ForumChapter {
   chapterId: string;
@@ -295,3 +290,6 @@ export interface BookForumPage extends ReadThreadsPage {
   canWrite: boolean;
   chapters: ForumChapter[];
 }
+
+/** The most choices a poll may have, in its form and at the server. */
+export const MAX_POLL_OPTIONS = 20;

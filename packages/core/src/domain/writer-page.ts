@@ -9,9 +9,8 @@ import { bookChapters, type books, clubMembers, clubs, profiles, readChapters } 
 import { getMembership } from "../repositories/clubs";
 import { blockedWithLeaders } from "../repositories/safety";
 import { domainErrors } from "./errors";
-import { holdsSeat } from "./membership";
-
-const DAY_MS = 86_400_000;
+import { isActiveMember } from "./membership";
+import { DAY_MS } from "../time";
 
 export type PageBook = Pick<
   typeof books.$inferSelect,
@@ -106,7 +105,7 @@ export async function pageFor(db: Db, writerId: string, viewerId: string | null)
   const { page, status, adult } = row;
   return {
     page,
-    member: !!status && holdsSeat(status),
+    member: !!status && isActiveMember(status),
     free: page.visibility === "public" && (!page.adultsOnly || !!adult),
   };
 }
@@ -146,12 +145,12 @@ export async function requireSupporter(
   userId: string,
 ): Promise<void> {
   const seat = await getMembership(db, page.id, userId);
-  const sees = page.visibility === "public" || (!!seat && holdsSeat(seat.status));
+  const sees = page.visibility === "public" || (!!seat && isActiveMember(seat.status));
   if (
     !sees ||
     seat?.status === "banned" ||
     page.cancelledAt ||
-    (await blockedWithLeaders(db, userId, page.id))
+    (await blockedWithLeaders(db, [userId], page.id)).size > 0
   )
     throw domainErrors.notFound("Writer not found.");
 }

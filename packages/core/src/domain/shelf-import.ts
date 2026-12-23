@@ -3,7 +3,6 @@
 // here is announced to friends: a few hundred "finished" posts at once is not news.
 import { and, eq, notExists, sql } from "drizzle-orm";
 import type { ImportShelfResult, ImportShelfRow } from "@foxing/types";
-import { nanoid } from "nanoid";
 import type { Db } from "../db";
 import { searchCatalog } from "../repositories/catalog/search";
 import { createEntry } from "../repositories/diary";
@@ -11,15 +10,15 @@ import { getUserBook, recordReadThrough, statusTimestamp } from "../repositories
 import { books, clubs, userBooks } from "../schema";
 import { addWanted } from "./club-shelf";
 import { DomainError } from "./errors";
+import { bookSlug, normalizeText } from "./text";
 import { isAllowed } from "./word-filter";
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+/** Words with their accents folded and a space for each run of punctuation, in any script. */
+const norm = (s: string) => normalizeText(s.replace(/[^\p{L}\p{M}\p{N}]+/gu, " "));
 
-const key = (title: string, author: string) => `${norm(title)}|${norm(author)}`;
+/** A title or author of punctuation alone is its own words, so two of them are never one book. */
+const key = (title: string, author: string) =>
+  `${norm(title) || title.trim()}|${norm(author) || author.trim()}`;
 
 /** The books a reader's imports made. A read someone started on one keeps it when the reader leaves. */
 export const importsOf = (userId: string) =>
@@ -33,13 +32,15 @@ export const importsOf = (userId: string) =>
 async function catalogBook(db: Db, row: ImportShelfRow): Promise<string | null> {
   // Goodreads titles carry the series in brackets: "Dune (Dune, #1)".
   const title = norm(row.title.replace(/\s*\([^)]*#\d+[^)]*\)\s*$/, ""));
-  // A title with no a-z0-9 (non-Latin, punctuation) would match any book by that surname.
+  // A title of punctuation alone would match any book by that surname.
   if (!title) return null;
   const surname = norm(row.author).split(" ").pop() ?? "";
   const found = await searchCatalog(db, `${title} ${surname}`.trim(), { pageSize: 5 });
-  const hit = found.books.find(
-    (b) => norm(b.title).startsWith(title) && (!surname || norm(b.author).includes(surname)),
-  );
+  const theirs = found.books.filter((b) => !surname || norm(b.author).split(" ").includes(surname));
+  // Foxing's copy may carry a subtitle; a word that only begins the same is another book.
+  const hit =
+    theirs.find((b) => norm(b.title) === title) ??
+    theirs.find((b) => /[:;(,]/.test(b.title) && norm(b.title.split(/[:;(,]/)[0]) === title);
   return hit?.id ?? null;
 }
 
@@ -71,7 +72,8 @@ export async function importShelf(
   for (const row of rows) {
     let bookId = await catalogBook(db, row);
     const carried = !!bookId;
-    bookId ??= own.get(key(row.title, row.author)) ?? null;
+    const author = row.author || "Unknown";
+    bookId ??= own.get(key(row.title, author)) ?? null;
     if (!bookId) {
       if (!isAllowed(row.title) || !isAllowed(row.author)) {
         result.skipped++;
@@ -81,10 +83,8 @@ export async function importShelf(
         .insert(books)
         .values({
           title: row.title,
-          author: row.author || "Unknown",
-          slug: `i_${nanoid(14)
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, "x")}`,
+          author,
+          slug: bookSlug("i"),
           isbn13: row.isbn13 ?? null,
           source: "import",
           sourceType: "community",
@@ -93,7 +93,7 @@ export async function importShelf(
         })
         .returning({ id: books.id });
       bookId = made.id;
-      own.set(key(row.title, row.author), bookId);
+      own.set(key(row.title, author), bookId);
     }
     if (clubId && row.status === "want")
       result.club += await sendToClub(db, userId, clubId, bookId);
@@ -102,18 +102,20 @@ export async function importShelf(
       continue;
     }
 
+    const { status } = row;
     const when = row.finishedAt ? new Date(row.finishedAt) : new Date();
-    const begun = row.status === "reading" || row.status === "finished";
+    // A finished book with no date in the file keeps none, so it counts toward no goal and no year.
+    const dated = status !== "finished" || !!row.finishedAt;
+    const begun = dated && (status === "reading" || status === "finished");
     await db.insert(userBooks).values({
       userId,
       bookId,
-      status: row.status,
-      progressPct: row.status === "finished" ? 100 : 0,
+      status,
+      progressPct: status === "finished" ? 100 : 0,
       startedAt: begun ? when : null,
-      ...statusTimestamp(row.status, when),
+      ...(dated && statusTimestamp(status, when)),
     });
-    if (row.status === "reading" || row.status === "finished")
-      await recordReadThrough(db, userId, bookId, row.status, when);
+    if (begun) await recordReadThrough(db, userId, bookId, status, when);
     // The reader's own rating and review, private until they choose otherwise.
     if (row.ratingHalf || row.review?.trim()) {
       await createEntry(db, userId, {

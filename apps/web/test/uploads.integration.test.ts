@@ -8,7 +8,7 @@ import {
   isPrivateSlug,
   libraryRepo,
   listChapters,
-  recommendationsDomain,
+  groupRecommendations,
   removeUpload,
   schema,
   socialDomain,
@@ -276,7 +276,7 @@ describe("uploaded books", () => {
       expect.soft((await callApi(api, path, { method, user: "admin", body })).status).toBe(404);
 
     // Suggestions: what a group is told, and what the model is.
-    const group = await recommendationsDomain.groupRecommendations(db(), [owner], new Set(), 6);
+    const group = await groupRecommendations(db(), [owner], new Set(), 6);
     expect.soft(group.map((r) => r.bookId)).toContain("up-classic-2");
     expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
     await db()

@@ -78,22 +78,22 @@ export type ApiDeps = {
   resolveSession: (req: Request, env: Bindings) => Promise<SessionUser | null>;
   resolveCompanionCaller: (env: Bindings) => CompanionCaller;
   resolveStructuredCaller?: (env: Bindings) => StructuredCaller | null;
-  // Per-request like the above; unset secrets yield a stub whose methods throw BillingNotConfiguredError, so routes 503 cleanly.
+  // Per-request like the above; unset secrets yield a stub whose methods throw a 503.
   resolveBilling: (env: Bindings) => { client: BillingClient; prices: BillingPriceConfig };
   // The video service's client; absent, it is built from the REALTIMEKIT_ secrets (null when one is missing). Tests give a stand-in.
   resolveRooms?: (env: Bindings) => RoomClient | null;
   // Optional: a no-op hub is supplied when absent, so non-club callers run without a Durable Object binding.
   resolveHub?: (env: Bindings) => ClubLiveHub;
   // Whether Cloudflare Access let this request through for `email` (the signed-in
-  // admin), checked on /admin/* and /ops/* (middleware/admin-access.ts). The Worker
+  // admin), checked on /admin/* (middleware/admin-access.ts). The Worker
   // verifies Access's signed token (site-runtime ./access accessAdmin). Absent: refused.
   checkAdminAccess?: (req: Request, env: Bindings, email: string) => Promise<boolean>;
-  // The reader's own deletion (DELETE /account): the Worker runs Better Auth's deleteUser, which
-  // needs a sign-in from the last 10 minutes and runs core eraseAccountData with `successors`
-  // first. "not_fresh": refused, nothing deleted.
   // Whether the reader signed in within the last 10 minutes (site-runtime requireFreshSession),
   // for the account export. Deletion checks its own, in Better Auth's deleteUser.
   isFresh: (req: Request, env: Bindings) => Promise<boolean>;
+  // The reader's own deletion (DELETE /account): the Worker runs Better Auth's deleteUser, which
+  // needs a sign-in from the last 10 minutes and runs core eraseAccountData with `successors`
+  // first. "not_fresh": refused, nothing deleted.
   deleteUser: (
     req: Request,
     env: Bindings,

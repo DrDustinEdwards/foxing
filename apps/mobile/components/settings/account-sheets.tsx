@@ -1,92 +1,14 @@
+import { endsWithAccount } from "@foxing/client/read-words";
 import { useAccountClubs, useDeleteAccount } from "@foxing/client";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
-import { Field, inputStyle } from "@/components/ui/form-field";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+import { View } from "react-native";
+
 import { authClient } from "@/lib/api";
 import { clearDevice, signOutAndClear } from "@/lib/sign-out";
-
-function FormSheet({
-  visible,
-  title,
-  action,
-  canSubmit,
-  pending,
-  done,
-  error,
-  destructive,
-  onSubmit,
-  onClose,
-  children,
-}: {
-  visible: boolean;
-  title: string;
-  action: string;
-  canSubmit: boolean;
-  pending: boolean;
-  done: string | null;
-  error: string | null;
-  destructive?: boolean;
-  onSubmit: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const colors = useColors();
-  const actionColor =
-    !canSubmit || pending ? colors.textDisabled : destructive ? colors.error : colors.brandText;
-  return (
-    <SheetScaffold
-      visible={visible}
-      onClose={onClose}
-      variant="bottom"
-      maxHeight="92%"
-      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-      header={
-        <View className="flex-row items-center justify-between mb-5 px-5">
-          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}>
-            <Text style={{ fontFamily: Fonts.ui, color: colors.textSecondary }}>Cancel</Text>
-          </Pressable>
-          <Text style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}>
-            {title}
-          </Text>
-          <Pressable
-            onPress={onSubmit}
-            disabled={!canSubmit || pending}
-            hitSlop={8}
-            accessibilityRole="button"
-          >
-            {pending ? (
-              <ActivityIndicator color={colors.brandUi} size="small" />
-            ) : (
-              <Text style={{ fontFamily: Fonts.uiMedium, color: actionColor }}>{action}</Text>
-            )}
-          </Pressable>
-        </View>
-      }
-    >
-      {children}
-      {done ? (
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.success }}
-          accessibilityLiveRegion="polite"
-        >
-          {done}
-        </Text>
-      ) : null}
-      {error ? (
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error }}
-          accessibilityRole="alert"
-        >
-          {error}
-        </Text>
-      ) : null}
-    </SheetScaffold>
-  );
-}
+import { Choice, Line, Problem, TextField } from "@/components/ui/form-parts";
+import { FormSheet } from "@/components/ui/form-sheet";
+import { ErrorState } from "@/components/ui/error-state";
 
 function useAuthAction() {
   const [pending, setPending] = useState(false);
@@ -112,70 +34,43 @@ function useAuthAction() {
       setPending(false);
     }
   };
-  const reset = () => {
-    setDone(null);
-    setError(null);
-  };
-  return { pending, done, error, run, reset };
+  return { pending, done, error, run };
 }
 
-export function ChangeEmailSheet({
-  visible,
-  email,
-  onClose,
-}: {
-  visible: boolean;
-  email: string;
-  onClose: () => void;
-}) {
-  const colors = useColors();
+export function ChangeEmailSheet({ email, onClose }: { email: string; onClose: () => void }) {
   const [next, setNext] = useState("");
-  const action = useAuthAction();
-  const close = () => {
-    setNext("");
-    action.reset();
-    onClose();
-  };
+  const { run, pending, done, error } = useAuthAction();
   const submit = async () => {
-    const ok = await action.run(
-      () => authClient.changeEmail({ newEmail: next.trim(), callbackURL: "foxing://settings" }),
-      "Check your inbox to confirm.",
+    const ok = await run(
+      () => authClient.changeEmail({ newEmail: next.trim(), callbackURL: "/settings" }),
+      `Open the link we sent to ${email}. The new address then gets a link of its own.`,
       "Could not change your email.",
     );
     if (ok) setNext("");
   };
   return (
     <FormSheet
-      visible={visible}
       title="Email"
       action="Change"
-      canSubmit={next.trim().includes("@")}
-      onSubmit={() => void submit()}
-      onClose={close}
-      {...action}
+      busy={pending}
+      disabled={!next.trim().includes("@")}
+      done={done}
+      error={error}
+      onClose={onClose}
+      onSave={() => void submit()}
     >
-      <Text
-        style={{
-          fontFamily: Fonts.body,
-          fontSize: 14,
-          color: colors.textSecondary,
-          marginBottom: 16,
-        }}
-      >
-        Your account email is {email}. Changing it sends a confirmation link to your current
-        address.
-      </Text>
-      <Field label="New email">
-        <TextInput
-          value={next}
-          onChangeText={setNext}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          style={inputStyle(colors)}
-        />
-      </Field>
+      <Line size={14}>
+        Your account email is {email}. Changing it sends a link to that address first, then one to
+        the new address.
+      </Line>
+      <TextField
+        label="New email"
+        value={next}
+        onChangeText={setNext}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
     </FormSheet>
   );
 }
@@ -193,7 +88,6 @@ export function LinkedAccounts({
 }: {
   Row: (props: { label: string; onPress: () => void }) => ReactNode;
 }) {
-  const colors = useColors();
   const accounts = useQuery({
     queryKey: ["auth", "accounts"],
     queryFn: async () => {
@@ -209,27 +103,23 @@ export function LinkedAccounts({
     if (error) setError(error.message ?? "Could not link that account.");
     else void accounts.refetch();
   };
+  if (accounts.isPending) return <Line style={{ padding: 12 }}>Loading…</Line>;
+  if (!accounts.data) return <ErrorState query={accounts} />;
   return (
     <>
       {PROVIDERS.map((p) =>
-        accounts.data?.includes(p.id) ? (
-          <Text
-            key={p.id}
-            style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary, padding: 12 }}
-          >
+        accounts.data.includes(p.id) ? (
+          <Line key={p.id} size={14} style={{ padding: 12 }}>
             {p.label} is linked
-          </Text>
+          </Line>
         ) : (
           <Row key={p.id} label={`Link ${p.label}`} onPress={() => void link(p.id)} />
         ),
       )}
       {error ? (
-        <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.error, padding: 12 }}
-          accessibilityRole="alert"
-        >
-          {error}
-        </Text>
+        <View style={{ padding: 12 }}>
+          <Problem error={error} />
+        </View>
       ) : null}
     </>
   );
@@ -237,14 +127,7 @@ export function LinkedAccounts({
 
 const CONFIRM_PHRASE = "delete my account";
 
-export function DeleteAccountSheet({
-  visible,
-  onClose,
-}: {
-  visible: boolean;
-  onClose: () => void;
-}) {
-  const colors = useColors();
+export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const clubs = useAccountClubs();
   const del = useDeleteAccount();
   const [confirm, setConfirm] = useState("");
@@ -265,98 +148,58 @@ export function DeleteAccountSheet({
     await signOutAndClear().catch(clearDevice);
   };
 
-  const chip = (selected: boolean, label: string, onPress: () => void, danger = false) => (
-    <Pressable
-      key={label}
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      className="px-3 py-2 rounded-full border"
-      style={{
-        borderColor: selected ? (danger ? colors.error : colors.brandUi) : colors.borderSubtle,
-        backgroundColor: selected ? colors.brandSubtle : "transparent",
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 12,
-          color: danger && selected ? colors.error : colors.textPrimary,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-
   return (
     <FormSheet
-      visible={visible}
       title="Delete account"
       action="Delete"
       destructive
-      canSubmit={confirm.trim().toLowerCase() === CONFIRM_PHRASE && !clubs.isPending}
-      pending={del.pending}
-      done={null}
-      error={del.error ?? (clubs.error ? "Could not load your clubs." : null)}
-      onSubmit={() => void submit()}
+      // Without the clubs, nobody has been asked who takes each one over.
+      disabled={confirm.trim().toLowerCase() !== CONFIRM_PHRASE || !clubs.data}
+      busy={del.pending}
+      error={del.error}
       onClose={onClose}
+      onSave={() => void submit()}
     >
-      <Text
-        style={{
-          fontFamily: Fonts.body,
-          fontSize: 14,
-          color: colors.textSecondary,
-          marginBottom: 16,
-        }}
-      >
-        This permanently removes your profile, library, highlights, notes, goals and posts. It
-        cannot be undone.
-      </Text>
-      {owned.map((club) => (
-        <View key={club.clubId} style={{ marginBottom: 16 }}>
-          <Text
-            style={{
-              fontFamily: Fonts.uiMedium,
-              fontSize: 14,
-              color: colors.textPrimary,
-              marginBottom: 6,
-            }}
-          >
-            {club.name}
-          </Text>
-          {club.candidates.length === 0 ? (
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
-              No other members, so it is deleted with your account.
-            </Text>
-          ) : (
-            <View className="flex-row flex-wrap" style={{ gap: 6 }} accessibilityRole="radiogroup">
-              {club.candidates.map((m) =>
-                chip(
-                  successorOf(club) === m.userId,
-                  m.role === "moderator" ? `${m.name} (moderator)` : m.name,
-                  () => setChoice((c) => ({ ...c, [club.clubId]: m.userId })),
-                ),
-              )}
-              {chip(
-                successorOf(club) === null,
-                "Nobody: delete the club",
-                () => setChoice((c) => ({ ...c, [club.clubId]: null })),
-                true,
-              )}
-            </View>
-          )}
-        </View>
-      ))}
-      <Field label={`Type "${CONFIRM_PHRASE}" to confirm`}>
-        <TextInput
-          value={confirm}
-          onChangeText={setConfirm}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={inputStyle(colors)}
-        />
-      </Field>
+      <Line size={14}>
+        This permanently removes your account and all of your data. It cannot be undone.
+      </Line>
+      {clubs.isPending ? <Line tone="dim">Loading your clubs…</Line> : null}
+      {clubs.isError && !clubs.data ? <ErrorState query={clubs} /> : null}
+      {owned.map((club) => {
+        const names = club.candidates.map((m) => m.name);
+        const label = ({ name, username, role }: (typeof club.candidates)[number]) =>
+          [
+            name,
+            names.indexOf(name) === names.lastIndexOf(name) ? "" : ` @${username}`,
+            role === "moderator" ? " (co-leader)" : "",
+          ].join("");
+        const ends = endsWithAccount(club, successorOf(club));
+        return club.candidates.length === 0 ? (
+          <View key={club.clubId}>
+            <Line tone="strong">{club.name}</Line>
+            <Line>{ends}</Line>
+          </View>
+        ) : (
+          <View key={club.clubId}>
+            <Choice
+              label={`Who takes over ${club.name}?`}
+              value={successorOf(club) ?? ""}
+              onChange={(userId) => setChoice((c) => ({ ...c, [club.clubId]: userId || null }))}
+              options={[
+                ...club.candidates.map((m) => ({ value: m.userId, label: label(m) })),
+                { value: "", label: "Nobody: delete the club" },
+              ]}
+            />
+            {ends ? <Line>{ends}</Line> : null}
+          </View>
+        );
+      })}
+      <TextField
+        label={`Type "${CONFIRM_PHRASE}" to confirm`}
+        value={confirm}
+        onChangeText={setConfirm}
+        autoCapitalize="none"
+      />
     </FormSheet>
   );
 }

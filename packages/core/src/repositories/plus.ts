@@ -1,5 +1,18 @@
 // Plus, wherever it was bought: the one place the tier is written, and the orders a phone store's subscription makes.
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Db } from "../db";
 import { orders, profiles } from "../schema";
 import { type Order, type Stmt, CANCELED, seatOrderOf } from "./orders";
@@ -12,9 +25,15 @@ const plusTier = (userId: string) => sql`CASE WHEN EXISTS (
 
 /**
  * The one place the Plus tier is written. Plus is on while any of the reader's Plus orders, from Stripe or a phone store, is paid or
- * still being retried; `status` and `periodEnd` describe the order that just changed.
+ * still being retried; `status` and `periodEnd` describe the order that just changed, and `when` says that it did.
  */
-export function plusTierStmt(db: Db, userId: string, status: string, periodEnd: Date | null): Stmt {
+export function plusTierStmt(
+  db: Db,
+  userId: string,
+  status: string,
+  periodEnd: Date | null,
+  when?: SQL,
+): Stmt {
   return db
     .update(profiles)
     .set({
@@ -23,7 +42,7 @@ export function plusTierStmt(db: Db, userId: string, status: string, periodEnd: 
       subscriptionPeriodEnd: periodEnd,
       updatedAt: new Date(),
     })
-    .where(eq(profiles.id, userId));
+    .where(and(eq(profiles.id, userId), when));
 }
 
 /** The tier alone, from the reader's orders, when no one order's status is the news. */

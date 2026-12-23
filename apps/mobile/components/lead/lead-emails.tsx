@@ -2,7 +2,7 @@
 import { useExportReadEmails, useReadEmails } from "@foxing/client";
 import { useState } from "react";
 import { View } from "react-native";
-import { Heading, Line, Problem } from "@/components/reads/lead-ui";
+import { Heading, Line, Problem } from "@/components/ui/form-parts";
 import { Button } from "@/components/ui/button";
 import { sharePrivateFile } from "@/lib/share-file";
 
@@ -37,7 +37,7 @@ export function LeadEmails({ readId }: { readId: string }) {
       <Heading>Emails</Heading>
       <Line>
         {shared.isPending
-          ? "Loading..."
+          ? "Loading…"
           : shared.isError
             ? "The list did not load. Pull down to try again."
             : emails.length === 0
@@ -46,7 +46,7 @@ export function LeadEmails({ readId }: { readId: string }) {
       </Line>
       {emails.length > 0 ? (
         <Button
-          label={download.pending ? "Getting the list..." : "Share the list as a file"}
+          label={download.pending ? "Getting the list…" : "Share the list as a file"}
           quiet
           disabled={download.pending || sharing}
           onPress={() => void share()}

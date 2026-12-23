@@ -60,13 +60,16 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             <ul className="cap-stack" data-gap="2">
               {page.books.map(({ read, book, finished }) => (
                 <li key={book.id} className="cap-text" data-face="ui">
-                  <Link to={`/reads/${read.slug ?? ""}`} className="fx-club-thread-link">
+                  <Link to={`/reads/${read.slug ?? read.id}`} className="fx-club-thread-link">
                     {book.title}
                   </Link>
                   {book.author ? ` by ${book.author}` : ""}
                   {finished ? "" : " (still reading)"}
                   {" · "}
-                  <Link to={`/reads/${read.slug ?? ""}/keepsake`} className="fx-club-thread-link">
+                  <Link
+                    to={`/reads/${read.slug ?? read.id}/keepsake`}
+                    className="fx-club-thread-link"
+                  >
                     Our copy
                   </Link>
                 </li>
@@ -102,7 +105,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             </h2>
             <p className="cap-text" data-face="ui">
               <Link
-                to={`/reads/${page.mostArgued.readSlug ?? ""}/chapters/${page.mostArgued.chapterId}`}
+                to={`/reads/${page.mostArgued.readId}/chapters/${page.mostArgued.chapterId}`}
                 className="fx-club-thread-link"
               >
                 {page.mostArgued.chapterTitle}

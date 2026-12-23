@@ -6,6 +6,7 @@ import {
   type BillingSubscriptionLite,
   billing,
   createDb,
+  DomainError,
   orderEvents,
   schema,
 } from "@foxing/core";
@@ -62,7 +63,13 @@ export function fakeStripe() {
     balanceCents: 0,
     /** A leader's money still on its way from charges that have not settled. */
     pendingCents: 0,
-    payoutList: [] as { id: string; amountCents: number; status: string; arrivesAt: number }[],
+    payoutList: [] as {
+      id: string;
+      amountCents: number;
+      status: string;
+      sentAt: number;
+      arrivesAt: number;
+    }[],
   };
   const sub = (
     id: string,
@@ -99,7 +106,7 @@ export function fakeStripe() {
       asked.voided.push(id);
     },
     async verifyWebhook() {
-      if (!set.event) throw new Error("bad signature");
+      if (!set.event) throw new DomainError("forbidden", "Invalid signature.", 403);
       return set.event;
     },
     async getSubscription(id) {

@@ -3,6 +3,7 @@
 //
 // Each call is `https://api.cloudflare.com/client/v4/accounts/{account_id}/realtime/kit/{app_id}/...` with an API token that has
 // the "Realtime Admin" permission, and answers `{ success, data }` (Cloudflare API reference, Realtime Kit, read 2026-12-22).
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { DomainError } from "../domain/errors";
 import { HOST_PRESET, MEMBER_PRESET, roomPresets } from "./presets";
 
@@ -42,8 +43,11 @@ export interface RoomClient {
 export const roomsNotSetUp = () =>
   new DomainError("video_not_set_up", "Video rooms are not set up on Foxing yet.", 503);
 
-const roomServiceFailed = () =>
-  new DomainError("video_unavailable", "The video service did not answer. Try again.", 502);
+/** The reader is told only that the service failed; the log says which call and how. */
+function roomServiceFailed(fields: Record<string, unknown>) {
+  logEvent("video_call_failed", fields, { level: "error" });
+  return new DomainError("video_unavailable", "The video service did not answer. Try again.", 502);
+}
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -70,19 +74,19 @@ export function roomClient(
         method,
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(20_000),
       });
-    } catch {
-      throw roomServiceFailed();
+    } catch (err) {
+      throw roomServiceFailed({ method, path, error: err });
     }
     if (quiet.includes(res.status)) return null;
-    // The answer's text is not passed on: a reader is told only that the service failed, and nothing of the key can leak.
-    if (!res.ok) throw roomServiceFailed();
+    if (!res.ok) throw roomServiceFailed({ method, path, status: res.status });
     const json = (await res.json().catch(() => null)) as { data?: T } | null;
     return json?.data ?? null;
   }
 
   const need = <T>(value: T | null | undefined): T => {
-    if (value == null) throw roomServiceFailed();
+    if (value == null) throw roomServiceFailed({ error: "an answer without its id or token" });
     return value;
   };
   const meeting = (roomId: string) => `/meetings/${encodeURIComponent(roomId)}`;

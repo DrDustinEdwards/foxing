@@ -1,12 +1,9 @@
 // Sync executors: one adapter per single-owner resource. The pure conflict decision is domain/sync.ts (resolveSyncOp); this file only executes
 // it against D1, scoped to the session user (payload.user_id never trusted).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
-import type { Db } from "../db";
+import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
+import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
-import { isAllowed } from "../domain/word-filter";
-import { recomputeBookRating } from "./diary";
 import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
 import {
   annotations,
@@ -17,6 +14,7 @@ import {
   vocabulary,
 } from "../schema";
 import type { SyncOp } from "../validators/sync";
+import { DAY_MS } from "../time";
 
 /** The listed keys the op's payload carries, plus the op's timestamp as `updatedAt`. */
 function changedFields(op: SyncOp, keys: string[]): Record<string, unknown> {
@@ -41,30 +39,6 @@ export type SyncAdapter = {
   keyOf(row: Record<string, unknown>): string;
 };
 
-/**
- * A queued note or review is never dropped: "private" when the word filter would refuse the row as shared, to write in
- * place of its visibility. A queued update may carry the visibility without the text, so the stored row fills the gaps.
- */
-async function keptPrivate(
-  db: Db,
-  table: typeof annotations | typeof diaryEntries,
-  text: SQLiteColumn,
-  userId: string,
-  op: SyncOp,
-): Promise<{ visibility?: "private" }> {
-  const p = (op.payload ?? {}) as Record<string, unknown>;
-  const [stored] = await db
-    .select({ text, visibility: table.visibility })
-    .from(table)
-    .where(and(eq(table.id, op.id), eq(table.userId, userId)))
-    .limit(1);
-  const visibility = p.visibility ?? stored?.visibility ?? "private";
-  const written = text.name in p ? p[text.name] : stored?.text;
-  return visibility !== "private" && !isAllowed(written as string | null)
-    ? { visibility: "private" }
-    : {};
-}
-
 // A queued note is saved and changed by domain/read-notes.ts, the same way as an online one; this adapter only finds, removes and lists.
 const annotationAdapter: Omit<SyncAdapter, "insert" | "update"> = {
   async probe(db, userId, op) {
@@ -87,7 +61,7 @@ const annotationAdapter: Omit<SyncAdapter, "insert" | "update"> = {
     return db
       .select()
       .from(annotations)
-      .where(and(eq(annotations.userId, userId), inArray(annotations.id, keys)));
+      .where(and(eq(annotations.userId, userId), inList(annotations.id, keys)));
   },
   keyOf: (row) => row.id as string,
 };
@@ -140,7 +114,6 @@ const userBookAdapter: SyncAdapter = {
     await db
       .insert(userBooks)
       .values({
-        id: op.id,
         userId,
         bookId,
         status: (p.status as string) ?? "want",
@@ -166,7 +139,7 @@ const userBookAdapter: SyncAdapter = {
     return db
       .select()
       .from(userBooks)
-      .where(and(eq(userBooks.userId, userId), inArray(userBooks.bookId, keys)));
+      .where(and(eq(userBooks.userId, userId), inList(userBooks.bookId, keys)));
   },
   keyOf: (row) => row.bookId as string,
 };
@@ -207,7 +180,7 @@ const sessionAdapter: SyncAdapter = {
     return db
       .select()
       .from(readingSessions)
-      .where(and(eq(readingSessions.userId, userId), inArray(readingSessions.id, keys)));
+      .where(and(eq(readingSessions.userId, userId), inList(readingSessions.id, keys)));
   },
   keyOf: (row) => row.id as string,
 };
@@ -262,27 +235,13 @@ const vocabularyAdapter: SyncAdapter = {
     return db
       .select()
       .from(vocabulary)
-      .where(and(eq(vocabulary.userId, userId), inArray(vocabulary.id, keys)));
+      .where(and(eq(vocabulary.userId, userId), inList(vocabulary.id, keys)));
   },
   keyOf: (row) => row.id as string,
 };
 
-async function entryBookId(db: Db, userId: string, id: string) {
-  const [row] = await db
-    .select({ bookId: diaryEntries.bookId })
-    .from(diaryEntries)
-    .where(and(eq(diaryEntries.id, id), eq(diaryEntries.userId, userId)))
-    .limit(1);
-  return row?.bookId;
-}
-
-/** A synced rating changes the book's weighted rating, as a web diary write does (domain/diary.ts). */
-async function recomputeEntryBook(db: Db, userId: string, id: string) {
-  const bookId = await entryBookId(db, userId, id);
-  if (bookId) await recomputeBookRating(db, bookId);
-}
-
-const diaryAdapter: SyncAdapter = {
+// A queued diary entry is written by domain/diary.ts, the same way as an online one.
+const diaryAdapter: Omit<SyncAdapter, "insert" | "update" | "remove"> = {
   async probe(db, userId, op) {
     const [row] = await db
       .select({ updatedAt: diaryEntries.updatedAt })
@@ -291,39 +250,6 @@ const diaryAdapter: SyncAdapter = {
       .limit(1);
     return row ? { updatedAt: row.updatedAt?.getTime() ?? 0 } : null;
   },
-  async insert(db, userId, op) {
-    const p = (op.payload ?? {}) as Record<string, unknown>;
-    await db.insert(diaryEntries).values({
-      id: op.id,
-      userId,
-      bookId: p.bookId as string,
-      logDate: p.logDate ? new Date(p.logDate as number) : new Date(op.clientTs),
-      ratingHalf: (p.ratingHalf as number | null) ?? null,
-      review: (p.review as string | null) ?? null,
-      containsSpoilers: (p.containsSpoilers as boolean) ?? false,
-      visibility: (p.visibility as string) ?? "private",
-      updatedAt: new Date(op.clientTs),
-      ...(await keptPrivate(db, diaryEntries, diaryEntries.review, userId, op)),
-    });
-    await recomputeBookRating(db, p.bookId as string);
-  },
-  async update(db, userId, op) {
-    const p = (op.payload ?? {}) as Record<string, unknown>;
-    const set = changedFields(op, ["ratingHalf", "review", "containsSpoilers", "visibility"]);
-    if ("logDate" in p) set.logDate = toDate(p.logDate as number | null);
-    await db
-      .update(diaryEntries)
-      .set({ ...set, ...(await keptPrivate(db, diaryEntries, diaryEntries.review, userId, op)) })
-      .where(and(eq(diaryEntries.id, op.id), eq(diaryEntries.userId, userId)));
-    if ("ratingHalf" in p || "logDate" in p) await recomputeEntryBook(db, userId, op.id);
-  },
-  async remove(db, userId, op) {
-    const bookId = await entryBookId(db, userId, op.id);
-    await db
-      .delete(diaryEntries)
-      .where(and(eq(diaryEntries.id, op.id), eq(diaryEntries.userId, userId)));
-    if (bookId) await recomputeBookRating(db, bookId);
-  },
   async listAll(db, userId) {
     return db.select().from(diaryEntries).where(eq(diaryEntries.userId, userId));
   },
@@ -331,7 +257,7 @@ const diaryAdapter: SyncAdapter = {
     return db
       .select()
       .from(diaryEntries)
-      .where(and(eq(diaryEntries.userId, userId), inArray(diaryEntries.id, keys)));
+      .where(and(eq(diaryEntries.userId, userId), inList(diaryEntries.id, keys)));
   },
   keyOf: (row) => row.id as string,
 };
@@ -369,7 +295,7 @@ export async function changesAfter(db: Db, userId: string, seq: number, limit: n
 
 /** Drops log entries older than the cutoff, but never the newest, so the log's range stays readable. */
 export async function pruneSyncChanges(db: Db, now = Date.now(), keepDays = 30): Promise<void> {
-  const cutoff = new Date(now - keepDays * 86_400_000);
+  const cutoff = new Date(now - keepDays * DAY_MS);
   const range = await changeLogRange(db);
   if (!range) return;
   await db

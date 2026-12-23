@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { View, Text, Pressable, TextInput, Image, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, TextInput, ActivityIndicator } from "react-native";
 import { Screen } from "@/components/ui/screen";
-import { StepHint } from "@/components/ui/form-field";
-import { Check, BookOpen } from "phosphor-react-native";
-import { USERNAME_HINT } from "@foxing/client";
-import type { BookCard } from "@foxing/types";
+import { Heading as PageHeading, Line } from "@/components/ui/form-parts";
+import { clearDevice, signOutAndClear } from "@/lib/sign-out";
+import { Check } from "phosphor-react-native";
+import { USERNAME_HINT, type UsernameStatus, type useOnboarding } from "@foxing/client";
 import { Colors, useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
+import { CoverBox } from "@/components/book/cover-box";
+import { ErrorState } from "@/components/ui/error-state";
 
 export function isValidGoal(value: string): boolean {
   const n = parseInt(value, 10);
@@ -56,6 +58,14 @@ export function Welcome({ onStart }: { onStart: () => void }) {
             Start
           </Text>
         </Pressable>
+        {/* Nothing else opens until there is a profile, so the wrong account is left from here. */}
+        <Line
+          accessibilityRole="button"
+          onPress={() => void signOutAndClear().catch(clearDevice)}
+          style={{ color: C.textSecondary, marginTop: 24, paddingVertical: 8 }}
+        >
+          Sign out
+        </Line>
       </Screen>
     </View>
   );
@@ -70,7 +80,7 @@ export function TasteStep({
 }: {
   genres: Set<string>;
   setGenres: (s: Set<string>) => void;
-  options: string[];
+  options: { slug: string; label: string }[];
   goalBooks: string;
   setGoalBooks: (v: string) => void;
 }) {
@@ -79,22 +89,22 @@ export function TasteStep({
   return (
     <View>
       <Heading>What do you love to read?</Heading>
-      <StepHint>Pick at least two so we can tailor your feed.</StepHint>
+      <Hint>Pick at least two, and we will recommend books to match.</Hint>
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
-        {options.map((g) => {
-          const active = genres.has(g);
+        {options.map(({ slug, label }) => {
+          const active = genres.has(slug);
           return (
             <Pressable
-              key={g}
+              key={slug}
               onPress={() => {
                 const next = new Set(genres);
-                if (next.has(g)) next.delete(g);
-                else next.add(g);
+                if (next.has(slug)) next.delete(slug);
+                else next.add(slug);
                 setGenres(next);
               }}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}
-              accessibilityLabel={g}
+              accessibilityLabel={label}
               className="flex-row items-center justify-center px-4 py-4 rounded-2xl border"
               style={{
                 width: "47%",
@@ -113,7 +123,7 @@ export function TasteStep({
                 }}
                 numberOfLines={2}
               >
-                {g}
+                {label}
               </Text>
             </Pressable>
           );
@@ -122,7 +132,7 @@ export function TasteStep({
 
       <View style={{ marginTop: 24 }}>
         <Heading>How many books do you want to read this year?</Heading>
-        <StepHint>Pick a number between 1 and 200. You can change it later.</StepHint>
+        <Hint>Pick a number between 1 and 200. You can change it later.</Hint>
         <View className="flex-row items-center" style={{ gap: 8 }}>
           <Text style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textSecondary }}>
             I want to read
@@ -167,7 +177,7 @@ export function ProfileStep({
   setUsername: (v: string) => void;
   displayName: string;
   setDisplayName: (v: string) => void;
-  status: "invalid" | "checking" | "available" | "taken" | null;
+  status: UsernameStatus | null;
 }) {
   const colors = useColors();
   const input =
@@ -176,12 +186,14 @@ export function ProfileStep({
     status === "invalid"
       ? USERNAME_HINT
       : status === "checking"
-        ? "Checking..."
+        ? "Checking…"
         : status === "available"
           ? `${username.trim().toLowerCase()} is available`
           : status === "taken"
             ? `${username.trim().toLowerCase()} is taken`
-            : null;
+            : status === "unchecked"
+              ? "This name could not be checked. Go on, and you will hear if it is taken."
+              : null;
   return (
     <View>
       <Heading>Make your profile</Heading>
@@ -205,7 +217,7 @@ export function ProfileStep({
               className={`font-ui text-xs px-2 ${
                 status === "available"
                   ? "text-success-light dark:text-success-dark"
-                  : status === "checking"
+                  : status === "checking" || status === "unchecked"
                     ? "text-text-tertiary-light dark:text-text-tertiary-dark"
                     : "text-error-light dark:text-error-dark"
               }`}
@@ -229,23 +241,24 @@ export function ProfileStep({
 }
 
 export function FirstBookStep({
-  books,
-  loading,
+  starters,
   picked,
   setPicked,
 }: {
-  books: BookCard[];
-  loading: boolean;
+  starters: ReturnType<typeof useOnboarding>;
   picked: Set<string>;
   setPicked: (s: Set<string>) => void;
 }) {
   const colors = useColors();
+  const books = starters.data?.starters ?? [];
   return (
     <View>
       <Heading>Start with a great book</Heading>
-      <StepHint>Pick any that catch your eye, we'll add them to your Want to Read shelf.</StepHint>
-      {loading ? (
+      <Hint>Pick any that catch your eye. They go on your Want to Read shelf.</Hint>
+      {starters.isPending ? (
         <ActivityIndicator color={colors.brandUi} />
+      ) : starters.isError ? (
+        <ErrorState query={starters} />
       ) : books.length === 0 ? (
         <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
           No starter books right now.
@@ -273,25 +286,13 @@ export function FirstBookStep({
                   borderColor: active ? colors.borderBrand : colors.borderSubtle,
                 }}
               >
-                <View
-                  style={{
-                    aspectRatio: 2 / 3,
-                    backgroundColor: colors.bgSunken,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {b.coverUrl ? (
-                    <Image
-                      source={{ uri: b.coverUrl }}
-                      style={{ width: "100%", height: "100%" }}
-                      accessibilityRole="image"
-                      accessibilityLabel={`${b.title} cover`}
-                    />
-                  ) : (
-                    <BookOpen color={colors.textTertiary} size={22} />
-                  )}
-                </View>
+                <CoverBox
+                  uri={b.coverUrl}
+                  width="100%"
+                  radius={0}
+                  iconSize={22}
+                  imageLabel={`${b.title} cover`}
+                />
                 <View style={{ padding: 8 }}>
                   <Text
                     style={{
@@ -336,18 +337,14 @@ export function FirstBookStep({
   );
 }
 
-function Heading({ children }: { children: React.ReactNode }) {
-  const colors = useColors();
-  return (
-    <Text
-      style={{
-        fontFamily: Fonts.displayBold,
-        fontSize: 24,
-        color: colors.textPrimary,
-        marginBottom: 6,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
+const Heading = ({ children }: { children: string }) => (
+  <PageHeading size={24} style={{ marginBottom: 6 }}>
+    {children}
+  </PageHeading>
+);
+
+const Hint = ({ children }: { children: string }) => (
+  <Line size={14} style={{ marginBottom: 14 }}>
+    {children}
+  </Line>
+);

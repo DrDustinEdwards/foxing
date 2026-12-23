@@ -4,7 +4,9 @@ import { fileFinder } from "./chapter-position";
 import {
   contentsFromNav,
   contentsFromNcx,
+  localName,
   readPackage,
+  sectionTitle,
   type ContentsEntry,
   type EpubPackage,
   type ReadBookFile,
@@ -85,12 +87,11 @@ function measure(source: string, wanted: ReadonlySet<string>): Measured {
   let headingStart = 0;
   let heading: string | null = null;
   const at = new Map<string, number>();
-  const local = (name: string) => name.slice(name.lastIndexOf(":") + 1).toLowerCase();
   const isHidden = (tag: string) => tag === "head" || tag === "script" || tag === "style";
   const parser = new Parser(
     {
       onopentag(name, attrs) {
-        const tag = local(name);
+        const tag = localName(name);
         if (isHidden(tag)) hidden++;
         for (const id of [attrs["id"], attrs["xml:id"], tag === "a" ? attrs["name"] : undefined])
           if (id && wanted.has(id) && !at.has(id)) at.set(id, text.length);
@@ -105,7 +106,7 @@ function measure(source: string, wanted: ReadonlySet<string>): Measured {
         text += flat.startsWith(" ") && (!text || text.endsWith(" ")) ? flat.slice(1) : flat;
       },
       onclosetag(name) {
-        const tag = local(name);
+        const tag = localName(name);
         if (isHidden(tag)) hidden--;
         // The end of a paragraph, a heading or a line separates the words on either side of it.
         if (!hidden && !INLINE.has(tag) && text && !text.endsWith(" ")) text += " ";
@@ -279,7 +280,7 @@ export async function extractChapters(read: ReadBookFile): Promise<ExtractedChap
     linear ? [{ href, title: book.files[i]?.heading ?? null }] : [],
   );
   const entries = perFile.map(({ href, title }, i) => ({
-    title: title ?? `Section ${i + 1}`,
+    title: title ?? sectionTitle(i),
     href,
     fragment: null,
     depth: 1,

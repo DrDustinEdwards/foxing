@@ -1,155 +1,84 @@
 // External book clubs (celebrity / retailer picks). Picks mostly reference in-copyright titles (community books), so the book join is NOT
 // catalog-scoped; /books/:slug resolves community books too (noindex).
-import { sql } from "drizzle-orm";
+import type { PickClubPage, PickClubSummary } from "@foxing/types";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { cachedRead } from "../../kv-cache";
+import { books, externalBookClubPicks as picks, externalBookClubs as clubs } from "../../schema";
 import { visibleTo } from "./books";
 
-export type ClubSummary = {
-  slug: string;
-  name: string;
-  shortName: string;
-  description: string | null;
-  curator: string | null;
-  logoUrl: string | null;
-  focus: string | null;
-  pickCount: number;
+const club = {
+  slug: clubs.slug,
+  name: clubs.name,
+  shortName: clubs.shortName,
+  description: clubs.description,
+  curator: clubs.curator,
+  logoUrl: clubs.logoUrl,
+  focus: clubs.focus,
 };
+const published = and(eq(picks.clubId, clubs.id), eq(picks.isPublished, true));
 
-export type PickBook = {
-  slug: string;
-  title: string;
-  author: string;
-  coverUrl: string | null;
-  publicationYear: number | null;
-} | null;
-
-export type PickEntry = {
-  id: string;
-  pickYear: number | null;
-  pickMonth: number | null;
-  category: string | null;
-  curatorQuote: string | null;
-  notes: string | null;
-  officialUrl: string | null;
-  book: PickBook;
-};
-
-export type ClubDetail = ClubSummary & { picks: PickEntry[] };
-
-export function listExternalClubs(db: Db): Promise<ClubSummary[]> {
+export function listExternalClubs(db: Db): Promise<PickClubSummary[]> {
+  const pickCount = sql<number>`count(${picks.id})`;
   // Read by the nav on every page and by the picks page and sitemap; the club list changes when an admin publishes a pick.
-  return cachedRead(db, "catalog:external-clubs:v1", 300, () => readExternalClubs(db));
+  return cachedRead(db, "catalog:external-clubs:v1", 300, () =>
+    db
+      .select({ ...club, pickCount })
+      .from(clubs)
+      .leftJoin(picks, published)
+      .where(eq(clubs.isActive, true))
+      .groupBy(clubs.id)
+      .orderBy(asc(clubs.sortOrder), desc(pickCount)),
+  );
 }
 
+/** The clubs with something to read about: one with no published pick is an empty page. */
 export async function listSitemapClubs(db: Db): Promise<Array<{ slug: string; updatedAt: Date }>> {
-  const rows = await db.all<{ slug: string; updated_at: number }>(sql`
-    SELECT c.slug AS slug, MAX(c.created_at, COALESCE(MAX(p.updated_at), 0)) AS updated_at
-    FROM external_book_clubs c
-    LEFT JOIN external_book_club_picks p ON p.club_id = c.id AND p.is_published = 1
-    WHERE c.is_active = 1
-    GROUP BY c.id
-    ORDER BY c.slug
-  `);
-  return rows.map((r) => ({ slug: r.slug, updatedAt: new Date(Number(r.updated_at)) }));
+  const rows = await db
+    .select({
+      slug: clubs.slug,
+      updatedAt: sql<number>`max(${clubs.createdAt}, max(${picks.updatedAt}))`,
+    })
+    .from(clubs)
+    .innerJoin(picks, published)
+    .where(eq(clubs.isActive, true))
+    .groupBy(clubs.id)
+    .orderBy(asc(clubs.slug));
+  return rows.map((r) => ({ slug: r.slug, updatedAt: new Date(r.updatedAt) }));
 }
 
-async function readExternalClubs(db: Db): Promise<ClubSummary[]> {
-  const rows = await db.all<{
-    slug: string;
-    name: string;
-    short_name: string;
-    description: string | null;
-    curator: string | null;
-    logo_url: string | null;
-    focus: string | null;
-    pick_count: number;
-  }>(sql`
-    SELECT c.slug, c.name, c.short_name, c.description, c.curator, c.logo_url, c.focus,
-           COUNT(p.id) AS pick_count
-    FROM external_book_clubs c
-    LEFT JOIN external_book_club_picks p ON p.club_id = c.id AND p.is_published = 1
-    WHERE c.is_active = 1
-    GROUP BY c.id
-    ORDER BY c.sort_order ASC, pick_count DESC
-  `);
-  return rows.map((r) => ({
-    slug: r.slug,
-    name: r.name,
-    shortName: r.short_name,
-    description: r.description,
-    curator: r.curator,
-    logoUrl: r.logo_url,
-    focus: r.focus,
-    pickCount: Number(r.pick_count),
-  }));
-}
-
-export async function getClubBySlug(db: Db, slug: string): Promise<ClubDetail | null> {
-  const club = await db.all<{
-    id: string;
-    slug: string;
-    name: string;
-    short_name: string;
-    description: string | null;
-    curator: string | null;
-    logo_url: string | null;
-    focus: string | null;
-  }>(sql`
-    SELECT id, slug, name, short_name, description, curator, logo_url, focus
-    FROM external_book_clubs WHERE slug = ${slug} AND is_active = 1 LIMIT 1
-  `);
-  if (club.length === 0) return null;
-  const c = club[0];
-
-  const rows = await db.all<{
-    id: string;
-    pick_year: number | null;
-    pick_month: number | null;
-    category: string | null;
-    curator_quote: string | null;
-    notes: string | null;
-    official_url: string | null;
-    b_slug: string | null;
-    title: string | null;
-    author: string | null;
-    cover_url: string | null;
-    publication_year: number | null;
-  }>(sql`
-    SELECT p.id, p.pick_year, p.pick_month, p.category, p.curator_quote, p.notes, p.official_url,
-           b.slug AS b_slug, b.title, b.author, b.cover_url, b.publication_year
-    FROM external_book_club_picks p
-    LEFT JOIN books b ON b.id = p.book_id AND ${visibleTo(sql`b.id`, null)}
-    WHERE p.club_id = ${c.id} AND p.is_published = 1
-    ORDER BY p.pick_year DESC NULLS LAST, p.pick_month DESC NULLS LAST, p.created_at DESC
-  `);
-
-  return {
-    slug: c.slug,
-    name: c.name,
-    shortName: c.short_name,
-    description: c.description,
-    curator: c.curator,
-    logoUrl: c.logo_url,
-    focus: c.focus,
-    pickCount: rows.length,
-    picks: rows.map((r) => ({
-      id: r.id,
-      pickYear: r.pick_year,
-      pickMonth: r.pick_month,
-      category: r.category,
-      curatorQuote: r.curator_quote,
-      notes: r.notes,
-      officialUrl: r.official_url,
-      book: r.b_slug
-        ? {
-            slug: r.b_slug,
-            title: r.title ?? "Untitled",
-            author: r.author ?? "Unknown",
-            coverUrl: r.cover_url,
-            publicationYear: r.publication_year,
-          }
-        : null,
-    })),
-  };
+export async function getClubBySlug(db: Db, slug: string): Promise<PickClubPage | null> {
+  const [found] = await db
+    .select({ id: clubs.id, ...club })
+    .from(clubs)
+    .where(and(eq(clubs.slug, slug), eq(clubs.isActive, true)))
+    .limit(1);
+  if (!found) return null;
+  const rows = await db
+    .select({
+      id: picks.id,
+      pickYear: picks.pickYear,
+      pickMonth: picks.pickMonth,
+      category: picks.category,
+      curatorQuote: picks.curatorQuote,
+      notes: picks.notes,
+      officialUrl: picks.officialUrl,
+      book: {
+        slug: books.slug,
+        title: books.title,
+        author: books.author,
+        coverUrl: books.coverUrl,
+        publicationYear: books.publicationYear,
+      },
+    })
+    .from(picks)
+    .leftJoin(books, and(eq(books.id, picks.bookId), visibleTo(books.id, null)))
+    .where(and(eq(picks.clubId, found.id), eq(picks.isPublished, true)))
+    .orderBy(
+      sql`${picks.pickYear} desc nulls last`,
+      sql`${picks.pickMonth} desc nulls last`,
+      desc(picks.createdAt),
+    );
+  const { id: _, ...summary } = found;
+  return { ...summary, pickCount: rows.length, picks: rows };
 }

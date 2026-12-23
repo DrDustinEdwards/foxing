@@ -1,7 +1,7 @@
 // A meeting's money, as every member sees it: the ticket's price, or the cost the people coming share. An online meeting's ticket is
 // bought by the store's billing. A ticket to a place, and a share of a cost, are for things outside the app, which the stores leave
 // to a card: those open the website's checkout.
-import { keys, useMe, useMeetingCheckout, useSetMeetingMoney } from "@foxing/client";
+import { keys, useMeetingCheckout, useSetMeetingMoney } from "@foxing/client";
 import { meetingMoneyDraft, meetingMoneyFrom, meetingMoneyLine } from "@foxing/client/money-forms";
 import { money } from "@foxing/client/read-words";
 import { storePriceCents } from "@foxing/core/billing/config";
@@ -9,13 +9,14 @@ import type { ReadMeeting } from "@foxing/types";
 import { useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { View } from "react-native";
-import { Choice, Line, Problem, TextField, useNow } from "@/components/reads/lead-ui";
+import { AppState, Platform, View } from "react-native";
+import { Choice, Line, Problem, TextField, useNow } from "@/components/ui/form-parts";
 import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { appMoney, storeSells, useStoreCountry } from "@/lib/store";
 import { stripeUrlOrNull } from "@/lib/web-url";
+import { useAdult } from "@/lib/store-age";
 
 function MoneySheet({ m, onClose }: { m: ReadMeeting; onClose: () => void }) {
   const set = useSetMeetingMoney(m.id);
@@ -74,10 +75,11 @@ function MoneySheet({ m, onClose }: { m: ReadMeeting; onClose: () => void }) {
 
 /** `owner` is the leader the money goes to, who never pays. Whoever may change the meeting sets its price. */
 export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
-  const adult = !!useMe().data?.profile?.adultConfirmedAt;
+  const adult = useAdult();
   const card = useMeetingCheckout(m.id);
   const queries = useQueryClient();
   const [setting, setSetting] = useState(false);
+  const [cardProblem, setCardProblem] = useState<string | null>(null);
   const open = m.meetingDate > useNow();
   const { money: price } = m;
   const due = price?.dueCents ?? 0;
@@ -90,17 +92,26 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
   if (!price && !sets) return null;
 
   async function payByCard() {
-    const url = stripeUrlOrNull((await card.run())?.url);
-    if (!url) return;
+    setCardProblem(null);
+    const session = await card.run();
+    if (!session) return;
+    const url = stripeUrlOrNull(session.url);
+    if (!url) return setCardProblem("The payment page did not open. Try again.");
+    // Android answers as soon as the browser opens, so the page is read again when the reader comes back from it.
+    const back = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      back.remove();
+      void queries.invalidateQueries({ queryKey: keys.reads });
+    });
     await WebBrowser.openBrowserAsync(url);
-    void queries.invalidateQueries({ queryKey: keys.reads });
+    if (Platform.OS === "ios") void queries.invalidateQueries({ queryKey: keys.reads });
   }
 
   return (
     <View style={{ gap: 8 }}>
       {price ? <Line>{meetingMoneyLine(price, ticket)}</Line> : null}
       {price?.myOrderId ? <Line tone="dim">You have paid.</Line> : null}
-      {owes && byCard && !adult ? <AdultStep words="Paying" /> : null}
+      {owes && byCard && adult === false ? <AdultStep words="Paying" /> : null}
       {owes && byCard && adult ? (
         <Button
           label={`${price?.costCents ? "Pay your share" : "Buy a ticket"} (${money(due, "usd")})`}
@@ -125,7 +136,7 @@ export function MeetingMoney({ m, owner }: { m: ReadMeeting; owner: boolean }) {
           onPress={() => setSetting(true)}
         />
       ) : null}
-      <Problem error={card.error} />
+      <Problem error={cardProblem ?? card.error} />
       {setting ? <MoneySheet m={m} onClose={() => setSetting(false)} /> : null}
     </View>
   );

@@ -1,7 +1,7 @@
 // What a read's talk keeps beside its posts: who a post names (@username, and @club from the people leading), and which threads hold
 // something a member has not seen. Who may read a thread is read-talk.ts's to say, so it is handed in.
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import type { Db } from "../db";
+import { inList, type Db } from "../db";
 import { SEATED } from "./membership";
 import { blocks, clubMembers, clubPosts, profiles, readerChapters } from "../schema";
 
@@ -99,7 +99,7 @@ export async function unreadThreads(
       .from(clubPosts)
       .where(
         and(
-          sql`${clubPosts.threadId} IN (SELECT value FROM json_each(${JSON.stringify(threadIds)}))`,
+          inList(clubPosts.threadId, threadIds),
           eq(clubPosts.isRemoved, false),
           isNull(clubPosts.heldAt),
           ne(clubPosts.authorId, userId),

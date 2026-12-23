@@ -4,7 +4,7 @@ import { withTax } from "../billing";
 import type { Db } from "../db";
 import { ordersRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
-import { type RefundAsk, refundable } from "./refund-rule";
+import { type RefundAsk, refundFacts, refundable } from "./refund-rule";
 import { bookRefs } from "./release-books";
 
 function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order {
@@ -44,12 +44,14 @@ export async function orderViews(
     rows.map((o) => o.id),
   );
   const refs = await bookRefs(db, rows);
+  const facts = refundFacts(db, now);
   // Newest first, so the first payment found for an order is its newest.
   return Promise.all(
     rows.map(async (order) => {
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
       // A store's sale is the store's to give back.
-      const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
+      const cents =
+        order.provider === "stripe" ? await refundable(db, order, payment, by, now, facts) : 0;
       // With its tax: what goes back to the card.
       return view(order, payment ? withTax(payment, cents) : cents, refs);
     }),

@@ -2,6 +2,8 @@
 // end), from its type, the reader's notification_prefs, timezone and whether a phone is registered. In-app notifications always land.
 // High-signal categories default on, noisy ones (reactions, poll activity) off, so an unconfigured reader is not spammed.
 
+import type { NotificationType } from "../enums";
+
 export type QuietHours = { start: string; end: string } | null | undefined;
 export type NotificationPrefs = {
   categories?: Record<string, boolean>;
@@ -43,12 +45,11 @@ const CATEGORY_DEFAULT: Record<PushCategory, boolean> = {
   messages: true,
 };
 
-const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
+const TYPE_TO_CATEGORY: Record<NotificationType, PushCategory> = {
   chapter_open: "reads",
   leader_note: "reads",
   read_starting: "reads",
   seat_confirmed: "reads",
-  seat_approved: "reads",
   seat_invited: "reads",
   payment_problem: "reads",
   read_changed: "reads",
@@ -66,7 +67,6 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   club_approval: "club_admin",
   club_ownership: "club_admin",
   goal_met: "milestones",
-  badge_earned: "milestones",
   message_request: "messages",
   message: "messages",
   money_back: "reads",
@@ -76,10 +76,6 @@ const TYPE_TO_CATEGORY: Record<string, PushCategory> = {
   report_received: "club_admin",
   report_urgent: "club_admin",
 };
-
-export function pushCategoryFor(notificationType: string): PushCategory | null {
-  return TYPE_TO_CATEGORY[notificationType] ?? null;
-}
 
 /** What a group says to everyone in it. The bell on a group quiets these; what touches a reader's own seat or money always comes. */
 const GROUP_TALK = new Set([
@@ -120,20 +116,13 @@ export function knownZone(timezone: string | null | undefined): string {
 }
 
 /** Local minutes-since-midnight in an IANA timezone; Intl, no tz database bundled. */
-export function localMinutes(nowUtcMs: number, timezone: string): number {
-  const format = (timeZone: string) =>
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  let parts;
-  try {
-    parts = format(timezone).formatToParts(new Date(nowUtcMs));
-  } catch {
-    parts = format("UTC").formatToParts(new Date(nowUtcMs)); // a stored zone Intl does not know
-  }
+function localMinutes(nowUtcMs: number, timezone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: knownZone(timezone),
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(nowUtcMs));
   const h = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
   const m = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
   return h * 60 + m;
@@ -195,7 +184,7 @@ const AT_ONCE = "report_urgent";
 export type DeliveryPlan =
   | { action: "send"; category: PushCategory; push: boolean; email: boolean }
   | { action: "wait"; until: number }
-  | { action: "skip"; reason: "unknown_category" | "category_off" };
+  | { action: "skip"; reason: "category_off" };
 
 export function planDelivery(input: {
   notificationType: string;
@@ -207,13 +196,12 @@ export function planDelivery(input: {
   overdue?: boolean;
 }): DeliveryPlan {
   const { prefs, hasPushToken, nowUtcMs } = input;
-  const category = pushCategoryFor(input.notificationType);
-  if (!category) return { action: "skip", reason: "unknown_category" };
+  const category = TYPE_TO_CATEGORY[input.notificationType as NotificationType];
   const always = ALWAYS_EMAILED.has(input.notificationType);
   const atOnce = input.notificationType === AT_ONCE;
   const on = atOnce || categoryEnabled(category, prefs);
   if (!on && !always) return { action: "skip", reason: "category_off" };
-  const timezone = input.timezone ?? "UTC";
+  const timezone = knownZone(input.timezone);
   if (!atOnce && !input.overdue && inQuietHours(nowUtcMs, timezone, prefs?.quietHours)) {
     return { action: "wait", until: quietEndsAt(nowUtcMs, timezone, prefs?.quietHours) };
   }

@@ -9,9 +9,10 @@ describe("notificationRoute", () => {
     expect(notificationRoute({ type: "thread_reply", data: {} })).toBeNull();
   });
 
-  it("opens the club for its own kinds, or the Clubs tab without an id", () => {
-    expect(notificationRoute({ type: "club_request", data: { clubId: "c1" } })).toBe("/reads/c1");
-    expect(notificationRoute({ type: "club_ownership", data: { clubId: "c1" } })).toBe("/reads/c1");
+  it("opens the read or the book club for its own kinds, or the Clubs tab without an id", () => {
+    expect(notificationRoute({ type: "club_request", data: { clubId: "r1" } })).toBe("/reads/r1");
+    const club = { clubId: "c1", isClub: true };
+    expect(notificationRoute({ type: "club_ownership", data: club })).toBe("/clubs/c1");
     expect(notificationRoute({ type: "poll", data: {} })).toBe("/(tabs)/reads");
   });
 
@@ -36,5 +37,12 @@ describe("notificationRoute", () => {
     const at = (page: string) => notificationRoute({ type: "payout_problem", data: { page } });
     expect(at("payouts")).toBe("/payouts");
     expect(at("admin/reports")).toBe("https://foxing.app/admin/reports");
+  });
+
+  it("opens a message notice on its conversation", () => {
+    const data = { conversationId: "c1" };
+    expect(notificationRoute({ type: "message", data })).toBe("/messages/c1");
+    expect(notificationRoute({ type: "message_request", data })).toBe("/messages/c1");
+    expect(notificationRoute({ type: "message", data: {} })).toBe("/messages");
   });
 });

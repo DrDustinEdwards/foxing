@@ -1,33 +1,29 @@
-// `action` accepts the on-demand actions ONLY: the 4 free-cached generators are Queue-only. No chapter or place is accepted:
-// the server works those out from the reader's own records.
+// `action` accepts the on-demand actions ONLY: the 4 free-cached generators are Queue-only. The reader's own
+// place is never accepted: the server works it out from their records. Naming a chapter is for a leader's discussion_starter.
 import { z } from "zod";
 import { PLUS_ACTION_NAMES } from "../companion/registry";
+import { translateLanguage } from "../enums";
 
-export const companionSelection = z.object({
-  text: z.string().min(1).max(4000),
-  locator: z.unknown().optional(),
-});
+/** These work on the words the reader selected, so without a selection there is nothing to ask the model. */
+const ON_SELECTION = ["word_lookup", "passage_analysis", "plain_english", "bilingual_paragraph"];
 
-/** The languages Translate offers. The name goes into the system prompt, so it is one of these, never free text a reader could write instructions in. */
-export const TRANSLATE_LANGUAGES = [
-  "English",
-  "Spanish",
-  "French",
-  "German",
-  "Italian",
-  "Japanese",
-  "Mandarin",
-] as const;
-
-export const companionInput = z.object({
-  action: z.enum(PLUS_ACTION_NAMES as [string, ...string[]]),
-  bookId: z.string().min(1),
-  readId: z.string().min(1).optional(),
-  forChapterId: z.string().min(1).optional(),
-  fromChapterId: z.string().min(1).optional(),
-  threadId: z.string().min(1).optional(),
-  message: z.string().max(4000).optional(),
-  selection: companionSelection.optional(),
-  targetLanguage: z.enum(TRANSLATE_LANGUAGES).optional(),
-});
-export type CompanionInput = z.infer<typeof companionInput>;
+export const companionInput = z
+  .object({
+    action: z.enum(PLUS_ACTION_NAMES as [string, ...string[]]),
+    bookId: z.string().min(1),
+    readId: z.string().min(1).optional(),
+    forChapterId: z.string().min(1).optional(),
+    fromChapterId: z.string().min(1).optional(),
+    threadId: z.string().min(1).optional(),
+    message: z.string().max(4000).optional(),
+    selection: z.object({ text: z.string().min(1).max(4000) }).optional(),
+    targetLanguage: translateLanguage.optional(),
+  })
+  .refine((v) => !!v.selection || !ON_SELECTION.includes(v.action), {
+    message: "Select some text first.",
+    path: ["selection"],
+  })
+  .refine((v) => !!v.targetLanguage || v.action !== "bilingual_paragraph", {
+    message: "Choose a language.",
+    path: ["targetLanguage"],
+  });

@@ -7,12 +7,13 @@ import {
   ROOM_RULES,
   roomLine,
   roomReportTarget,
-  useLiveRoomStatus,
   useRoomDoor,
+  useRoomStatus,
 } from "@foxing/client/video-rooms";
 import type { RoomStatus } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { lazy, Suspense } from "react";
+import { AdultStep } from "~/components/adult-step";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
 
@@ -27,8 +28,8 @@ export function VideoRoom({
   viewerId: string;
   home: string;
 }) {
-  const status = useLiveRoomStatus(seed.meetingId, seed) ?? seed;
-  const door = useRoomDoor(status.meetingId);
+  const door = useRoomDoor(seed.meetingId);
+  const status = useRoomStatus(seed.meetingId, seed, !door.call).data;
 
   return (
     <div className="cap-stack" data-gap="5">
@@ -72,6 +73,7 @@ export function VideoRoom({
               <li key={rule}>{rule}</li>
             ))}
           </ul>
+          {status.refusal?.code === "adult_required" ? <AdultStep /> : null}
           {mayEnter(status) && door.open ? (
             <p>
               <button

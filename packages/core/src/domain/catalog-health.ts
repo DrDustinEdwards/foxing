@@ -4,7 +4,7 @@
 
 import { toGenres } from "../repositories/catalog/facets";
 
-export type Severity = "error" | "warning";
+type Severity = "error" | "warning";
 
 export type CatalogCheck =
   | "missing_cover"
@@ -22,77 +22,75 @@ export type CatalogCheck =
 
 type Scope = "all" | "catalog";
 
-export const CATALOG_CHECKS: Record<
-  CatalogCheck,
-  { severity: Severity; scope: Scope; summary: string }
-> = {
-  missing_cover: {
-    severity: "error",
-    scope: "all",
-    summary: "No cover image: the book shows a blank in lists, picks and share cards.",
-  },
-  cover_not_hosted: {
-    severity: "warning",
-    scope: "all",
-    summary:
-      "The cover is not on Foxing's own covers host, so it is not resized, cached or backed up by Foxing.",
-  },
-  missing_description: {
-    severity: "error",
-    scope: "catalog",
-    summary:
-      "A catalog book whose page has no summary text: its description is empty or template filler and no generated description is stored.",
-  },
-  missing_epub: {
-    severity: "error",
-    scope: "catalog",
-    summary: "A catalog book with no EPUB: it cannot be read in Foxing.",
-  },
-  missing_year: {
-    severity: "warning",
-    scope: "catalog",
-    summary:
-      "A catalog book with no publication year: it is left out of year and era views. Generic collections (Short Fiction, Poetry) are not checked.",
-  },
-  missing_subjects: {
-    severity: "warning",
-    scope: "catalog",
-    summary:
-      "A catalog book with no genre from Foxing's list (subjects empty, or only headings that map to none): it is left out of genre browsing.",
-  },
-  invalid_isbn: {
-    severity: "error",
-    scope: "all",
-    summary: "An ISBN with the wrong length or a failing check digit.",
-  },
-  isbn_mismatch: {
-    severity: "warning",
-    scope: "all",
-    summary: "The ISBN-10 and ISBN-13 on one book are not the same edition.",
-  },
-  duplicate_isbn: {
-    severity: "error",
-    scope: "all",
-    summary:
-      "Two or more books share one ISBN (ISBN-10 and ISBN-13 of one edition count as the same).",
-  },
-  duplicate_gutenberg_id: {
-    severity: "error",
-    scope: "all",
-    summary: "Two or more books share one Project Gutenberg id.",
-  },
-  duplicate_title_author: {
-    severity: "warning",
-    scope: "all",
-    summary:
-      "Two or more books have the same title and author once case, accents, punctuation and a leading article are ignored. Different editions can be intended; check before merging.",
-  },
-  bad_retailer_link: {
-    severity: "error",
-    scope: "all",
-    summary: "A Bookshop.org or Amazon link that is not https or does not go to that retailer.",
-  },
-};
+const CATALOG_CHECKS: Record<CatalogCheck, { severity: Severity; scope: Scope; summary: string }> =
+  {
+    missing_cover: {
+      severity: "error",
+      scope: "all",
+      summary: "No cover image: the book shows a blank in lists, picks, and share cards.",
+    },
+    cover_not_hosted: {
+      severity: "warning",
+      scope: "all",
+      summary:
+        "The cover is not on Foxing's own covers host, so it is not resized, cached, or backed up by Foxing.",
+    },
+    missing_description: {
+      severity: "error",
+      scope: "catalog",
+      summary:
+        "A catalog book whose page has no summary text: its description is empty or template filler and no generated description is stored.",
+    },
+    missing_epub: {
+      severity: "error",
+      scope: "catalog",
+      summary: "A catalog book with no EPUB: it cannot be read in Foxing.",
+    },
+    missing_year: {
+      severity: "warning",
+      scope: "catalog",
+      summary:
+        "A catalog book with no publication year: it is left out of year and era views. Generic collections (Short Fiction, Poetry) are not checked.",
+    },
+    missing_subjects: {
+      severity: "warning",
+      scope: "catalog",
+      summary:
+        "A catalog book with no genre from Foxing's list (subjects empty, or only headings that map to none): it is left out of genre browsing.",
+    },
+    invalid_isbn: {
+      severity: "error",
+      scope: "all",
+      summary: "An ISBN with the wrong length or a failing check digit.",
+    },
+    isbn_mismatch: {
+      severity: "warning",
+      scope: "all",
+      summary: "The ISBN-10 and ISBN-13 on one book are not the same edition.",
+    },
+    duplicate_isbn: {
+      severity: "error",
+      scope: "all",
+      summary:
+        "Two or more books share one ISBN (ISBN-10 and ISBN-13 of one edition count as the same).",
+    },
+    duplicate_gutenberg_id: {
+      severity: "error",
+      scope: "all",
+      summary: "Two or more books share one Project Gutenberg id.",
+    },
+    duplicate_title_author: {
+      severity: "warning",
+      scope: "all",
+      summary:
+        "Two or more books have the same title and author once case, accents, punctuation, and a leading article are ignored. Different editions can be intended; check before merging.",
+    },
+    bad_retailer_link: {
+      severity: "error",
+      scope: "all",
+      summary: "A Bookshop.org or Amazon link that is not https or does not go to that retailer.",
+    },
+  };
 
 export const CATALOG_CHECK_NAMES = Object.keys(CATALOG_CHECKS) as [CatalogCheck, ...CatalogCheck[]];
 
@@ -126,13 +124,13 @@ export type Finding = {
 };
 
 /** A generic collection ("Short Fiction") or an ancient work: no single year fits the integer field. */
-export function isCollectionTitle(title: string): boolean {
+function isCollectionTitle(title: string): boolean {
   return /^shorts?\b|^(poetry|plays|essays|travel essays)$|\b(stories|folktales)$|\b(aeneid|iliad|kural|tao te ching|art of war|hindu tales)\b/i.test(
     title.trim(),
   );
 }
 
-export function normalizeIsbn(raw: string | null | undefined): string {
+function normalizeIsbn(raw: string | null | undefined): string {
   return (raw ?? "").replace(/[\s-]/g, "").toUpperCase();
 }
 
@@ -268,8 +266,9 @@ export function auditCatalog(books: HealthBook[], coverOrigin: string): Finding[
       add(book, "invalid_isbn", `isbn "${book.isbn}" is not a valid ISBN-10 or ISBN-13.`);
     if (thirteen && !isValidIsbn13(thirteen))
       add(book, "invalid_isbn", `isbn13 "${book.isbn13}" is not a valid ISBN-13.`);
-    if (isValidIsbn10(ten) && isValidIsbn13(thirteen) && isbn10To13(ten) !== thirteen)
-      add(book, "isbn_mismatch", `isbn ${ten} is ISBN-13 ${isbn10To13(ten)}, not ${thirteen}.`);
+    const ten13 = isValidIsbn13(ten) ? ten : isbn10To13(ten);
+    if (ten13 && isValidIsbn13(thirteen) && ten13 !== thirteen)
+      add(book, "isbn_mismatch", `isbn ${ten} is ISBN-13 ${ten13}, not ${thirteen}.`);
 
     for (const [url, host, name] of [
       [book.bookshopUrl, BOOKSHOP_HOST, "bookshop_url"],

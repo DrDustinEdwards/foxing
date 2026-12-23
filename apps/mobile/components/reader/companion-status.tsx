@@ -48,7 +48,7 @@ export function CompanionStatus({
       {companion.consentRequired ? (
         <>
           <Text style={line}>
-            AI help is run by Anthropic. The passage you select, your questions and what you have
+            AI help is run by Anthropic. The passage you select, your questions, and what you have
             read of this book are sent to Anthropic to write the answer. Other readers' notes never
             are.
           </Text>

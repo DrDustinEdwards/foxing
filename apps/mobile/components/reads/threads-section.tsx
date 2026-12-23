@@ -3,27 +3,23 @@ import type * as W from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
-import { Line, ShowMore } from "@/components/reads/lead-ui";
+import { inputStyle, Line, ShowMore } from "@/components/ui/form-parts";
 import { NewThreadSheet } from "@/components/reads/new-thread-sheet";
 import { ThreadRow } from "@/components/reads/thread-row";
 import { Button } from "@/components/ui/button";
-import { inputStyle } from "@/components/ui/form-field";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
 import { noThreadsLine } from "@/lib/forum-words";
-
-/** The page that comes with a read's own; a list this long has more behind it. */
-const FIRST = 50;
 
 /** A read's general threads, a book club's or a book's forum: start one, search them, and see which hold something new. */
 export function ThreadsSection({
   readId,
   threads,
+  nextCursor,
   canWrite,
   leads,
-}: {
+}: W.ReadThreadsPage & {
   readId: string;
-  threads: W.ReadThreadItem[];
   canWrite: boolean;
   /** The people leading may announce: a thread that tells every seat. */
   leads?: boolean;
@@ -31,15 +27,14 @@ export function ThreadsSection({
   const colors = useColors();
   const router = useRouter();
   const [writing, setWriting] = useState(false);
-  const [q, setQ] = useState("");
-  const asked = q.trim();
+  const [asked, setAsked] = useState("");
   // The page carries the first threads; a search, or a list longer than that, is read a page at a time.
-  const paged = asked.length > 0 || threads.length >= FIRST;
+  const paged = asked.length > 0 || nextCursor !== null;
   const found = useReadThreads(readId, asked, paged);
   const shown = found.data?.pages.flatMap((p) => p.threads) ?? (asked ? [] : threads);
   const openThread = (threadId: string) => {
     setWriting(false);
-    router.push(`/reads/thread/${threadId}` as never);
+    router.push(`/reads/thread/${threadId}`);
   };
 
   return (
@@ -50,8 +45,9 @@ export function ThreadsSection({
       </View>
       {threads.length > 0 || asked ? (
         <TextInput
-          value={q}
-          onChangeText={setQ}
+          // The search runs when it is sent, not at each letter. An emptied box is the whole list again.
+          onSubmitEditing={(e) => setAsked(e.nativeEvent.text.trim())}
+          onChangeText={(text) => text.trim() || setAsked("")}
           maxLength={120}
           placeholder="Search the discussions"
           placeholderTextColor={colors.textTertiary}
@@ -70,13 +66,14 @@ export function ThreadsSection({
         <ThreadRow key={t.id} thread={t} onOpen={() => openThread(t.id)} />
       ))}
       {paged ? <ShowMore list={found} /> : null}
-      <NewThreadSheet
-        visible={writing}
-        clubId={readId}
-        leads={leads}
-        onClose={() => setWriting(false)}
-        onPosted={openThread}
-      />
+      {writing ? (
+        <NewThreadSheet
+          readId={readId}
+          leads={leads}
+          onClose={() => setWriting(false)}
+          onPosted={openThread}
+        />
+      ) : null}
     </View>
   );
 }

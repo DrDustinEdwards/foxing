@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ReaderTopBar } from "@/components/reader/reader-top-bar";
@@ -10,7 +10,10 @@ import {
 } from "@/components/reader/reader-load-overlays";
 import { useOpenReaderBook } from "@/components/reader/use-open-reader-book";
 import { ReaderAiSheets } from "@/components/reader/reader-ai-sheets";
-import { ReaderNavSheets } from "@/components/reader/reader-nav-sheets";
+import { GoToSheet } from "@/components/reader/go-to-sheet";
+import { HighlightsSheet } from "@/components/reader/highlights-sheet";
+import { SleepTimerSheet } from "@/components/reader/sleep-timer-sheet";
+import { TtsBar } from "@/components/reader/tts-bar";
 import { useSleepTimer } from "@/components/reader/use-sleep-timer";
 import { usePositionHistory } from "@/components/reader/use-position-history";
 import { useReadingProgress } from "@/components/reader/use-reading-progress";
@@ -20,7 +23,7 @@ import { useReaderChrome } from "@/components/reader/use-reader-chrome";
 import { useReaderPill } from "@/components/reader/use-reader-pill";
 import { useReaderLayerSync } from "@/components/reader/use-reader-layer-sync";
 import { useColors } from "@/constants/colors";
-import type { ReaderRect, ReaderRef, ReaderSettings } from "@/components/reader/reader-types";
+import type { ChapterText, ReaderRef } from "@/components/reader/reader-types";
 import { ReadiumReader } from "@/components/reader/readium-reader";
 import { PassageCommentSheet } from "@/components/reader/passage-comment-sheet";
 import { TypographySheet } from "@/components/reader/typography-sheet";
@@ -28,17 +31,18 @@ import {
   type CompanionTool,
   MenuSheet,
   type MenuAction,
-  type MenuInitialView,
+  type MenuView,
 } from "@/components/reader/menu-sheet";
 import { ClubPanelSheet } from "@/components/reader/club-panel-sheet";
 import { UpgradeSheet } from "@/components/reader/upgrade-sheet";
 import { FloatingPill } from "@/components/reader/floating-pill";
 import { bookFileKey } from "@/lib/book-file";
 import { authClient } from "@/lib/api";
+import { clearHistory } from "@/lib/position-history";
 import { useReaderWrites } from "@/lib/reader-data";
 import { useBookNotes, useMe, useMyBook, useReadLive, useReaderPage } from "@foxing/client";
-import { decodeLocator, encodeLocator } from "@/components/reader/readium-helpers";
-import { BookmarkNamingModal, ReaderToast } from "@/components/reader/reader-overlays";
+import { encodeLocator } from "@/components/reader/readium-helpers";
+import { BookmarkSheet, ReaderToast } from "@/components/reader/reader-overlays";
 import {
   CANVAS_PALETTE,
   hexToRgba,
@@ -47,11 +51,13 @@ import {
 
 export default function Reader() {
   const colors = useColors();
-  const { id, chapter } = useLocalSearchParams<{ id: string; chapter?: string }>();
+  // `chapter` or `at` (a locator) is where the page that sent the reader here wants the book opened.
+  const { id, chapter, at } = useLocalSearchParams<{ id: string; chapter?: string; at?: string }>();
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
-  const isTablet = windowWidth >= 768;
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)"));
+  const isTablet = useWindowDimensions().width >= 768;
   const readerRef = useRef<ReaderRef>(null);
+  const goTo = useCallback((spot: string) => readerRef.current?.goTo(spot), []);
 
   const readerPage = useReaderPage(id ?? "");
   const book = readerPage.data?.book ?? null;
@@ -64,102 +70,71 @@ export default function Reader() {
   const readId = read?.id ?? null;
   const layers = useBookNotes(book?.id ?? "", readId).data;
   const writes = useReaderWrites(book?.id ?? null);
-  const isPdf = !!book && /\.pdf(\?|#|$)/i.test(book.epubUrl);
   const [readerState, setReaderState] = useState<"loading" | "ready" | "error">("loading");
   const [readerError, setReaderError] = useState<string | null>(null);
-  const { chrome, toggleChrome } = useReaderChrome(readerState === "ready");
+  const { chrome, toggleChrome, barTouches } = useReaderChrome(readerState === "ready");
 
   const { prefs, prefsLoaded, changePrefs } = useReaderPrefs(userId, session.isPending, readerRef);
   // Unknown tier (still loading) does not block; the server is the authoritative gate.
-  const subscriptionTier = me.data?.profile?.subscriptionTier ?? null;
+  const locked = me.data?.profile?.subscriptionTier === "free";
   const [upgradeFeature, setUpgradeFeature] = useState<string | null>(null);
-  const locked = subscriptionTier === "free";
-  const [showSettings, setShowSettings] = useState(false);
 
-  const [currentChapter, setCurrentChapter] = useState({ title: "" });
-  const [progress, setProgress] = useState(0);
-  const initialCfi = useOpenReaderBook({
+  const [place, setPlace] = useState({ href: "", title: "" });
+  const [sheet, setSheet] = useState<"menu" | "settings" | "go-to" | "highlights" | "club" | null>(
+    null,
+  );
+  const closeSheet = () => setSheet(null);
+  const [menuView, setMenuView] = useState<MenuView>("secondary");
+  const [companionTool, setCompanionTool] = useState<CompanionTool | null>(null);
+  // The chapter being read aloud, while Listen is open.
+  const [listening, setListening] = useState<ChapterText | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const { positionHistoryRef, swipeHandlers, recordPosition } = usePositionHistory(book, readerRef);
+  const { currentSpot, progress, setProgress, saveProgress, onPlace, onSettle } =
+    useReadingProgress({
+      writes,
+      recordPosition: (spot, percentage) => recordPosition(spot, place.title || null, percentage),
+    });
+  const initialSpot = useOpenReaderBook({
     readerPage,
     myBook,
     userId,
     writes,
     setProgress,
     chapterId: chapter,
+    at,
+    goTo,
   });
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuInitialView, setMenuInitialView] = useState<MenuInitialView>("secondary");
-  const [clubPanelOpen, setClubPanelOpen] = useState(false);
-  const [highlightsOpen, setHighlightsOpen] = useState(false);
-  const [companionTool, setCompanionTool] = useState<CompanionTool | null>(null);
-  const previousChapterRef = useRef<string | null>(null);
-  const [ttsOpen, setTtsOpen] = useState(false);
-  const [ttsText, setTtsText] = useState("");
-  const [goToOpen, setGoToOpen] = useState(false);
-
-  const [toast, setToast] = useState<string | null>(null);
   const {
-    pillMode,
-    pillAnchor,
-    passagePayload,
+    selection,
+    isWord,
     dismissPill,
     showWordPill,
     showPassagePill,
-    handleHighlight,
-    handleLookup,
-    handleAnalyze,
-    handleAsk,
-    handleTranslate,
+    pill,
     wordSheet,
     setWordSheet,
     passageSheet,
     setPassageSheet,
-    chatOpen,
-    setChatOpen,
+    commentSheet,
+    setCommentSheet,
     chatSeed,
     setChatSeed,
     translateText,
     setTranslateText,
-  } = useReaderPill({
-    book,
-    userId,
-    writes,
-    readerRef,
-    readId,
-    setToast,
-  });
-
-  const [commentSheet, setCommentSheet] = useState<{
-    cfi: string;
-    passageText: string;
-  } | null>(null);
-
-  const live = useReadLive(readId);
-  const presence = live.presence.filter((u) => u !== userId);
-
-  const { positionHistoryRef, swipeResponder, recordPosition } = usePositionHistory(
-    book,
-    readerRef,
-  );
-  const { positionRef, currentCfi, saveProgressRef, onLocation } = useReadingProgress({
-    book,
-    userId,
-    writes,
-    setProgress,
-    recordPosition: (cfi, percentage) =>
-      recordPosition(cfi, currentChapter.title || null, percentage),
-  });
-  const { isCurrentBookmarked, bookmarkPrompt, setBookmarkPrompt, onBookmarkTap } =
+  } = useReaderPill({ writes, readerRef, readId });
+  const { isCurrentBookmarked, suggestedName, closePrompt, saveBookmark, onBookmarkTap } =
     useReaderBookmarks({
       book,
       readId,
       writes,
-      positionRef,
-      currentCfi,
-      chapterTitle: currentChapter.title,
+      currentSpot,
+      chapterTitle: place.title,
       progress,
       setToast,
     });
+  const stopListening = useCallback(() => setListening(null), []);
   const {
     sleepSheetOpen,
     setSleepSheetOpen,
@@ -167,7 +142,9 @@ export default function Reader() {
     sleepRemainingMs,
     expireSleepTimer,
     onPickSleepOption,
-  } = useSleepTimer(saveProgressRef, setToast);
+  } = useSleepTimer({ saveProgress, stopListening, setToast });
+
+  const live = useReadLive(readId);
 
   useReaderLayerSync({
     readerRef,
@@ -177,47 +154,41 @@ export default function Reader() {
     popularEnabled: prefs.popularHighlightsEnabled,
   });
 
+  async function listen() {
+    const chapterText = await readerRef.current?.getChapterText().catch((e: unknown) => {
+      console.warn("[reader] getChapterText failed:", e);
+    });
+    if (chapterText?.text) setListening(chapterText);
+    else setToast("Couldn't load this chapter's text for Listen.");
+  }
+
   function handleMenuAction(action: MenuAction) {
-    setMenuOpen(false);
+    if (!book) return;
     switch (action) {
       case "ask-chat":
-        setChatSeed(null);
-        setChatOpen(true);
+        setChatSeed("");
         break;
       case "story_so_far":
       case "character_map":
         setCompanionTool(action);
         break;
       case "highlights":
-        setHighlightsOpen(true);
+        setSheet("highlights");
         break;
       case "vocabulary":
-        // Full-screen route. Pre-filter to this book. Cast: Expo Router's
-        // generated route types only refresh when Metro runs, on a cold
-        // tsc the new file isn't known yet.
-        if (book) router.push(`/vocabulary?bookId=${book.id}` as never);
+        router.push(`/vocabulary?bookId=${book.id}`);
         break;
       case "quote-card":
-        if (book) {
-          router.push(
-            `/quote-card?bookId=${book.id}&bookTitle=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}` as never,
-          );
-        }
+        router.push({
+          pathname: "/quote-card",
+          params: { bookId: book.id, bookTitle: book.title, author: book.author },
+        });
         break;
-      case "my-clubs":
-        if (read) router.push(`/reads/${read.id}` as never);
+      case "my-read":
+        if (read) router.push(`/reads/${read.id}`);
         break;
       case "listen":
-        void (async () => {
-          try {
-            const text = await (readerRef.current?.getChapterText?.() ?? Promise.resolve(""));
-            setTtsText(text ?? "");
-            setTtsOpen(true);
-          } catch (e) {
-            console.warn("[reader] getChapterText failed:", e instanceof Error ? e.message : e);
-            setToast("Couldn't load this chapter's text for Listen.");
-          }
-        })();
+        void listen();
         break;
       case "sleep-timer":
         setSleepSheetOpen(true);
@@ -225,28 +196,27 @@ export default function Reader() {
     }
   }
 
-  if (readerPage.isPending || !prefsLoaded || (book && initialCfi === undefined))
+  if (readerPage.isPending || !prefsLoaded || (book && initialSpot === undefined))
     return <ReaderPending />;
 
-  if (!book || !userId) return <ReaderMissingBook onBack={() => router.back()} />;
+  if (!book || !userId) return <ReaderMissingBook id={id ?? ""} query={readerPage} />;
 
   const themeColors = CANVAS_PALETTE[prefs.canvasTheme];
-  const initialSettings: ReaderSettings = prefsToSettings(prefs);
 
   // Mapped to existing tokens so dark mode keeps adapting.
   const chromeBg = hexToRgba(colors.bgBase, 0.95);
+  const openMenu = (view: MenuView) => {
+    setMenuView(view);
+    setSheet("menu");
+  };
 
   return (
-    <View
-      className="flex-1"
-      style={{ backgroundColor: themeColors.background }}
-      {...swipeResponder.panHandlers}
-    >
+    <View className="flex-1" style={{ backgroundColor: themeColors.background }} {...swipeHandlers}>
       <ReadiumReader
         ref={readerRef}
         bookKey={bookFileKey(userId, book.id)}
-        initialCfi={initialCfi ?? undefined}
-        initialSettings={initialSettings}
+        initialSpot={initialSpot ?? undefined}
+        initialSettings={prefsToSettings(prefs)}
         onReady={() => {
           setReaderState("ready");
           setReaderError(null);
@@ -255,130 +225,95 @@ export default function Reader() {
           setReaderState("error");
           setReaderError(message);
         }}
-        onLocationChange={onLocation}
-        onChapterChange={(c) => {
-          const prevTitle = previousChapterRef.current;
-          const isRealTransition = !!prevTitle && prevTitle !== c.title;
-          if (isRealTransition) {
-            // End-of-chapter sleep timer: a real chapter change is its signal.
-            if (sleepTimer?.kind === "end_of_chapter") {
-              void expireSleepTimer();
-            }
-          }
-          previousChapterRef.current = c.title;
-          setCurrentChapter({ title: c.title });
+        onPlace={onPlace}
+        onSettle={onSettle}
+        onChapterChange={({ jumped, ...next }) => {
+          const readOn = !!place.href && place.href !== next.href && !jumped;
+          if (readOn && sleepTimer?.kind === "end_of_chapter") expireSleepTimer();
+          setPlace(next);
         }}
-        onWordTapped={(word, surroundingText, cfi, rect: ReaderRect) => {
-          // PDF mode: word boundaries in a PDF are unreliable, so suppress
-          // the tap pill entirely and just toggle chrome.
-          if (isPdf) {
-            toggleChrome();
-            return;
-          }
-          showWordPill({ word, surroundingText, cfi }, rect);
-        }}
-        onPassageSelected={(text, cfi, rect: ReaderRect) => {
-          showPassagePill({ text, cfi }, rect);
-        }}
-        onTap={() => {
-          if (pillMode) {
-            dismissPill();
-          } else {
-            toggleChrome();
-          }
-        }}
-        onPassageCommentTapped={(cfi, passageText) => {
-          if (!cfi) return;
-          setCommentSheet({ cfi, passageText });
-        }}
+        onWordTapped={showWordPill}
+        onPassageSelected={showPassagePill}
+        onTap={selection ? dismissPill : toggleChrome}
+        onPassageCommentTapped={setCommentSheet}
       />
       <ReaderLoadOverlays
         readerState={readerState}
         readerError={readerError}
         themeColors={themeColors}
-        onBack={() => router.back()}
+        onBack={leave}
       />
 
-      {/* TOP CHROME BAR, Back · title · Aa · ☰ · bookmark. rgba background
-          (not the opacity prop) keeps icons + text fully opaque while the
-          bar itself stays semi-translucent. Border-bottom separates it
-          from the canvas regardless of how close the colors are. */}
       {chrome ? (
-        <ReaderTopBar
-          chromeBg={chromeBg}
-          isTablet={isTablet}
-          bookTitle={book.title}
-          chapterTitle={currentChapter.title}
-          isCurrentBookmarked={isCurrentBookmarked}
-          onBack={() => router.back()}
-          onOpenGoTo={() => setGoToOpen(true)}
-          onOpenSettings={() => setShowSettings(true)}
-          onBookmarkTap={onBookmarkTap}
-        />
+        <>
+          <ReaderTopBar
+            chromeBg={chromeBg}
+            touches={barTouches}
+            isTablet={isTablet}
+            bookTitle={book.title}
+            chapterTitle={place.title}
+            isCurrentBookmarked={isCurrentBookmarked}
+            onBack={leave}
+            onOpenGoTo={() => setSheet("go-to")}
+            onOpenSettings={() => setSheet("settings")}
+            onBookmarkTap={onBookmarkTap}
+          />
+          <ReaderBottomBar
+            bookId={book.id}
+            chromeBg={chromeBg}
+            touches={barTouches}
+            isTablet={isTablet}
+            progress={progress}
+            chapterTitle={place.title}
+            clubName={read?.name ?? null}
+            presenceCount={live.others}
+            sleepTimer={sleepTimer}
+            sleepRemainingMs={sleepRemainingMs}
+            onJump={(fraction) => readerRef.current?.jumpToProgress(fraction)}
+            onOpenClub={() => setSheet("club")}
+            onOpenMenu={openMenu}
+          />
+        </>
       ) : null}
 
-      {chrome ? (
-        <ReaderBottomBar
-          bookId={book.id}
-          chromeBg={chromeBg}
-          isTablet={isTablet}
-          progress={progress}
-          chapterTitle={currentChapter.title}
-          clubName={read?.name ?? null}
-          presenceCount={presence.length}
-          sleepTimer={sleepTimer}
-          sleepRemainingMs={sleepRemainingMs}
-          isPdf={isPdf}
-          onJump={(fraction) => readerRef.current?.jumpToProgress(fraction)}
-          onOpenClub={() => setClubPanelOpen(true)}
-          onOpenMenu={(view) => {
-            setMenuInitialView(view);
-            setMenuOpen(true);
+      {listening ? (
+        <TtsBar
+          start={listening}
+          language={book.language}
+          onSentence={(sentence) => readerRef.current?.highlightSentence(sentence)}
+          onChapterEnd={async () => {
+            if (sleepTimer?.kind !== "end_of_chapter")
+              return (await readerRef.current?.nextChapterText()) ?? null;
+            expireSleepTimer();
+            return null;
           }}
+          onClose={stopListening}
         />
       ) : null}
 
-      {/* Floating pill rendered AFTER chrome so it sits on top, when the
-          pill is anchored near the top or bottom of the screen, it can't
-          be hidden behind the chrome bar. */}
-      <FloatingPill
-        visible={pillMode !== null}
-        mode={pillMode ?? "word"}
-        anchor={pillAnchor}
-        onDismiss={dismissPill}
-        onLookup={handleLookup}
-        onAnalyze={handleAnalyze}
-        onAsk={handleAsk}
-        onTranslate={handleTranslate}
-        locked={locked}
-        onUpgrade={(feature) => setUpgradeFeature(feature)}
-        readId={readId}
-        onClub={() => {
-          if (!passagePayload?.cfi) {
-            setToast("Selection needs a position, try selecting again.");
-            dismissPill();
-            return;
-          }
-          setCommentSheet({
-            cfi: passagePayload.cfi,
-            passageText: passagePayload.text,
-          });
-          dismissPill();
-        }}
-        onHighlight={handleHighlight}
-      />
+      {/* After the bars, so they never cover it. */}
+      {selection ? (
+        <FloatingPill
+          key={selection.spot}
+          word={isWord}
+          readId={readId}
+          locked={locked}
+          onUpgrade={setUpgradeFeature}
+          {...pill}
+        />
+      ) : null}
 
       <ReaderToast message={toast} onHide={() => setToast(null)} />
 
-      <TypographySheet
-        visible={showSettings}
-        prefs={prefs}
-        userId={userId}
-        bookId={book.id}
-        sidePanel={isTablet}
-        onChangePrefs={changePrefs}
-        onClose={() => setShowSettings(false)}
-      />
+      {sheet === "settings" ? (
+        <TypographySheet
+          prefs={prefs}
+          userId={userId}
+          bookId={book.id}
+          onChangePrefs={changePrefs}
+          onClose={closeSheet}
+        />
+      ) : null}
 
       <ReaderAiSheets
         bookId={book.id}
@@ -386,16 +321,12 @@ export default function Reader() {
         readId={read?.id}
         targetLanguage={prefs.targetLanguage}
         writes={writes}
-        wordSheet={wordSheet}
+        word={wordSheet}
         onCloseWord={() => setWordSheet(null)}
-        passageSheet={passageSheet}
+        passage={passageSheet}
         onClosePassage={() => setPassageSheet(null)}
-        chatOpen={chatOpen}
         chatSeed={chatSeed}
-        onCloseChat={() => {
-          setChatOpen(false);
-          setChatSeed(null);
-        }}
+        onCloseChat={() => setChatSeed(null)}
         companionTool={companionTool}
         onCloseTool={() => setCompanionTool(null)}
         translateText={translateText}
@@ -403,87 +334,84 @@ export default function Reader() {
       />
 
       <MenuSheet
-        visible={menuOpen}
+        visible={sheet === "menu"}
+        view={menuView}
         bookTitle={book.title}
         bookAuthor={book.author}
-        currentChapterTitle={currentChapter.title}
-        initialView={menuInitialView}
-        clubsReadingThis={read ? [read] : []}
+        chapterTitle={place.title}
+        inRead={!!read}
         onAction={handleMenuAction}
         locked={locked}
-        onUpgrade={(feature) => setUpgradeFeature(feature)}
-        onClose={() => setMenuOpen(false)}
+        onUpgrade={setUpgradeFeature}
+        onClose={closeSheet}
       />
 
-      {read ? (
+      {read && sheet === "club" ? (
         <ClubPanelSheet
-          visible={clubPanelOpen}
           club={read}
           bookId={book.id}
           bookTitle={book.title}
           onOpenComment={(c) => {
-            if (c.locator)
-              setCommentSheet({ cfi: encodeLocator(c.locator), passageText: c.quote ?? "" });
-            setClubPanelOpen(false);
+            if (c.locator) setCommentSheet({ spot: encodeLocator(c.locator), text: c.quote ?? "" });
+            closeSheet();
           }}
-          onClose={() => setClubPanelOpen(false)}
+          onClose={closeSheet}
         />
       ) : null}
 
       <UpgradeSheet
         visible={upgradeFeature !== null}
-        feature={upgradeFeature ?? undefined}
+        feature={upgradeFeature}
         onClose={() => setUpgradeFeature(null)}
       />
 
       {commentSheet ? (
         <PassageCommentSheet
-          visible
+          key={commentSheet.spot}
           bookId={book.id}
-          cfi={commentSheet.cfi}
-          passageText={commentSheet.passageText}
+          passage={commentSheet}
           readId={readId}
           onClose={() => setCommentSheet(null)}
         />
       ) : null}
 
-      <ReaderNavSheets
-        readerRef={readerRef}
-        positionHistoryRef={positionHistoryRef}
-        bookId={book.id}
-        readId={readId}
-        bookTitle={book.title}
-        bookAuthor={book.author}
-        bookLanguage={book.language}
-        progress={progress}
-        highlightsOpen={highlightsOpen}
-        onCloseHighlights={() => setHighlightsOpen(false)}
-        sleepSheetOpen={sleepSheetOpen}
-        sleepTimer={sleepTimer}
-        onPickSleepOption={onPickSleepOption}
-        onCloseSleep={() => setSleepSheetOpen(false)}
-        goToOpen={goToOpen}
-        onCloseGoTo={() => setGoToOpen(false)}
-        ttsOpen={ttsOpen}
-        ttsText={ttsText}
-        onCloseTts={() => setTtsOpen(false)}
+      {sheet === "highlights" ? (
+        <HighlightsSheet
+          bookTitle={book.title}
+          bookAuthor={book.author}
+          bookId={book.id}
+          readId={readId}
+          onNavigate={goTo}
+          onClose={closeSheet}
+        />
+      ) : null}
+
+      <SleepTimerSheet
+        visible={sleepSheetOpen}
+        active={sleepTimer}
+        onPick={onPickSleepOption}
+        onClose={() => setSleepSheetOpen(false)}
       />
 
-      {bookmarkPrompt ? (
-        <BookmarkNamingModal
-          suggested={bookmarkPrompt.suggestedName}
-          onCancel={() => setBookmarkPrompt(null)}
-          onSave={(name) => {
-            writes.addAnnotation({
-              type: "bookmark",
-              visibility: "private",
-              locator: decodeLocator(bookmarkPrompt.cfi) as unknown as Record<string, unknown>,
-              body: name || bookmarkPrompt.suggestedName,
-            });
-            setToast("Bookmark saved.");
-            setBookmarkPrompt(null);
+      {sheet === "go-to" ? (
+        <GoToSheet
+          bookId={book.id}
+          readId={readId}
+          currentProgress={progress}
+          loadToc={() => readerRef.current?.getToc() ?? []}
+          loadHistory={() => positionHistoryRef.current}
+          onClearHistory={() => {
+            positionHistoryRef.current = [];
+            void clearHistory(book.id);
           }}
+          onNavigate={goTo}
+          onNavigateFraction={(p) => readerRef.current?.jumpToProgress(p)}
+          onClose={closeSheet}
         />
+      ) : null}
+
+      {suggestedName ? (
+        <BookmarkSheet suggested={suggestedName} onClose={closePrompt} onSave={saveBookmark} />
       ) : null}
     </View>
   );

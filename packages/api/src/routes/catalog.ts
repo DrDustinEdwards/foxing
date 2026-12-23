@@ -1,10 +1,11 @@
 // Catalog endpoints: public, viewer-independent reads (books, authors, search), so
-// each answer is cacheable at the edge. Recommendations are the one per-reader read.
+// each answer is cacheable at the edge, but for a book's reader page and recommendations.
 import { catalogRepo, getRecommendations, views } from "@foxing/core";
+import { parsePage } from "capsomer/behavior/pagination";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { errors } from "../error";
-import { requireSession } from "../http";
+import { queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
@@ -18,12 +19,12 @@ function catalogQuery(c: Context<Env>): views.CatalogQuery {
     era: c.req.query("era"),
     length: c.req.query("length"),
     sort: c.req.query("sort"),
-    page: Math.max(1, Number(c.req.query("page")) || 1),
+    page: Math.min(parsePage(c.req.query("page")), 10_000),
   };
 }
 
 catalogRoutes.get("/search/suggest", async (c) => {
-  return c.json(await views.suggest(c.get("db"), c.req.query("q") ?? ""), 200, EDGE_CACHE);
+  return c.json(await views.suggest(c.get("db"), queryText(c, "q") ?? ""), 200, EDGE_CACHE);
 });
 
 catalogRoutes.get("/discover", async (c) => {
@@ -31,7 +32,7 @@ catalogRoutes.get("/discover", async (c) => {
 });
 
 catalogRoutes.get("/search", async (c) => {
-  const page = await views.search(c.get("db"), c.req.query("q") ?? "", catalogQuery(c));
+  const page = await views.search(c.get("db"), queryText(c, "q") ?? "", catalogQuery(c));
   return c.json(page, 200, EDGE_CACHE);
 });
 
@@ -93,16 +94,21 @@ catalogRoutes.get("/awards/:slug", async (c) => {
 // The Journal's newest posts; the full post is read on the web page.
 catalogRoutes.get("/journal", async (c) => {
   const { posts } = await catalogRepo.listPublishedPosts(c.get("db"));
-  return c.json(posts, 200, EDGE_CACHE);
+  const cards = posts.map((p) => ({ ...p, publishedAt: p.publishedAt?.getTime() ?? null }));
+  return c.json(cards, 200, EDGE_CACHE);
 });
 
-// ?refresh=1 asks the AI tier for a fresh pick (Plus only, rate-limited like a write).
-catalogRoutes.get("/recommendations", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
-  const set = await getRecommendations(c.get("db"), session.id, {
-    caller: c.get("structuredCompanion"),
-    kv: c.env.APP_KV,
-    refresh: c.req.query("refresh") === "1",
-  });
-  return c.json(set);
-});
+const recommendations = async (c: Context<Env>, refresh: boolean) =>
+  c.json(
+    await getRecommendations(c.get("db"), requireSession(c).id, {
+      caller: c.get("structuredCompanion"),
+      kv: c.env.APP_KV,
+      refresh,
+    }),
+  );
+// `?refresh=1` is how the phones already out ask for what a POST does now.
+catalogRoutes.get("/recommendations", rateLimit("write"), (c) =>
+  recommendations(c, c.req.query("refresh") === "1"),
+);
+/** Asks the AI tier for a fresh pick (Plus only). */
+catalogRoutes.post("/recommendations", rateLimit("write"), (c) => recommendations(c, true));

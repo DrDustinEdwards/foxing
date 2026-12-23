@@ -1,5 +1,6 @@
-// Reads and seats (CONTRACT.md in @foxing/types). Thin handlers: guard the session, validate, call the core domain (it authorizes,
-// commits to D1 and emits), answer in the wire shape. A seat that stops being one has its live sockets closed after the write.
+// Reads and seats (the shapes are in @foxing/types, reads.ts). Thin handlers: guard the session, validate, call the core domain (it authorizes,
+// commits to D1 and emits), answer in the wire shape. A seat given up, banned or ended by a cancel has its live sockets closed after the
+// write; one that ends by a refund keeps them until the page closes, and they carry ids only, which the gate then refuses to open.
 import { CSV_CONTENT_TYPE, recordsCsv } from "@dustinedwards/site-runtime/csv";
 import {
   banMemberInput,
@@ -28,18 +29,19 @@ import {
   updateReadChapterInput,
   updateReadInput,
   views,
+  readGate,
 } from "@foxing/core";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
+import { actorOf, parseJson, parseOptionalJson, queryText, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit } from "./admin-shared";
 import { money } from "./billing";
-import { tellRead } from "./read-talk";
+import { disconnect, tellRead } from "./read-talk";
 
 export const readRoutes = new Hono<Env>();
 
@@ -65,9 +67,9 @@ const readOf = async (c: Context<Env>, read: clubsRepo.Club) => ({
 const readsQuery = z.object({
   ...findQuery,
   state: z.enum(["open", "running", "finished"]).optional(),
-  bookId: z.string().optional(),
+  bookId: z.string().max(200).optional(),
   freeOnly: z.enum(["true", "1"]).optional(),
-  cursor: z.string().optional(),
+  cursor: z.string().max(200).optional(),
 });
 
 readRoutes.get("/reads", async (c) => {
@@ -140,19 +142,24 @@ readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
     id,
     readBilling(c),
   );
-  await Promise.all(ended.map((userId) => c.get("hub").disconnect(id, userId)));
+  await disconnect(
+    c,
+    ended.map((userId) => ({ readId: id, userId })),
+  );
   return c.json({ ...(await readOf(c, read)), refunds });
 });
 
 /** The read's chapters as the caller, who has a seat, sees them. */
 async function chaptersOf(c: Context<Env>, userId: string) {
   const db = c.get("db");
-  const [read, seat] = await Promise.all([
-    clubsRepo.getClubById(db, c.req.param("id") ?? ""),
-    requireActive(db, c.req.param("id") ?? "", userId),
+  const id = c.req.param("id") ?? "";
+  const [read, seat, gate] = await Promise.all([
+    clubsRepo.getClubById(db, id),
+    requireActive(db, id, userId),
+    readGate(db, userId, id),
   ]);
-  if (!read) throw errors.notFound("Read not found.");
-  return views.readChapterItems(db, read, seat);
+  if (!read || !gate) throw errors.notFound("Read not found.");
+  return views.readChapterItems(db, read, seat, gate);
 }
 
 readRoutes.post("/reads/:id/pause", rateLimit("write"), async (c) => {
@@ -251,7 +258,7 @@ async function readByCode(c: Context<Env>) {
   return read;
 }
 
-// `club` and `memberCount` (here) and `member` and `club` (below) are what the phone's join screen read before reads; they go when
+// `club` and `memberCount` (here) and `club` (below) are what the phone's join screen read before reads; they go when
 // its screen takes the read's own shape.
 readRoutes.get("/join/:code", async (c) => {
   const read = await readByCode(c);
@@ -283,8 +290,7 @@ readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
     {
       read: { id: read.id, slug: read.slug, title: read.name },
       seat: await views.mySeat(c.get("db"), seat),
-      member: seat,
-      club: read,
+      club: { id: read.id, slug: read.slug },
     },
     201,
   );
@@ -307,7 +313,10 @@ readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
     readBilling(c),
     c.req.query("keepWriting") !== "0",
   );
-  await Promise.all(left.map((readId) => c.get("hub").disconnect(readId, actor.userId)));
+  await disconnect(
+    c,
+    left.map((readId) => ({ readId, userId: actor.userId })),
+  );
   return c.json({ ok: true });
 });
 
@@ -315,12 +324,13 @@ readRoutes.get("/reads/:id/people", async (c) => {
   const session = requireSession(c);
   const seat = await requireActive(c.get("db"), c.req.param("id"), session.id);
   // Who else pays a writer is the writer's to know, and no other member's.
-  const page = await clubsRepo.getClubById(c.get("db"), seat.clubId);
-  if (page?.isWriter && page.creatorId !== session.id) throw errors.notFound("Read not found.");
+  const read = await clubsRepo.getClubById(c.get("db"), seat.clubId);
+  if (!read || (read.isWriter && read.creatorId !== session.id))
+    throw errors.notFound("Read not found.");
   const query = z
-    .object({ status: z.string().max(20).optional(), cursor: z.string().optional() })
+    .object({ status: z.string().max(20).optional(), cursor: z.string().max(200).optional() })
     .parse(c.req.query());
-  return c.json(await views.readPeople(c.get("db"), seat, query));
+  return c.json(await views.readPeople(c.get("db"), read, seat, query));
 });
 
 // The ratings readers chose to share with the read. `show` opens them to a reader who has not finished the book.
@@ -363,7 +373,10 @@ readRoutes.post("/reads/:id/seats/:userId/ban", rateLimit("write"), async (c) =>
   const { reason } = await parseOptionalJson(c, banMemberInput);
   const db = c.get("db");
   const { seat, gone } = await seatsDomain.banSeat(db, actor, id, userId, reason, readBilling(c));
-  await Promise.all(gone.map((readId) => c.get("hub").disconnect(readId, userId)));
+  await disconnect(
+    c,
+    gone.map((readId) => ({ readId, userId })),
+  );
   return person(c, seat);
 });
 
@@ -391,9 +404,7 @@ readRoutes.post("/reads/:id/seats/:userId/role", rateLimit("write"), async (c) =
 readRoutes.get("/reads/:id/reports", async (c) => {
   const session = requireSession(c);
   await requireModerator(c.get("db"), c.req.param("id"), session.id);
-  return c.json(
-    await views.readReports(c.get("db"), c.req.param("id"), c.req.query("cursor") || undefined),
-  );
+  return c.json(await views.readReports(c.get("db"), c.req.param("id"), queryText(c, "cursor")));
 });
 
 readRoutes.post("/reads/:id/reports/:reportId", rateLimit("write"), async (c) => {
@@ -406,18 +417,22 @@ readRoutes.post("/reads/:id/reports/:reportId", rateLimit("write"), async (c) =>
 });
 
 // The addresses of current seats whose reader ticked the box: the leader's alone, never a co-leader's.
-readRoutes.get("/reads/:id/emails", async (c) => {
+async function emailsOf(c: Context<Env>, action: "read.emails.read" | "read.emails.export") {
   const session = requireSession(c);
-  await requireLeader(c.get("db"), c.req.param("id"), session.id);
-  return c.json(await views.readEmails(c.get("db"), c.req.param("id"), session.id));
-});
-
-readRoutes.post("/reads/:id/emails/export", rateLimit("write"), async (c) => {
-  const session = requireSession(c);
-  const readId = c.req.param("id");
+  const readId = c.req.param("id") ?? "";
   await requireLeader(c.get("db"), readId, session.id);
   const { emails } = await views.readEmails(c.get("db"), readId, session.id);
-  await audit(c, "read.emails.export", { readId, count: emails.length });
+  await audit(c, action, { readId, count: emails.length });
+  return emails;
+}
+
+readRoutes.get("/reads/:id/emails", async (c) =>
+  c.json({ emails: await emailsOf(c, "read.emails.read") }),
+);
+
+readRoutes.post("/reads/:id/emails/export", rateLimit("write"), async (c) => {
+  const readId = c.req.param("id");
+  const emails = await emailsOf(c, "read.emails.export");
   const rows = emails.map((e) => ({
     name: e.name,
     email: e.email,

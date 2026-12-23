@@ -11,5 +11,10 @@ export function relativeTime(at: string | number): string {
   const day = Math.floor(hr / 24);
   if (day === 1) return "yesterday";
   if (day < 7) return `${day}d ago`;
-  return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const thisYear = new Date(t).getFullYear() === new Date(now).getFullYear();
+  return new Date(t).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: thisYear ? undefined : "numeric",
+  });
 }

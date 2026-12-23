@@ -5,7 +5,7 @@ import { PersonRow } from "@/components/profile/person-row";
 import { BackHeader } from "@/components/ui/back-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { SheetError } from "@/components/ui/form-field";
+import { Problem } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
@@ -24,7 +24,7 @@ export default function BlockedPeopleScreen() {
           <ActivityIndicator color={colors.brandUi} />
         </View>
       ) : !blocks.data ? (
-        <ErrorState onRetry={() => void blocks.refetch()} />
+        <ErrorState query={blocks} />
       ) : blocked.length === 0 ? (
         <EmptyState
           icon={<Prohibit color={colors.brandUi} size={28} />}
@@ -58,7 +58,7 @@ export default function BlockedPeopleScreen() {
               }
             />
           ))}
-          {block.error ? <SheetError message={block.error} /> : null}
+          <Problem error={block.error} />
         </ScrollView>
       )}
     </Screen>

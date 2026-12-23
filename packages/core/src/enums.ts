@@ -1,36 +1,22 @@
-// Single source of truth for every text-enum column; each `*Values` tuple feeds a zod enum and Drizzle column typing.
+// The values of every text-enum column, as zod enums. A list a screen needs too is declared in @foxing/types.
+import { GROUP_BELLS, HIGHLIGHT_COLORS, REACTION_TARGETS, REPORT_TARGETS } from "@foxing/types";
 import { z } from "zod";
 
 const tuple = <T extends readonly [string, ...string[]]>(v: T) => v;
 
-export const sourceTypeValues = tuple(["catalog", "community", "upload", "release"] as const);
-export const sourceType = z.enum(sourceTypeValues);
-export type SourceType = z.infer<typeof sourceType>;
+export const sourceType = z.enum(["catalog", "community", "upload", "release"]);
 
-export const pacingValues = tuple(["slow", "medium", "fast"] as const);
-export const pacing = z.enum(pacingValues);
+export const pacing = z.enum(["slow", "medium", "fast"]);
 
-export const subscriptionTierValues = tuple(["free", "plus"] as const);
-export const subscriptionTier = z.enum(subscriptionTierValues);
-export type SubscriptionTier = z.infer<typeof subscriptionTier>;
+export const subscriptionTier = z.enum(["free", "plus"]);
 
-export const userBookStatusValues = tuple([
-  "want",
-  "reading",
-  "finished",
-  "paused",
-  "abandoned",
-] as const);
-export const userBookStatus = z.enum(userBookStatusValues);
+export const userBookStatus = z.enum(["want", "reading", "finished", "paused", "abandoned"]);
 export type UserBookStatus = z.infer<typeof userBookStatus>;
 
-export const diaryVisibilityValues = tuple(["private", "friends", "public"] as const);
-export const diaryVisibility = z.enum(diaryVisibilityValues);
+export const diaryVisibility = z.enum(["private", "friends", "public"]);
 
-export const goalTypeValues = tuple(["books", "pages", "minutes"] as const);
-export const goalType = z.enum(goalTypeValues);
-export const goalPeriodValues = tuple(["year", "month", "week"] as const);
-export const goalPeriod = z.enum(goalPeriodValues);
+export const goalType = z.enum(["books"]);
+export const goalPeriod = z.enum(["year", "month", "week"]);
 
 export const annotationTypeValues = tuple([
   "highlight",
@@ -42,47 +28,18 @@ export const annotationTypeValues = tuple([
 export const annotationType = z.enum(annotationTypeValues);
 export type AnnotationType = z.infer<typeof annotationType>;
 
-export const annotationVisibilityValues = tuple(["private", "friends", "club", "public"] as const);
-export const annotationVisibility = z.enum(annotationVisibilityValues);
-export type AnnotationVisibility = z.infer<typeof annotationVisibility>;
+// `club` is on notes from before reads; no write takes it.
+export const noteVisibility = z.enum(["private", "friends", "read", "public"]);
+export type NoteVisibility = z.infer<typeof noteVisibility>;
 
-// The 7 semantic highlight colors; keys match the mobile palette so annotations.color round-trips web <-> mobile.
-export const highlightColorValues = tuple([
-  "amber",
-  "auburn",
-  "yellow",
-  "sage",
-  "cobalt",
-  "crimson",
-  "purple",
-] as const);
-export const highlightColor = z.enum(highlightColorValues);
-export type HighlightColor = z.infer<typeof highlightColor>;
+export const highlightColor = z.enum(HIGHLIGHT_COLORS);
+export type { HighlightColor } from "@foxing/types";
 
-export const reactionTargetValues = tuple([
-  "annotation",
-  "club_post",
-  "club_thread",
-  "diary_entry",
-  "reading_list",
-  "journal_post",
-] as const);
-export const reactionTarget = z.enum(reactionTargetValues);
+export const reactionTarget = z.enum(REACTION_TARGETS);
 
-export const saveTargetValues = tuple([
-  "annotation",
-  "club_post",
-  "club_thread",
-  "journal_post",
-  "reading_list",
-  "book",
-] as const);
-export const saveTarget = z.enum(saveTargetValues);
+export const clubVisibility = z.enum(["public", "private"]);
 
-export const clubVisibilityValues = tuple(["public", "private"] as const);
-export const clubVisibility = z.enum(clubVisibilityValues);
-
-export const clubMemberStatusValues = tuple([
+export const clubMemberStatus = z.enum([
   "active",
   "invited",
   "requested",
@@ -92,44 +49,25 @@ export const clubMemberStatusValues = tuple([
   "ended",
   "banned",
   "left",
-] as const);
-export const clubMemberStatus = z.enum(clubMemberStatusValues);
+]);
 export type ClubMemberStatus = z.infer<typeof clubMemberStatus>;
 
-export const clubMemberRoleValues = tuple(["owner", "moderator", "member"] as const);
-export const clubMemberRole = z.enum(clubMemberRoleValues);
+export const clubMemberRole = z.enum(["owner", "moderator", "member"]);
 export type ClubMemberRole = z.infer<typeof clubMemberRole>;
 
-export const clubThreadTypeValues = tuple(["discussion", "announcement"] as const);
-export const clubThreadType = z.enum(clubThreadTypeValues);
+export const clubThreadType = z.enum(["discussion", "announcement"]);
 
-export const pollTypeValues = tuple(["single", "irv"] as const);
-export const pollType = z.enum(pollTypeValues);
+export const pollType = z.enum(["single", "irv"]);
 
-export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as const);
-export const meetingType = z.enum(meetingTypeValues);
-export const meetingKindValues = tuple(["meeting", "reading_hour", "writing_hour"] as const);
-export const meetingKind = z.enum(meetingKindValues);
-export const groupBell = z.enum(["all", "replies", "off"]);
+export const meetingType = z.enum(["virtual", "in_person", "hybrid"]);
+export const meetingKind = z.enum(["meeting", "reading_hour", "writing_hour"]);
+export const groupBell = z.enum(GROUP_BELLS);
 export type GroupBell = z.infer<typeof groupBell>;
-export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 /** A repeat makes this meeting and the next three. */
 export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
-export const rsvpStatus = z.enum(rsvpStatusValues);
+export const rsvpStatus = z.enum(["going", "maybe", "not_going"]);
 
-export const reportTargetValues = tuple([
-  "club_post",
-  "club_thread",
-  "annotation",
-  "profile",
-  "book_review",
-  "reader_list",
-  "ai_answer", // a companion answer, reported by the reader it was written for
-  "read", // the read itself: it is about its leader, so it goes to the admin alone
-  "video_call", // a person in a meeting's video room; the id is "<meeting id>:<their user id>"
-  "message", // a one-to-one message, reported by the reader it was sent to: it goes to the admin alone
-] as const);
-export const reportTarget = z.enum(reportTargetValues);
+export const reportTarget = z.enum(REPORT_TARGETS);
 
 export type ReportTarget = z.infer<typeof reportTarget>;
 
@@ -145,31 +83,22 @@ export const reportReasonValues = tuple([
 ] as const);
 export const reportReason = z.enum(reportReasonValues);
 
-export const reportStatusValues = tuple(["open", "actioned", "dismissed"] as const);
-export const reportStatus = z.enum(reportStatusValues);
-
-export const pushPlatformValues = tuple(["ios", "android"] as const);
-export const pushPlatform = z.enum(pushPlatformValues);
-
-export const companionRoleValues = tuple(["user", "assistant"] as const);
-export const companionRole = z.enum(companionRoleValues);
+export const pushPlatform = z.enum(["ios", "android"]);
 
 // Emitted only by the core event emitter; add a value when a new emit() call needs it.
-export const activityTypeValues = tuple([
+export const activityType = z.enum([
   "started_book",
   "finished_book",
   "rated",
   "reviewed",
   "highlighted",
-  "badge_earned",
   "joined_club",
   "list_created",
   "profile_onboarded",
-] as const);
-export const activityType = z.enum(activityTypeValues);
+]);
 export type ActivityType = z.infer<typeof activityType>;
 
-export const notificationTypeValues = tuple([
+export const notificationType = z.enum([
   "new_follower",
   "club_request",
   "club_approval",
@@ -181,13 +110,11 @@ export const notificationTypeValues = tuple([
   "meeting_reminder",
   "announcement",
   "reaction",
-  "badge_earned",
   "goal_met",
   "chapter_open",
   "leader_note",
   "read_starting",
   "seat_confirmed",
-  "seat_approved",
   "seat_invited",
   "payment_problem",
   "read_changed",
@@ -201,6 +128,17 @@ export const notificationTypeValues = tuple([
   "payout_problem",
   "report_received",
   "report_urgent",
-] as const);
-export const notificationType = z.enum(notificationTypeValues);
+]);
 export type NotificationType = z.infer<typeof notificationType>;
+
+/** The languages Translate offers. The name goes into the system prompt, so it is one of these, never free text a reader could write instructions in. */
+export const translateLanguageValues = tuple([
+  "English",
+  "Spanish",
+  "French",
+  "German",
+  "Italian",
+  "Japanese",
+  "Mandarin",
+] as const);
+export const translateLanguage = z.enum(translateLanguageValues);

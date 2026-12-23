@@ -1,3 +1,4 @@
+import { keys } from "@foxing/client";
 import { STATE_WORDS, useAllConversations, useMessages } from "@foxing/client/messages";
 import { personName } from "@foxing/client/read-words";
 import type { ConversationItem } from "@foxing/types";
@@ -5,9 +6,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { MessagesSwitch } from "@/components/messages/messages-switch";
 import { NewMessage } from "@/components/messages/new-message";
-import { Heading, Line } from "@/components/reads/lead-ui";
+import { Heading, Line, ShowMore } from "@/components/ui/form-parts";
 import { BackHeader } from "@/components/ui/back-header";
-import { Button } from "@/components/ui/button";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Screen } from "@/components/ui/screen";
@@ -60,7 +60,7 @@ export default function MessagesScreen() {
   return (
     <Screen>
       <BackHeader title="Messages" />
-      <PullScroll refresh={[["messages"]]} inset={16} keyboard>
+      <PullScroll refresh={[keys.messages]} inset={16} keyboard>
         <View style={{ gap: 18, paddingBottom: 32 }}>
           <MessagesSwitch on={page.on} adult={page.adult} />
           {page.on ? <NewMessage key={to ?? ""} to={to ?? null} /> : null}
@@ -78,14 +78,7 @@ export default function MessagesScreen() {
             {rest.map((c) => (
               <Row key={c.id} c={c} />
             ))}
-            {more.hasNextPage ? (
-              <Button
-                quiet
-                label={more.isFetchNextPageError ? "The rest did not load. Try again" : "Show more"}
-                disabled={more.isFetchingNextPage}
-                onPress={() => void more.fetchNextPage()}
-              />
-            ) : null}
+            <ShowMore list={more} />
           </View>
         </View>
       </PullScroll>

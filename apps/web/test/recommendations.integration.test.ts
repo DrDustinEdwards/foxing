@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { createDb, getRecommendations, schema } from "@foxing/core";
 import type { StructuredCaller } from "@foxing/core";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { suggestedBooks } from "../app/lib/recommendations.server";
 import { seedUser } from "./test-api";
@@ -100,18 +100,13 @@ describe("getRecommendations - data tiers (no AI)", () => {
 
   it("boosts a returning author from reading history with a 'More from' reason", async () => {
     await seedUser("hist", "free", { favoriteGenres: null });
-    await db().insert(schema.userBooks).values({
-      id: "ub-fin",
-      userId: "hist",
-      bookId: "b0",
-      status: "finished",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    await db()
+      .insert(schema.userBooks)
+      .values(["b0", "b1"].map((bookId) => ({ userId: "hist", bookId, status: "finished" })));
     await db()
       .update(schema.books)
       .set({ author: "Mary Shelley" })
-      .where(eq(schema.books.id, "b0"));
+      .where(inArray(schema.books.id, ["b0", "b1"]));
 
     const set = await getRecommendations(db(), "hist", { caller: null, kv: env.APP_KV });
     const shelley = set.recommendations.find((r) => r.bookId === "shelley-extra");
