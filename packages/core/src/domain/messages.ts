@@ -49,6 +49,7 @@ async function share(db: Db, a: string, b: string): Promise<boolean> {
       and(
         eq(clubMembers.userId, a),
         eq(theirs.userId, b),
+        or(eq(clubs.isWriter, false), eq(clubs.creatorId, a), eq(clubs.creatorId, b)),
         eq(clubMembers.status, "active"),
         eq(theirs.status, "active"),
         isNotNull(clubs.publishedAt),
@@ -274,6 +275,7 @@ export async function messagePeople(db: Db, me: string): Promise<W.MessagePeople
       and(
         eq(clubMembers.userId, me),
         ne(theirs.userId, me),
+        or(eq(clubs.isWriter, false), eq(clubs.creatorId, me), eq(clubs.creatorId, theirs.userId)),
         eq(clubMembers.status, "active"),
         eq(theirs.status, "active"),
         isNotNull(clubs.publishedAt),

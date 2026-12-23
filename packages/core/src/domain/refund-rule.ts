@@ -38,6 +38,8 @@ export function refundableCents(a: {
   dues?: boolean;
   /** The book an order bought, taken down by Foxing: its buyer can no longer open it. */
   bookClosed?: boolean;
+  /** The order is a membership of a writer's page. */
+  membership?: boolean;
   /** When the meeting a ticket is for begins: never, once it is called off. Null when the meeting is gone. */
   meetingAt?: number | null;
 }): number {
@@ -55,19 +57,28 @@ export function refundableCents(a: {
     return a.order.forUserId ? 0 : left;
   // The newest payment of a month or year now past due bought the one before it, which has been had.
   if (a.order.status === "past_due" && recurs(a.order.priceKind)) return 0;
+  // What is left of a paid month or year, counted in whole days, less what has already gone back.
+  const unusedCents = (end: number, days: number, paid: number, back: number) =>
+    Math.max(
+      0,
+      Math.ceil((paid * Math.min(days, Math.max(0, Math.floor((end - a.now) / DAY)))) / days) -
+        back,
+    );
+  const { amountCents, refundedCents } = a.payment;
+  const end = a.order.periodEnd?.getTime();
+  const days = periodDays(a.order.priceKind);
   if (a.dues) {
-    const end = a.order.periodEnd?.getTime();
-    const days = periodDays(a.order.priceKind);
     const start = a.order.kind === "gift" && end ? end - days * DAY : paidAt;
     if (a.now - start <= SELF_PACED_REFUND_MS) return left;
     if (a.by === "buyer" || !end) return 0;
-    const unused = Math.min(days, Math.max(0, Math.floor((end - a.now) / DAY)));
-    return Math.max(
-      0,
-      Math.ceil((a.payment.amountCents * unused) / days) - a.payment.refundedCents,
-    );
+    return unusedCents(end, days, amountCents, refundedCents);
   }
-  if (recurs(a.order.priceKind)) return (a.clock.lastOpenedAt ?? 0) < paidAt ? left : 0;
+  if (recurs(a.order.priceKind)) {
+    if ((a.clock.lastOpenedAt ?? 0) < paidAt) return left;
+    // A membership the writer's side ends early gives back the days not had.
+    if (!a.membership || a.by === "buyer" || !end) return 0;
+    return unusedCents(end, days, amountCents, refundedCents);
+  }
   if (a.selfPaced) return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
   if (a.clock.opened < 2) return left;
   if (a.by === "buyer") return 0;
@@ -132,6 +143,7 @@ export async function refundable(
     finished,
     now: now.getTime(),
     dues: !club.currentBookId && !club.clubId && !club.isWriter,
+    membership: club.isWriter,
     meetingAt: meeting?.isCancelled ? Infinity : (meeting?.meetingDate.getTime() ?? null),
   });
 }

@@ -2,6 +2,7 @@
 // its members are its seats, and `read_chapters` on that row holds when each chapter opens to them. A release is on the page while
 // `free_chapters` is set: that many of its first chapters are free to everyone as they open, and the rest `free_after_days` later, or
 // never. A release its writer took off the page, or withdrew, is closed there to members too, so it can go to Amazon's KDP Select.
+import { listChapters } from "./chapters";
 import { and, eq, inArray } from "drizzle-orm";
 import { chunked, type Db } from "../db";
 import { bookChapters, type books, clubMembers, clubs, profiles, readChapters } from "../schema";
@@ -130,6 +131,12 @@ export async function pageAccess(
   if (!viewer?.member && !viewer?.free) return new Set();
   const chapters = (await pageChapters(db, viewer.page.id, [book])).get(book.id) ?? [];
   return new Set(chapters.filter((c) => openTo(c, viewer, now)).map((c) => c.chapterId));
+}
+
+/** Whether every chapter of a book is written: one with a draft in it is not sold. */
+export async function isFinished(db: Db, bookId: string): Promise<boolean> {
+  const chapters = await listChapters(db, bookId);
+  return chapters.length > 0 && chapters.every((c) => c.status === "ready");
 }
 
 /** Whether this person may support this writer: anyone who can see the page, which for a closed one is its members. */

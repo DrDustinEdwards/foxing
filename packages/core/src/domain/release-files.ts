@@ -2,11 +2,13 @@
 import { toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { and, eq } from "drizzle-orm";
+import { ownsBook } from "../repositories/bought";
 import { type Db } from "../db";
-import { bookRights, books } from "../schema";
+import { bookRights, books, clubMembers, clubs } from "../schema";
 import { epubStream } from "./book-file";
 import { listChapters } from "./chapters";
 import { domainErrors } from "./errors";
+import { holdsSeat } from "./membership";
 import { bookAccess, BOOK_INDEX_FILES, mayOpenChapter } from "./read-gate";
 import {
   releaseEpubFiles,
@@ -72,6 +74,17 @@ async function packed(db: Db, bucket: R2Bucket, book: Book, chapters: Chapter[])
   };
 }
 
+/** Whether this person bought the book, or holds a seat in a read of it. */
+async function hasFile(db: Db, bookId: string, userId: string): Promise<boolean> {
+  if (await ownsBook(db, bookId, userId)) return true;
+  const seats = await db
+    .select({ status: clubMembers.status })
+    .from(clubMembers)
+    .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))
+    .where(and(eq(clubMembers.userId, userId), eq(clubs.currentBookId, bookId)));
+  return seats.some((s) => holdsSeat(s.status));
+}
+
 /**
  * The finished book as one EPUB: for its writer at any time, and for a seat once every chapter of their read has opened. It is also the
  * file that goes to print.
@@ -90,6 +103,9 @@ export async function releaseEpub(
   const access = book && (book.addedBy === viewerId ? "all" : await bookAccess(db, viewerId, book));
   const chapters = book ? await readyChapters(db, book.id) : [];
   if (!book || !access || !chapters.every((c) => mayOpenChapter(access, c.id)))
+    throw domainErrors.notFound("Release not found.");
+  // What a writer's page opens, to members or to anyone, is read here: the file is what the writer sells.
+  if (book.addedBy !== viewerId && !(await hasFile(db, book.id, viewerId)))
     throw domainErrors.notFound("Release not found.");
   if (chapters.length === 0) throw domainErrors.conflict("No chapter is ready yet.");
   return {

@@ -449,7 +449,12 @@ export function paidStmts(
         // its payment goes back. A class's order has no buyer to seat.
         status: sql`CASE WHEN ${order.priceKind} != 'group' AND (${order.userId} IS NULL OR EXISTS (
           SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId} AND status = 'banned'
-        )) THEN 'expired' ELSE 'paid' END`,
+        )) OR (${order.kind} = 'book' AND (NOT EXISTS (
+          SELECT 1 FROM books WHERE id = ${order.bookId} AND free_chapters IS NOT NULL AND price_cents IS NOT NULL AND withdrawn_at IS NULL
+        ) OR EXISTS (
+          SELECT 1 FROM orders o WHERE o.kind = 'book' AND o.book_id = ${order.bookId} AND o.user_id = ${order.userId}
+            AND o.id != ${order.id} AND o.status IN ('paid', 'disputed')
+        ))) THEN 'expired' ELSE 'paid' END`,
         updatedAt: now,
       })
       .where(and(eq(orders.id, order.id), eq(orders.status, "pending"))),

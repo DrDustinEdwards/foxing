@@ -8,6 +8,7 @@ import {
   catalogRepo,
   deleteAccount,
   releasesDomain,
+  writersDomain,
   uploadFilesOf,
   messagesDomain,
   safetyRepo,
@@ -394,6 +395,15 @@ adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), async (c) =
   );
   found(await releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id));
   await audit(c, "release.withdraw", { id, reason });
+  return c.json({ ok: true });
+});
+
+// Closes the whole page of this release's writer: memberships end and nothing there is read or sold.
+adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), async (c) => {
+  requireAdmin(c);
+  const id = c.req.param("id");
+  found(await writersDomain.closePageAsAdmin(c.get("db"), id, readBilling(c)));
+  await audit(c, "writer.close", { id });
   return c.json({ ok: true });
 });
 

@@ -117,7 +117,8 @@ export type SeatChapter = {
 export async function seatChapters(db: Db, userIds: string[]): Promise<SeatChapter[]> {
   if (userIds.length === 0) return [];
   const trip = sql`(SELECT ${readThroughs.id} FROM ${readThroughs}
-    WHERE ${readThroughs.userId} = ${clubMembers.userId} AND ${readThroughs.bookId} = ${clubs.currentBookId}
+    WHERE ${readThroughs.userId} = ${clubMembers.userId}
+      AND ${readThroughs.bookId} = coalesce(${clubs.currentBookId}, ${bookChapters.bookId})
     ORDER BY ${readThroughs.startedAt} DESC LIMIT 1)`;
   return db
     .select({
@@ -139,6 +140,7 @@ export async function seatChapters(db: Db, userIds: string[]): Promise<SeatChapt
       bookChapters,
       and(eq(bookChapters.id, readChapters.chapterId), eq(bookChapters.status, "ready")),
     )
+    .innerJoin(books, eq(books.id, bookChapters.bookId))
     .leftJoin(
       readerChapters,
       and(
@@ -147,7 +149,14 @@ export async function seatChapters(db: Db, userIds: string[]): Promise<SeatChapt
         sql`${readerChapters.readThroughId} = ${trip}`,
       ),
     )
-    .where(and(inList(clubMembers.userId, userIds), inList(clubMembers.status, SEATED), running))
+    .where(
+      and(
+        inList(clubMembers.userId, userIds),
+        inList(clubMembers.status, SEATED),
+        running,
+        sql`(${clubs.isWriter} = 0 OR (${books.freeChapters} IS NOT NULL AND ${books.withdrawnAt} IS NULL))`,
+      ),
+    )
     .orderBy(asc(readChapters.clubId), asc(readChapters.position));
 }
 

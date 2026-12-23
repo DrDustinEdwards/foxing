@@ -4,7 +4,7 @@ import type * as W from "@foxing/types";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { bookRef } from "../domain/release-books";
-import { isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
+import { isFinished, isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
 import { writerRow } from "../domain/writers";
 import { ownsBook } from "../repositories/bought";
 import * as clubsRepo from "../repositories/clubs";
@@ -88,7 +88,9 @@ export async function writerPage(
   const { page } = viewer;
   const isOwner = viewerId === profile.id;
   if (page.visibility !== "public" && !viewer.member && !isOwner) return null;
-  if (viewerId && !isOwner && (await blockedPair(db, viewerId, profile.id))) return null;
+  // A member keeps their page across a block: it holds the only control that stops their payments.
+  if (viewerId && !isOwner && !viewer.member && (await blockedPair(db, viewerId, profile.id)))
+    return null;
 
   const releases = await db
     .select()
@@ -96,6 +98,8 @@ export async function writerPage(
     .where(and(eq(books.addedBy, profile.id), eq(books.sourceType, "release")))
     .orderBy(desc(books.createdAt));
   const onPage = releases.filter(isOnPage);
+  const finished = new Set<string>();
+  for (const b of onPage) if (await isFinished(db, b.id)) finished.add(b.id);
   const [chapters, reads, recommends, follow, seat, me, pays, orders] = await Promise.all([
     pageChapters(db, page.id, onPage),
     db
@@ -149,7 +153,7 @@ export async function writerPage(
       freeChapters: b.freeChapters ?? 0,
       freeAfterDays: b.freeAfterDays,
       openToClubs: b.openToClubs,
-      price: pays ? seatPrice(b.priceCents, "once") : null,
+      price: pays && finished.has(b.id) ? seatPrice(b.priceCents, "once") : null,
       isBought: bought.has(b.id),
       chapters: (chapters.get(b.id) ?? [])
         .filter((c) => c.opensAt)
@@ -287,7 +291,7 @@ export async function afterChapter(
     isFollowing: !!follow,
     isMember: viewer.member,
     hasMembership: !!viewer.page.priceCents,
-    canBuy: !!book.priceCents && !owned,
+    canBuy: !!book.priceCents && !owned && (await isFinished(db, book.id)),
     recommends,
   };
 }

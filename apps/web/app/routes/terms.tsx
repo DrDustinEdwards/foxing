@@ -123,9 +123,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          You must be 18 or over to pay a writer. A membership renews each month at the price on the
-          writer's page until you stop it, and it then lasts to the end of the month you paid for.
-          You can have a month's payment back if no chapter has opened since you paid it. A one-time
+          You must be 18 or over to pay a writer. A membership renews each month at the price you
+          joined at until you stop it, and it then lasts to the end of the month you paid for. You
+          can have a month's payment back if no chapter has opened since you paid it. A one-time
           support payment buys nothing and is returned only if the writer returns it.
         </p>
         <p>

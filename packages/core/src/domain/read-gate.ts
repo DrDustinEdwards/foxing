@@ -313,8 +313,12 @@ export async function bookAccess(
   if (kind === "listing") return null;
   if (kind === "upload") return !!viewerId && book.addedBy === viewerId ? "all" : null;
   if (book.withdrawnBy === "admin") return null;
-  if (viewerId && (book.addedBy === viewerId || (await ownsBook(db, book.id, viewerId))))
-    return "all";
+  if (viewerId && book.addedBy === viewerId) return "all";
+  // A buyer has the finished book: every ready chapter, never one still being written.
+  if (viewerId && (await ownsBook(db, book.id, viewerId)))
+    return new Set(
+      (await listChapters(db, book.id)).filter((c) => c.status === "ready").map((c) => c.id),
+    );
 
   const open = await pageAccess(db, viewerId, book, now);
   const onPage = open.size > 0 ? open : null;

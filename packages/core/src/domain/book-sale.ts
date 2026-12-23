@@ -7,7 +7,7 @@ import { type Buyer, type OpenedCheckout, priceFor } from "./checkout";
 import { type Ctx, sell } from "./club-money";
 import { domainErrors } from "./errors";
 import type { Money } from "./orders";
-import { isOnPage, requireSupporter } from "./writer-page";
+import { isFinished, isOnPage, requireSupporter } from "./writer-page";
 import { writerRow } from "./writers";
 
 /** POST /releases/:id/checkout: buys the finished ebook from its writer's page. It is the buyer's to keep, whatever its writer does next. */
@@ -21,7 +21,8 @@ export async function startBookCheckout(
   const page = book?.addedBy && isOnPage(book) ? await writerRow(m.db, book.addedBy) : null;
   if (!page) throw domainErrors.notFound("Book not found.");
   await requireSupporter(m.db, page, buyer.userId);
-  if (!book.priceCents) throw domainErrors.conflict("This book is not for sale.");
+  if (!book.priceCents || !(await isFinished(m.db, bookId)))
+    throw domainErrors.conflict("This book is not for sale.");
   if (await boughtRepo.ownsBook(m.db, bookId, buyer.userId))
     throw domainErrors.conflict("You already have this book.");
   return sell(m, buyer, page, ctx, {

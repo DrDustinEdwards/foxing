@@ -422,7 +422,7 @@ export async function canTakeOver(
   read: Read,
   seat: { userId: string; status: string; role: string } | null,
   billing: SeatBilling,
-): Promise<"ok" | "no_seat" | "own_release" | "payouts"> {
+): Promise<"ok" | "no_seat" | "own_release" | "writer" | "payouts"> {
   if (!seat || seat.userId === read.creatorId || !isActiveMember(seat.status)) return "no_seat";
   if (read.isWriter) return "own_release";
   if (read.currentBookId) {
@@ -430,8 +430,10 @@ export async function canTakeOver(
       .select({ sourceType: books.sourceType, addedBy: books.addedBy })
       .from(books)
       .where(eq(books.id, read.currentBookId));
-    if (book && bookKind(book) === "release" && book.addedBy === read.creatorId)
-      return "own_release";
+    const release = !!book && bookKind(book) === "release";
+    if (release && book.addedBy === read.creatorId) return "own_release";
+    // Its leader's reads open the text, so the writer leading this one would give the whole book to everyone in it.
+    if (release && book.addedBy === seat.userId) return "writer";
   }
   if (!read.priceCents) return "ok";
   const paid = canModerate(seat.role as "member") && (await billing.payoutsEnabled(seat.userId));
@@ -452,6 +454,8 @@ export async function handOverRead(
   if (answer === "own_release") {
     throw domainErrors.conflict("A read of your own release cannot be handed over.");
   }
+  if (answer === "writer")
+    throw domainErrors.conflict("A read cannot be handed to the writer of its book.");
   if (answer === "payouts") {
     throw domainErrors.payoutsRequired(
       "A read with a price can only go to a co-leader who has set up payouts.",

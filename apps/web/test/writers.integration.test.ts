@@ -1,13 +1,6 @@
 import { env } from "cloudflare:test";
-import {
-  canOpenBookFile,
-  dailyMessage,
-  readGate,
-  releasesDomain,
-  schema,
-  views,
-} from "@foxing/core";
-import type { MyWriterPage, Order, ReleasePage, WriterPage, WritersIndex } from "@foxing/types";
+import { dailyMessage, readGate, releasesDomain, schema, views } from "@foxing/core";
+import type { Order, WritersIndex } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,8 +8,6 @@ import {
   buySeat,
   DAY,
   db,
-  type Fake,
-  fakeStripe,
   json,
   leaderOf,
   orderOf,
@@ -26,98 +17,27 @@ import {
   seatOf,
   sweep,
 } from "./money";
-import { callApi, seedUser } from "./test-api";
+import { seedUser } from "./test-api";
+
+import {
+  as,
+  bought,
+  buy,
+  f,
+  opens,
+  pageOf,
+  putOn,
+  release,
+  setPage,
+  writer,
+  freshWriters,
+  openEveryChapter,
+} from "./writers-kit";
 
 // How writers earn, against local D1 and R2: the writer's page and what it opens to whom, the monthly membership on the seats and
 // orders reads already use, followers and the emails they share, recommendations, the lists, the daily message and the text export.
 
-let f: Fake;
-const as = (user: string | undefined, path: string, method = "GET", body?: unknown) =>
-  callApi(f.api, path, { method, user, body });
-const PAGE = { about: "Sea stories.", adultsOnly: false, isOpen: true, price: { cents: 500 } };
-const setPage = (over: object = {}, user = "ada") =>
-  as(user, "/writers/me", "PUT", { ...PAGE, ...over });
-
-/** An adult writer who can be paid, with an open page and a membership. */
-async function writer(id = "ada", over: object = {}) {
-  await adult(id);
-  await db()
-    .insert(schema.leaderAccounts)
-    .values({
-      userId: id,
-      stripeAccountId: `acct_${id}`,
-      status: "enabled",
-      payoutsEnabled: true,
-      currency: "usd",
-    });
-  const res = await setPage(over, id);
-  expect(res.status).toBe(200);
-  return (await json<MyWriterPage>(res)).page!.id;
-}
-
-/** A release with this many ready chapters, said not to be in KDP Select. */
-async function release(chapters = 3, user = "ada", title = "The Salt Road") {
-  const rights = { basis: "own_work", statement: "I wrote it." };
-  const made = await as(user, "/releases", "POST", {
-    title,
-    author: "Ada",
-    language: "en",
-    aiAllowed: false,
-    rights,
-  });
-  const { book } = (await json<{ release: ReleasePage }>(made)).release;
-  const ids: string[] = [];
-  for (let i = 1; i <= chapters; i++) {
-    const res = await as(user, `/releases/${book.id}/chapters`, "POST", {
-      title: `Chapter ${i}`,
-      format: "markdown",
-      content: `Words of chapter ${i}.`,
-      status: "ready",
-    });
-    ids.push((await json<{ chapter: { id: string } }>(res)).chapter.id);
-  }
-  await as(user, `/releases/${book.id}`, "PATCH", { notInSelect: true });
-  return { ...book, ids };
-}
-
-const putOn = (
-  book: { id: string; ids: string[] },
-  over: object = {},
-  days: (number | null)[] = book.ids.map(() => 0),
-  user = "ada",
-) =>
-  as(user, `/releases/${book.id}/page`, "PUT", {
-    freeChapters: 1,
-    freeAfterDays: null,
-    priceCents: null,
-    chapters: book.ids.map((chapterId, i) => ({
-      chapterId,
-      opensAt: days[i] === null ? null : Date.now() + days[i]! * DAY,
-    })),
-    ...over,
-  });
-
-const opens = (
-  viewer: string | null,
-  book: { slug: string; ids: string[] },
-  at = Date.now() + 1000,
-) =>
-  Promise.all(
-    book.ids.map((id) => canOpenBookFile(db(), viewer, book.slug, `ch-${id}.xhtml`, new Date(at))),
-  );
-const pageOf = async (viewer?: string, name = "ada") => {
-  const res = await as(viewer, `/writers/${name}`);
-  return res.ok ? json<WriterPage>(res) : null;
-};
-
-beforeEach(async () => {
-  for (const t of [schema.reports, schema.blocks, schema.follows, schema.writerRecommendations])
-    await db().delete(t);
-  f = fakeStripe();
-  // One writer does more than a minute's writes across these tests; without a counter every one passes.
-  const { fetch } = f.api;
-  f.api.fetch = (req) => fetch(req, { ...env, RATE_LIMITER: undefined } as never);
-});
+beforeEach(freshWriters);
 
 describe("a writer's page", () => {
   it("opens the first chapters to anyone and the rest to members, through the one gate", async () => {
@@ -416,20 +336,6 @@ describe("a writer's money", () => {
     expect(f.asked.refunds).toHaveLength(2);
   });
 
-  const buy = (user: string, book: { id: string }) =>
-    post(f, `/releases/${book.id}/checkout`, user);
-  /** The writer's finished book at $4.99, its first chapter free and the rest for members, bought by `user`. */
-  async function bought(user = "ann") {
-    await writer();
-    const book = await release();
-    expect((await putOn(book, { priceCents: 499 })).status).toBe(200);
-    await adult(user);
-    const { orderId } = await json<{ orderId: string }>(await buy(user, book));
-    await paid(f, orderId);
-    await sweep(f);
-    return { book, orderId };
-  }
-
   it("sells the finished book, keeps 80% for the writer, and opens all of it to its buyer alone", async () => {
     const { book, orderId } = await bought();
     expect(f.asked.sessions[0]).toMatchObject({
@@ -620,16 +526,7 @@ describe("a club reading a writer's book", () => {
     const made = await start();
     expect(made.status).toBe(201);
     const { read } = await json<{ read: { id: string } }>(made);
-    await db()
-      .insert(schema.readChapters)
-      .values(
-        book.ids.map((chapterId, position) => ({
-          clubId: read.id,
-          chapterId,
-          position,
-          opensAt: new Date(Date.now() - 1000),
-        })),
-      );
+    await openEveryChapter(read.id, book);
     expect((await post(f, `/reads/${read.id}/publish`, "lea")).status).toBe(200);
     expect(await opens("lea", book)).toEqual([true, false, false]);
     const gate = (await readGate(db(), "lea", read.id))!;

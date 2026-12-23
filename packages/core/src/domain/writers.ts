@@ -69,6 +69,33 @@ export async function savePage(
   return saved ?? before;
 }
 
+/** An admin closes a page: memberships end with their unused days back, and nothing on it is read or sold until its writer puts it back. */
+export async function closePageAsAdmin(
+  db: Db,
+  bookId: string,
+  billing: Pick<SeatBilling, "closeReadBilling">,
+): Promise<boolean> {
+  const [release] = await db
+    .select({ addedBy: books.addedBy })
+    .from(books)
+    .where(and(eq(books.id, bookId), eq(books.sourceType, "release")));
+  const writerId = release?.addedBy;
+  const page = writerId ? await writerRow(db, writerId) : null;
+  if (!writerId || !page) return false;
+  await billing.closeReadBilling(page.id, "canceled");
+  await clubsRepo.updateClub(db, page.id, {
+    visibility: "private",
+    priceCents: null,
+    currency: null,
+    priceKind: null,
+  });
+  await db
+    .update(books)
+    .set({ freeChapters: null, freeAfterDays: null, priceCents: null, openToClubs: false })
+    .where(and(eq(books.addedBy, writerId), eq(books.sourceType, "release")));
+  return true;
+}
+
 async function requirePage(db: Db, writerId: string): Promise<clubsRepo.Club> {
   const page = await writerRow(db, writerId);
   if (!page) throw domainErrors.conflict("Set up your writer's page first.");
