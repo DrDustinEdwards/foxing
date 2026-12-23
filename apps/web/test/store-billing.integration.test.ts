@@ -58,6 +58,15 @@ const refunded = (ref: string) =>
 const setOrder = (id: string, values: Partial<typeof schema.orders.$inferInsert>) =>
   db().update(schema.orders).set(values).where(eq(schema.orders.id, id));
 
+/** Ann asks for a seat in read "r1" from the iPhone app, which gives up waiting for the sale. */
+async function gaveUp(f: Fake) {
+  await seedRead("r1");
+  await adult("ann");
+  const asked = await ask(f, "/reads/r1/checkout", "ann");
+  await setOrder(asked.orderId, { status: "expired" });
+  return asked;
+}
+
 const after = (days: number) => new Date(storePaysAt(new Date()).getTime() + days * DAY);
 
 describe("the price in the apps", () => {
@@ -335,10 +344,7 @@ describe("which order a sale pays", () => {
 
   it("closes the card checkout opened since for the same seat", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await adult("ann");
-    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
-    await setOrder(orderId, { status: "expired" });
+    const { orderId, productId } = await gaveUp(f);
     const card = await startSeat(f, "r1", "ann");
     expect(await report("ann", productId)).toBe("done");
     expect((await orderOf(orderId)).status).toBe("paid");
@@ -347,10 +353,7 @@ describe("which order a sale pays", () => {
 
   it("keeps closed an order for a read canceled since, and sends its leader nothing", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await adult("ann");
-    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
-    await setOrder(orderId, { status: "expired" });
+    const { orderId, productId } = await gaveUp(f);
     await db()
       .update(schema.clubs)
       .set({ cancelledAt: new Date() })
