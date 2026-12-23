@@ -18,7 +18,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
-import { type Db } from "../db";
+import { type Db, chunked } from "../db";
 import { bookOrders } from "../repositories/bought";
 import {
   bookChapters,
@@ -62,6 +62,14 @@ export const bookRef = (b: Book): W.BookRef => ({
   author: b.author,
   coverUrl: b.coverUrl,
 });
+
+export async function bookRefs(db: Db, sales: { bookId: string | null }[]): Promise<W.BookRef[]> {
+  const ids = sales.flatMap((s) => s.bookId ?? []);
+  const found: Book[] = [];
+  for (const some of chunked(ids))
+    found.push(...(await db.select().from(books).where(inArray(books.id, some))));
+  return found.map(bookRef);
+}
 
 export async function readIndex(bucket: R2Bucket, slug: string): Promise<ReleaseIndex> {
   const stored = await bucket.get(fileKey(slug, "index.json"));

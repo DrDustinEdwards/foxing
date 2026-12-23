@@ -14,13 +14,14 @@ import {
   TRIAL_DAYS,
   priceIdForPlan,
   recurs,
+  refundAsk,
+  taxCode,
   tierForStatus,
+  withTax,
 } from "../billing";
-import { inArray } from "drizzle-orm";
-import { type Db, chunked } from "../db";
+import type { Db } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
-import { books } from "../schema";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import {
@@ -34,7 +35,7 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { bookRef } from "./release-books";
+import { bookRefs } from "./release-books";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
@@ -47,13 +48,13 @@ const { adultRequired, readFull } = domainErrors;
 
 // What the apps see
 
-function view(order: Order, refundableNow: number, book: W.BookRef | null): W.Order {
+function view(order: Order, refundableNow: number, books: W.BookRef[]): W.Order {
   return {
     id: order.id,
     kind: order.kind as W.Order["kind"],
     readId: order.clubId,
     meetingId: order.meetingId,
-    book,
+    book: books.find((b) => b.id === order.bookId) ?? null,
     price: {
       cents: Math.round(order.amountCents / order.seatCount),
       currency: order.currency,
@@ -80,17 +81,15 @@ export async function orderViews(
     db,
     rows.map((o) => o.id),
   );
-  const sold = rows.flatMap((o) => o.bookId ?? []);
-  const refs: W.BookRef[] = [];
-  for (const ids of chunked(sold))
-    refs.push(...(await db.select().from(books).where(inArray(books.id, ids))).map(bookRef));
+  const refs = await bookRefs(db, rows);
   // Newest first, so the first payment found for an order is its newest.
   return Promise.all(
     rows.map(async (order) => {
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
       // A store's sale is the store's to give back.
       const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
-      return view(order, cents, refs.find((b) => b.id === order.bookId) ?? null);
+      // With its tax: what goes back to the card.
+      return view(order, payment ? withTax(payment, cents) : cents, refs);
     }),
   );
 }
@@ -174,7 +173,7 @@ export type SeatCheckout = {
   shareEmail?: boolean;
   code?: string;
   seatCount?: number;
-  invoice?: { payerName: string; payerEmail: string };
+  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 };
 
 /**
@@ -233,6 +232,7 @@ export async function startSeatCheckout(
         orderId: made.id,
         ...input.invoice,
         description: `${seatCount} seats in ${club.name}`,
+        taxCode: taxCode(made.kind),
         amountCents: made.amountCents,
         currency: made.currency,
         daysUntilDue: INVOICE_DAYS,
@@ -286,6 +286,7 @@ export async function startSeatCheckout(
         : group
           ? `Seat in ${club.name} (class)`
           : `Seat in ${club.name}`,
+      taxCode: taxCode(order.kind, club.isWriter),
       amountCents: club.priceCents,
       currency: "usd",
       monthly: recurs(club.priceKind),
@@ -326,12 +327,12 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
     const total = payment.refundedCents + cents;
     await m.client.createRefund({
       paymentIntentId: payment.stripePaymentIntentId,
-      amountCents: cents,
+      amountCents: refundAsk(payment, total),
       // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
       // with another amount, which Stripe would refuse.
       idempotencyKey: `refund:${payment.id}:${total}:${cents}`,
     });
-    await applyRefund(m.db, payment.stripePaymentIntentId, total, now);
+    await applyRefund(m.db, payment.stripePaymentIntentId, withTax(payment, total), now);
   }
   // Also when the month was refunded by an earlier try that could not then stop the subscription.
   const refunded = payment ? payment.refundedCents >= payment.amountCents : false;

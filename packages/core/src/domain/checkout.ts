@@ -125,6 +125,21 @@ export async function openCheckout(
   }
 }
 
+/**
+ * A new pending order. A book's is claimed, so the one already open is found; a meeting's second tab is refused by the unique index on
+ * its pending orders.
+ */
+export async function newOrder(
+  db: Db,
+  values: Parameters<typeof claimOrder>[1],
+  now: Date,
+): ReturnType<typeof claimOrder> {
+  if (values.bookId) return claimOrder(db, values, now);
+  return ordersRepo.insertOrder(db, values).catch(() => {
+    throw checkoutOpen();
+  });
+}
+
 /** The buyer's pending order for this thing, made now or found: the unique index on pending orders is the claim. */
 export async function claimOrder(
   db: Db,
