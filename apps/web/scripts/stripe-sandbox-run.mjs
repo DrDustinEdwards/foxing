@@ -227,9 +227,9 @@ function skip(what, err) {
 /** A club of the house's with this price; returns its id. */
 async function club(price) {
   const made = await must("house", "POST", "/clubs", {
-    name: `Sandbox ${price.kind} ${run}`,
+    name: `Sandbox ${price?.kind ?? "free"} ${run}`,
     visibility: "public",
-    price: { currency: "usd", ...price },
+    ...(price && { price: { currency: "usd", ...price } }),
   });
   return made.club.id;
 }
@@ -461,6 +461,28 @@ const scenarios = {
     check("the account deletes", gone.status < 300, `${gone.status}`);
     const at = await stripe("GET", `customers/${customer}`);
     check("deleting the account deletes the Stripe customer", at.deleted === true);
+  },
+
+  /** A club with no price of its own: a donation, and a ticket to a meeting, on Stripe's page. */
+  async free() {
+    const id = await club(null);
+    await must("ivy", "POST", `/reads/${id}/join`, {});
+    const { meeting } = await must("house", "POST", `/reads/${id}/meetings`, {
+      title: "Night",
+      meetingDate: Date.now() + 86_400_000,
+    });
+    await must("house", "PUT", `/meetings/${meeting.id}/money`, { priceCents: 800 });
+    const give = await must("ivy", "POST", `/reads/${id}/give`, { amountCents: 500 });
+    await pay(give.url);
+    await eventsUntil("checkout.session.completed");
+    check("a free club's donation is paid", (await orderOf("ivy", give.orderId)).status === "paid");
+    const ticket = await must("ivy", "POST", `/meetings/${meeting.id}/checkout`);
+    await pay(ticket.url);
+    await eventsUntil("checkout.session.completed");
+    check(
+      "a free club's meeting ticket is paid",
+      (await orderOf("ivy", ticket.orderId)).status === "paid",
+    );
   },
 
   /** A leader's own account, the transfer of their share, its reversal on a refund, and a payout. Needs Connect. */
