@@ -96,7 +96,7 @@
     "EMAIL_FROM": "hello@foxing.app",
     // Stripe Tax: the live account has its head office and Texas registration. Stripe refuses every checkout that asks for
     // tax without a head office, so "off" for an account that has none.
-    "STRIPE_TAX": "on",
+    "STRIPE_TAX": "off",
     // Affiliate tags applied to buy links at render (public, not secret). Blank = no tag.
     "AMAZON_ASSOC_TAG": "",
     "BOOKSHOP_AFFILIATE_ID": "",
