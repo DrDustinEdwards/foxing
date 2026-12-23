@@ -14,6 +14,7 @@ import {
   TRIAL_DAYS,
   priceIdForPlan,
   recurs,
+  refundAsk,
   taxCode,
   tierForStatus,
   withTax,
@@ -84,7 +85,8 @@ export async function orderViews(
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
       // A store's sale is the store's to give back.
       const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
-      return view(order, cents);
+      // With its tax: what goes back to the card.
+      return view(order, payment ? withTax(payment, cents) : cents);
     }),
   );
 }
@@ -168,7 +170,7 @@ export type SeatCheckout = {
   shareEmail?: boolean;
   code?: string;
   seatCount?: number;
-  invoice?: { payerName: string; payerEmail: string; payerZip: string; taxExempt?: boolean };
+  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 };
 
 /**
@@ -317,7 +319,7 @@ export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): 
     const total = payment.refundedCents + cents;
     await m.client.createRefund({
       paymentIntentId: payment.stripePaymentIntentId,
-      amountCents: withTax(payment, total) - withTax(payment, payment.refundedCents),
+      amountCents: refundAsk(payment, total),
       // The total after this refund and the amount: a refund made elsewhere in between changes both, so never the same key
       // with another amount, which Stripe would refuse.
       idempotencyKey: `refund:${payment.id}:${total}:${cents}`,

@@ -4,8 +4,10 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   adult,
+  call,
   db,
   fakeStripe,
+  json,
   orderOf,
   paid,
   paymentsOf,
@@ -41,8 +43,13 @@ describe("a payment with sales tax", () => {
 
   it("is refunded with its tax, and only the price counts as given back", async () => {
     const { f, orderId } = await taxedSeat();
+    // What the button says is what goes back to the card.
+    const { order } = await json<{ order: { refundableCents: number } }>(
+      await call(f, "GET", `/orders/${orderId}`, "ann"),
+    );
+    expect(order.refundableCents).toBe(1083);
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(200);
-    expect(f.asked.refunds.map((r) => r.amountCents)).toEqual([1083]);
+    expect(f.set.refunded.get(`pi_${orderId}`)).toBe(1083);
     expect((await paymentsOf(orderId))[0].refundedCents).toBe(1000);
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
     expect((await seatOf("r1", "ann")).status).toBe("ended");
@@ -62,7 +69,19 @@ describe("a payment with sales tax", () => {
     // The leader gives back the rest: the two refunds come to the whole charge.
     f.set.refunded.set(intent, 271);
     expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);
-    expect(f.asked.refunds.map((r) => r.amountCents)).toEqual([1083 - 271]);
+    expect(f.set.refunded.get(intent)).toBe(1083);
+    expect((await orderOf(orderId)).status).toBe("refunded");
+  });
+
+  it("is given back whole after a dashboard refund that split a cent of tax another way", async () => {
+    const { f, orderId, intent } = await taxedSeat();
+    // Seven cents is six before tax, which is six again with it: 1077 more would be a cent over what is left.
+    f.set.refunded.set(intent, 7);
+    await f.send("charge.refunded", { payment_intent: intent, amount_refunded: 7 });
+    expect((await paymentsOf(orderId))[0].refundedCents).toBe(6);
+    expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);
+    expect(f.asked.refunds[0].amountCents).toBeNull();
+    expect(f.set.refunded.get(intent)).toBe(1083);
     expect((await orderOf(orderId)).status).toBe("refunded");
   });
 
@@ -87,7 +106,7 @@ describe("a payment with sales tax", () => {
       .where(eq(schema.orders.id, orderId));
     await paid(f, orderId, { total_details: { amount_tax: 83 } });
     await sweep(f);
-    expect(f.asked.refunds.map((r) => r.amountCents)).toEqual([1083]);
+    expect(f.set.refunded.get(`pi_${orderId}`)).toBe(1083);
     expect((await orderOf(orderId)).status).toBe("refunded");
   });
 

@@ -25,7 +25,6 @@ export const seatCheckoutInput = z.object({
       payerName: z.string().trim().min(1).max(200),
       payerEmail: z.string().email().max(320),
       payerZip: z.string().regex(/^\d{5}$/, "Enter the 5-digit ZIP code."),
-      taxExempt: z.boolean().optional(),
     })
     .optional(),
 });

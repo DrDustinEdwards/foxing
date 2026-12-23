@@ -2,7 +2,15 @@
 // split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
 // twice at once, and still happen once.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { StripeError, beforeTax, recurs, sharePercent, splitPayment, withTax } from "../billing";
+import {
+  StripeError,
+  beforeTax,
+  recurs,
+  refundAsk,
+  sharePercent,
+  splitPayment,
+  withTax,
+} from "../billing";
 import type { Db } from "../db";
 import { boughtRepo, leftLeadersRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
@@ -129,7 +137,7 @@ export async function refundAtStripe(
   const intent = payment.stripePaymentIntentId;
   const gone = withTax(payment, payment.refundedCents);
   if (!intent || cents <= 0) return gone;
-  const amountCents = withTax(payment, payment.refundedCents + cents) - gone;
+  const amountCents = refundAsk(payment, payment.refundedCents + cents);
   await m.client
     .createRefund({ paymentIntentId: intent, amountCents, idempotencyKey: `refund:${key}` })
     .catch((err) => {

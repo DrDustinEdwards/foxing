@@ -40,7 +40,6 @@ export type BillingInvoiceArgs = {
   payerEmail: string;
   /** Where the payer is, for sales tax. */
   payerZip: string;
-  taxExempt?: boolean;
   taxCode: string;
   description: string;
   amountCents: number;
@@ -117,7 +116,7 @@ export interface BillingClient extends ConnectClient {
   getPayment(paymentIntentId: string): Promise<BillingPayment>;
   createRefund(args: {
     paymentIntentId: string;
-    amountCents: number;
+    amountCents: number | null; // null: all that is left
     idempotencyKey: string;
   }): Promise<void>;
 }
@@ -289,7 +288,6 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
           name: a.payerName,
           email: a.payerEmail,
           address: { country: "US", postal_code: a.payerZip },
-          tax_exempt: a.taxExempt ? "exempt" : "none",
           metadata,
         },
         { idempotencyKey: `${a.idempotencyKey}:customer` },
@@ -490,7 +488,7 @@ export function createStripeBilling(config: StripeBillingConfig): BillingClient 
       await call(
         "POST",
         "refunds",
-        { payment_intent: a.paymentIntentId, amount: a.amountCents },
+        { payment_intent: a.paymentIntentId, amount: a.amountCents ?? undefined },
         { idempotencyKey: a.idempotencyKey },
       );
     },

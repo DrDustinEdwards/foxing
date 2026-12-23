@@ -167,6 +167,13 @@ export const withTax = (p: Taxed, cents: number) =>
 export const beforeTax = (p: Taxed, cents: number) =>
   p.amountCents > 0 ? Math.round((cents * p.amountCents) / (p.amountCents + p.taxCents)) : cents;
 
+/**
+ * What to ask Stripe to give back so that `cents` of a payment have gone back in all. Null is all that is left of it: a refund made in
+ * Stripe's dashboard can split a cent of tax otherwise than `withTax` does, and Stripe refuses an ask for a cent more than is left.
+ */
+export const refundAsk = (p: Taxed & { refundedCents: number }, cents: number) =>
+  p.taxCents > 0 && cents >= p.amountCents ? null : withTax(p, cents) - withTax(p, p.refundedCents);
+
 export type StripeEnv = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;

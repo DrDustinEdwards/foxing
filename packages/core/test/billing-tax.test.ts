@@ -20,7 +20,7 @@ describe("sales tax on top of a price", () => {
 describe("what Stripe is asked for", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  /** What a client with tax on or off sends for one checkout by a new reader, one by a known one, and a school's exempt invoice. */
+  /** What a client with tax on or off sends for one checkout by a new reader, one by a known one, and a school's invoice. */
   async function sent(tax: boolean) {
     const bodies: Record<string, string>[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
@@ -53,7 +53,6 @@ describe("what Stripe is asked for", () => {
       payerName: "Lincoln High",
       payerEmail: "office@lincoln.example",
       payerZip: "78701",
-      taxExempt: true,
       description: "20 seats",
       daysUntilDue: 30,
       idempotencyKey: "invoice:o_1",
@@ -72,7 +71,7 @@ describe("what Stripe is asked for", () => {
     expect(first["automatic_tax[enabled]"]).toBe("true");
     // Stripe refuses an address update with no customer to update.
     expect(first).not.toHaveProperty("customer_update[address]");
-    expect(customer).toMatchObject({ "address[postal_code]": "78701", tax_exempt: "exempt" });
+    expect(customer["address[postal_code]"]).toBe("78701");
     expect(invoice["automatic_tax[enabled]"]).toBe("true");
     expect(item).toMatchObject({ tax_behavior: "exclusive", tax_code: "txcd_1" });
   });
