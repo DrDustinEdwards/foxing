@@ -764,7 +764,7 @@ describe("the Stripe client", () => {
     ]);
     expect(sent[1].body).toBe("default_payment_method=pm_new");
     expect(sent[3].body).toBe("metadata[recovered]=1");
-    // No card was saved: nothing is tried, and what is open is still owed.
+    // No card was saved: nothing is tried, and it is all still owed.
     const none = stripe(
       { body: { invoice_settings: { default_payment_method: null } } },
       { body: { data: [{ id: "in_1" }] } },
@@ -786,7 +786,6 @@ describe("the Stripe client", () => {
     expect(await client.payWhatIsDue("cus_1", ["sub_gone", "sub_2"])).toEqual({ paid: 1, owed: 0 });
     expect(paths(two).at(-1)).toBe("POST invoices/in_9/pay");
   });
-
   it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {
     const sent = stripe({ body: {} });
     await client.closeDispute("dp_1");
