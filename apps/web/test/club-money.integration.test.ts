@@ -214,6 +214,9 @@ describe("a club's dues", () => {
     expect(f.asked.refunds).toMatchObject([
       { paymentIntentId: `pi_${orderId}`, amountCents: 2400 },
     ]);
+    // What the close dialog says: bringing the club back does not bring back a seat whose dues went back.
+    expect((await post(f, "/clubs/c1/restore", "leader")).status).toBe(200);
+    expect((await seatOf("c1", "ann"))?.status).not.toBe("active");
   });
 });
 
