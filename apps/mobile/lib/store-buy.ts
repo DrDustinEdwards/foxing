@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 import { keys, useCancelOrder, useMe, useOrder } from "@foxing/client";
 import { useStoreOrder } from "@foxing/client/store-order";
+import { STORE_ORDER_ATTRIBUTE } from "@foxing/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
@@ -42,12 +43,15 @@ export function useStorePurchase() {
     buying,
     problem,
     setProblem,
-    async purchase(product: PurchasesStoreProduct): Promise<How | null> {
+    async purchase(product: PurchasesStoreProduct, orderId?: string): Promise<How | null> {
       if (!userId) return null;
       setBuying(true);
       setProblem(null);
       try {
-        await (await openStore(userId)).purchaseStoreProduct(product);
+        const store = await openStore(userId);
+        // Named first, so the report of the sale says which order it pays.
+        if (orderId) await store.setAttributes({ [STORE_ORDER_ATTRIBUTE]: orderId });
+        await store.purchaseStoreProduct(product);
         return "sent";
       } catch (error) {
         const code = codeOf(error);
@@ -173,7 +177,7 @@ export function useStoreBuy(path: string, productId: string) {
       // Written down first: the app may be closed behind the store's sheet.
       setOwn(orderId);
       await sent("unsure");
-      const how = await purchase(product);
+      const how = await purchase(product, orderId);
       if (how) await sent(how);
       else await letGo(orderId);
     },

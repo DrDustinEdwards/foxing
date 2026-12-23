@@ -142,8 +142,17 @@ export async function listLapsedStoreOrders(db: Db, before: Date): Promise<Order
 
 // What a phone store sells besides Plus: a seat, dues, a gift, a donation or a ticket, each one payment that never renews.
 
-/** The order a store's sale pays for: the buyer's newest one at that price in that store that no sale has paid yet. */
-export async function storeOrderToPay(db: Db, userId: string, provider: string, cents: number) {
+/**
+ * The order a store's sale pays for, among the buyer's at that price in that store that no sale has paid yet: the one the app named
+ * as it paid, or else the newest.
+ */
+export async function storeOrderToPay(
+  db: Db,
+  userId: string,
+  provider: string,
+  cents: number,
+  named: string | null,
+) {
   const [row] = await db
     .select()
     .from(orders)
@@ -158,7 +167,11 @@ export async function storeOrderToPay(db: Db, userId: string, provider: string, 
       ),
     )
     // The one still open before one given up on, then the one the app asked about last.
-    .orderBy(sql`${orders.status} = 'pending' DESC`, desc(orders.updatedAt))
+    .orderBy(
+      sql`${orders.id} = ${named} DESC`,
+      sql`${orders.status} = 'pending' DESC`,
+      desc(orders.updatedAt),
+    )
     .limit(1);
   return row ?? null;
 }

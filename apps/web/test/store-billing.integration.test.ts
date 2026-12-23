@@ -319,6 +319,23 @@ describe("which order a sale pays", () => {
     expect((await orderOf(second.orderId)).status).toBe("pending");
   });
 
+  it("pays the order the app named, whichever was asked about last", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await pricedRead("r2");
+    await adult("ann");
+    const named = await ask(f, "/reads/r1/checkout", "ann");
+    const latest = await ask(f, "/reads/r2/checkout", "ann");
+    await setOrder(named.orderId, { updatedAt: new Date(Date.now() - 60_000) });
+    const says = (value: string) => ({ subscriber_attributes: { order_id: { value } } });
+    await report("ann", named.productId, says(named.orderId));
+    expect((await orderOf(named.orderId)).status).toBe("paid");
+    expect((await orderOf(latest.orderId)).status).toBe("pending");
+    // A name already paid for, or not the buyer's, falls back to the one still open.
+    await report("ann", latest.productId, says(named.orderId));
+    expect((await orderOf(latest.orderId)).status).toBe("paid");
+  });
+
   it("pays an open order before one that was closed", async () => {
     const f = fakeStripe();
     await pricedRead("r1");
