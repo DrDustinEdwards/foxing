@@ -1,0 +1,165 @@
+// The meeting's and the poll's forms, for the website and the phone: their choices, and what was entered turned into what the API takes.
+// Each app only gathers the fields. Its own entry, loaded with a form.
+import type {
+  CreatePollInput,
+  MeetingFields,
+  MeetingRead,
+  MeetingRepeat,
+  ReadMeeting,
+  WantedBook,
+} from "@foxing/types";
+
+type Options<T extends string> = readonly { value: T; label: string }[];
+
+export const MEETING_KINDS: Options<MeetingFields["meetingType"]> = [
+  { value: "virtual", label: "Online" },
+  { value: "in_person", label: "In person" },
+  { value: "hybrid", label: "In person and online" },
+];
+export const MEETING_REPEATS: Options<MeetingRepeat | ""> = [
+  { value: "", label: "Does not repeat" },
+  { value: "weekly", label: "Every week" },
+  { value: "biweekly", label: "Every two weeks" },
+  { value: "monthly", label: "Every month" },
+];
+export const REPEAT_HELP = "A repeat sets this meeting and the next three.";
+export const HOST_HELP = "The host can change the meeting and call it off.";
+
+/** The meeting's form as it is typed; a field left empty is "". */
+export interface MeetingDraft {
+  title: string;
+  about: string;
+  startsAt: number | null;
+  endsAt: number | null;
+  kind: MeetingFields["meetingType"];
+  place: string;
+  address: string;
+  link: string;
+  limit: string;
+  hostId: string;
+  readId: string;
+  from: string;
+  to: string;
+}
+
+export const meetingDraft = (m?: ReadMeeting, startsAt: number | null = null): MeetingDraft => ({
+  title: m?.title ?? "",
+  about: m?.description ?? "",
+  startsAt: m?.meetingDate ?? startsAt,
+  endsAt: m?.endDate ?? null,
+  kind: (m?.meetingType as MeetingDraft["kind"] | undefined) ?? "virtual",
+  place: m?.locationName ?? "",
+  address: m?.locationAddress ?? "",
+  link: m?.locationUrl ?? "",
+  limit: m?.rsvpLimit ? String(m.rsvpLimit) : "",
+  hostId: m?.host?.id ?? "",
+  readId: m?.discusses?.readId ?? "",
+  from: m?.discusses?.fromChapterId ?? "",
+  to: m?.discusses?.toChapterId ?? "",
+});
+
+/** The read a meeting discusses: the one picked, or the only one there is. */
+export const discussedRead = (reads: MeetingRead[], readId: string) =>
+  reads.find((r) => r.id === readId) ?? (reads.length === 1 ? reads[0] : undefined);
+
+/** The form as the API takes it, or in words what is missing. `read` is the one `discussedRead` found. */
+export function meetingFieldsFrom(d: MeetingDraft, read?: MeetingRead): MeetingFields | string {
+  if (!d.title.trim()) return "Say what the meeting is.";
+  // A blank or unreadable date is refused, not turned into "now".
+  if (d.startsAt === null) return "Give the date and time.";
+  const text = (value: string) => value.trim() || null;
+  const from = read && text(d.from);
+  return {
+    title: d.title.trim(),
+    description: text(d.about),
+    meetingDate: d.startsAt,
+    endDate: d.endsAt,
+    meetingType: d.kind,
+    locationName: d.kind === "virtual" ? null : text(d.place),
+    locationAddress: d.kind === "virtual" ? null : text(d.address),
+    locationUrl: d.kind === "in_person" ? null : text(d.link),
+    rsvpLimit: Number(d.limit) || null,
+    hostId: text(d.hostId),
+    discussesReadId: from ? read.id : null,
+    fromChapterId: from || null,
+    toChapterId: from ? (text(d.to) ?? from) : null,
+  };
+}
+
+export type PollKind = "text" | "books" | "dates" | "yesno";
+export type PollVoting = "single" | "irv" | "several";
+export const POLL_KINDS: Options<PollKind> = [
+  { value: "books", label: "Books" },
+  { value: "dates", label: "Dates for a meeting" },
+  { value: "yesno", label: "Yes or no" },
+  { value: "text", label: "Anything else" },
+];
+export const POLL_VOTING: Options<PollVoting> = [
+  { value: "single", label: "One choice each" },
+  { value: "irv", label: "Ranked: put the choices in order" },
+  { value: "several", label: "Pick several" },
+];
+export const MAX_POLL_OPTIONS = 12;
+export const POLL_HELP = {
+  books: "When the poll closes, the club starts reading the winner. Every member gets a seat.",
+  ranked:
+    "The choice with the fewest first places is struck out and its ballots move to their next choice, until one has more than half.",
+  closes:
+    "The poll closes itself then. Leave it empty to close it yourself. Votes are secret: nobody sees who chose what.",
+};
+
+export interface PollDraft {
+  title: string;
+  kind: PollKind;
+  voting: PollVoting;
+  books: { id: string; title?: string }[];
+  /** The typed choices, empty ones included. */
+  texts: string[];
+  dates: (number | null)[];
+  /** How many a pick-several ballot takes. */
+  most: number;
+  closesAt: number | null;
+}
+
+/** The form as the API takes it, or in words what is missing. `dateWords` names a date on the screen's own clock. */
+export function pollInputFrom(
+  d: PollDraft,
+  dateWords: (at: number) => string,
+): CreatePollInput | string {
+  if (!d.title.trim()) return "Give the poll a question.";
+  const choices: Record<PollKind, () => CreatePollInput["options"]> = {
+    books: () => d.books.map((b) => ({ id: b.id, label: b.title ?? "", bookId: b.id })),
+    yesno: () => [
+      { id: "yes", label: "Yes" },
+      { id: "no", label: "No" },
+    ],
+    dates: () =>
+      d.dates.flatMap((at, i) =>
+        at === null ? [] : [{ id: `o${i}`, label: dateWords(at), startsAt: at }],
+      ),
+    text: () =>
+      d.texts.flatMap((typed, i) => (typed.trim() ? [{ id: `o${i}`, label: typed.trim() }] : [])),
+  };
+  const options = choices[d.kind]();
+  if (options.length < 2) return "Give at least two choices.";
+  // A yes or no is always one choice each.
+  const voting = d.kind === "yesno" ? "single" : d.voting;
+  return {
+    title: d.title.trim(),
+    pollType: voting === "irv" ? "irv" : "single",
+    ...(voting === "several" && { maxChoices: d.most || 2 }),
+    options,
+    ...(d.closesAt !== null && { closesAt: d.closesAt }),
+  };
+}
+
+/** "Make a poll from these": a ranked poll of the club's want list. */
+export const pollFromWanted = (want: WantedBook[]): CreatePollInput => ({
+  title: "Which book next?",
+  pollType: "irv",
+  options: want.slice(0, 20).map(({ book }) => ({
+    id: book.id,
+    label: `${book.title} by ${book.author}`.slice(0, 240),
+    bookId: book.id,
+  })),
+});

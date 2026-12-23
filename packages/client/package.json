@@ -13,6 +13,8 @@
     "./read-words": "./src/read-words.ts",
     "./read-form": "./src/read-form.ts",
     "./shelf-file": "./src/shelf-file.ts",
+    "./talk-forms": "./src/talk-forms.ts",
+    "./talk-words": "./src/talk-words.ts",
     "./video-rooms": "./src/video-rooms.ts",
     "./video-call": "./src/video-call.ts"
   },

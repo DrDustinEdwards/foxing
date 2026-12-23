@@ -25,8 +25,12 @@ export interface ApiClientOptions {
   openSocket?: (url: string) => WebSocket;
 }
 
-// A Blob (an uploaded EPUB) is sent as it is, under its own type; anything else is JSON.
+// A Blob (an uploaded EPUB, a picture) is sent as it is, under its own type; anything else is JSON.
 type Body = Record<string, unknown> | unknown[] | Blob | undefined;
+
+/** The phone's files have a Blob's methods without being one. */
+const isBlob = (body: Body): body is Blob =>
+  body instanceof Blob || (!!body && "arrayBuffer" in body);
 
 export function createApiClient(opts: ApiClientOptions = {}) {
   const base = `${opts.baseUrl ?? ""}/api/v1`;
@@ -39,7 +43,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     signal?: AbortSignal,
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    const raw = body instanceof Blob;
+    const raw = isBlob(body);
     if (body !== undefined) headers["Content-Type"] = raw ? body.type : "application/json";
     Object.assign(headers, await opts.headers?.());
 

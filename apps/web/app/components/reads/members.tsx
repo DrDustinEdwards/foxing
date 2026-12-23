@@ -8,6 +8,7 @@ import {
 } from "@foxing/client";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { money, personName, priceWords } from "@foxing/client/read-words";
+import { progressWords } from "@foxing/client/talk-words";
 import type { GroupBell, Order, ReadPeoplePage, ReadPrice } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -45,14 +46,7 @@ export function Members({
                 personName(null)
               )}
               {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
-              {p.progress && p.progress.of > 0 ? (
-                <span data-tone="dim">
-                  {" "}
-                  · {p.progress.finished} of {p.progress.of}
-                  {p.progress.stopped ? ", stopped reading" : ""}
-                  {p.progress.again ? ", reading again" : ""}
-                </span>
-              ) : null}
+              {progressWords(p) ? <span data-tone="dim"> · {progressWords(p)}</span> : null}
             </li>
           ))}
         </ul>

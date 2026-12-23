@@ -3,7 +3,8 @@
 import { useCreatePoll } from "@foxing/client";
 import { useAddWanted, useClubShelf, useRemoveWanted } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import type { ClubShelf } from "@foxing/types";
+import { pollFromWanted } from "@foxing/client/talk-forms";
+import { COMING_UP, goalWords, recordWords, starsWords } from "@foxing/client/talk-words";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
@@ -14,7 +15,6 @@ const BookCombobox = lazy(() =>
   import("../book-combobox").then((m) => ({ default: m.BookCombobox })),
 );
 
-const stars = (half: number) => `${half / 2} of 5`;
 const Heading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="cap-title" data-size="3">
     {children}
@@ -106,18 +106,7 @@ export function ClubWantList({ clubId, canWrite }: { clubId: string; canWrite: b
           className="cap-btn"
           data-size="sm"
           disabled={poll.pending}
-          onClick={() =>
-            poll.fire({
-              readId: clubId,
-              title: "Which book next?",
-              pollType: "irv",
-              options: want.slice(0, 20).map((w) => ({
-                id: w.book.id,
-                label: `${w.book.title} by ${w.book.author}`.slice(0, 240),
-                bookId: w.book.id,
-              })),
-            })
-          }
+          onClick={() => poll.fire({ readId: clubId, ...pollFromWanted(want) })}
         >
           {poll.pending ? "Making the poll..." : "Make a poll from these"}
         </button>
@@ -161,12 +150,6 @@ export function ClubWantList({ clubId, canWrite }: { clubId: string; canWrite: b
   );
 }
 
-const COMING: Record<ClubShelf["comingUp"][number]["kind"], string> = {
-  meeting: "Meeting",
-  start: "First chapter opens",
-  end: "Last chapter opens",
-};
-
 /** The side column: the goal for the year, what is coming up, and the club's record. */
 export function ClubRecord({ clubId }: { clubId: string }) {
   const shelf = useClubShelf(clubId).data;
@@ -179,8 +162,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
         <section className="cap-stack" data-gap="3">
           <Heading>Our goal</Heading>
           <p className="cap-text" data-face="ui">
-            {goal.books} {goal.books === 1 ? "book" : "books"} in {goal.year}. {goal.finished}{" "}
-            finished so far.
+            {goalWords(goal)}
           </p>
           <progress max={goal.books} value={Math.min(goal.finished, goal.books)} />
         </section>
@@ -196,7 +178,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
                 data-size="small"
                 data-face="ui"
               >
-                <Time at={e.at} format="date" /> · {COMING[e.kind]}:{" "}
+                <Time at={e.at} format="date" /> · {COMING_UP[e.kind]}:{" "}
                 {e.readSlug ? <Link to={`/reads/${e.readSlug}`}>{e.title}</Link> : e.title}
               </li>
             ))}
@@ -207,9 +189,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
         <section className="cap-stack" data-gap="3">
           <Heading>Club record</Heading>
           <p className="cap-text" data-size="small" data-face="ui">
-            {record.books.length} {record.books.length === 1 ? "book" : "books"} finished ·{" "}
-            {record.comments} {record.comments === 1 ? "comment" : "comments"} · {record.meetings}{" "}
-            {record.meetings === 1 ? "meeting" : "meetings"}
+            {recordWords(record)}
           </p>
           {record.best.length > 0 ? (
             <>
@@ -218,7 +198,7 @@ export function ClubRecord({ clubId }: { clubId: string }) {
                 {record.best.map((b) => (
                   <li key={b.read.id} className="cap-text" data-size="small" data-face="ui">
                     <Link to={`/reads/${b.read.slug ?? b.read.id}`}>{b.book.title}</Link> ·{" "}
-                    {stars(b.averageHalf ?? 0)} from {b.ratings}{" "}
+                    {starsWords(b.averageHalf ?? 0)} from {b.ratings}{" "}
                     {b.ratings === 1 ? "member" : "members"}
                   </li>
                 ))}

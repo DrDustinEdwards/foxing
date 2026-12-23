@@ -5,6 +5,7 @@ import type * as W from "@foxing/types";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
+import { useState } from "react";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
@@ -181,6 +182,46 @@ export function useJoinAsks(idOrSlug: string, code?: string) {
       api.get<W.JoinAsks>(`/reads/${enc(idOrSlug)}/joining${code ? `?code=${enc(code)}` : ""}`),
     retry: false,
   });
+}
+
+/**
+ * What was entered for the asks. `ready` is false until every question has an answer and the rules are agreed to, and while the asks
+ * are still loading: the join button waits on it.
+ */
+export function useJoinAnswers(idOrSlug: string, code?: string) {
+  const asks = useJoinAsks(idOrSlug, code).data;
+  const [agree, setAgree] = useState(false);
+  const [typed, setTyped] = useState<string[]>([]);
+  const questions = asks?.questions ?? [];
+  const rules = asks?.rules ?? null;
+  const answers = questions.map((_, i) => typed[i] ?? "");
+  const input: W.JoinReadInput = {
+    ...(questions.length > 0 && { answers }),
+    ...(rules && { agreeRules: agree }),
+  };
+  return {
+    rules,
+    agree,
+    setAgree,
+    questions,
+    answers,
+    answer: (at: number, text: string) =>
+      setTyped(answers.map((was, i) => (i === at ? text : was))),
+    input,
+    ready: !!asks && (!rules || agree) && answers.every((a) => a.trim() !== ""),
+  };
+}
+
+const NEW_MEMBER_MS = 14 * 86_400_000;
+
+/**
+ * The leader's welcome, for a new member until they close it. Closing is kept on the device, so it is offered only in a member's
+ * first two weeks: a phone bought a year on does not welcome them again.
+ */
+export function useWelcome(id: string, joinedAt: number | null): string | null {
+  const welcome = useJoinAsks(id).data?.welcome ?? null;
+  const [now] = useState(() => Date.now());
+  return joinedAt !== null && now - joinedAt < NEW_MEMBER_MS ? welcome : null;
 }
 
 /** The leader reopens a read they finished. */

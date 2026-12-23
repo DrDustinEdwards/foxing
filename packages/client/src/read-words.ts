@@ -11,6 +11,10 @@ export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string 
   good_point: { mark: "★", label: "Good point" },
 };
 
+/** Beside the reader's own writing that is held for a person to look at. */
+export const HELD_WORDS =
+  "Only you can see this for now. A person looks at it before anyone else does.";
+
 export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
 
 export const money = (cents: number, currency: string) =>
