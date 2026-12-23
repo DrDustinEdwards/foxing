@@ -1,7 +1,7 @@
 import { useSetBookStatus } from "@foxing/client";
 import { useColors } from "@/constants/colors";
 import { useCallback, useEffect, useState } from "react";
-import { findCatalogBook } from "@/lib/import";
+import { findCatalogBook } from "@/lib/find-book";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { Fonts } from "@/constants/fonts";
