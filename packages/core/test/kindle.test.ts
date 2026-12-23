@@ -85,3 +85,94 @@ describe("a Kindle file Foxing does not open", () => {
     expect(await isKindle(sourceOf(Buffer.from("PK\x03\x04")))).toBe(false);
   });
 });
+
+describe("a Kindle book's own files", () => {
+  it("name their XML namespaces, which a reader on a phone asks for", async () => {
+    const zip = await openKindle(sourceOf(fixture("small.azw3")));
+    const read = async (name: string) => {
+      const parts: Uint8Array[] = [];
+      for await (const chunk of zip.read(zip.entries.get(name)!)) parts.push(chunk);
+      return Buffer.concat(parts).toString();
+    };
+    for (const [name, namespace] of [
+      ["META-INF/container.xml", "urn:oasis:names:tc:opendocument:xmlns:container"],
+      ["book.opf", "http://purl.org/dc/elements/1.1/"],
+      ["toc.ncx", "http://www.daisy.org/z3986/2005/ncx/"],
+    ]) {
+      const file = await read(name);
+      expect(XMLValidator.validate(file), name).toBe(true);
+      expect(file).toContain(namespace);
+    }
+  });
+
+  it("is refused when its pages would pass the limits an EPUB is held to", async () => {
+    await expect(
+      openKindle(sourceOf(fixture("small.mobi")), { files: 2, fileBytes: 1, totalBytes: 1 }),
+    ).rejects.toThrow(/more than 2 files|over/);
+  });
+});
+
+/** A file of these records, as the Kindle format lists them. */
+function records(...parts: Buffer[]) {
+  const head = Buffer.alloc(78 + parts.length * 8);
+  head.write("BOOKMOBI", 60, "latin1");
+  head.writeUInt16BE(parts.length, 76);
+  let at = head.length;
+  parts.forEach((part, i) => {
+    head.writeUInt32BE(at, 78 + i * 8);
+    at += part.length;
+  });
+  return Buffer.concat([head, ...parts]);
+}
+
+/** The first record of an older, unpacked book with one record of text. */
+function firstOf(contents = 0xffffffff) {
+  const head = Buffer.alloc(248);
+  head.writeUInt16BE(1, 0);
+  head.writeUInt16BE(1, 8);
+  head.write("MOBI", 16, "latin1");
+  head.writeUInt32BE(232, 20);
+  head.writeUInt32BE(65001, 28);
+  head.writeUInt32BE(6, 36);
+  head.writeUInt32BE(2, 108);
+  head.writeUInt32BE(contents, 244);
+  return head;
+}
+
+describe("a crafted Kindle file", () => {
+  const open = (file: Buffer) => openKindle(sourceOf(file));
+
+  it("is refused when its list runs past the record's end", async () => {
+    const index = Buffer.alloc(224);
+    index.write("INDX", 0, "latin1");
+    index.writeUInt32BE(192, 4); // the tag table
+    index.writeUInt32BE(1, 24); // one record of entries
+    index.writeUInt32BE(20, 196);
+    index.writeUInt32BE(1, 200);
+    index.set([1, 1, 3, 0], 204);
+    const entries = Buffer.alloc(40);
+    entries.writeUInt32BE(28, 20);
+    entries.writeUInt32BE(1, 24);
+    entries.writeUInt16BE(34, 32);
+    entries.set([0, 3, 0x7f, 0x7f, 0x7f, 0xff], 34); // 268 million bytes of values, none there
+    await expect(
+      open(records(firstOf(2), Buffer.from("<p>a</p>"), index, entries)),
+    ).rejects.toThrow(/readable Kindle/);
+    index.writeUInt32BE(0xffffff00, 196); // a tag table longer than its record
+    await expect(
+      open(records(firstOf(2), Buffer.from("<p>a</p>"), index, entries)),
+    ).rejects.toThrow(/readable Kindle/);
+  });
+
+  it("is refused when its tags never close", async () => {
+    const text = Buffer.from("<div>".repeat(2000));
+    await expect(open(records(firstOf(), text))).rejects.toThrow(/readable Kindle/);
+  });
+
+  it("is refused when page breaks write the same tags out without end", async () => {
+    const text = Buffer.from(
+      `<div title="${"a".repeat(100_000)}">${"a<mbp:pagebreak/>".repeat(2000)}`,
+    );
+    await expect(open(records(firstOf(), text))).rejects.toThrow(/too large|too big/i);
+  });
+});

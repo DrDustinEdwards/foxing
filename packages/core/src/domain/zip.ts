@@ -145,6 +145,28 @@ async function directoryBytes(
   return bytes(tail.getUint32(end + 16, true), length);
 }
 
+/** One more file against the limits; the running total of their sizes comes back. */
+function checkEntry(size: number, count: number, total: number, limits: ZipLimits): number {
+  if (count > limits.files)
+    throw new BookFileError(
+      `That book has more than ${limits.files.toLocaleString("en-US")} files inside.`,
+    );
+  if (size > limits.fileBytes)
+    throw new BookFileError(
+      `That book has a file over ${limits.fileBytes / 1024 / 1024} MB inside.`,
+    );
+  if (total + size > limits.totalBytes) throw new BookFileError(TOO_LARGE);
+  return total + size;
+}
+
+/** An archive made in memory held to the same limits as one read from its directory. */
+export function checkLimits(entries: Iterable<{ size: number }>, limits?: ZipLimits) {
+  if (!limits) return;
+  let count = 0;
+  let total = 0;
+  for (const { size } of entries) total = checkEntry(size, ++count, total, limits);
+}
+
 function readDirectory(directory: Uint8Array, limits?: ZipLimits): Map<string, ZipEntry> {
   const found: ZipEntry[] = [];
   const data = view(directory);
@@ -166,18 +188,8 @@ function readDirectory(directory: Uint8Array, limits?: ZipLimits): Map<string, Z
     if (!entry.name || rawName.endsWith("/")) continue;
     if (encrypted || (entry.method !== 0 && entry.method !== 8))
       throw new BookFileError(UNREADABLE);
-    total += entry.size;
     found.push(entry);
-    if (!limits) continue;
-    if (found.length > limits.files)
-      throw new BookFileError(
-        `That book has more than ${limits.files.toLocaleString("en-US")} files inside.`,
-      );
-    if (entry.size > limits.fileBytes)
-      throw new BookFileError(
-        `That book has a file over ${limits.fileBytes / 1024 / 1024} MB inside.`,
-      );
-    if (total > limits.totalBytes) throw new BookFileError(TOO_LARGE);
+    if (limits) total = checkEntry(entry.size, found.length, total, limits);
   }
   return new Map(found.sort((a, b) => a.offset - b.offset).map((e) => [e.name, e]));
 }

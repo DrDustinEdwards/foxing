@@ -1,4 +1,4 @@
-// The labelled fields every longer form is made of: a field with its help, a tick box, and a box for longer text.
+// The labeled fields every longer form is made of: a field with its help, a tick box, and a box for longer text.
 
 export const INPUT = "cap-input py-2 fx-full";
 

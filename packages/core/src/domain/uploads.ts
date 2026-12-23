@@ -172,7 +172,9 @@ async function writeBookFiles(
     },
   };
   const kindle = await isKindle(source);
-  const zip = kindle ? await openKindle(source) : await openZip(source, UNPACK_LIMITS);
+  const zip = kindle
+    ? await openKindle(source, UNPACK_LIMITS)
+    : await openZip(source, UNPACK_LIMITS);
   if (!kindle) await refuseDrm(zip);
 
   const pending = new Set<Promise<unknown>>();

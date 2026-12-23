@@ -16,10 +16,26 @@ import {
   u32,
   UNREADABLE,
 } from "./kindle-pages";
-import { BookFileError, DRM, TOO_LARGE, windowed, type Zip, type ZipSource } from "./zip";
+import {
+  BookFileError,
+  checkLimits,
+  DRM,
+  TOO_LARGE,
+  windowed,
+  type Zip,
+  type ZipLimits,
+  type ZipSource,
+} from "./zip";
 
 const MAX_TEXT_BYTES = 16 * 1024 * 1024; // held whole; the Bible is about 10 MB
 const NONE = 0xffffffff;
+const XML = `<?xml version="1.0" encoding="utf-8"?>`;
+// Far past any real book's lists, and near enough that a crafted one stops early.
+const MAX_INDEX_ENTRIES = 100_000;
+const MAX_INDEX_VALUES = 1_000_000;
+const MAX_TAGS = 64;
+const MAX_LABEL_BYTES = 1024;
+const MAX_FIELDS = 1000;
 
 const latin1 = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
@@ -31,7 +47,7 @@ export async function isKindle(source: ZipSource): Promise<boolean> {
   return head.slice(60) === "BOOKMOBI";
 }
 
-export async function openKindle(source: ZipSource): Promise<Zip> {
+export async function openKindle(source: ZipSource, limits?: ZipLimits): Promise<Zip> {
   const bytes = windowed(source, UNREADABLE);
   const total = u16(await bytes(0, 78), 76);
   const list = (await bytes(78, total * 8)).slice();
@@ -115,27 +131,29 @@ export async function openKindle(source: ZipSource): Promise<Zip> {
     add(name, length, offset);
     item(name, type, n === front ? ' properties="cover-image"' : "");
   }
-  item("toc.ncx", "application/x-dtbncx+xml");
+  items.push(`<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`);
   const field = (tag: number) =>
     escapeHtml((extra.get(tag) ?? []).map((v) => decodeHTML(words.decode(v))).join(", "));
   const utf8 = (s: string) => Buffer.from(s).toString("latin1");
   made.set(
     "toc.ncx",
     utf8(
-      `<ncx><navMap>${toc.map((l) => `<navPoint><navLabel><text>${escapeHtml(l.title)}</text></navLabel><content src="${l.href}"/></navPoint>`).join("")}</navMap></ncx>`,
+      `${XML}<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${toc.map((l, i) => `<navPoint id="n${i}" playOrder="${i + 1}"><navLabel><text>${escapeHtml(l.title)}</text></navLabel><content src="${l.href}"/></navPoint>`).join("")}</navMap></ncx>`,
     ),
   );
   made.set(
     "book.opf",
     utf8(
-      `<package><metadata><title>${field(503) || escapeHtml(words.decode(head.title))}</title><creator>${field(100)}</creator><language>${field(524) || "en"}</language></metadata><manifest>${items.join("")}</manifest><spine>${spine.join("")}</spine></package>`,
+      `${XML}<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:kindle:${head.id}</dc:identifier><dc:title>${field(503) || escapeHtml(words.decode(head.title))}</dc:title><dc:creator>${field(100)}</dc:creator><dc:language>${field(524) || "en"}</dc:language></metadata><manifest>${items.join("")}</manifest><spine toc="ncx">${spine.join("")}</spine></package>`,
     ),
   );
   made.set(
     "META-INF/container.xml",
-    `<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>`,
+    `${XML}<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
   );
   for (const [name, file] of made) add(name, file.length);
+  // The limits an EPUB's own directory is held to.
+  checkLimits(entries.values(), limits);
 
   return {
     entries,
@@ -168,10 +186,13 @@ function readHead(record: Uint8Array) {
     let at = 16 + length;
     const fields = u32(record, at + 8);
     at += 12;
-    for (let i = 0; i < fields && at + 8 <= record.length; i++) {
+    for (let i = 0; i < Math.min(fields, MAX_FIELDS) && at + 8 <= record.length; i++) {
       const size = Math.max(8, u32(record, at + 4));
       const tag = u32(record, at);
-      extra.set(tag, [...(extra.get(tag) ?? []), record.subarray(at + 8, at + size)]);
+      const value = record.subarray(at + 8, at + size);
+      const same = extra.get(tag);
+      if (same) same.push(value);
+      else extra.set(tag, [value]);
       at += size;
     }
   }
@@ -180,6 +201,7 @@ function readHead(record: Uint8Array) {
     packing,
     textRecords: u16(record, 8),
     charset: u32(record, 28) === 65001 ? "utf-8" : "windows-1252",
+    id: u32(record, 32),
     version: u32(record, 36),
     title: record.subarray(title, title + u32(record, 88)),
     firstPicture: u32(record, 108),
@@ -239,17 +261,21 @@ async function readIndex(
   const label = (at: number) => {
     const from = labels[at >>> 16] ?? new Uint8Array();
     const [length, next] = number(from, at & 0xffff);
-    return words.decode(from.subarray(next, next + length));
+    return words.decode(from.subarray(next, next + Math.min(length, MAX_LABEL_BYTES)));
   };
   const tagsAt = u32(head, 4);
   const tagsEnd = tagsAt + u32(head, tagsAt + 4);
   const controlBytes = u32(head, tagsAt + 8);
+  if (tagsEnd > head.length || tagsEnd - tagsAt > 12 + 4 * MAX_TAGS)
+    throw new BookFileError(UNREADABLE);
 
   const entries: IndexEntry[] = [];
+  let numbers = 0;
   for (let r = 1; r <= count; r++) {
     const data = await record(r);
     const offsets = u32(data, 20);
     for (let e = 0; e < u32(data, 24); e++) {
+      if (entries.length >= MAX_INDEX_ENTRIES) throw new BookFileError(TOO_LARGE);
       const at = u16(data, offsets + 4 + 2 * e);
       const control = at + 1 + (data[at] ?? 0);
       const found: { tag: number; values: number; count?: number; bytes?: number }[] = [];
@@ -275,6 +301,7 @@ async function readIndex(
         const end = next + (bytes ?? 0);
         while (times === undefined ? next < end : read.length < times * values) {
           const [value, after] = number(data, next);
+          if (++numbers > MAX_INDEX_VALUES) throw new BookFileError(TOO_LARGE);
           read.push(value);
           next = after;
         }
@@ -286,10 +313,11 @@ async function readIndex(
   return entries;
 }
 
-/** A number written seven bits to a byte, its last byte marked; and where the next thing starts. */
+/** A number written seven bits to a byte, its last byte marked; and where the next thing starts. One cut off is a broken file. */
 function number(data: Uint8Array, at: number): [value: number, next: number] {
   let value = 0;
-  for (let i = at; i < at + 4 && i < data.length; i++) {
+  for (let i = at; i < at + 4; i++) {
+    if (i >= data.length) throw new BookFileError(UNREADABLE);
     value = (value << 7) | (data[i] & 0x7f);
     if (data[i] & 0x80) return [value, i + 1];
   }

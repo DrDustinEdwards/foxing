@@ -3,9 +3,21 @@
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { decodeHTML } from "entities";
 import { Parser } from "htmlparser2";
-import { BookFileError } from "./zip";
+import { BookFileError, TOO_LARGE } from "./zip";
 
 export const UNREADABLE = "That file is not a readable Kindle book.";
+// A crafted file can name the same text again and again, or open tags without end: what comes out is counted, not only what goes in.
+const MAX_PAGES_BYTES = 32 * 1024 * 1024;
+const MAX_DEPTH = 512;
+
+/** Counts what has been written out, and refuses the book when it passes the limit. */
+function budget() {
+  let used = 0;
+  return (length: number) => {
+    used += length;
+    if (used > MAX_PAGES_BYTES) throw new BookFileError(TOO_LARGE);
+  };
+}
 export const EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -72,6 +84,9 @@ export function newerPages(
   lists: { flows: Uint8Array | null; skeletons: IndexEntry[]; fragments: IndexEntry[] },
 ): Pages {
   const { flows, skeletons, fragments } = lists;
+  const wrote = budget();
+  // Each part is two numbers after the count, so a count the record cannot hold is a broken file.
+  if (flows && u32(flows, 8) > (flows.length - 12) / 8) throw new BookFileError(UNREADABLE);
   const parts = flows
     ? Array.from({ length: u32(flows, 8) }, (_, i) =>
         text.slice(u32(flows, 12 + 8 * i), u32(flows, 16 + 8 * i)),
@@ -83,12 +98,15 @@ export function newerPages(
     const [start = 0, length = 0] = tags.get(6) ?? [];
     let next = start + length;
     let page = parts[0].slice(start, next);
+    wrote(page.length);
     for (let left = tags.get(1)?.[0] ?? 0; left > 0; left--) {
       const piece = fragments[places.length];
       if (!piece) throw new BookFileError(UNREADABLE);
       const at = Number.parseInt(piece.name, 10) - start;
       const size = piece.tags.get(6)?.[1] ?? 0;
-      page = page.slice(0, at) + parts[0].slice(next, next + size) + page.slice(at);
+      const put = parts[0].slice(next, next + size);
+      wrote(put.length);
+      page = page.slice(0, at) + put + page.slice(at);
       next += size;
       places.push({ page: pages.length, at });
     }
@@ -97,16 +115,17 @@ export function newerPages(
 
   // A link names a piece and a distance into it. The tag there is given an id when it has none.
   const edits = pages.map(() => new Map<number, { end: number; put: string }>());
+  const bodies = pages.map((page) => page.search(/<body/i));
   const linkTo = (fragment: number, off: number): string => {
     const place = places[fragment];
     if (!place) return pageName(0);
     const page = pages[place.page];
     const at = place.at + off;
     const from = page[at] === "<" ? at : Math.max(0, page.lastIndexOf("<", at));
-    const tag = /<[a-z][^>]*>/gi;
+    const tag = /<[a-z][^<>]*>/gi;
     tag.lastIndex = from;
     const found = tag.exec(page);
-    if (!found || found.index <= page.search(/<body/i)) return pageName(place.page);
+    if (!found || found.index <= bodies[place.page]) return pageName(place.page);
     const own = /\sid\s*=\s*["']([^"']+)["']/i.exec(found[0])?.[1];
     if (own) return `${pageName(place.page)}#${own}`;
     const end = found.index + /^<[^\s/>]+/.exec(found[0])![0].length;
@@ -124,6 +143,7 @@ export function newerPages(
         const name = `part-${flow}.${EXTENSIONS[type] ?? "txt"}`;
         if (!others.has(name) && EXTENSIONS[type]) {
           others.set(name, "");
+          wrote(parts[flow]?.length ?? 0);
           others.set(name, named(parts[flow] ?? ""));
         }
         return name;
@@ -172,7 +192,10 @@ export function olderPages(
       ...[...text.matchAll(/\sfilepos=["']?(\d+)/gi)].map((m) => Number(m[1])),
     ]),
   ].sort((a, b) => a - b);
-  const pageOf = new Map<number, number>();
+  const pageAt = new Map<number, number>();
+  const wrote = budget();
+  let next = 0; // the first target not yet placed
+  let depth = 0;
   const pages: string[] = [];
   let page = "";
   let hasContent = false;
@@ -191,17 +214,19 @@ export function olderPages(
           .join("")}</body></html>`,
       );
     page = open.map((o) => o.tag).join("");
+    wrote(page.length); // every page opens again what was open at the break
     hasContent = false;
   };
   const markPlaces = (at: number) => {
-    while (targets.length && targets[0] <= at) {
-      pageOf.set(targets[0], pages.length);
-      page += `<span id="k${targets.shift()}"></span>`;
+    for (; next < targets.length && targets[next] <= at; next++) {
+      pageAt.set(targets[next], pages.length);
+      page += `<span id="k${targets[next]}"></span>`;
     }
   };
   const parser = new Parser(
     {
       onopentag(name, attributes) {
+        if (++depth > MAX_DEPTH) throw new BookFileError(UNREADABLE);
         if (name === "head") inHead = true;
         if (inHead || FRAME.has(name)) return;
         if (name === "mbp:pagebreak") return turn();
@@ -226,6 +251,7 @@ export function olderPages(
         if (name === "img") hasContent = true;
       },
       onclosetag(name) {
+        depth--;
         if (name === "head") inHead = false;
         else if (open.at(-1)?.name === name) {
           open.pop();
@@ -247,7 +273,7 @@ export function olderPages(
   markPlaces(Number.POSITIVE_INFINITY);
   turn();
   const last = Math.max(0, pages.length - 1);
-  const linkTo = (at: number) => `${pageName(Math.min(pageOf.get(at) ?? 0, last))}#k${at}`;
+  const linkTo = (at: number) => `${pageName(Math.min(pageAt.get(at) ?? 0, last))}#k${at}`;
   return {
     pages: pages.map((p) => p.replace(/filepos:(\d+)/g, (_, at) => linkTo(Number(at)))),
     others: new Map(),
