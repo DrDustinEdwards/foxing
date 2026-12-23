@@ -233,6 +233,15 @@ export function FormError({
   );
 }
 
+/** Under a piece of the reader's own writing that Foxing's check is holding (core domain/screen.ts). Nothing when it is not held. */
+export function Waiting({ held }: { held?: boolean }) {
+  return held ? (
+    <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
+      Only you can see this for now. A person looks at it before anyone else does.
+    </p>
+  ) : null;
+}
+
 /** The button under a list that loads in pages. A later page that fails says so here and leaves the loaded ones on the screen. */
 export function ShowMore({
   list,

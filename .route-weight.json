@@ -38,11 +38,11 @@
   ],
   "routes": {
     "routes/demos/goals": {
-      "budget_bytes": 256400,
+      "budget_bytes": 256500,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages"
     },
     "routes/demos/stats": {
-      "budget_bytes": 258900,
+      "budget_bytes": 259000,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages"
     },
     "routes/demos/year": {

@@ -10,7 +10,12 @@ export const syncRoutes = new Hono<Env>();
 syncRoutes.post("/sync", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const { ops } = await parseJson(c, syncPushInput, SYNC_BODY_MAX_BYTES);
-  const results = await syncDomain.applySync(c.get("db"), session.id, ops);
+  const results = await syncDomain.applySync(
+    c.get("db"),
+    session.id,
+    ops,
+    c.get("structuredCompanion"),
+  );
   return c.json({ results });
 });
 

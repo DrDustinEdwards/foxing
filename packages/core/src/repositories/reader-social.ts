@@ -88,6 +88,7 @@ export async function popularHighlights(db: Db, bookId: string): Promise<Popular
         eq(annotations.bookId, bookId),
         eq(annotations.type, "highlight"),
         eq(annotations.visibility, "public"),
+        isNull(annotations.heldAt),
         isNotNull(annotations.normalizedText),
       ),
     )
