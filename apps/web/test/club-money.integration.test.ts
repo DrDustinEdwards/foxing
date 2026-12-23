@@ -509,6 +509,9 @@ describe("a seat given to someone else", () => {
     // A gift is one payment, never a subscription.
     expect(f.asked.sessions.at(-1)?.line).toMatchObject({ monthly: false });
     await post(f, `/gifts/${(await orderOf(orderId)).giftCode}/claim`, "bob");
+    expect(await noticesOf("gift_claimed")).toEqual([
+      ["ann", expect.stringContaining(" now has the seat you gave in ")],
+    ]);
     const end = (await orderOf(orderId)).periodEnd?.getTime() ?? 0;
     expect(end).toBeGreaterThan(Date.now() + 364 * DAY);
 
@@ -561,6 +564,11 @@ describe("a seat given to someone else", () => {
   });
 });
 
+const noticesOf = async (type: string) =>
+  (await db().select().from(schema.notifications))
+    .filter((n) => n.type === type)
+    .map((n) => [n.userId, n.body]);
+
 describe("a donation", () => {
   it("buys nothing, reaches the leader like a seat's price, and only the leader gives it back", async () => {
     const f = await club();
@@ -574,6 +582,9 @@ describe("a donation", () => {
     });
     await sweep(f);
     expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 1296 });
+    expect(await noticesOf("money_received")).toEqual([
+      ["leader", expect.stringMatching(/ gave \$15\.00 to .+\.$/)],
+    ]);
 
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
     expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);
@@ -583,6 +594,10 @@ describe("a donation", () => {
     ]);
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1500 });
     expect((await seatOf("c1", "ann"))?.status).toBe("active");
+    // Said once, to whoever's money it is.
+    expect(await noticesOf("money_back")).toEqual([
+      ["ann", expect.stringMatching(/^\$15\.00 for .+ has been returned to you\.$/)],
+    ]);
   });
 });
 

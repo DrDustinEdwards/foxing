@@ -17,6 +17,7 @@ import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
+import { tellGiver } from "../repositories/money-notices";
 import { clubMeetings, clubMembers, orders } from "../schema";
 import {
   type OpenedCheckout,
@@ -28,7 +29,8 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { requireActive, requireClub, requireLeader } from "./club-guards";
+import { requireActive, requireClub } from "./club-guards";
+export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
@@ -351,7 +353,11 @@ export async function claimGift(
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) return { readId: club.id };
+    if (order.forUserId) {
+      // In case the first try claimed the gift and stopped before saying so.
+      await tellGiver(m.db, order, userId);
+      return { readId: club.id };
+    }
     throw domainErrors.conflict("You already have a seat here.");
   }
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
@@ -404,6 +410,7 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
+  await tellGiver(m.db, order, userId);
   return { readId: club.id };
 }
 
@@ -446,31 +453,6 @@ export async function listGifts(db: Db, userId: string, clubId: string): Promise
     );
   const seen = await orderViews(db, rows, "buyer");
   return rows.map((o, i) => ({ order: seen[i], code: o.forUserId ? null : o.giftCode }));
-}
-
-// The money helper
-
-/** PUT /reads/:id/members/:userId/sees-money: the leader lets a member see the earnings screen, or stops it. */
-export async function setSeesMoney(
-  db: Db,
-  leaderId: string,
-  clubId: string,
-  userId: string,
-  seesMoney: boolean,
-): Promise<void> {
-  await requireLeader(db, clubId, leaderId);
-  await requireActive(db, clubId, userId);
-  await db
-    .update(clubMembers)
-    .set({ seesMoney })
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)));
-}
-
-/** Whether this person may see a read's or club's earnings: its leader, or a member the leader has let. */
-export async function seesMoney(db: Db, club: clubsRepo.Club, userId: string): Promise<boolean> {
-  if (club.creatorId === userId) return true;
-  const seat = await clubsRepo.getMembership(db, club.id, userId);
-  return !!seat?.seesMoney && isActiveMember(seat.status);
 }
 
 /**

@@ -1,5 +1,13 @@
 import { env } from "cloudflare:test";
-import { createDb, emit, notificationsRepo, planDelivery, push, schema } from "@foxing/core";
+import {
+  createDb,
+  emit,
+  notificationsRepo,
+  planDelivery,
+  push,
+  reportNotices,
+  schema,
+} from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -290,6 +298,47 @@ describe("email copies (core -> local D1, stub mailer)", () => {
       }).action;
     expect(plan({ categories: { messages: false } })).toBe("skip");
     expect(plan({ quietHours: { start: "22:00", end: "07:00" } })).toBe("wait");
+  });
+
+  it("tells the admins of a report, never what was written, and a child safety one at once", async () => {
+    await seed({ tokens: ["live"], notifType: "chapter_open" });
+    await db().delete(schema.notifications);
+    await db().delete(schema.reports);
+    const at = Date.now();
+    const report = {
+      reporterId: "u1",
+      targetId: "p1",
+      reportedText: "the words",
+      createdAt: new Date(at),
+    };
+    await db()
+      .insert(schema.reports)
+      .values([
+        { ...report, id: "r1", targetType: "club_post", reason: "spam" },
+        { ...report, id: "r2", targetType: "annotation", reason: "child_safety" },
+      ]);
+    const write = () => reportNotices.writeReportNotices(db(), ["u1@example.com"], at);
+    expect(await write()).toBe(2);
+    expect(await write()).toBe(0);
+    const rows = await db().select().from(schema.notifications);
+    expect(rows.map((r) => [r.type, r.body]).sort()).toEqual([
+      ["report_received", "About a post in a club. Open the reports page to see it."],
+      ["report_urgent", "About a note in a book. Open the reports page to see it."],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("the words");
+    const plan = (notificationType: string) =>
+      planDelivery({
+        notificationType,
+        prefs: {
+          categories: { club_admin: false },
+          quietHours: { start: "22:00", end: "07:00" },
+        } as never,
+        timezone: "UTC",
+        nowUtcMs: Date.UTC(2026, 0, 15, 23, 30),
+        hasPushToken: true,
+      });
+    expect(plan("report_urgent")).toMatchObject({ action: "send", push: true, email: true });
+    expect(plan("report_received").action).toBe("wait");
   });
 
   it("sends no email to a reader with a phone unless they ask for copies", async () => {
