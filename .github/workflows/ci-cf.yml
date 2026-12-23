@@ -177,14 +177,14 @@ jobs:
           E2E_PASSKEY_PRIVATE_KEY=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0)
           export E2E_PASSKEY_PRIVATE_KEY
           node scripts/seed-e2e-user.mjs
-          npx playwright test --project=public --project=authed --grep-invert @live
+          npx playwright test --project=public --project=authed --project=onboarding --grep-invert @live
       - name: Show the server's log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/preview.log"
 
   e2e:
-    # Every browser spec, public (browse, search, a book's page, the reader, WCAG AA) and signed in (auth.setup.ts signs
-    # in with a passkey on the real login page), against the just-deployed site after its live gate, backed by the
+    # Every browser spec but the welcome flow: public (browse, search, a book's page, the reader, WCAG AA) and signed in
+    # (auth.setup.ts signs in with a passkey on the real login page), against the just-deployed site after its live gate, backed by the
     # real D1. The signed-in specs need the persistent e2e account (E2E_EMAIL, seeded once
     # via apps/web/scripts/seed-e2e-user.mjs) and its passkey (E2E_PASSKEY_PRIVATE_KEY, set
     # by apps/web/scripts/seed-e2e-passkeys.mjs).
@@ -222,13 +222,11 @@ jobs:
           E2E_PLUS_EMAIL: ${{ secrets.E2E_PLUS_EMAIL }}
           E2E_B_EMAIL: ${{ secrets.E2E_B_EMAIL }}
           E2E_C_EMAIL: ${{ secrets.E2E_C_EMAIL }}
-          # The ephemeral-account onboarding spec (e2e/onboarding-flow.spec.ts) shells
-          # out to `wrangler d1 execute` to write the fresh account and its passkey
-          # it provisions per run, the same rows scripts/seed-e2e-user.mjs writes.
-          E2E_D1_REMOTE: "true"
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm exec -w web -- playwright test
+        # Every project but onboarding, which writes its account into D1: the Browser check runs that one against a local
+        # database, so this job holds no Cloudflare key.
+        run: >-
+          npm exec -w web -- playwright test
+          --project=public --project=authed --project=authed-plus --project=authed-social
       # Blank what a test account typed or shows (a text box's value, any email address) in the error contexts, in
       # place: the artifact below is downloadable from a public repo, so it gets the redacted files, not the raw ones.
       # Then print them into the log, which a session can read when the artifact's storage host is out of its reach.

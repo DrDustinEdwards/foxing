@@ -1,4 +1,4 @@
--- Local dev seed: fake catalog books, enough for the browser specs (genres, eras, a second page of results, and recommendations). Idempotent.
+-- Local dev seed: fake catalog books, enough for the browser specs (genres, eras, a second page of results, recommendations, and the welcome flow's starter books). Idempotent.
 INSERT OR IGNORE INTO books
   (id, title, author, author_slug, slug, source, source_type, language, publication_year, subjects, is_staff_pick, rating_count, created_at, updated_at)
 VALUES
@@ -16,3 +16,7 @@ SELECT 'seed_volume_' || i, 'The Seed Library, Volume ' || i, 'Sample Author', '
 
 -- Recommendations offer only books with a file and a cover. The file is not in the local R2, so /read answers 404.
 UPDATE books SET epub_url = '/epubs/' || slug || '.epub', cover_url = '/icon.svg' WHERE id LIKE 'seed_book_%';
+
+-- The welcome flow offers award winners.
+INSERT OR IGNORE INTO book_awards (id, book_id, award_slug, award_name, distinction, scope, created_at)
+SELECT 'seed_award_' || id, id, 'seed-award', 'Seed Award', 'winner', 'international', unixepoch() * 1000 FROM books WHERE id LIKE 'seed_book_%';
