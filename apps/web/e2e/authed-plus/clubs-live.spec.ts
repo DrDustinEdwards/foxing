@@ -117,6 +117,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     const held = page.getByRole("listitem").filter({ hasText: ad });
     await expect(held.getByText(/only you can see this for now/i)).toBeVisible();
     await held.getByRole("button", { name: /^delete$/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText(ad)).toHaveCount(0);
   });
 
