@@ -9,6 +9,7 @@ export function PassageCommentList({
   loading,
   comments,
   replies,
+  talk,
   revealed,
   onToggleReveal,
   onReply,
@@ -16,6 +17,8 @@ export function PassageCommentList({
   loading: boolean;
   comments: W.ReadNote[];
   replies: W.ReadNote[];
+  /** The chapters whose talk is open to the reader. */
+  talk: W.BookNotes["talk"] | undefined;
   revealed: Set<string>;
   onToggleReveal: (id: string) => void;
   onReply: (comment: W.ReadNote) => void;
@@ -59,7 +62,9 @@ export function PassageCommentList({
           revealed={revealed.has(c.id)}
           onToggleReveal={() => onToggleReveal(c.id)}
           // An answer is to a read's group; a close friend's note has none.
-          onReply={c.readId ? () => onReply(c) : undefined}
+          onReply={
+            c.readId && c.chapterId && talk?.includes(c.chapterId) ? () => onReply(c) : undefined
+          }
         />
       ))}
     </>
