@@ -79,10 +79,9 @@ export function nextStreak(prev: StreakState, day: number): StreakState {
 
 export async function recordReadingSession(
   db: Db,
-  userId: string,
-  startedAtMs: number,
-  pagesRead: number,
+  session: Parameters<typeof goalsRepo.saveSession>[1],
 ): Promise<void> {
+  const { userId, startedAt } = session;
   const [row, profile] = await Promise.all([
     goalsRepo.getStreak(db, userId),
     profilesRepo.getProfileById(db, userId),
@@ -91,12 +90,11 @@ export async function recordReadingSession(
   const last = row?.lastReadDate ? localDay(row.lastReadDate.getTime(), tz) : null;
   const next = nextStreak(
     { current: row?.currentStreak ?? 0, longest: row?.longestStreak ?? 0, lastDay: last },
-    localDay(startedAtMs, tz),
+    localDay(startedAt.getTime(), tz),
   );
-  await goalsRepo.saveStreak(db, userId, {
+  await goalsRepo.saveSession(db, session, {
     currentStreak: next.current,
     longestStreak: next.longest,
-    lastReadDate: next.lastDay === last ? (row?.lastReadDate ?? null) : new Date(startedAtMs),
-    pagesRead,
+    lastReadDate: next.lastDay === last ? (row?.lastReadDate ?? null) : startedAt,
   });
 }

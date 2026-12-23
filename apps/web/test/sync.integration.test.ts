@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 
@@ -51,27 +51,7 @@ const storeFails = (table: string) =>
 const storeWorks = () => env.DB.prepare("DROP TRIGGER store_down").run();
 
 describe("sync API (web -> api -> core -> D1)", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.pushTokens,
-      schema.notifications,
-      schema.annotations,
-      schema.diaryEntries,
-      schema.vocabulary,
-      schema.readingSessions,
-      schema.readThroughs,
-      schema.userBooks,
-      schema.activityEvents,
-      schema.books,
-      schema.profiles,
-      schema.user,
-      schema.readingStreaks,
-      schema.syncChanges,
-    ]) {
-      await d.delete(t);
-    }
-  });
+  beforeEach(wipe);
 
   it("create is applied, and a replayed create is an idempotent no-op", async () => {
     await seedUser("alice");
@@ -342,6 +322,49 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(row.userId).toBe("alice");
   });
 
+  it("another reader's rows are out of reach by their ids, and the answer is final", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1");
+    const payloads = {
+      annotation: { bookId: "b1", type: "note", body: "mine" },
+      diary: { bookId: "b1", review: "mine" },
+      vocabulary: { word: "mine", definition: "n." },
+      session: { bookId: "b1", startedAt: 100, pagesRead: 5 },
+    };
+    const ops = (verb: string, clientTs: number, change = {}) =>
+      Object.entries(payloads).map(([resource, payload]) => ({
+        id: `${resource}-1`,
+        resource,
+        verb,
+        clientTs,
+        payload: { ...payload, ...change },
+      }));
+    const rows = () =>
+      Promise.all(
+        [schema.annotations, schema.diaryEntries, schema.vocabulary, schema.readingSessions].map(
+          (t) => db().select().from(t),
+        ),
+      );
+    await push("alice", ops("create", 100));
+    const before = await rows();
+    expect(before.map((r) => r.length)).toEqual([1, 1, 1, 1]);
+    const theirs = { body: "bob's", review: "bob's", word: "bob's", pagesRead: 99 };
+    for (const verb of ["create", "update", "delete"]) {
+      const { results } = await push("bob", ops(verb, 200, theirs));
+      expect(
+        results.map((r) => r.status),
+        verb,
+      ).toEqual(["skipped", "skipped", "skipped", "skipped"]);
+      for (const r of results) expect(r, `${verb} ${r.id}`).not.toHaveProperty("retry");
+    }
+    expect(await rows()).toEqual(before);
+    // Nor did the session count toward Bob's streak.
+    expect((await db().select().from(schema.readingStreaks)).map((r) => r.userId)).toEqual([
+      "alice",
+    ]);
+  });
+
   type Pull = {
     cursor: number;
     full: boolean;
@@ -545,7 +568,8 @@ describe("sync API (web -> api -> core -> D1)", () => {
     await storeWorks();
     expect((await push("alice", [op])).results[0]).toMatchObject({ status: "applied" });
     const [streak] = await db().select().from(schema.readingStreaks);
-    expect(streak.currentStreak).toBeGreaterThan(0);
+    // The try that failed counted nothing: the five pages are there once.
+    expect(streak).toMatchObject({ currentStreak: 1, totalPagesRead: 5 });
   });
 
   it("pruning keeps the newest log entry and drops old ones", async () => {
@@ -559,20 +583,5 @@ describe("sync API (web -> api -> core -> D1)", () => {
       n: number;
     }>();
     expect(left?.n).toBe(1);
-  });
-
-  it("push register writes a token row", async () => {
-    await seedUser("alice");
-    const reg = await call("/push/register", {
-      method: "POST",
-      user: "alice",
-      body: { token: "ExponentPushToken[abc]", platform: "ios" },
-    });
-    expect(reg.status).toBe(201);
-    const [tok] = await db()
-      .select()
-      .from(schema.pushTokens)
-      .where(eq(schema.pushTokens.userId, "alice"));
-    expect(tok.token).toBe("ExponentPushToken[abc]");
   });
 });

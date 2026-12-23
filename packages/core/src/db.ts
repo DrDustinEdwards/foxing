@@ -58,9 +58,11 @@ export function createDb(d1: D1Database, kv?: KvLike | null): Db {
   return attachKv(drizzle(d1, { schema }), kv);
 }
 
-/** Whether a write failed because a row it points at (a book, a chapter) is not there. Drizzle keeps D1's own words in the cause. */
-export function isMissingReference(error: unknown): boolean {
+/** Whether a write failed for good: a row it points at (a book, a chapter) is not there, or its id is another row's. Drizzle keeps
+ *  D1's own words in the cause. */
+export function isRefusedRow(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause)
-    if (e.message.includes("FOREIGN KEY constraint failed")) return true;
+    if (/FOREIGN KEY constraint failed|UNIQUE constraint failed: \w+\.id\b/.test(e.message))
+      return true;
   return false;
 }
