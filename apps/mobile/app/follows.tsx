@@ -1,13 +1,12 @@
 import { Screen } from "@/components/ui/screen";
 import { keys, usePeople } from "@foxing/client";
-import type * as W from "@foxing/types";
 import { useState } from "react";
 import { ActivityIndicator, FlatList } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useColors } from "@/constants/colors";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { ErrorState } from "@/components/ui/error-state";
-import { Line } from "@/components/ui/form-parts";
+import { Line, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { BackHeader } from "@/components/ui/back-header";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -26,9 +25,8 @@ export default function FollowsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === "followers" ? "followers" : "following");
-  const people = usePeople();
-  const shown: (W.PeoplePage["following"][number] | W.PeoplePage["followers"][number])[] =
-    people.data?.[tab] ?? [];
+  const people = usePeople(tab);
+  const shown = people.data?.pages.flatMap((page) => page.people) ?? [];
 
   return (
     <Screen>
@@ -57,6 +55,7 @@ export default function FollowsScreen() {
             </Line>
           )
         }
+        ListFooterComponent={<ShowMore list={people} />}
         renderItem={({ item: p }) => (
           <PersonRow
             person={p}
@@ -65,7 +64,7 @@ export default function FollowsScreen() {
               <FollowButton
                 userId={p.id}
                 name={personName(p)}
-                isFollowing={"isFollowing" in p ? p.isFollowing : true}
+                isFollowing={p.isFollowing}
                 size="sm"
               />
             }

@@ -5,20 +5,18 @@ export function CloseFriendToggle({
   userId,
   name,
   isClose,
-  onChange,
 }: {
   userId: string;
   name: string;
   isClose: boolean;
-  onChange?: () => void;
 }) {
-  const { run, error, pending } = useCloseFriend();
+  const { fire, error, pending } = useCloseFriend();
 
   return (
     <div className="items-end fx-close-friend-toggle-label">
       <button
         type="button"
-        onClick={() => void run({ userId, on: !isClose }).then((done) => done && onChange?.())}
+        onClick={() => fire({ userId, on: !isClose })}
         disabled={pending}
         aria-pressed={isClose}
         className="cap-chip"

@@ -1,8 +1,10 @@
 // First, before any module that builds a Zod schema: React Router evaluates the route modules ahead of entry.client's
 // startPage(), and Zod's caught new Function("") probe is a Trusted Types violation under the enforced policy.
 import "@dustinedwards/site-runtime/zod-jitless";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { iconLinks } from "@drdustinedwards/site-helpers/icons";
 import { createApiClient, createFoxingQueryClient, FoxingDataProvider } from "@foxing/client";
+import { createDb, views } from "@foxing/core";
 import { ErrorPage, errorTitle } from "capsomer/react/error-page";
 import { LinkPrefetch } from "capsomer/react/link";
 import { MARKS_SEEN } from "./lib/prefetch";
@@ -39,7 +41,15 @@ import { markup } from "capsomer/behavior/trusted-html";
 // navUser is null for anonymous requests, keeping the server-rendered HTML signed-out (and edge-cacheable).
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  return { navUser: await getNavUser(env, request) };
+  const [navUser, announcements] = await Promise.all([
+    getNavUser(env, request),
+    // An extra on every page: one that cannot be read leaves the page standing.
+    views.announcements(createDb(env.DB)).catch((error: unknown) => {
+      logEvent("announcements_failed", { error }, { level: "error" });
+      return [];
+    }),
+  ]);
+  return { navUser, announcements };
 }
 
 export function meta({ error }: Route.MetaArgs) {

@@ -2,6 +2,7 @@ import { count } from "@foxing/client/read-words";
 import { Screen } from "@/components/ui/screen";
 import {
   keys,
+  useBookStatuses,
   useDeleteShelf,
   useLibrary,
   useSetBookStatus,
@@ -26,7 +27,7 @@ import {
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
-import { Heading, Problem } from "@/components/ui/form-parts";
+import { Heading, Problem, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { ShelfTabs } from "@/components/library/shelf-tabs";
 import { LibraryEmptyState } from "@/components/library/library-empty-state";
@@ -45,7 +46,6 @@ import {
 export default function Library() {
   const colors = useColors();
   const router = useRouter();
-  const library = useLibrary();
   const shelves = useShelves().data ?? [];
   const deleteShelf = useDeleteShelf();
   const setBookStatus = useSetBookStatus();
@@ -60,43 +60,28 @@ export default function Library() {
   const [createShelfOpen, setCreateShelfOpen] = useState(false);
   const [sort, setSort] = useState<SortKey>("updated");
   const [sortPickerOpen, setSortPickerOpen] = useState(false);
+  const library = useLibrary(activeShelf.kind === "status" ? activeShelf.status : "reading", {
+    sort,
+  });
+  const statuses = useBookStatuses().data;
   const [fabOpen, setFabOpen] = useState(false);
 
   const [editMode, setEditMode] = useState(false);
   const [selectedBookIds, setSelectedBookIds] = useState<Set<string>>(new Set());
   const [bulkShelfPickerOpen, setBulkShelfPickerOpen] = useState(false);
 
-  const entries = useMemo(() => library.data ?? [], [library.data]);
   const books = useMemo<BookRow[]>(() => {
     if (activeShelf.kind === "status")
-      return entries.filter((e) => e.status === activeShelf.status);
-    const byId = new Map(entries.map((e) => [e.bookId, e]));
-    return (customShelf.data?.books ?? []).map((b) => {
-      const e = byId.get(b.id);
-      return {
-        bookId: b.id,
-        slug: b.slug,
-        title: b.title,
-        author: b.author,
-        coverUrl: b.coverUrl,
-        status: e?.status ?? null,
-        progressPct: e?.progressPct ?? 0,
-        updatedAt: e?.updatedAt ?? 0,
-        readable: e?.readable ?? false,
-      };
-    });
-  }, [activeShelf, entries, customShelf.data]);
+      return library.data?.pages.flatMap((page) => page.books) ?? [];
+    return (customShelf.data?.books ?? [])
+      .map(({ id, ...b }) => ({ ...b, bookId: id, status: statuses?.[id] ?? null }))
+      .sort((a, b) => {
+        if (sort === "title") return a.title.localeCompare(b.title);
+        if (sort === "author") return a.author.localeCompare(b.author);
+        return b.updatedAt - a.updatedAt;
+      });
+  }, [activeShelf, library.data, customShelf.data, statuses, sort]);
   const active = activeShelf.kind === "status" ? library : customShelf;
-
-  const visible = useMemo(() => {
-    const list = [...books];
-    list.sort((a, b) => {
-      if (sort === "title") return a.title.localeCompare(b.title);
-      if (sort === "author") return a.author.localeCompare(b.author);
-      return b.updatedAt - a.updatedAt;
-    });
-    return list;
-  }, [books, sort]);
 
   const exitBulkEdit = useCallback(() => {
     setEditMode(false);
@@ -280,7 +265,7 @@ export default function Library() {
       ) : null}
 
       <FlatList
-        data={visible}
+        data={books}
         keyExtractor={(row) => row.bookId}
         contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
         refreshControl={pull}
@@ -312,7 +297,12 @@ export default function Library() {
             onResume={() => setStatus(item, "reading")}
           />
         )}
-        ListFooterComponent={<BoughtBooks />}
+        ListFooterComponent={
+          <>
+            {activeShelf.kind === "status" ? <ShowMore list={library} /> : null}
+            <BoughtBooks />
+          </>
+        }
       />
 
       {createShelfOpen ? (

@@ -12,14 +12,35 @@ describe("library loader data", () => {
       .insert(schema.userBooks)
       .values({ userId: "u_lib", bookId: "bk_lib", status: "reading", progressPct: 42 });
 
-    const library = await views.library(db(), "u_lib");
-    expect(library).toHaveLength(1);
-    expect(library[0]).toMatchObject({
+    const library = await views.library(db(), "u_lib", { status: "reading" });
+    expect(library).toMatchObject({ counts: { reading: 1 }, nextCursor: null });
+    expect(library.books).toHaveLength(1);
+    expect(library.books[0]).toMatchObject({
       bookId: "bk_lib",
       status: "reading",
       slug: "the-tracked-book",
       title: "Middlemarch",
     });
+  });
+
+  it("comes a page at a time, in the order asked for, with every status counted", async () => {
+    await seedAuthUser("u_many");
+    const ids = Array.from({ length: 61 }, (_, i) => `bk_${String(i).padStart(2, "0")}`);
+    for (const id of ids) await seedBook(id, { slug: id, title: `Title ${id}` });
+    await seedBook("bk_done", { slug: "bk-done" });
+    for (const id of ids)
+      await db().insert(schema.userBooks).values({ userId: "u_many", bookId: id, status: "want" });
+    await db()
+      .insert(schema.userBooks)
+      .values({ userId: "u_many", bookId: "bk_done", status: "finished" });
+
+    const query = { status: "want", sort: "title" } as const;
+    const first = await views.library(db(), "u_many", query);
+    expect(first.counts).toEqual({ want: 61, finished: 1 });
+    const rest = await views.library(db(), "u_many", { ...query, cursor: first.nextCursor! });
+    expect(rest.nextCursor).toBeNull();
+    expect([...first.books, ...rest.books].map((b) => b.bookId)).toEqual(ids);
+    expect((await libraryRepo.libraryStatuses(db(), "u_many")).bk_done).toBe("finished");
   });
 });
 

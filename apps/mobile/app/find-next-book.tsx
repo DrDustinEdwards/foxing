@@ -1,5 +1,5 @@
 import {
-  useLibrary,
+  useBookStatuses,
   useRecommendations,
   useRefreshRecommendations,
   useSetBookStatus,
@@ -23,7 +23,7 @@ export default function FindNextBookScreen() {
   const refresh = useRefreshRecommendations();
   const setBookStatus = useSetBookStatus();
   const data = recs.data;
-  const shelves = new Map(useLibrary().data?.map((e) => [e.bookId, SHELF_LABELS[e.status]]));
+  const statuses = useBookStatuses().data ?? {};
 
   return (
     <Screen>
@@ -117,8 +117,8 @@ export default function FindNextBookScreen() {
                     className="flex-row items-center justify-end"
                     style={{ marginTop: 10, gap: 10 }}
                   >
-                    {shelves.has(r.bookId) ? (
-                      <Line accessibilityLiveRegion="polite">{`On ${shelves.get(r.bookId)}`}</Line>
+                    {statuses[r.bookId] ? (
+                      <Line accessibilityLiveRegion="polite">{`On ${SHELF_LABELS[statuses[r.bookId]]}`}</Line>
                     ) : (
                       <Button
                         quiet

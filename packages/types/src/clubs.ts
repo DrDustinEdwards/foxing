@@ -110,16 +110,3 @@ export interface ClubMeetingItem {
 export const PING_FRAME = JSON.stringify({ t: "ping" });
 
 export const PONG_FRAME = JSON.stringify({ t: "pong" });
-
-/** What an invite code shows before the reader joins. */
-export interface InvitePreview {
-  club: {
-    id: string;
-    slug: string | null;
-    name: string;
-    description: string | null;
-    coverUrl: string | null;
-    memberApproval: boolean;
-  };
-  memberCount: number;
-}

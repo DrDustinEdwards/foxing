@@ -12,6 +12,7 @@ export const subscriptionTier = z.enum(["free", "plus"]);
 
 export const userBookStatus = z.enum(["want", "reading", "finished", "paused", "abandoned"]);
 export type UserBookStatus = z.infer<typeof userBookStatus>;
+export const librarySort = z.enum(["updated", "title", "author", "finished"]);
 
 export const diaryVisibility = z.enum(["private", "friends", "public"]);
 

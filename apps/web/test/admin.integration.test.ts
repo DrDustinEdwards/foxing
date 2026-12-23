@@ -1,3 +1,4 @@
+import type * as W from "@foxing/types";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
@@ -110,6 +111,30 @@ describe("admin write surface gate + audit log", () => {
       .limit(1);
     expect(audit.action).toBe("announcement.create");
     expect(audit.actor).toBe("admin");
+  });
+
+  it("shows readers the newest active announcement of each placement, inside its dates", async () => {
+    const day = 86_400_000;
+    const make = (title: string, extra: object) =>
+      post("/admin/announcements", "admin", { title, body: "Words.", isActive: true, ...extra });
+    await make("Old banner", { placement: "banner" });
+    await db()
+      .update(schema.announcements)
+      .set({ createdAt: new Date(0) });
+    await make("New banner", { placement: "banner", linkUrl: "https://foxing.app/features" });
+    await make("Later", { placement: "home", startsAt: Date.now() + day });
+    await make("Over", { placement: "home", endsAt: Date.now() - day });
+    await make("Draft", { placement: "home", isActive: false });
+    await make("Now", {
+      placement: "journal",
+      startsAt: Date.now() - day,
+      endsAt: Date.now() + day,
+    });
+    const shown = (await (await callApi(api, "/announcements")).json()) as W.Announcement[];
+    expect(shown.map((a) => [a.placement, a.title]).sort()).toEqual([
+      ["banner", "New banner"],
+      ["journal", "Now"],
+    ]);
   });
 
   it("changes and takes down an announcement, and says when there is none", async () => {

@@ -118,6 +118,15 @@ export function useAward(slug: string) {
   });
 }
 
+/** Foxing's notices to every reader. The web page draws them from its loader. */
+export function useAnnouncements() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.announcements,
+    queryFn: () => api.get<W.Announcement[]>("/announcements"),
+  });
+}
+
 export function useJournal() {
   const api = useApi();
   return useQuery({ queryKey: keys.journal, queryFn: () => api.get<W.JournalCard[]>("/journal") });

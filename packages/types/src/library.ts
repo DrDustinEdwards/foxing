@@ -1,4 +1,4 @@
-import type { BookRef, ShelfStatus } from "./common";
+import type { BookRef, NextCursor, ShelfStatus } from "./common";
 import type { FileStatus } from "./services";
 
 export interface LibraryEntry {
@@ -19,6 +19,15 @@ export interface LibraryEntry {
   fileProblem: string | null;
 }
 
+export type LibrarySort = "updated" | "title" | "author" | "finished";
+
+/** GET /library?status=: one status of the reader's library, a page at a time, with how many books each status holds. */
+export interface LibraryPage {
+  books: LibraryEntry[];
+  counts: Partial<Record<ShelfStatus, number>>;
+  nextCursor: NextCursor;
+}
+
 export interface Shelf {
   id: string;
   name: string;
@@ -28,7 +37,8 @@ export interface Shelf {
 
 export interface ShelfDetail {
   shelf: Shelf;
-  books: BookRef[];
+  /** `updatedAt` is 0 for a book that is on the shelf but not in the library. */
+  books: (BookRef & Pick<LibraryEntry, "progressPct" | "updatedAt" | "readable">)[];
 }
 
 export interface Goal {

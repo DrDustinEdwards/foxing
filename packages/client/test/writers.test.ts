@@ -1,4 +1,4 @@
-import { boughtBooks, chapterDay, freeWords, pageCounts } from "@foxing/client/writers";
+import { boughtBooks, chapterDay, freeWords, pageCounts } from "../src/writers";
 import type { Order, WriterBook, WriterChapter, WriterPage } from "@foxing/types";
 import { describe, expect, it } from "vitest";
 

@@ -47,7 +47,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const isPlus = profile.subscriptionTier === "plus";
   const auth = await getAuth(env);
   const [closeFriends, plus, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
-    views.closeFriends(db, user.id),
+    views.people(db, user.id, "close"),
     plusRepo.plusOrder(db, user.id),
     auth.api.listPasskeys({ headers: request.headers }),
     passkeyLastUsed(env.DB, user.id),
@@ -159,7 +159,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <VisibilitySection initial={loaderData.visibility} />
           <NotificationsSection initial={loaderData.notifications} />
           <AppearanceSection />
-          <CloseFriendsSection friends={loaderData.closeFriends} />
+          <CloseFriendsSection first={loaderData.closeFriends} />
           <SignInSection initial={loaderData.signIn} who={loaderData} />
           <SessionsSection sessions={loaderData.sessions} />
           <SecurityHistorySection activity={loaderData.activity} />

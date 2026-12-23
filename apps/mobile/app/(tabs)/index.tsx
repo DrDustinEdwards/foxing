@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationBell } from "@/components/ui/notification-bell";
 import { PullScroll } from "@/components/ui/pull-scroll";
+import { Announcement } from "@/components/ui/announcement";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
@@ -39,7 +40,7 @@ export default function Today() {
   const colors = useColors();
   const router = useRouter();
   const today = useToday();
-  const library = useLibrary();
+  const library = useLibrary("reading");
   const profile = useMe().data?.profile;
   const queryClient = useQueryClient();
   // The tab stays mounted, so a seat taken or a chapter finished elsewhere shows when the reader comes back to it.
@@ -62,7 +63,7 @@ export default function Today() {
   const waiting = today.data?.waiting ?? [];
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(reads.map((r) => r.read.book.id));
-  const alone = library.data?.filter((e) => e.status === "reading" && !inReads.has(e.bookId));
+  const alone = library.data?.pages.flatMap((p) => p.books).filter((e) => !inReads.has(e.bookId));
   // One Foxing has the text of comes first: it can go on from here.
   const reading = alone?.find((e) => e.readable) ?? alone?.[0];
   const firstName = (profile?.displayName ?? profile?.username ?? "").split(/\s+/)[0];
@@ -101,6 +102,7 @@ export default function Today() {
       <PullScroll
         refresh={[
           keys.today,
+          keys.announcements,
           keys.library,
           keys.notifications,
           keys.feed,
@@ -124,6 +126,11 @@ export default function Today() {
             {firstName ? `, ${firstName}` : ""}.
           </Text>
           <NotificationBell />
+        </View>
+
+        <View className="px-4">
+          <Announcement placement="banner" />
+          <Announcement placement="home" />
         </View>
 
         {today.isPending ? <ActivityIndicator color={colors.brandUi} /> : null}

@@ -174,12 +174,12 @@ export function useJoinRead() {
   });
 }
 
-/** The read a join code opens, read before joining. `club` and `memberCount` are the club screens' and go with them. */
+/** The read a join code opens, read before joining. */
 export function useInvitePreview(code: string) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.reads, "invite", code],
-    queryFn: () => api.get<W.JoinPreview & W.InvitePreview>(path`/join/${code}`),
+    queryFn: () => api.get<W.JoinPreview>(path`/join/${code}`),
     enabled: code.length > 0,
     retry: false,
   });

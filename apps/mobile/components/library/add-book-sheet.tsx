@@ -1,4 +1,4 @@
-import { failedRequestMessage, useLibrary, useSetBookStatus } from "@foxing/client";
+import { failedRequestMessage, useBookStatuses, useSetBookStatus } from "@foxing/client";
 import { useColors } from "@/constants/colors";
 import { useEffect, useRef, useState } from "react";
 import { findCatalogBook, titleFromBookUrl } from "@/lib/find-book";
@@ -23,7 +23,7 @@ export function AddBookSheet({
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const library = useLibrary().data;
+  const statuses = useBookStatuses().data;
   const setStatus = useSetBookStatus();
   // Closed while the lookup ran: its answer is no longer wanted.
   const open = useRef(true);
@@ -45,8 +45,7 @@ export function AddBookSheet({
       const match = await findCatalogBook(title, null);
       if (!open.current) return;
       if (!match) return setProblem("This book isn't in the Foxing catalog yet.");
-      if (!library?.some((e) => e.bookId === match.id))
-        setStatus.fire({ bookId: match.id, status: "want", book: match });
+      if (!statuses?.[match.id]) setStatus.fire({ bookId: match.id, status: "want", book: match });
       onMatch(match.slug);
     } catch (e) {
       setProblem(failedRequestMessage(e));

@@ -1,18 +1,24 @@
 import { useBlock, useBlocks, usePeople } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
+import type { PeoplePage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import { FollowButton } from "~/components/social/follow-button";
-import { Avatar, Container, EmptyState, FormError, PageHeader } from "~/components/ui";
+import { Avatar, Container, FormError, PageHeader, ShowMore } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/people";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, user } = await requireProfile(context, request);
-  return views.people(db, user.id);
+  const [following, followers, close] = await Promise.all([
+    views.people(db, user.id, "following"),
+    views.people(db, user.id, "followers"),
+    views.people(db, user.id, "close"),
+  ]);
+  return { following, followers, close };
 }
 
 export function meta() {
@@ -45,73 +51,79 @@ function Row({
   );
 }
 
+function PeopleSection({
+  title,
+  empty,
+  list,
+  action,
+}: {
+  title: string;
+  empty: string;
+  list: ReturnType<typeof usePeople>;
+  action: (p: PeoplePage["people"][number]) => React.ReactNode;
+}) {
+  const people = list.data?.pages.flatMap((page) => page.people) ?? [];
+  return (
+    <section className="cap-stack">
+      <h2 className="cap-title" data-size="3">
+        {title}
+      </h2>
+      {people.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {empty}
+        </p>
+      ) : (
+        <ul className="cap-stack" data-gap="3">
+          {people.map((p) => (
+            <Row key={p.id} p={p}>
+              {action(p)}
+            </Row>
+          ))}
+        </ul>
+      )}
+      <ShowMore list={list} />
+    </section>
+  );
+}
+
 export default function People({ loaderData }: Route.ComponentProps) {
-  const { following, followers, closeFriends } = usePeople(loaderData).data;
+  const following = usePeople("following", loaderData.following);
+  const followers = usePeople("followers", loaderData.followers);
+  const close = usePeople("close", loaderData.close);
   const blocked = useBlocks().data ?? [];
   const { fire, pending, error } = useBlock();
+  const closeToggle = (p: PeoplePage["people"][number]) => (
+    <CloseFriendToggle userId={p.id} name={personName(p)} isClose={p.isClose} />
+  );
 
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="8">
         <PageHeader title="People" />
 
-        <section className="cap-stack">
-          <h2 className="cap-title" data-size="3">
-            Following
-          </h2>
-          {following.length === 0 ? (
-            <EmptyState title="Not following anyone yet" />
-          ) : (
-            <ul className="cap-stack" data-gap="3">
-              {following.map((p) => (
-                <Row key={p.id} p={p}>
-                  <span className="cap-cluster" data-gap="3">
-                    <CloseFriendToggle userId={p.id} name={personName(p)} isClose={p.isClose} />
-                    <FollowButton userId={p.id} following signedIn />
-                  </span>
-                </Row>
-              ))}
-            </ul>
+        <PeopleSection
+          title="Following"
+          empty="Not following anyone yet."
+          list={following}
+          action={(p) => (
+            <span className="cap-cluster" data-gap="3">
+              {closeToggle(p)}
+              <FollowButton userId={p.id} following signedIn />
+            </span>
           )}
-        </section>
-
-        <section className="cap-stack">
-          <h2 className="cap-title" data-size="3">
-            Followers
-          </h2>
-          {followers.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No followers yet.
-            </p>
-          ) : (
-            <ul className="cap-stack" data-gap="3">
-              {followers.map((p) => (
-                <Row key={p.id} p={p}>
-                  <FollowButton userId={p.id} following={p.isFollowing} signedIn />
-                </Row>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="cap-stack">
-          <h2 className="cap-title" data-size="3">
-            Close friends
-          </h2>
-          {closeFriends.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No close friends yet.
-            </p>
-          ) : (
-            <ul className="cap-stack" data-gap="3">
-              {closeFriends.map((p) => (
-                <Row key={p.id} p={p}>
-                  <CloseFriendToggle userId={p.id} name={p.displayName ?? p.username} isClose />
-                </Row>
-              ))}
-            </ul>
-          )}
-        </section>
+        />
+        <PeopleSection
+          title="Followers"
+          empty="No followers yet."
+          list={followers}
+          action={(p) => <FollowButton userId={p.id} following={p.isFollowing} signedIn />}
+        />
+        <PeopleSection
+          title="Close friends"
+          empty="No close friends yet."
+          list={close}
+          action={closeToggle}
+        />
 
         {blocked.length > 0 ? (
           <section className="cap-stack">

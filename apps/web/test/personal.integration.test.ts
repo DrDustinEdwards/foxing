@@ -95,7 +95,7 @@ it("a shelf says which of its books Foxing has the text of", async () => {
   await seedBook("listed");
   for (const id of ["here", "listed"])
     await call(`/library/${id}`, "reader", { method: "PUT", body: { status: "want" } });
-  const shelf = await views.library(db(), "reader");
+  const { books: shelf } = await views.library(db(), "reader", { status: "want" });
   expect(Object.fromEntries(shelf.map((b) => [b.bookId, b.readable]))).toEqual({
     here: true,
     listed: false,

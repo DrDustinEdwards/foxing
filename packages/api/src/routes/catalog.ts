@@ -94,6 +94,10 @@ catalogRoutes.get("/awards/:slug", async (c) => {
   return c.json(award, 200, EDGE_CACHE);
 });
 
+catalogRoutes.get("/announcements", async (c) =>
+  c.json(await views.announcements(c.get("db")), 200, EDGE_CACHE),
+);
+
 // The Journal's newest posts; the full post is read on the web page.
 catalogRoutes.get("/journal", async (c) => {
   const { posts } = await catalogRepo.listPublishedPosts(c.get("db"));

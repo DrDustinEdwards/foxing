@@ -219,3 +219,13 @@ export interface JournalCard {
   publishedAt: number | null;
   readingTimeMinutes: number | null;
 }
+
+/** A notice from Foxing: a banner on every page, or at the top of the home page or the Journal. */
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  placement: "banner" | "home" | "journal";
+  linkUrl: string | null;
+  linkLabel: string | null;
+}

@@ -1,6 +1,6 @@
 // Follow and close-friend toggles patch every open screen that shows them, so a toggle never reloads the page.
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -73,13 +73,30 @@ export function useProfilePage<S extends W.ProfilePage | undefined = undefined>(
   );
 }
 
-export function usePeople<S extends W.PeoplePage | undefined = undefined>(seed?: S) {
+/** One of the reader's lists of people, a page at a time; `first` is the page the server already sent. */
+export function usePeople(list: W.PeopleList, first?: W.PeoplePage) {
   const api = useApi();
-  return useSeededQuery(
-    { queryKey: keys.people, queryFn: () => api.get<W.PeoplePage>("/people") },
-    seed,
-  );
+  return useInfiniteQuery({
+    queryKey: keys.peopleList(list),
+    queryFn: ({ pageParam }) => api.get<W.PeoplePage>(`/people${qs({ list, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    ...(first && { initialData: { pages: [first], pageParams: [null] } }),
+  });
 }
+
+/** Changes one person wherever they stand in the loaded lists. */
+const patchPerson = (
+  userId: string,
+  change: Partial<Pick<W.PeoplePage["people"][number], "isFollowing" | "isClose">>,
+) =>
+  patchAll<InfiniteData<W.PeoplePage>>(keys.people, (all) => ({
+    ...all,
+    pages: all.pages.map((page) => ({
+      ...page,
+      people: page.people.map((p) => (p.id === userId ? { ...p, ...change } : p)),
+    })),
+  }));
 
 export function useDiary<S extends W.DiaryEntry[] | undefined = undefined>(seed?: S) {
   const api = useApi();
@@ -139,10 +156,7 @@ export function useFollow() {
           ? p
           : { ...p, isFollowing: on, followerCount: Math.max(0, p.followerCount + (on ? 1 : -1)) },
       ),
-      patch<W.PeoplePage>(keys.people, (people) => ({
-        ...people,
-        followers: people.followers.map((f) => (f.id === userId ? { ...f, isFollowing: on } : f)),
-      })),
+      patchPerson(userId, { isFollowing: on }),
     ],
     invalidates: () => [keys.profiles, keys.people, keys.feed, keys.writers],
   });
@@ -155,23 +169,7 @@ export function useCloseFriend() {
       on ? api.put(path`/close-friends/${userId}`) : api.delete(path`/close-friends/${userId}`),
     optimistic: ({ userId, on }) => [
       patchProfile(userId, (p) => ({ ...p, viewerHasAsCloseFriend: on })),
-      patch<W.PeoplePage>(keys.people, (people) => {
-        const person = [...people.following, ...people.followers].find((p) => p.id === userId);
-        const closeFriends = people.closeFriends.filter((p) => p.id !== userId);
-        if (on && person) {
-          closeFriends.push({
-            id: person.id,
-            username: person.username,
-            displayName: person.displayName,
-            avatarUrl: person.avatarUrl,
-          });
-        }
-        return {
-          ...people,
-          following: people.following.map((f) => (f.id === userId ? { ...f, isClose: on } : f)),
-          closeFriends,
-        };
-      }),
+      patchPerson(userId, { isClose: on }),
     ],
     invalidates: () => [keys.profiles, keys.people],
   });

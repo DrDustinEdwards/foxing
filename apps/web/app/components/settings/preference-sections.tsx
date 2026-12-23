@@ -2,6 +2,7 @@ import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   usePayDue,
+  usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
@@ -9,7 +10,7 @@ import { personName } from "@foxing/client/read-words";
 import {
   AUDIENCE_LABELS,
   type MyProfile,
-  type ProfileSummary,
+  type PeoplePage,
   type ReadNotificationPrefs,
 } from "@foxing/types";
 import { useEffect, useRef, useState } from "react";
@@ -20,7 +21,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { ThemeSwitch } from "capsomer/react/theme-switch";
 import { THEME_PREF_KEY } from "~/lib/theme";
 import { Link } from "capsomer/react/link";
-import { Avatar, FormError } from "~/components/ui";
+import { Avatar, FormError, ShowMore } from "~/components/ui";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import "~/styles/account.css";
 
@@ -320,8 +321,9 @@ export function AppearanceSection() {
   );
 }
 
-export function CloseFriendsSection({ friends }: { friends: ProfileSummary[] }) {
-  const { revalidate } = useRevalidator();
+export function CloseFriendsSection({ first }: { first: PeoplePage }) {
+  const list = usePeople("close", first);
+  const friends = list.data?.pages.flatMap((page) => page.people) ?? [];
   return (
     <Card title="Close friends">
       {friends.length === 0 ? (
@@ -343,16 +345,12 @@ export function CloseFriendsSection({ friends }: { friends: ProfileSummary[] }) 
                   </span>
                 </span>
               </Link>
-              <CloseFriendToggle
-                userId={f.id}
-                name={personName(f)}
-                isClose
-                onChange={() => void revalidate()}
-              />
+              <CloseFriendToggle userId={f.id} name={personName(f)} isClose={f.isClose} />
             </li>
           ))}
         </ul>
       )}
+      <ShowMore list={list} />
     </Card>
   );
 }

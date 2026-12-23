@@ -248,23 +248,8 @@ async function readByCode(c: Context<Env>) {
   return read;
 }
 
-// `club` and `memberCount` (here) and `club` (below) are what the phone's join screen read before reads; they go when
-// its screen takes the read's own shape.
 readRoutes.get("/join/:code", async (c) => {
-  const read = await readByCode(c);
-  const preview = await views.joinPreview(c.get("db"), read, affiliateOf(c));
-  return c.json({
-    ...preview,
-    club: {
-      id: read.id,
-      slug: read.slug,
-      name: read.name,
-      description: read.description,
-      coverUrl: read.coverUrl,
-      memberApproval: read.memberApproval,
-    },
-    memberCount: preview.read.seatsTaken,
-  });
+  return c.json(await views.joinPreview(c.get("db"), await readByCode(c), affiliateOf(c)));
 });
 
 readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
@@ -280,7 +265,6 @@ readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
     {
       read: { id: read.id, slug: read.slug, title: read.name },
       seat: await views.mySeat(c.get("db"), seat),
-      club: { id: read.id, slug: read.slug },
     },
     201,
   );

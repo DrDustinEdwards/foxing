@@ -23,15 +23,12 @@ import { FileButton } from "~/components/file-button";
 import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
 import { RemoveButton } from "~/components/remove-button";
-import { Container, EmptyState, FormError } from "~/components/ui";
+import { Container, EmptyState, FormError, ShowMore } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
 import "~/styles/stats.css";
-
-/** How many covers a tab draws at a time: an imported library can hold thousands. */
-const DRAWN = 60;
 
 const STATUS_TABS: ShelfStatus[] = ["reading", "want", "finished", "paused", "abandoned"];
 
@@ -46,7 +43,7 @@ const EMPTY_COPY: Record<ShelfStatus, string> = {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, user, profile } = await requireProfile(context, request);
   const [library, shelves, goals, streak] = await Promise.all([
-    views.library(db, user.id),
+    views.library(db, user.id, { status: "reading" }),
     views.shelves(db, user.id),
     views.goals(db, user.id),
     views.streak(db, user.id, Date.now(), profile),
@@ -59,18 +56,14 @@ export function meta() {
 }
 
 export default function Library({ loaderData }: Route.ComponentProps) {
-  const library = useLibrary(loaderData.library).data;
   const shelves = useShelves(loaderData.shelves).data;
   const goals = useGoals(loaderData.goals).data;
   const streak = useStreak(loaderData.streak).data;
   const [tab, setTab] = useState<ShelfStatus>("reading");
-  const [drawn, setDrawn] = useState(DRAWN);
-
-  const counts = library.reduce<Record<string, number>>((acc, e) => {
-    acc[e.status] = (acc[e.status] ?? 0) + 1;
-    return acc;
-  }, {});
-  const shown = library.filter((e) => e.status === tab);
+  const reading = useLibrary("reading", { first: loaderData.library });
+  const library = useLibrary(tab);
+  const counts = (library.data ?? reading.data)?.pages[0].counts ?? {};
+  const shown = library.data?.pages.flatMap((page) => page.books) ?? [];
 
   return (
     <PageShell>
@@ -114,7 +107,11 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               aria-labelledby={`library-tab-${tab}`}
               tabIndex={0}
             >
-              {shown.length === 0 ? (
+              {!library.data ? (
+                <p className="fx-small-dim" role="status">
+                  {library.isError ? "Your books did not load. Reload the page." : "Loading..."}
+                </p>
+              ) : shown.length === 0 ? (
                 <EmptyState title={EMPTY_COPY[tab]}>
                   <Link to="/books" className="cap-btn">
                     Find a book
@@ -122,7 +119,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                 </EmptyState>
               ) : (
                 <div className="fx-grid-2 fx-library-grid-2">
-                  {shown.slice(0, drawn).map((e) => (
+                  {shown.map((e) => (
                     <div
                       key={e.bookId}
                       className="cap-card cap-stack fx-library-card-2"
@@ -186,11 +183,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                   ))}
                 </div>
               )}
-              {shown.length > drawn ? (
-                <button type="button" className="cap-btn" onClick={() => setDrawn(drawn + DRAWN)}>
-                  Show more
-                </button>
-              ) : null}
+              <ShowMore list={library} />
             </div>
           </div>
 
@@ -233,14 +226,14 @@ function UploadBook() {
   return (
     <div className="cap-stack" data-gap="2" data-align="start">
       <FileButton
-        accept=".epub,application/epub+zip"
+        accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
         pending={upload.pending}
         onFile={(file) => upload.fire(file)}
       >
         {upload.pending ? "Uploading..." : "Add your own book"}
       </FileButton>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB, up to 40 MB. It stays private to you.
+        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
       </p>
       <FormError error={upload.error} />
     </div>

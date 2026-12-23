@@ -71,6 +71,9 @@ async function row(bookId: string) {
 const keys = async (slug: string) =>
   (await env.MEDIA.list({ prefix: `reader/${slug}/` })).objects.map((o) => o.key.split("/")[2]);
 
+const library = async (userId: string) =>
+  (await views.library(db(), userId, { status: "reading" })).books;
+
 /** Uploads and unpacks a bad book; answers what the reader is told. */
 async function problemOf(userId: string, bytes: Uint8Array<ArrayBuffer>): Promise<string | null> {
   const { bookId, slug } = await add(userId, bytes);
@@ -78,7 +81,7 @@ async function problemOf(userId: string, bytes: Uint8Array<ArrayBuffer>): Promis
   const book = await row(bookId);
   expect(book).toMatchObject({ fileStatus: "failed", epubUrl: null });
   expect(await keys(slug)).toEqual([]);
-  expect((await views.library(db(), userId)).find((e) => e.bookId === bookId)).toMatchObject({
+  expect((await library(userId)).find((e) => e.bookId === bookId)).toMatchObject({
     fileStatus: "failed",
     fileProblem: book.fileProblem,
   });
@@ -109,7 +112,7 @@ describe("uploaded books", () => {
     expect(status).toBe("preparing");
     expect(isPrivateSlug(slug)).toBe(true);
     expect(await views.readerPage(db(), "up-owner", slug)).toBeNull();
-    expect((await views.library(db(), "up-owner"))[0].fileStatus).toBe("preparing");
+    expect((await library("up-owner"))[0].fileStatus).toBe("preparing");
 
     await unpackUpload(db(), env.MEDIA, bookId);
     expect(await row(bookId)).toMatchObject({
@@ -253,7 +256,11 @@ describe("uploaded books", () => {
       body: { status: "reading" },
     });
     await libraryRepo.addBookToShelf(db(), friend, mine.id, bookId);
-    for (const path of ["/library", `/shelves/${mine.id}`, `/shelves/${mine.id}/books`])
+    for (const path of [
+      "/library?status=reading",
+      `/shelves/${mine.id}`,
+      `/shelves/${mine.id}/books`,
+    ])
       expect.soft(await read(path, friend), path).not.toMatch(/Hushed|Quill/);
     const log = { method: "POST", user: friend, body: { bookId } };
     expect.soft((await callApi(api, "/diary", log)).status).toBe(404);
@@ -292,7 +299,7 @@ describe("uploaded books", () => {
 
     // Its reader still has all of it.
     for (const path of [
-      "/library",
+      "/library?status=finished",
       `/shelves/${shelf.id}`,
       "/diary",
       `/u/${owner}`,

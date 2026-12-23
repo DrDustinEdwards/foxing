@@ -5,6 +5,7 @@ import { isTemplateDescription } from "../domain/catalog-health";
 import type { Db } from "../db";
 import { listChapters } from "../domain/chapters";
 import { bookAccess, mayOpenChapter } from "../domain/read-gate";
+import { activeAnnouncements } from "../repositories/admin-announcements";
 import * as catalogRepo from "../repositories/catalog";
 import * as clubsRepo from "../repositories/clubs";
 import * as companionRepo from "../repositories/companion";
@@ -15,6 +16,18 @@ import * as readerSocial from "../repositories/reader-social";
 import { readCards } from "./reads";
 import { ms } from "./wire";
 import { DAY_MS } from "../time";
+
+/** GET /announcements: Foxing's own notices to every reader, at most one a placement. */
+export async function announcements(db: Db): Promise<W.Announcement[]> {
+  return (await activeAnnouncements(db)).map((a) => ({
+    id: a.id,
+    title: a.title,
+    body: a.body,
+    placement: a.placement as W.Announcement["placement"],
+    linkUrl: a.linkUrl,
+    linkLabel: a.linkLabel,
+  }));
+}
 
 async function peopleAndClubs(db: Db, q: string, limit: number) {
   const [people, clubs] = await Promise.all([

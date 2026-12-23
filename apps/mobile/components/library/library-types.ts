@@ -12,7 +12,7 @@ export const STATUS_SHELVES = SHELF_ORDER.map((status) => ({
   label: SHELF_LABELS[status],
 }));
 
-export type SortKey = "updated" | "title" | "author";
+export type SortKey = Exclude<W.LibrarySort, "finished">;
 
 export const SORT_OPTIONS: Array<{ id: SortKey; label: string }> = [
   { id: "updated", label: "Recently updated" },

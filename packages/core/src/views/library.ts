@@ -10,25 +10,34 @@ import * as libraryRepo from "../repositories/library";
 import * as notificationsRepo from "../repositories/notifications";
 import * as profilesRepo from "../repositories/profiles";
 import { localDay } from "../domain/library";
-import { ms } from "./wire";
+import type { LibraryQuery } from "../validators/library";
+import { ms, pageFrom } from "./wire";
 import { DAY_MS } from "../time";
 
-export async function library(db: Db, userId: string): Promise<W.LibraryEntry[]> {
-  const rows = await libraryRepo.listLibrary(db, userId);
-  return rows.map((e) => ({
-    bookId: e.bookId,
-    status: e.status as W.ShelfStatus,
-    progressPct: e.progressPct,
-    title: e.title,
-    author: e.author,
-    slug: e.slug,
-    coverUrl: e.coverUrl,
-    updatedAt: e.updatedAt.getTime(),
-    finishedAt: ms(e.finishedAt),
-    readable: e.readable,
-    fileStatus: e.fileStatus as W.FileStatus | null,
-    fileProblem: e.fileProblem,
-  }));
+const LIBRARY_PAGE = 60;
+
+export async function library(
+  db: Db,
+  userId: string,
+  { status, sort = "updated", cursor }: LibraryQuery,
+): Promise<W.LibraryPage> {
+  const [{ rows, nextCursor }, counts] = await Promise.all([
+    pageFrom(cursor, LIBRARY_PAGE, (limit, offset) =>
+      libraryRepo.listLibrary(db, userId, { status, sort }, limit, offset),
+    ),
+    libraryRepo.countLibrary(db, userId),
+  ]);
+  return {
+    books: rows.map((e) => ({
+      ...e,
+      status: e.status as W.ShelfStatus,
+      updatedAt: e.updatedAt.getTime(),
+      finishedAt: ms(e.finishedAt),
+      fileStatus: e.fileStatus as W.FileStatus | null,
+    })),
+    counts,
+    nextCursor,
+  };
 }
 
 const shelfOf = ({ id, name, description, isPublic }: libraryRepo.CustomShelf): W.Shelf => ({
@@ -58,6 +67,9 @@ export async function shelfDetail(
       title: b.title,
       author: b.author,
       coverUrl: b.coverUrl,
+      progressPct: b.progressPct ?? 0,
+      updatedAt: ms(b.updatedAt) ?? 0,
+      readable: b.readable,
     })),
   };
 }

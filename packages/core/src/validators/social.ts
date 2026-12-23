@@ -64,6 +64,11 @@ export const reactionInput = z.object({
 });
 export type ReactionInput = z.infer<typeof reactionInput>;
 
+export const peopleQuery = z.object({
+  list: z.enum(["following", "followers", "close"]),
+  cursor: z.string().optional(),
+});
+
 export const createReportInput = z.object({
   targetType: reportTarget,
   targetId: z.string().min(1),

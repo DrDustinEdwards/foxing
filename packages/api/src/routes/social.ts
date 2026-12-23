@@ -3,6 +3,7 @@ import {
   addListBookInput,
   createListInput,
   createReportInput,
+  peopleQuery,
   safetyRepo,
   socialDomain,
   updateListInput,
@@ -67,7 +68,8 @@ socialRoutes.post("/reports", rateLimit("write"), async (c) => {
 
 socialRoutes.get("/people", async (c) => {
   const session = requireSession(c);
-  return c.json(await views.people(c.get("db"), session.id));
+  const { list, cursor } = peopleQuery.parse(c.req.query());
+  return c.json(await views.people(c.get("db"), session.id, list, cursor));
 });
 
 socialRoutes.get("/lists", async (c) => {

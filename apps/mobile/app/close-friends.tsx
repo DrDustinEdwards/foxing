@@ -6,7 +6,7 @@ import { X as XIcon, Plus } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
-import { Problem } from "@/components/ui/form-parts";
+import { Problem, ShowMore } from "@/components/ui/form-parts";
 import { BackHeader } from "@/components/ui/back-header";
 import { PersonRow } from "@/components/profile/person-row";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -14,10 +14,13 @@ import { SectionLabel } from "@/components/ui/section-label";
 export default function CloseFriendsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const people = usePeople();
+  const close = usePeople("close");
+  const following = usePeople("following");
   const closeFriend = useCloseFriend();
-  const friends = people.data?.closeFriends ?? [];
-  const candidates = (people.data?.following ?? []).filter((p) => !p.isClose);
+  const friends = close.data?.pages.flatMap((page) => page.people) ?? [];
+  const followed = following.data?.pages.flatMap((page) => page.people) ?? [];
+  const candidates = followed.filter((p) => !p.isClose);
+  const failed = [close, following].find((q) => q.isError && !q.data);
   const open = (username: string) => router.push(`/u/${username}`);
 
   const toggle = (userId: string, on: boolean, label: string) => (
@@ -41,12 +44,12 @@ export default function CloseFriendsScreen() {
   return (
     <Screen>
       <BackHeader title="Close friends" />
-      {people.isPending ? (
+      {failed ? (
+        <ErrorState query={failed} />
+      ) : close.isPending || following.isPending ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brandUi} />
         </View>
-      ) : people.isError && !people.data ? (
-        <ErrorState query={people} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
           <Problem error={closeFriend.error} />
@@ -63,9 +66,10 @@ export default function CloseFriendsScreen() {
               />
             ))
           )}
+          <ShowMore list={close} />
           <View style={{ height: 18 }} />
           <Heading>Add from people you follow</Heading>
-          {candidates.length === 0 ? (
+          {candidates.length === 0 && !following.hasNextPage ? (
             <Note>
               {friends.length > 0
                 ? "Everyone you follow is already a close friend."
@@ -81,6 +85,7 @@ export default function CloseFriendsScreen() {
               />
             ))
           )}
+          <ShowMore list={following} />
         </ScrollView>
       )}
     </Screen>

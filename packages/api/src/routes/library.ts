@@ -8,6 +8,7 @@ import {
   goalsRepo,
   importShelf,
   importShelfInput,
+  libraryQuery,
   libraryRepo,
   setStatusInput,
   shelfBookInput,
@@ -24,7 +25,13 @@ export const libraryRoutes = new Hono<Env>();
 
 libraryRoutes.get("/library", async (c) => {
   const session = requireSession(c);
-  return c.json({ library: await views.library(c.get("db"), session.id) });
+  const query = libraryQuery.parse(c.req.query());
+  return c.json(await views.library(c.get("db"), session.id, query));
+});
+
+libraryRoutes.get("/library/statuses", async (c) => {
+  const session = requireSession(c);
+  return c.json(await libraryRepo.libraryStatuses(c.get("db"), session.id));
 });
 
 libraryRoutes.get("/library/:bookId", async (c) => {

@@ -11,19 +11,16 @@ vi.mock("react", () => ({
     return [cells[at], (next: unknown) => void (cells[at] = next)];
   },
 }));
-vi.mock("../../../packages/client/src/provider", () => ({ useApi: () => ({}) }));
+vi.mock("../src/provider", () => ({ useApi: () => ({}) }));
 let answer: unknown = null;
-vi.mock("../../../packages/client/src/query", () => ({
+vi.mock("../src/query", () => ({
   useClockedQuery: (_options: unknown, clock: unknown) => clock,
   useWrite: (spec: unknown) => ({ spec, run: async () => answer, fire: () => {} }),
 }));
 
-import { ApiError, createApiClient, path, qs } from "../../../packages/client/src/http";
-import { useRemovePost } from "../../../packages/client/src/read-talk";
-import {
-  useRoomDoor as roomDoor,
-  useRoomStatus as roomClock,
-} from "../../../packages/client/src/video-rooms";
+import { ApiError, createApiClient, path, qs } from "../src/http";
+import { useRemovePost } from "../src/read-talk";
+import { useRoomDoor as roomDoor, useRoomStatus as roomClock } from "../src/video-rooms";
 
 beforeEach(() => void (cells.length = 0));
 

@@ -7,6 +7,7 @@ import {
   SiteHeader,
   SiteTabs,
 } from "capsomer/react/site-header";
+import { Banner } from "capsomer/react/banner";
 import { useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 import { Link, routerRenderLink } from "capsomer/react/link";
@@ -232,6 +233,33 @@ function FooterCol({
   );
 }
 
+/** The path each announcement is drawn on; a banner is on every page. */
+const PLACES = { banner: /^/, home: /^\/(today)?$/, journal: /^\/journal$/ };
+
+function Announcements() {
+  const all = useRouteLoaderData<typeof RootLoader>("root")?.announcements ?? [];
+  const { pathname } = useLocation();
+  const here = all.filter((a) => PLACES[a.placement].test(pathname));
+  if (here.length === 0) return null;
+  return (
+    <Container className="cap-stack py-3">
+      {here.map((a) => (
+        <Banner key={a.id} tone="info" title={a.title}>
+          {a.body}
+          {a.linkUrl ? (
+            <>
+              {" "}
+              <a href={a.linkUrl} className="link">
+                {a.linkLabel ?? "Read more"}
+              </a>
+            </>
+          ) : null}
+        </Banner>
+      ))}
+    </Container>
+  );
+}
+
 export function PageShell({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof RootLoader>("root");
   const username = data?.navUser?.username;
@@ -240,6 +268,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
     <>
       <SiteNav />
       <main id="main" className="fx-main">
+        <Announcements />
         {children}
       </main>
       <SiteFooter username={username} />
