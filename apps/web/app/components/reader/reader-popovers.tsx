@@ -82,7 +82,7 @@ export function AttributionPopover({
   canvas,
   replies,
   revealed,
-  canReply,
+  talk,
   onReveal,
   onToggleLike,
   onReply,
@@ -93,7 +93,8 @@ export function AttributionPopover({
   canvas: { bg: string; text: string };
   replies: ReaderNote[];
   revealed: boolean;
-  canReply: boolean;
+  /** The chapters whose talk is open to the reader; null when they may answer nowhere. */
+  talk: string[] | null;
   onReveal: () => void;
   onToggleLike: () => void;
   onReply: (body: string) => Promise<boolean>;
@@ -193,7 +194,7 @@ export function AttributionPopover({
       ) : null}
 
       {/* A reply is to a read's group; a close friend's note has none. */}
-      {canReply && other.readId ? (
+      {!other.readId || !other.chapterId || !talk ? null : talk.includes(other.chapterId) ? (
         <div className="fx-reader-popovers-stack-2">
           <textarea
             value={replyText}
@@ -213,7 +214,9 @@ export function AttributionPopover({
             </button>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <p className="fx-reader-popovers-text">Finish this chapter to join its talk.</p>
+      )}
     </div>
   );
 }

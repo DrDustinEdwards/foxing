@@ -15,12 +15,15 @@ import { pageKeyAction, type ReaderNote } from "./reader-types";
 export function useReaderWrites({
   bookId,
   readId,
+  talk,
   requireSignIn,
   setAttribution,
 }: {
   bookId: string;
   /** The read whose seat the reader holds for this book, to share a note with; null when there is none. */
   readId: string | null;
+  /** That read's chapters whose talk is open to the reader. */
+  talk: string[] | null;
   requireSignIn: () => boolean;
   setAttribution: Dispatch<SetStateAction<ReaderNote | null>>;
 }) {
@@ -30,7 +33,7 @@ export function useReaderWrites({
     useUpdateAnnotation(),
     useDeleteAnnotation(),
     useLikeAnnotation(),
-    useSaveProgress(),
+    useSaveProgress(talk),
   ] as const;
   const [saveNote, updateAnn, deleteAnn, likeAnn, saveProgress] = writes;
   const saveRun = saveNote.run;

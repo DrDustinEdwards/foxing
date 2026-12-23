@@ -75,7 +75,7 @@ export function ReaderView(props: ReaderViewProps) {
   const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
   // The layers live in the shared cache: every write patches it first and rolls back on failure.
   const resolved = useBookNotes(book.id, read?.id ?? null, props.layers).data;
-  const { annotations, others, replies, popular } = useMemo(
+  const { annotations, others, replies, talk, popular } = useMemo(
     () => splitLayers(resolved),
     [resolved],
   );
@@ -113,7 +113,13 @@ export function ReaderView(props: ReaderViewProps) {
     removeAnnotation,
     toggleLike,
     postReply,
-  } = useReaderWrites({ bookId: book.id, readId: read?.id ?? null, requireSignIn, setAttribution });
+  } = useReaderWrites({
+    bookId: book.id,
+    readId: read?.id ?? null,
+    talk,
+    requireSignIn,
+    setAttribution,
+  });
 
   const settingsRef = useRef(settings);
   const annotationsRef = useRef(annotations);
@@ -451,7 +457,7 @@ export function ReaderView(props: ReaderViewProps) {
           canvas={canvas}
           replies={replies.filter((c) => c.parentId === attribution.id)}
           revealed={revealed.has(attribution.id)}
-          canReply={canShare}
+          talk={talk}
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => toggleLike(attribution)}
           onReply={(body) => postReply(attribution, body)}
