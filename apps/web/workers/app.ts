@@ -84,6 +84,7 @@ const PUBLIC_EXACT = new Set([
   "/delete-account",
   "/about",
   "/features",
+  "/compare",
   "/guide",
   "/app-guide",
 ]);
@@ -235,6 +236,7 @@ const COPIED = new Set([
   "/books",
   "/delete-account",
   "/features",
+  "/compare",
   "/guide",
   "/journal",
   "/journal/archive",

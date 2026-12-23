@@ -43,16 +43,16 @@
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/demos/stats": {
-      "budget_bytes": 259800,
-      "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
+      "budget_bytes": 260300,
+      "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared footer and route list gained the compare page"
     },
     "routes/demos/year": {
       "budget_bytes": 258200,
       "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the route list every page loads gained the messages and meeting pages"
     },
     "routes/email-confirm": {
-      "budget_bytes": 223100,
-      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
+      "budget_bytes": 223600,
+      "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared footer and route list gained the compare page"
     },
     "routes/login": {
       "budget_bytes": 222700,
@@ -63,7 +63,7 @@
       "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared client asks after a phone store payment for as long as one can still come"
     },
     "routes/search": {
-      "budget_bytes": 235500,
+      "budget_bytes": 236000,
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/sign-in-confirm": {
@@ -155,6 +155,7 @@
       "routes/awards": 7467,
       "routes/book-detail": 7467,
       "routes/botm": 7467,
+      "routes/compare": 9380,
       "routes/email-unsubscribe": 7467,
       "routes/features": 7467,
       "routes/guide": 7467,

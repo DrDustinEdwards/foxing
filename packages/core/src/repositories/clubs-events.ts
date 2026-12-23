@@ -135,7 +135,8 @@ export async function listMeetingSeats(
   toMs: number,
   keyEnd: string,
 ): Promise<MeetingSeat[]> {
-  const key = sql`'meeting:' || ${clubMeetings.id} || ${keyEnd}`;
+  // The start time is in the key, so a meeting that moves is reminded of again at its new time.
+  const key = sql`'meeting:' || ${clubMeetings.id} || ${`${keyEnd}:`} || ${clubMeetings.meetingDate}`;
   return db
     .select({
       meeting: clubMeetings,

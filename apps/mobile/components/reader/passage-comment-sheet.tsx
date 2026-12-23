@@ -166,6 +166,7 @@ export function PassageCommentSheet({
         loading={layers.isPending}
         comments={comments}
         replies={replies}
+        talk={layers.data?.talk}
         revealed={revealed}
         onToggleReveal={toggleReveal}
         onReply={setReplyTo}
