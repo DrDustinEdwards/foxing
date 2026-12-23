@@ -17,7 +17,7 @@ import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
-import { giftClaimedNotice } from "../repositories/money-notices";
+import { tellGiver } from "../repositories/money-notices";
 import { clubMeetings, clubMembers, orders } from "../schema";
 import {
   type OpenedCheckout,
@@ -351,18 +351,10 @@ export async function claimGift(
   if (order.forUserId && order.forUserId !== userId) throw taken;
   const club = await requireClub(m.db, order.clubId);
   const seat = await clubsRepo.getMembership(m.db, club.id, userId);
-  // Said again on a retry, in case the first try claimed the gift and stopped there; its key keeps it to one.
-  const tellGiver = async () => {
-    if (order.userId && order.userId !== userId)
-      await giftClaimedNotice(
-        m.db,
-        { id: order.id, clubId: club.id, userId: order.userId },
-        userId,
-      );
-  };
   if (club.creatorId === userId || isActiveMember(seat?.status)) {
     if (order.forUserId) {
-      await tellGiver();
+      // In case the first try claimed the gift and stopped before saying so.
+      await tellGiver(m.db, order, userId);
       return { readId: club.id };
     }
     throw domainErrors.conflict("You already have a seat here.");
@@ -417,7 +409,7 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
-  await tellGiver();
+  await tellGiver(m.db, order, userId);
   return { readId: club.id };
 }
 

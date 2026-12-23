@@ -58,18 +58,19 @@ export function givenNotice(
   });
 }
 
-/** To whoever paid for a gift, once it is taken up. */
-export function giftClaimedNotice(
+/** To whoever paid for a gift, once it is taken up. Safe to say again on a retry: its key keeps it to one. */
+export async function tellGiver(
   db: Db,
-  order: { id: string; clubId: string; userId: string },
+  order: { id: string; clubId: string | null; userId: string | null },
   claimedBy: string,
 ) {
-  return noticeStmt(db, {
+  if (!order.userId || order.userId === claimedBy) return;
+  await noticeStmt(db, {
     userId: order.userId,
     type: "gift_claimed",
     title: "Your gift was taken up",
     body: sql`${personName(claimedBy)} || ' now has the seat you gave in ' || ${clubName(order.clubId)} || '.'`,
-    data: { readId: order.clubId },
+    data: order.clubId ? { readId: order.clubId } : {},
     dedupeKey: `gift:${order.id}`,
   });
 }
