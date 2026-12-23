@@ -379,6 +379,7 @@ beforeEach(async () => {
     schema.orderPayments,
     schema.orders,
     schema.leaderAccounts,
+    schema.leftLeaders,
     schema.readChapters,
     schema.clubMembers,
     schema.clubs,

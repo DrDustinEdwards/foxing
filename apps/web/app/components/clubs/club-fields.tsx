@@ -1,3 +1,4 @@
+import { LEADER_SHARE_PERCENT } from "@foxing/core/billing/config";
 import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
 import type { BookClubCard, BookClubMemberPage, ClubMemberCan, ReadPrice } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -118,8 +119,8 @@ export function ClubFields({
           className="cap-input py-2 fx-club-new-input"
         />
         <p id="price-help" className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Left at Free, the amount is ignored. Dues need payouts set up first; you keep 85% after
-          the card fee.
+          Left at Free, the amount is ignored. Dues need payouts set up first; you keep{" "}
+          {LEADER_SHARE_PERCENT}% after the card fee.
         </p>
       </Field>
       <Tick name="memberApproval" on={club?.memberApproval}>

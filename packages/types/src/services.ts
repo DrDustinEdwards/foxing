@@ -214,7 +214,7 @@ export interface ReadEarnings {
   recoveredCents: number;
   /** Payments whose share has not reached the leader yet. */
   unsettledCents: number;
-  /** The leader's share of refunds, taken back from them. */
+  /** What refunds took back from the leader: their share, the card fee on it, and Stripe's fee for a dispute the buyer won. */
   takenBackCents: number;
   /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;

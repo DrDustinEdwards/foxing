@@ -69,6 +69,7 @@ export const BACKUP_REQUIRED_TABLES = [
   "orders",
   "order_payments",
   "leader_accounts",
+  "left_leaders",
   "admin_audit_log",
 ] as const;
 

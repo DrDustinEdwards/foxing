@@ -1,7 +1,7 @@
 // What a read's and a seat's own moves do to its money: the price a leader may set, the order on a reader's seat, and the refunds a
 // removal, a cancel and a leader's deleted account set off.
 import type * as W from "@foxing/types";
-import { finishEndedReads, schema } from "@foxing/core";
+import { finishEndedReads, leaderDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -10,6 +10,8 @@ import {
   adult,
   call,
   buySeat,
+  paid,
+  startSeat,
   db,
   fakeStripe,
   json,
@@ -299,49 +301,153 @@ describe("a read's money", () => {
   });
 });
 
+/** A $30 read whose co-leader can be paid, so it is handed on, not canceled, when its leader goes. */
+async function handedOnRead() {
+  const f = fakeStripe();
+  await seedRead("r1", { priceCents: 3000 });
+  await seatLeader("r1");
+  await adult("co");
+  await seatLeader("r1", "co");
+  await coLeader("co");
+  await payable("co");
+  return f;
+}
+
 describe("a leader who deletes their account", () => {
-  it("has their canceled read refunded and is paid nothing by the deletion: what Stripe holds is logged for a person", async () => {
+  it("has their canceled read refunded, and is paid all that Stripe holds for them a month after", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     await seedChapters("r1", 2, 2);
     await seatLeader("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    const share = (await paymentsOf(orderId))[0].transferCents ?? 0;
+    const [{ transferCents, cardFeeCents }] = await paymentsOf(orderId);
+    const share = transferCents ?? 0;
     expect(share).toBeGreaterThan(0);
     // The share is still on its way to the leader's balance: Stripe cannot take it back yet.
     f.set.refuseReversal = true;
     f.set.pendingCents = share;
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${orderId}`, amountCents: 500 }]);
     expect(await seatOf("r1", "reader")).toBeUndefined(); // the read went with the account
     expect(f.asked.payouts).toHaveLength(0);
     expect(await db().select().from(schema.leaderAccounts)).toHaveLength(0);
-    expect(logged.mock.calls.flat().join(" ")).toContain("billing_leader_left");
-    logged.mockRestore();
+    expect(await db().select().from(schema.leftLeaders)).toMatchObject([
+      { stripeAccountId: "acct_leader" },
+    ]);
 
-    // Their row is gone; the job still finds their Stripe account through the transfer and takes the refunded half back.
+    // Their row is gone; the job still finds their Stripe account through the transfer and takes back half the share and half
+    // the card fee, for the half that was refunded.
     await sweep(f);
     expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 0 });
     f.set.balanceCents = share;
     f.set.pendingCents = 0;
+    f.set.refuseReversal = false;
     await sweep(f, new Date(Date.now() + 2 * 60 * 60_000));
-    expect(f.asked.balances).toContain("acct_leader");
-    expect(f.asked.reversals).toMatchObject([{ amountCents: Math.ceil(share / 2) }]);
+    const back = Math.ceil((share + cardFeeCents) / 2);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: back }]);
     expect((await paymentsOf(orderId))[0]).toMatchObject({ debtCents: 0, leaderId: null });
+
+    // Nothing is paid out while a seat can still be refunded. After that all of it is, however little.
+    f.set.balanceCents = share - back;
+    const day = (n: number) => new Date(Date.now() + n * DAY);
+    expect(await leaderDomain.payLeaders(f.m, day(29))).toEqual({ paid: 0 });
+    expect(await leaderDomain.payLeaders(f.m, day(31))).toEqual({ paid: 1 });
+    expect(f.asked.payouts).toMatchObject([
+      { accountId: "acct_leader", amountCents: share - back },
+    ]);
+    // The account is kept while the payout could still come back from the bank, and let go after.
+    f.set.balanceCents = 0;
+    f.set.payoutList = [
+      { id: "po_1", amountCents: share - back, status: "paid", arrivesAt: day(33).getTime() },
+    ];
+    expect(await leaderDomain.payLeaders(f.m, day(35))).toEqual({ paid: 0 });
+    expect(await db().select().from(schema.leftLeaders)).toHaveLength(1);
+    expect(await leaderDomain.payLeaders(f.m, day(41))).toEqual({ paid: 0 });
+    expect(await db().select().from(schema.leftLeaders)).toHaveLength(0);
   });
 
-  it("is not kept from deleting by a Stripe account that no longer answers", async () => {
+  it("is still sent a share that had not been sent, and is not paid out what a bank may take back", async () => {
+    const f = await handedOnRead();
+    // One seat's share has been sent; the other's payment arrived a moment before the leader left.
+    const sent = await buySeat(f, "r1", "one");
+    await adult("two");
+    const unsent = await startSeat(f, "r1", "two");
+    await paid(f, unsent);
+    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
+    expect(f.asked.refunds).toHaveLength(0);
+    expect((await paymentsOf(unsent))[0]).toMatchObject({
+      leaderId: null,
+      leaderAccount: "acct_leader",
+      transferCents: null,
+    });
+
+    await sweep(f);
+    const [late] = await paymentsOf(unsent);
+    expect(late.transferCents).toBe(2646);
+    expect(f.asked.transfers.at(-1)).toMatchObject({ accountId: "acct_leader", amountCents: 2646 });
+
+    // A bank disputes the first seat: its share, and the card fee the leader would bear, stay in their Stripe balance.
+    const dispute = { id: "dp_1", payment_intent: `pi_${sent}`, amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    f.set.balanceCents = 5292;
+    const after = new Date(Date.now() + 31 * DAY);
+    await leaderDomain.payLeaders(f.m, after);
+    expect(f.asked.payouts.find((p) => p.accountId === "acct_leader")).toMatchObject({
+      amountCents: 5292 - 2646 - 59,
+    });
+    // The bank gives the money back to the buyer: the departed leader bears Stripe's fee for it too.
+    await f.send("charge.dispute.closed", { ...dispute, status: "lost" });
+    expect((await paymentsOf(sent))[0].disputeFeeCents).toBe(1500);
+  });
+
+  it("keeps their Stripe account while a share of theirs has yet to be sent", async () => {
+    const f = await handedOnRead();
+    // A bank disputes the payment before its share is sent, and the leader leaves.
+    await adult("one");
+    const orderId = await startSeat(f, "r1", "one");
+    await paid(f, orderId);
+    const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
+    const day = (n: number) => new Date(Date.now() + n * DAY);
+    await leaderDomain.payLeaders(f.m, day(31));
+    expect(await db().select().from(schema.leftLeaders)).toHaveLength(1);
+    // The bank decides for Foxing two months on: the share is sent, and then paid out.
+    await f.send("charge.dispute.closed", { ...dispute, status: "won" });
+    await sweep(f);
+    expect(f.asked.transfers.at(-1)).toMatchObject({ accountId: "acct_leader", amountCents: 2646 });
+    f.set.balanceCents = 2646;
+    await leaderDomain.payLeaders(f.m, day(62));
+    expect(f.asked.payouts.find((p) => p.accountId === "acct_leader")).toMatchObject({
+      amountCents: 2646,
+    });
+  });
+
+  it("is given up on after a year, with what Stripe still holds logged for a person", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: null, priceKind: null });
+    await db()
+      .insert(schema.leftLeaders)
+      .values({ stripeAccountId: "acct_gone", currency: "usd", leftAt: new Date(0) });
     f.client.getLeaderBalance = async () => {
       throw new Error("account closed");
     };
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
-    expect(logged.mock.calls.flat().join(" ")).toContain("account closed");
+    expect(await leaderDomain.payLeaders(f.m, new Date(366 * DAY))).toEqual({ paid: 0 });
+    expect(logged.mock.calls.flat().join(" ")).toContain("billing_leader_left_unpaid");
     logged.mockRestore();
+    expect(await db().select().from(schema.leftLeaders)).toHaveLength(0);
+  });
+
+  it("who is still a leader, because the deletion did not go through, is not paid as one who left", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await db()
+      .insert(schema.leftLeaders)
+      .values({ stripeAccountId: "acct_leader", currency: "usd", leftAt: new Date(0) });
+    f.set.balanceCents = 1200;
+    expect(await leaderDomain.payLeaders(f.m)).toEqual({ paid: 0 });
+    expect(await db().select().from(schema.leftLeaders)).toHaveLength(0);
   });
 
   it("hands a read to its co-leader, whose own monthly seat stops being paid for", async () => {

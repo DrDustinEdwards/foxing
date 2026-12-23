@@ -67,6 +67,6 @@ test.describe("leading a read (signed in)", () => {
   test("the payouts page says what a leader keeps", async ({ page }) => {
     await page.goto("/payouts", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: /^payouts$/i })).toBeVisible();
-    await expect(page.getByText(/you keep 85%/i)).toBeVisible();
+    await expect(page.getByText(/you keep 90%/i)).toBeVisible();
   });
 });

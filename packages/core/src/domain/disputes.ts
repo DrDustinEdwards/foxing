@@ -1,8 +1,8 @@
 // What a bank says about a payment: a dispute opened or decided, and a warning of fraud before one. Called with Stripe's events
 // (order-events.ts), and held to its rules: each returns the writes for one batch, and can be replayed.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { type BillingIntent, SMALL_DISPUTE_CENTS } from "../billing";
-import { boughtRepo, disputesRepo, ordersRepo } from "../repositories";
+import { type BillingIntent, DISPUTE_FEE_CENTS } from "../billing";
+import { boughtRepo, disputesRepo, leftLeadersRepo, ordersRepo } from "../repositories";
 import type { Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 import { moneyBackStmts, refundAtStripe, refundStmts } from "./settle";
@@ -33,7 +33,7 @@ export async function disputeStmts(
   const asked = Math.min(intent.amountCents ?? payment.amountCents, payment.amountCents);
   const left = payment.amountCents - payment.refundedCents;
   const subscribed = order.stripeSubscriptionId;
-  const small = asked <= SMALL_DISPUTE_CENTS;
+  const small = asked <= DISPUTE_FEE_CENTS;
   if (intent.lost === null) {
     // Too small to contest. While the bank is only asking, giving it back ends the matter with no dispute fee; when that is
     // all that was paid, what it paid for is over.
@@ -57,9 +57,14 @@ export async function disputeStmts(
       });
     return disputesRepo.openedStmts(db, order, payment.id, disputeId, asked);
   }
-  // Its end, heard already.
-  if (payment.disputeId === disputeId && payment.disputedCents === null) return [];
-  const decided = disputesRepo.closedStmt(db, payment.id, disputeId);
+  // Its end, heard already: Stripe may send it again under another event, even after a later dispute of the same payment. Written
+  // as an event of its own, so that two deliveries at once cannot both be taken.
+  const ended = `dispute_closed:${disputeId}`;
+  if (await ordersRepo.eventSeen(db, ended)) return [];
+  const decided = [
+    ordersRepo.recordEvent(db, ended, "charge.dispute.closed"),
+    disputesRepo.closedStmt(db, payment.id, disputeId),
+  ];
   // The order says what it would have said had nobody disputed it: a subscription's as Stripe has it now.
   const sub = subscribed ? await m.client.getSubscription(subscribed) : null;
   const status = sub ? ordersRepo.statusOf(sub.status) : "paid";
@@ -72,10 +77,15 @@ export async function disputeStmts(
     },
     ["disputed"],
   );
-  if (!intent.lost) return [decided, back];
+  if (!intent.lost) return [...decided, back];
   // The bank gave the money back to the buyer: what was asked counts as refunded, and the leader's share of it is owed back.
   const refunded = Math.min(payment.amountCents, payment.refundedCents + asked);
-  const stmts = [decided, ...moneyBackStmts(db, order, payment, refunded, now)];
+  const stmts = [
+    ...decided,
+    // The leader of the payment bears Stripe's fee for the dispute.
+    leftLeadersRepo.disputeFeeStmt(db, payment.id, DISPUTE_FEE_CENTS),
+    ...moneyBackStmts(db, order, payment, refunded, now),
+  ];
   if (refunded < payment.amountCents) return [...stmts, back];
   // All of it: a subscription ends now, and Plus with it by its event. A seat is over here and now.
   if (subscribed) await m.client.endSubscription(subscribed, "now");
@@ -97,7 +107,7 @@ export async function fraudWarningStmts(
   if (!found) return unknownPayment(m, "fraud_warning", intent.paymentIntentId);
   const { order, payment } = found;
   // A large one is a person's to decide.
-  if (payment.amountCents > SMALL_DISPUTE_CENTS) return [];
+  if (payment.amountCents > DISPUTE_FEE_CENTS) return [];
   // The bank suspects the card was used without its owner: the money goes back before a dispute and its fee can come.
   if (order.stripeSubscriptionId) await m.client.endSubscription(order.stripeSubscriptionId, "now");
   const refunded = await refundAtStripe(m, payment, payment.amountCents - payment.refundedCents);

@@ -11,11 +11,17 @@ export const PLUS_PRICING = { monthlyCents: 799, annualCents: 7999 } as const;
 
 export type BillingPriceConfig = { monthly: string; annual: string };
 
-/** A leader keeps this share of a seat after the card fee; Foxing keeps the rest. */
-export const LEADER_SHARE_PERCENT = 85;
+/** A leader keeps this share of a payment after the card fee; Foxing keeps the rest. */
+export const LEADER_SHARE_PERCENT = 90;
 
 /** Stripe charges Foxing for every month a leader is paid out (https://stripe.com/connect/pricing), so a leader is paid once a month, and only once this much is waiting. */
-export const MIN_PAYOUT_CENTS = 2500;
+export const MIN_PAYOUT_CENTS = 5000;
+
+/** Less than the minimum is still paid once this long has passed with no payout: Stripe wants a US balance paid out within two years (https://docs.stripe.com/connect/manual-payouts). */
+export const PAYOUT_AT_LEAST_DAYS = 365;
+
+/** A leader who deleted their account is paid what Stripe holds for them this long after, less what a refund or a bank may still take back. */
+export const LEFT_PAYOUT_DAYS = 30;
 
 /** How long a checkout can be paid. Stripe's shortest is 30 minutes from when the session is made (https://docs.stripe.com/api/checkout/sessions/create), and the order is made a moment before it. */
 export const CHECKOUT_MS = 31 * 60_000;
@@ -69,11 +75,12 @@ export const periodDays = (priceKind: string | null) =>
 export const PAST_DUE_DAYS = 27;
 
 /**
- * A dispute or fraud warning for this much or less is never contested, and the money goes back at once: Stripe takes a dispute fee
- * whoever wins, and advises a refund when the payment is at or below it (https://docs.stripe.com/disputes/how-disputes-work). The
- * fee is taken here as $15, the US card fee; https://stripe.com/pricing has the current one.
+ * Stripe's fee for a dispute, taken here as $15, the US card fee (https://stripe.com/pricing has the current one). The leader of a
+ * payment its buyer's bank takes back bears it. A dispute or fraud warning for this much or less is never contested, and the money
+ * goes back at once: Stripe advises a refund when the payment is at or below the fee
+ * (https://docs.stripe.com/disputes/how-disputes-work).
  */
-export const SMALL_DISPUTE_CENTS = 1500;
+export const DISPUTE_FEE_CENTS = 1500;
 
 /** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
 export const sharePercent = (priceKind: string) =>

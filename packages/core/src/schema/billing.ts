@@ -78,23 +78,27 @@ export const orderPayments = sqliteTable(
     feeCents: integer("fee_cents").notNull().default(0),
     cardFeeCents: integer("card_fee_cents").notNull().default(0),
     refundedCents: integer("refunded_cents").notNull().default(0),
-    // Who led the read when this was paid, so the share and any debt stay theirs after a handover. Null: Foxing keeps it all.
+    // Who led the read when this was paid, so the share and any debt stay theirs after a handover. Null: Foxing keeps it all,
+    // unless the leader has deleted their account since, when `leaderAccount` is their Stripe account.
     leaderId: text("leader_id").references(() => user.id, { onDelete: "set null" }),
+    leaderAccount: text("leader_account"),
     // What is sent to the leader: their share less what they owed. Null until the split is written; the difference was kept for debt.
     transferCents: integer("transfer_cents"),
     stripeTransferId: text("stripe_transfer_id"),
     reversedCents: integer("reversed_cents").notNull().default(0), // of the leader's share, taken back from Stripe for refunds
-    debtCents: integer("debt_cents").notNull().default(0), // of the leader's share of refunds, what Stripe could not take back
+    debtCents: integer("debt_cents").notNull().default(0), // of what the leader must give back, what Stripe could not take back
     paidAt: ts("paid_at").notNull(),
     settledAt: ts("settled_at"), // when Stripe's card fee was read, the split written and the transfer sent
     triedAt: ts("tried_at"), // when the five-minute job last took this payment up: its claim, and its place in the queue
     disputedCents: integer("disputed_cents"), // what the buyer's bank is asking back while its dispute is undecided; null otherwise
     disputeId: text("dispute_id"), // the last dispute heard of, so its opening, arriving after its end, opens nothing
+    disputeFeeCents: integer("dispute_fee_cents").notNull().default(0), // Stripe's fees for disputes the buyer won, which the leader bears
     recovered: bool("recovered").notNull().default(false), // paid after its card had failed, while the order was past due
   },
   (t) => [
     index("order_payments_order_idx").on(t.orderId),
     index("order_payments_leader_idx").on(t.leaderId),
+    index("order_payments_leader_account_idx").on(t.leaderAccount),
     uniqueIndex("order_payments_invoice_uq").on(t.stripeInvoiceId),
     uniqueIndex("order_payments_payment_intent_uq").on(t.stripePaymentIntentId),
   ],
@@ -112,4 +116,11 @@ export const leaderAccounts = sqliteTable("leader_accounts", {
   currency: text("currency"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+// The Stripe account of a leader who deleted their Foxing account, kept until the payout job has paid out all that Stripe holds for them.
+export const leftLeaders = sqliteTable("left_leaders", {
+  stripeAccountId: text("stripe_account_id").primaryKey(),
+  currency: text("currency"),
+  leftAt: ts("left_at").notNull(),
 });

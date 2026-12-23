@@ -317,11 +317,12 @@ async function erasureStatements(
     if (state === "finished") await billing.closeReadBilling(readId, "finished");
     else await cancelRead(db, { userId }, readId, billing);
   }
-  await billing.leaderLeaves(userId);
+  const left = await billing.leaderLeaves(userId);
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
     ...handover,
+    ...left,
     // A meeting they started in a club that stays is its leader's from now on: people may hold tickets to it.
     db
       .update(clubMeetings)
