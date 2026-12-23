@@ -189,6 +189,7 @@ export const NOT_FEATURES = [
   "app-guide",
   "about",
   "features",
+  "compare",
   "privacy",
   "terms",
   "accessibility",
