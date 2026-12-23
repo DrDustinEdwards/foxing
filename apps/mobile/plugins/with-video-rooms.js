@@ -7,18 +7,7 @@ const { withGradleProperties, withPlugins } = require("expo/config-plugins");
 const SDK = "@cloudflare/realtimekit-react-native";
 const DEXING = "android.useFullClasspathForDexingTransform";
 
-// Until the room's screen and its packages are in, this changes nothing.
-function installed() {
-  try {
-    require.resolve(`${SDK}/package.json`);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 module.exports = (config) => {
-  if (!installed()) return config;
   const built = withGradleProperties(config, (config) => {
     config.modResults = config.modResults.filter((p) => p.key !== DEXING);
     config.modResults.push({ type: "property", key: DEXING, value: "true" });
