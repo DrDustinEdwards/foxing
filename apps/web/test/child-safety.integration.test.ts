@@ -153,10 +153,15 @@ describe("child safety reports", () => {
     await env.MEDIA.put("post-photos/bob/one", "picture");
     await report("cy", "child_safety", "please look");
     const [{ id }] = await reports();
+    // The admin sees the reported picture, from the report now and from the record once it is sent.
+    const picture = async (user: string, of = id) => call(`/admin/reports/${of}/photo`, { user });
+    expect(await (await picture("admin")).text()).toBe("picture");
+    expect((await picture("admin", "nothing")).status).toBe(404);
     expect((await adminAnswers(id, { status: "sent" })).status).toBe(422);
     expect((await adminAnswers(id, { status: "sent", reference: " 12345 " })).status).toBe(200);
     expect((await adminAnswers(id, { status: "sent", reference: "12345" })).status).toBe(404);
     expect((await post("p1")).isRemoved).toBe(true);
+    expect((await picture("admin")).status).toBe(200);
 
     await erase("cy");
     await erase("bob");

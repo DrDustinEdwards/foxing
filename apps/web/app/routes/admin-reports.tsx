@@ -159,6 +159,7 @@ function CopyRow({
         {keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
       </p>
       <Said text={record.text} note={record.note} />
+      {record.image ? <ReportedPicture id={id} /> : null}
       {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
       <AdminError error={error} />
     </AdminRow>
@@ -196,6 +197,7 @@ function ReportRow({
       }
     >
       <Said text={report.content} note={report.note} />
+      {report.hasPhoto ? <ReportedPicture id={report.id} /> : null}
       {report.reason === "child_safety" ? (
         sent
       ) : (
@@ -208,5 +210,25 @@ function ReportRow({
       )}
       <AdminError error={error} />
     </AdminRow>
+  );
+}
+
+/** Blurred until the admin asks to see it: a reported picture may be one nobody should meet by surprise. */
+function ReportedPicture({ id }: { id: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <button
+      type="button"
+      className="fx-reported-picture"
+      aria-pressed={shown}
+      onClick={() => setShown((v) => !v)}
+    >
+      <img
+        src={`/api/v1/admin/reports/${id}/photo`}
+        alt={shown ? "The reported picture" : "The reported picture, blurred"}
+        loading="lazy"
+      />
+      <span>{shown ? "Blur the picture" : "Show the picture"}</span>
+    </button>
   );
 }

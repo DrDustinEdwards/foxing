@@ -109,6 +109,21 @@ adminRoutes.get("/admin/reports", async (c) => {
   );
 });
 
+// The picture of a reported post, for the admin, whatever club it is in. Never cached: it may have to be gone tomorrow.
+adminRoutes.get("/admin/reports/:id/photo", async (c) => {
+  requireAdmin(c);
+  const key = await safetyRepo.reportPhotoKey(c.get("db"), c.req.param("id"));
+  const photo = key && c.env.MEDIA ? await c.env.MEDIA.get(key) : null;
+  if (!photo) throw errors.notFound("Picture not found.");
+  return new Response(photo.body, {
+    headers: {
+      "Content-Type": photo.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
+
 adminRoutes.get("/admin/botm", async (c) => {
   requireAdmin(c);
   return c.json({ items: await adminRepo.listBotmAdmin(c.get("db")) });

@@ -319,6 +319,14 @@ export async function createReport(db: Db, values: typeof reports.$inferInsert):
       AND (reason = ${CHILD_SAFETY}) = (${v.reason} = ${CHILD_SAFETY}))`);
 }
 
+/** The stored picture a report or a child safety record names (a record has its report's id). */
+export async function reportPhotoKey(db: Db, id: string): Promise<string | null> {
+  const [row] = await db.all<{ key: string | null }>(sql`
+    SELECT reported_image AS key FROM reports WHERE id = ${id} AND reported_image IS NOT NULL
+    UNION ALL SELECT record ->> 'image' FROM report_copies WHERE id = ${id} LIMIT 1`);
+  return row?.key ?? null;
+}
+
 /** Open reports, a child at risk first and then the oldest, each with what was written; a child safety report reads as it was made. */
 export async function listOpenReports(db: Db, limit = 50, offset = 0) {
   const reporter = alias(profiles, "reporter");
@@ -335,6 +343,7 @@ export async function listOpenReports(db: Db, limit = 50, offset = 0) {
       createdAt: reports.createdAt,
       reporter: reporter.username,
       held: heldByScreen,
+      hasPhoto: sql<number>`${reports.reportedImage} IS NOT NULL`.mapWith(Boolean),
       reportedUserId: reports.reportedUserId,
       reported: reported.username,
       content: sql<
