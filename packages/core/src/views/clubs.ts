@@ -72,6 +72,8 @@ export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId
         meetingDate: m.meetingDate.getTime(),
         endDate: ms(m.endDate),
         meetingType: m.meetingType,
+        kind: m.kind as W.MeetingKind,
+        videoRoom: m.videoRoom,
         locationName: m.locationName,
         locationUrl: m.locationUrl,
         isCancelled: m.isCancelled,

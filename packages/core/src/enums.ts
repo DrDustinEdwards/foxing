@@ -108,6 +108,8 @@ export const pollType = z.enum(pollTypeValues);
 
 export const meetingTypeValues = tuple(["virtual", "in_person", "hybrid"] as const);
 export const meetingType = z.enum(meetingTypeValues);
+export const meetingKindValues = tuple(["meeting", "reading_hour", "writing_hour"] as const);
+export const meetingKind = z.enum(meetingKindValues);
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
@@ -120,6 +122,7 @@ export const reportTargetValues = tuple([
   "reader_list",
   "ai_answer", // a companion answer, reported by the reader it was written for
   "read", // the read itself: it is about its leader, so it goes to the admin alone
+  "video_call", // a person in a meeting's video room; the id is "<meeting id>:<their user id>"
 ] as const);
 export const reportTarget = z.enum(reportTargetValues);
 

@@ -1,5 +1,5 @@
 // The chapter page, notes, threads, polls and meetings of a read (CONTRACT.md).
-import type { ClubMeetingItem, ClubPollItem } from "./clubs";
+import type { ClubMeetingItem, ClubPollItem, MeetingKind } from "./clubs";
 import type { BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Locator, PopularHighlight } from "./reader";
 import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
@@ -222,6 +222,9 @@ export interface CreateMeetingInput {
   meetingDate: number;
   endDate?: number;
   meetingType?: "virtual" | "in_person" | "hybrid";
+  kind?: MeetingKind;
+  /** Hold it in a Foxing video room: private clubs only, and the person making it needs Plus. */
+  videoRoom?: boolean;
   locationName?: string;
   locationUrl?: string;
 }

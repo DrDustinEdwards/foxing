@@ -42,6 +42,9 @@ export interface PollOutcome {
   rounds: { counts: Record<string, number>; eliminatedId: string | null; exhausted: number }[];
 }
 
+/** What a meeting is: a club's meeting, or a quiet hour of reading or of writing together. */
+export type MeetingKind = "meeting" | "reading_hour" | "writing_hour";
+
 export interface ClubMeetingItem {
   id: string;
   title: string;
@@ -49,6 +52,9 @@ export interface ClubMeetingItem {
   meetingDate: number;
   endDate: number | null;
   meetingType: string;
+  kind: MeetingKind;
+  /** Held in a Foxing video room: `useRoomStatus(id)` says whether this person may come in. */
+  videoRoom: boolean;
   locationName: string | null;
   locationUrl: string | null;
   isCancelled: boolean;

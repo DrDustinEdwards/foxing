@@ -18,7 +18,8 @@ export type ReportTarget =
   | "book_review"
   | "reader_list"
   | "ai_answer"
-  | "read";
+  | "read"
+  | "video_call";
 export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "other";
 
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";

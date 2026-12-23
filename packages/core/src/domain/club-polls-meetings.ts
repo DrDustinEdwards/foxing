@@ -12,6 +12,7 @@ import { clubLets, isBookClub, startClubRead } from "./book-clubs";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
+import { assertMayHost } from "./video-rooms";
 import { assertAllowed } from "./word-filter";
 import { type PollResult, resultOf, talliesOf } from "./poll-result";
 
@@ -190,8 +191,11 @@ export async function createMeeting(
   input: Parameters<typeof clubsRepo.createMeeting>[3],
 ): Promise<clubsRepo.ClubMeeting> {
   const read = await requireClub(db, readId);
-  // In a book club any member starts one, unless its leader keeps that to the leaders; in a read, its leaders.
-  await seatIn(db, actor.userId, readId, clubLets(read, "schedule") ? "post" : "leads");
+  // In a book club any member starts one, unless its leader keeps that to the leaders; in a read, its leaders. A video room needs
+  // its host to lead either way.
+  const anyMember = clubLets(read, "schedule") && !input.videoRoom;
+  await seatIn(db, actor.userId, readId, anyMember ? "post" : "leads");
+  if (input.videoRoom) await assertMayHost(db, actor.userId, readId);
   assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
   const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
   await emit(db, "club.meeting.created", actor, {

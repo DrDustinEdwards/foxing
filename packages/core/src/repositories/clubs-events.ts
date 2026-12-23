@@ -87,6 +87,8 @@ export async function createMeeting(
     meetingDate: number;
     endDate?: number;
     meetingType?: string;
+    kind?: string;
+    videoRoom?: boolean;
     locationName?: string;
     locationAddress?: string;
     locationUrl?: string;
@@ -106,6 +108,8 @@ export async function createMeeting(
       meetingDate: new Date(input.meetingDate),
       endDate: toDate(input.endDate),
       meetingType: input.meetingType ?? "virtual",
+      kind: input.kind ?? "meeting",
+      videoRoom: input.videoRoom ?? false,
       locationName: input.locationName ?? null,
       locationAddress: input.locationAddress ?? null,
       locationUrl: input.locationUrl ?? null,

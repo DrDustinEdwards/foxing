@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { webUrl } from "./web-url";
-import { clubThreadType, meetingType, pollType, rsvpStatus } from "../enums";
+import { clubThreadType, meetingKind, meetingType, pollType, rsvpStatus } from "../enums";
 
 export const muteMemberInput = z.object({
   // minutes from now; omit or 0 to unmute.
@@ -87,6 +87,8 @@ export const createMeetingInput = z.object({
   meetingDate: z.number().int(), // epoch ms
   endDate: z.number().int().optional(),
   meetingType: meetingType.optional(),
+  kind: meetingKind.optional(),
+  videoRoom: z.boolean().optional(),
   locationName: z.string().max(240).optional(),
   locationAddress: z.string().max(500).optional(),
   locationUrl: webUrl().optional(),
@@ -95,6 +97,8 @@ export const createMeetingInput = z.object({
   rsvpLimit: z.number().int().positive().max(100000).optional(),
 });
 export type CreateMeetingInput = z.infer<typeof createMeetingInput>;
+
+export const removeFromRoomInput = z.object({ userId: z.string().min(1) });
 
 export const rsvpInput = z.object({
   status: rsvpStatus,
