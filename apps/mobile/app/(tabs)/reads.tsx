@@ -30,7 +30,7 @@ import { ListCard } from "@/components/reads/list-card";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
 import { clubPath, clubRow, type ListRow, readRow } from "@/lib/club-words";
-import { useJoinable, useSeatLink } from "@/lib/store";
+import { storeSells, useJoinable, usePriceLine, useSeatLink } from "@/lib/store";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { UnderlineTabs } from "@/components/ui/underline-tabs";
@@ -90,7 +90,8 @@ export default function ReadsScreen() {
   const reads = useReadsIndex();
   // Where a seat's price may not be shown, reads that have one are left out of the lists.
   const seatLink = useSeatLink();
-  const readsFound = useReads({ ...found, freeOnly: !seatLink });
+  const priceOf = usePriceLine();
+  const readsFound = useReads({ ...found, freeOnly: !storeSells && !seatLink });
   const forYou = { clubs: useForYou("clubs").data, reads: useForYou("reads").data };
   const readsOnShelf = useJoinable(forYou.reads?.shelf ?? []);
   const readsOfFriends = useJoinable(forYou.reads?.friends ?? []);
@@ -103,7 +104,7 @@ export default function ReadsScreen() {
   const words = WORDS[tab];
   const [shown, finding] = tab === "clubs" ? [clubs, clubsFound] : [reads, readsFound];
 
-  const readOf = (r: W.ReadCard) => readRow(r, seatLink);
+  const readOf = (r: W.ReadCard) => readRow(r, priceOf(r.price));
   const mine: ListRow[] =
     tab === "clubs" ? (clubs.data?.mine ?? []).map(clubRow) : (reads.data?.mine ?? []).map(readOf);
   const mineIds = new Set(mine.map((row) => row.id));

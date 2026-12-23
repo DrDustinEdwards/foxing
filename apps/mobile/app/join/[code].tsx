@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { authClient } from "@/lib/api";
-import { useSeatLink } from "@/lib/store";
+import { usePriceLine } from "@/lib/store";
 import { isClubRow, joinLanding, memberCount } from "@/lib/club-words";
 import { PENDING_JOIN_KEY } from "@/lib/web-url";
 
@@ -22,7 +22,7 @@ export default function JoinRead() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const preview = useInvitePreview(code ?? "");
   const signedIn = !!authClient.useSession().data?.user;
-  const seatLink = useSeatLink();
+  const priceOf = usePriceLine();
   const read = preview.data?.read;
   const club = !!preview.data && isClubRow(preview.data);
 
@@ -36,7 +36,7 @@ export default function JoinRead() {
             {read.title}
           </Text>
           <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
-            {club ? memberCount(read.seatsTaken) : readLine(read, seatLink)}
+            {club ? memberCount(read.seatsTaken) : readLine(read, priceOf(read.price))}
           </Text>
           {read.about ? (
             <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>

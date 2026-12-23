@@ -18,7 +18,7 @@ import { Fonts } from "@/constants/fonts";
 import { isNotFound } from "@/components/ui/error-state";
 import { clubPath } from "@/lib/club-words";
 import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
-import { useSeatLink } from "@/lib/store";
+import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/forum-words";
 
 const ROW =
@@ -33,7 +33,7 @@ export default function ReadScreen() {
   const router = useRouter();
   const { id, code } = useLocalSearchParams<{ id: string; code?: string }>();
   const readPage = useReadPage(id ?? "", undefined, code);
-  const seatLink = useSeatLink();
+  const priceOf = usePriceLine();
   const isClub = useBookClubPage(id ?? "", undefined, code, readPage.isError);
 
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
@@ -77,7 +77,7 @@ export default function ReadScreen() {
                 {read.about}
               </Text>
             ) : null}
-            <Text style={[small, { marginTop: 8 }]}>{readLine(read, seatLink)}</Text>
+            <Text style={[small, { marginTop: 8 }]}>{readLine(read, priceOf(read.price))}</Text>
             {read.leader ? (
               <Text
                 accessibilityRole="link"
@@ -263,6 +263,7 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
         meetings={page.meetings}
         polls={page.polls}
         leads={leads}
+        owner={seat.role === "owner"}
         canMeet={leads && canWrite}
         canPoll={leads && canWrite}
       />
@@ -270,7 +271,9 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
       <Members readId={read.id} title="Readers" />
       <Ratings readId={read.id} />
       <Bell readId={read.id} notify={seat.notify} />
-      {seat.role === "owner" ? null : <Leave readId={read.id} label="Leave this read" />}
+      {seat.role === "owner" ? null : (
+        <Leave readId={read.id} label="Leave this read" order={seat.order} price={read.price} />
+      )}
     </View>
   );
 }

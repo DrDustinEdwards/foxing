@@ -34,11 +34,15 @@ const ANSWERS = [
 export const WAITLISTED_WORDS =
   "You are on the waiting list. If a place opens you get it, and Foxing tells you.";
 
-/** The answers a person can give, as buttons: which is theirs, and "going" to a full meeting named for what it does. */
-export function meetingAnswers(m: ReadMeeting) {
+/**
+ * The answers a person can give, as buttons: which is theirs, and "going" to a full meeting named for what it does. Where a
+ * ticket is sold, buying it is what says "going", so that is no answer to give before; the leader (`owner`), who never pays, gives it.
+ */
+export function meetingAnswers(m: ReadMeeting, owner = false) {
+  const ticket = !!m.money && !m.money.costCents && !m.money.myOrderId && !owner;
   const full = m.rsvpLimit !== null && m.rsvps.going >= m.rsvpLimit;
   const mine = m.myRsvp === "waitlisted" ? "going" : m.myRsvp;
-  return ANSWERS.map(([status, label]) => ({
+  return ANSWERS.filter(([status]) => status !== "going" || !ticket).map(([status, label]) => ({
     status,
     label: status === "going" && full && m.myRsvp !== "going" ? "Join the waiting list" : label,
     mine: mine === status,

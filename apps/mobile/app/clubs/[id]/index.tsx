@@ -6,7 +6,9 @@ import { GENRES } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Share, Text, View } from "react-native";
 import { ClubLeading, type ClubLeaderPage } from "@/components/clubs/club-leading";
+import { GiveSection } from "@/components/clubs/give-section";
 import { ClubRecord, ClubWantList } from "@/components/clubs/club-shelf";
+import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { LeadPeople } from "@/components/reads/lead-people";
 import { Line } from "@/components/reads/lead-ui";
@@ -21,7 +23,7 @@ import { authClient } from "@/lib/api";
 import { memberCount, readRow } from "@/lib/club-words";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { useSeatLink } from "@/lib/store";
+import { usePriceLine } from "@/lib/store";
 import { bookClubUrl } from "@/lib/web-url";
 
 const LABEL = { marginTop: 24, marginBottom: 10 };
@@ -38,7 +40,7 @@ export default function ClubScreen() {
       query={clubPage}
       notFound="We couldn't find that book club."
       title={(page) => page.club.name}
-      refresh={[keys.reads]}
+      refresh={[keys.reads, keys.earnings, keys.orders]}
     >
       {(page) => {
         const { club } = page;
@@ -111,14 +113,14 @@ export default function ClubScreen() {
 
 /** Some of the club's reads under one heading. A club's reads are free unless their leader set a price, shown only where it may be. */
 function Reads({ label, reads, none }: { label: string; reads: W.ReadCard[]; none?: string }) {
-  const seatLink = useSeatLink();
+  const priceOf = usePriceLine();
   if (reads.length === 0 && !none) return null;
   return (
     <View>
       <SectionLabel style={LABEL}>{label}</SectionLabel>
       {reads.length === 0 ? <Line size={14}>{none}</Line> : null}
       {reads.map((read) => (
-        <ListCard key={read.id} row={readRow(read, seatLink)} />
+        <ListCard key={read.id} row={readRow(read, priceOf(read.price))} />
       ))}
     </View>
   );
@@ -181,6 +183,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         polls={page.polls}
         leads={leads}
         member={viewerId}
+        owner={seat.role === "owner"}
         canMeet={may("schedule")}
         canPoll={may("poll")}
       />
@@ -188,6 +191,16 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
       <ClubWantList clubId={club.id} canWrite={canWrite} canPoll={may("poll")} />
       <ClubRecord clubId={club.id} />
       <Reads label="Read before" reads={page.readBefore} />
+
+      {seat.role === "owner" ? null : (
+        <GiveSection readId={club.id} price={club.price} memberApproval={club.memberApproval} />
+      )}
+      {seat.role === "owner" || seat.seesMoney ? (
+        <>
+          <SectionLabel style={LABEL}>Earnings</SectionLabel>
+          <LeadEarnings readId={club.id} helper={seat.role !== "owner"} />
+        </>
+      ) : null}
 
       {leading ? (
         <>
@@ -207,6 +220,8 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
         <Leave
           readId={club.id}
           label="Leave this club"
+          order={seat.order}
+          price={club.price}
           note="Leaving also gives up your seat in what the club is reading."
         />
       )}

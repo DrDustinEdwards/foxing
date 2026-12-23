@@ -61,6 +61,7 @@ export function MeetingsPollsSection({
   meetings,
   polls,
   leads,
+  owner,
   member,
   canMeet = leads,
   canPoll = leads,
@@ -69,6 +70,8 @@ export function MeetingsPollsSection({
   meetings: W.ReadMeeting[];
   polls: W.ReadPoll[];
   leads: boolean;
+  /** The leader, whom money is paid to. */
+  owner: boolean;
   /** In a book club: the reader, who may close a poll they started. */
   member?: string | null;
   /** May schedule a meeting, and start a poll. */
@@ -92,7 +95,9 @@ export function MeetingsPollsSection({
         now={upcoming}
         before={past}
         beforeLabel="past meetings"
-        row={(m, over) => <MeetingCard key={m.id} readId={readId} m={m} past={over} />}
+        row={(m, over) => (
+          <MeetingCard key={m.id} readId={readId} m={m} past={over} owner={owner} />
+        )}
       />
       <Section
         title="Polls"

@@ -184,7 +184,7 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
               <ListCard
                 key={read.id}
                 row={{
-                  ...readRow(read, false),
+                  ...readRow(read, null),
                   href: startedReadPath({ id: read.id, publishedAt: null }),
                 }}
               />

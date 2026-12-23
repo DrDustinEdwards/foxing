@@ -89,7 +89,7 @@ export interface ReadProfileFields {
   adultConfirmedAt: number | null;
   /** Where Plus was bought, so settings opens the right place to manage it. Null can also be a Plus from before orders were kept: whether the reader has Plus is `subscriptionTier`, never this. */
   plusFrom: "web" | "apple" | "google" | null;
-  /** Store countries (three-letter codes; the phone turns Google Play's two letters into three) where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
+  /** Store countries, by each store's own code (three letters from Apple, two from Google Play), where the phone may sell Plus in the app; the phone compares the store's country to it before showing any way to buy. */
   plusInAppRegions: string[];
   /** Store countries where the phone may show a seat's price and a link to the read's page on the website, where seats are sold. Anywhere else it shows neither. */
   seatLinkRegions: { ios: string[]; android: string[] };

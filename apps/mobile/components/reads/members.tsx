@@ -4,11 +4,12 @@ import { useMembers } from "@foxing/client/book-clubs";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
 import { BELL, LEAVE_WORDS, progressWords } from "@foxing/client/talk-words";
-import type { GroupBell, ReadPeoplePage, ReadPerson } from "@foxing/types";
+import type { GroupBell, Order, ReadPeoplePage, ReadPerson, ReadPrice } from "@foxing/types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Check, Choice, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
+import { SeatPayment } from "@/components/reads/pay";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -88,14 +89,30 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
 }
 
 /** Asked once more before going, with what happens to what they wrote. The leader hands over or closes instead. */
-export function Leave({ readId, label, note }: { readId: string; label: string; note?: string }) {
+export function Leave({
+  readId,
+  label,
+  note,
+  order,
+  price,
+}: {
+  readId: string;
+  label: string;
+  note?: string;
+  /** What the member pays for the seat. Leaving ends it and returns nothing, so the gentler ways out come first. */
+  order: Order | null;
+  price: ReadPrice | null;
+}) {
   const router = useRouter();
+  const paid = order?.status === "paid" || order?.status === "past_due" ? order : null;
+  const left = () => router.replace("/(tabs)/reads");
   const leave = useLeaveRead();
   const [asking, setAsking] = useState(false);
   const [takeDown, setTakeDown] = useState(false);
   if (!asking)
     return (
-      <View style={{ marginTop: 24 }}>
+      <View style={{ marginTop: 24, gap: 16 }}>
+        {paid ? <SeatPayment order={paid} price={price} onLeft={left} /> : null}
         <Button label={label} quiet onPress={() => setAsking(true)} />
       </View>
     );
@@ -104,14 +121,15 @@ export function Leave({ readId, label, note }: { readId: string; label: string; 
       <Check label={LEAVE_WORDS.ask} on={takeDown} onChange={setTakeDown} />
       <Line tone="dim">{takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}</Line>
       {note ? <Line tone="dim">{note}</Line> : null}
+      {paid ? (
+        <Line tone="dim">Leaving ends what you paid for now, and nothing is given back.</Line>
+      ) : null}
       <View className="flex-row flex-wrap" style={{ gap: 10 }}>
         <Button
           label={leave.pending ? "Leaving..." : label}
           disabled={leave.pending}
           onPress={() =>
-            void leave
-              .run({ readId, keepWriting: !takeDown })
-              .then((left) => left && router.replace("/(tabs)/reads"))
+            void leave.run({ readId, keepWriting: !takeDown }).then((done) => done && left())
           }
         />
         <Button label="Stay" quiet onPress={() => setAsking(false)} />

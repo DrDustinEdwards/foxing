@@ -474,7 +474,7 @@ describe("the app store's age range", () => {
     expect(me.profile).toMatchObject({
       adultConfirmedAt: expect.any(Number),
       plusFrom: null,
-      plusInAppRegions: ["USA"],
+      plusInAppRegions: ["USA", "US"],
       seatLinkRegions: { ios: ["USA"], android: [] },
       plusProducts: {
         ios: { monthly: "app.foxing.plus.monthly" },

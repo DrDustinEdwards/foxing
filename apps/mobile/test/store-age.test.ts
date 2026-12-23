@@ -9,7 +9,7 @@ const store = vi.hoisted(() => ({
   fire: vi.fn(),
 }));
 vi.mock("@foxing/client", () => ({
-  useConfirmAdult: () => ({ fire: store.fire, pending: false, error: null }),
+  useConfirmAdult: () => ({ run: store.fire, pending: false, error: null }),
   useSendAgeSignal: () => ({ run: store.run, pending: false, error: null }),
 }));
 vi.mock("expo-age-range", () => ({
@@ -33,16 +33,24 @@ const {
   useStoreAge: storeAge,
 } = await import("../lib/store-age");
 
-async function tap(over: Partial<typeof store>) {
+async function tap(over: Partial<typeof store>, adult?: boolean) {
   Object.assign(
     store,
     { status: "SHARED", range: { lowerBound: 13, upperBound: 15 }, sent: true },
     over,
   );
   store.run.mockReset().mockImplementation(async () => (store.sent ? { ok: true } : undefined));
-  store.fire.mockReset();
-  await confirmHere().fire();
+  store.fire.mockReset().mockImplementation(async () => ({ adultConfirmedAt: 1 }));
+  return confirmHere().run(adult);
 }
+
+test("a reader who said 18 before is asked of the store again, and not for their word again", async () => {
+  expect(await tap({ range: { lowerBound: 18, upperBound: null } }, true)).toBe(true);
+  expect(store.run).toHaveBeenCalledWith({ source: "google", lowerBound: 18, upperBound: null });
+  expect(store.fire).not.toHaveBeenCalled();
+  // An under-18 answer that cannot be sent stops the step for them too.
+  expect(await tap({ sent: false }, true)).toBe(false);
+});
 
 test("the tap sends the store's answer, then confirms", async () => {
   await tap({});

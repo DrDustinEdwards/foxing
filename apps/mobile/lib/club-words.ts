@@ -32,8 +32,8 @@ export const clubRow = (club: W.BookClubCard | W.MyBookClubCard): ListRow => ({
   href: clubPath(club.id),
 });
 
-/** `price` is false where a seat's price may not be shown. */
-export const readRow = (read: W.ReadCard, price: boolean): ListRow => ({
+/** `price` is what a seat costs in this app, or null where none may be shown. */
+export const readRow = (read: W.ReadCard, price: string | null): ListRow => ({
   id: read.id,
   coverUrl: read.book?.coverUrl ?? read.coverUrl,
   title: read.title,

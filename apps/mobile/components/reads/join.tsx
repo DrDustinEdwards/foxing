@@ -2,14 +2,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useJoinByCode, useJoinRead, useMe } from "@foxing/client";
 import { useJoinAnswers, useWelcome } from "@foxing/client/book-clubs";
+import { priceWords } from "@foxing/client/read-words";
 import type { BuyLink, MySeat, ReadPrice } from "@foxing/types";
 import { useEffect, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { Check, Heading, Line, Problem, TextField } from "@/components/reads/lead-ui";
+import { AdultStep, Pay } from "@/components/reads/pay";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
-import { useSeatLink } from "@/lib/store";
-import { useConfirmAdultHere } from "@/lib/store-age";
+import { appCents, PAID_TIME, priceLine, useSeatLink } from "@/lib/store";
 import { webUrlOrNull } from "@/lib/web-url";
 
 /** `code` is the one that opened a link-only read or club, and joins it. */
@@ -27,7 +28,7 @@ export function Join({
 }: {
   id: string;
   what: "read" | "club";
-  /** Its page on the website, where a place with a price is sold. */
+  /** Its page on the website, where a place can also be paid for by card. */
   url: string;
   price: ReadPrice | null;
   adultsOnly: boolean;
@@ -42,7 +43,6 @@ export function Join({
   const byCode = useJoinByCode();
   const seatLink = useSeatLink();
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
-  const confirmAdult = useConfirmAdultHere();
   const asks = useJoinAnswers(id, code);
   const status = seat?.status;
 
@@ -58,37 +58,27 @@ export function Join({
         This {what} is not taking new {what === "club" ? "members" : "readers"}.
       </Line>
     );
-  if (price && price.kind !== "group") {
-    // Where the store allows it, its own page on the website; anywhere else, nothing about buying at all.
-    return seatLink ? (
-      <Button label={`See this ${what} on foxing.app`} onPress={() => void Linking.openURL(url)} />
-    ) : (
-      <Line size={14}>This {what} cannot be joined in the app.</Line>
-    );
-  }
-  // One for adults is joined only after the one-time confirm; the server refuses it where the app store says under 18.
-  if (adultsOnly && !adult)
-    return (
-      <View style={{ gap: 8 }}>
-        <Line size={14}>This {what} is for adults. Joining it needs you to be 18 or over.</Line>
-        <Button
-          label="I am 18 or over"
-          disabled={confirmAdult.pending}
-          onPress={() => void confirmAdult.fire()}
-        />
-        <Problem error={confirmAdult.error} />
-      </View>
-    );
+  const line = priceLine(price, seatLink);
+  if (line === null) return <Line size={14}>This {what} cannot be joined in the app.</Line>;
+  const paid = price && price.kind !== "group" ? price : null;
+  const cents = appCents(price);
+  const unpaid = status === "pending_payment";
+  // Joining asks nobody and a place is free, so the payment follows at once; any other way in, it follows the leader's answer.
+  const payNow = unpaid || (!!paid && !memberApproval && !full && !invited);
+  if ((adultsOnly || paid) && !adult)
+    return <AdultStep words={adultsOnly ? `This ${what} is for adults. Joining it` : "Paying"} />;
+  const take = () =>
+    code ? byCode.run({ code, ...asks.input }) : join.run({ readId: id, ...asks.input });
   return (
     <View style={{ gap: 12 }}>
-      {asks.rules ? (
+      {asks.rules && !unpaid ? (
         <View style={{ gap: 6 }}>
           <Heading>Rules</Heading>
           <Line size={14}>{asks.rules}</Line>
           <Check label="I agree to these rules" on={asks.agree} onChange={asks.setAgree} />
         </View>
       ) : null}
-      {asks.questions.map((question, i) => (
+      {(unpaid ? [] : asks.questions).map((question, i) => (
         <TextField
           key={question}
           label={question}
@@ -98,24 +88,49 @@ export function Join({
           onChangeText={(text) => asks.answer(i, text)}
         />
       ))}
-      {asks.questions.length > 0 ? (
+      {asks.questions.length > 0 && !unpaid ? (
         <Line tone="dim">Only the leaders see your answers.</Line>
       ) : null}
-      <Button
-        label={
-          invited
-            ? "Accept the invitation"
-            : full
-              ? "Join the waiting list"
-              : memberApproval
-                ? "Ask to join"
-                : `Join this ${what}`
-        }
-        disabled={join.pending || byCode.pending || !asks.ready}
-        onPress={() =>
-          code ? byCode.fire({ code, ...asks.input }) : join.fire({ readId: id, ...asks.input })
-        }
-      />
+      {payNow && cents !== null ? (
+        <Pay
+          path={`/reads/${id}/checkout`}
+          input={{ code }}
+          cents={cents}
+          time={PAID_TIME[paid!.kind]}
+          label={(amount) =>
+            unpaid
+              ? `Pay for your ${what === "club" ? "place" : "seat"} (${amount})`
+              : `Join (${amount})`
+          }
+          disabled={!unpaid && !asks.ready}
+          before={
+            unpaid ? undefined : async () => (await take())?.seat.status === "pending_payment"
+          }
+        />
+      ) : null}
+      {payNow && seatLink ? (
+        <Button
+          label={`Pay on foxing.app (${priceWords(price)})`}
+          quiet={cents !== null}
+          onPress={() => void Linking.openURL(url)}
+        />
+      ) : null}
+      {payNow ? null : (
+        <Button
+          label={
+            invited
+              ? "Accept the invitation"
+              : full
+                ? "Join the waiting list"
+                : memberApproval
+                  ? "Ask to join"
+                  : `Join this ${what}`
+          }
+          disabled={join.pending || byCode.pending || !asks.ready}
+          onPress={() => void take()}
+        />
+      )}
+      {paid && !payNow ? <Line tone="dim">You pay {line} once you are in.</Line> : null}
       <Problem error={asks.error ?? join.error ?? byCode.error} />
     </View>
   );

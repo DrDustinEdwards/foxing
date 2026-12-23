@@ -16,6 +16,7 @@ import { Linking, View } from "react-native";
 import { DiscussionStarterSheet } from "@/components/reads/discussion-starter-sheet";
 import { Check, confirmAct, Line, Problem, TextField, whenText } from "@/components/reads/lead-ui";
 import { MeetingForm } from "@/components/reads/meeting-form";
+import { MeetingMoney } from "@/components/reads/meeting-money";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { RoomEntry } from "@/components/video/room-entry";
@@ -53,10 +54,13 @@ export function MeetingCard({
   readId,
   m,
   past,
+  owner,
 }: {
   readId: string;
   m: ReadMeeting;
   past: boolean;
+  /** The leader, whom a price is paid to. */
+  owner: boolean;
 }) {
   const router = useRouter();
   const rsvp = useRsvp();
@@ -112,7 +116,7 @@ export function MeetingCard({
           {past ? null : (
             <>
               <View className="flex-row flex-wrap" style={{ gap: 6 }}>
-                {meetingAnswers(m).map((a) => (
+                {meetingAnswers(m, owner).map((a) => (
                   <Pill
                     key={a.status}
                     label={a.label}
@@ -151,6 +155,7 @@ export function MeetingCard({
               ))}
             </View>
           ) : null}
+          <MeetingMoney m={m} owner={owner} />
           <View className="flex-row flex-wrap" style={{ gap: 8 }}>
             <Button
               quiet

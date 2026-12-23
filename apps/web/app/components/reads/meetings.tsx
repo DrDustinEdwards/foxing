@@ -117,7 +117,7 @@ function Meeting({
           {past ? null : (
             <div className="cap-stack" data-gap="2">
               <div className="fx-club-schedule-row">
-                {meetingAnswers(m).map(({ status, label, mine }) => (
+                {meetingAnswers(m, owner).map(({ status, label, mine }) => (
                   <button
                     key={status}
                     type="button"
