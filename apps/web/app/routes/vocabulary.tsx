@@ -39,7 +39,7 @@ export default function Vocabulary({ loaderData }: Route.ComponentProps) {
           <EmptyState title="No saved words yet." />
         ) : (
           <div className="cap-stack" data-gap="6">
-            <nav aria-label="Filter words" className="fx-vocabulary-row">
+            <div role="group" aria-label="Filter words" className="fx-vocabulary-row">
               <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>
                 All {words.length}
               </FilterTab>
@@ -49,7 +49,7 @@ export default function Vocabulary({ loaderData }: Route.ComponentProps) {
               <FilterTab active={filter === "mastered"} onClick={() => setFilter("mastered")}>
                 Mastered {masteredCount}
               </FilterTab>
-            </nav>
+            </div>
 
             {shown.length === 0 ? (
               <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -82,6 +82,8 @@ function WordItem({ word }: { word: VocabularyWord }) {
             type="button"
             onClick={() => setMastered.fire({ id: word.id, mastered: !word.mastered })}
             className="fx-vocabulary-btn"
+            aria-label={`Mastered: ${word.word}`}
+            aria-pressed={word.mastered}
           >
             {word.mastered ? "Unmark" : "Mark mastered"}
           </button>

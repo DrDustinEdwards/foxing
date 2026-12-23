@@ -1,14 +1,6 @@
-import { createDb, myNotes, type HighlightColor } from "@foxing/core";
-import type { ReactNode } from "react";
-import { useState } from "react";
-import {
-  AnnotationFilters,
-  BookGroups,
-  bookKey,
-  bookOptions,
-} from "~/components/annotations-by-book";
-import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader } from "~/components/ui";
+import { allMyNotes, createDb, type HighlightColor } from "@foxing/core";
+import { type ReactNode, useState } from "react";
+import { NotesPage } from "~/components/annotations-by-book";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/highlights";
@@ -22,10 +14,7 @@ export function meta() {
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
-  const db = createDb(env.DB);
-  // The list is searched and filtered in the browser, so it comes whole: the newest 500.
-  const { notes } = await myNotes(db, user.id, { types: ["highlight"], limit: 500 });
-  return { highlights: notes };
+  return { notes: await allMyNotes(createDb(env.DB), user.id, ["highlight"]) };
 }
 
 // The dot is the reader's own tint for the saved color (the same palette the reader paints with); a name it does not know
@@ -45,85 +34,42 @@ function ColorDot({ color }: { color: string | null }) {
 }
 
 export default function Highlights({ loaderData }: Route.ComponentProps) {
-  const { highlights } = loaderData;
-  const [query, setQuery] = useState("");
-  const [book, setBook] = useState("all");
+  const { notes } = loaderData;
   const [color, setColor] = useState("all");
-
-  const colors: string[] = [];
-  const seenColors = new Set<string>();
-  for (const h of highlights) {
-    const c = h.color?.toLowerCase();
-    if (c && !seenColors.has(c)) {
-      seenColors.add(c);
-      colors.push(c);
-    }
-  }
-
-  const q = query.trim().toLowerCase();
-  const filtered = highlights.filter((h) => {
-    if (color !== "all" && (h.color?.toLowerCase() ?? "") !== color) return false;
-    if (book !== "all" && bookKey(h) !== book) return false;
-    if (q) {
-      const hay =
-        `${h.quote ?? ""} ${h.book?.title ?? ""} ${h.sourceTitle ?? ""} ${h.book?.author ?? ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+  const colors = [...new Set(notes.flatMap((h) => h.color?.toLowerCase() ?? []))];
 
   return (
-    <PageShell>
-      <Container>
-        <PageHeader title="Highlights" />
-        {highlights.length === 0 ? (
-          <EmptyState title="No highlights yet." />
-        ) : (
-          <div className="cap-stack" data-gap="6">
-            <AnnotationFilters
-              query={query}
-              onQuery={setQuery}
-              placeholder="Search passages"
-              label="Search highlights"
-              inputClassName="fx-highlights-input"
-              books={bookOptions(highlights)}
-              book={book}
-              onBook={setBook}
-              shown={filtered.length}
-              total={highlights.length}
-            >
-              {colors.length > 1 ? (
-                <div className="cap-cluster" data-gap="3">
-                  <ColorChip active={color === "all"} onClick={() => setColor("all")} color={null}>
-                    All colors
-                  </ColorChip>
-                  {colors.map((c) => (
-                    <ColorChip key={c} active={color === c} onClick={() => setColor(c)} color={c}>
-                      {c}
-                    </ColorChip>
-                  ))}
-                </div>
-              ) : null}
-            </AnnotationFilters>
-            <BookGroups
-              items={filtered}
-              empty="No highlights match those filters."
-              renderItem={(h) => (
-                <>
-                  <div className="items-start fx-highlights-row">
-                    <span className="fx-highlights-dot">
-                      <ColorDot color={h.color} />
-                    </span>
-                    <blockquote className="italic fx-highlights-quote">{h.quote}</blockquote>
-                  </div>
-                  {h.chapterTitle ? <p className="fx-highlights-text">{h.chapterTitle}</p> : null}
-                </>
-              )}
-            />
+    <NotesPage
+      title="Highlights"
+      none="No highlights yet."
+      search="Search passages"
+      notes={notes}
+      only={(h) => color === "all" || h.color?.toLowerCase() === color}
+      renderItem={(h) => (
+        <>
+          <div className="items-start fx-highlights-row">
+            <span className="fx-highlights-dot">
+              <ColorDot color={h.color} />
+            </span>
+            <blockquote className="italic fx-highlights-quote">{h.quote}</blockquote>
           </div>
-        )}
-      </Container>
-    </PageShell>
+          {h.chapterTitle ? <p className="fx-highlights-text">{h.chapterTitle}</p> : null}
+        </>
+      )}
+    >
+      {colors.length > 1 ? (
+        <div className="cap-cluster" data-gap="3">
+          <ColorChip active={color === "all"} onClick={() => setColor("all")} color={null}>
+            All colors
+          </ColorChip>
+          {colors.map((c) => (
+            <ColorChip key={c} active={color === c} onClick={() => setColor(c)} color={c}>
+              {c}
+            </ColorChip>
+          ))}
+        </div>
+      ) : null}
+    </NotesPage>
   );
 }
 

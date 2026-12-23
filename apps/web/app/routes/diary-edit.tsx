@@ -9,13 +9,12 @@ import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { user } = await requireProfile(env, request);
   const db = createDb(env.DB);
   const entry = await diaryRepo.getEntryById(db, params.id);
   if (!entry || entry.userId !== user.id) throw new Response("Not found", { status: 404 });
   const book = await catalogRepo.getBookById(db, entry.bookId, user.id);
   return {
-    username: profile.username,
     entry: {
       id: entry.id,
       bookId: entry.bookId,
@@ -33,7 +32,7 @@ export function meta() {
 }
 
 export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
-  const { entry, username } = loaderData;
+  const { entry } = loaderData;
   return (
     <PageShell>
       <Container>
@@ -43,7 +42,6 @@ export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
           entryId={entry.id}
           bookId={entry.bookId}
           bookTitle={entry.bookTitle}
-          redirectTo={`/u/${username}`}
           initial={{
             ratingHalf: entry.ratingHalf,
             review: entry.review,

@@ -1,3 +1,4 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { createDb, views } from "@foxing/core";
 import { useState } from "react";
 import { ButtonLink } from "capsomer/react/link";
@@ -46,7 +47,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
           <EmptyState title="No lists yet." />
         ) : (
           <div className="cap-stack" data-gap="6">
-            <nav aria-label="Filter lists" className="fx-lists-row-2">
+            <div role="group" aria-label="Filter lists" className="fx-lists-row-2">
               <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>
                 All {lists.length}
               </FilterTab>
@@ -56,7 +57,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
               <FilterTab active={filter === "private"} onClick={() => setFilter("private")}>
                 Private {lists.length - publicCount}
               </FilterTab>
-            </nav>
+            </div>
             <ul className="cap-stack" data-gap="4">
               {shown.map((l) => (
                 <li key={l.id}>
@@ -75,11 +76,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
                           </div>
                           {l.description ? <p className="fx-lists-text">{l.description}</p> : null}
                         </div>
-                        <p className="fx-lists-text-2">
-                          {l.bookCount} {l.bookCount === 1 ? "book" : "books"}
-                          {" · "}
-                          {l.isPublic ? "public" : "private"}
-                        </p>
+                        <p className="fx-lists-text-2">{plural(l.bookCount, "book")}</p>
                       </div>
                     </div>
                   </EntityCard>

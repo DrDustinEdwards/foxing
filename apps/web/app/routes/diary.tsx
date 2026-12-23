@@ -1,4 +1,4 @@
-import { useDiary } from "@foxing/client";
+import { useDiary, VISIBILITY_LABELS } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
 import type { DiaryEntry as OwnDiaryEntry } from "@foxing/types";
 import { useState } from "react";
@@ -24,16 +24,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const { user } = await requireProfile(env, request);
   return { entries: await views.diary(createDb(env.DB), user.id) };
-}
-
-const VIS_LABEL: Record<string, string> = {
-  private: "Private",
-  friends: "Friends",
-  public: "Public",
-};
-
-function VisibilityBadge({ visibility }: { visibility: string }) {
-  return <span className="cap-keep fx-diary-caps">{VIS_LABEL[visibility] ?? visibility}</span>;
 }
 
 type RatingFilter = "all" | "rated" | "unrated";
@@ -225,7 +215,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
               ) : null}
             </div>
           </div>
-          <VisibilityBadge visibility={e.visibility} />
+          <span className="cap-keep fx-diary-caps">{VISIBILITY_LABELS[e.visibility]}</span>
         </div>
         {e.review?.trim() ? <p className="fx-diary-text">{e.review}</p> : null}
         <Waiting held={e.held} />

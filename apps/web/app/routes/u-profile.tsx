@@ -1,6 +1,6 @@
 // Public profile at /u/:username: visibility resolves entirely in core and never trusts the client; a non-public profile 404s for everyone but its owner.
 import { thing } from "@drdustinedwards/site-helpers/schema";
-import { useProfilePage } from "@foxing/client";
+import { useProfilePage, VISIBILITY_LABELS } from "@foxing/client";
 import { createDb, views } from "@foxing/core";
 import type * as W from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -319,9 +319,7 @@ export default function UProfile({ loaderData, params }: Route.ComponentProps) {
                       </p>
                     ) : null}
                     {d.visibility !== "public" ? (
-                      <p className="fx-u-profile-caps">
-                        {d.visibility === "friends" ? "Close friends" : "Private"}
-                      </p>
+                      <p className="fx-u-profile-caps">{VISIBILITY_LABELS[d.visibility]}</p>
                     ) : null}
                     {d.review ? (
                       <SafetyActions person={profile} targetType="book_review" targetId={d.id} />

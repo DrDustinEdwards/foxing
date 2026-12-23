@@ -1,23 +1,10 @@
-import {
-  goalPacing,
-  goalPeriodLabel,
-  goalIsCurrent,
-  periodElapsedFraction,
-  useDeleteGoal,
-  useGoals,
-  useStreak,
-  useUpdateGoal,
-} from "@foxing/client";
-import { createDb, libraryRepo, views } from "@foxing/core";
-import type { GoalWithProgress } from "@foxing/types";
-import { Meter } from "capsomer/react/meter";
-import "capsomer/meter.css";
-import type { ReactNode } from "react";
+import { goalIsCurrent, useGoals, useStreak } from "@foxing/client";
+import { createDb, libraryRepo, localDay, views } from "@foxing/core";
 import { useState } from "react";
-import { GoalPeriodSelect, TargetInput, useGoalDraft } from "~/components/goal-form";
+import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { ReadingActivity } from "~/components/reading/reading-activity";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, FormError, PageHeader } from "~/components/ui";
+import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/goals";
@@ -27,33 +14,38 @@ export function meta() {
   return noindexPageMeta("Reading goals | Foxing");
 }
 
+const DAY_MS = 86_400_000;
+const WEEKS = 53;
+
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { user, profile } = await requireProfile(env, request);
 
   // Finish dates are the only real per-day reading signal in D1 (reading_sessions are unpopulated on web).
   const db = createDb(env.DB);
-  const goals = await views.goals(db, user.id);
-  const now = new Date();
-  const dayMs = 86_400_000;
-  const todayUTC = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const WEEKS = 53;
-  const lastSunday = todayUTC - new Date(todayUTC).getUTCDay() * dayMs;
-  const firstSunday = lastSunday - (WEEKS - 1) * 7 * dayMs;
-
-  const [streak, finished] = await Promise.all([
+  // Weeks are Sunday to Saturday on the reader's own calendar, counted in whole days since 1970-01-01, a Thursday.
+  const day = (at: number) => localDay(at, profile.timezone);
+  const today = day(Date.now());
+  const firstSunday = today - ((today + 4) % 7) - (WEEKS - 1) * 7;
+  const [goals, streak, finished] = await Promise.all([
+    views.goals(db, user.id),
     views.streak(db, user.id),
-    libraryRepo.listFinishedInRangeForStats(db, user.id, user.id, firstSunday, todayUTC + dayMs),
+    libraryRepo.listFinishedInRangeForStats(
+      db,
+      user.id,
+      user.id,
+      (firstSunday - 1) * DAY_MS,
+      Date.now() + DAY_MS,
+    ),
   ]);
 
   const weeks = Array.from({ length: WEEKS }, (_, w) => ({
-    start: firstSunday + w * 7 * dayMs,
+    start: (firstSunday + w * 7) * DAY_MS,
     books: 0,
   }));
   for (const b of finished) {
-    if (!b.finishedAt) continue;
-    const w = Math.floor((b.finishedAt.getTime() - firstSunday) / (7 * dayMs));
-    if (w >= 0 && w < WEEKS) weeks[w].books += 1;
+    const w = b.finishedAt ? Math.floor((day(b.finishedAt.getTime()) - firstSunday) / 7) : -1;
+    if (weeks[w]) weeks[w].books += 1;
   }
 
   return { goals, weeks, streak };
@@ -105,158 +97,6 @@ export default function Goals({ loaderData }: Route.ComponentProps) {
         <ReadingActivity weeks={weeks} streak={streak} />
       </Container>
     </PageShell>
-  );
-}
-
-function GoalBadge({ tone, children }: { tone: "success" | "neutral"; children: ReactNode }) {
-  return (
-    <span className={tone === "success" ? "badge badge-ok" : "badge badge-quiet"}>{children}</span>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      width="11"
-      height="11"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
-function GoalItem({ row, active, now }: { row: GoalWithProgress; active: boolean; now: Date }) {
-  const { goal, progress } = row;
-  const [editing, setEditing] = useState(false);
-  const [target, setTarget] = useState(goal.target);
-  const update = useUpdateGoal();
-  const remove = useDeleteGoal();
-  const pending = update.pending;
-  const error = update.error ?? remove.error;
-  const complete = goal.target > 0 && progress >= goal.target;
-  const pacing =
-    active && !complete
-      ? goalPacing(progress, goal.target, periodElapsedFraction(goal.periodType, now))
-      : null;
-
-  async function save() {
-    if (await update.run({ id: goal.id, target })) setEditing(false);
-  }
-
-  function removeGoal() {
-    remove.fire({ id: goal.id });
-  }
-
-  return (
-    <li
-      className={
-        complete ? "cap-card cap-stack fx-goal fx-goal-done" : "cap-card cap-stack fx-goal"
-      }
-      data-gap="5"
-    >
-      <div className="fx-goals-row">
-        <span className="fx-goals-label">
-          <span>
-            {goal.target} {goal.type} in {goalPeriodLabel(goal)}
-          </span>
-          {complete ? (
-            <GoalBadge tone="success">
-              <CheckIcon /> Goal reached
-            </GoalBadge>
-          ) : pacing?.onTrack ? (
-            <GoalBadge tone="success">On track</GoalBadge>
-          ) : pacing ? (
-            <GoalBadge tone="neutral">Behind by {pacing.behind}</GoalBadge>
-          ) : null}
-        </span>
-        <div className="cap-keep cap-cluster" data-gap="4">
-          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-goals-btn">
-            {editing ? "Cancel" : "Edit"}
-          </button>
-          <button type="button" onClick={removeGoal} className="fx-goals-btn-2">
-            Remove
-          </button>
-        </div>
-      </div>
-
-      <Meter
-        label="Progress"
-        value={progress}
-        max={goal.target}
-        tone={complete ? "ok" : undefined}
-        valueText={`${progress} of ${goal.target} ${goal.type} in ${goalPeriodLabel(goal)}`}
-      />
-
-      {editing ? (
-        <div className="cap-cluster" data-gap="3">
-          <TargetInput label="New target" value={target} onChange={setTarget} />
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={pending}
-            className="cap-btn"
-            data-size="sm"
-          >
-            Save
-          </button>
-          {pending ? (
-            <span
-              className="cap-text"
-              data-size="tiny"
-              data-tone="dim"
-              data-face="ui"
-              role="status"
-            >
-              Saving...
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      <FormError error={error} />
-    </li>
-  );
-}
-
-function CreateGoal() {
-  const { target, setTarget, period, setPeriod, pending, error, add } = useGoalDraft();
-
-  return (
-    <section className="cap-card cap-stack" data-gap="5">
-      <div className="cap-stack" data-gap="3">
-        <p className="fx-goals-text">Set a new goal</p>
-        <div className="cap-cluster" data-gap="3">
-          <TargetInput label="Number of books" value={target} onChange={setTarget} />
-          <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-            books
-          </span>
-          <GoalPeriodSelect value={period} onChange={setPeriod} />
-          <button
-            type="button"
-            onClick={add}
-            disabled={pending}
-            className="cap-btn"
-            data-variant="primary"
-            data-size="sm"
-          >
-            Set goal
-          </button>
-        </div>
-      </div>
-      {pending ? (
-        <p className="fx-goals-text-2" role="status">
-          Saving...
-        </p>
-      ) : null}
-      <FormError error={error} />
-    </section>
   );
 }
 

@@ -11,15 +11,12 @@ import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { user } = await requireProfile(env, request);
   const bookParam = new URL(request.url).searchParams.get("book");
-  if (!bookParam) return { book: null, username: profile.username };
+  if (!bookParam) return { book: null };
   const db = createDb(env.DB);
   const book = await catalogRepo.getBookByIdOrSlug(db, bookParam, user.id);
-  return {
-    book: book ? { id: book.id, title: book.title } : null,
-    username: profile.username,
-  };
+  return { book: book && { id: book.id, title: book.title } };
 }
 
 export function meta() {
@@ -27,19 +24,14 @@ export function meta() {
 }
 
 export default function DiaryNew({ loaderData }: Route.ComponentProps) {
-  const { book, username } = loaderData;
+  const { book } = loaderData;
   return (
     <PageShell>
       <Container>
         <PageHeader title="Log a book" />
         <div className="cap-stack" data-gap="6">
           {book ? (
-            <DiaryForm
-              mode="create"
-              bookId={book.id}
-              bookTitle={book.title}
-              redirectTo={`/u/${username}`}
-            />
+            <DiaryForm mode="create" bookId={book.id} bookTitle={book.title} />
           ) : (
             <DiaryBookPicker />
           )}

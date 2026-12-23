@@ -6,6 +6,7 @@ import { createDb, views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
+import { FileButton } from "~/components/file-button";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
 import { cloudflareContext } from "~/context";
@@ -40,24 +41,30 @@ export default function ImportBooks({ loaderData }: Route.ComponentProps) {
   const choose = async (file: File) => {
     setProblem(null);
     setOutcome(null);
-    // The file reader and its CSV parser load here, not with the page.
-    const shelf = await import("@foxing/client/shelf-file");
-    const rows = shelf.readShelfFile(await file.text());
-    if (!rows?.length) {
-      setProblem(
-        "That is not a Goodreads or StoryGraph export. Choose the .csv file they gave you.",
+    setProgress({ done: 0, total: 0 });
+    try {
+      // The file reader and its CSV parser load here, not with the page.
+      const shelf = await import("@foxing/client/shelf-file");
+      const rows = shelf.readShelfFile(await file.text());
+      if (!rows?.length) {
+        setProblem(
+          "That is not a Goodreads or StoryGraph export. Choose the .csv file they gave you.",
+        );
+        return;
+      }
+      const sent = await shelf.sendShelf(
+        api,
+        rows,
+        (done, total) => setProgress({ done, total }),
+        clubId || undefined,
       );
-      return;
+      setProblem(sent.error);
+      setOutcome({ lines: shelf.shelfImportWords(sent.result), stopped: !!sent.error });
+    } catch {
+      setProblem("The file could not be read. Reload the page and choose it again.");
+    } finally {
+      setProgress(null);
     }
-    const sent = await shelf.sendShelf(
-      api,
-      rows,
-      (done, total) => setProgress({ done, total }),
-      clubId || undefined,
-    );
-    setProgress(null);
-    setProblem(sent.error);
-    setOutcome({ lines: shelf.shelfImportWords(sent.result), stopped: !!sent.error });
   };
 
   return (
@@ -66,7 +73,7 @@ export default function ImportBooks({ loaderData }: Route.ComponentProps) {
         <PageHeader title="Import your books" />
         <div className="cap-stack" data-gap="5">
           <p className="cap-text">
-            Bring your shelves, finish dates, ratings and reviews from Goodreads or StoryGraph.
+            Bring your shelves, finish dates, ratings, and reviews from Goodreads or StoryGraph.
             Reviews come in private. Books Foxing does not carry are kept on your shelves too.
           </p>
           <ol className="cap-text">
@@ -94,23 +101,16 @@ export default function ImportBooks({ loaderData }: Route.ComponentProps) {
             </div>
           ) : null}
           <div>
-            <label className="cap-btn">
-              {pending ? "Importing…" : "Choose the file"}
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                hidden
-                disabled={pending}
-                onChange={(e) => {
-                  const file = e.currentTarget.files?.[0];
-                  e.currentTarget.value = "";
-                  if (file) void choose(file);
-                }}
-              />
-            </label>
+            <FileButton
+              accept=".csv,text/csv"
+              pending={pending}
+              onFile={(file) => void choose(file)}
+            >
+              {pending ? "Importing..." : "Choose the file"}
+            </FileButton>
           </div>
           <div className="cap-stack" data-gap="2" aria-live="polite">
-            {progress ? (
+            {progress?.total ? (
               <>
                 <progress max={progress.total} value={progress.done} />
                 <p className="cap-text" data-face="ui">

@@ -350,3 +350,10 @@ export function useDeleteDiaryEntry() {
     invalidates: () => DIARY_TOUCHES,
   });
 }
+
+/** Who sees a review, a note, or a list, as every screen says it. */
+export const VISIBILITY_LABELS: Record<W.Visibility, string> = {
+  private: "Private",
+  friends: "Close friends",
+  public: "Public",
+};
