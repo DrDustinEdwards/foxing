@@ -6,7 +6,7 @@ import { requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 
-// A reader's own DRM-free EPUB, sent as the raw request body: the file becomes a private book in their library.
+// A reader's own DRM-free EPUB or Kindle file, sent as the raw request body: the file becomes a private book in their library.
 export const uploadRoutes = new Hono<Env>();
 
 uploadRoutes.post("/uploads", rateLimit("write"), async (c) => {

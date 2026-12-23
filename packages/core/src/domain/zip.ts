@@ -5,6 +5,7 @@
 export class BookFileError extends Error {}
 
 export const UNREADABLE = "That file is not a readable EPUB.";
+export const DRM = "This book has DRM. Foxing only opens DRM-free books.";
 export const TOO_LARGE = "That book is too large once opened.";
 
 export interface ZipSource {
@@ -43,11 +44,12 @@ const DIRECTORY_BYTES_PER_FILE = 1024;
 
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
-export async function openZip(source: ZipSource, limits?: ZipLimits): Promise<Zip> {
+/** Any part of a stored file, read a window at a time. What it gives is good until the next call. */
+export function windowed(source: ZipSource, unreadable: string) {
   let start = 0;
   let held: Uint8Array = new Uint8Array();
-  const bytes = async (offset: number, length: number): Promise<Uint8Array> => {
-    if (offset + length > source.size) throw new BookFileError(UNREADABLE);
+  return async (offset: number, length: number): Promise<Uint8Array> => {
+    if (offset + length > source.size) throw new BookFileError(unreadable);
     if (offset < start || offset + length > start + held.length) {
       const want = Math.min(Math.max(length, WINDOW_BYTES), source.size - offset);
       held = await source.read(offset, want);
@@ -55,7 +57,10 @@ export async function openZip(source: ZipSource, limits?: ZipLimits): Promise<Zi
     }
     return held.subarray(offset - start, offset - start + length);
   };
+}
 
+export async function openZip(source: ZipSource, limits?: ZipLimits): Promise<Zip> {
+  const bytes = windowed(source, UNREADABLE);
   const entries = readDirectory(await directoryBytes(source.size, bytes, limits), limits);
 
   async function* packed(entry: ZipEntry) {

@@ -29,6 +29,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         pages: ["books/:slug", "read/:slug"],
       },
       { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
+      { text: "Your own DRM-free ebooks, EPUB or Kindle, private to you", pages: [] },
       { text: "Free definitions for any word you select", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
       { text: "A commonplace book for the passages you keep", pages: ["commonplace"] },

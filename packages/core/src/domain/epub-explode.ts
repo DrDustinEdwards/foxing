@@ -55,7 +55,7 @@ export type PutFile = (
   chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
 ) => Promise<void>;
 
-/** The uploaded file as it came, kept beside the files made from it. */
+/** The uploaded file as it came, a Kindle one too, kept beside the files made from it. */
 export const ORIGINAL_FILE = "book.epub";
 // Names Foxing writes itself, and mimetype (added by wrappers): an archive's own file of the name is left out.
 const RESERVED = new Set(["mimetype", "manifest.json", "position-list.json", ORIGINAL_FILE]);
