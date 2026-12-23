@@ -329,6 +329,8 @@ export interface CompanionRequest {
   readId?: string;
   /** discussion_starter only: the leader's draft may be for any chapter. */
   forChapterId?: string;
+  /** discussion_starter only: the first chapter, when the questions cover a run that ends at forChapterId (a meeting). */
+  fromChapterId?: string;
   threadId?: string;
   message?: string;
   selection?: { text: string; locator?: Locator };

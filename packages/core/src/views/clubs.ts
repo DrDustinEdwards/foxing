@@ -93,7 +93,7 @@ export async function readMeetings(
         ),
       ),
     db
-      .select({ id: clubs.id, title: clubs.name })
+      .select({ id: clubs.id, title: clubs.name, bookId: clubs.currentBookId })
       .from(clubs)
       .where(
         inArray(
@@ -108,6 +108,15 @@ export async function readMeetings(
   ]);
   const nameOf = (id: string) =>
     names.get(id)?.displayName ?? names.get(id)?.username ?? "A reader";
+  // Who leads the read a meeting discusses drafts its questions; in a book club that read is not the club itself.
+  const leadsRead = new Map<string, boolean>();
+  for (const read of reads)
+    leadsRead.set(
+      read.id,
+      read.id === meetings[0].clubId
+        ? !!gate?.leads
+        : !!viewerId && !!(await readGate(db, viewerId, read.id))?.leads,
+    );
   const titleOf = (rows: { id: string; title: string }[], id: string | null) =>
     rows.find((r) => r.id === id)?.title;
 
@@ -163,6 +172,8 @@ export async function readMeetings(
           ? {
               readId: m.readId,
               readTitle,
+              bookId: reads.find((r) => r.id === m.readId)?.bookId ?? null,
+              canDraft: leadsRead.get(m.readId) ?? false,
               fromChapterId: m.fromChapterId,
               toChapterId: m.toChapterId,
               from,

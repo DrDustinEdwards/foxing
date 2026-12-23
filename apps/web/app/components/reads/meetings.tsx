@@ -13,6 +13,7 @@ import { FormError } from "~/components/ui";
 import { toField } from "~/lib/read-form";
 
 const MeetingForm = lazy(() => import("./meeting-form"));
+const LeadQuestions = lazy(() => import("./lead-questions"));
 
 const REPEATS = { weekly: "Every week", biweekly: "Every two weeks", monthly: "Every month" };
 const ANSWERS = [
@@ -49,6 +50,7 @@ function Meeting({
   const thread = useMeetingThread();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const full = m.rsvpLimit !== null && m.rsvps.going >= m.rsvpLimit;
   const mine = m.myRsvp === "waitlisted" ? "going" : m.myRsvp;
   const where = [m.locationName, m.locationAddress].filter(Boolean).join(", ");
@@ -232,6 +234,15 @@ function Meeting({
             <button type="button" onClick={() => void talk()} className="fx-club-schedule-btn">
               {m.threadId ? "Open its thread" : "Start its thread"}
             </button>
+            {m.discusses?.canDraft && m.discusses.bookId ? (
+              <button
+                type="button"
+                onClick={() => setDrafting((v) => !v)}
+                className="fx-club-schedule-btn"
+              >
+                {drafting ? "Close the questions" : "Draft questions"}
+              </button>
+            ) : null}
             {m.canChange ? (
               <>
                 <button
@@ -272,6 +283,17 @@ function Meeting({
           viewerId={viewerId}
           mayPay={!m.isCancelled && m.meetingDate > now}
         />
+      ) : null}
+      {drafting && m.discusses?.bookId ? (
+        <Suspense fallback={null}>
+          <LeadQuestions
+            readId={m.discusses.readId}
+            bookId={m.discusses.bookId}
+            chapterId={m.discusses.toChapterId}
+            title={m.title}
+            meeting={{ id: m.id, fromChapterId: m.discusses.fromChapterId, ofId: readId, base }}
+          />
+        </Suspense>
       ) : null}
       <FormError error={rsvp.error ?? cancel.error ?? attended.error ?? thread.error} />
     </li>
