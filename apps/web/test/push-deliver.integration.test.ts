@@ -326,6 +326,11 @@ describe("email copies (core -> local D1, stub mailer)", () => {
       ["report_urgent", "About a note in a book. Open the reports page to see it."],
     ]);
     expect(JSON.stringify(rows)).not.toContain("the words");
+    // One whose account was deleted before anyone was told waits as a copy, and is told of once too.
+    const record = { targetType: "message", reason: "child_safety", reportedAt: at } as never;
+    await db().insert(schema.reportCopies).values({ id: "r3", record });
+    expect(await write()).toBe(1);
+    expect(await write()).toBe(0);
     const plan = (notificationType: string) =>
       planDelivery({
         notificationType,
