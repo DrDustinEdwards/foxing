@@ -1,17 +1,15 @@
 import { useReleases } from "@foxing/client";
-import { createDb, releasesDomain } from "@foxing/core";
+import { releasesDomain } from "@foxing/core";
 import { Link } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { releases: await releasesDomain.listReleases(createDb(env.DB), user.id) };
+  const { db, user } = await requireProfile(context, request);
+  return { releases: await releasesDomain.listReleases(db, user.id) };
 }
 
 export function meta() {

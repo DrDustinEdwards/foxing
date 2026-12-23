@@ -14,12 +14,12 @@ import {
   useAdminAction,
 } from "~/components/admin/admin-form";
 import { AdminShell } from "~/components/admin/admin-shell";
-import { adminLoaderBase, adminPage } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-reports";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   const [reports, copies] = await Promise.all([
     adminPage(request, ({ limit, offset }) => safetyRepo.listOpenReports(db, limit, offset)),
     reportCopiesRepo.listCopies(db),

@@ -1,50 +1,53 @@
-import { env } from "cloudflare:test";
+import { createExecutionContext, env } from "cloudflare:test";
 import { createDb, schema } from "@foxing/core";
-import { beforeEach, describe, expect, it } from "vitest";
-import { requireProfileForUser } from "../app/lib/profile.server";
+import { RouterContextProvider } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cloudflareContext } from "../app/context";
+import { requireProfile } from "../app/lib/profile.server";
 import { seedAuthUser } from "./test-api";
 
-// Regression: a signed-in user with NO profile row (account predates onboarding, or
-// signed up but never chose a username) must be redirected to /onboarding. The /me
-// loader used to fetch its own API and crash on the response, throwing a raw 500.
-// Every profile-gated loader (/me, /library) now routes through requireProfile.
+vi.mock("../app/lib/auth.server", () => ({
+  sessionUserFromRequest: async (request: Request) => {
+    const id = request.headers.get("x-test-user");
+    return id && { id, email: `${id}@example.com` };
+  },
+}));
+
+const open = (path: string, user?: string) => {
+  const context = new RouterContextProvider();
+  context.set(cloudflareContext, { env, ctx: createExecutionContext() } as never);
+  return requireProfile(
+    context,
+    new Request(`https://foxing.test${path}`, { headers: user ? { "x-test-user": user } : {} }),
+  );
+};
 
 describe("profile gate", () => {
   beforeEach(async () => {
     const db = createDb(env.DB);
     await db.delete(schema.profiles);
     await db.delete(schema.user);
+    await seedAuthUser("reader");
   });
 
-  it("redirects a signed-in user with no profile to /onboarding", async () => {
-    await seedAuthUser("u_noprofile");
-    let thrown: unknown;
-    try {
-      await requireProfileForUser(env as never, {
-        id: "u_noprofile",
-        email: "u_noprofile@example.com",
-      });
-    } catch (err) {
-      thrown = err;
+  it("sends a visitor to sign in, and a reader with no profile to onboarding, each to come back", async () => {
+    for (const [user, at] of [
+      [undefined, "/login"],
+      ["reader", "/onboarding"],
+    ] as const) {
+      const res = await open("/gifts/CODE?a=1", user).catch((thrown: unknown) => thrown);
+      expect(res).toBeInstanceOf(Response);
+      expect((res as Response).headers.get("Location")).toBe(`${at}?next=%2Fgifts%2FCODE%3Fa%3D1`);
     }
-    expect(thrown).toBeInstanceOf(Response);
-    const res = thrown as Response;
-    expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("/onboarding");
   });
 
-  it("returns the profile when one exists (no redirect)", async () => {
-    await seedAuthUser("u_hasprofile");
+  it("gives the reader's profile", async () => {
     await createDb(env.DB).insert(schema.profiles).values({
-      id: "u_hasprofile",
+      id: "reader",
       username: "haver",
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const ctx = await requireProfileForUser(env as never, {
-      id: "u_hasprofile",
-      email: "u_hasprofile@example.com",
-    });
-    expect(ctx.profile.username).toBe("haver");
+    expect((await open("/me", "reader")).profile.username).toBe("haver");
   });
 });

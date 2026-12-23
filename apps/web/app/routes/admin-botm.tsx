@@ -14,12 +14,12 @@ import {
 } from "~/components/admin/admin-form";
 import { BookPicker } from "~/components/admin/book-picker";
 import { DeleteButton } from "~/components/admin/confirm-change";
-import { adminLoaderBase, adminPage } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-botm";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   return adminPage(request, (page) => adminRepo.listBotmAdmin(db, page));
 }
 

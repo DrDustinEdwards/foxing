@@ -1,7 +1,7 @@
 import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { useReadLive } from "@foxing/client";
 import { useBookForum } from "@foxing/client/book-clubs";
-import { bookForum, catalogRepo, createDb } from "@foxing/core";
+import { bookForum, catalogRepo } from "@foxing/core";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type { BookForumPage } from "@foxing/types";
 import { Link } from "capsomer/react/link";
@@ -9,16 +9,13 @@ import { Form, redirect } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { gated } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/book-talk";
 
 async function openBook({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { env, db, user } = await requireProfile(context, request);
   const book = await catalogRepo.getBookByIdOrSlug(db, params.slug, user.id);
   if (!book) throw new Response("Not found", { status: 404 });
   return { db, bucket: env.MEDIA, viewerId: user.id, book, admins: adminEmails(env) };

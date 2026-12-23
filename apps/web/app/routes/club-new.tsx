@@ -6,13 +6,12 @@ import { useNavigate } from "react-router";
 import { ClubFields, clubDraftFrom } from "~/components/clubs/club-fields";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-new";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await requireProfile(context.get(cloudflareContext).env, request);
+  await requireProfile(context, request);
   return null;
 }
 

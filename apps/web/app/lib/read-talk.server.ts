@@ -1,7 +1,6 @@
 // What a read's thread and chapter pages load: the signed-in reader, and whether they lead the read.
-import { createDb, DomainError, readGate } from "@foxing/core";
+import { DomainError, readGate } from "@foxing/core";
 import { redirect, type RouterContextProvider } from "react-router";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "./profile.server";
 
 /** A page the gate does not show is "not found", exactly as its API answers, unless `elsewhere` says where it is. A refusal is said as it is. */
@@ -22,9 +21,7 @@ export async function gated<T>(
 }
 
 export async function seatViewer(context: Readonly<RouterContextProvider>, request: Request) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { db, user } = await requireProfile(context, request);
   return {
     db,
     viewerId: user.id,

@@ -2,12 +2,12 @@ import { Link } from "capsomer/react/link";
 import { adminRepo } from "@foxing/core";
 import { AdminList, adminTime } from "~/components/admin/admin-form";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { adminLoaderBase, adminPage } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   const [stats, audit] = await Promise.all([
     adminRepo.getAdminStats(db),
     adminPage(request, ({ limit, offset }) => adminRepo.listAuditLog(db, limit, offset)),

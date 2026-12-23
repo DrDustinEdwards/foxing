@@ -1,11 +1,10 @@
 import { plural } from "@drdustinedwards/site-helpers/text";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { useState } from "react";
 import { ButtonLink } from "capsomer/react/link";
 import { CoverPicture } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, EntityCard, FilterTab, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/lists";
 import { noindexPageMeta } from "~/lib/seo";
@@ -17,9 +16,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const lists = await views.myLists(createDb(env.DB), user.id);
+  const { db, user } = await requireProfile(context, request);
+  const lists = await views.myLists(db, user.id);
   return { lists };
 }
 

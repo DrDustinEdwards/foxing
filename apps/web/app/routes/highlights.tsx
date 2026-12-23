@@ -1,7 +1,6 @@
-import { allMyNotes, createDb, type HighlightColor } from "@foxing/core";
+import { allMyNotes, type HighlightColor } from "@foxing/core";
 import { type ReactNode, useState } from "react";
 import { NotesPage } from "~/components/annotations-by-book";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/highlights";
 import { tintFor } from "~/lib/reader/locator";
@@ -12,9 +11,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { notes: await allMyNotes(createDb(env.DB), user.id, ["highlight"]) };
+  const { db, user } = await requireProfile(context, request);
+  return { notes: await allMyNotes(db, user.id, ["highlight"]) };
 }
 
 // The dot is the reader's own tint for the saved color (the same palette the reader paints with); a name it does not know

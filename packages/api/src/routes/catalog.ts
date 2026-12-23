@@ -51,13 +51,13 @@ catalogRoutes.get("/books/:idOrSlug", async (c) => {
 
 // Per reader (saved position, their clubs), so never edge-cached.
 catalogRoutes.get("/books/:idOrSlug/reader", async (c) => {
-  const page = await views.readerPage(
+  const found = await views.readerPage(
     c.get("db"),
     c.get("session")?.id ?? null,
     c.req.param("idOrSlug"),
   );
-  if (!page) throw errors.notFound("Book not found.");
-  return c.json(page);
+  if (!found) throw errors.notFound("Book not found.");
+  return c.json(found.page);
 });
 
 catalogRoutes.get("/authors/:slug", async (c) => {

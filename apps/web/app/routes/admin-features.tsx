@@ -1,12 +1,12 @@
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { requireAdmin } from "~/lib/admin.server";
 import { ADMIN_GROUPS } from "~/lib/admin-features.server";
 import { FEATURE_SECTIONS, NOT_OPEN, PLUS_FEATURES } from "~/lib/features";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-features";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await adminLoaderBase(context, request);
+  await requireAdmin(context, request);
   return { adminGroups: ADMIN_GROUPS };
 }
 

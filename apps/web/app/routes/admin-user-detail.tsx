@@ -12,12 +12,12 @@ import {
   useAdminAction,
 } from "~/components/admin/admin-form";
 import { DeleteButton, SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-user-detail";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env, db } = await adminLoaderBase(context, request);
+  const { env, db } = await requireAdmin(context, request);
   const [user, stats] = await Promise.all([
     adminRepo.getUserDetail(db, params.id, env),
     adminRepo.getUserActivityStats(db, params.id),

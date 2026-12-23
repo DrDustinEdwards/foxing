@@ -9,12 +9,12 @@ import {
   useAdminAction,
   AdminField,
 } from "~/components/admin/admin-form";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-notifications";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await adminLoaderBase(context, request);
+  await requireAdmin(context, request);
   return {};
 }
 

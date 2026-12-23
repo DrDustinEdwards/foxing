@@ -284,7 +284,7 @@ export async function readerPage(
   idOrSlug: string,
   /** Opens at the start of this chapter, unless the reader's place is already in it. */
   chapterId?: string | null,
-): Promise<W.ReaderPage | null> {
+): Promise<{ page: W.ReaderPage; row: catalogRepo.Book } | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug, userId);
   // A release stores no manifest: the reader's file route makes one for each viewer.
   const epubUrl =
@@ -303,16 +303,19 @@ export async function readerPage(
       ? (await listChapters(db, book.id)).find((c) => c.id === chapterId && c.href)
       : undefined;
   return {
-    book: {
-      id: book.id,
-      slug: book.slug,
-      title: book.title,
-      author: book.author,
-      epubUrl,
-      language: book.language,
+    row: book,
+    page: {
+      book: {
+        id: book.id,
+        slug: book.slug,
+        title: book.title,
+        author: book.author,
+        epubUrl,
+        language: book.language,
+      },
+      initialLocator:
+        asked?.href && place?.href !== asked.href ? startOf(asked.href, asked.fragment) : place,
+      shareableClubs,
     },
-    initialLocator:
-      asked?.href && place?.href !== asked.href ? startOf(asked.href, asked.fragment) : place,
-    shareableClubs,
   };
 }

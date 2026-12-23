@@ -2,22 +2,20 @@
 // book Foxing does not carry is kept on the shelves all the same. A reader in a book club may send the books they want to read on
 // to the club's want list.
 import { useApi } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
 import { FileButton } from "~/components/file-button";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/import";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const mine = await views.myBookClubs(createDb(env.DB), user.id);
+  const { db, user } = await requireProfile(context, request);
+  const mine = await views.myBookClubs(db, user.id);
   return {
     clubs: mine.filter((c) => c.seat.status === "active").map((c) => ({ id: c.id, name: c.name })),
   };

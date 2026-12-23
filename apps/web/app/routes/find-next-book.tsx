@@ -9,7 +9,6 @@ import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Paywall } from "~/components/paywall";
 import { Button, Container, EmptyState, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { billing, type Recommendation } from "@foxing/core";
 import { requireProfile } from "~/lib/profile.server";
 import { loadRecommendations } from "~/lib/recommendations.server";
@@ -21,8 +20,7 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { env, user } = await requireProfile(context, request);
   const { recommendations, isPlus } = await loadRecommendations(env, user.id);
   const canUpgrade = !isPlus && billing.stripeSettings(env) !== null;
   return { recommendations, canUpgrade };
@@ -30,8 +28,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 // Refresh is a POST, so a link or redirect from another site cannot spend a reader's AI budget.
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { env, user } = await requireProfile(context, request);
   await loadRecommendations(env, user.id, { refresh: true });
   return redirect("/find-next-book");
 }

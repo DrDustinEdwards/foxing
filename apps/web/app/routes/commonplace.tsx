@@ -1,6 +1,5 @@
-import { allMyNotes, createDb } from "@foxing/core";
+import { allMyNotes } from "@foxing/core";
 import { NotesPage } from "~/components/annotations-by-book";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/commonplace";
 import { noindexPageMeta } from "~/lib/seo";
@@ -10,9 +9,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { notes: await allMyNotes(createDb(env.DB), user.id, ["commonplace", "note"]) };
+  const { db, user } = await requireProfile(context, request);
+  return { notes: await allMyNotes(db, user.id, ["commonplace", "note"]) };
 }
 
 export default function Commonplace({ loaderData }: Route.ComponentProps) {

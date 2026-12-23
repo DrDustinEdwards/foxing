@@ -155,9 +155,9 @@ export function questionsFrom(text: string): string[] | string {
   return questions;
 }
 
-/** What the form may not send, in words for its leader; null when it may. */
-export function fieldsProblem(f: ReadFields): string | null {
-  if (!f.title.trim()) return "Give the read a title.";
+/** What the form may not send, in words for its leader; null when it may. A club's next book needs no title: the server names it. */
+export function fieldsProblem(f: ReadFields, nextInClub = false): string | null {
+  if (!nextInClub && !f.title.trim()) return "Give the read a title.";
   if (f.startsOn.trim() && !isDay(f.startsOn.trim()))
     return "The first day is not a date. Write it as YYYY-MM-DD, like 2027-01-15.";
   if (!isTime(f.openTime.trim()))

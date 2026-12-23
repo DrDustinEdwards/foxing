@@ -1,11 +1,10 @@
 import { goalIsCurrent, useGoals, useStreak } from "@foxing/client";
-import { createDb, libraryRepo, localDay, views } from "@foxing/core";
+import { libraryRepo, localDay, views } from "@foxing/core";
 import { useState } from "react";
 import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { ReadingActivity } from "~/components/reading/reading-activity";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/goals";
 import { noindexPageMeta } from "~/lib/seo";
@@ -18,11 +17,8 @@ const DAY_MS = 86_400_000;
 const WEEKS = 53;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-
+  const { db, user, profile } = await requireProfile(context, request);
   // Finish dates are the only real per-day reading signal in D1 (reading_sessions are unpopulated on web).
-  const db = createDb(env.DB);
   // Weeks are Sunday to Saturday on the reader's own calendar, counted in whole days since 1970-01-01, a Thursday.
   const day = (at: number) => localDay(at, profile.timezone);
   const today = day(Date.now());

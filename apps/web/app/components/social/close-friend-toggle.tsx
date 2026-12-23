@@ -1,13 +1,21 @@
 import { useCloseFriend } from "@foxing/client";
 
-export function CloseFriendToggle({ userId, isClose }: { userId: string; isClose: boolean }) {
-  const { fire, error, pending } = useCloseFriend();
+export function CloseFriendToggle({
+  userId,
+  isClose,
+  onChange,
+}: {
+  userId: string;
+  isClose: boolean;
+  onChange?: () => void;
+}) {
+  const { run, error, pending } = useCloseFriend();
 
   return (
     <span className="items-end fx-close-friend-toggle-label">
       <button
         type="button"
-        onClick={() => fire({ userId, on: !isClose })}
+        onClick={() => run({ userId, on: !isClose }).then((done) => done && onChange?.())}
         disabled={pending}
         aria-pressed={isClose}
         className="cap-chip"

@@ -1,20 +1,17 @@
-import { catalogRepo, createDb } from "@foxing/core";
+import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { DiaryBookPicker } from "~/components/social/diary-book-picker";
 import { DiaryForm } from "~/components/social/diary-form";
 import { Container, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary-new";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { db, user } = await requireProfile(context, request);
   const bookParam = new URL(request.url).searchParams.get("book");
   if (!bookParam) return { book: null };
-  const db = createDb(env.DB);
   const book = await catalogRepo.getBookByIdOrSlug(db, bookParam, user.id);
   return { book: book && { id: book.id, title: book.title } };
 }

@@ -21,26 +21,36 @@ export function useReads(query: Omit<W.ReadsQuery, "cursor"> = {}) {
 }
 
 /** The Reads tab: the reader's own reads, then listed ones they are not in. */
-export function useReadsIndex<S extends W.ReadsIndex | undefined = undefined>(
+export function useReadsIndex(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.readsIndex,
+    enabled,
+    queryFn: async (): Promise<W.ReadsIndex> => {
+      const [mine, discover] = await Promise.all([
+        api.get<{ reads: W.MyReadCard[] }>("/reads/mine"),
+        api.get<W.ReadsPage>("/reads"),
+      ]);
+      const mineIds = new Set(mine.reads.map((r) => r.id));
+      return {
+        mine: mine.reads,
+        discover: { ...discover, reads: discover.reads.filter((r) => !mineIds.has(r.id)) },
+      };
+    },
+  });
+}
+
+/** Only the reads the reader has a seat in, for the web's page, whose address does the finding. */
+export function useMyReads<S extends W.MyReadCard[] | undefined = undefined>(
   seed?: S,
   enabled = true,
 ) {
   const api = useApi();
   return useSeededQuery(
     {
-      queryKey: keys.readsIndex,
+      queryKey: [...keys.readsIndex, "mine"],
       enabled,
-      queryFn: async (): Promise<W.ReadsIndex> => {
-        const [mine, discover] = await Promise.all([
-          api.get<{ reads: W.MyReadCard[] }>("/reads/mine"),
-          api.get<W.ReadsPage>("/reads"),
-        ]);
-        const mineIds = new Set(mine.reads.map((r) => r.id));
-        return {
-          mine: mine.reads,
-          discover: { ...discover, reads: discover.reads.filter((r) => !mineIds.has(r.id)) },
-        };
-      },
+      queryFn: () => api.get<{ reads: W.MyReadCard[] }>("/reads/mine").then((r) => r.reads),
     },
     seed,
   );

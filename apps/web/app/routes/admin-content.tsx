@@ -13,12 +13,12 @@ import {
   adminTime,
 } from "~/components/admin/admin-form";
 import { DeleteButton } from "~/components/admin/confirm-change";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-content";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   return { rows: await adminRepo.listAnnouncements(db) };
 }
 

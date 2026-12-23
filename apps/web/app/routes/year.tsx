@@ -1,6 +1,5 @@
-import { createDb, localYear, views } from "@foxing/core";
+import { localYear, views } from "@foxing/core";
 import { YearView } from "~/components/reading/year-view";
-import { cloudflareContext } from "~/context";
 import { yearParam } from "~/lib/loader.server";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/year";
@@ -11,11 +10,10 @@ export function meta() {
 }
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { db, user, profile } = await requireProfile(context, request);
   const thisYear = localYear(Date.now(), profile.timezone);
   const year = yearParam(params.year) ?? thisYear;
-  const data = await views.recap(createDb(env.DB), { userId: user.id }, year, user.id);
+  const data = await views.recap(db, { userId: user.id }, year, user.id);
   if (!data) throw new Response("Not found", { status: 404 });
 
   const years = new Set<number>([year]);

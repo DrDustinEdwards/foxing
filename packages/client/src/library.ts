@@ -1,6 +1,6 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
 import type * as W from "@foxing/types";
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
@@ -258,16 +258,16 @@ export function useSetMastered() {
   });
 }
 
-export function useNotifications<S extends W.NotificationsPage | undefined = undefined>(seed?: S) {
+export function useNotifications() {
   const api = useApi();
-  return useSeededQuery(
-    { queryKey: keys.notifications, queryFn: () => api.get<W.NotificationsPage>("/notifications") },
-    seed,
-  );
+  return useQuery({
+    queryKey: keys.notifications,
+    queryFn: () => api.get<W.NotificationsPage>("/notifications"),
+  });
 }
 
-/** Every notification, newest first, a page at a time. */
-export function useNotificationPages() {
+/** Every notification, newest first, a page at a time; `first` is the page the server already sent. */
+export function useNotificationPages(first?: W.NotificationsPage) {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: keys.notificationPages,
@@ -275,6 +275,7 @@ export function useNotificationPages() {
       api.get<W.NotificationsPage>(`/notifications${qs({ cursor: pageParam })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    ...(first && { initialData: { pages: [first], pageParams: [null] } }),
   });
 }
 

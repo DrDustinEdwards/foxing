@@ -1,6 +1,6 @@
 import { useToday, useUpdateMe } from "@foxing/client";
 import { fromLeader } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
@@ -10,7 +10,6 @@ import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { FeedRows } from "~/components/social/feed-rows";
 import { Button, Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import type { GoalWithProgress, LibraryEntry as Entry, Streak, TodayRead } from "@foxing/types";
 import { useEffect } from "react";
 import { loadLibraryData } from "~/lib/library.server";
@@ -46,9 +45,7 @@ function hourInZone(tz: string | null): number | null {
 const SUGGESTIONS = 5;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { env, db, user, profile } = await requireProfile(context, request);
   // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
   const [data, today, suggested, feed] = await Promise.all([
     loadLibraryData(env, user.id),

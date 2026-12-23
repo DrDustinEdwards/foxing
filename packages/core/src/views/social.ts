@@ -237,6 +237,11 @@ export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
   };
 }
 
+export async function closeFriends(db: Db, userId: string): Promise<W.ProfileSummary[]> {
+  const ids = await socialRepo.listCloseFriendIds(db, userId);
+  return picker(await profilesRepo.getProfileSummaries(db, ids))(ids);
+}
+
 export async function blocked(db: Db, viewerId: string): Promise<W.ProfileSummary[]> {
   const ids = await safetyRepo.listBlockedIds(db, viewerId);
   const summaries = await profilesRepo.getProfileSummaries(db, ids);

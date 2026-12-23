@@ -12,12 +12,12 @@ import {
   AdminRow,
   AdminField,
 } from "~/components/admin/admin-form";
-import { adminLoaderBase, adminPage } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-picks";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   const clubId = new URL(request.url).searchParams.get("club") || undefined;
   const [clubs, picks] = await Promise.all([
     adminRepo.listPickClubsAdmin(db),

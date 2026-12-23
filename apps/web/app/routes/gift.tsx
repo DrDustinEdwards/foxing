@@ -1,17 +1,15 @@
-import { clubMoneyDomain, createDb } from "@foxing/core";
+import { clubMoneyDomain } from "@foxing/core";
 import { redirect, useNavigate } from "react-router";
 import { ClaimGift } from "~/components/clubs/club-money";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/gift";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const gift = await clubMoneyDomain.giftPreview(createDb(env.DB), params.code, user.id);
+  const { db, user } = await requireProfile(context, request);
+  const gift = await clubMoneyDomain.giftPreview(db, params.code, user.id);
   if (!gift) throw new Response("Gift not found", { status: 404 });
   // Their own gift, already taken: straight to the page it opened.
   if (gift.claimed) throw redirect(gift.path);

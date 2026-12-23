@@ -1,10 +1,9 @@
 import { useSetMastered, useVocabulary } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { VocabularyWord } from "@foxing/types";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FilterTab, FormError, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/vocabulary";
 import { noindexPageMeta } from "~/lib/seo";
@@ -14,9 +13,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { words: await views.vocabulary(createDb(env.DB), user.id) };
+  const { db, user } = await requireProfile(context, request);
+  return { words: await views.vocabulary(db, user.id) };
 }
 
 type Filter = "all" | "learning" | "mastered";

@@ -1,19 +1,18 @@
 import { useBlock, useBlocks, usePeople } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { personName } from "@foxing/client/read-words";
+import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 import { FollowButton } from "~/components/social/follow-button";
 import { Avatar, Container, EmptyState, FormError, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/people";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return views.people(createDb(env.DB), user.id);
+  const { db, user } = await requireProfile(context, request);
+  return views.people(db, user.id);
 }
 
 export function meta() {
@@ -27,7 +26,7 @@ function Row({
   p: { username: string; displayName: string | null; avatarUrl: string | null };
   children?: React.ReactNode;
 }) {
-  const name = p.displayName ?? p.username;
+  const name = personName(p);
   return (
     <li className="py-3 fx-people-card">
       <Link to={`/u/${p.username}`} className="fx-people-link">
@@ -66,7 +65,10 @@ export default function People({ loaderData }: Route.ComponentProps) {
             <ul className="cap-stack" data-gap="3">
               {following.map((p) => (
                 <Row key={p.id} p={p}>
-                  <CloseFriendToggle userId={p.id} isClose={p.isClose} />
+                  <span className="cap-cluster" data-gap="3">
+                    <CloseFriendToggle userId={p.id} isClose={p.isClose} />
+                    <FollowButton userId={p.id} following signedIn />
+                  </span>
                 </Row>
               ))}
             </ul>

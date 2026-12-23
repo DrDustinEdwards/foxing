@@ -11,12 +11,12 @@ import {
   AdminSearch,
   AdminField,
 } from "~/components/admin/admin-form";
-import { adminLoaderBase, adminPage } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-books";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   return adminPage(request, (page) => adminRepo.listBooksAdmin(db, page));
 }
 

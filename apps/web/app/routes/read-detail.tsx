@@ -5,6 +5,7 @@ import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/type
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
+import { BuyLinks } from "~/components/clubs/club-links";
 import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
@@ -19,6 +20,7 @@ import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
+import { opensInReader } from "@foxing/client/book-links";
 import { personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
@@ -82,15 +84,7 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
       )}
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
-          Get the book:{" "}
-          {page.buys.map((b, i) => (
-            <span key={b.url}>
-              {i > 0 ? " · " : ""}
-              <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
-                {b.label}
-              </a>
-            </span>
-          ))}
+          Get the book: <BuyLinks links={page.buys} />
         </p>
       ) : null}
       <section className="cap-stack" data-gap="4">
@@ -266,7 +260,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
               {/* A writer's release has no catalog page: its name opens the book. */}
               <Link
                 to={
-                  read.book.slug.includes("_")
+                  opensInReader(read.book.slug)
                     ? `/read/${read.book.slug}?read=${read.id}`
                     : `/books/${read.book.slug}`
                 }

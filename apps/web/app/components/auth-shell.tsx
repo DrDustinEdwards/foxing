@@ -16,7 +16,8 @@ export type SignInMethods = { google: boolean; apple: boolean; turnstileSiteKey:
 
 /** After a sign-in: offer a passkey (skipped when one exists or after a recent "Not now"), then `next`. */
 const afterLink = (next: string) => `/passkey?next=${encodeURIComponent(next)}`;
-const AFTER_LINK_NEW = afterLink("/onboarding");
+/** A new reader sets up their profile first, then goes on. */
+const afterLinkNew = (next: string) => afterLink(`/onboarding?${new URLSearchParams({ next })}`);
 
 export function AuthShell({
   title,
@@ -134,7 +135,7 @@ async function startSocial(
     await signIn.social({
       provider,
       callbackURL: afterLink(redirectTo),
-      newUserCallbackURL: AFTER_LINK_NEW,
+      newUserCallbackURL: afterLinkNew(redirectTo),
       errorCallbackURL: SIGN_IN_PATH,
     });
   } finally {
@@ -312,7 +313,7 @@ export function MagicLinkForm({
         {
           email,
           callbackURL: afterLink(next),
-          newUserCallbackURL: AFTER_LINK_NEW,
+          newUserCallbackURL: afterLinkNew(next),
           errorCallbackURL: CONFIRM_PATH,
         },
         turnstileSiteKey ? { headers: { "x-captcha-response": token } } : undefined,

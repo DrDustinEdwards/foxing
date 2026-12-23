@@ -6,7 +6,7 @@ import {
   useReleaseChapter,
   useUpdateRelease,
 } from "@foxing/client";
-import { createDb, releasesDomain } from "@foxing/core";
+import { releasesDomain } from "@foxing/core";
 import type { BookChapter, ReleasePage, RightsBasis } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { useRef, useState } from "react";
@@ -24,19 +24,15 @@ import {
 } from "~/components/release-fields";
 import { ReleaseOnPage } from "~/components/release-on-page";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { RIGHTS_BASIS_LABELS } from "~/lib/release-rights";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-release";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { db, user } = await requireProfile(context, request);
   // Not found for anyone but the writer: core answers with a 404 DomainError.
-  const release = await releasesDomain
-    .getRelease(createDb(env.DB), user.id, params.id)
-    .catch(() => null);
+  const release = await releasesDomain.getRelease(db, user.id, params.id).catch(() => null);
   if (!release) throw new Response("Not found", { status: 404 });
   return { release };
 }

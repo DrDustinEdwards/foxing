@@ -22,7 +22,6 @@ import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
 import { RemoveButton } from "~/components/remove-button";
 import { Container, EmptyState, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { loadLibraryData } from "~/lib/library.server";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
@@ -46,8 +45,7 @@ const EMPTY_COPY: Record<ShelfStatus, string> = {
 };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { env, user } = await requireProfile(context, request);
   return loadLibraryData(env, user.id);
 }
 

@@ -1,5 +1,5 @@
-// A read's own copy of its book: everyone's shared notes, chapter by chapter, as far as this reader has read. A plain page with
-// no script, so it prints as it reads.
+// A read's own copy of its book: everyone's shared notes, chapter by chapter, as far as this reader has read. It has no parts
+// that open or load later, so it prints as it reads.
 import { closedChapters } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { ReadNote } from "@foxing/types";

@@ -1,7 +1,7 @@
-import { useBookClubsIndex, useRestoreBookClub } from "@foxing/client/book-clubs";
-import { personName } from "@foxing/client/read-words";
+import { useMyBookClubs, useRestoreBookClub } from "@foxing/client/book-clubs";
+import { count, personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
-import type { BookClubCard, BookClubsIndex } from "@foxing/types";
+import type { BookClubCard } from "@foxing/types";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
@@ -14,15 +14,14 @@ import type { Route } from "./+types/clubs";
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, userId, url } = await openPage(context, request);
   const found = foundFrom(url);
-  const none: BookClubsIndex = { mine: [], discover: [], closed: [] };
-  const [index, listed, forYou] = await Promise.all([
-    userId ? views.bookClubsIndex(db, userId) : none,
+  const [own, listed, forYou] = await Promise.all([
+    userId ? views.ownBookClubs(db, userId) : { mine: [], closed: [] },
     views.listedBookClubs(db, found),
     userId ? views.clubsForYou(db, userId) : { shelf: [], friends: [] },
   ]);
-  const mine = new Set(index.mine.map((c) => c.id));
+  const mine = new Set(own.mine.map((c) => c.id));
   return {
-    index,
+    own,
     found,
     listed: listed.filter((c) => !mine.has(c.id)),
     forYou,
@@ -54,8 +53,7 @@ function ClubRow({ club }: { club: BookClubCard }) {
           {now?.book ? `Reading ${now.book.title} by ${now.book.author}` : "Between books"}
         </p>
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Run by {personName(club.leader)} · {club.memberCount}{" "}
-          {club.memberCount === 1 ? "member" : "members"}
+          Run by {personName(club.leader)} · {count(club.memberCount, "member")}
         </p>
       </div>
     </Link>
@@ -63,8 +61,8 @@ function ClubRow({ club }: { club: BookClubCard }) {
 }
 
 export default function Clubs({ loaderData }: Route.ComponentProps) {
-  const { index, found, listed, forYou, signedIn } = loaderData;
-  const { mine, closed } = useBookClubsIndex(index, signedIn).data;
+  const { own, found, listed, forYou, signedIn } = loaderData;
+  const { mine, closed } = useMyBookClubs(own, signedIn).data;
   const narrowed = !!found.q || !!found.genre;
   const restore = useRestoreBookClub();
 

@@ -1,18 +1,16 @@
 import { useShelf } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/shelf-detail";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const detail = await views.shelfDetail(createDb(env.DB), user.id, params.id);
+  const { db, user } = await requireProfile(context, request);
+  const detail = await views.shelfDetail(db, user.id, params.id);
   if (!detail) throw new Response("Not found", { status: 404 });
   return detail;
 }

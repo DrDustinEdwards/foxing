@@ -1,5 +1,5 @@
 import { useDiary, VISIBILITY_LABELS } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { DiaryEntry as OwnDiaryEntry } from "@foxing/types";
 import { useState } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -10,7 +10,6 @@ import { formatDate } from "capsomer/behavior/time";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, PageHeader, Waiting } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary";
 import { noindexPageMeta } from "~/lib/seo";
@@ -21,9 +20,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { entries: await views.diary(createDb(env.DB), user.id) };
+  const { db, user } = await requireProfile(context, request);
+  return { entries: await views.diary(db, user.id) };
 }
 
 type RatingFilter = "all" | "rated" | "unrated";

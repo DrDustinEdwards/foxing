@@ -18,7 +18,7 @@ export const PUSH_TOKEN_KEY = "push_token";
  */
 export function usePushSignUp(signedIn: boolean) {
   const { run } = useRegisterPush();
-  const mine = useReadsIndex(undefined, signedIn).data?.mine;
+  const mine = useReadsIndex(signedIn).data?.mine;
   const seated = mine ? mine.some((r) => SEATED.has(r.seat.status)) : null;
 
   useEffect(() => {

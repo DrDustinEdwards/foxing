@@ -126,14 +126,10 @@ export async function closedBookClubs(db: Db, userId: string): Promise<W.ClosedC
   }));
 }
 
-export async function bookClubsIndex(db: Db, userId: string): Promise<W.BookClubsIndex> {
-  const [mine, listed, closed] = await Promise.all([
-    myBookClubs(db, userId),
-    listedBookClubs(db),
-    closedBookClubs(db, userId),
-  ]);
-  const mineIds = new Set(mine.map((c) => c.id));
-  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)), closed };
+/** The reader's own clubs: those they are in, and those they closed. */
+export async function ownBookClubs(db: Db, userId: string) {
+  const [mine, closed] = await Promise.all([myBookClubs(db, userId), closedBookClubs(db, userId)]);
+  return { mine, closed };
 }
 
 /** One club's card, for the routes that answer with the club they changed. */

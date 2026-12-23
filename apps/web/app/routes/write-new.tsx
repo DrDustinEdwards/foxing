@@ -11,14 +11,12 @@ import {
   submitted,
 } from "~/components/release-fields";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-new";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { profile } = await requireProfile(env, request);
+  const { profile } = await requireProfile(context, request);
   return { name: profile.displayName ?? "" };
 }
 

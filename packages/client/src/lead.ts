@@ -326,6 +326,8 @@ export function leadFacts(page: LeaderPage) {
   return {
     isLeader,
     over,
+    /** Past its last chapter a read counts as finished for its readers; for its leaders it runs until one of them ends it. */
+    state: read.state === "finished" && !read.finishedAt ? ("running" as const) : read.state,
     /** The join link's code while it lets people in: a draft's link opens nothing yet, and an ended read takes nobody. */
     joinCode: read.publishedAt && !over ? page.leading.joinCode : null,
     /** What Details offers besides the form and the join link: a pause, the ways to end, and the next read. */
