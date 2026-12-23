@@ -123,11 +123,16 @@ export async function votePoll(
   return { readId: poll.clubId, live: { t: "tally", pollId, tallies } };
 }
 
-export async function closePoll(db: Db, actor: EventActor, pollId: string): Promise<PollClosed> {
+export async function closePoll(
+  db: Db,
+  actor: EventActor,
+  pollId: string,
+  bucket?: R2Bucket,
+): Promise<PollClosed> {
   const poll = await clubsRepo.getPollById(db, pollId);
   if (!poll) throw domainErrors.notFound("Poll not found.");
   await mayEnd(db, actor.userId, poll.clubId, poll.createdBy);
-  const closed = await finishPoll(db, poll, actor.userId);
+  const closed = await finishPoll(db, poll, bucket, actor.userId);
   if (!closed) throw domainErrors.conflict("This poll is already closed.");
   return closed;
 }
@@ -136,11 +141,13 @@ type PollClosed = { readId: string; result: PollResult; live: Tally };
 
 /**
  * Closes a poll and tells its group the result: the leader's button and the poll's own closing time both end here. Null when it
- * was closed already, so two closings at once tell the group once. `closedBy` pressed the button and is not told.
+ * was closed already, so two closings at once tell the group once. `closedBy` pressed the button and is not told. `bucket` holds the
+ * books' files: a winner nobody has opened yet gets its chapters from there.
  */
 export async function finishPoll(
   db: Db,
   poll: clubsRepo.ClubPoll,
+  bucket: R2Bucket | undefined,
   closedBy?: string,
 ): Promise<PollClosed | null> {
   if (!(await clubsRepo.closePoll(db, poll.id))) return null;
@@ -164,7 +171,7 @@ export async function finishPoll(
       result,
     },
   );
-  await startWinner(db, poll, result);
+  await startWinner(db, poll, result, { bucket });
   return {
     readId: poll.clubId,
     result,
