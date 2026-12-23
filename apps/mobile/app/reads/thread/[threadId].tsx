@@ -123,7 +123,7 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
             />
           ) : null}
           {/* A chapter's own thread is nobody's to take down. */}
-          {!thread.chapterId && (own || leads) ? (
+          {!thread.chapterId && (leads || (own && !thread.ofMeeting)) ? (
             <Button
               label={takeDown}
               quiet

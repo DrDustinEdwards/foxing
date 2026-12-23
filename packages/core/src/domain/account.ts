@@ -3,7 +3,7 @@
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
-import { and, eq, getTableName, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, getTableName, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -346,6 +346,17 @@ async function erasureStatements(
         and(
           eq(clubMeetings.createdBy, userId),
           sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${clubMeetings.clubId} AND creator_id != ${userId})`,
+        ),
+      ),
+    // So is the thread of any meeting, with what everyone wrote in it.
+    db
+      .update(clubThreads)
+      .set({ authorId: sql`(SELECT creator_id FROM clubs WHERE id = ${clubThreads.clubId})` })
+      .where(
+        and(
+          eq(clubThreads.authorId, userId),
+          isNotNull(clubThreads.meetingId),
+          sql`EXISTS (SELECT 1 FROM clubs WHERE id = ${clubThreads.clubId} AND creator_id != ${userId})`,
         ),
       ),
     // A gift they claimed is spent: it does not open again for someone else, and is not its buyer's to take back.

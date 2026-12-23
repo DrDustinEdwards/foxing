@@ -4,6 +4,7 @@ import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, post, seatOf, seedChapters, seedClub, wipe } from "./reads-seed";
+import { seedBook } from "./test-api";
 
 type Made = { poll: W.ReadPoll };
 const options = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
@@ -149,6 +150,42 @@ describe("the winner starts the book", () => {
     const readId = after.club.reading[0].id;
     for (const user of ["ann", "bob", "cy"])
       expect((await seatOf(readId, user))?.status).toBe("active");
+  });
+
+  it("reads the chapters of a winner nobody has opened yet from its stored files", async () => {
+    const file = (path: string, body: string) => env.MEDIA.put(`reader/fresh-book/${path}`, body);
+    await file(
+      "META-INF/container.xml",
+      `<container><rootfiles><rootfile full-path="c.opf"/></rootfiles></container>`,
+    );
+    await file(
+      "c.opf",
+      `<package><metadata><dc:title>Fresh</dc:title></metadata>
+       <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+       <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+       <spine><itemref idref="c1"/></spine></package>`,
+    );
+    await file(
+      "nav.xhtml",
+      `<html><body><nav epub:type="toc"><ol><li><a href="c1.xhtml">Chapter 1</a></li></ol></nav></body></html>`,
+    );
+    await file("c1.xhtml", `<html><body><p>${"word ".repeat(300)}</p></body></html>`);
+    await seedBook("fresh", { slug: "fresh-book", epubUrl: "/fresh.epub" });
+
+    const { body } = await poll({
+      options: [
+        { id: "a", label: "x", bookId: "fresh" },
+        { id: "b", label: "y", bookId: "other" },
+      ],
+    });
+    await vote(body.poll.id, "ann", "a");
+    await close(body.poll.id);
+    const { reading } = (await page("ann")).club;
+    const chapters = await createDb(env.DB)
+      .select()
+      .from(schema.readChapters)
+      .where(eq(schema.readChapters.clubId, reading[0].id));
+    expect(chapters).toHaveLength(1);
   });
 
   it("starts nothing on a tie, and lets a leader start one of the tied books, once", async () => {

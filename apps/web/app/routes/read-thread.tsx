@@ -65,7 +65,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
               </button>
             ) : null}
             {/* A chapter's own thread is nobody's to take down. */}
-            {!thread.chapterId && (own || leads) ? (
+            {!thread.chapterId && (leads || (own && !thread.ofMeeting)) ? (
               <button
                 type="button"
                 className="fx-club-sections-btn"
