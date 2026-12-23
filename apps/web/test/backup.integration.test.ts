@@ -136,7 +136,7 @@ describe("nightly backup", () => {
 
     const written = await keys();
     expect(written.some((k) => k.endsWith("/_complete.json"))).toBe(true);
-    for (const t of ["user", "profiles", "books", "annotations", "journal_posts", "books_fts"]) {
+    for (const t of ["user", "profiles", "books", "annotations", "journal_posts", "books_search"]) {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
     }
     for (const t of BACKUP_EXCLUDE) {

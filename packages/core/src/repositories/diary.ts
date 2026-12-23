@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import { books, diaryEntries } from "../schema";
+import { visibleTo } from "./catalog/books";
 
 export type DiaryEntry = typeof diaryEntries.$inferSelect;
 
@@ -77,8 +78,9 @@ export async function getEntryById(db: Db, entryId: string): Promise<DiaryEntry 
 export async function listEntriesForUser(
   db: Db,
   userId: string,
+  viewerId: string | null,
   allowedVisibilities: string[],
-  opts: { limit?: number; own?: boolean } = {},
+  opts: { limit?: number } = {},
 ): Promise<DiaryEntry[]> {
   if (allowedVisibilities.length === 0) return [];
   const rows = await db
@@ -89,7 +91,8 @@ export async function listEntriesForUser(
         eq(diaryEntries.userId, userId),
         inArray(diaryEntries.visibility, allowedVisibilities),
         // What the screen holds is its writer's alone to see.
-        opts.own ? undefined : isNull(diaryEntries.heldAt),
+        viewerId === userId ? undefined : isNull(diaryEntries.heldAt),
+        visibleTo(diaryEntries.bookId, viewerId),
       ),
     )
     .orderBy(desc(diaryEntries.logDate), desc(diaryEntries.id))
@@ -127,6 +130,7 @@ export interface RatedSignalBook {
   ratingHalf: number | null;
 }
 
+/** Beside libraryRepo.listFinishedForSignals, and like it without uploads. */
 export async function listRatedForSignals(db: Db, userId: string): Promise<RatedSignalBook[]> {
   return db
     .select({
@@ -138,7 +142,13 @@ export async function listRatedForSignals(db: Db, userId: string): Promise<Rated
     })
     .from(diaryEntries)
     .innerJoin(books, eq(books.id, diaryEntries.bookId))
-    .where(and(eq(diaryEntries.userId, userId), isNotNull(diaryEntries.ratingHalf)));
+    .where(
+      and(
+        eq(diaryEntries.userId, userId),
+        isNotNull(diaryEntries.ratingHalf),
+        visibleTo(books.id, null),
+      ),
+    );
 }
 
 export async function latestEntryForBook(

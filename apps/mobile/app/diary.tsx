@@ -1,4 +1,5 @@
 import { useDeleteDiaryEntry, useDiary } from "@foxing/client";
+import { opensInReader } from "@foxing/client/book-links";
 import { useRouter } from "expo-router";
 import { Alert, Text } from "react-native";
 import { PickRow } from "@/components/book/pick-row";
@@ -42,7 +43,10 @@ export default function Diary() {
           }
           trailing={e.ratingHalf ? <RatingStars ratingHalf={e.ratingHalf} size={12} /> : null}
           note={e.review}
-          onPress={() => router.push(`/book/${e.book!.slug}` as never)}
+          onPress={() => {
+            const { id, slug } = e.book!;
+            router.push((opensInReader(slug) ? `/reader/${id}` : `/book/${slug}`) as never);
+          }}
           onLongPress={() => confirmDelete(e.id, e.book!.title)}
         />
       ))}

@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "capsomer/react/dialog";
+import { opensInReader } from "@foxing/client/book-links";
 import { useCallback } from "react";
 import { Link } from "capsomer/react/link";
 import type { TocEntry } from "~/lib/reader/engine.client";
@@ -421,9 +422,9 @@ export function ReaderTopBar({
       {/* Top bar */}
       <header className="py-2 fx-reader-panels-row-3" style={{ background }}>
         <Link
-          to={`/books/${book.slug}`}
+          to={opensInReader(book.slug) ? "/library" : `/books/${book.slug}`}
           className="fx-reader-panels-link-2"
-          aria-label="Back to book page"
+          aria-label={opensInReader(book.slug) ? "Back to your library" : "Back to book page"}
         >
           ‹ Back
         </Link>

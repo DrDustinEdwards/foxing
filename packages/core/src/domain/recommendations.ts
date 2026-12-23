@@ -404,6 +404,7 @@ async function rankFor(
 
 /**
  * Books for a group: the same ranking run over what several readers finished and rated, without the books in `exclude`. No AI.
+ * Every member reads the reason, so it says nothing of whose reading a book came from.
  */
 export async function groupRecommendations(
   db: Db,
@@ -424,7 +425,7 @@ export async function groupRecommendations(
     rated.flat(),
     new Set([...exclude, ...read.map((b) => b.bookId)]),
   );
-  return ranked.slice(0, limit).map(toRec);
+  return ranked.slice(0, limit).map((r) => ({ ...toRec(r), reason: "Fits what this club reads" }));
 }
 
 export async function getRecommendations(

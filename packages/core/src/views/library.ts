@@ -86,7 +86,7 @@ export async function streak(db: Db, userId: string, now = Date.now()): Promise<
   const [s, profile, finished, highlights, words] = await Promise.all([
     goalsRepo.getStreak(db, userId),
     profilesRepo.getProfileById(db, userId),
-    libraryRepo.countFinishedBooks(db, userId),
+    libraryRepo.countFinishedBooks(db, userId, userId),
     annotationsRepo.countHighlights(db, userId),
     libraryRepo.countVocabulary(db, userId),
   ]);
@@ -108,6 +108,7 @@ const DAY_MS = 86_400_000;
 export async function finishedSpread(
   db: Db,
   userId: string,
+  viewerId: string | null,
   year: number,
   timezone: string | null = null,
 ): Promise<Pick<W.ReadingStats, "monthly" | "genres">> {
@@ -116,6 +117,7 @@ export async function finishedSpread(
   const finished = await libraryRepo.listFinishedInRangeForStats(
     db,
     userId,
+    viewerId,
     Date.UTC(year, 0, 1) - DAY_MS,
     Date.UTC(year + 1, 0, 1) + DAY_MS,
   );
@@ -151,7 +153,7 @@ export async function stats(db: Db, userId: string, now = Date.now()): Promise<W
   const [finishedThisYear, goals, spread, s, sessions] = await Promise.all([
     goalsRepo.countFinishedInPeriod(db, userId, { periodType: "year", year }, tz),
     goalsRepo.listGoals(db, userId),
-    finishedSpread(db, userId, year, tz),
+    finishedSpread(db, userId, userId, year, tz),
     streak(db, userId, now),
     // A day earlier than the local week start: UTC+14 is a day ahead of UTC.
     goalsRepo.listSessionsSince(db, userId, weekStart - DAY_MS),

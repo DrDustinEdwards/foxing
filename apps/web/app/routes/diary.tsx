@@ -14,6 +14,7 @@ import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary";
 import { noindexPageMeta } from "~/lib/seo";
+import { bookHref } from "~/lib/book-href";
 
 export function meta() {
   return noindexPageMeta("Your diary | Foxing");
@@ -189,7 +190,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
     <li className="cap-card fx-diary-card">
       <div className="cap-keep fx-diary-box">
         {e.book ? (
-          <Link to={`/books/${e.book.slug}`} className="block">
+          <Link to={bookHref(e.book.slug)} className="block">
             <CoverImage
               src={e.book.coverUrl}
               alt={`Cover of ${e.book.title}`}
@@ -205,7 +206,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
           <div className="cap-stack cap-shrink" data-gap="2">
             <div className="cap-cluster" data-gap="3">
               {e.book ? (
-                <Link to={`/books/${e.book.slug}`} className="fx-diary-link">
+                <Link to={bookHref(e.book.slug)} className="fx-diary-link">
                   {e.book.title}
                 </Link>
               ) : (

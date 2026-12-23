@@ -3,6 +3,7 @@ import { activityText } from "@foxing/client";
 import type { FeedRow } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Avatar } from "../ui";
+import { bookHref } from "~/lib/book-href";
 
 export function FeedRows({ rows }: { rows: FeedRow[] }) {
   return (
@@ -33,7 +34,7 @@ export function FeedRows({ rows }: { rows: FeedRow[] }) {
                 {activityText(row)}
               </p>
               {row.book ? (
-                <Link to={`/books/${row.book.slug}`} className="fx-feed-link-2">
+                <Link to={bookHref(row.book.slug)} className="fx-feed-link-2">
                   {row.book.title}
                 </Link>
               ) : null}

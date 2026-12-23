@@ -2,21 +2,33 @@ import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:
 import {
   addUpload,
   createDb,
+  diaryDomain,
   eraseAccountData,
+  getRecommendations,
   isPrivateSlug,
+  libraryRepo,
   listChapters,
+  recommendationsDomain,
   removeUpload,
   schema,
+  socialDomain,
   sweepUploads,
   unpackUpload,
   uploadFilesOf,
   UPLOAD_MAX_BYTES,
   views,
 } from "@foxing/core";
+import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
-import { noMoney, seedUser, testApi } from "./test-api";
+import { RouterContextProvider } from "react-router";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { cloudflareContext } from "../app/context";
+import { loader as ogBook } from "../app/routes/og-book";
+import { callApi, noMoney, seedBook, seedUser, testApi } from "./test-api";
+
+// The card's drawing is WebAssembly this pool cannot load; what is tested is whose book gets one.
+vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response("card") }));
 
 const db = () => createDb(env.DB);
 const MB = 1024 * 1024;
@@ -89,6 +101,8 @@ function lieAboutSize(bytes: Uint8Array<ArrayBuffer>, name: string, size: number
 }
 
 describe("uploaded books", () => {
+  beforeAll(() => seedUser("admin"));
+
   it("answers at once, then has a private, readable book for the uploader only", async () => {
     await seedUser("up-owner");
     await seedUser("up-other");
@@ -131,6 +145,163 @@ describe("uploaded books", () => {
 
     await removeUpload(db(), env.MEDIA, "up-owner", bookId);
     expect(await keys(slug)).toEqual([]);
+  });
+
+  it("shows nothing of an upload to another reader or a signed-out visitor, on any surface", async () => {
+    const [owner, friend] = ["up-private", "up-friend"];
+    await seedUser(owner, "free", { visibility: { profile: "public", progress: "public" } });
+    await seedUser(friend, "plus");
+    const { bookId, slug } = await add(owner, await epub());
+    await unpackUpload(db(), env.MEDIA, bookId);
+    await db()
+      .update(schema.books)
+      .set({ title: "Hushed Ledger", author: "Quill Secretary", subjects: ["mystery"] })
+      .where(eq(schema.books.id, bookId));
+    await seedBook("up-classic", { title: "Open Classic", subjects: ["mystery"] });
+    await seedBook("up-classic-2", {
+      title: "By The Same Hand",
+      author: "Quill Secretary",
+      epubUrl: "https://epub/2",
+      coverUrl: "https://cover/2",
+    });
+    await db().insert(schema.follows).values({ followerId: friend, followingId: owner });
+    await db().insert(schema.closeFriends).values({ userId: owner, friendId: friend });
+
+    // The owner does with it everything a reader can do with a book, and with a classic beside it.
+    const api = testApi({ checkAdminAccess: async () => true });
+    const shelf = await libraryRepo.createShelf(db(), owner, { name: "Mine", isPublic: true });
+    for (const id of [bookId, "up-classic"]) {
+      const body = { status: "finished" };
+      const put = await callApi(api, `/library/${id}`, { method: "PUT", user: owner, body });
+      expect(put.status).toBe(200);
+      await libraryRepo.addBookToShelf(db(), owner, shelf.id, id);
+      const entry = { bookId: id, ratingHalf: 10, review: "Quite good.", visibility: "public" };
+      await diaryDomain.createEntry(db(), { userId: owner }, entry as never);
+    }
+    const [entry] = await db()
+      .select()
+      .from(schema.diaryEntries)
+      .where(eq(schema.diaryEntries.bookId, bookId));
+    const activity = () =>
+      db().select().from(schema.activityEvents).where(eq(schema.activityEvents.userId, owner));
+    expect.soft(JSON.stringify(await activity())).not.toContain("Hushed Ledger");
+    // Rows from before uploads were kept out of the feed: one names the book, one a book since removed.
+    const old = { userId: owner, type: "started_book", data: { title: "Hushed Ledger" } };
+    await db()
+      .insert(schema.activityEvents)
+      .values([{ ...old, bookId }, old]);
+    await db().insert(schema.annotations).values({
+      userId: owner,
+      type: "highlight",
+      bookId,
+      selectedText: "x",
+      visibility: "public",
+    });
+    const list = await socialDomain.createList(
+      db(),
+      { userId: owner },
+      { title: "L", isPublic: true },
+    );
+    await db()
+      .insert(schema.readingListBooks)
+      .values([
+        { listId: list.id, bookId, note: "Hushed Ledger" },
+        { listId: list.id, bookId: "up-classic" },
+      ]);
+
+    const year = new Date().getUTCFullYear();
+    const secret = new RegExp(`Hushed|${slug}|${bookId}`);
+    const surfaces = [
+      `/u/${owner}`,
+      `/u/${owner}/recap/${year}`,
+      `/lists/${list.id}`,
+      `/diary/${entry.id}`,
+      `/books/${slug}`,
+      `/books/${bookId}`,
+      `/books/${bookId}/reader`,
+      `/books/${bookId}/chapters`,
+      `/books/${bookId}/notes`,
+      "/search?q=ledger",
+      "/search/suggest?q=ledger",
+      "/discover",
+      "/feed",
+    ];
+    const read = async (path: string, user?: string) => (await callApi(api, path, { user })).text();
+    for (const user of [friend, undefined])
+      for (const path of surfaces)
+        expect.soft(await read(path, user), `${path} for ${user ?? "nobody"}`).not.toMatch(secret);
+    // What the visitor does see is there, so the silence above is not an empty page.
+    const profile = (await views.profilePage(db(), owner, friend)) as W.ProfilePage & {
+      isPrivate: false;
+    };
+    expect.soft(profile).toMatchObject({ booksRead: 1, highlightCount: 0 });
+    expect.soft(profile.publicShelves.map((s) => s.bookCount)).toEqual([1]);
+    expect.soft(profile.finishedBooks.map((b) => b.title)).toEqual(["Open Classic"]);
+    expect.soft(profile.diary.map((d) => d.book?.title)).toEqual(["Open Classic"]);
+    expect.soft(await read("/feed", friend)).toContain("Open Classic");
+
+    // The share card, for anyone.
+    const context = new RouterContextProvider();
+    context.set(cloudflareContext, { env, ctx: createExecutionContext() } as never);
+    const request = new Request(`https://foxing.test/og/book/${slug}`);
+    const card = ogBook({ context, request, params: { slug } } as never);
+    await expect.soft(card).rejects.toMatchObject({ status: 404 });
+
+    // Another reader who has its id gets no title by using it.
+    const mine = await libraryRepo.createShelf(db(), friend, { name: "Theirs" });
+    await callApi(api, `/library/${bookId}`, {
+      method: "PUT",
+      user: friend,
+      body: { status: "reading" },
+    });
+    await libraryRepo.addBookToShelf(db(), friend, mine.id, bookId);
+    for (const path of ["/library", `/shelves/${mine.id}`, `/shelves/${mine.id}/books`])
+      expect.soft(await read(path, friend), path).not.toMatch(/Hushed|Quill/);
+    const log = { method: "POST", user: friend, body: { bookId } };
+    expect.soft((await callApi(api, "/diary", log)).status).toBe(404);
+    const own = await socialDomain.createList(db(), { userId: friend }, { title: "Theirs" });
+    expect
+      .soft((await callApi(api, `/lists/${own.id}/books`, { ...log, method: "PUT" })).status)
+      .toBe(404);
+
+    // The admin's catalog, which the admin MCP reads.
+    for (const path of ["/admin/books?q=Hushed", "/admin/catalog-health?limit=50"])
+      expect.soft(await read(path, "admin"), path).not.toMatch(/Hushed/);
+    for (const path of ["/admin/books?q=Open", "/admin/catalog-health?limit=50"])
+      expect.soft(await read(path, "admin"), path).toContain("Open Classic");
+    for (const [method, path, body] of [
+      ["PATCH", `/admin/books/${bookId}`, { title: "Renamed" }],
+      ["POST", `/admin/books/${bookId}/staff-pick`, { on: true }],
+    ] as const)
+      expect.soft((await callApi(api, path, { method, user: "admin", body })).status).toBe(404);
+
+    // Suggestions: what a group is told, and what the model is.
+    const group = await recommendationsDomain.groupRecommendations(db(), [owner], new Set(), 6);
+    expect.soft(group.map((r) => r.bookId)).toContain("up-classic-2");
+    expect.soft(JSON.stringify(group.map((r) => r.reason))).not.toMatch(/Hushed|Quill|you r/);
+    await db()
+      .update(schema.profiles)
+      .set({ subscriptionTier: "plus" })
+      .where(eq(schema.profiles.id, owner));
+    let prompt = "";
+    const caller = async (asked: unknown) => {
+      prompt = JSON.stringify(asked);
+      throw new Error("asked");
+    };
+    await getRecommendations(db(), owner, { caller: caller as never, kv: env.APP_KV });
+    expect.soft(prompt).toContain("Open Classic by");
+    expect.soft(prompt).not.toMatch(/Hushed/);
+
+    // Its reader still has all of it.
+    for (const path of [
+      "/library",
+      `/shelves/${shelf.id}`,
+      "/diary",
+      `/u/${owner}`,
+      `/recap/${year}`,
+      `/books/${slug}/reader`,
+    ])
+      expect.soft(await read(path, owner), path).toContain("Hushed Ledger");
   });
 
   it("is ready without chapters when its chapters cannot be stored", async () => {
@@ -301,7 +472,6 @@ describe("uploaded books", () => {
     await unpackUpload(db(), env.MEDIA, gone.bookId);
     await unpackUpload(db(), env.MEDIA, kept.bookId);
 
-    await seedUser("admin");
     const res = await testApi({ checkAdminAccess: async () => true }).fetch(
       new Request("https://test.local/admin/users/up-leaving", {
         method: "DELETE",

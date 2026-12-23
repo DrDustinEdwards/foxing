@@ -1,4 +1,4 @@
-// Catalog search over the trigram books_fts index (catalog only). Trigrams give substring matching but not substitution-typo
+// Catalog search over the trigram books_search index (catalog only). Trigrams give substring matching but not substitution-typo
 // tolerance, so on zero strict matches we re-query with the term's trigrams OR'd and rank by bm25: a misspelled author still
 // returns the right book.
 import { ftsLiteral } from "@drdustinedwards/site-helpers/search";
@@ -86,30 +86,30 @@ async function runMatch(
 
   if (conds.length === 0) {
     const rows = await db.all<{ book_id: string }>(sql`
-      SELECT book_id FROM books_fts
-      WHERE books_fts MATCH ${expr} AND source_type = 'catalog'
-      ORDER BY bm25(books_fts) LIMIT ${pageSize} OFFSET ${offset}
+      SELECT book_id FROM books_search
+      WHERE books_search MATCH ${expr} AND source_type = 'catalog'
+      ORDER BY bm25(books_search) LIMIT ${pageSize} OFFSET ${offset}
     `);
     const [{ n }] = await db.all<{ n: number }>(sql`
-      SELECT COUNT(*) AS n FROM books_fts
-      WHERE books_fts MATCH ${expr} AND source_type = 'catalog'
+      SELECT COUNT(*) AS n FROM books_search
+      WHERE books_search MATCH ${expr} AND source_type = 'catalog'
     `);
     return { ids: rows.map((r) => r.book_id), total: Number(n) };
   }
 
   // Filters present: join the catalog row and AND the column predicates. bm25 still
-  // ranks on the matched FTS table (books_fts stays unaliased so the aux fn resolves).
+  // ranks on the matched FTS table (books_search stays unaliased so the aux fn resolves).
   const where = sql.join(conds, sql` AND `);
   const rows = await db.all<{ book_id: string }>(sql`
-    SELECT books_fts.book_id FROM books_fts
-    JOIN books b ON b.id = books_fts.book_id
-    WHERE books_fts MATCH ${expr} AND books_fts.source_type = 'catalog' AND ${where}
-    ORDER BY bm25(books_fts) LIMIT ${pageSize} OFFSET ${offset}
+    SELECT books_search.book_id FROM books_search
+    JOIN books b ON b.id = books_search.book_id
+    WHERE books_search MATCH ${expr} AND books_search.source_type = 'catalog' AND ${where}
+    ORDER BY bm25(books_search) LIMIT ${pageSize} OFFSET ${offset}
   `);
   const [{ n }] = await db.all<{ n: number }>(sql`
-    SELECT COUNT(*) AS n FROM books_fts
-    JOIN books b ON b.id = books_fts.book_id
-    WHERE books_fts MATCH ${expr} AND books_fts.source_type = 'catalog' AND ${where}
+    SELECT COUNT(*) AS n FROM books_search
+    JOIN books b ON b.id = books_search.book_id
+    WHERE books_search MATCH ${expr} AND books_search.source_type = 'catalog' AND ${where}
   `);
   return { ids: rows.map((r) => r.book_id), total: Number(n) };
 }
@@ -193,9 +193,9 @@ export async function suggest(db: Db, rawQuery: string, limit = 8): Promise<Book
   const strict = strictExpr(q);
   if (!strict) return [];
   const rows = await db.all<{ book_id: string }>(sql`
-    SELECT book_id FROM books_fts
-    WHERE books_fts MATCH ${strict} AND source_type = 'catalog'
-    ORDER BY bm25(books_fts) LIMIT ${limit}
+    SELECT book_id FROM books_search
+    WHERE books_search MATCH ${strict} AND source_type = 'catalog'
+    ORDER BY bm25(books_search) LIMIT ${limit}
   `);
   return getBooksByIds(
     db,

@@ -6,6 +6,7 @@ import { PageShell } from "~/components/page-shell";
 import { TopBooks, YearNumbers } from "./recap-parts";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { genresChart, monthsChart } from "~/lib/reading-charts";
+import { bookHref } from "~/lib/book-href";
 
 export type YearData = RecapPage & { year: number; years: number[] };
 
@@ -98,7 +99,7 @@ function Bookend({ label, book }: { label: string; book: RecapBook }) {
   return (
     <div className="cap-card">
       <p className="fx-year-caps">{label}</p>
-      <Link to={`/books/${book.slug}`} className="block fx-year-link">
+      <Link to={bookHref(book.slug)} className="block fx-year-link">
         {book.title}
       </Link>
       <p className="fx-year-text-2">{book.author}</p>

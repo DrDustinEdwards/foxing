@@ -207,7 +207,7 @@ export async function applySync(
       }
       if (shelf) await announceStatus(db, { userId }, shelf.bookId, shelf.status, wasFinished);
       const place = op.resource === "user_book" && op.verb !== "delete" ? op.payload : null;
-      const book = place?.progress ? await getBookById(db, place.bookId as string) : null;
+      const book = place?.progress ? await getBookById(db, place.bookId as string, userId) : null;
       if (book) await recordPlace(db, userId, book, place?.progress, new Date(op.clientTs));
       results.push({ id: op.id, status: "applied", action: decision.action });
     } catch (err) {

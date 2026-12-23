@@ -194,6 +194,7 @@ jobs:
       # place: the artifact below is downloadable from a public repo, so it gets the redacted files, not the raw ones.
       # Then print them into the log, which a session can read when the artifact's storage host is out of its reach.
       - name: Redact and print e2e error context
+        id: redact
         if: failure()
         working-directory: apps/web
         run: |
@@ -205,7 +206,7 @@ jobs:
       # failure), so a failure against the live site can be read from the run. Only those
       # files: a trace records the e2e accounts' session cookies.
       - name: Upload e2e error context
-        if: failure()
+        if: failure() && steps.redact.outcome == 'success' # never the raw ones
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-test-results

@@ -47,8 +47,8 @@
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared footer and route list gained the compare page; the writers' pages joined, over the payment fixes' age step"
     },
     "routes/demos/year": {
-      "budget_bytes": 259000,
-      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the route list every page loads gained the messages and meeting pages; the writers' pages joined, over the payment fixes' age step"
+      "budget_bytes": 260000,
+      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the route list every page loads gained the messages and meeting pages; the writers' pages joined, over the payment fixes' age step; a link to a book now chooses its page or the reader"
     },
     "routes/email-confirm": {
       "budget_bytes": 223900,
@@ -59,12 +59,12 @@
       "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; shared client hooks after the gift and tax changes; the writers' pages joined, over the payment fixes' age step"
     },
     "routes/read": {
-      "budget_bytes": 231200,
-      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared client asks after a phone store payment for as long as one can still come; shared client hooks after the gift and tax changes; the writers' pages joined, over the payment fixes' age step"
+      "budget_bytes": 232200,
+      "reason": "the in-browser book reader hydrates React and carries report and block; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the shared client asks after a phone store payment for as long as one can still come; shared client hooks after the gift and tax changes; the writers' pages joined, over the payment fixes' age step; a link to a book now chooses its page or the reader"
     },
     "routes/search": {
-      "budget_bytes": 236400,
-      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the writers' pages joined, over the payment fixes' age step"
+      "budget_bytes": 237400,
+      "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the writers' pages joined, over the payment fixes' age step; a link to a book now chooses its page or the reader"
     },
     "routes/sign-in-confirm": {
       "budget_bytes": 223300,

@@ -142,7 +142,8 @@ export async function runClubPicks(env: Env) {
     const lastName = pick.author.split(",")[0].split(" ").pop() ?? "";
     let bookId = (
       await env.DB.prepare(
-        "SELECT id FROM books WHERE lower(title) = lower(?) AND instr(lower(author), ?) > 0 LIMIT 1",
+        `SELECT id FROM books WHERE lower(title) = lower(?) AND instr(lower(author), ?) > 0
+           AND source_type IN ('catalog', 'community') LIMIT 1`,
       )
         .bind(pick.title, lastName.toLowerCase())
         .first<{ id: string }>()

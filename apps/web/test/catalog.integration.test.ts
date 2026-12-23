@@ -94,6 +94,25 @@ describe("catalog search", () => {
     const philosophy = await catalogRepo.searchCatalog(db(), "pride", { subject: "philosophy" });
     expect(philosophy.books).toHaveLength(0);
   });
+
+  // The catalog import once loaded books with INSERT OR REPLACE: a new rowid each time and no delete trigger.
+  it("lists a book once after it is replaced, renamed or deleted", async () => {
+    const replace = env.DB.prepare(
+      "INSERT OR REPLACE INTO books SELECT * FROM books WHERE slug = 'pride-and-prejudice-austen'",
+    );
+    await replace.run();
+    await replace.run();
+    expect((await catalogRepo.searchCatalog(db(), "prejudice")).total).toBe(1);
+    await env.DB.prepare(
+      "UPDATE books SET title = 'Persuasion' WHERE slug = 'pride-and-prejudice-austen'",
+    ).run();
+    expect((await catalogRepo.searchCatalog(db(), "persuasion")).total).toBe(1);
+    await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
+    const rows = await env.DB.prepare("SELECT book_id FROM books_search").all();
+    expect(rows.results).toHaveLength(2);
+    // books_fts (unread since 0061) keeps its old triggers until it is dropped, and the replaces left rows in it.
+    await env.DB.prepare("DELETE FROM books_fts").run();
+  });
 });
 
 describe("author search + starter set", () => {
@@ -136,20 +155,20 @@ describe("catalog browse + detail", () => {
   });
 
   it("resolves a book by slug, including community books (noindex pages)", async () => {
-    const community = await catalogRepo.getBookBySlug(db(), "a-modern-community-title");
+    const community = await catalogRepo.getPublicBook(db(), "a-modern-community-title");
     expect(community?.sourceType).toBe("community");
   });
 
   it("resolves a book by its id or its slug in one read, an id match first", async () => {
-    const bySlug = await catalogRepo.getBookByIdOrSlug(db(), "pride-and-prejudice-austen");
+    const bySlug = await catalogRepo.getBookByIdOrSlug(db(), "pride-and-prejudice-austen", null);
     expect(bySlug?.title).toBe("Pride and Prejudice");
-    const byId = await catalogRepo.getBookByIdOrSlug(db(), bySlug!.id);
+    const byId = await catalogRepo.getBookByIdOrSlug(db(), bySlug!.id, null);
     expect(byId?.slug).toBe("pride-and-prejudice-austen");
     // A slug that happens to equal another book's id still finds the book with that id.
-    const other = await catalogRepo.getBookBySlug(db(), "the-brothers-karamazov-dostoyevsky");
+    const other = await catalogRepo.getPublicBook(db(), "the-brothers-karamazov-dostoyevsky");
     await db().update(schema.books).set({ slug: other!.id }).where(eq(schema.books.id, bySlug!.id));
-    expect((await catalogRepo.getBookByIdOrSlug(db(), other!.id))?.id).toBe(other!.id);
-    expect(await catalogRepo.getBookByIdOrSlug(db(), "no-such-book")).toBeNull();
+    expect((await catalogRepo.getBookByIdOrSlug(db(), other!.id, null))?.id).toBe(other!.id);
+    expect(await catalogRepo.getBookByIdOrSlug(db(), "no-such-book", null)).toBeNull();
   });
 });
 

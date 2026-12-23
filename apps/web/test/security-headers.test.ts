@@ -1,5 +1,6 @@
 // What the live check (site-runtime-security) cannot reach: the reader's own policy at
-// /read/:slug, and a book's script file served so that it cannot run. The real Worker entry, the
+// /read/:slug, the video room's permissions, and a book's files: a script served so that it cannot
+// run, how long each is stored, and an upload's or a release's refused to whoever may not open it. The real Worker entry, the
 // real root Layout and server entry (test/server-build.stub.ts), graded by the shared check.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";

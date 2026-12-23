@@ -13,7 +13,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const db = createDb(env.DB);
   const entry = await diaryRepo.getEntryById(db, params.id);
   if (!entry || entry.userId !== user.id) throw new Response("Not found", { status: 404 });
-  const book = await catalogRepo.getBookById(db, entry.bookId);
+  const book = await catalogRepo.getBookById(db, entry.bookId, user.id);
   return {
     username: profile.username,
     entry: {
