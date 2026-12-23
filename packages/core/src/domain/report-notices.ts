@@ -4,7 +4,8 @@ import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { notifications, reportCopies, reports, user } from "../schema";
 
-const RECENT_MS = 24 * 60 * 60 * 1000;
+// Far enough back that a report made while the job was failing is still told; each is told once, by its key.
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 
 const KINDS: Record<string, string> = {
   club_post: "a post in a club",

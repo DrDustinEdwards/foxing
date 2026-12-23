@@ -11,7 +11,9 @@ function paths(entries: RouteConfigEntry[], prefix = ""): string[] {
 }
 
 describe("the features list", () => {
-  const listed = [...FEATURE_SECTIONS.flatMap((s) => s.items), ...NOT_OPEN].flatMap((f) => f.pages);
+  const shown = FEATURE_SECTIONS.flatMap((s) => s.items).flatMap((f) => f.pages);
+  const closed = NOT_OPEN.flatMap((f) => f.pages);
+  const listed = [...shown, ...closed];
   const pages = paths(routes);
   const skipped = (p: string) =>
     NOT_FEATURES.some((n) => (n.endsWith("/*") ? p.startsWith(n.slice(0, -1)) : n === p));
@@ -20,9 +22,8 @@ describe("the features list", () => {
     expect(pages.filter((p) => !listed.includes(p) && !skipped(p))).toEqual([]);
   });
 
-  it("keeps what is not open off the readers' list", () => {
-    const open = FEATURE_SECTIONS.flatMap((s) => s.items).flatMap((f) => f.pages);
-    expect(NOT_OPEN.flatMap((f) => f.pages).filter((p) => open.includes(p))).toEqual([]);
+  it("shows no page that is not open yet", () => {
+    expect(closed.filter((p) => shown.includes(p))).toEqual([]);
   });
 
   it("names only pages that exist", () => {

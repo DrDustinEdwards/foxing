@@ -47,8 +47,8 @@
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/demos/year": {
-      "budget_bytes": 258100,
-      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
+      "budget_bytes": 258200,
+      "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the route list every page loads gained the messages and meeting pages"
     },
     "routes/email-confirm": {
       "budget_bytes": 223100,

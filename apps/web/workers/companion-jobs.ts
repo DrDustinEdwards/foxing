@@ -30,7 +30,7 @@ export async function runPushSweep(env: Env): Promise<void> {
   const steps = [
     () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
     () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
-    () => clubSweeps.closeDuePolls(db, deps.nowUtcMs),
+    () => clubSweeps.closeDuePolls(db, deps.nowUtcMs, env.MEDIA),
     () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
     () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
     () => reportNotices.writeReportNotices(db, adminEmails(env), deps.nowUtcMs),

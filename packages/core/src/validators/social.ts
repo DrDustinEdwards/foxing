@@ -67,3 +67,9 @@ export const createReportInput = z.object({
   note: z.string().trim().max(500).optional(),
 });
 export type CreateReportInput = z.infer<typeof createReportInput>;
+
+/** A one-to-one message: words only, and short. */
+const messageBody = z.string().trim().min(1).max(2000);
+export const sendMessageInput = z.object({ body: messageBody });
+export const startMessageInput = z.object({ toUserId: z.string().min(1), body: messageBody });
+export const messagesOnInput = z.object({ on: z.boolean() });
