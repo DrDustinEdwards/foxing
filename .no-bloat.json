@@ -4,9 +4,11 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "764489d5",
+    "measured_at": "8a82bf79",
     "knip": {
-      "files": 2
+      "files": 2,
+      "exports": 13,
+      "types": 24
     },
     "jscpd": {
       "clones": 43,
