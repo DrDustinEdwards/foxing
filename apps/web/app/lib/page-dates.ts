@@ -11,6 +11,7 @@ export const TRACKED_PAGES = [
   "/about",
   "/accessibility",
   "/features",
+  "/compare",
   "/guide",
   "/app-guide",
   "/privacy",
