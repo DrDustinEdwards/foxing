@@ -1,4 +1,5 @@
 import {
+  useBookNotes,
   useDeleteAnnotation,
   useLikeAnnotation,
   useSaveNote,
@@ -7,10 +8,24 @@ import {
 } from "@foxing/client";
 import { newId } from "capsomer/behavior/state-hooks";
 import type { HighlightColor } from "@foxing/core";
-import { useCallback, useEffect, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import type { ReaderEngine } from "~/lib/reader/engine.client";
 import type { Locator } from "~/lib/reader/locator";
-import { pageKeyAction, type ReaderNote } from "./reader-types";
+import type { BookNotes } from "@foxing/types";
+import { pageKeyAction, type ReaderNote, splitLayers } from "./reader-types";
+
+/** The notes drawn over the book. They live in the shared cache: every write patches it first and rolls back on failure. */
+export function useReaderLayers(bookId: string, readId: string | null, seed: BookNotes) {
+  const layers = useBookNotes(bookId, readId, seed).data;
+  return useMemo(() => splitLayers(layers), [layers]);
+}
 
 export function useReaderWrites({
   bookId,
