@@ -1,5 +1,5 @@
 // The chapter page, notes, threads, polls and meetings of a read (CONTRACT.md).
-import type { ClubMeetingItem, ClubPollItem, MeetingKind } from "./clubs";
+import type { ClubMeetingItem, ClubPollItem, MeetingKind, MeetingRepeat } from "./clubs";
 import type { BookRef, NextCursor, ProfileSummary } from "./common";
 import type { Locator, PopularHighlight } from "./reader";
 import type { ReadBookKind, ReadChapterItem, ReadRef } from "./reads";
@@ -216,17 +216,37 @@ export interface CreatePollInput {
   closesAt?: number;
 }
 
-export interface CreateMeetingInput {
+export interface MeetingFields {
   title: string;
-  description?: string;
+  description: string | null;
   meetingDate: number;
-  endDate?: number;
-  meetingType?: "virtual" | "in_person" | "hybrid";
-  kind?: MeetingKind;
-  /** Hold it in a Foxing video room: private clubs only, and the person making it needs Plus. */
-  videoRoom?: boolean;
-  locationName?: string;
-  locationUrl?: string;
+  endDate: number | null;
+  meetingType: "virtual" | "in_person" | "hybrid";
+  locationName: string | null;
+  locationAddress: string | null;
+  locationUrl: string | null;
+  rsvpLimit: number | null;
+  hostId: string | null;
+  /** The read whose chapters it discusses; a read's own meeting needs none. */
+  discussesReadId: string | null;
+  fromChapterId: string | null;
+  toChapterId: string | null;
+}
+export type CreateMeetingInput = Pick<MeetingFields, "title" | "meetingDate"> &
+  Partial<MeetingFields> & {
+    repeat?: MeetingRepeat;
+    kind?: MeetingKind;
+    /** Hold it in a Foxing video room: private clubs only, and the person making it needs Plus. */
+    videoRoom?: boolean;
+  };
+/** `following` also changes each later meeting of the same repeat. */
+export type MeetingScope = "one" | "following";
+export type UpdateMeetingInput = Partial<MeetingFields> & { scope?: MeetingScope };
+/** What a meeting can discuss: a read and its chapters. */
+export interface MeetingRead {
+  id: string;
+  title: string;
+  chapters: { id: string; title: string }[];
 }
 
 /** What the server sends down a read's socket: ids only. Screens refetch through the gated API. */

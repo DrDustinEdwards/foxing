@@ -9,7 +9,7 @@ import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
 import { Leave, Members } from "~/components/reads/members";
 import { PollsSection } from "~/components/reads/polls";
-import { MeetingsSection } from "~/components/reads/read-talk";
+import { MeetingsSection } from "~/components/reads/meetings";
 import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
 import { Ratings } from "~/components/reads/ratings";
 import { ThreadsSection } from "~/components/reads/threads";
@@ -219,6 +219,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection
+            base={`/reads/${slug}`}
             readId={read.id}
             meetings={page.meetings}
             leads={leads}

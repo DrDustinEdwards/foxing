@@ -131,5 +131,35 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(ranked.getByRole("button", { name: /^change my vote$/i })).toBeVisible();
     await ranked.getByRole("button", { name: /^close poll$/i }).click();
     await expect(ranked.getByText("Romola won.")).toBeVisible();
+
+    // A meeting with a place, a video link and room for one: answered, changed, then called off.
+    const meetings = page.locator("#meetings");
+    await meetings.getByRole("button", { name: /^add$/i }).click();
+    await page.getByLabel("What is the meeting?").fill("First meeting");
+    await page
+      .getByLabel("Starts")
+      .fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 16));
+    await page.getByLabel("Where").selectOption("hybrid");
+    await page.getByLabel("Place", { exact: true }).fill("The Owl Cafe");
+    await page.getByLabel("Video link").fill("https://example.com/call");
+    await page.getByLabel(/how many can come/i).fill("1");
+    await page.getByRole("button", { name: /^schedule$/i }).click();
+    const meeting = meetings.locator("li").filter({ hasText: "First meeting" });
+    await expect(meeting.getByText("The Owl Cafe")).toBeVisible();
+    await expect(meeting.getByRole("link", { name: /join the video call/i })).toHaveAttribute(
+      "href",
+      "https://example.com/call",
+    );
+    await meeting.getByRole("button", { name: "Going" }).click();
+    await expect(meeting.getByText("1 of 1 places taken")).toBeVisible();
+    await meeting.getByLabel("What are you bringing?").fill("the wine");
+    await meeting.getByRole("button", { name: "Save" }).click();
+    await expect(meeting.getByText("(the wine)")).toBeVisible();
+    await meeting.getByRole("button", { name: "Change" }).click();
+    await page.getByLabel("Place", { exact: true }).fill("Upstairs room");
+    await meetings.getByRole("button", { name: /^save$/i }).click();
+    await expect(meeting.getByText("Upstairs room")).toBeVisible();
+    await meeting.getByRole("button", { name: "Call off", exact: true }).click();
+    await expect(meeting.getByText("Called off")).toBeVisible();
   });
 });

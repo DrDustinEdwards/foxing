@@ -1,7 +1,6 @@
 import type * as W from "@foxing/types";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, post, seatOf, seedChapters, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seatOf, seedChapters, seedClub, wipe } from "./reads-seed";
 
 type Made = { poll: W.ReadPoll };
 const options = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
@@ -19,13 +18,9 @@ const shown = async (pollId: string, user = "lead") =>
 
 beforeEach(async () => {
   await wipe();
-  for (const id of ["lead", "ann", "bob", "cy"]) await seedUser(id);
   await seedChapters("book", 3);
   await seedChapters("other", 2);
-  const made = await post<{ club: W.BookClubCard }>("/clubs", "lead", { name: "Thursday readers" });
-  clubId = made.body.club.id;
-  const code = (await page()).leading?.joinCode;
-  for (const user of ["ann", "bob", "cy"]) await post(`/join/${code}`, user);
+  clubId = await seedClub("ann", "bob", "cy");
 });
 
 describe("the one poll form", () => {

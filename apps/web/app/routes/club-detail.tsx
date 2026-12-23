@@ -17,7 +17,7 @@ import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { PollsSection } from "~/components/reads/polls";
-import { MeetingsSection } from "~/components/reads/read-talk";
+import { MeetingsSection } from "~/components/reads/meetings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
 import { openPage } from "~/lib/profile.server";
@@ -176,6 +176,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
         </div>
         <aside className="cap-stack" data-gap="7">
           <MeetingsSection
+            base={`/clubs/${slug}`}
             readId={club.id}
             meetings={page.meetings}
             leads

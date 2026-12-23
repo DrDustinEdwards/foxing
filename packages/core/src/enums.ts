@@ -111,6 +111,8 @@ export const meetingType = z.enum(meetingTypeValues);
 export const meetingKindValues = tuple(["meeting", "reading_hour", "writing_hour"] as const);
 export const meetingKind = z.enum(meetingKindValues);
 export const rsvpStatusValues = tuple(["going", "maybe", "not_going"] as const);
+/** A repeat makes this meeting and the next three. */
+export const meetingRepeat = z.enum(["weekly", "biweekly", "monthly"]);
 export const rsvpStatus = z.enum(rsvpStatusValues);
 
 export const reportTargetValues = tuple([

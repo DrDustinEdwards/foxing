@@ -1,5 +1,5 @@
-// A read's polls and meetings, by the gate (a seat reads them and votes or answers; the people leading make, close and call off).
-// A book club is its members' own: any of them starts a poll or a meeting, and ends the one they started.
+// A read's polls, by the gate (a seat reads them and votes; the people leading make and close). Its meetings are club-meetings.ts.
+// A book club is its members' own: any of them starts a poll, and ends the one they started.
 // Each write commits to D1, emits, and returns what to tell the read's open screens.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { ReadLiveMessage } from "@foxing/types";
@@ -18,7 +18,7 @@ import { assertAllowed } from "./word-filter";
 import { type PollResult, resultOf, talliesOf } from "./poll-result";
 
 /** Ending a poll or a meeting: the leaders, and in a book club the member who started it. */
-async function mayEnd(db: Db, userId: string, readId: string, startedBy: string) {
+export async function mayEnd(db: Db, userId: string, readId: string, startedBy: string) {
   const own = startedBy === userId && isBookClub(await requireClub(db, readId));
   await seatIn(db, userId, readId, own ? "post" : "leads");
 }
@@ -48,7 +48,7 @@ export async function readStartedBy(db: Db, pollId: string) {
 }
 
 /** The gate's answer for this person in this read. Without a seat the read's polls and meetings are not there at all. */
-async function seatIn(db: Db, userId: string, readId: string, need: "post" | "leads") {
+export async function seatIn(db: Db, userId: string, readId: string, need: "post" | "leads") {
   const gate = await readGate(db, userId, readId);
   if (!gate?.talk) throw domainErrors.notFound("Read not found.");
   if (!gate[need])
@@ -183,58 +183,4 @@ export async function startWinner(
     if (!(err instanceof DomainError)) throw err;
     logEvent("poll_winner_not_started", { poll_id: poll.id, error: err }, { level: "warn" });
   }
-}
-
-export async function createMeeting(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  input: Parameters<typeof clubsRepo.createMeeting>[3],
-): Promise<clubsRepo.ClubMeeting> {
-  const read = await requireClub(db, readId);
-  // In a book club any member starts one, unless its leader keeps that to the leaders; in a read, its leaders. A video room needs
-  // its host to lead either way.
-  const anyMember = clubLets(read, "schedule") && !input.videoRoom;
-  await seatIn(db, actor.userId, readId, anyMember ? "post" : "leads");
-  if (input.videoRoom) await assertMayHost(db, actor.userId, readId);
-  assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
-  const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
-  await emit(db, "club.meeting.created", actor, {
-    recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
-    clubId: readId,
-    clubName: read.name,
-    meetingTitle: meeting.title,
-    meetingId: meeting.id,
-  });
-  return meeting;
-}
-
-export async function cancelMeeting(
-  db: Db,
-  actor: EventActor,
-  meetingId: string,
-  billing: SeatBilling,
-): Promise<clubsRepo.ClubMeeting> {
-  const meeting = await clubsRepo.getMeetingById(db, meetingId);
-  if (!meeting) throw domainErrors.notFound("Meeting not found.");
-  await mayEnd(db, actor.userId, meeting.clubId, meeting.createdBy);
-  // Called off first, so nothing more is sold for it; then every ticket and share goes back. Asking again finishes what failed.
-  const canceled = (await clubsRepo.cancelMeeting(db, meetingId)) as clubsRepo.ClubMeeting;
-  await billing.closeMeetingBilling(meetingId);
-  return canceled;
-}
-
-export async function rsvpMeeting(
-  db: Db,
-  actor: EventActor,
-  meetingId: string,
-  status: string,
-  billing: SeatBilling,
-): Promise<void> {
-  const meeting = await clubsRepo.getMeetingById(db, meetingId);
-  if (!meeting) throw domainErrors.notFound("Meeting not found.");
-  await seatIn(db, actor.userId, meeting.clubId, "post");
-  await requireFreeRsvp(db, meeting, actor.userId, status);
-  if (status === "not_going") await billing.refundTicket(meetingId, actor.userId);
-  await clubsRepo.upsertRsvp(db, meetingId, actor.userId, status);
 }
