@@ -129,7 +129,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
 
 /** What Foxing Plus adds. AI helps you through a book; it never writes or talks for you. */
 export const PLUS_FEATURES = [
-  "Any passage explained, or put in plain English",
+  "Any passage explained from what you have read, or put in plain English",
   "The story so far and who's who, with no spoilers",
   "Your questions about the book answered",
   "Reasons behind your book suggestions",
