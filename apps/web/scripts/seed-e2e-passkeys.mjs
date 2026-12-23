@@ -6,11 +6,10 @@
 //
 // Optional env:
 //   E2E_EMAIL, E2E_PLUS_EMAIL, E2E_B_EMAIL, E2E_C_EMAIL   the accounts (defaults below)
-//   E2E_D1_NAME / E2E_D1_LOCAL=true                       as in scripts/e2e-account.mjs
+//   E2E_D1_NAME / E2E_D1_LOCAL=true                       as in e2e/passkey.ts
 import { execSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { passkeyRowSql, privateKey } from "../e2e/passkey.ts";
-import { d1 } from "./e2e-account.mjs";
+import { d1, passkeyRowSql, privateKey } from "../e2e/passkey.ts";
 
 const emails = [
   process.env.E2E_EMAIL ?? "e2e@foxing.app",

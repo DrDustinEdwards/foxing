@@ -142,6 +142,8 @@ jobs:
     env:
       PLAYWRIGHT_BASE_URL: http://localhost:4173
       E2E_EMAIL: e2e@foxing.app
+      # The local build has no Stripe settings (authed/billing.spec.ts).
+      E2E_PLUS_OPEN: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

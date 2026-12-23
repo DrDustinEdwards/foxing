@@ -117,7 +117,7 @@ at `PLAYWRIGHT_BASE_URL`, so leave step 2's server running and point it there:
 
 ```sh
 cd apps/web
-PLAYWRIGHT_BASE_URL=http://localhost:5173 E2E_EMAIL=e2e@foxing.app \
+PLAYWRIGHT_BASE_URL=http://localhost:5173 E2E_EMAIL=e2e@foxing.app E2E_PLUS_OPEN=false \
   E2E_PASSKEY_PRIVATE_KEY=$(cat $SCRATCH/key) \
   npx playwright test --project=authed --grep-invert @live --reporter=list --output=$SCRATCH/test-results e2e/authed/library.spec.ts
 ```

@@ -15,10 +15,13 @@ test.describe("search depth", () => {
   });
 
   test("the filter bar narrows the query by era through the visible controls", async ({ page }) => {
-    await page.goto(`/search?q=${encodeURIComponent(query)}`, { waitUntil: "networkidle" });
+    await page.goto(`/search?q=${broad}`, { waitUntil: "networkidle" });
     await page.getByRole("combobox", { name: /^era$/i }).selectOption({ label: "1900 to 1949" });
     await expect(page).toHaveURL(/[?&]era=1900-1949/);
     await expect(page.getByRole("combobox", { name: /^era$/i })).toHaveValue("1900-1949");
+    const books = page.getByRole("region", { name: /^books/i }).getByRole("link");
+    await expect(books.first()).toBeVisible();
+    for (const book of await books.allInnerTexts()) expect(book).toMatch(/· 19[0-4]\d$/);
   });
 
   test("results paginate with crawlable prev/next links", async ({ page }) => {

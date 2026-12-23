@@ -17,38 +17,29 @@ directly with a header-injected session (`x-test-user`) and never touched the
 rendered control. It reported success while a human could not commit a selection.
 A test that does not click what the user clicks proves nothing about the user.
 
-Corollary for the whole repo: integration tests may call a core function or loader
-directly with a user id (that is not a forged session), but no test asserts a
-slice is healthy by reading rows through a forged HTTP session.
+The integration tests in `test/` name their caller in an `x-test-user` header. They prove what
+the API answers; only these specs prove what a reader can do.
 
 ## Signed-in specs
 
-Signed-in specs live in `e2e/authed/` and reuse a session captured by
-`auth.setup.ts`, which signs in by CLICKING "Sign in with a passkey" on the visible
-login page, then saves the browser's own session to `e2e/.auth/user.json`. The passkey
-sits in Chromium's virtual authenticator, the way a reader's sits in their phone or
-password manager. No cookie injection, no minted tokens, no header sessions.
-
-The session comes from a persistent, verified, onboarded e2e account seeded once in
-the target D1 (`scripts/seed-e2e-user.mjs`). Its passkey's private key is a secret,
-made and stored by `scripts/seed-e2e-passkeys.mjs`. Provide both:
-
-```
-E2E_EMAIL="e2e@foxing.app" E2E_PASSKEY_PRIVATE_KEY="..." \
-E2E_BOOK_SLUG="said-the-fisherman-pickthall" \
-npx playwright test --project=authed
-```
-
-If either is missing, `auth.setup.ts` fails loudly. It never skips: a skipped
-signed-in suite is how a broken authed flow shipped last time. In CI the signed-in
-specs run with `E2E_EMAIL` / `E2E_PASSKEY_PRIVATE_KEY` from repo secrets. To run only
-the anonymous suite locally: `npx playwright test --project=public`.
+`auth.setup.ts` signs each account in by clicking "Sign in with a passkey" on the login page and saves the browser's own
+session under `e2e/.auth/`. The passkey sits in Chromium's virtual authenticator, the way a reader's sits in their phone or
+password manager. No cookie injection, no minted tokens, no header sessions. The accounts are lasting ones, seeded once in
+the target D1; `scripts/seed-e2e-passkeys.mjs` makes the key they share, `E2E_PASSKEY_PRIVATE_KEY`.
 
 ## Projects
 
-- `setup` runs `auth.setup.ts` (real passkey sign-in, saves the session).
-- `public` runs everything in `e2e/` except `authed/` and the setup, anonymously.
-- `authed` runs `e2e/authed/` with the saved session; depends on `setup`.
+| Project         | Runs                                                                                               | Needs                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `public`        | the specs in `e2e/`, signed out                                                                    | nothing                                                                         |
+| `authed`        | `e2e/authed/`, as the free account (`setup`)                                                       | the key, `E2E_EMAIL` (`seed-e2e-user.mjs`)                                      |
+| `authed-plus`   | `e2e/authed-plus/`, as the Plus account (`setup-plus`), with the free one as a second reader       | also `E2E_PLUS_EMAIL` (`seed-e2e-plus-user.mjs`)                                |
+| `authed-social` | `e2e/authed-social/`, as the Plus account and readers B and C (`setup-social`)                     | the key, `E2E_PLUS_EMAIL`, `E2E_B_EMAIL`, `E2E_C_EMAIL` (`seed-e2e-social.mjs`) |
+| `onboarding`    | `onboarding-flow.spec.ts`, which writes an account of its own into D1 with wrangler and deletes it | the key, and for the live D1 a Cloudflare token                                 |
+
+`npm run e2e` aims at `http://localhost:5173` unless `PLAYWRIGHT_BASE_URL` names another server, and wrangler writes to the
+live D1 unless `E2E_D1_LOCAL=true`. `E2E_BOOK_SLUG` names the book the specs read, `E2E_PLUS_OPEN=false` says Plus cannot be
+bought there. A missing address or key fails: a skipped signed-in suite once let a broken flow ship.
 
 Tag a test `@live` when it needs what only the live site has (a book's files, the dictionary, the edge): the pull
 request's Browser check skips it, and the run after the deploy does not.

@@ -1,19 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-// The header driven through ONLY the visible controls with a REAL session (auth.setup.ts
-// signed in through the form). The core assertion the previous nav regressions needed:
-// every link a signed-in user can reach from the account panel resolves without a 404.
-
 test.describe("header nav (signed in)", () => {
-  test("every account-panel destination resolves without a 404", async ({ page }) => {
+  test("every account-panel destination opens", async ({ page }) => {
     await page.goto("/today", { waitUntil: "networkidle" });
     const header = page.getByRole("banner");
     await header.getByRole("button", { name: /your account/i }).click();
     const panel = header.getByRole("group", { name: /your account/i });
     await expect(panel).toBeVisible();
 
-    // Collect every real destination the panel exposes, then visit each and assert the
-    // server did not answer 404. Sign out is a button, not a link, so it is excluded.
+    // Collect every real destination the panel exposes, then check each opens
+    // itself, not a sign-in or error page. Sign out is a button, not a link, so it is excluded.
     const hrefs = await panel
       .getByRole("link")
       .evaluateAll((els) =>
@@ -25,7 +21,8 @@ test.describe("header nav (signed in)", () => {
 
     for (const href of hrefs) {
       const res = await page.request.get(href);
-      expect(res.status(), `${href} returned ${res.status()}`).toBeLessThan(404);
+      expect(res.status(), href).toBe(200);
+      expect(new URL(res.url()).pathname).toBe(new URL(href, page.url()).pathname);
     }
   });
 });

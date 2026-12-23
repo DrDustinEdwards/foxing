@@ -11,7 +11,8 @@
 //   E2E_PLUS_USERNAME     profile username (default foxing_e2e_plus)
 //   E2E_D1_NAME           D1 database name (default foxing)
 //   E2E_D1_LOCAL=true     operate on the LOCAL D1 instead of --remote
-import { d1, seedAccount } from "./e2e-account.mjs";
+import { d1 } from "../e2e/passkey.ts";
+import { seedAccount } from "./e2e-account.mjs";
 
 const email = process.env.E2E_PLUS_EMAIL;
 const base = process.env.E2E_SEED_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL;

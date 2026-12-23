@@ -1,71 +1,46 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// E2E runs against a deployed target (the workers.dev preview by default), which is
-// backed by the real catalog D1. Override with PLAYWRIGHT_BASE_URL. In CI the e2e job
-// runs after deploy against the live preview URL.
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "https://foxing.dustin-edwards.workers.dev";
+const desktop = devices["Desktop Chrome"];
 
-// Signed-in specs live in e2e/authed and reuse a session captured by auth.setup.ts,
-// which signs in through the real login form. Public specs live in e2e/ and run
-// anonymously. Splitting them keeps the public suite independent of the e2e account.
+// The specs run against a server already up: a local one unless PLAYWRIGHT_BASE_URL names another. The CI run after a
+// deploy names the live site, where the signed-in specs write as their own accounts. The projects are in e2e/README.md.
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
   expect: { timeout: 10_000 },
-  fullyParallel: true,
+  // One at a time: the signed-in specs share four lasting accounts, and one spec changes what another reads.
+  workers: 1,
   // No retries: a test that fails once is a flaky test or a real defect, and a retry that passes would hide both.
   retries: 0,
   reporter: process.env.CI ? "list" : "html",
   use: {
-    baseURL,
+    ...desktop,
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173",
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "setup", testMatch: /auth\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
-    // The Plus account setup (club specs need Plus to create a club).
-    {
-      name: "setup-plus",
-      testMatch: /auth-plus\.setup\.ts/,
-      use: { ...devices["Desktop Chrome"] },
-    },
-    // The extra accounts (B, C) for the three-account social-reading gate.
-    {
-      name: "setup-social",
-      testMatch: /auth-social\.setup\.ts/,
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "public",
-      testIgnore: [
-        "**/auth.setup.ts",
-        "**/auth-plus.setup.ts",
-        "**/auth-social.setup.ts",
-        "**/authed/**",
-        "**/authed-plus/**",
-        "**/authed-social/**",
-      ],
-      use: { ...devices["Desktop Chrome"] },
-    },
+    { name: "setup", testMatch: "**/auth.setup.ts", grep: /@free/ },
+    { name: "setup-plus", testMatch: "**/auth.setup.ts", grep: /@plus/ },
+    { name: "setup-social", testMatch: "**/auth.setup.ts", grep: /@social/ },
+    { name: "public", testIgnore: ["**/authed*/**", "**/onboarding-flow.spec.ts"] },
+    { name: "onboarding", testMatch: "**/onboarding-flow.spec.ts" },
     {
       name: "authed",
       testDir: "./e2e/authed",
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/user.json" },
+      use: { storageState: "e2e/.auth/user.json" },
       dependencies: ["setup"],
     },
     {
       name: "authed-plus",
       testDir: "./e2e/authed-plus",
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/plus.json" },
-      // social-feed.spec.ts opens a second context from the plain account's session, which only `setup` writes.
+      use: { storageState: "e2e/.auth/plus.json" },
+      // social-feed.spec.ts and report.spec.ts open a second context from the free account's session.
       dependencies: ["setup-plus", "setup"],
     },
-    // The three-account social-reading gate opens its own contexts (A=plus, B, C) from
-    // the saved sessions, so the project itself needs both the Plus and the social
-    // setups. It carries no default storageState (the spec picks per account).
+    // Its specs open a context for each account, so it has no session of its own.
     {
       name: "authed-social",
       testDir: "./e2e/authed-social",
-      use: { ...devices["Desktop Chrome"] },
       dependencies: ["setup-plus", "setup-social"],
     },
   ],
