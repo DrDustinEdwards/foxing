@@ -129,6 +129,36 @@ export async function resolveTarget(
   return row ?? null;
 }
 
+export type ReactionCount = { kind: string; count: number; mine: boolean };
+
+/** Every kind of reaction on each target, with whether the viewer gave it; a target with none is absent. */
+export async function reactionSummary(
+  db: Db,
+  targetType: string,
+  targetIds: string[],
+  viewerId: string | null,
+): Promise<Map<string, ReactionCount[]>> {
+  const out = new Map<string, ReactionCount[]>();
+  for (const chunk of chunked(targetIds)) {
+    const rows = await db
+      .select({
+        targetId: reactions.targetId,
+        kind: reactions.kind,
+        count: sql<number>`count(*)`,
+        mine: sql<number>`max(${reactions.userId} = ${viewerId ?? ""})`,
+      })
+      .from(reactions)
+      .where(and(eq(reactions.targetType, targetType), inArray(reactions.targetId, chunk)))
+      .groupBy(reactions.targetId, reactions.kind);
+    for (const r of rows)
+      out.set(r.targetId, [
+        ...(out.get(r.targetId) ?? []),
+        { kind: r.kind, count: Number(r.count), mine: !!r.mine },
+      ]);
+  }
+  return out;
+}
+
 export type LikeSummary = { likeCount: number; likedByMe: boolean };
 
 /** Per-target 'like' counts plus whether the viewer liked each; a target with no likes is absent. One grouped read + one membership read, both chunked, so no query per annotation. */

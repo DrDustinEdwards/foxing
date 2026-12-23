@@ -26,6 +26,7 @@ export * as plusRepo from "./plus";
 export type { Order, OrderPayment, LeaderAccountRow } from "./orders";
 
 export * as clubsRepo from "./clubs";
+export { sitemapClubs } from "./club-finder";
 export type {
   Club,
   ClubMember,

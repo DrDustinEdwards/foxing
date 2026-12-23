@@ -12,6 +12,7 @@ import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { notBlocked } from "../repositories/safety";
 import { clubMembers, profiles, user } from "../schema";
+import { sharedProgress } from "./read-progress";
 import { ms } from "./wire";
 
 type Seat = clubsRepo.ClubMember;
@@ -35,17 +36,19 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
   };
 }
 
-async function people(db: Db, readId: string, seats: Seat[], leads: boolean) {
+async function people(db: Db, readId: string, seats: Seat[], leads: boolean, viewerId?: string) {
   const ids = seats.map((s) => s.userId);
-  const [summaries, progress] = await Promise.all([
+  const [summaries, progress, shared] = await Promise.all([
     getProfileSummaries(db, ids),
     leads ? readsRepo.progressByPerson(db, readId, ids) : null,
+    viewerId ? sharedProgress(db, readId, ids, viewerId) : null,
   ]);
   return seats.map((s): W.ReadPerson => ({
     userId: s.userId,
     profile: summaries.get(s.userId) ?? null,
     role: s.role as W.SeatRole,
     joinedAt: ms(s.joinedAt),
+    ...(shared?.has(s.userId) && { progress: shared.get(s.userId) }),
     ...(progress && {
       leading: {
         status: s.status as W.SeatStatus,
@@ -105,6 +108,7 @@ export async function readPeople(
       viewer.clubId,
       page.map((r) => r.seat),
       leads,
+      viewer.userId,
     ),
     nextCursor: last ? encodeCursor(last.at, last.seat.userId) : null,
   };

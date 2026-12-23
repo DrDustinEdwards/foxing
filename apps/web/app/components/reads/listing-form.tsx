@@ -46,6 +46,43 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
           className="cap-input py-2 fx-club-new-input"
         />
       </Field>
+      <fieldset className="cap-stack" data-gap="3">
+        <legend className="block fx-club-new-field">Or split the book by pages</legend>
+        <div className="cap-cluster" data-gap="4" data-align="end">
+          <Field id="listingPages" label="Pages in the book">
+            <input
+              id="listingPages"
+              type="number"
+              min={1}
+              max={20000}
+              inputMode="numeric"
+              value={draft.pages}
+              onChange={(e) => draft.setPages(e.target.value)}
+              className="cap-input py-2"
+            />
+          </Field>
+          <Field id="listingParts" label="Parts to read it in">
+            <input
+              id="listingParts"
+              type="number"
+              min={1}
+              max={400}
+              inputMode="numeric"
+              value={draft.parts}
+              onChange={(e) => draft.setParts(e.target.value)}
+              className="cap-input py-2"
+            />
+          </Field>
+          <button
+            type="button"
+            className="cap-btn"
+            disabled={!draft.split}
+            onClick={() => draft.split?.()}
+          >
+            Split by pages
+          </button>
+        </div>
+      </fieldset>
       <div>
         <button
           type="button"

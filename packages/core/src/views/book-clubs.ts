@@ -1,14 +1,17 @@
 // Book clubs in their /api/v1 wire shape. Without a place in it a club shows its name, about, leader, member count and what it is
 // reading, and nothing else: no talk, polls or people. A link-only club is "not found" without its code.
+import { CLUB_MEMBER_CAN } from "@foxing/types";
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
-import { clubReads, clubsOf, isBookClub, listedClubs } from "../domain/book-clubs";
+import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readThreads } from "../domain/read-talk";
+import { findClubs, type FindQuery } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
+import { forYou } from "./finding";
 import { readCards, withSeats } from "./reads";
 import { mySeat, readPeople } from "./seats";
 
@@ -39,14 +42,32 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
       leader: leaders.get(r.creatorId) ?? null,
       memberCount,
       canJoin: r.maxMembers == null || memberCount < r.maxMembers,
+      full: r.maxMembers != null && memberCount >= r.maxMembers,
+      goalBooks: r.goalBooks,
+      adultsOnly: r.adultsOnly,
+      memberCan: r.memberCan
+        ? CLUB_MEMBER_CAN.filter((can) => r.memberCan?.includes(can))
+        : [...CLUB_MEMBER_CAN],
+      genres: r.genreTags ?? [],
       reading: reads[i],
     };
   });
 }
 
-/** GET /clubs: public clubs, newest first. */
-export async function listedBookClubs(db: Db): Promise<W.BookClubCard[]> {
-  return cards(db, await listedClubs(db));
+/** GET /clubs: public clubs, the one talked in most lately first, narrowed by words or a genre. */
+export async function listedBookClubs(db: Db, query: FindQuery = {}): Promise<W.BookClubCard[]> {
+  return cards(db, await findClubs(db, query));
+}
+
+/** GET /clubs/for-you: clubs reading a book on the reader's shelf, and clubs the people they follow are in. */
+export function clubsForYou(db: Db, userId: string): Promise<W.ForYou<W.BookClubCard>> {
+  return forYou(
+    db,
+    userId,
+    "club",
+    (rows) => cards(db, rows),
+    (club, bookIds) => club.reading.some((r) => !!r.book && bookIds.has(r.book.id)),
+  );
 }
 
 /** GET /clubs/mine: the clubs a person is in or waiting on. */
@@ -61,10 +82,23 @@ export async function myBookClubs(db: Db, userId: string): Promise<W.MyBookClubC
   );
 }
 
+/** GET /clubs/closed: the clubs a leader closed and can still bring back. */
+export async function closedBookClubs(db: Db, userId: string): Promise<W.ClosedClub[]> {
+  return (await closedClubs(db, userId)).map((c) => ({
+    id: c.id,
+    name: c.name,
+    restoreBy: (c.deletedAt?.getTime() ?? 0) + RESTORE_DAYS * 86_400_000,
+  }));
+}
+
 export async function bookClubsIndex(db: Db, userId: string): Promise<W.BookClubsIndex> {
-  const [mine, listed] = await Promise.all([myBookClubs(db, userId), listedBookClubs(db)]);
+  const [mine, listed, closed] = await Promise.all([
+    myBookClubs(db, userId),
+    listedBookClubs(db),
+    closedBookClubs(db, userId),
+  ]);
   const mineIds = new Set(mine.map((c) => c.id));
-  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)) };
+  return { mine, discover: listed.filter((c) => !mineIds.has(c.id)), closed };
 }
 
 /** One club's card, for the routes that answer with the club they changed. */
@@ -128,6 +162,9 @@ export async function bookClubPage(
     polls,
     meetings,
     leading: statuses && {
+      rules: club.rules,
+      welcome: club.welcome,
+      joinQuestions: club.joinQuestions ?? [],
       joinCode: club.joinCode,
       waiting: (statuses.get("requested") ?? 0) + (statuses.get("waitlisted") ?? 0),
       drafts: await readCards(db, reads.drafts),

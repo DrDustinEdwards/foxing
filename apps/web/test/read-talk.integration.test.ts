@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { createDb, readTalk, schema } from "@foxing/core";
+import { createDb, postPhotos, readTalk, schema } from "@foxing/core";
 import type { ChapterPage, ReadThreadPage, ReadThreadsPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -284,5 +284,217 @@ describe("a chapter's page", () => {
     expect((await page("reader", "no-such-chapter")).status).toBe(404);
     expect((await page("reader", ids[0], "no-such-read")).status).toBe(404);
     expect((await call(`/reads/read/chapters/${ids[0]}`)).status).toBe(401);
+  });
+});
+
+describe("a post", () => {
+  type Made = { post: { id: string } };
+  const thread = async () =>
+    (
+      await json<{ thread: { id: string } }>(
+        await post("slow", "/reads/read/threads", { title: "Hello all", body: "First" }),
+      )
+    ).thread.id;
+  const page = async (user: string, id: string) =>
+    json<ReadThreadPage>(await call(`/threads/${id}`, { user }));
+  const react = (user: string, targetId: string, kind: string, method = "PUT") =>
+    post(user, "/reactions", { targetType: "club_post", targetId, kind }, method);
+
+  it("is its writer's to change while they may write, marked as edited, through the word filter", async () => {
+    const id = await thread();
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "Teh end" }),
+    );
+    const edit = (user: string, body: object) =>
+      post(user, `/posts/${made.post.id}`, body, "PATCH");
+    expect((await edit("slow", { content: "Mine now" })).status).toBe(404);
+    expect((await edit("reader", { content: "kys" })).status).toBe(422);
+    const changed = await edit("reader", { content: "The end", hasSpoiler: true });
+    expect(changed.status).toBe(200);
+    expect((await page("slow", id)).posts.at(-1)).toMatchObject({
+      content: "The end",
+      isEdited: true,
+      hasSpoiler: true,
+    });
+    expect(sent.at(-1)!.message).toEqual({ t: "post", threadId: id, chapterId: null });
+  });
+
+  it("takes the five reactions from anyone who reads it, and a good point from the people leading", async () => {
+    const id = await thread();
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "Well" }),
+    );
+    expect((await react("slow", made.post.id, "love")).status).toBeLessThan(300);
+    expect((await react("writer", made.post.id, "love")).status).toBeLessThan(300);
+    expect((await react("slow", made.post.id, "like")).status).toBeLessThan(300);
+    expect((await react("slow", made.post.id, "party")).status).toBe(422);
+    expect((await react("slow", made.post.id, "good_point")).status).toBe(403);
+    expect((await react("co", made.post.id, "good_point")).status).toBeLessThan(300);
+    expect((await react("stranger", made.post.id, "like")).status).toBe(404);
+    const seen = (await page("slow", id)).posts.at(-1)!;
+    expect(seen).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect([...seen.reactions].sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
+      { kind: "good_point", count: 1, mine: false },
+      { kind: "like", count: 1, mine: true },
+      { kind: "love", count: 2, mine: true },
+    ]);
+    await react("slow", made.post.id, "love", "DELETE");
+    expect((await page("slow", id)).posts.at(-1)!.reactions).toContainEqual({
+      kind: "love",
+      count: 1,
+      mine: false,
+    });
+  });
+
+  it("tells the people it names who can read it, and a leader's @club tells every seat", async () => {
+    const id = await thread();
+    await db().delete(schema.notifications);
+    await post("reader", `/threads/${id}/posts`, {
+      content: "@slow and @stranger and @reader, see @nobody. Also @club",
+    });
+    const told = async () =>
+      (await db().select().from(schema.notifications)).map((n) => `${n.userId}:${n.type}`).sort();
+    // Slow started the thread, so the reply notice is theirs already; a stranger has no seat; nobody is told twice.
+    expect(await told()).toEqual(["slow:thread_reply"]);
+    await db().delete(schema.notifications);
+    await post("slow", `/threads/${id}/posts`, { content: "Thanks @reader" });
+    expect(await told()).toEqual(["reader:mention"]);
+
+    await db().delete(schema.notifications);
+    await call("/blocks/co", { method: "POST", user: "muted" });
+    await post("co", `/threads/${id}/posts`, { content: "@club we start Monday" });
+    expect(await told()).toEqual(["reader:mention", "slow:thread_reply", "writer:mention"]);
+
+    // In a chapter's thread only those the chapter's talk is open to.
+    const chapter = await json<ChapterPage>(
+      await call(`/reads/read/chapters/${ids[0]}`, { user: "reader" }),
+    );
+    await db().delete(schema.notifications);
+    await post("writer", `/threads/${chapter.thread!.thread.id}/posts`, {
+      content: "@club and @slow",
+    });
+    expect(await told()).toEqual(["co:mention", "reader:mention"]);
+  });
+
+  it("marks a thread new for a seat until they open it", async () => {
+    const id = await thread();
+    const unread = async (user: string) =>
+      (await json<ReadThreadsPage>(await call("/reads/read/threads", { user }))).threads[0].unread;
+    // Only slow has written, and nothing of your own is new to you.
+    expect(await unread("slow")).toBe(false);
+    await db()
+      .update(schema.clubMembers)
+      .set({ joinedAt: ago(1) });
+    expect(await unread("reader")).toBe(true);
+    await page("reader", id);
+    expect(await unread("reader")).toBe(false);
+    await post("writer", `/threads/${id}/posts`, { content: "One more" });
+    expect(await unread("reader")).toBe(true);
+    expect(await unread("slow")).toBe(true);
+  });
+
+  it("carries one picture its writer sent, shown only to who may read the post, with the camera's data taken out", async () => {
+    const id = await thread();
+    // A tiny JPEG: start, an Exif part, a quantization part, start of scan, end.
+    const jpeg = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xdb, 0x00,
+      0x03, 0x01, 0xff, 0xda, 0x00, 0x02, 0x11, 0xff, 0xd9,
+    ]);
+    const ascii = (text: string) => Array.from(new TextEncoder().encode(text));
+    const send = (user: string, body: Uint8Array, length = String(body.length)) =>
+      api.fetch(
+        new Request("https://test.local/posts/photos", {
+          method: "POST",
+          headers: { "x-test-user": user, "content-length": length },
+          body: new Blob([body as BlobPart]),
+        }),
+        { ...env, RATE_LIMITER: undefined } as never,
+      );
+    expect((await send("reader", new TextEncoder().encode("<html>"))).status).toBe(422);
+    // Over the limit is refused however the length was claimed.
+    const big = new Uint8Array(postPhotos.PHOTO_MAX_BYTES + 1);
+    big.set(jpeg);
+    expect((await send("reader", big, "10")).status).toBe(422);
+    // A PNG loses its Exif and text chunks; a WebP its EXIF chunk, its flag and the old length.
+    const chunk = (name: string, data: number[]) => [
+      0,
+      0,
+      0,
+      data.length,
+      ...ascii(name),
+      ...data,
+      0,
+      0,
+      0,
+      0,
+    ];
+    const png = new Uint8Array([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      ...chunk("IHDR", [1]),
+      ...chunk("eXIf", [7, 7]),
+      ...chunk("tEXt", [7]),
+      ...chunk("IEND", []),
+    ]);
+    expect(String.fromCharCode(...postPhotos.withoutCameraData(png))).not.toMatch(/eXIf|tEXt/);
+    expect(postPhotos.withoutCameraData(png)).toHaveLength(8 + 13 + 12);
+    const riff = (name: string, data: number[]) => [...ascii(name), data.length, 0, 0, 0, ...data];
+    const parts = [
+      ...riff("VP8X", [0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ...riff("VP8 ", [1, 2]),
+      ...riff("EXIF", [7, 7, 7, 0]),
+    ];
+    const webp = new Uint8Array([
+      ...ascii("RIFF"),
+      parts.length + 4,
+      0,
+      0,
+      0,
+      ...ascii("WEBP"),
+      ...parts,
+    ]);
+    const clean = postPhotos.withoutCameraData(webp);
+    expect(clean).toHaveLength(webp.length - 12);
+    expect([clean[4], clean[20]]).toEqual([clean.length - 8, 0]);
+    expect(postPhotos.photoKind(clean)).toBe("image/webp");
+    const sent = await send("reader", jpeg);
+    expect(sent.status).toBe(201);
+    const { imageKey } = await json<{ imageKey: string }>(sent);
+
+    // Only its sender may post it, and only once.
+    expect((await post("slow", `/threads/${id}/posts`, { content: "Mine", imageKey })).status).toBe(
+      422,
+    );
+    const made = await json<Made>(
+      await post("reader", `/threads/${id}/posts`, { content: "My copy", imageKey }),
+    );
+    expect(
+      (await post("reader", `/threads/${id}/posts`, { content: "Again", imageKey })).status,
+    ).toBe(422);
+    expect((await page("slow", id)).posts.at(-1)).toMatchObject({
+      content: "My copy",
+      hasPhoto: true,
+    });
+
+    const photo = await call(`/posts/${made.post.id}/photo`, { user: "slow" });
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get("content-type")).toBe("image/jpeg");
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    expect(bytes.length).toBe(jpeg.length - 10);
+    expect(postPhotos.photoKind(bytes)).toBe("image/jpeg");
+    expect((await call(`/posts/${made.post.id}/photo`, { user: "stranger" })).status).toBe(404);
+
+    // A picture nobody posted goes once it is a day old; a posted one stays.
+    const spare = await json<{ imageKey: string }>(await send("slow", jpeg));
+    expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA)).toBe(0);
+    expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, Date.now() + 25 * 3_600_000)).toBe(1);
+    expect(await env.MEDIA.head(spare.imageKey)).toBeNull();
+    expect(await env.MEDIA.head(imageKey)).not.toBeNull();
   });
 });

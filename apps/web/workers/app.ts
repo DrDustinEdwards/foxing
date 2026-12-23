@@ -31,6 +31,8 @@ import {
   releasesDomain,
   renderMemoRepo,
   socialRepo,
+  bookClubsDomain,
+  postPhotos,
   sweepUploads,
   syncRepo,
 } from "@foxing/core";
@@ -134,12 +136,18 @@ const CRON_RUNS: Record<CronJobName, (env: Env) => Promise<unknown>> = {
   "reader-backup": runReaderBackup,
   "prune-404": (env) => pruneNotFound(env.DB),
   "prune-auth-events": (env) => pruneAuthEvents(env.DB),
-  "prune-activity": (env) => socialRepo.pruneActivity(createDb(env.DB)),
+  "prune-activity": async (env) => {
+    await socialRepo.pruneActivity(createDb(env.DB));
+    await bookClubsDomain.clearClosedClubs(createDb(env.DB));
+  },
   "prune-sync-changes": (env) => syncRepo.pruneSyncChanges(createDb(env.DB)),
   "sweep-withdrawn-releases": (env) =>
     releasesDomain.sweepWithdrawnReleases(createDb(env.DB), env.MEDIA),
   "push-sweep": runPushSweep,
-  "upload-sweep": (env) => sweepUploads(createDb(env.DB), env.MEDIA),
+  "upload-sweep": async (env) => {
+    await sweepUploads(createDb(env.DB), env.MEDIA);
+    await postPhotos.sweepPostPhotos(createDb(env.DB), env.MEDIA);
+  },
   "site-api-maintenance": runCarrelMaintenance,
   "companion-cache": enqueueCompanionCache,
   "companion-fact-check": enqueueFactCheck,

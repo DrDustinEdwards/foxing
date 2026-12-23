@@ -48,13 +48,19 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
   return span?.first && span.first.getTime() <= nowMs ? "running" : "open";
 }
 
+/** When a finished read ended: the day its leader closed it, or two weeks after its last chapter opened. */
+export function finishedAtMs(read: Dates, span: ChapterSpan | undefined): number | null {
+  if (read.finishedAt) return read.finishedAt.getTime();
+  return span?.last ? span.last.getTime() + FINISHES_AFTER_MS : null;
+}
+
 /** People may join while a read is open or running, and a finished one only when it is self-paced. */
 export function isJoinable(read: Dates, state: ReadState): boolean {
   return state === "open" || state === "running" || (state === "finished" && read.selfPaced);
 }
 
 /** A read's book is a classic, a listing, or the leader's own release. An upload is its uploader's alone and never a read's book. */
-async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
+export async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
   const [book] = await db
     .select({
       sourceType: books.sourceType,
@@ -240,6 +246,20 @@ export async function finishRead(
   const finished = await clubsRepo.updateClub(db, readId, { finishedAt: now });
   await billing.closeReadBilling(readId, "finished");
   return finished ?? read;
+}
+
+/**
+ * The leader reopens a read they finished: its seats are as they were and people can join again. Not a read with monthly seats,
+ * whose charging stopped when it was finished and is not started again from here.
+ */
+export async function reopenRead(db: Db, actor: EventActor, readId: string): Promise<Read> {
+  const read = await running(db, actor, readId);
+  if (!read.finishedAt) return read;
+  if (read.priceCents && read.priceKind === "monthly")
+    throw domainErrors.conflict(
+      "A read with monthly seats cannot be reopened. Start the next read with the same people.",
+    );
+  return (await clubsRepo.updateClub(db, readId, { finishedAt: null })) ?? read;
 }
 
 /** The seats still waiting for one: these end with the read whatever it costs. */

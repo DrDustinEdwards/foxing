@@ -34,9 +34,12 @@ test.describe("clubs live layer (signed in, plus)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    const found = await page.request.get(`/api/v1/reads/${clubSlug}`, { headers });
-    const id = found.ok() ? ((await found.json()) as { read?: { id?: string } }).read?.id : null;
-    if (id) await page.request.delete(`/api/v1/reads/${id}`, { headers });
+    // A book club is not a read: the read routes answer 404 for it, so it is found and closed by the club routes.
+    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
+    expect(found.ok(), "the test club was not found to clean up").toBe(true);
+    const { club } = (await found.json()) as { club: { id: string } };
+    const closed = await page.request.delete(`/api/v1/clubs/${club.id}`, { headers });
+    expect(closed.ok(), "the test club was not closed").toBe(true);
     clubSlug = "";
   });
 

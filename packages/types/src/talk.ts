@@ -126,9 +126,22 @@ export interface ReadThreadItem {
   hasSpoilers: boolean;
   author: ProfileSummary | null;
   postCount: number;
+  /** Someone else has written here since the viewer last opened it. Always false without a seat. */
+  unread: boolean;
   createdAt: number;
   /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
   held?: boolean;
+}
+
+/** The reactions a post takes from anyone who can read it. */
+export const POST_REACTIONS = ["like", "love", "laugh", "wow", "sad"] as const;
+/** And the one the people leading its read give: "Good point". */
+export const LEADER_REACTION = "good_point";
+export type PostReaction = (typeof POST_REACTIONS)[number] | typeof LEADER_REACTION;
+export interface PostReactionCount {
+  kind: PostReaction;
+  count: number;
+  mine: boolean;
 }
 
 export interface ReadPostItem {
@@ -137,7 +150,12 @@ export interface ReadPostItem {
   content: string;
   hasSpoiler: boolean;
   isPinned: boolean;
+  isEdited: boolean;
+  /** It carries a picture: GET /posts/:id/photo, through the gate like the post. */
+  hasPhoto: boolean;
   author: ProfileSummary | null;
+  /** Every kind given, the viewer's own marked. `likeCount` and `likedByMe` are its "like" alone. */
+  reactions: PostReactionCount[];
   likeCount: number;
   likedByMe: boolean;
   createdAt: number;
@@ -167,10 +185,17 @@ export interface CreateReadThreadInput {
   hasSpoilers?: boolean;
 }
 
+export interface EditPostInput {
+  content: string;
+  hasSpoiler?: boolean;
+}
+
 export interface CreatePostInput {
   content: string;
   parentPostId?: string;
   hasSpoiler?: boolean;
+  /** From POST /posts/photos. Refused in a book's forum. */
+  imageKey?: string;
 }
 
 /** DELETE of another person's note, post or thread by a leader. */

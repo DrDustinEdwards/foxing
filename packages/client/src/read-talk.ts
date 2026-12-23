@@ -96,8 +96,8 @@ export function useCreateThread() {
 export function useCreatePost() {
   const api = useApi();
   return useWrite<W.CreatePostInput & Required<Place>, { post: W.ReadPostItem }>({
-    write: ({ threadId, content, parentPostId, hasSpoiler }) =>
-      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler }),
+    write: ({ threadId, content, parentPostId, hasSpoiler, imageKey }) =>
+      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler, imageKey }),
     invalidates: shows,
   });
 }
@@ -149,11 +149,12 @@ export function useRemovePost() {
   });
 }
 
+/** A reaction on a post, given or taken back: `kind` is one of POST_REACTIONS, or LEADER_REACTION from the people leading. "like" when left out. */
 export function useLikePost() {
   const api = useApi();
-  return useWrite<Required<Place> & { postId: string; on: boolean }>({
-    write: ({ postId, on }) => {
-      const body = { targetType: "club_post", targetId: postId, kind: "like" };
+  return useWrite<Required<Place> & { postId: string; on: boolean; kind?: W.PostReaction }>({
+    write: ({ postId, on, kind = "like" }) => {
+      const body = { targetType: "club_post", targetId: postId, kind };
       return on ? api.put("/reactions", body) : api.delete("/reactions", body);
     },
     invalidates: shows,
@@ -335,3 +336,7 @@ export function useReadLive(readId: string | null) {
 
   return { presence, connected };
 }
+
+// For post-edits.ts, which is this file's own and outside the barrel.
+export { talk as talkKeys, shows as talkShows };
+export type { Place as TalkPlace };

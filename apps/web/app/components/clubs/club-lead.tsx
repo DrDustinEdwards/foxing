@@ -70,13 +70,13 @@ function Details({ page }: { page: LedClub }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
-    const { about, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    if (await update.run({ clubId: club.id, ...fields, about: about || null })) setSaved(true);
+    if (await update.run({ clubId: club.id, ...clubFieldsFrom(new FormData(e.currentTarget)) }))
+      setSaved(true);
   }
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
-      <ClubFields club={club} />
+      <ClubFields club={club} leading={page.leading} />
       <SubmitRow
         disabled={update.pending}
         pending={update.pending}
@@ -139,7 +139,7 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
       </div>
 
       {leading.joinCode ? (
-        <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />
+        <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
       ) : null}
 
       {isLeader ? (
@@ -172,7 +172,8 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
             open={asking.subject !== null}
             title={`Close ${club.name}?`}
             body={[
-              "Its members, discussions, polls and meetings go with it. This cannot be undone.",
+              "Nobody can find or open it once it is closed.",
+              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls and meetings are gone for good.",
             ]}
             action="Close the club"
             cancelLabel="Keep it"

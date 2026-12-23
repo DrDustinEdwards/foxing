@@ -2,6 +2,8 @@
 // route then closes the live sockets of a seat that stopped being one. A paid seat is never made active here: it waits in
 // `pending_payment` until Stripe says paid (order-events.ts).
 import { toDate } from "@dustinedwards/site-runtime/time";
+import type * as W from "@foxing/types";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db";
 import type { ClubMemberRole, ClubMemberStatus } from "../enums";
 import { emit, type EventActor } from "../events";
@@ -9,12 +11,14 @@ import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { blockedWithLeaders } from "../repositories/safety";
+import { annotations, clubPosts, clubThreads } from "../schema";
 import type { JoinReadInput } from "../validators/reads";
 import { isClubMember, memberJoined, memberLeft, requireFreeToGo } from "./book-clubs";
 import { requireActive, requireClub, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 import { isJoinable, readState } from "./reads";
+import { assertAllowed } from "./word-filter";
 
 type Seat = clubsRepo.ClubMember;
 type Read = clubsRepo.Club;
@@ -80,6 +84,7 @@ export async function joinRead(
     throw domainErrors.quota(`You can be in ${JOINED_LIMIT} unfinished reads at a time.`);
   }
   const choices = await seatChoices(db, actor.userId, input, now);
+  const asked = answersTo(read, input, existing);
 
   const taken = await clubsRepo.countActiveMembers(db, readId);
   // The leader's own seat is not one the class's payer bought.
@@ -101,6 +106,7 @@ export async function joinRead(
   });
   const seat = await clubsRepo.setMemberStatus(db, readId, actor.userId, status, {
     ...choices,
+    ...asked,
     payBy: status === "pending_payment" ? new Date(now.getTime() + membership.SEAT_HOLD_MS) : null,
   });
 
@@ -120,6 +126,48 @@ export async function joinRead(
     });
   }
   return seat as Seat;
+}
+
+/**
+ * What a read or club asks of a person who joins: its rules agreed to, and an answer to each of the leader's questions. A person who
+ * agreed before (they left and came back) is not asked to agree again.
+ */
+function answersTo(read: Read, input: JoinReadInput, existing: Seat | null) {
+  if (read.rules && !input.agreeRules && !existing?.rulesAgreedAt)
+    throw domainErrors.validation("Agree to the rules to join.");
+  const questions = read.joinQuestions ?? [];
+  const answers = questions.map((_, i) => input.answers?.[i]?.trim() ?? "");
+  if (answers.some((answer) => !answer))
+    throw domainErrors.validation("Answer the leader's questions to join.");
+  assertAllowed(...answers);
+  return {
+    ...(questions.length > 0 && { joinAnswers: answers }),
+    ...(read.rules && input.agreeRules && { rulesAgreedAt: new Date() }),
+  };
+}
+
+/** GET /reads/:id/joining: the rules and questions, for anyone who could join, and the welcome for a person with a seat. */
+export async function joinAsks(
+  db: Db,
+  idOrSlug: string,
+  viewerId: string,
+  code?: string,
+): Promise<W.JoinAsks> {
+  const read =
+    (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
+  const seat = read && (await clubsRepo.getMembership(db, read.id, viewerId));
+  const hidden =
+    !read?.publishedAt ||
+    read.isForum ||
+    seat?.status === "banned" ||
+    (read.visibility === "private" && !seat && code !== read.joinCode);
+  if (hidden || (await blockedWithLeaders(db, viewerId, read.id)))
+    throw domainErrors.notFound("Read not found.");
+  return {
+    rules: read.rules,
+    questions: read.joinQuestions ?? [],
+    welcome: membership.isActiveMember(seat?.status) ? read.welcome : null,
+  };
 }
 
 export async function joinByCode(
@@ -156,6 +204,7 @@ export async function leaveRead(
   actor: EventActor,
   readId: string,
   billing: SeatBilling,
+  keepWriting = true,
 ): Promise<string[]> {
   const read = await requireClub(db, readId);
   const seat = await clubsRepo.getMembership(db, readId, actor.userId);
@@ -173,7 +222,40 @@ export async function leaveRead(
     shareEmail: false,
     shareEmailAt: null,
   });
-  return [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
+  const left = [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
+  if (!keepWriting) await takeDownOwn(db, actor.userId, left);
+  return left;
+}
+
+/**
+ * A person leaving takes what they wrote with them: their posts in these reads show as taken down, and the notes they shared with
+ * them become their own again. A discussion they started stays, with its title, for the people who answered in it.
+ */
+async function takeDownOwn(db: Db, userId: string, readIds: string[]) {
+  const mine = db
+    .select({ id: clubThreads.id })
+    .from(clubThreads)
+    .where(inArray(clubThreads.clubId, readIds));
+  await db
+    .update(clubPosts)
+    .set({ isRemoved: true, removedAt: new Date(), removedBy: userId })
+    .where(
+      and(
+        eq(clubPosts.authorId, userId),
+        eq(clubPosts.isRemoved, false),
+        inArray(clubPosts.threadId, mine),
+      ),
+    );
+  await db
+    .update(annotations)
+    .set({ visibility: "private" })
+    .where(
+      and(
+        eq(annotations.userId, userId),
+        inArray(annotations.clubId, readIds),
+        ne(annotations.visibility, "private"),
+      ),
+    );
 }
 
 async function waiting(db: Db, actor: EventActor, readId: string, targetUserId: string) {

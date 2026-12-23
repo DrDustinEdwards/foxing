@@ -11,8 +11,11 @@ import {
   createPollInput,
   createPostInput,
   createThreadInput,
+  editPostInput,
   pinInput,
+  postPhotos,
   readGate,
+  readPosts,
   readTalk,
   removeInput,
   revealChapter,
@@ -71,7 +74,7 @@ readTalkRoutes.post("/reads/:id/chapters/:chapterId/reveal", rateLimit("write"),
 readTalkRoutes.post("/reads/:id/chapters/:chapterId/posts", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createPostInput);
-  const { post, threadId, readId, live } = await readTalk.createChapterPost(
+  const { post, threadId, readId, live } = await readPosts.createChapterPost(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -136,7 +139,7 @@ readTalkRoutes.get("/threads/:id", async (c) => {
 readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createPostInput);
-  const { post, readId, live } = await readTalk.createPost(
+  const { post, readId, live } = await readPosts.createPost(
     c.get("db"),
     actor,
     c.req.param("id"),
@@ -146,10 +149,50 @@ readTalkRoutes.post("/threads/:id/posts", rateLimit("write"), async (c) => {
   return c.json({ post }, 201);
 });
 
+// A post's one picture: sent first as the raw bytes of the request, then named by the post. Served only to who may read the post.
+readTalkRoutes.post("/posts/photos", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  if (!c.env.MEDIA) throw errors.serviceUnavailable("Pictures are not set up.");
+  if (Number(c.req.header("Content-Length")) > postPhotos.PHOTO_MAX_BYTES)
+    throw errors.tooLarge("That picture is over 5 MB.");
+  return c.json(await postPhotos.addPostPhoto(c.env.MEDIA, session.id, c.req.raw.body), 201);
+});
+
+readTalkRoutes.get("/posts/:id/photo", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const id = c.req.param("id");
+  const photo =
+    c.env.MEDIA && (await readPosts.postViewer(db, session.id, id))
+      ? await postPhotos.postPhoto(db, c.env.MEDIA, id)
+      : null;
+  if (!photo) throw errors.notFound("Post not found.");
+  return new Response(photo.body, {
+    headers: {
+      "Content-Type": photo.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
+
+readTalkRoutes.patch("/posts/:id", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, editPostInput);
+  const { post, readId, live } = await readPosts.editPost(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    input,
+  );
+  await tellRead(c, readId, live);
+  return c.json({ post });
+});
+
 // Its writer removes it; a leader takes another person's down, and may say why. Pins are the leaders'.
 for (const [path, remove, pin] of [
   ["/threads/:id", readTalk.removeThread, readTalk.pinThread],
-  ["/posts/:id", readTalk.removePost, readTalk.pinPost],
+  ["/posts/:id", readPosts.removePost, readPosts.pinPost],
 ] as const) {
   readTalkRoutes.delete(path, rateLimit("write"), async (c) => {
     const session = requireSession(c);

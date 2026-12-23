@@ -8,7 +8,7 @@ import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { books, clubs } from "../schema";
-import { isBookClub, startClubRead } from "./book-clubs";
+import { clubLets, isBookClub, startClubRead } from "./book-clubs";
 import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
@@ -62,8 +62,8 @@ export async function createPoll(
   input: clubsRepo.NewClubPoll,
 ): Promise<clubsRepo.ClubPoll> {
   const read = await requireClub(db, readId);
-  // In a book club any member starts one; in a read, its leaders.
-  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
+  // In a book club any member starts one, unless its leader keeps that to the leaders; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, clubLets(read, "poll") ? "post" : "leads");
   assertAllowed(input.title, input.description, ...input.options.map((o) => o.label));
   if (input.closesAt && input.closesAt <= Date.now())
     throw domainErrors.validation("Choose a closing time that has not passed.");
@@ -190,8 +190,8 @@ export async function createMeeting(
   input: Parameters<typeof clubsRepo.createMeeting>[3],
 ): Promise<clubsRepo.ClubMeeting> {
   const read = await requireClub(db, readId);
-  // In a book club any member starts one; in a read, its leaders.
-  await seatIn(db, actor.userId, readId, isBookClub(read) ? "post" : "leads");
+  // In a book club any member starts one, unless its leader keeps that to the leaders; in a read, its leaders.
+  await seatIn(db, actor.userId, readId, clubLets(read, "schedule") ? "post" : "leads");
   assertAllowed(input.title, input.description, input.locationName, input.locationAddress);
   const meeting = await clubsRepo.createMeeting(db, readId, actor.userId, input);
   await emit(db, "club.meeting.created", actor, {
