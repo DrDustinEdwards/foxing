@@ -290,6 +290,8 @@ async function openEngine(opts: CreateEngineOptions): Promise<ReaderEngine> {
     customEvent: () => {},
     handleLocator: () => false,
     textSelected: (sel) => {
+      // A double click on blank space selects a space or a line break: no passage.
+      if (!sel.text.trim()) return;
       const base = sel.locator ? serialize(sel.locator) : null;
       if (!base) return;
       const ctx = readSelectionContext(container);

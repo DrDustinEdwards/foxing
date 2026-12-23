@@ -284,7 +284,12 @@ export function SelectionToolbar({
     >
       <Swatches onPick={(c) => onColor(c, share)} disabled={saving} />
       <span className="fx-reader-popovers-label-8" aria-hidden />
-      <button type="button" onClick={() => onNote(share)} className="fx-reader-popovers-btn-6">
+      <button
+        type="button"
+        onClick={() => onNote(share)}
+        disabled={saving}
+        className="fx-reader-popovers-btn-6"
+      >
         Note
       </button>
       <button type="button" onClick={onExplain} className="fx-reader-popovers-btn-6">
@@ -347,6 +352,8 @@ export function NoteComposer({
       <textarea
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- composer opens on explicit user action
         autoFocus
+        // Words typed after Save would be lost when the box closes.
+        readOnly={saving}
         value={draft.text}
         onChange={(e) => onChange({ text: e.target.value })}
         placeholder="Add a note"

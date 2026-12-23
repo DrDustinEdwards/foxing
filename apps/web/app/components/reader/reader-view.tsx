@@ -3,7 +3,7 @@
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { newId } from "capsomer/behavior/state-hooks";
 import { useRemembered } from "capsomer/react/hooks";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { annotationPct } from "@foxing/core";
 import type { DecorationRect } from "~/lib/reader/engine.client";
 import { enrichSelectionLocator, type Locator, onPage } from "~/lib/reader/locator";
@@ -77,6 +77,10 @@ export function ReaderView(props: ReaderViewProps) {
   const [pct, setPct] = useState(annotationPct(initialLocator) ?? 0);
   const [chapterEnd, setChapterEnd] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
+  const openNow = useRef(open);
+  useLayoutEffect(() => {
+    openNow.current = open;
+  });
   const [panel, setPanel] = useState<"toc" | "type" | "signIn" | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set());
 
@@ -167,12 +171,19 @@ export function ReaderView(props: ReaderViewProps) {
     }
   };
 
+  /** For a write that has just finished: closes what it was about, and leaves anything the reader has opened since. */
+  const closeIfOpen = (what: "passage" | "mark", id: string) => {
+    const now = openNow.current;
+    if (now?.id === id && (now.kind === "mark") === (what === "mark")) close();
+  };
+
   const saveMark = async ({ id, quote, locator }: Picked, { color, text, share }: NoteDraft) => {
     if (!requireSignIn()) return;
     const body = text.trim() || undefined;
     const type = body ? ("note" as const) : ("highlight" as const);
     // On a failure what was picked and typed stays, to try again.
-    if (await persistAnnotation({ id, type, locator, color, body, quote, share })) close();
+    if (await persistAnnotation({ id, type, locator, color, body, quote, share }))
+      closeIfOpen("passage", id);
   };
 
   const toggleBookmark = () => {
@@ -319,7 +330,8 @@ export function ReaderView(props: ReaderViewProps) {
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => writes.toggleLike(attribution)}
           onReply={(body) => writes.postReply(attribution, body)}
-          onClose={close}
+          // Also called once a block of its writer is saved.
+          onClose={() => closeIfOpen("mark", attribution.id)}
         />
       ) : null}
 
