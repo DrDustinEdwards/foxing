@@ -17,9 +17,13 @@ import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { excerpt, htmlToText } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
+import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+
+// For signed-in readers only, and its own file, so the page a search engine and a signed-out visitor get does not carry it.
+const ReadTogether = lazy(() => import("~/components/reads/read-together"));
 
 async function textHtml(body: string | null): Promise<string | null> {
   if (!body) return null;
@@ -74,6 +78,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return data(
     {
       community,
+      // Listed reads of the book, a book club's among them.
+      reads: page.reads.map((r) => ({
+        to: `/reads/${r.slug ?? r.id}`,
+        title: r.title,
+        club: r.club?.name ?? null,
+        seatsTaken: r.seatsTaken,
+      })),
       readable,
       awards,
       related,
@@ -142,7 +153,7 @@ function readingTime(words: number | null): string | null {
 
 export default function BookDetail({ loaderData }: Route.ComponentProps) {
   const { book, awards, related, buys, readable, descriptionHtml, notes } = loaderData;
-  const { signedIn, bookId, loginHref } = loaderData;
+  const { signedIn, bookId, loginHref, reads } = loaderData;
   const mine = useMyBook(bookId, loaderData.myBook, signedIn).data;
   const shelves = useShelves(loaderData.shelves).data;
   const time = readingTime(book.wordCount);
@@ -199,6 +210,11 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 <Button to={`/books/${book.slug}/talk`} variant="secondary">
                   Talk about this book
                 </Button>
+                {signedIn ? (
+                  <Suspense fallback={null}>
+                    <ReadTogether bookId={bookId} />
+                  </Suspense>
+                ) : null}
                 {buys.map((b) => (
                   <ButtonLink
                     key={b.retailer}
@@ -278,6 +294,30 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     </details>
                   ))}
                 </div>
+              ) : null}
+
+              {reads.length > 0 ? (
+                <section className="cap-stack" data-gap="3">
+                  <h2 className="fx-book-detail-title-2">Being read together</h2>
+                  <ul className="fx-book-detail-stack-2">
+                    {reads.map((r) => (
+                      <li key={r.to} className="cap-text" data-size="small" data-face="ui">
+                        <Link to={r.to} className="link">
+                          {r.title}
+                        </Link>
+                        <span className="cap-text" data-tone="dim">
+                          {r.club ? ` · ${r.club}` : ""} · {r.seatsTaken}{" "}
+                          {r.seatsTaken === 1 ? "reader" : "readers"}
+                        </span>
+                      </li>
+                    ))}
+                    <li className="cap-text" data-size="small" data-face="ui">
+                      <Link to={`/reads?q=${encodeURIComponent(book.title)}`} className="link">
+                        Every read of this book
+                      </Link>
+                    </li>
+                  </ul>
+                </section>
               ) : null}
 
               {book.subjects.length > 0 ? (

@@ -19,7 +19,7 @@ import {
   clubs,
   notifications,
 } from "../schema";
-import type { UpdateReadInput } from "../validators/reads";
+import type { UpdateBookClubInput, UpdateReadInput } from "../validators/reads";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
@@ -48,13 +48,19 @@ export function readState(read: Dates, span: ChapterSpan | undefined, nowMs: num
   return span?.first && span.first.getTime() <= nowMs ? "running" : "open";
 }
 
+/** When a finished read ended: the day its leader closed it, or two weeks after its last chapter opened. */
+export function finishedAtMs(read: Dates, span: ChapterSpan | undefined): number | null {
+  if (read.finishedAt) return read.finishedAt.getTime();
+  return span?.last ? span.last.getTime() + FINISHES_AFTER_MS : null;
+}
+
 /** People may join while a read is open or running, and a finished one only when it is self-paced. */
 export function isJoinable(read: Dates, state: ReadState): boolean {
   return state === "open" || state === "running" || (state === "finished" && read.selfPaced);
 }
 
 /** A read's book is a classic, a listing, or the leader's own release. An upload is its uploader's alone and never a read's book. */
-async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
+export async function usableBook(db: Db, userId: string, bookId: string): Promise<void> {
   const [book] = await db
     .select({
       sourceType: books.sourceType,
@@ -70,7 +76,11 @@ async function usableBook(db: Db, userId: string, bookId: string): Promise<void>
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
 }
 
-function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
+/** A read's changes; a book club's own row may also take yearly dues and its own links (validators: updateBookClubInput). */
+type ReadPatch = Omit<UpdateReadInput, "price"> &
+  Pick<UpdateBookClubInput, "price" | "shopUrl" | "websiteUrl">;
+
+function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const { price } = input;
   const set: Partial<typeof clubs.$inferInsert> = {
     name: input.title,
@@ -86,6 +96,11 @@ function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
     pace: input.pace,
     selfPaced: input.selfPaced,
     adultsOnly: input.adultsOnly,
+    joinQuestions: input.joinQuestions,
+    rules: input.rules,
+    welcome: input.welcome,
+    shopUrl: input.shopUrl,
+    websiteUrl: input.websiteUrl,
     ...(price !== undefined && {
       priceCents: price?.cents ?? null,
       currency: price?.currency ?? null,
@@ -102,7 +117,13 @@ export async function createRead(
   input: z.infer<typeof createReadInput>,
   invite: string[] = [],
 ): Promise<Read> {
-  assertAllowed(input.title, input.about);
+  assertAllowed(
+    input.title,
+    input.about,
+    input.rules,
+    input.welcome,
+    ...(input.joinQuestions ?? []),
+  );
   if ((await readsRepo.countOpenReads(db, actor.userId)).leading >= LEADING_LIMIT) {
     throw domainErrors.quota(`You can lead ${LEADING_LIMIT} unfinished reads at a time.`);
   }
@@ -126,12 +147,18 @@ export async function updateRead(
   db: Db,
   actor: EventActor,
   readId: string,
-  patch: UpdateReadInput,
+  patch: ReadPatch,
   billing: SeatBilling,
   now = new Date(),
 ): Promise<Read> {
   const read = await requireClub(db, readId);
-  assertAllowed(patch.title, patch.about);
+  assertAllowed(
+    patch.title,
+    patch.about,
+    patch.rules,
+    patch.welcome,
+    ...(patch.joinQuestions ?? []),
+  );
   if (read.creatorId !== actor.userId) {
     await requireModerator(db, readId, actor.userId);
     if (Object.keys(patch).some((key) => key !== "about")) {
@@ -177,9 +204,12 @@ export async function publishNeeds(
   billing: Pick<SeatBilling, "payoutsEnabled">,
 ) {
   const needs: PublishNeed[] = [];
-  if (!read.currentBookId) needs.push("book");
-  const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
-  if (chapters === 0) needs.push("chapters");
+  // A book club (book-clubs.ts) is published as it is made and has no book of its own.
+  if (!read.publishedAt || read.currentBookId || read.clubId) {
+    if (!read.currentBookId) needs.push("book");
+    const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
+    if (chapters === 0) needs.push("chapters");
+  }
   if (read.priceCents && !(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
   if (read.priceCents || read.adultsOnly) {
     if (!(await getProfileById(db, read.creatorId))?.adultConfirmedAt) needs.push("adult");
@@ -187,7 +217,7 @@ export async function publishNeeds(
   return needs;
 }
 
-function requirePublishable(needs: PublishNeed[]): void {
+export function requirePublishable(needs: PublishNeed[]): void {
   if (needs.includes("book")) throw domainErrors.validation("Choose the read's book first.");
   if (needs.includes("chapters")) throw domainErrors.validation("Add a chapter to the read first.");
   if (needs.includes("adult")) throw domainErrors.adultRequired();
@@ -240,6 +270,20 @@ export async function finishRead(
   const finished = await clubsRepo.updateClub(db, readId, { finishedAt: now });
   await billing.closeReadBilling(readId, "finished");
   return finished ?? read;
+}
+
+/**
+ * The leader reopens a read they finished: its seats are as they were and people can join again. Not a read with monthly seats,
+ * whose charging stopped when it was finished and is not started again from here.
+ */
+export async function reopenRead(db: Db, actor: EventActor, readId: string): Promise<Read> {
+  const read = await running(db, actor, readId);
+  if (!read.finishedAt) return read;
+  if (read.priceCents && read.priceKind === "monthly")
+    throw domainErrors.conflict(
+      "A read with monthly seats cannot be reopened. Start the next read with the same people.",
+    );
+  return (await clubsRepo.updateClub(db, readId, { finishedAt: null })) ?? read;
 }
 
 /** The seats still waiting for one: these end with the read whatever it costs. */

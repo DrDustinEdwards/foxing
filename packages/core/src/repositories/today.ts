@@ -38,6 +38,7 @@ export type SeatRead = {
   selfPaced: boolean;
   status: string;
   joinedAt: Date | null;
+  notify: string;
 };
 
 /** The running reads each of these people holds a seat in. */
@@ -53,6 +54,7 @@ export async function seatedReads(db: Db, userIds: string[]): Promise<SeatRead[]
       selfPaced: clubs.selfPaced,
       status: clubMembers.status,
       joinedAt: clubMembers.joinedAt,
+      notify: clubMembers.notify,
     })
     .from(clubMembers)
     .innerJoin(clubs, eq(clubs.id, clubMembers.clubId))

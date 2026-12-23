@@ -21,7 +21,7 @@ export function ClubMeetingCard({
 }: {
   m: W.ClubMeetingItem;
   canRsvp: boolean;
-  onRsvp: (meetingId: string, status: W.RsvpStatus) => void;
+  onRsvp: (meetingId: string, status: W.RsvpAnswer) => void;
 }) {
   const colors = useColors();
   return (

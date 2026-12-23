@@ -1,5 +1,15 @@
 // A read in a line of plain words: who leads it, where it stands, what a seat costs.
-import type { ProfileSummary, ReadCard, ReadPrice, TodayRead } from "@foxing/types";
+import type { PostReaction, ProfileSummary, ReadCard, ReadPrice, TodayRead } from "@foxing/types";
+
+/** A post's reactions as both apps show them: the mark on the button and the word a screen reader says. */
+export const REACTION_WORDS: Record<PostReaction, { mark: string; label: string }> = {
+  like: { mark: "👍", label: "Like" },
+  love: { mark: "❤️", label: "Love" },
+  laugh: { mark: "😄", label: "Funny" },
+  wow: { mark: "😮", label: "Surprised" },
+  sad: { mark: "😢", label: "Sad" },
+  good_point: { mark: "★", label: "Good point" },
+};
 
 export const personName = (p: ProfileSummary | null) => p?.displayName ?? p?.username ?? "A reader";
 
@@ -11,6 +21,7 @@ export const money = (cents: number, currency: string) =>
 export function priceWords(price: ReadPrice | null): string {
   if (!price || price.kind === "group") return "Free";
   const amount = money(price.cents, price.currency);
+  if (price.kind === "yearly") return `${amount} a year`;
   return price.kind === "monthly" ? `${amount} a month` : amount;
 }
 

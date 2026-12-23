@@ -1,13 +1,15 @@
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
-  useBillingPortal,
+  usePayDue,
   usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
 import type { PeoplePage, ReadNotificationPrefs } from "@foxing/types";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRevalidator, useSearchParams } from "react-router";
+import { UpdateCard, usePortal } from "~/components/update-card";
 import { Card, inputClass, SubmitRow, ToggleRow } from "./settings-card";
 import { NativeSelect } from "capsomer/react/select-native";
 import { ThemeSwitch } from "capsomer/react/theme-switch";
@@ -19,27 +21,37 @@ import { CloseFriendToggle } from "~/components/social/close-friend-toggle";
 export function BillingSection({
   tier,
   status,
+  byStripe,
   periodEndLabel,
   onUpgrade,
 }: {
   tier: "free" | "plus";
   status: string | null;
+  /** Plus was bought on the web, so its card is Stripe's to change; a store's is changed in the store. */
+  byStripe: boolean;
   periodEndLabel: string | null;
   onUpgrade: (() => void) | null;
 }) {
-  const portal = useBillingPortal();
-  const [leaving, setLeaving] = useState(false);
-  const pending = portal.pending || leaving;
-  const { error } = portal;
+  const portal = usePortal();
   const isPlus = tier === "plus";
-
-  async function manage() {
-    const r = await portal.run();
-    if (r) {
-      setLeaving(true);
-      window.location.assign(r.url);
-    }
-  }
+  const failed = status === "past_due" || status === "unpaid";
+  // Back from saving a new card at Stripe: what is owed is paid with it, once.
+  const [params, setParams] = useSearchParams();
+  const backWithCard = params.get("billing") === "card";
+  const payDue = usePayDue();
+  const { revalidate } = useRevalidator();
+  const [owed, setOwed] = useState<number | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!backWithCard || asked.current) return;
+    asked.current = true;
+    setParams({}, { replace: true });
+    void payDue.run().then((r) => {
+      if (!r) return;
+      setOwed(r.owed);
+      void revalidate();
+    });
+  }, [backWithCard, payDue, revalidate, setParams]);
 
   return (
     <Card title="Plan">
@@ -51,15 +63,16 @@ export function BillingSection({
               <span className="cap-text" data-tone="ink" data-weight="strong">
                 Foxing Plus
               </span>
-              {status ? ` (${status})` : ""}.{periodEndLabel ? ` Renews ${periodEndLabel}.` : ""}
+              .{periodEndLabel && !failed ? ` Renews ${periodEndLabel}.` : ""}
             </p>
+            {failed && byStripe && owed !== 0 ? <UpdateCard what="Foxing Plus" /> : null}
             <button
               type="button"
-              onClick={() => void manage()}
-              disabled={pending}
+              onClick={() => void portal.open()}
+              disabled={portal.pending}
               className="cap-btn"
             >
-              {pending ? "Opening..." : "Manage billing"}
+              {portal.pending ? "Opening..." : "Manage billing"}
             </button>
           </>
         ) : (
@@ -84,7 +97,14 @@ export function BillingSection({
             ) : null}
           </>
         )}
-        <FormError error={error} />
+        {owed === null ? null : (
+          <p className="cap-text" data-size="small" role="status">
+            {owed === 0
+              ? "Your new card is saved."
+              : "Your card was not charged. Try another card."}
+          </p>
+        )}
+        <FormError error={portal.error ?? payDue.error} />
       </div>
     </Card>
   );

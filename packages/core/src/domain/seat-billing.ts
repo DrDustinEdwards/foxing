@@ -4,6 +4,7 @@ import type { Db } from "../db";
 import { clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
 import { chapterSpans } from "../repositories/reads";
 import type { SeatBilling } from "./club-guards";
+import * as clubMoney from "./club-money";
 import * as orders from "./orders";
 import type { Money } from "./orders";
 import { refundable } from "./refund-rule";
@@ -12,11 +13,20 @@ import { each, leaderLeaves } from "./settle";
 
 export function seatBilling(m: Money, isAdmin: (email: string) => boolean): SeatBilling {
   return {
-    refundSeat: (readId, userId) => orders.refundSeat(m, readId, userId),
-    stopSeatBilling: (readId, userId) => stopSeatBilling(m, readId, userId),
+    // Whoever goes, removed or of their own accord, takes their tickets to its coming meetings back with them.
+    async refundSeat(readId, userId) {
+      await orders.refundTickets(m, readId, userId);
+      return orders.refundSeat(m, readId, userId);
+    },
+    async stopSeatBilling(readId, userId) {
+      await orders.refundTickets(m, readId, userId);
+      await stopSeatBilling(m, readId, userId);
+    },
     closeReadBilling: (readId, why) => orders.closeReadBilling(m, readId, why),
     refundOnCancel: (readId) => refundOnCancel(m.db, readId),
     leaderLeaves: (userId) => leaderLeaves(m, userId),
+    refundTicket: (meetingId, userId) => clubMoney.refundTicket(m, meetingId, userId),
+    closeMeetingBilling: (meetingId) => clubMoney.closeMeetingBilling(m, meetingId),
     payoutsEnabled: async (userId) => (await paymentsRepo.paysTo(m.db, userId, isAdmin)) !== null,
     async leaderChanged(readId, toUserId) {
       const pays = await paymentsRepo.paysTo(m.db, toUserId, isAdmin);
@@ -56,7 +66,8 @@ async function refundOnCancel(db: Db, clubId: string): Promise<number> {
   for (const order of live) {
     // Newest first, so the first payment found for an order is its newest.
     const payment = payments.find((p) => p.orderId === order.id) ?? null;
-    cents += await refundable(db, order, payment, "canceled", now, known);
+    if (order.provider === "stripe")
+      cents += await refundable(db, order, payment, "canceled", now, known);
   }
   return cents;
 }

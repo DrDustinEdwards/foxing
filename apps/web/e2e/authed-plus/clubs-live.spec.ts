@@ -34,9 +34,12 @@ test.describe("clubs live layer (signed in, plus)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     if (!clubSlug) return;
     const headers = { origin: baseURL ?? "" };
-    const found = await page.request.get(`/api/v1/reads/${clubSlug}`, { headers });
-    const id = found.ok() ? ((await found.json()) as { read?: { id?: string } }).read?.id : null;
-    if (id) await page.request.delete(`/api/v1/reads/${id}`, { headers });
+    // A book club is not a read: the read routes answer 404 for it, so it is found and closed by the club routes.
+    const found = await page.request.get(`/api/v1/clubs/${clubSlug}`, { headers });
+    expect(found.ok(), "the test club was not found to clean up").toBe(true);
+    const { club } = (await found.json()) as { club: { id: string } };
+    const closed = await page.request.delete(`/api/v1/clubs/${club.id}`, { headers });
+    expect(closed.ok(), "the test club was not closed").toBe(true);
     clubSlug = "";
   });
 
@@ -56,6 +59,12 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(page).toHaveURL(/\/clubs\/(?!new$)[a-z0-9-]+$/);
     clubSlug = page.url().split("/").at(-1) ?? "";
     const clubUrl = page.url();
+    // The club's year page opens for its members: nothing in it on the club's first day.
+    await page.getByRole("link", { name: /^our year$/i }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: new RegExp(`^Live Club ${suffix} in \\d{4}$`) }),
+    ).toBeVisible();
+    await expect(page.getByText("Nothing from this year yet.")).toBeVisible();
     await gotoLive(page, clubUrl);
 
     // Start a thread and open it.
@@ -72,7 +81,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(pageB.getByRole("heading", { name: /opening chapter/i })).toBeVisible();
 
     // A posts; B, already listening, should see it arrive live (no manual reload).
-    const postText = `live-post-${suffix}`;
+    const postText = `The first chapter pulled me right in. Read ${suffix}.`;
     await page.getByLabel("Add a reply").fill(postText);
     await page.getByRole("button", { name: /^post reply$/i }).click();
     await expect(page.getByText(postText)).toBeVisible();
@@ -128,5 +137,35 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(ranked.getByRole("button", { name: /^change my vote$/i })).toBeVisible();
     await ranked.getByRole("button", { name: /^close poll$/i }).click();
     await expect(ranked.getByText("Romola won.")).toBeVisible();
+
+    // A meeting with a place, a video link and room for one: answered, changed, then called off.
+    const meetings = page.locator("#meetings");
+    await meetings.getByRole("button", { name: /^add$/i }).click();
+    await page.getByLabel("What is the meeting?").fill("First meeting");
+    await page
+      .getByLabel("Starts")
+      .fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 16));
+    await page.getByLabel("Where").selectOption("hybrid");
+    await page.getByLabel("Place", { exact: true }).fill("The Owl Cafe");
+    await page.getByLabel("Video link").fill("https://example.com/call");
+    await page.getByLabel(/how many can come/i).fill("1");
+    await page.getByRole("button", { name: /^schedule$/i }).click();
+    const meeting = meetings.locator("li").filter({ hasText: "First meeting" });
+    await expect(meeting.getByText("The Owl Cafe")).toBeVisible();
+    await expect(meeting.getByRole("link", { name: /join the video call/i })).toHaveAttribute(
+      "href",
+      "https://example.com/call",
+    );
+    await meeting.getByRole("button", { name: "Going" }).click();
+    await expect(meeting.getByText("1 of 1 places taken")).toBeVisible();
+    await meeting.getByLabel("What are you bringing?").fill("the wine");
+    await meeting.getByRole("button", { name: "Save" }).click();
+    await expect(meeting.getByText("(the wine)")).toBeVisible();
+    await meeting.getByRole("button", { name: "Change" }).click();
+    await page.getByLabel("Place", { exact: true }).fill("Upstairs room");
+    await meetings.getByRole("button", { name: /^save$/i }).click();
+    await expect(meeting.getByText("Upstairs room")).toBeVisible();
+    await meeting.getByRole("button", { name: "Call off", exact: true }).click();
+    await expect(meeting.getByText("Called off")).toBeVisible();
   });
 });

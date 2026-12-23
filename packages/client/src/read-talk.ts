@@ -2,7 +2,7 @@
 // changed, and the read's socket carries ids only: an open screen refetches what the id names.
 import { PING_FRAME, type ReadLiveMessage } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { patchAll, useLiveRoom, useSeededQuery } from "capsomer/react/data";
 import { useState } from "react";
 import { qs } from "./http";
@@ -96,8 +96,8 @@ export function useCreateThread() {
 export function useCreatePost() {
   const api = useApi();
   return useWrite<W.CreatePostInput & Required<Place>, { post: W.ReadPostItem }>({
-    write: ({ threadId, content, parentPostId, hasSpoiler }) =>
-      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler }),
+    write: ({ threadId, content, parentPostId, hasSpoiler, imageKey }) =>
+      api.post(`/threads/${threadId}/posts`, { content, parentPostId, hasSpoiler, imageKey }),
     invalidates: shows,
   });
 }
@@ -149,11 +149,12 @@ export function useRemovePost() {
   });
 }
 
+/** A reaction on a post, given or taken back: `kind` is one of POST_REACTIONS, or LEADER_REACTION from the people leading. "like" when left out. */
 export function useLikePost() {
   const api = useApi();
-  return useWrite<Required<Place> & { postId: string; on: boolean }>({
-    write: ({ postId, on }) => {
-      const body = { targetType: "club_post", targetId: postId, kind: "like" };
+  return useWrite<Required<Place> & { postId: string; on: boolean; kind?: W.PostReaction }>({
+    write: ({ postId, on, kind = "like" }) => {
+      const body = { targetType: "club_post", targetId: postId, kind };
       return on ? api.put("/reactions", body) : api.delete("/reactions", body);
     },
     invalidates: shows,
@@ -249,10 +250,24 @@ export function useCreateMeeting() {
   });
 }
 
+export function useUpdateMeeting() {
+  const api = useApi();
+  return useWrite<
+    OfRead & { meetingId: string } & W.UpdateMeetingInput,
+    { meeting: W.ReadMeeting }
+  >({
+    write: ({ readId: _read, meetingId, ...input }) => api.patch(`/meetings/${meetingId}`, input),
+    invalidates: readPage,
+  });
+}
+
 export function useCancelMeeting() {
   const api = useApi();
-  return useWrite<OfRead & { meetingId: string }, { meeting: W.ReadMeeting }>({
-    write: ({ meetingId }) => api.post(`/meetings/${meetingId}/cancel`),
+  return useWrite<
+    OfRead & { meetingId: string; scope?: W.MeetingScope },
+    { meeting: W.ReadMeeting }
+  >({
+    write: ({ meetingId, scope }) => api.post(`/meetings/${meetingId}/cancel`, { scope }),
     optimistic: ({ readId, meetingId }) => [
       patchMeeting(readId, meetingId, (m) => ({ ...m, isCancelled: true })),
     ],
@@ -260,19 +275,48 @@ export function useCancelMeeting() {
   });
 }
 
+/** An answer; `bringing` says what the person brings. The page asks again after, since a full meeting answers "waitlisted". */
 export function useRsvp() {
   const api = useApi();
-  return useWrite<OfRead & { meetingId: string; status: W.RsvpStatus }>({
-    write: ({ meetingId, status }) => api.post(`/meetings/${meetingId}/rsvp`, { status }),
-    optimistic: ({ readId, meetingId, status }) => [
-      patchMeeting(readId, meetingId, (m) => {
-        const rsvps = { ...m.rsvps };
-        if (m.myRsvp) rsvps[m.myRsvp] = Math.max(0, rsvps[m.myRsvp] - 1);
-        rsvps[status] += 1;
-        return { ...m, rsvps, myRsvp: status };
-      }),
-    ],
+  return useWrite<
+    OfRead & {
+      meetingId: string;
+      status: W.RsvpAnswer;
+      bringing?: string | null;
+    },
+    { status: W.RsvpStatus }
+  >({
+    write: ({ meetingId, status, bringing }) =>
+      api.post(`/meetings/${meetingId}/rsvp`, { status, bringing }),
     invalidates: readPage,
+  });
+}
+
+export function useMarkAttended() {
+  const api = useApi();
+  return useWrite<OfRead & { meetingId: string; userId: string; attended: boolean }>({
+    write: ({ meetingId, userId, attended }) =>
+      api.post(`/meetings/${meetingId}/attended`, { userId, attended }),
+    invalidates: readPage,
+  });
+}
+
+/** The meeting's own thread, made on first use. */
+export function useMeetingThread() {
+  const api = useApi();
+  return useWrite<OfRead & { meetingId: string }, { threadId: string }>({
+    write: ({ meetingId }) => api.post(`/meetings/${meetingId}/thread`),
+    invalidates: readPage,
+  });
+}
+
+/** What a meeting here can discuss: reads and their chapters. Asked only once the form is open. */
+export function useMeetingReads(readId: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "meeting-reads", readId],
+    queryFn: () => api.get<{ reads: W.MeetingRead[] }>(`/reads/${readId}/meeting-reads`),
+    enabled,
   });
 }
 
@@ -335,3 +379,7 @@ export function useReadLive(readId: string | null) {
 
   return { presence, connected };
 }
+
+// For post-edits.ts, which is this file's own and outside the barrel.
+export { talk as talkKeys, shows as talkShows };
+export type { Place as TalkPlace };

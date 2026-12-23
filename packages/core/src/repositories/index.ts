@@ -20,12 +20,16 @@ export type { PopularRow } from "./reader-social";
 export * as companionRepo from "./companion";
 export type { CompanionThread, CompanionMessageRow, BookAiCacheRow } from "./companion";
 
+export * as boughtRepo from "./bought";
 export * as ordersRepo from "./orders";
+export * as disputesRepo from "./disputes";
+export * as leftLeadersRepo from "./left-leaders";
 export * as paymentsRepo from "./payments";
 export * as plusRepo from "./plus";
 export type { Order, OrderPayment, LeaderAccountRow } from "./orders";
 
 export * as clubsRepo from "./clubs";
+export { sitemapClubs } from "./club-finder";
 export type {
   Club,
   ClubMember,

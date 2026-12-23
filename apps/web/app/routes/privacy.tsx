@@ -50,6 +50,7 @@ const policy = privacyPolicy({
       blocks: [
         "A club holds its members, threads, posts, polls and votes, meetings and who said they would come. Following people and adding close friends, reactions, and the activity feed and notifications built from them are stored with your account. Activity and notifications are deleted after a year.",
         "A club you created passes to the member you choose when you delete your account, so its members keep their discussions; a club with no other members is deleted.",
+        "A read's leader sees your email address only if you tick the box that shares it with them. Untick it and they stop seeing it.",
         "When you report a post, note or person, Foxing keeps the report: what you reported, the reason and any note you add. Its staff read it to decide what to do. When you block someone, Foxing keeps that so it can hide what they write from you.",
       ],
     },

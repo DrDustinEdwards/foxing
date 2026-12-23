@@ -11,6 +11,7 @@ import {
   newReadFrom,
   readInputFrom,
 } from "@foxing/client/read-form";
+import { splitByPages } from "@foxing/client/lead";
 import { formFields } from "../app/lib/read-form";
 
 function form(fields: Record<string, string>) {
@@ -32,6 +33,8 @@ const paced = {
   visibility: "public",
   seatLimit: "",
   priceKind: "free",
+  joinQuestions: " Why this book? \n\n",
+  rules: "Be kind.",
 };
 
 const read = {
@@ -44,6 +47,9 @@ const read = {
   pace: { chaptersPerOpening: 2, weekdays: [1, 4] },
   visibility: "public",
   memberApproval: false,
+  joinQuestions: ["Why this book?"],
+  rules: "Be kind.",
+  welcome: null,
   adultsOnly: false,
   seatLimit: null,
   price: null,
@@ -66,6 +72,9 @@ describe("the read's form", () => {
       adultsOnly: false,
       seatLimit: null,
       price: { cents: 650, currency: "usd", kind: "monthly" },
+      joinQuestions: ["Why this book?"],
+      rules: "Be kind.",
+      welcome: null,
     });
   });
 
@@ -86,6 +95,12 @@ describe("the read's form", () => {
 
   it("an edit sends only what changed, so an old form does not undo someone else's change", () => {
     expect(changedFields(formFields(form(paced)), read)).toEqual({});
+    expect(
+      changedFields(
+        formFields(form({ ...paced, joinQuestions: "", rules: "", welcome: "Hello." })),
+        read,
+      ),
+    ).toEqual({ joinQuestions: [], rules: null, welcome: "Hello." });
     expect(changedFields(formFields(form({ ...paced, seatLimit: "30", about: "" })), read)).toEqual(
       {
         seatLimit: 30,
@@ -161,5 +176,22 @@ describe("days, times and moments as they are typed", () => {
     expect(momentText(null)).toBe("");
     expect(momentFrom("tomorrow")).toBeNaN();
     expect(momentFrom("2027-01-15 06:30 pm")).toBeNaN();
+  });
+});
+
+describe("a print book split by pages", () => {
+  it("names each part for its pages, leaves none out and none twice", () => {
+    expect(splitByPages(300, 5)).toEqual([
+      "Pages 1 to 60",
+      "Pages 61 to 120",
+      "Pages 121 to 180",
+      "Pages 181 to 240",
+      "Pages 241 to 300",
+    ]);
+    expect(splitByPages(10, 3)).toEqual(["Pages 1 to 3", "Pages 4 to 6", "Pages 7 to 10"]);
+    expect(splitByPages(2, 2)).toEqual(["Page 1", "Page 2"]);
+    expect(splitByPages(3, 5)).toEqual([]);
+    expect(splitByPages(Number.NaN, 2)).toEqual([]);
+    expect(splitByPages(100, 0)).toEqual([]);
   });
 });

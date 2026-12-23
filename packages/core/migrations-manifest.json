@@ -50,6 +50,11 @@
     "0046_store_age_signal.sql": "8c452131bebe81ffac741d97f8e9e7aee0cd7119b58ee9315b7b030e108d0c10",
     "0047_read_adults_only.sql": "972c0a2d159c6c61021b430a647f74d86652f30cd3a1f0d59aa16eee9bf6bf5d",
     "0048_read_club.sql": "725fe98529ab01a4fbbbe16f8f35ee6d1a94ca4a6c7fc527097ab76f5ae5ca5f",
-    "0049_club_columns.sql": "550f356b25d46bbf05924a80aa31b243ae043d8aa80d2567a3a30307d091f9e0"
+    "0049_club_columns.sql": "550f356b25d46bbf05924a80aa31b243ae043d8aa80d2567a3a30307d091f9e0",
+    "0050_video_rooms.sql": "c124491df80b2ff0ea719a529623efd1c49de54d143ac1a1cfae71fd1ae30171",
+    "0052_payment_marks.sql": "583b95669a055828d67488fb49668937fbc3ee12c8f05b808297539948ac2ce9",
+    "0053_leader_money.sql": "242ee61fcd4008cb876b5e65057b6e58fbf2d1bbe167b34eb2d5ad8a0866f14b",
+    "0054_store_payments.sql": "5d37b4c9079785c3f008987705d53040564fb691c4baa86a8c18d408c5523ad2",
+    "0056_payment_tax.sql": "f7e34d82481269f4c065f91dcd4208cf8a4dbeb57ee90ee86d671671a42f239d"
   }
 }

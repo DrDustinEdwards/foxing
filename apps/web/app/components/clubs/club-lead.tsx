@@ -8,12 +8,14 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SuggestedBook } from "../book-combobox";
 import { JoinLink } from "../reads/join-link";
+import { LeadEarnings } from "../reads/lead-earnings";
 import { LeadPeople } from "../reads/lead-people";
 import { LeadReports } from "../reads/lead-reports";
 import { SubmitRow } from "../settings/settings-card";
 import { FormError } from "../ui";
 import { must } from "~/lib/read-form";
 import { ClubFields, clubFieldsFrom } from "./club-fields";
+import { ClubOwnLinks } from "./club-links";
 
 // The book search is the heaviest thing on the club's page and only its leaders use it, so it loads on demand.
 const BookCombobox = lazy(() =>
@@ -23,7 +25,7 @@ const BookCombobox = lazy(() =>
 type LedClub = BookClubMemberPage & { leading: NonNullable<BookClubMemberPage["leading"]> };
 
 /** "Pick our next book": the book becomes a read in the club, free and at each member's own speed, with a seat for every member. */
-export function PickBook({ clubId }: { clubId: string }) {
+export function PickBook({ clubId, slug }: { clubId: string; slug: string }) {
   const start = useStartClubRead();
   const [book, setBook] = useState<SuggestedBook | null>(null);
   const navigate = useNavigate();
@@ -58,6 +60,9 @@ export function PickBook({ clubId }: { clubId: string }) {
         </button>
       ) : null}
       <FormError error={start.error} />
+      <Link to={`/reads/new?club=${slug}`} className="fx-club-sections-btn-2">
+        Or set dates or a price
+      </Link>
     </div>
   );
 }
@@ -70,13 +75,13 @@ function Details({ page }: { page: LedClub }) {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaved(false);
-    const { about, ...fields } = clubFieldsFrom(new FormData(e.currentTarget));
-    if (await update.run({ clubId: club.id, ...fields, about: about || null })) setSaved(true);
+    if (await update.run({ clubId: club.id, ...clubFieldsFrom(new FormData(e.currentTarget)) }))
+      setSaved(true);
   }
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="cap-stack" data-gap="5">
-      <ClubFields club={club} />
+      <ClubFields club={club} leading={page.leading} />
       <SubmitRow
         disabled={update.pending}
         pending={update.pending}
@@ -138,9 +143,20 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
         <LeadReports club readId={club.id} />
       </div>
 
-      {leading.joinCode ? (
-        <JoinLink readId={club.id} code={leading.joinCode} isLeader={isLeader} />
+      {isLeader ? (
+        <div className="cap-stack" data-gap="4">
+          <h3 className="cap-title" data-size="4">
+            Earnings
+          </h3>
+          <LeadEarnings readId={club.id} />
+        </div>
       ) : null}
+
+      {leading.joinCode ? (
+        <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
+      ) : null}
+
+      <ClubOwnLinks club={club} leading={leading} isLeader={isLeader} />
 
       {isLeader ? (
         <>
@@ -172,7 +188,8 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
             open={asking.subject !== null}
             title={`Close ${club.name}?`}
             body={[
-              "Its members, discussions, polls and meetings go with it. This cannot be undone.",
+              "Nobody can find or open it once it is closed.",
+              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls and meetings are gone for good.",
             ]}
             action="Close the club"
             cancelLabel="Keep it"

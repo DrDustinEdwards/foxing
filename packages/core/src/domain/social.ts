@@ -21,7 +21,9 @@ import type { CreateReportInput } from "../validators/social";
 import { requireModerator } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
+import { reportInCall } from "./video-rooms";
 import { removeNote } from "./read-notes";
+import { removePost } from "./read-posts";
 import * as readTalk from "./read-talk";
 import { assertAllowed } from "./word-filter";
 
@@ -87,6 +89,7 @@ export async function report(db: Db, actor: EventActor, input: CreateReportInput
     await safetyRepo.createReport(db, { ...input, reporterId: actor.userId, reportedText });
     return;
   }
+  if (input.targetType === "video_call") return reportInCall(db, actor, input);
   const target = await safetyRepo.reported(db, input.targetType, input.targetId);
   // A link-only read, and what is written in a read, is reported only by someone who can see it.
   const seen =
@@ -135,7 +138,7 @@ async function takeDown(
 ): Promise<ReadLiveMessage | null> {
   try {
     if (report.targetType === "club_post")
-      return (await readTalk.removePost(db, userId, report.targetId, REPORTED)).live;
+      return (await removePost(db, userId, report.targetId, REPORTED)).live;
     if (report.targetType === "club_thread")
       return (await readTalk.removeThread(db, userId, report.targetId, REPORTED)).live;
     const at = await removeNote(db, userId, report.targetId, REPORTED);

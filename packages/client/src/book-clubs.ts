@@ -3,6 +3,7 @@
 // useCreateThread and the rest.
 import type * as W from "@foxing/types";
 import type { QueryKey } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -22,12 +23,17 @@ export function useBookClubsIndex<S extends W.BookClubsIndex | undefined = undef
       queryKey: keys.bookClubsIndex,
       enabled,
       queryFn: async (): Promise<W.BookClubsIndex> => {
-        const [mine, listed] = await Promise.all([
+        const [mine, listed, closed] = await Promise.all([
           api.get<{ clubs: W.MyBookClubCard[] }>("/clubs/mine"),
           api.get<{ clubs: W.BookClubCard[] }>("/clubs"),
+          api.get<{ clubs: W.ClosedClub[] }>("/clubs/closed"),
         ]);
         const mineIds = new Set(mine.clubs.map((c) => c.id));
-        return { mine: mine.clubs, discover: listed.clubs.filter((c) => !mineIds.has(c.id)) };
+        return {
+          mine: mine.clubs,
+          discover: listed.clubs.filter((c) => !mineIds.has(c.id)),
+          closed: closed.clubs,
+        };
       },
     },
     seed,
@@ -108,6 +114,15 @@ export function useDeleteBookClub() {
   });
 }
 
+/** The leader brings back a club they closed in the last 30 days. */
+export function useRestoreBookClub() {
+  const api = useApi();
+  return useWrite<{ clubId: string }, { club: W.BookClubCard }>({
+    write: ({ clubId }) => api.post(`/clubs/${clubId}/restore`),
+    invalidates: reads,
+  });
+}
+
 /** "Pick our next book": a read inside the club with a seat for every member. Published at once when it is self-paced. */
 export function useStartClubRead() {
   const api = useApi();
@@ -115,5 +130,126 @@ export function useStartClubRead() {
     write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/reads`, input),
     // A poll that started this read shows it, so the club's page is asked again too.
     invalidates: () => [...reads(), keys.readPages],
+  });
+}
+
+/** The club's shelf, for a member: its want list, suggestions, record, goal and what is coming up. */
+export function useClubShelf(clubId: string) {
+  const api = useApi();
+  return useSeededQuery({
+    queryKey: keys.clubShelf(clubId),
+    queryFn: () => api.get<W.ClubShelf>(`/clubs/${clubId}/shelf`),
+  });
+}
+
+/** Put a book on the club's want list, with a line on why. */
+export function useAddWanted() {
+  const api = useApi();
+  return useWrite<{ clubId: string } & W.AddWantedInput>({
+    write: ({ clubId, ...input }) => api.post(`/clubs/${clubId}/want`, input),
+    invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
+  });
+}
+
+export function useRemoveWanted() {
+  const api = useApi();
+  return useWrite<{ clubId: string; bookId: string }>({
+    write: ({ clubId, bookId }) => api.delete(`/clubs/${clubId}/want/${enc(bookId)}`),
+    invalidates: ({ clubId }) => [keys.clubShelf(clubId)],
+  });
+}
+
+// Joining and reopening, for reads and clubs alike. Here, outside the barrel, so the pages that never join anything do not load them.
+/** The people leading invite by username; the answer names who was invited and who was passed over. */
+export function useInvite() {
+  const api = useApi();
+  return useWrite<
+    { readId: string; usernames: string[] },
+    { invited: string[]; skipped: string[] }
+  >({
+    write: ({ readId, usernames }) => api.post(`/reads/${readId}/invites`, { usernames }),
+    invalidates: reads,
+  });
+}
+
+/** What joining a read or a club asks: rules to agree to, the leader's questions; and, with a seat, the leader's welcome. */
+export function useJoinAsks(idOrSlug: string, code?: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "joining", idOrSlug, code ?? ""],
+    queryFn: () =>
+      api.get<W.JoinAsks>(`/reads/${enc(idOrSlug)}/joining${code ? `?code=${enc(code)}` : ""}`),
+    retry: false,
+  });
+}
+
+/** The leader reopens a read they finished. */
+export function useReopenRead() {
+  const api = useApi();
+  return useWrite<{ readId: string }, { read: W.ReadInfo }>({
+    write: ({ readId }) => api.post(`/reads/${readId}/reopen`),
+    invalidates: reads,
+  });
+}
+
+/** The ratings readers shared with a read. `show` asks to see them before the viewer has finished the book. */
+export function useReadRatings(readId: string, show = false) {
+  const api = useApi();
+  return useSeededQuery({
+    queryKey: [...keys.reads, "ratings", readId, show],
+    queryFn: () => api.get<W.ReadRatings>(`/reads/${readId}/ratings${show ? "?show=1" : ""}`),
+  });
+}
+
+/** The viewer's rating of the read's book, shared with the read or kept to themselves. */
+export function useShareRating() {
+  const api = useApi();
+  return useWrite<W.ShareRatingInput & { readId: string }>({
+    write: ({ readId, ...input }) => api.put(`/reads/${readId}/rating`, input),
+    invalidates: ({ readId }) => [[...keys.reads, "ratings", readId], keys.diary],
+  });
+}
+
+const found = (query: { q?: string; genre?: string }) => {
+  const search = new URLSearchParams(
+    Object.entries(query).filter((e): e is [string, string] => !!e[1]),
+  ).toString();
+  return search ? `?${search}` : "";
+};
+
+/** Public clubs, the one talked in most lately first, narrowed by words or a genre (a slug of `GENRES`). */
+export function useFoundClubs(query: { q?: string; genre?: string } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "clubs", "found", query.q ?? "", query.genre ?? ""],
+    queryFn: () => api.get<{ clubs: W.BookClubCard[] }>(`/clubs${found(query)}`),
+  });
+}
+
+/** "For you": what is reading a book on the reader's shelf, and what the people they follow are in. `kind` picks clubs or reads. */
+export function useForYou<K extends "clubs" | "reads">(kind: K) {
+  const api = useApi();
+  type Card = K extends "clubs" ? W.BookClubCard : W.ReadCard;
+  return useQuery({
+    queryKey: [...keys.reads, "for-you", kind],
+    queryFn: () => api.get<W.ForYou<Card>>(`/${kind}/for-you`),
+  });
+}
+
+/** The readers who started this book in the last seven days, and this week's open read of it. */
+export function useReadTogether(bookId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...keys.reads, "together", bookId],
+    queryFn: () => api.get<W.ReadTogether>(`/books/${enc(bookId)}/together`),
+  });
+}
+
+/** Take a seat in this week's open read of the book, or start it. */
+export function useStartTogether() {
+  const api = useApi();
+  return useWrite<{ bookId: string; timezone: string }, { id: string; slug: string | null }>({
+    write: ({ bookId, timezone }) => api.post(`/books/${enc(bookId)}/together`, { timezone }),
+    invalidates: reads,
   });
 }

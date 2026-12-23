@@ -4,6 +4,8 @@ import type { CompanionReading } from "./registry";
 
 export const READING_CAP_CHARS = 90_000;
 const OPEN_CHAPTER_SHARE = 0.6;
+/** How much chapter text one request carries in full. */
+export const OPEN_CAP_CHARS = Math.floor(READING_CAP_CHARS * OPEN_CHAPTER_SHARE);
 
 type Digest = CompanionReading["digests"][number];
 

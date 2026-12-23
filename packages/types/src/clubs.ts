@@ -1,6 +1,19 @@
+import type { MeetingMoney } from "./services";
+
 export type ClubRole = "owner" | "moderator" | "member";
 
-export type RsvpStatus = "going" | "maybe" | "not_going";
+/** `waitlisted` is given, never asked for: "going" to a full meeting. */
+export type RsvpStatus = "going" | "maybe" | "not_going" | "waitlisted";
+/** What a person can answer. */
+export type RsvpAnswer = Exclude<RsvpStatus, "waitlisted">;
+export type MeetingRepeat = "weekly" | "biweekly" | "monthly";
+export interface MeetingPerson {
+  id: string;
+  name: string;
+  bringing: string | null;
+  /** Whether they came; only the people who run the meeting are sent it. */
+  attended?: boolean | null;
+}
 
 export interface ClubPollItem {
   id: string;
@@ -42,6 +55,9 @@ export interface PollOutcome {
   rounds: { counts: Record<string, number>; eliminatedId: string | null; exhausted: number }[];
 }
 
+/** What a meeting is: a club's meeting, or a quiet hour of reading or of writing together. */
+export type MeetingKind = "meeting" | "reading_hour" | "writing_hour";
+
 export interface ClubMeetingItem {
   id: string;
   title: string;
@@ -49,11 +65,43 @@ export interface ClubMeetingItem {
   meetingDate: number;
   endDate: number | null;
   meetingType: string;
+  kind: MeetingKind;
+  /** Held in a Foxing video room: `useRoomStatus(id)` says whether this person may come in. */
+  videoRoom: boolean;
   locationName: string | null;
+  locationAddress: string | null;
   locationUrl: string | null;
   isCancelled: boolean;
+  /** Raised by each change; a calendar that holds the meeting takes the newer one. */
+  revision: number;
+  repeat: MeetingRepeat | null;
+  rsvpLimit: number | null;
+  host: { id: string; name: string } | null;
+  /** The chapters it discusses, by title, and the read they are in. */
+  discusses: {
+    readId: string;
+    readTitle: string;
+    bookId: string | null;
+    /** The viewer leads that read, so may have AI draft the meeting's questions. */
+    canDraft: boolean;
+    fromChapterId: string;
+    toChapterId: string;
+    from: string;
+    to: string;
+  } | null;
   rsvps: Record<RsvpStatus, number>;
   myRsvp: RsvpStatus | null;
+  /** Null for a free meeting. */
+  money: MeetingMoney | null;
+  myBringing: string | null;
+  /** Who answered, the longest-standing first. */
+  going: MeetingPerson[];
+  maybe: MeetingPerson[];
+  waiting: MeetingPerson[];
+  /** The meeting's own thread, once someone has opened it. */
+  threadId: string | null;
+  /** The viewer may change it or call it off. */
+  canChange: boolean;
 }
 
 /** The keepalive frames of a club's live socket. The ClubRoom registers this exact

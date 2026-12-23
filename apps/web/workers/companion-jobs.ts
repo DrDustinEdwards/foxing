@@ -4,8 +4,10 @@ import {
   companion,
   companionRepo,
   createDb,
+  clubSweeps,
   dailyMessage,
   push,
+  seatsDomain,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
@@ -26,6 +28,9 @@ export async function runPushSweep(env: Env): Promise<void> {
   const steps = [
     () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
     () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
+    () => clubSweeps.closeDuePolls(db, deps.nowUtcMs),
+    () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
+    () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
     () =>
       push.sweepPushDeliveries(db, {
         ...deps,

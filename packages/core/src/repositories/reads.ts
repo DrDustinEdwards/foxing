@@ -8,13 +8,13 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   isNotNull,
   max,
   min,
   ne,
   notInArray,
   sql,
-  isNull,
 } from "drizzle-orm";
 import { chunked, rowsPerInsert, type Db } from "../db";
 import { SEATED } from "../domain/membership";
@@ -153,6 +153,7 @@ export function listSeatsForUser(db: Db, userId: string) {
       and(
         eq(clubMembers.userId, userId),
         notInArray(clubMembers.status, ["left", "ended", "banned"]),
+        isNull(clubs.deletedAt),
       ),
     )
     .orderBy(sql`${clubs.updatedAt} DESC`);
@@ -168,7 +169,7 @@ export async function countOpenReads(db: Db, userId: string) {
       and(
         eq(clubMembers.userId, userId),
         inArray(clubMembers.status, SEATED),
-        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL`,
+        sql`${clubs.finishedAt} IS NULL AND ${clubs.cancelledAt} IS NULL AND ${clubs.deletedAt} IS NULL`,
       ),
     )
     .groupBy(sql`1`);

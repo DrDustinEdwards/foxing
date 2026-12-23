@@ -194,7 +194,10 @@ export function useLeadPeople<At = void>({
     const state = p.leading?.status;
     if (state === "requested" || state === "waitlisted") {
       return [
-        { label: "Let in", run: fresh(() => approve.fire(seat)) },
+        {
+          label: state === "waitlisted" ? "Give a seat" : "Let in",
+          run: fresh(() => approve.fire(seat)),
+        },
         { label: "Decline", run: fresh(() => decline.fire(seat)) },
       ];
     }
@@ -244,12 +247,28 @@ export function useLeadPeople<At = void>({
   };
 }
 
-/** A book Foxing has no text for, as the leader types it: one chapter title on each line. */
+/**
+ * "Split by pages", for a print book read by page count: the pages in `parts` runs as near equal as they go, each named for its
+ * pages ("Pages 1 to 60"). Nothing when the numbers do not make sense.
+ */
+export function splitByPages(pages: number, parts: number): string[] {
+  if (!Number.isInteger(pages) || !Number.isInteger(parts) || parts < 1 || pages < parts) return [];
+  return Array.from({ length: parts }, (_, i) => {
+    const from = Math.floor((i * pages) / parts) + 1;
+    const to = Math.floor(((i + 1) * pages) / parts);
+    return from === to ? `Page ${from}` : `Pages ${from} to ${to}`;
+  });
+}
+
+/** A book Foxing has no text for, as the leader types it: one chapter title on each line, or the book split by pages. */
 export function useListingDraft(onMade: (book: BookRef) => void) {
   const create = useCreateListing();
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [list, setList] = useState("");
+  const [pages, setPages] = useState("");
+  const [parts, setParts] = useState("");
+  const split = splitByPages(Number(pages), Number(parts)).slice(0, 400);
   const chapters = list
     .split("\n")
     .map((line) => line.trim())
@@ -264,6 +283,12 @@ export function useListingDraft(onMade: (book: BookRef) => void) {
     setAuthor,
     list,
     setList,
+    pages,
+    setPages,
+    parts,
+    setParts,
+    /** Null until the page count and the number of parts make a list; then it replaces what is typed. */
+    split: split.length > 0 ? () => setList(split.join("\n")) : null,
     label: create.pending ? "Adding..." : `Add the book with ${chapters.length} chapters`,
     disabled: create.pending || !title.trim() || !author.trim() || chapters.length === 0 || tooMany,
     tooMany: tooMany ? "A read takes 400 chapters at most." : null,
@@ -304,6 +329,16 @@ export const ORDER_WORDS: Record<OrderStatus, string> = {
   refunded: "refunded",
   disputed: "disputed",
   expired: "expired",
+};
+
+/** What a leader is told about their money, on the web and the phone; the numbers are core's billing config, and a test holds them to it. */
+export const LEADER_MONEY_WORDS = {
+  keeps:
+    "When readers pay for a seat in a read you lead, you keep 90% of what is left after the card fee.",
+  paidOut:
+    "Foxing pays you at most once a month, as soon as $50 or more is available, and once a year whatever is waiting.",
+  givenBack:
+    "A refund takes back your share and the card fee on it. A payment a bank takes back costs you $15 more. Until that money is taken back, and while a bank is deciding, it is held from payouts; what cannot be taken back comes out of your next shares.",
 };
 
 /** Whether Stripe can pay the leader. */

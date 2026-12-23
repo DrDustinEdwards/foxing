@@ -79,6 +79,8 @@ export default [
     route("reads/:slug/lead", "routes/read-lead.tsx"),
     route("reads/:slug/t/:threadId", "routes/read-thread.tsx"),
     route("reads/:slug/chapters/:chapterId", "routes/read-chapter.tsx"),
+    route("reads/:slug/meetings/:meetingId/room", "routes/read-room.tsx"),
+    route("reads/:slug/keepsake", "routes/read-keepsake.tsx"),
     route("books/:slug/talk", "routes/book-talk.tsx"),
     route("books/:slug/talk/t/:threadId", "routes/read-thread.tsx", {
       id: "routes/book-talk-thread",
@@ -88,7 +90,9 @@ export default [
     route("clubs/new", "routes/club-new.tsx"),
     route("clubs/:slug", "routes/club-detail.tsx"),
     route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
+    route("clubs/:slug/year/:year?", "routes/club-year.tsx"),
     route("join/:code", "routes/join-code.tsx"),
+    route("gifts/:code", "routes/gift.tsx"),
     route("write", "routes/write.tsx"),
     route("write/new", "routes/write-new.tsx"),
     route("write/:id", "routes/write-release.tsx"),

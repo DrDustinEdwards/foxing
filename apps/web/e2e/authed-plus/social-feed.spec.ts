@@ -45,9 +45,10 @@ test.describe("social feed visibility (two real users)", () => {
     // Two signed-in users, three diary entries and five profile visits.
     test.setTimeout(90_000);
     const stamp = Date.now().toString(36);
-    const publicReview = `public review ${stamp}`;
-    const friendsReview = `friends review ${stamp}`;
-    const privateReview = `private review ${stamp}`;
+    // Plain sentences: the live screen reads the shared ones, and a bare code can look like spam to it.
+    const publicReview = `I liked this more than I expected. Read ${stamp}.`;
+    const friendsReview = `The middle dragged, but the ending made up for it. Read ${stamp}.`;
+    const privateReview = `I only finished it because my sister asked. Read ${stamp}.`;
 
     // Identify both accounts.
     const bUsername = await handleFromMe(page); // Plus author

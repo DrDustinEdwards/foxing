@@ -58,7 +58,13 @@ export async function createPost(
   db: Db,
   threadId: string,
   authorId: string,
-  input: { content: string; parentPostId?: string; hasSpoiler?: boolean; heldAt?: Date | null },
+  input: {
+    content: string;
+    parentPostId?: string;
+    hasSpoiler?: boolean;
+    heldAt?: Date | null;
+    imageKey?: string;
+  },
 ): Promise<ClubPost> {
   const [row] = await db
     .insert(clubPosts)
@@ -69,6 +75,7 @@ export async function createPost(
       parentPostId: input.parentPostId ?? null,
       hasSpoiler: input.hasSpoiler ?? false,
       heldAt: input.heldAt ?? null,
+      imageKey: input.imageKey ?? null,
     })
     .returning();
   return row;

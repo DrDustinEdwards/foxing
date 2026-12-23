@@ -9,6 +9,8 @@ import { searchCatalog } from "../repositories/catalog/search";
 import { createEntry } from "../repositories/diary";
 import { getUserBook, recordReadThrough, statusTimestamp } from "../repositories/library";
 import { books, clubs, userBooks } from "../schema";
+import { addWanted } from "./club-shelf";
+import { DomainError } from "./errors";
 import { isAllowed } from "./word-filter";
 
 const norm = (s: string) =>
@@ -41,12 +43,25 @@ async function catalogBook(db: Db, row: ImportShelfRow): Promise<string | null> 
   return hit?.id ?? null;
 }
 
+/** Puts a book on the club's want list too. One already there, or a full list, is passed over. */
+async function sendToClub(db: Db, userId: string, clubId: string, bookId: string) {
+  try {
+    await addWanted(db, { userId }, clubId, { bookId });
+    return 1;
+  } catch (err) {
+    if (err instanceof DomainError && (err.code === "conflict" || err.code === "quota")) return 0;
+    throw err;
+  }
+}
+
+/** With `clubId`, a club the reader is in, the books they want to read also go on that club's want list. */
 export async function importShelf(
   db: Db,
   userId: string,
   rows: ImportShelfRow[],
+  clubId?: string,
 ): Promise<ImportShelfResult> {
-  const result: ImportShelfResult = { matched: 0, kept: 0, already: 0, skipped: 0 };
+  const result: ImportShelfResult = { matched: 0, kept: 0, already: 0, skipped: 0, club: 0 };
   const mine = await db
     .select({ id: books.id, title: books.title, author: books.author })
     .from(books)
@@ -80,6 +95,8 @@ export async function importShelf(
       bookId = made.id;
       own.set(key(row.title, row.author), bookId);
     }
+    if (clubId && row.status === "want")
+      result.club += await sendToClub(db, userId, clubId, bookId);
     if (await getUserBook(db, userId, bookId)) {
       result.already++;
       continue;

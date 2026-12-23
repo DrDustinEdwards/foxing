@@ -90,6 +90,9 @@ describe("shop", () => {
       url: "https://stripe.test/pay",
     });
     expect(sent.at(-1)?.body).toMatchObject({
+      "allowed_payment_method_types[0]": "card",
+      "line_items[0][price_data][product_data][tax_code]": "txcd_99999999",
+      "shipping_options[0][shipping_rate_data][tax_code]": "txcd_92010001",
       "line_items[0][price_data][unit_amount]": "2400",
       "metadata[shop_variant]": "70",
       "shipping_address_collection[allowed_countries][0]": "US",
@@ -120,6 +123,16 @@ describe("shop", () => {
     });
     await shop.fulfill("pf", session);
     expect(draft.at(-1)?.url).toMatch(/\/confirm$/);
+  });
+
+  it("leaves a test-mode checkout as a draft, so nothing is charged or shipped", async () => {
+    const test = { ...session, livemode: false };
+    const fresh = fakeVendors({ "POST /orders": { result: { status: "draft" } } });
+    await shop.fulfill("pf", test);
+    expect(fresh.at(-1)?.url).toBe("https://api.printful.com/orders?confirm=false");
+    const again = fakeVendors({ "GET /orders/@": { result: { status: "draft" } } });
+    await shop.fulfill("pf", test);
+    expect(again.map((s) => s.method)).toEqual(["GET"]);
   });
 
   it("keeps an order Printful marked failed an error until it is fixed", async () => {

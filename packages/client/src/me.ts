@@ -97,6 +97,7 @@ export const NOTIFICATION_LABELS: Record<W.NotificationCategory, { label: string
   club_activity: { label: "Club activity" },
   club_admin: { label: "Club admin" },
   milestones: { label: "Reading milestones" },
+  messages: { label: "Messages" },
 };
 export const NOTIFICATION_CATEGORIES = Object.keys(NOTIFICATION_LABELS) as W.NotificationCategory[];
 
@@ -127,9 +128,20 @@ export function useCheckout() {
   });
 }
 
+/** Stripe's billing pages. `card` opens the one step that saves a new card, and comes back to Settings to pay what is owed with it. */
 export function useBillingPortal() {
   const api = useApi();
-  return useWrite<void, { url: string }>({ write: () => api.post("/billing/portal") });
+  return useWrite<{ card: boolean } | void, { url: string }>({
+    write: (input) => api.post(`/billing/portal${input?.card ? "?card=1" : ""}`),
+  });
+}
+
+/** Back from saving a new card: pays what the reader's failed subscriptions owe with it. */
+export function usePayDue() {
+  const api = useApi();
+  return useWrite<void, { paid: number; owed: number }>({
+    write: () => api.post("/billing/pay-due"),
+  });
 }
 
 export function useAccountClubs() {

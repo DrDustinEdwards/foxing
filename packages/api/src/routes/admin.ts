@@ -10,6 +10,7 @@ import {
   releasesDomain,
   uploadFilesOf,
   safetyRepo,
+  videoRooms,
   webUrl,
   ordersDomain,
 } from "@foxing/core";
@@ -346,6 +347,8 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const { status } = await parseJson(c, z.object({ status: z.enum(["actioned", "dismissed"]) }));
   found(await safetyRepo.closeReport(c.get("db"), id, status, admin.id));
+  // A report from a video call, upheld: the person reported loses video everywhere.
+  if (status === "actioned") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
   await audit(c, `report.${status}`, { id });
   return c.json({ ok: true });
 });

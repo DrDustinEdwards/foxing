@@ -46,7 +46,8 @@ export type NotificationCategory =
   | "reactions"
   | "club_activity"
   | "club_admin"
-  | "milestones";
+  | "milestones"
+  | "messages";
 
 export type ReadNotificationType =
   | "chapter_open"
@@ -54,6 +55,7 @@ export type ReadNotificationType =
   | "read_starting"
   | "seat_confirmed"
   | "seat_approved"
+  | "seat_invited"
   | "payment_problem"
   | "read_changed"
   | "chapter_not_ready"
@@ -62,9 +64,13 @@ export type ReadNotificationType =
 /** A notification's `data`: where a tap goes. */
 export interface NotificationTarget {
   readId?: string;
+  /** The group a poll, meeting, announcement or reply is in: a read or a book club. */
+  clubId?: string;
   chapterId?: string;
   threadId?: string;
   orderId?: string;
+  /** A one-to-one conversation. */
+  conversationId?: string;
 }
 
 export interface ReadNotificationPrefs {
@@ -111,10 +117,13 @@ export type OrderStatus =
 
 export interface Order {
   id: string;
-  kind: "seat" | "plus";
+  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation. */
+  kind: "seat" | "plus" | "gift" | "ticket" | "give";
   readId: string | null;
+  /** The meeting a ticket is for. */
+  meetingId: string | null;
   /** The price of one seat, or of Plus for its period. */
-  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" };
+  price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */
   seatCount: number;
   status: OrderStatus;
@@ -125,6 +134,36 @@ export interface Order {
   periodEnd: number | null;
   endsAtPeriodEnd: boolean;
   createdAt: number;
+}
+
+/** A seat someone paid for as a gift. `code` opens it at /gifts/:code until it is claimed, then it is null. */
+export interface Gift {
+  order: Order;
+  code: string | null;
+}
+
+/**
+ * PUT /meetings/:id/money. A ticket is `priceCents` alone. A shared cost is `costCents`, the whole cost, with `priceCents` as what
+ * each person pays toward it. Null or absent clears.
+ */
+export interface MeetingMoneyInput {
+  priceCents?: number | null;
+  costCents?: number | null;
+  costNote?: string | null;
+}
+
+/** A meeting's money, shown to every member: a ticket price, or a cost the people coming share, what it was for and each one's share. */
+export interface MeetingMoney {
+  priceCents: number | null;
+  costCents: number | null;
+  costNote: string | null;
+  /** What the viewer would pay now: the ticket, or their share, which is no more than what is left of the cost. 0 once it is covered. */
+  dueCents: number;
+  /** What has been paid so far, less refunds. */
+  paidCents: number;
+  /** Who has paid. */
+  paidBy: string[];
+  myOrderId: string | null;
 }
 
 /** The age range the phone's app store declares for the reader; a bound the store did not give is null. Foxing stores no age. */
@@ -140,13 +179,22 @@ export interface SeatCheckoutInput extends JoinReadInput {
   code?: string;
   /** A class: how many seats its leader is buying. */
   seatCount?: number;
-  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. */
-  invoice?: { payerName: string; payerEmail: string };
+  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. Its ZIP code decides the sales tax. */
+  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 }
 
 export interface CheckoutResult {
   url: string;
   orderId: string;
+}
+
+/**
+ * The answer to the same requests made with `?store=apple` or `?store=google` by a phone app: no page to open, but the store
+ * product to buy. The order is paid when the store's report of the sale arrives; the app polls GET /orders/:id as the web does.
+ */
+export interface StoreCheckoutResult {
+  orderId: string;
+  productId: string;
 }
 
 export interface LeaderAccount {
@@ -171,9 +219,11 @@ export interface ReadEarnings {
   foxingFeeCents: number;
   /** What readers were given back, in full. The leader's part of it is in `takenBackCents`. */
   refundedCents: number;
+  /** Of `grossCents`: payments that came in after their card had first failed, less what was given back of them. */
+  recoveredCents: number;
   /** Payments whose share has not reached the leader yet. */
   unsettledCents: number;
-  /** The leader's share of refunds, taken back from them. */
+  /** What refunds took back from the leader: their share, the card fee on it, and Stripe's fee for a dispute the buyer won. */
   takenBackCents: number;
   /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;
@@ -295,6 +345,8 @@ export interface CompanionRequest {
   readId?: string;
   /** discussion_starter only: the leader's draft may be for any chapter. */
   forChapterId?: string;
+  /** discussion_starter only: the first chapter, when the questions cover a run that ends at forChapterId (a meeting). */
+  fromChapterId?: string;
   threadId?: string;
   message?: string;
   selection?: { text: string; locator?: Locator };

@@ -1,6 +1,6 @@
 // Plus, on the web through Stripe and on a phone through its store.
 import { env } from "cloudflare:test";
-import { billing, orderEvents, ordersRepo, schema } from "@foxing/core";
+import { billing, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +13,7 @@ import {
   json,
   orderOf,
   paid,
+  paymentsOf,
   post,
   profileOf,
   seedRead,
@@ -154,6 +155,167 @@ describe("Plus", () => {
     expect(res.status).toBe(403);
   });
 
+  /** A reader on Plus by a paid checkout, and one event about their subscription or its invoice. */
+  async function subscribed(f: Fake) {
+    await seedUser("reader");
+    const { orderId } = await json<{ orderId: string }>(
+      await post(f, "/billing/checkout", "reader", { plan: "monthly" }),
+    );
+    await paid(f, orderId, { customer: "cus_1", subscription: "sub_plus", payment_intent: null });
+    return orderId;
+  }
+  const invoice = (f: Fake, type: string, id: string) =>
+    f.send(type, {
+      id,
+      customer: "cus_1",
+      amount_paid: type === "invoice.paid" ? 799 : 0,
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_plus" } },
+    });
+  const fails = (f: Fake, over: Call = {}) => {
+    const now = { status: "past_due", ...over };
+    f.set.subs.set("sub_plus", now);
+    f.set.current = now;
+  };
+
+  it("writes each payment down as a seat's is, and keeps all of it", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    await invoice(f, "invoice.paid", "in_1");
+    await invoice(f, "invoice.paid", "in_1");
+    expect(await paymentsOf(orderId)).toMatchObject([
+      { amountCents: 799, stripePaymentIntentId: "pi_in_1", leaderId: null, recovered: false },
+    ]);
+    await sweep(f);
+    expect(f.asked.transfers).toEqual([]);
+    expect((await paymentsOf(orderId))[0].settledAt).not.toBeNull();
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+  });
+
+  it("sends back an invoice paid after Plus had ended", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    fails(f, { status: "canceled" });
+    await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    await invoice(f, "invoice.paid", "in_late");
+    expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_late", amountCents: 799 }]);
+    expect(await paymentsOf(orderId)).toEqual([]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("says once that the card failed, stays through the grace, and ends before a second month is charged", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    await invoice(f, "invoice.paid", "in_1");
+    fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400 });
+    await invoice(f, "invoice.payment_failed", "in_2");
+    await invoice(f, "invoice.payment_failed", "in_2");
+    expect(
+      (await db().select().from(schema.notifications)).filter((n) => n.type === "payment_problem"),
+    ).toMatchObject([{ userId: "reader", body: "Update your card to keep Foxing Plus." }]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "past_due" });
+    await sweep(f, new Date(Date.now() + 26 * DAY));
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    expect(f.asked.ended).toEqual([]);
+    await sweep(f, new Date(Date.now() + 27 * DAY + 60_000));
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+  });
+
+  it("ends at once when the trial's first charge fails: a card that never paid gets no grace", async () => {
+    const f = fakeStripe();
+    await subscribed(f);
+    fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400 });
+    await f.send("customer.subscription.updated", { id: "sub_plus", customer: "cus_1" });
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // There is nothing to keep, so nothing is said about keeping it.
+    expect(await db().select().from(schema.notifications)).toEqual([]);
+    await sweep(f);
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+  });
+
+  it("gives the grace to a subscriber whose payments were never written down here, when Stripe says they paid", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    f.set.paidBefore.add("sub_plus");
+    fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 365 * 86400 });
+    await db().update(schema.orders).set({ priceKind: "annual" });
+    await f.send("customer.subscription.updated", { id: "sub_plus", customer: "cus_1" });
+    await sweep(f, new Date(Date.now() + 26 * DAY));
+    expect(f.asked.ended).toEqual([]);
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    // A year's subscription gets the same 27 days, not a year of them.
+    await sweep(f, new Date(Date.now() + 27 * DAY + 60_000));
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "now" }]);
+    expect(await orderOf(orderId)).toMatchObject({ status: ordersRepo.CANCELED });
+  });
+
+  it("marks a payment that came in after its card failed, and pays what is owed with a new card", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    await invoice(f, "invoice.paid", "in_1");
+    // Nothing is owed: nothing is asked of Stripe.
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 0 });
+    fails(f);
+    await invoice(f, "invoice.payment_failed", "in_2");
+
+    const portal = await post(f, "/billing/portal?card=1", "reader");
+    expect(await json(portal)).toEqual({ url: "https://stub.stripe/portal" });
+    expect(f.asked.portals).toEqual([
+      {
+        customerId: "cus_1",
+        returnUrl: "https://test.local/settings?billing=card",
+        updateCard: true,
+      },
+    ]);
+    // The new card is declined: it is still owed, and the reader is told so.
+    f.set.cardRefused = true;
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 1 });
+    f.set.cardRefused = false;
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    expect(f.asked.paidDue).toEqual([["sub_plus"], ["sub_plus"]]);
+
+    f.set.subs.set("sub_plus", { status: "active" });
+    f.set.current = { status: "active" };
+    await invoice(f, "invoice.paid", "in_2");
+    expect((await paymentsOf(orderId)).map((p) => p.recovered).sort()).toEqual([false, true]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+    // The ordinary billing pages are still one press away.
+    await post(f, "/billing/portal", "reader");
+    expect(f.asked.portals[1]).toMatchObject({
+      returnUrl: "https://test.local/settings",
+      updateCard: false,
+    });
+  });
+
+  it("stops renewing when a bank disputes a payment, and ends when the bank gives the money back", async () => {
+    const f = fakeStripe();
+    const orderId = await subscribed(f);
+    await f.send("invoice.paid", {
+      id: "in_1",
+      customer: "cus_1",
+      amount_paid: 7999,
+      parent: { type: "subscription_details", subscription_details: { subscription: "sub_plus" } },
+    });
+    const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 7999 };
+    await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
+    expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "period_end" }]);
+    // Until the bank decides, they keep what they paid for.
+    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+
+    await f.send("charge.dispute.closed", { ...dispute, status: "lost" });
+    expect(f.asked.ended[1]).toEqual({ id: "sub_plus", when: "now" });
+    await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
+    expect((await profileOf("reader")).subscriptionTier).toBe("free");
+    expect(await orderOf(orderId)).toMatchObject({
+      status: ordersRepo.CANCELED,
+      refundedCents: 7999,
+    });
+  });
+
   it("follows the customer's current subscription, not the event's", async () => {
     const f = fakeStripe();
     await seedUser("reader", "plus", { stripeCustomerId: "cus_1" });
@@ -242,6 +404,12 @@ describe("Plus", () => {
       { id: "sub_plus", when: "now" },
       { id: "sub_seat", when: "now" },
     ]);
+    // Their cards and details leave Stripe with them.
+    expect(f.asked.customersDeleted).toEqual(["cus_1"]);
+    // Should the deletion fail after this, the account no longer names a customer Stripe does not have.
+    await seedUser("staying", "free", { stripeCustomerId: "cus_9" });
+    await ordersDomain.endBuyerBilling(f.m, "staying");
+    expect((await profileOf("staying")).stripeCustomerId).toBeNull();
 
     // A checkout left open in another tab is closed at Stripe. Paid all the same, it has nobody to seat: the money goes back.
     await seedRead("r2");

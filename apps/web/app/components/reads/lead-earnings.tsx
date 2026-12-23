@@ -1,4 +1,4 @@
-// What a read with a price has earned, and each seat paid for. The leader's alone.
+// What a read or club has earned, and each payment. The leader's, and a member's they let see it, who cannot refund.
 import { useReadEarnings, useRefundOrder } from "@foxing/client";
 import { ORDER_WORDS } from "@foxing/client/lead";
 import type { ReadEarnings } from "@foxing/types";
@@ -12,8 +12,24 @@ import { FormError, ShowMore } from "../ui";
 
 type Sale = ReadEarnings["orders"][number];
 const nameOf = (o: Sale) => o.buyer?.displayName ?? o.buyer?.username ?? "A reader";
+/** What was bought, where it is not a seat. */
+const bought = (o: Sale) =>
+  o.price.kind === "share"
+    ? "Shared cost · "
+    : { seat: "", plus: "", gift: "Gift · ", ticket: "Ticket · ", give: "Donation · " }[o.kind];
+/** What a refund ends, besides returning the money. */
+const ends = (o: Sale) =>
+  o.kind === "ticket"
+    ? "They are marked as not going."
+    : o.kind === "give"
+      ? null
+      : o.kind === "gift"
+        ? "The place it paid for ends."
+        : o.price.kind === "monthly" || o.price.kind === "yearly"
+          ? `Their newest payment is returned and the ${o.price.kind} payment stops.`
+          : "Their seat ends.";
 
-export function LeadEarnings({ readId }: { readId: string }) {
+export function LeadEarnings({ readId, helper }: { readId: string; helper?: boolean }) {
   const list = useReadEarnings(readId);
   const refund = useRefundOrder();
   const refunding = useConfirmAction<Sale>();
@@ -52,7 +68,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
         {sum("Card fees", total.cardFeeCents)}
         {sum("Foxing's fee", total.foxingFeeCents)}
         {sum("Not settled yet", total.unsettledCents)}
-        {sum("Your share of refunds", total.takenBackCents)}
+        {sum("Refunds and their fees", total.takenBackCents)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours
@@ -66,6 +82,9 @@ export function LeadEarnings({ readId }: { readId: string }) {
         {total.refundedCents
           ? `Readers were given back ${money(total.refundedCents, total.currency)}. `
           : ""}
+        {total.recoveredCents
+          ? `Recovered for you after a card failed: ${money(total.recoveredCents, total.currency)}. `
+          : ""}
         A payment settles a few minutes after it is made.{" "}
         <Link to="/payouts">When and how you are paid</Link>
       </p>
@@ -77,6 +96,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
               <div className="cap-stack" data-gap="1">
                 <span className="cap-text">{nameOf(o)}</span>
                 <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+                  {bought(o)}
                   {money(o.price.cents * o.seatCount, o.price.currency)}
                   {o.seatCount > 1 ? ` for ${o.seatCount} seats` : ""} · {ORDER_WORDS[o.status]}
                   {o.refundedCents ? ` · ${money(o.refundedCents, total.currency)} refunded` : ""}
@@ -84,7 +104,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
                   <Time at={o.createdAt} format="exact" />
                 </span>
               </div>
-              {o.refundableCents > 0 ? (
+              {o.refundableCents > 0 && !helper ? (
                 <button
                   type="button"
                   className="cap-btn"
@@ -100,7 +120,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
         </ul>
       ) : (
         <p className="cap-text" data-tone="dim">
-          No seat has been paid for yet.
+          Nothing has been paid yet.
         </p>
       )}
       <ShowMore list={list} />
@@ -110,9 +130,7 @@ export function LeadEarnings({ readId }: { readId: string }) {
         title={`Refund ${asked ? nameOf(asked) : "this reader"}?`}
         body={[
           "The money goes back to their card, and your share of it is taken back from what you are owed.",
-          asked?.price.kind === "monthly"
-            ? "Their newest payment is returned and the monthly payment stops."
-            : "Their seat in the read ends.",
+          ...(asked ? [ends(asked) ?? []].flat() : []),
         ]}
         action="Refund"
         cancelLabel="Keep it"

@@ -16,11 +16,11 @@ const event = (type: string, object: Record<string, unknown>, account: string | 
   interpretStripeEvent({ id: "evt_1", type, object, account });
 
 describe("tierForStatus", () => {
-  it("is plus while active, in trial or past due (Stripe is retrying), free once lapsed", () => {
-    expect(tierForStatus("active")).toBe("plus");
-    expect(tierForStatus("trialing")).toBe("plus");
-    expect(tierForStatus("past_due")).toBe("plus");
-    for (const status of ["canceled", "unpaid", "incomplete_expired", "paused"]) {
+  it("is plus while active, in trial or owed a payment that can still be made, free once ended", () => {
+    for (const status of ["active", "trialing", "past_due", "unpaid"]) {
+      expect(tierForStatus(status)).toBe("plus");
+    }
+    for (const status of ["canceled", "incomplete_expired", "paused"]) {
       expect(tierForStatus(status)).toBe("free");
     }
   });
@@ -64,6 +64,7 @@ describe("interpretStripeEvent", () => {
       customerId: "cus_1",
       subscriptionId: null,
       paymentIntentId: "pi_1",
+      taxCents: 0,
     });
     // A bank payment is not paid at "completed"; its own event says so later.
     expect(
@@ -112,8 +113,13 @@ describe("interpretStripeEvent", () => {
       subscriptionId: "sub_1",
       customerId: "cus_1",
       amountCents: 1000,
+      taxCents: 0,
+      retried: false,
     });
     expect(event("invoice.payment_failed", invoice)).toMatchObject({ paid: false });
+    expect(event("invoice.paid", { ...invoice, attempt_count: 3 })).toMatchObject({
+      retried: true,
+    });
     // A school's invoice carries its order itself and has no subscription.
     expect(
       event("invoice.paid", { id: "in_2", amount_paid: 24000, metadata: { order_id: "o_2" } }),
@@ -126,15 +132,35 @@ describe("interpretStripeEvent", () => {
       paymentIntentId: "pi_1",
       refundedCents: 400,
     });
-    expect(event("charge.dispute.created", { payment_intent: "pi_1" })).toMatchObject({
+    expect(event("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1" })).toMatchObject({
       lost: null,
+      disputeId: "dp_1",
+      amountCents: null,
+      refundable: false,
     });
+    expect(event("charge.dispute.created", { payment_intent: "pi_1" }).op).toBe("ignore");
+    // While the bank is only asking, the charge can still be refunded.
+    const inquiry = { id: "dp_1", payment_intent: "pi_1", amount: 900, is_charge_refundable: true };
     expect(
-      event("charge.dispute.closed", { payment_intent: "pi_1", status: "lost" }),
-    ).toMatchObject({ op: "dispute", lost: true });
-    expect(event("charge.dispute.closed", { payment_intent: "pi_1", status: "won" })).toMatchObject(
-      { lost: false },
+      event("charge.dispute.created", { ...inquiry, status: "warning_needs_response" }),
+    ).toMatchObject({ disputeId: "dp_1", amountCents: 900, refundable: true });
+    expect(event("charge.dispute.created", { ...inquiry, status: "needs_response" })).toMatchObject(
+      { refundable: false },
     );
+    const warning = { payment_intent: "pi_1", actionable: true };
+    expect(event("radar.early_fraud_warning.created", warning)).toEqual({
+      op: "fraud_warning",
+      paymentIntentId: "pi_1",
+    });
+    expect(event("radar.early_fraud_warning.created", { ...warning, actionable: false }).op).toBe(
+      "ignore",
+    );
+    expect(
+      event("charge.dispute.closed", { id: "dp_1", payment_intent: "pi_1", status: "lost" }),
+    ).toMatchObject({ op: "dispute", lost: true });
+    expect(
+      event("charge.dispute.closed", { id: "dp_1", payment_intent: "pi_1", status: "won" }),
+    ).toMatchObject({ lost: false });
     expect(event("account.updated", { id: "acct_1" }, "acct_1")).toEqual({
       op: "account",
       accountId: "acct_1",
@@ -158,9 +184,9 @@ describe("pickCurrentSubscription", () => {
 });
 
 describe("splitPayment", () => {
-  it("gives the leader 85% of what is left after the card fee, rounded down, and Foxing the rest", () => {
-    expect(splitPayment(1000, 59, true)).toEqual({ leaderCents: 799, feeCents: 142 });
-    expect(splitPayment(100, 33, true)).toEqual({ leaderCents: 56, feeCents: 11 });
+  it("gives the leader 90% of what is left after the card fee, rounded down, and Foxing the rest", () => {
+    expect(splitPayment(1000, 59, true)).toEqual({ leaderCents: 846, feeCents: 95 });
+    expect(splitPayment(100, 33, true)).toEqual({ leaderCents: 60, feeCents: 7 });
     expect(splitPayment(1000, 59, false)).toEqual({ leaderCents: 0, feeCents: 941 });
     expect(splitPayment(30, 31, true)).toEqual({ leaderCents: 0, feeCents: 0 });
   });
@@ -233,6 +259,69 @@ describe("refundableCents", () => {
   });
 });
 
+describe("refundableCents for a club's money", () => {
+  const now = Date.UTC(2027, 0, 20);
+  const dues = {
+    by: "buyer" as const,
+    order: {
+      kind: "seat",
+      priceKind: "yearly",
+      status: "paid",
+      periodEnd: new Date(now + 265 * DAY),
+    },
+    payment: { amountCents: 3650, refundedCents: 0, paidAt: new Date(now - 100 * DAY) },
+    selfPaced: false,
+    clock: { chapters: 0, opened: 0, lastOpenedAt: null },
+    finished: 0,
+    now,
+    dues: true,
+  };
+  const fresh = { ...dues, payment: { ...dues.payment, paidAt: new Date(now - 6 * DAY) } };
+
+  it("gives dues back in full for seven days, then only the unused time when the leader ends it", () => {
+    expect(refundableCents(fresh)).toBe(3650);
+    expect(refundableCents(dues)).toBe(0);
+    for (const by of ["removed", "canceled"] as const)
+      expect(refundableCents({ ...dues, by })).toBe(2650);
+    expect(refundableCents({ ...dues, by: "leader" })).toBe(3650);
+    // Counted in whole days: asked again an hour later, the same amount, so Stripe sees the same refund and not a second one.
+    const later = { ...dues, by: "removed" as const, now: now + 60 * 60_000 };
+    expect(refundableCents(later)).toBe(refundableCents({ ...later, now: now + 2 * 60 * 60_000 }));
+    // Dues paid once have no time left to count.
+    const once = { ...dues, order: { ...dues.order, priceKind: "once", periodEnd: null } };
+    expect(refundableCents({ ...once, by: "removed" })).toBe(0);
+  });
+
+  it("gives a ticket or a share back until the meeting begins, and a donation only from the leader", () => {
+    const ticket = {
+      ...dues,
+      dues: false,
+      order: { kind: "ticket", priceKind: "once", status: "paid" },
+    };
+    expect(refundableCents({ ...ticket, meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, by: "canceled", meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, meetingAt: now - DAY })).toBe(0);
+    // A meeting called off never begins: its tickets go back whenever they are found. One that is gone gives nothing.
+    expect(refundableCents({ ...ticket, meetingAt: Infinity })).toBe(3650);
+    expect(refundableCents({ ...ticket, meetingAt: null })).toBe(0);
+    const give = { ...dues, order: { kind: "give", priceKind: "once", status: "paid" } };
+    expect(refundableCents({ ...give, by: "canceled" })).toBe(0);
+    expect(refundableCents({ ...give, by: "leader" })).toBe(3650);
+  });
+
+  it("gives a gift back in full until someone claims it, and then counts its year from the claim", () => {
+    const gift = { ...dues, order: { ...dues.order, kind: "gift", forUserId: null } };
+    expect(refundableCents(gift)).toBe(3650);
+    // Paid 100 days ago and claimed today: the year it pays for ends 365 days from now.
+    const claimed = { ...gift.order, forUserId: "bob", periodEnd: new Date(now + 365 * DAY) };
+    // Its buyer cannot take a claimed seat back.
+    expect(refundableCents({ ...gift, order: claimed })).toBe(0);
+    expect(refundableCents({ ...gift, by: "removed", order: claimed })).toBe(3650);
+    const used = { ...claimed, periodEnd: new Date(now + 265 * DAY) };
+    expect(refundableCents({ ...gift, by: "removed", order: used })).toBe(2650);
+  });
+});
+
 describe("stripeSettings", () => {
   const env = {
     STRIPE_SECRET_KEY: "rk_test",
@@ -242,7 +331,8 @@ describe("stripeSettings", () => {
   };
   it("needs the four Plus settings, and adds the leaders' endpoint secret once it is set", () => {
     expect(stripeSettings({ ...env, STRIPE_PRICE_ANNUAL: "" })).toBeNull();
-    expect(stripeSettings(env)?.webhookSecrets).toEqual(["whsec_main"]);
+    expect(stripeSettings(env)).toMatchObject({ webhookSecrets: ["whsec_main"], tax: false });
+    expect(stripeSettings({ ...env, STRIPE_TAX: "on" })?.tax).toBe(true);
     expect(
       stripeSettings({ ...env, STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect" })?.webhookSecrets,
     ).toEqual(["whsec_main", "whsec_connect"]);
@@ -254,6 +344,7 @@ describe("the Stripe client", () => {
     secretKey: "rk_test",
     webhookSecrets: ["whsec_main", "whsec_connect"],
     prices: { monthly: "price_m", annual: "price_a" },
+    tax: false,
   };
   const client = createStripeBilling(config);
   afterEach(() => vi.unstubAllGlobals());
@@ -318,6 +409,13 @@ describe("the Stripe client", () => {
     await expect(client.verifyWebhook(body, "")).rejects.toThrow();
   });
 
+  const line = {
+    name: "Seat in Emma",
+    taxCode: "txcd_1",
+    amountCents: 1000,
+    currency: "usd",
+    monthly: false,
+  };
   const session = {
     orderId: "o_1",
     quantity: 1,
@@ -333,7 +431,6 @@ describe("the Stripe client", () => {
 
   it("opens a one-time seat checkout that carries the order on the session and its payment", async () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
-    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: false };
     expect(await client.createCheckoutSession({ ...session, line })).toEqual({
       id: "cs_1",
       url: "https://checkout.stripe.com/c/1",
@@ -367,8 +464,8 @@ describe("the Stripe client", () => {
 
   it("opens a subscription checkout for a monthly seat and for Plus, with the trial only when given", async () => {
     const sent = stripe({ body: { id: "cs_1", url: "https://checkout.stripe.com/c/1" } });
-    const line = { name: "Seat in Emma", amountCents: 1000, currency: "usd", monthly: true };
-    await client.createCheckoutSession({ ...session, line, existingCustomerId: "cus_1" });
+    const monthly = { ...line, monthly: true };
+    await client.createCheckoutSession({ ...session, line: monthly, existingCustomerId: "cus_1" });
     await client.createCheckoutSession({ ...session, line: { priceId: "price_m" }, trialDays: 7 });
     const [seat, plus] = sent.map((s) => Object.fromEntries(new URLSearchParams(s.body)));
     expect(seat).toMatchObject({
@@ -398,6 +495,7 @@ describe("the Stripe client", () => {
       cardFeeCents: 59,
       refundedCents: 0,
       transferGroup: "group_pi_1",
+      orderId: null,
     });
     expect(sent[0].url).toBe(
       "https://api.stripe.com/v1/payment_intents/pi_1?expand%5B0%5D=latest_charge.balance_transaction",
@@ -587,10 +685,114 @@ describe("the Stripe client", () => {
     await client.endSubscription("sub_1", "period_end");
     expect(sent.map((s) => [s.method, s.body])).toEqual([
       ["DELETE", ""],
+      ["GET", ""],
       ["POST", "cancel_at_period_end=true"],
     ]);
     // A key that may not stop it is a failure to report, not a subscription already gone.
     stripe({ status: 403, body: { error: { code: "permission_error" } } });
     await expect(client.endSubscription("sub_1", "now")).rejects.toThrow();
+  });
+
+  const paths = (sent: { method: string; url: string }[]) =>
+    sent.map((s) => `${s.method} ${s.url.replace("https://api.stripe.com/v1/", "")}`);
+
+  it("ends a subscription first, then cancels what it still owes", async () => {
+    const sent = stripe(
+      { body: {} },
+      { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
+      { body: {} },
+    );
+    await client.endSubscription("sub_1", "now");
+    expect(paths(sent)).toEqual([
+      "DELETE subscriptions/sub_1",
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+      "POST invoices/in_1/void",
+      "POST invoices/in_2/void",
+    ]);
+  });
+
+  it("says a subscription has been paid only when money came in, not for a trial's free invoice", async () => {
+    const sent = stripe({ body: { data: [{ id: "in_1", amount_paid: 0 }] } });
+    expect(await client.hasPaid("sub_1")).toBe(false);
+    expect(paths(sent)).toEqual(["GET invoices?subscription=sub_1&status=paid&limit=100"]);
+    stripe({
+      body: {
+        data: [
+          { id: "in_1", amount_paid: 0 },
+          { id: "in_2", amount_paid: 799 },
+        ],
+      },
+    });
+    expect(await client.hasPaid("sub_1")).toBe(true);
+  });
+
+  it("opens the portal on its new-card step only when asked, and pays what is owed with the saved card", async () => {
+    const portal = stripe({ body: { url: "https://stripe.test/portal" } });
+    const args = { customerId: "cus_1", returnUrl: "https://foxing.app/settings" };
+    await client.createPortalSession(args);
+    // Leaving without saving a card comes back to the plain page.
+    await client.createPortalSession({
+      customerId: "cus_1",
+      returnUrl: "https://foxing.app/settings?billing=card",
+      updateCard: true,
+    });
+    expect(portal[0].body).toBe("customer=cus_1&return_url=https://foxing.app/settings");
+    expect(portal[1].body).toBe(
+      "customer=cus_1&return_url=https://foxing.app/settings&flow_data[type]=payment_method_update" +
+        "&flow_data[after_completion][type]=redirect" +
+        "&flow_data[after_completion][redirect][return_url]=https://foxing.app/settings?billing=card",
+    );
+
+    const sent = stripe(
+      { body: { invoice_settings: { default_payment_method: "pm_new" } } },
+      { body: {} },
+      { body: { data: [{ id: "in_1" }, { id: "in_2" }] } },
+      { body: {} },
+      // The new card is refused for the second: it stays open, and Stripe's event says so.
+      { status: 402, body: { error: { code: "card_declined" } } },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 1, owed: 1 });
+    expect(paths(sent)).toEqual([
+      "GET customers/cus_1",
+      "POST subscriptions/sub_1",
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+      "POST invoices/in_1/pay",
+      "POST invoices/in_2/pay",
+    ]);
+    expect(sent[1].body).toBe("default_payment_method=pm_new");
+    expect(sent[3].body).toBe("payment_method=pm_new");
+    // No card was saved: nothing is tried, and what is open is still owed.
+    const none = stripe(
+      { body: { invoice_settings: { default_payment_method: null } } },
+      { body: { data: [{ id: "in_1" }] } },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_1"])).toEqual({ paid: 0, owed: 1 });
+    expect(paths(none)).toEqual([
+      "GET customers/cus_1",
+      "GET invoices?subscription=sub_1&status=open&limit=100",
+    ]);
+    // A subscription that has just ended does not keep the next from being paid.
+    const two = stripe(
+      { body: { invoice_settings: { default_payment_method: "pm_new" } } },
+      { status: 404, body: { error: { code: "resource_missing" } } },
+      { body: { data: [] } },
+      { body: {} },
+      { body: { data: [{ id: "in_9" }] } },
+      { body: {} },
+    );
+    expect(await client.payWhatIsDue("cus_1", ["sub_gone", "sub_2"])).toEqual({ paid: 1, owed: 0 });
+    expect(paths(two).at(-1)).toBe("POST invoices/in_9/pay");
+  });
+
+  it("accepts a dispute and removes a customer, and takes one already closed or gone as done", async () => {
+    const sent = stripe({ body: {} });
+    await client.closeDispute("dp_1");
+    await client.deleteCustomer("cus_1");
+    expect(paths(sent)).toEqual(["POST disputes/dp_1/close", "DELETE customers/cus_1"]);
+    stripe({ status: 404, body: { error: { code: "resource_missing" } } });
+    await client.closeDispute("dp_1");
+    await client.deleteCustomer("cus_1");
+    stripe({ status: 403, body: { error: { code: "permission_error" } } });
+    await expect(client.deleteCustomer("cus_1")).rejects.toThrow();
   });
 });

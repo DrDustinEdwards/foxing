@@ -328,7 +328,7 @@ test.describe("social reading: three-reader gate", () => {
     await tapOpen(bPassage, attribution);
 
     // Reply via the visible composer in the popover.
-    const replyText = `reply-${Date.now().toString(36)}`;
+    const replyText = `I noticed that too. Read ${Date.now().toString(36)}.`;
     await attribution.getByPlaceholder(/reply to this passage/i).fill(replyText);
     await attribution.getByRole("button", { name: /^reply$/i }).click();
     await expect(attribution.getByText(replyText)).toBeVisible();
@@ -346,6 +346,18 @@ test.describe("social reading: three-reader gate", () => {
     await expect(c.getByRole("dialog", { name: /annotation by/i })).toHaveCount(0);
     // And C cannot see B's reply text anywhere on the page.
     await expect(c.getByText(replyText)).toHaveCount(0);
+
+    // The read keeps its own copy of the book: B's answer under A's shared passage is in it.
+    const copy = await a.context().newPage();
+    await copy.goto("/reads");
+    await copy
+      .getByRole("link", { name: /E2E social read/ })
+      .first()
+      .click();
+    await copy.getByRole("link", { name: /^our copy/i }).click();
+    await expect(copy.getByRole("heading", { level: 1, name: /^our copy of/i })).toBeVisible();
+    await expect(copy.getByText(replyText)).toBeVisible();
+    await copy.close();
 
     // The accounts persist across runs, so leave A's page unmarked for the next one.
     const own = await findParagraph(a, passage.text);

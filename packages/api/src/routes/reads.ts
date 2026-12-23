@@ -5,6 +5,7 @@ import {
   banMemberInput,
   clubsRepo,
   createReadInput,
+  findQuery,
   handOverReadInput,
   joinReadInput,
   muteMemberInput,
@@ -17,7 +18,11 @@ import {
   requireModerator,
   seatsDomain,
   setScheduleInput,
+  inviteInput,
+  invites,
   setSeatRoleInput,
+  shareRating,
+  shareRatingInput,
   socialDomain,
   updateReadChapterInput,
   updateReadInput,
@@ -41,7 +46,7 @@ export const readRoutes = new Hono<Env>();
 export const readBilling = (c: Context<Env>) =>
   seatBilling(money(c), (email) => isAdminEmail(c.env, email));
 
-const affiliateOf = (c: Context<Env>) => ({
+export const affiliateOf = (c: Context<Env>) => ({
   bookshopId: c.env.BOOKSHOP_AFFILIATE_ID || null,
   amazonTag: c.env.AMAZON_ASSOC_TAG || null,
 });
@@ -57,7 +62,7 @@ const readOf = async (c: Context<Env>, read: clubsRepo.Club) => ({
 });
 
 const readsQuery = z.object({
-  q: z.string().trim().max(120).optional(),
+  ...findQuery,
   state: z.enum(["open", "running", "finished"]).optional(),
   bookId: z.string().optional(),
   freeOnly: z.enum(["true", "1"]).optional(),
@@ -67,6 +72,11 @@ const readsQuery = z.object({
 readRoutes.get("/reads", async (c) => {
   const { freeOnly, ...query } = readsQuery.parse(c.req.query());
   return c.json(await views.listedReads(c.get("db"), { ...query, freeOnly: !!freeOnly }));
+});
+
+readRoutes.get("/reads/for-you", async (c) => {
+  const session = requireSession(c);
+  return c.json(await views.readsForYou(c.get("db"), session.id));
 });
 
 readRoutes.get("/reads/mine", async (c) => {
@@ -110,6 +120,12 @@ readRoutes.post("/reads/:id/publish", rateLimit("write"), async (c) => {
 readRoutes.post("/reads/:id/finish", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const read = await readsDomain.finishRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  return c.json(await readOf(c, read));
+});
+
+readRoutes.post("/reads/:id/reopen", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const read = await readsDomain.reopenRead(c.get("db"), actor, c.req.param("id"));
   return c.json(await readOf(c, read));
 });
 
@@ -203,6 +219,21 @@ const joined = async (c: Context<Env>, read: clubsRepo.Club, seat: clubsRepo.Clu
     201,
   );
 
+// The people leading invite by username. The answer names who was invited and who was passed over, never why.
+readRoutes.post("/reads/:id/invites", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const { usernames } = await parseJson(c, inviteInput);
+  return c.json(await invites.inviteByUsername(c.get("db"), actor, c.req.param("id"), usernames));
+});
+
+// What joining asks: the rules to agree to and the leader's questions; with a seat, the welcome.
+readRoutes.get("/reads/:id/joining", async (c) => {
+  const session = requireSession(c);
+  return c.json(
+    await seatsDomain.joinAsks(c.get("db"), c.req.param("id"), session.id, c.req.query("code")),
+  );
+});
+
 readRoutes.post("/reads/:id/join", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseOptionalJson(c, joinReadInput);
@@ -266,7 +297,14 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  const left = await seatsDomain.leaveRead(c.get("db"), actor, c.req.param("id"), readBilling(c));
+  // `?keepWriting=0`: the person's posts there are taken down and their shared notes made private as they go.
+  const left = await seatsDomain.leaveRead(
+    c.get("db"),
+    actor,
+    c.req.param("id"),
+    readBilling(c),
+    c.req.query("keepWriting") !== "0",
+  );
   await Promise.all(left.map((readId) => c.get("hub").disconnect(readId, actor.userId)));
   return c.json({ ok: true });
 });
@@ -278,6 +316,23 @@ readRoutes.get("/reads/:id/people", async (c) => {
     .object({ status: z.string().max(20).optional(), cursor: z.string().optional() })
     .parse(c.req.query());
   return c.json(await views.readPeople(c.get("db"), seat, query));
+});
+
+// The ratings readers chose to share with the read. `show` opens them to a reader who has not finished the book.
+readRoutes.get("/reads/:id/ratings", async (c) => {
+  const session = requireSession(c);
+  const db = c.get("db");
+  const seat = await requireActive(db, c.req.param("id"), session.id);
+  const read = await clubsRepo.getClubById(db, seat.clubId);
+  if (!read) throw errors.notFound("Read not found.");
+  return c.json(await views.readRatings(db, read, session.id, c.req.query("show") === "1"));
+});
+
+readRoutes.put("/reads/:id/rating", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const input = await parseJson(c, shareRatingInput);
+  await shareRating(c.get("db"), actor, c.req.param("id"), input);
+  return c.body(null, 204);
 });
 
 /** A seat action on :userId, answered with the person as the leaders see them. */
@@ -362,8 +417,9 @@ readRoutes.post("/reads/:id/emails/export", rateLimit("write"), async (c) => {
     name: e.name,
     email: e.email,
     shared: new Date(e.sharedAt).toISOString(),
+    joined: e.joinedAt ? new Date(e.joinedAt).toISOString() : "",
   }));
-  return c.body(recordsCsv(rows, ["name", "email", "shared"]), 200, {
+  return c.body(recordsCsv(rows, ["name", "email", "shared", "joined"]), 200, {
     "Content-Type": CSV_CONTENT_TYPE,
     "Content-Disposition": `attachment; filename="read-${readId}-emails.csv"`,
     "Cache-Control": "private, no-store",

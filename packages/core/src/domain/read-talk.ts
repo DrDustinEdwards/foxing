@@ -12,18 +12,20 @@ import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
-import { likeSummary } from "../repositories/reactions";
+import { reactionSummary } from "../repositories/reactions";
 import { forgetHeld, hasBlocked, notBlocked, notHeld } from "../repositories/safety";
 import { bookChapters, books, clubPosts, clubThreads, clubs, readChapters } from "../schema";
+import { isBookClub, memberMay } from "./book-clubs";
 import { domainErrors } from "./errors";
 import { readGate, type ReadGate } from "./read-gate";
 import { queueHeld, screen } from "./screen";
+import { markSeen, unreadThreads } from "./talk-marks";
 import { assertAllowed } from "./word-filter";
 
 type Thread = clubsRepo.ClubThread;
 type Post = clubsRepo.ClubPost;
 /** What changed, for the read's open screens: ids only, and each screen asks again through the gate. */
-type Told = { readId: string; live: W.ReadLiveMessage };
+export type Told = { readId: string; live: W.ReadLiveMessage };
 
 const PAGE = 50;
 
@@ -34,7 +36,7 @@ export function threadAccess(gate: ReadGate, thread: Pick<Thread, "chapterId">) 
   return { read: answers.group, write: answers.group && answers.write };
 }
 
-async function openThread(db: Db, viewerId: string, threadId: string) {
+export async function openThread(db: Db, viewerId: string, threadId: string) {
   const thread = await clubsRepo.getThreadById(db, threadId);
   const gate = thread && !thread.isRemoved ? await readGate(db, viewerId, thread.clubId) : null;
   // A thread the gate does not show answers like one that is not there.
@@ -49,12 +51,18 @@ async function openThread(db: Db, viewerId: string, threadId: string) {
   return { thread, gate, ...threadAccess(gate, thread) };
 }
 
-async function threadItems(db: Db, rows: Thread[]): Promise<W.ReadThreadItem[]> {
+async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.ReadThreadItem[]> {
   if (rows.length === 0) return [];
-  const [people, counts] = await Promise.all([
+  const [people, unread, counts] = await Promise.all([
     getProfileSummaries(
       db,
       rows.filter((t) => !t.chapterId).map((t) => t.authorId),
+    ),
+    unreadThreads(
+      db,
+      viewerId,
+      rows[0].clubId,
+      rows.map((t) => t.id),
     ),
     db
       .select({ threadId: clubPosts.threadId, n: sql<number>`count(*)` })
@@ -79,32 +87,40 @@ async function threadItems(db: Db, rows: Thread[]): Promise<W.ReadThreadItem[]> 
     // A chapter's own thread belongs to the read, not to a person.
     author: t.chapterId ? null : (people.get(t.authorId) ?? null),
     postCount: postCount.get(t.id) ?? 0,
+    unread: unread.has(t.id),
     createdAt: t.createdAt.getTime(),
     ...(t.heldAt ? { held: true } : {}),
   }));
 }
 
-async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.ReadPostItem[]> {
+export async function postItems(db: Db, viewerId: string, rows: Post[]): Promise<W.ReadPostItem[]> {
   const ids = rows.map((p) => p.id);
   const [people, likes] = await Promise.all([
     getProfileSummaries(
       db,
       rows.map((p) => p.authorId),
     ),
-    likeSummary(db, "club_post", ids, viewerId),
+    reactionSummary(db, "club_post", ids, viewerId),
   ]);
-  return rows.map((p) => ({
-    id: p.id,
-    parentPostId: p.parentPostId,
-    content: p.content,
-    hasSpoiler: p.hasSpoiler,
-    isPinned: p.isPinned,
-    author: people.get(p.authorId) ?? null,
-    likeCount: likes.get(p.id)?.likeCount ?? 0,
-    likedByMe: likes.get(p.id)?.likedByMe ?? false,
-    createdAt: p.createdAt.getTime(),
-    ...(p.heldAt ? { held: true } : {}),
-  }));
+  return rows.map((p) => {
+    const reactions = (likes.get(p.id) ?? []) as W.PostReactionCount[];
+    const like = reactions.find((r) => r.kind === "like");
+    return {
+      id: p.id,
+      parentPostId: p.parentPostId,
+      content: p.content,
+      hasSpoiler: p.hasSpoiler,
+      isPinned: p.isPinned,
+      isEdited: p.isEdited,
+      hasPhoto: !!p.imageKey,
+      author: people.get(p.authorId) ?? null,
+      reactions,
+      likeCount: like?.count ?? 0,
+      likedByMe: like?.mine ?? false,
+      createdAt: p.createdAt.getTime(),
+      ...(p.heldAt ? { held: true } : {}),
+    };
+  });
 }
 
 /** A forum's ref names its book, which is where its pages live. */
@@ -170,7 +186,7 @@ export async function readThreads(
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   return {
-    threads: await threadItems(db, page),
+    threads: await threadItems(db, page, viewerId),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
 }
@@ -208,9 +224,10 @@ export async function threadPage(
     .limit(PAGE + 1);
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
+  await markSeen(db, viewerId, thread.clubId, thread.id);
   return {
     read: await readRef(db, thread.clubId),
-    thread: (await threadItems(db, [thread]))[0],
+    thread: (await threadItems(db, [thread], viewerId))[0],
     canWrite: write,
     posts: await postItems(db, viewerId, page),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
@@ -299,6 +316,10 @@ export async function createThread(
   if (!gate.post) throw domainErrors.forbidden("You cannot write in this read.");
   if (input.type === "announcement" && !gate.leads)
     throw domainErrors.forbidden("Only the people leading a read can announce.");
+  // A club's leader may keep starting discussions to its leaders; anyone with a seat still answers in them.
+  const row = gate.leads ? null : await clubsRepo.getClubById(db, readId);
+  if (row && isBookClub(row) && !memberMay(row, "post"))
+    throw domainErrors.forbidden("Only this club's leaders start discussions.");
   assertAllowed(input.title, input.body);
   // A held thread keeps its first post behind it: the post is reached only through the thread.
   const hold = await screen(actor.screen, input.title, input.body);
@@ -322,80 +343,17 @@ export async function createThread(
   if (thread.type === "announcement" && !hold) {
     await emit(db, "club.thread.announced", actor, {
       recipientIds: await clubsRepo.listActiveMemberIds(db, readId, actor.userId),
+      clubId: readId,
       clubName: (await readRef(db, readId)).title,
       threadTitle: thread.title,
       threadId: thread.id,
     });
   }
   return {
-    thread: (await threadItems(db, [thread]))[0],
+    thread: (await threadItems(db, [thread], actor.userId))[0],
     readId,
     live: { t: "thread", threadId: thread.id, chapterId: null },
   };
-}
-
-export async function createPost(
-  db: Db,
-  actor: EventActor,
-  threadId: string,
-  input: W.CreatePostInput,
-): Promise<{ post: W.ReadPostItem } & Told> {
-  const { thread, write } = await openThread(db, actor.userId, threadId);
-  if (!write) throw domainErrors.forbidden("You cannot write in this read.");
-  assertAllowed(input.content);
-  const parent = input.parentPostId ? await clubsRepo.getPostById(db, input.parentPostId) : null;
-  if (input.parentPostId && (!parent || parent.isRemoved || parent.threadId !== thread.id))
-    throw domainErrors.notFound("That post is not there to answer.");
-  const hold = await screen(actor.screen, input.content);
-  const post = await clubsRepo.createPost(db, thread.id, actor.userId, {
-    ...input,
-    heldAt: hold?.at,
-  });
-  await queueHeld(db, actor.userId, hold, {
-    type: "club_post",
-    id: post.id,
-    readId: thread.clubId,
-    text: input.content,
-  });
-
-  // The person who started a general thread hears of an answer; a chapter's thread has no such person. So does whoever is answered.
-  const notify: { userId: string; type: "thread_reply" | "post_reply" }[] = [];
-  if (!thread.chapterId && thread.authorId !== actor.userId)
-    notify.push({ userId: thread.authorId, type: "thread_reply" });
-  if (
-    parent &&
-    parent.authorId !== actor.userId &&
-    !notify.some((n) => n.userId === parent.authorId)
-  )
-    notify.push({ userId: parent.authorId, type: "post_reply" });
-  // Nobody is told of a post they cannot see yet.
-  if (notify.length > 0 && !hold)
-    await emit(db, "club.post.created", actor, { notify, threadId, threadTitle: thread.title });
-  return {
-    post: (await postItems(db, actor.userId, [post]))[0],
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
-/** A post in a chapter's own thread, which that chapter's lock covers. A leader's drafted questions go here, never into general talk. */
-export async function createChapterPost(
-  db: Db,
-  actor: EventActor,
-  readId: string,
-  chapterId: string,
-  input: W.CreatePostInput,
-) {
-  const thread = await chapterThread(db, readId, chapterId);
-  if (!thread) throw domainErrors.notFound("Chapter not found.");
-  return { ...(await createPost(db, actor, thread.id, input)), threadId: thread.id };
-}
-
-/** A post with its thread and the viewer's gate; not found when the gate does not show them the thread. */
-async function openPost(db: Db, viewerId: string, postId: string) {
-  const post = await clubsRepo.getPostById(db, postId);
-  if (!post || post.isRemoved) throw domainErrors.notFound("Post not found.");
-  return { post, ...(await openThread(db, viewerId, post.threadId)) };
 }
 
 /** Its writer takes a general thread down, or a leader does and may say why. A chapter's thread is never removed. */
@@ -421,44 +379,10 @@ export async function removeThread(
   return { readId: thread.clubId, live: { t: "thread", threadId: thread.id, chapterId: null } };
 }
 
-export async function removePost(
-  db: Db,
-  userId: string,
-  postId: string,
-  reason?: string,
-): Promise<Told> {
-  const { post, thread, gate } = await openPost(db, userId, postId);
-  if (post.authorId !== userId && !gate.leads) throw domainErrors.notFound("Post not found.");
-  await clubsRepo.removePost(db, post.id, userId, reason);
-  await forgetHeld(db, "club_post", post);
-  return {
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
 export async function pinThread(db: Db, userId: string, threadId: string, on: boolean) {
   const { thread, gate } = await openThread(db, userId, threadId);
   if (!gate.leads) throw domainErrors.notFound("Thread not found.");
   await db.update(clubThreads).set({ isPinned: on }).where(eq(clubThreads.id, thread.id));
   const live = { t: "thread", threadId: thread.id, chapterId: thread.chapterId } as const;
   return { readId: thread.clubId, live } satisfies Told;
-}
-
-export async function pinPost(db: Db, userId: string, postId: string, on: boolean): Promise<Told> {
-  const { post, thread, gate } = await openPost(db, userId, postId);
-  if (!gate.leads) throw domainErrors.notFound("Post not found.");
-  await db.update(clubPosts).set({ isPinned: on }).where(eq(clubPosts.id, post.id));
-  return {
-    readId: thread.clubId,
-    live: { t: "post", threadId: thread.id, chapterId: thread.chapterId },
-  };
-}
-
-/** Whether the gate shows this viewer a post: whoever may read its thread may react to it. */
-export async function maySeePost(db: Db, viewerId: string, postId: string): Promise<boolean> {
-  return openPost(db, viewerId, postId).then(
-    () => true,
-    () => false,
-  );
 }

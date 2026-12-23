@@ -1,5 +1,6 @@
 // A seat in a read: buying it, the leader's share, and every way its money comes back.
-import { ordersDomain, ordersRepo, schema, seatBilling } from "@foxing/core";
+import { ordersDomain, ordersRepo, paymentsRepo, schema, seatBilling } from "@foxing/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
@@ -78,13 +79,13 @@ describe("a seat", () => {
     // Nothing moves on the event itself; the five-minute job sends the leader's share.
     expect(f.asked.transfers).toHaveLength(0);
     await sweep(f);
-    // The leader gets 85% of what is left after the card fee: (1000 - 59) * 0.85 = 799, and Foxing 142.
+    // The leader gets 90% of what is left after the card fee: (1000 - 59) * 0.9 = 846, and Foxing 95.
     const [payment] = await paymentsOf(orderId);
     expect(f.asked.transfers).toEqual([
       {
         group: null,
         accountId: "acct_leader",
-        amountCents: 799,
+        amountCents: 846,
         currency: "usd",
         chargeId: `ch_pi_${orderId}`,
         orderId,
@@ -95,13 +96,13 @@ describe("a seat", () => {
       {
         amountCents: 1000,
         cardFeeCents: 59,
-        feeCents: 142,
+        feeCents: 95,
         leaderId: "leader",
-        transferCents: 799,
+        transferCents: 846,
         stripeTransferId: "tr_1",
       },
     ]);
-    expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 142 });
+    expect(await orderOf(orderId)).toMatchObject({ cardFeeCents: 59, feeCents: 95 });
 
     // Stripe delivering the same payment under a second event id pays nobody twice.
     await paid(f, orderId);
@@ -240,11 +241,13 @@ describe("a refund", () => {
       },
     ]);
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 799 }]);
+    // The leader gives back the whole share, and owes the card fee Stripe kept.
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 846 }]);
     expect((await seatOf("r1", "reader")).status).toBe("ended");
     expect((await paymentsOf(orderId))[0]).toMatchObject({
       refundedCents: 1000,
-      reversedCents: 799,
+      reversedCents: 846,
+      debtCents: 59,
     });
     // Stripe's own event for the same refund changes nothing more.
     await f.send("charge.refunded", { payment_intent: `pi_${orderId}`, amount_refunded: 1000 });
@@ -277,9 +280,9 @@ describe("a refund", () => {
     // One chapter of four is unopened: a quarter of the price.
     expect(await ordersDomain.refundSeat(f.m, "r1", "removed")).toBe(250);
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: `pi_${removed}`, amountCents: 250 }]);
-    // The leader's share of a quarter: ceil(799 * 250 / 1000).
+    // A quarter of the leader's share and of the card fee: ceil((846 + 59) * 250 / 1000).
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ amountCents: 200 }]);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 227 }]);
     expect(await orderOf(removed)).toMatchObject({ status: "paid", refundedCents: 250 });
 
     expect(await ordersDomain.closeReadBilling(f.m, "r1", "canceled")).toBe(1);
@@ -296,20 +299,21 @@ describe("a refund", () => {
     f.set.refuseReversal = true;
     await post(f, `/orders/${first}/refund`, "leader");
     await sweep(f);
-    expect((await paymentsOf(first))[0]).toMatchObject({ reversedCents: 0, debtCents: 799 });
+    // The share and the card fee on it.
+    expect((await paymentsOf(first))[0]).toMatchObject({ reversedCents: 0, debtCents: 905 });
     // Written down once; the debt does not grow every five minutes.
     await sweep(f);
-    expect((await paymentsOf(first))[0].debtCents).toBe(799);
+    expect((await paymentsOf(first))[0].debtCents).toBe(905);
 
     await seedRead("r2", { priceCents: 5000 });
     f.set.cardFeeCents = 175;
     const second = await buySeat(f, "r2", "two");
-    // (5000 - 175) * 0.85 = 4101, less the 799 owed.
-    expect(f.asked.transfers.at(-1)).toMatchObject({ amountCents: 3302 });
-    expect((await paymentsOf(second))[0]).toMatchObject({ feeCents: 724, transferCents: 3302 });
+    // (5000 - 175) * 0.9 = 4342, less the 905 owed.
+    expect(f.asked.transfers.at(-1)).toMatchObject({ amountCents: 3437 });
+    expect((await paymentsOf(second))[0]).toMatchObject({ feeCents: 483, transferCents: 3437 });
     // The debt is paid: the next share goes out whole.
     await buySeat(f, "r2", "three");
-    expect(f.asked.transfers.at(-1)).toMatchObject({ amountCents: 4101 });
+    expect(f.asked.transfers.at(-1)).toMatchObject({ amountCents: 4342 });
   });
 
   it("follows a refund made in Stripe's own dashboard", async () => {
@@ -319,12 +323,12 @@ describe("a refund", () => {
     await f.send("charge.refunded", { payment_intent: `pi_${orderId}`, amount_refunded: 400 });
     await sweep(f);
     expect(await orderOf(orderId)).toMatchObject({ status: "paid", refundedCents: 400 });
-    expect(f.asked.reversals).toMatchObject([{ amountCents: 320 }]);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 362 }]);
     expect((await seatOf("r1", "reader")).status).toBe("active");
     await f.send("charge.refunded", { payment_intent: `pi_${orderId}`, amount_refunded: 1000 });
     await sweep(f);
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
-    expect(f.asked.reversals[1]).toMatchObject({ amountCents: 479 });
+    expect(f.asked.reversals[1]).toMatchObject({ amountCents: 484 });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
   });
 
@@ -332,18 +336,31 @@ describe("a refund", () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${orderId}` });
+    await f.send("charge.dispute.created", { id: "dp_1", payment_intent: `pi_${orderId}` });
     expect((await orderOf(orderId)).status).toBe("disputed");
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${orderId}`, status: "lost" });
+    await f.send("charge.dispute.closed", {
+      id: "dp_1",
+      payment_intent: `pi_${orderId}`,
+      status: "lost",
+    });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
     expect((await orderOf(orderId)).status).toBe("refunded");
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
+    // The leader gives the share back, and owes the card fee and Stripe's $15 for the dispute.
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 846 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({
+      disputeFeeCents: 1500,
+      debtCents: 1559,
+    });
 
     const won = await buySeat(f, "r1", "other");
-    await f.send("charge.dispute.created", { payment_intent: `pi_${won}` });
-    await f.send("charge.dispute.closed", { payment_intent: `pi_${won}`, status: "won" });
+    await f.send("charge.dispute.created", { id: "dp_2", payment_intent: `pi_${won}` });
+    await f.send("charge.dispute.closed", {
+      id: "dp_2",
+      payment_intent: `pi_${won}`,
+      status: "won",
+    });
     expect((await orderOf(won)).status).toBe("paid");
   });
 });
@@ -402,9 +419,21 @@ describe("a monthly seat", () => {
       (await db().select().from(schema.notifications)).filter((n) => n.type === "payment_problem"),
     ).toHaveLength(1);
 
+    // Their new card pays what the seat owes.
+    await db()
+      .update(schema.profiles)
+      .set({ stripeCustomerId: "cus_1" })
+      .where(eq(schema.profiles.id, "reader"));
+    expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
+    expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
     await invoice(f, "invoice.paid", "in_2", orderId);
     expect((await seatOf("r1", "reader")).status).toBe("active");
+    // The leader is shown what came in after a card failed.
+    expect(await paymentsRepo.sumOrdersForRead(db(), "r1")).toMatchObject({
+      grossCents: 2000,
+      recoveredCents: 1000,
+    });
 
     f.set.subs.set("sub_seat", { status: "canceled" });
     await f.send("customer.subscription.deleted", { id: "sub_seat", customer: "cus_1" });
