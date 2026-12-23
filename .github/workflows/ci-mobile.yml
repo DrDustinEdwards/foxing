@@ -1,6 +1,6 @@
 name: CI (mobile)
 
-# apps/mobile: lint, format, types, tests, both apps' JavaScript bundles, the iOS project, and a real Android build.
+# apps/mobile: types, tests, both apps' JavaScript bundles, the iOS project, and a real Android build.
 # Pull requests only: no deploy reads it, and the merge was checked as a pull request (devkit README, "No second run on
 # main").
 on:
@@ -29,13 +29,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The root lint over apps/mobile only: the web and admin MCP's type-aware rules need their typegen,
-      # which ci-cf.yml runs before its own Lint step.
-      - name: Lint
-        run: npm run lint -- apps/mobile
-      - name: Format check
-        run: npm run format:check -- apps/mobile
-      # ci-cf.yml type-checks the rest.
+      # No lint or format step: ci-cf.yml's Web check runs both over the whole repository, this app included. The job keeps
+      # its name because main's ruleset requires it.
       - name: Type check
         run: npm run type-check -w mobile
       - name: Test
