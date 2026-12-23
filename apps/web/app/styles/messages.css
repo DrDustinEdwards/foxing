@@ -12,7 +12,7 @@
   align-self: flex-start;
   &[data-mine="true"] {
     align-self: flex-end;
-    background: var(--surface-2);
+    background: var(--accent-soft);
   }
 }
 .fx-message-row {

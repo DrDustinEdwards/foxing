@@ -4,7 +4,7 @@
     "jscpd": "jscpd@5.3.2"
   },
   "baseline": {
-    "measured_at": "4874834",
+    "measured_at": "56768e0",
     "knip": {
       "files": 2
     },

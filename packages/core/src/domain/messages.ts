@@ -106,7 +106,7 @@ export async function setMessagesOn(db: Db, userId: string, on: boolean): Promis
     .where(eq(profiles.id, userId));
 }
 
-const stateOf = (c: Conversation, me: string): W.ConversationState =>
+const conversationState = (c: Conversation, me: string): W.ConversationState =>
   c.acceptedAt ? "open" : c.requestedBy === me ? "request_out" : "request_in";
 
 /** What the other reader has written that this one can see: not held, not deleted. */
@@ -134,7 +134,7 @@ async function items(db: Db, me: string, rows: Conversation[]): Promise<W.Conver
       return {
         id: c.id,
         with: people.get(otherOf(c, me)) ?? null,
-        state: stateOf(c, me),
+        state: conversationState(c, me),
         unread: n,
         lastMessageAt: c.lastMessageAt.getTime(),
       };
