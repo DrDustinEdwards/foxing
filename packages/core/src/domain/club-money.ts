@@ -9,8 +9,7 @@ import {
   SEAT_HOLD_MS,
   periodDays,
   recurs,
-  storeProduct,
-  storeProductCents,
+  STORE_STEPS,
 } from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
@@ -227,7 +226,7 @@ export async function startMeetingCheckout(
   if (open && !fresh(open, now))
     await ordersRepo.setOrder(m.db, open.id, { status: "expired" }, "pending");
   const share = meeting.costCents !== null;
-  // A shared cost, and a ticket to a meeting in a place, are for things outside the app, which the stores leave to a card.
+  // A shared cost, and a ticket to a meeting held in a place, are for things outside the app, which the stores leave to a card.
   const dueCents = priceFor(
     buyer,
     dueFor(
@@ -236,11 +235,12 @@ export async function startMeetingCheckout(
       rows.filter((o) => o.userId !== buyer.userId),
       now,
     ),
-    share || !!(meeting.locationName || meeting.locationAddress),
+    share || meeting.meetingType !== "virtual",
   );
   const held = open && fresh(open, now) ? open : undefined;
   // What is left of a cost has changed since, while the first session can still be paid.
-  if (held && held.amountCents !== dueCents) throw checkoutOpen();
+  if (held && (held.amountCents !== dueCents || held.provider !== (buyer.store ?? "stripe")))
+    throw checkoutOpen();
   return sell(m, buyer, club, ctx, {
     kind: "ticket",
     meetingId,
@@ -258,8 +258,8 @@ export async function startMeetingCheckout(
             (o.createdAt.getTime() === order.createdAt.getTime() && o.id < order.id)),
       );
       try {
-        if (dueFor(club, await requireMeeting(m.db, meetingId), ahead, now) < order.amountCents)
-          throw checkoutOpen();
+        const due = dueFor(club, await requireMeeting(m.db, meetingId), ahead, now);
+        if (priceFor(buyer, due) < order.amountCents) throw checkoutOpen();
       } catch (err) {
         await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
         throw err;
@@ -414,7 +414,7 @@ export async function startGive(
   if (amountCents < GIVE_CENTS.min || amountCents > GIVE_CENTS.max)
     throw domainErrors.validation("Give between $1 and $500.");
   // In a phone app the amounts on offer are the store's own prices.
-  if (buyer.store && storeProductCents(storeProduct(amountCents)) === null)
+  if (buyer.store && !STORE_STEPS.includes(amountCents))
     throw domainErrors.validation("Choose one of the amounts shown.");
   return sell(m, buyer, club, ctx, {
     kind: "give",

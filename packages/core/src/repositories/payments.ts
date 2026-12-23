@@ -361,6 +361,7 @@ export async function listUnseatedPayments(db: Db, limit: number) {
       and(
         ne(orders.kind, "plus"),
         eq(orders.status, "expired"),
+        isNotNull(orderPayments.stripePaymentIntentId),
         lt(orderPayments.refundedCents, orderPayments.amountCents),
       ),
     )
@@ -396,7 +397,9 @@ export async function listPaymentsSince(db: Db, since: Date, limit: number) {
   return db
     .select()
     .from(orderPayments)
-    .where(sql`${orderPayments.paidAt} >= ${since.getTime()}`)
+    .where(
+      sql`${orderPayments.paidAt} >= ${since.getTime()} AND stripe_payment_intent_id IS NOT NULL`,
+    )
     .orderBy(desc(orderPayments.paidAt))
     .limit(limit);
 }
@@ -468,6 +471,9 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
           ofRead,
           inArray(orders.status, ["paid", "past_due"]),
           or(eq(orders.kind, "seat"), isNotNull(orders.forUserId)),
+          // Of the months a reader has bought ahead in a phone app, one seat.
+          sql`NOT (orders.provider != 'stripe' AND EXISTS (SELECT 1 FROM orders o WHERE o.club_id = orders.club_id AND o.user_id = orders.user_id
+            AND o.kind = 'seat' AND o.status = 'paid' AND o.provider != 'stripe' AND o.period_end > orders.period_end))`,
         ),
       ),
     db

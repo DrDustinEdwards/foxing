@@ -1,5 +1,5 @@
 // Plus, wherever it was bought: the one place the tier is written, and the orders a phone store's subscription makes.
-import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { orders, profiles } from "../schema";
 import { type Order, type Stmt, CANCELED } from "./orders";
@@ -138,9 +138,62 @@ export async function storeOrderToPay(db: Db, userId: string, provider: string, 
         inArray(orders.status, ["pending", "expired"]),
       ),
     )
-    .orderBy(desc(orders.createdAt))
+    // The one still open before one given up on, then the one the app asked about last.
+    .orderBy(sql`${orders.status} = 'pending' DESC`, desc(orders.updatedAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Whether what a store order was for can no longer be had: its read or club is canceled or finished, its meeting called off or
+ * begun, or its buyer removed from it or said by their store to be under 18.
+ */
+export async function storeOrderClosed(db: Db, order: Order, now: Date): Promise<boolean> {
+  const [row] = await db.all<{ closed: number }>(sql`SELECT (
+    EXISTS (SELECT 1 FROM profiles WHERE id = ${order.userId} AND store_under_18_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM clubs WHERE id = ${order.clubId}
+      AND (cancelled_at IS NOT NULL OR finished_at IS NOT NULL))
+    OR EXISTS (SELECT 1 FROM club_members WHERE club_id = ${order.clubId} AND user_id = ${order.userId}
+      AND status = 'banned')
+    OR EXISTS (SELECT 1 FROM club_meetings WHERE id = ${order.meetingId}
+      AND (cancelled_at IS NOT NULL OR meeting_date <= ${now.getTime()}))
+  ) AS closed`);
+  return !!row?.closed;
+}
+
+/** Closes the buyer's other open checkout for the same seat or ticket, which the unique index lets only one order hold. */
+export function closeOtherCheckoutStmt(db: Db, order: Order): Stmt {
+  return db
+    .update(orders)
+    .set({ status: "expired" })
+    .where(
+      and(
+        eq(orders.userId, order.userId ?? ""),
+        eq(orders.status, "pending"),
+        ne(orders.id, order.id),
+        order.meetingId
+          ? eq(orders.meetingId, order.meetingId)
+          : and(eq(orders.kind, "seat"), eq(orders.clubId, order.clubId ?? "")),
+      ),
+    );
+}
+
+/** A refunded month or year gives its time back: the reader's later ones in the same seat end that much sooner. */
+export function storeTimeBackStmt(db: Db, order: Order, paymentId: string, ms: number): Stmt {
+  return db
+    .update(orders)
+    .set({ periodEnd: sql`${orders.periodEnd} - ${ms}` })
+    .where(
+      and(
+        eq(orders.clubId, order.clubId ?? ""),
+        eq(orders.userId, order.userId ?? ""),
+        eq(orders.kind, "seat"),
+        eq(orders.status, "paid"),
+        inArray(orders.provider, STORES),
+        gt(orders.periodEnd, order.periodEnd ?? new Date(8.64e15)),
+        sql`EXISTS (SELECT 1 FROM order_payments WHERE id = ${paymentId} AND refunded_cents < amount_cents)`,
+      ),
+    );
 }
 
 /** When the month or year a reader bought in a phone app for this seat runs out; null when no such purchase is paid. */

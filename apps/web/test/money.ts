@@ -156,7 +156,7 @@ export function fakeStripe() {
     // As Stripe does, a charge's transfers share the group Stripe named for it, and are found by it.
     async createTransfer(a) {
       const made = asked.transfers.findIndex(
-        (t) => a.group === `group_${String(t.chargeId).slice(3)}`,
+        (t) => a.group === (t.chargeId ? `group_${String(t.chargeId).slice(3)}` : t.group),
       );
       if (made >= 0) return { id: `tr_${made + 1}` };
       asked.transfers.push(a);

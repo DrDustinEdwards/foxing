@@ -94,8 +94,11 @@ export async function openCheckout(
   >,
 ): Promise<OpenedCheckout> {
   // Bought in a phone app: the store takes the payment, and its report of it finds this order (store-events.ts).
-  if (order.provider !== "stripe")
+  // Asked for again, it is marked as the buyer's latest, which is the one their next sale at this price pays.
+  if (order.provider !== "stripe") {
+    await ordersRepo.setOrder(m.db, order.id, {}, "pending");
     return { orderId: order.id, productId: storeProduct(order.amountCents) };
+  }
   const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
   try {
     const opened = await m.client.createCheckoutSession({

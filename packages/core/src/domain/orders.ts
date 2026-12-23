@@ -80,7 +80,9 @@ export async function orderViews(
   return Promise.all(
     rows.map(async (order) => {
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
-      return view(order, await refundable(db, order, payment, by, now));
+      // A store's sale is the store's to give back.
+      const cents = order.provider === "stripe" ? await refundable(db, order, payment, by, now) : 0;
+      return view(order, cents);
     }),
   );
 }
@@ -250,7 +252,7 @@ export async function startSeatCheckout(
     if (
       seat?.status === "requested" ||
       seat?.status === "waitlisted" ||
-      (club.memberApproval && !approved)
+      (club.memberApproval && !approved && !again)
     )
       throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
   }

@@ -28,7 +28,7 @@ export const origin = (c: Context<Env>) => new URL(c.req.url).origin;
 const buyer = (c: Context<Env>) => {
   const session = requireSession(c);
   // A phone app names the store whose billing it pays by; the website names none and pays by card.
-  const store = z.enum(["apple", "google"]).optional().safeParse(c.req.query("store")).data;
+  const store = z.enum(["apple", "google"]).optional().parse(c.req.query("store"));
   return { userId: session.id, email: session.email, store };
 };
 

@@ -2,12 +2,13 @@
 // refund as RevenueCat reports them, and the leader's share once the store has paid.
 import { type RevenueCatEvent, endPaidTime, handleRevenueCatEvent, schema } from "@foxing/core";
 import { storePaysAt, storePriceCents, storeProductCents } from "@foxing/core/billing/config";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   type Fake,
   DAY,
   adult,
+  call,
   db,
   fakeStripe,
   json,
@@ -46,6 +47,16 @@ async function buyInApp(f: Fake, readId: string, user: string) {
   expect(await report(user, asked.productId)).toBe("done");
   return { ...asked, ref: `tx_${n}` };
 }
+
+/** Asks for an order from the iPhone app without buying it. */
+const ask = async (f: Fake, path: string, user: string, body: unknown = {}) =>
+  json<{ orderId: string; productId: string }>(await post(f, `${path}?store=apple`, user, body));
+
+const refunded = (ref: string) =>
+  ({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", transaction_id: ref }) as const;
+
+const setOrder = (id: string, values: Partial<typeof schema.orders.$inferInsert>) =>
+  db().update(schema.orders).set(values).where(eq(schema.orders.id, id));
 
 const after = (days: number) => new Date(storePaysAt(new Date()).getTime() + days * DAY);
 
@@ -260,7 +271,272 @@ describe("a month bought in a phone app", () => {
   });
 });
 
+describe("which order a sale pays", () => {
+  it("pays the order the app asked about last, not the newest made", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedRead("r2");
+    await adult("ann");
+    const first = await ask(f, "/reads/r1/checkout", "ann");
+    const second = await ask(f, "/reads/r2/checkout", "ann");
+    await setOrder(second.orderId, { updatedAt: new Date(Date.now() - 60_000) });
+    expect((await ask(f, "/reads/r1/checkout", "ann")).orderId).toBe(first.orderId);
+    await report("ann", first.productId);
+    expect((await orderOf(first.orderId)).status).toBe("paid");
+    expect((await orderOf(second.orderId)).status).toBe("pending");
+  });
+
+  it("pays an open order before one that was closed", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedRead("r2");
+    await adult("ann");
+    const open = await ask(f, "/reads/r1/checkout", "ann");
+    const closed = await ask(f, "/reads/r2/checkout", "ann");
+    await setOrder(closed.orderId, { status: "expired" });
+    await report("ann", open.productId);
+    expect((await orderOf(open.orderId)).status).toBe("paid");
+    expect((await orderOf(closed.orderId)).status).toBe("expired");
+  });
+
+  it("gives two sales handled at once an order each", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedRead("r2");
+    await adult("ann");
+    const one = await ask(f, "/reads/r1/checkout", "ann");
+    const two = await ask(f, "/reads/r2/checkout", "ann");
+    const both = await Promise.allSettled([
+      report("ann", one.productId),
+      report("ann", one.productId),
+    ]);
+    const lost = both.findIndex((r) => r.status === "rejected");
+    // The store sends the one that failed again.
+    if (lost >= 0)
+      expect(
+        await report("ann", one.productId, {
+          id: `evt_${n - 1 + lost}`,
+          transaction_id: `tx_${n - 1 + lost}`,
+        }),
+      ).toBe("done");
+    for (const { orderId } of [one, two]) {
+      expect((await orderOf(orderId)).status).toBe("paid");
+      expect(await paymentsOf(orderId)).toHaveLength(1);
+    }
+  });
+
+  it("makes a refund heard of before its sale wait for it", async () => {
+    fakeStripe();
+    await adult("ann");
+    await expect(report("ann", "pay_1149", refunded("tx_early"))).rejects.toThrow(
+      /before its sale/,
+    );
+  });
+
+  it("closes the card checkout opened since for the same seat", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
+    await setOrder(orderId, { status: "expired" });
+    const card = await startSeat(f, "r1", "ann");
+    expect(await report("ann", productId)).toBe("done");
+    expect((await orderOf(orderId)).status).toBe("paid");
+    expect((await orderOf(card)).status).toBe("expired");
+  });
+
+  it("keeps closed an order for a read canceled since, and sends its leader nothing", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
+    await setOrder(orderId, { status: "expired" });
+    await db()
+      .update(schema.clubs)
+      .set({ cancelledAt: new Date() })
+      .where(eq(schema.clubs.id, "r1"));
+    expect(await report("ann", productId)).toBe("done");
+    expect(await orderOf(orderId)).toMatchObject({ status: "expired", providerRef: `tx_${n}` });
+    expect(await paymentsOf(orderId)).toHaveLength(1);
+    expect((await seatOf("r1", "ann")).status).not.toBe("active");
+    await sweep(f, after(1));
+    await sweep(f, after(2));
+    expect(f.asked.transfers).toHaveLength(0);
+    expect(f.asked.refunds).toHaveLength(0);
+  });
+
+  it("gives no seat to a reader their store has since said is under 18", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
+    await db()
+      .update(schema.profiles)
+      .set({ storeUnder18At: new Date() })
+      .where(eq(schema.profiles.id, "ann"));
+    await report("ann", productId);
+    expect((await orderOf(orderId)).status).toBe("expired");
+    expect((await seatOf("r1", "ann")).status).not.toBe("active");
+  });
+});
+
+describe("the store's money at Stripe", () => {
+  it("finds the transfer already made when the job runs again another day", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId } = await buyInApp(f, "r1", "ann");
+    await sweep(f, after(1));
+    await db()
+      .update(schema.orderPayments)
+      .set({ settledAt: null, stripeTransferId: null })
+      .where(eq(schema.orderPayments.orderId, orderId));
+    await sweep(f, after(3));
+    expect(f.asked.transfers).toHaveLength(1);
+    expect((await paymentsOf(orderId))[0]?.stripeTransferId).toBe("tr_1");
+  });
+
+  it("asks under a new key each day, since Stripe repeats a refusal for want of balance", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await seedRead("r2");
+    await adult("ann");
+    await buyInApp(f, "r1", "ann");
+    await sweep(f, after(1));
+    await buyInApp(f, "r2", "ann");
+    await sweep(f, after(60));
+    const [a, b] = f.asked.transfers.map((t) => String(t.idempotencyKey).split(":").pop());
+    expect(Number(b) - Number(a)).toBeGreaterThanOrEqual(58);
+  });
+
+  it("waits for a leader Stripe has not enabled", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    await buyInApp(f, "r1", "ann");
+    await db().update(schema.leaderAccounts).set({ status: "restricted" });
+    await sweep(f, after(1));
+    expect(f.asked.transfers).toHaveLength(0);
+    await db().update(schema.leaderAccounts).set({ status: "enabled" });
+    await sweep(f, after(2));
+    expect(f.asked.transfers).toHaveLength(1);
+  });
+});
+
+describe("what a store order shows", () => {
+  it("offers no refund from Foxing, and refuses a store it does not know", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    const { orderId } = await buyInApp(f, "r1", "ann");
+    const { order } = await json<{ order: { refundableCents: number } }>(
+      await call(f, "GET", `/orders/${orderId}`, "ann"),
+    );
+    expect(order.refundableCents).toBe(0);
+    expect((await post(f, "/reads/r1/checkout?store=Apple", "ann")).status).toBe(422);
+  });
+});
+
+describe("months bought ahead", () => {
+  it("are sold to a seated reader where the leader approves each one", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceKind: "monthly", memberApproval: true });
+    await adult("ann");
+    await db()
+      .insert(schema.clubMembers)
+      .values({ clubId: "r1", userId: "ann", status: "invited" });
+    await buyInApp(f, "r1", "ann");
+    expect((await post(f, "/reads/r1/checkout?store=apple", "ann")).status).toBe(200);
+  });
+
+  it("count as one seat, and lose a month when the store gives an earlier one back", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceKind: "monthly" });
+    await adult("ann");
+    const first = await buyInApp(f, "r1", "ann");
+    const second = await buyInApp(f, "r1", "ann");
+    const earnings = await json<{ paidSeats: number }>(
+      await call(f, "GET", "/reads/r1/earnings", "leader"),
+    );
+    expect(earnings.paidSeats).toBe(1);
+    const end = (await orderOf(second.orderId)).periodEnd?.getTime() ?? 0;
+    await report("ann", first.productId, refunded(first.ref));
+    expect((await orderOf(second.orderId)).periodEnd?.getTime()).toBe(end - 30 * DAY);
+    expect((await seatOf("r1", "ann")).status).toBe("active");
+    // Told twice, it takes one month.
+    await report("ann", first.productId, refunded(first.ref));
+    expect((await orderOf(second.orderId)).periodEnd?.getTime()).toBe(end - 30 * DAY);
+  });
+});
+
 describe("what else a phone app sells", () => {
+  const member = (userId: string) =>
+    db()
+      .insert(schema.clubMembers)
+      .values({ clubId: "r1", userId, status: "active", joinedAt: new Date() });
+  const meeting = (values: Partial<typeof schema.clubMeetings.$inferInsert> = {}) =>
+    db()
+      .insert(schema.clubMeetings)
+      .values({
+        id: "m1",
+        clubId: "r1",
+        createdBy: "leader",
+        title: "Talk",
+        meetingDate: new Date(Date.now() + 7 * DAY),
+        priceCents: 1000,
+        ...values,
+      });
+
+  it("sells a ticket to an online meeting, from one store at a time", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: null, priceKind: null });
+    await adult("ann");
+    await member("ann");
+    await meeting();
+    const asked = await ask(f, "/meetings/m1/checkout", "ann");
+    expect(asked.productId).toBe("pay_1149");
+    expect((await post(f, "/meetings/m1/checkout?store=google", "ann")).status).toBe(409);
+    expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(409);
+    await report("ann", asked.productId);
+    expect(await orderOf(asked.orderId)).toMatchObject({ status: "paid", kind: "ticket" });
+    const [rsvp] = await db()
+      .select()
+      .from(schema.clubMeetingRsvps)
+      .where(
+        and(eq(schema.clubMeetingRsvps.meetingId, "m1"), eq(schema.clubMeetingRsvps.userId, "ann")),
+      );
+    expect(rsvp?.status).toBe("going");
+  });
+
+  it("leaves a meeting in a place, and a shared cost, to the website", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceCents: null, priceKind: null });
+    await adult("ann");
+    await member("ann");
+    await meeting({ meetingType: "in_person" });
+    await meeting({ id: "m2", priceCents: 500, costCents: 5000 });
+    for (const id of ["m1", "m2"])
+      expect((await post(f, `/meetings/${id}/checkout?store=apple`, "ann")).status).toBe(409);
+  });
+
+  it("sells a gift at the app's price and a donation at a step", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    await adult("ann");
+    await member("ann");
+    const gift = await ask(f, "/reads/r1/gift", "ann");
+    expect(gift.productId).toBe("pay_1149");
+    await report("ann", gift.productId);
+    expect(await orderOf(gift.orderId)).toMatchObject({ status: "paid", kind: "gift" });
+    expect((await post(f, "/reads/r1/give?store=apple", "ann", { amountCents: 500 })).status).toBe(
+      422,
+    );
+    const give = await ask(f, "/reads/r1/give", "ann", { amountCents: 499 });
+    expect(give.productId).toBe("pay_499");
+    await report("ann", give.productId);
+    expect((await paymentsOf(give.orderId))[0]?.amountCents).toBe(424);
+  });
+
   it("refuses a class, which is paid for on the website", async () => {
     const f = fakeStripe();
     await seedRead("r1", { priceKind: "group" });

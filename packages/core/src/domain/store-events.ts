@@ -157,7 +157,13 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
   if (event.type === "CANCELLATION" && event.cancel_reason === "CUSTOMER_SUPPORT") {
     const order = await ordersRepo.getOrderByProviderRef(db, provider, ref);
     const [payment] = order ? await ordersRepo.listPayments(db, [order.id]) : [];
-    return order && payment ? moneyBackStmts(db, order, payment, payment.amountCents, now) : null;
+    // A refund heard of before its sale waits for it: RevenueCat sends it again.
+    if (!order || !payment) throw new Error(`The refund of ${ref} came before its sale.`);
+    return [
+      // First, while the payment still says it was kept: the months bought after a refunded one start that much sooner.
+      plusRepo.storeTimeBackStmt(db, order, payment.id, periodDays(order.priceKind) * DAY),
+      ...moneyBackStmts(db, order, payment, payment.amountCents, now),
+    ];
   }
   if (event.type !== "NON_RENEWING_PURCHASE" || !event.app_user_id) return null;
   if (await ordersRepo.getOrderByProviderRef(db, provider, ref)) return null;
@@ -171,17 +177,39 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
     );
     return null;
   }
-  // One the app gave up waiting for (a parent's approval can take days) is open again: the store cannot be asked to give it back.
-  const order = { ...found, status: "pending" };
   const kept = (event.tax_percentage ?? 0) + (event.commission_percentage ?? STORE_FEE_MOST);
+  const sale = [
+    // One sale to an order: of two handled at once the second fails here, is sent again, and finds the next order.
+    ordersRepo.recordEvent(db, `store_paid:${found.id}`, event.type),
+    ordersRepo.insertPaymentStmt(db, found, {
+      amountCents: Math.max(0, Math.round((event.price ?? cents / 100) * 100 * (1 - kept))),
+      paidAt: now,
+      payableAt: storePaysAt(now),
+    }),
+  ];
+  // What can no longer be had buys nothing: the order stays closed with its payment, which no leader shares, and a person sees
+  // that the buyer is owed it, since only the store can give it back.
+  if (await plusRepo.storeOrderClosed(db, found, now)) {
+    logEvent("billing_store_refund_owed", { orderId: found.id, ref }, { level: "error" });
+    return [
+      ...sale,
+      ordersRepo.setOrderStmt(db, found.id, { status: "expired", providerRef: ref }, [
+        "pending",
+        "expired",
+      ]),
+    ];
+  }
+  // One the app gave up waiting for (a parent's approval can take days) is open again, in place of any other checkout the buyer
+  // has since opened for the same thing. Its held seat may be gone, so a full read can gain one reader this way.
+  const order = { ...found, status: "pending" };
   const seat = order.kind === "seat" && recurs(order.priceKind) && order.clubId;
-  const from = seat
-    ? Math.max(
-        now.getTime(),
-        (await plusRepo.storeSeatEnd(db, seat, event.app_user_id))?.getTime() ?? 0,
-      )
-    : null;
+  const until = seat ? await plusRepo.storeSeatEnd(db, seat, event.app_user_id) : null;
+  const next = until && until > now;
+  const from = seat ? (next ? until : now).getTime() : null;
+  const ids = { providerRef: ref };
   return [
+    ...sale,
+    plusRepo.closeOtherCheckoutStmt(db, order),
     ordersRepo.setOrderStmt(
       db,
       order.id,
@@ -192,12 +220,10 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
       },
       ["pending", "expired"],
     ),
-    ordersRepo.insertPaymentStmt(db, order, {
-      amountCents: Math.max(0, Math.round((event.price ?? cents / 100) * 100 * (1 - kept))),
-      paidAt: now,
-      payableAt: storePaysAt(now),
-    }),
-    ...(await boughtRepo.paidStmts(db, order, { providerRef: ref }, now)),
+    // The next month of a seat already held gives nothing but its time: not again the club's reads its reader has since left.
+    ...(next
+      ? ordersRepo.paidStmts(db, order, ids, now)
+      : await boughtRepo.paidStmts(db, order, ids, now)),
   ];
 }
 
