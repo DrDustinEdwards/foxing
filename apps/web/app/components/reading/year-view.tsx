@@ -28,7 +28,7 @@ export function YearView({
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <PageHeader title="Your reading year" />
+        <PageHeader title="Your year in reading" />
         {notice}
 
         <nav aria-label="Choose a year" className="cap-cluster" data-gap="3">

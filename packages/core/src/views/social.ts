@@ -142,7 +142,7 @@ export async function profilePage(
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       bio: profile.bio,
-      favoriteGenres: profile.favoriteGenres ?? [],
+      favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
       createdAt: ms(profile.createdAt),
     },
     isOwner,

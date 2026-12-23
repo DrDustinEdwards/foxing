@@ -211,9 +211,6 @@
   line-height: var(--leading-none);
   color: var(--text);
 }
-.fx-u-profile-item-3 {
-  width: 7rem;
-}
 .fx-u-profile-wrap {
   display: flex;
   flex-direction: column;

@@ -206,21 +206,21 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
           ) : null}
           {meeting.isCancelled ? null : (
             <div className="cap-cluster" data-gap="3" role="group" aria-label="Are you coming">
-              {meetingAnswers(meeting, page.owner).map(({ status, label, mine }) => (
+              {(over ? [] : meetingAnswers(meeting, page.owner)).map(({ status, label, mine }) => (
                 <button
                   key={status}
                   type="button"
                   className="cap-chip"
                   aria-pressed={mine}
-                  disabled={rsvp.pending || over}
+                  disabled={rsvp.pending}
                   onClick={() => rsvp.fire({ meetingId: meeting.id, status })}
                 >
                   {label}
                 </button>
               ))}
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {meeting.rsvps.going} going
-                {meeting.myRsvp === "waitlisted" ? " · you are on the waiting list" : ""}
+                {meeting.rsvps.going} {over ? "said they would come" : "going"}
+                {meeting.myRsvp === "waitlisted" && !over ? " · you are on the waiting list" : ""}
               </span>
             </div>
           )}

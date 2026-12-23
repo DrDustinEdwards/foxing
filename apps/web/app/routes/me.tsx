@@ -1,4 +1,4 @@
-import { views } from "@foxing/core";
+import { catalogRepo, views } from "@foxing/core";
 import { personName } from "@foxing/client/read-words";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
@@ -23,7 +23,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       bio: profile.bio,
-      favoriteGenres: profile.favoriteGenres ?? [],
+      favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
     },
     joined,
     stats: {

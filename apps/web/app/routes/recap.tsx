@@ -21,10 +21,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return { ...data, year, username: params.username };
 }
 
+const yearTitle = (data: { displayName: string; year: number }) =>
+  `${data.displayName}'s ${data.year} in reading`;
+
 export function meta({ loaderData: data, params }: Route.MetaArgs) {
   const pathname = `/u/${params.username}/recap/${params.year}`;
-  if (!data) return buildMeta({ title: "Year in Reading", pathname });
-  const title = `${data.displayName}'s ${data.year} in reading`;
+  if (!data) return buildMeta({ title: "Year in reading", pathname });
+  const title = yearTitle(data);
   const n = data.recap.booksFinished;
   return buildMeta({
     title,
@@ -33,7 +36,7 @@ export function meta({ loaderData: data, params }: Route.MetaArgs) {
     }.`,
     pathname,
     image: `${SITE_ORIGIN}/og/recap/${data.username}/${data.year}`,
-    imageAlt: `${data.displayName}'s ${data.year} in reading on Foxing`,
+    imageAlt: `${title} on Foxing`,
     type: "profile",
     noindex: n === 0,
     breadcrumbs: [
@@ -45,11 +48,11 @@ export function meta({ loaderData: data, params }: Route.MetaArgs) {
 }
 
 export default function Recap({ loaderData }: Route.ComponentProps) {
-  const { recap, displayName, year } = loaderData;
+  const { recap, year } = loaderData;
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="8">
-        <PageHeader title={`${displayName}'s ${year} reading year`} />
+        <PageHeader title={yearTitle(loaderData)} />
 
         {recap.booksFinished === 0 ? (
           <EmptyState title={`No finishes logged in ${year}`} />
