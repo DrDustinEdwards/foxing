@@ -9,7 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { clubs } from "./clubs";
-import { bool, cascadeFk, createdAt, idPk, ts, updatedAt } from "./_helpers";
+import { bool, cascadeFk, createdAt, idPk, json, ts, updatedAt } from "./_helpers";
 import { user } from "./auth";
 import { books } from "./catalog";
 
@@ -84,9 +84,43 @@ export const reports = sqliteTable(
     handledAt: ts("handled_at"),
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
     reportedText: text("reported_text"),
+    reportedImage: text("reported_image"), // the post's picture, in MEDIA
   },
   (t) => [index("reports_status_idx").on(t.status, t.createdAt)],
 );
+
+type ReportedPerson = {
+  id: string;
+  username: string | null;
+  name: string | null;
+  email: string;
+  ip: string | null;
+};
+export type ReportRecord = {
+  targetType: string;
+  targetId: string;
+  reason: string;
+  note: string | null;
+  text: string | null;
+  image: string | null;
+  reportedAt: number;
+  read: string | null;
+  reporter: ReportedPerson | null;
+  reported: ReportedPerson | null;
+};
+
+/**
+ * What a child safety report was about, for Foxing's admins alone. It names people inside `record`, never by a key to their
+ * account, so no deletion reaches it. Made when a report is sent to NCMEC (kept until `keepUntil`, one year on: 18 U.S.C.
+ * 2258A(h)), and when an account in a report nobody has answered yet is deleted (`sentAt` is null until an admin answers it).
+ */
+export const reportCopies = sqliteTable("report_copies", {
+  id: text("id").primaryKey(), // the report's own id
+  record: json<ReportRecord>("record").notNull(),
+  sentAt: ts("sent_at"),
+  sentReference: text("sent_reference"),
+  keepUntil: ts("keep_until"),
+});
 
 export const readingLists = sqliteTable(
   "reading_lists",

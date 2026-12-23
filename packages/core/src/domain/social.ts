@@ -100,13 +100,13 @@ export async function report(db: Db, actor: EventActor, input: CreateReportInput
     reporterId: actor.userId,
     reportedUserId: target.author,
     clubId: target.read,
-    reportedText: target.text?.slice(0, 5000) ?? null,
+    reportedText: target.text?.slice(0, 20_000) ?? null,
   });
 }
 
 /**
  * A leader or co-leader answers a report from their read's queue: `remove` takes the post, thread or note down, `dismiss` lets it
- * stand. Either answers every open report on the same thing. Removing the person is the People list's, not this.
+ * stand. Either answers every open report on the same thing but one that a child is at risk, which is the admin's. Removing the person is the People list's, not this.
  */
 export async function closeReadReport(
   db: Db,

@@ -1,9 +1,11 @@
 // Who may act in a read. A read is a row of `clubs`; a seat is `active` or `past_due`. Leaders are the leader (owner) and the
 // co-leaders (moderator).
+import { and, eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import * as clubsRepo from "../repositories/clubs";
+import { clubMembers } from "../schema";
 import { domainErrors } from "./errors";
 import * as membership from "./membership";
 
@@ -75,4 +77,27 @@ export async function requireLeader(db: Db, clubId: string, userId: string) {
     throw domainErrors.forbidden("Only the read's leader can do that.");
   }
   return read;
+}
+
+/** PUT /reads/:id/members/:userId/sees-money: the leader lets a member see the earnings screen, or stops it. */
+export async function setSeesMoney(
+  db: Db,
+  leaderId: string,
+  clubId: string,
+  userId: string,
+  seesMoney: boolean,
+): Promise<void> {
+  await requireLeader(db, clubId, leaderId);
+  await requireActive(db, clubId, userId);
+  await db
+    .update(clubMembers)
+    .set({ seesMoney })
+    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)));
+}
+
+/** Whether this person may see a read's or club's earnings: its leader, or a member the leader has let. */
+export async function seesMoney(db: Db, club: clubsRepo.Club, userId: string): Promise<boolean> {
+  if (club.creatorId === userId) return true;
+  const seat = await clubsRepo.getMembership(db, club.id, userId);
+  return !!seat?.seesMoney && membership.isActiveMember(seat.status);
 }

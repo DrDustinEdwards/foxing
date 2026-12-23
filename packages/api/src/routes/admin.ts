@@ -109,6 +109,21 @@ adminRoutes.get("/admin/reports", async (c) => {
   );
 });
 
+// The picture of a reported post, for the admin, whatever club it is in. Never cached: it may have to be gone tomorrow.
+adminRoutes.get("/admin/reports/:id/photo", async (c) => {
+  requireAdmin(c);
+  const key = await safetyRepo.reportPhotoKey(c.get("db"), c.req.param("id"));
+  const photo = key && c.env.MEDIA ? await c.env.MEDIA.get(key) : null;
+  if (!photo) throw errors.notFound("Picture not found.");
+  return new Response(photo.body, {
+    headers: {
+      "Content-Type": photo.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});
+
 adminRoutes.get("/admin/botm", async (c) => {
   requireAdmin(c);
   return c.json({ items: await adminRepo.listBotmAdmin(c.get("db")) });
@@ -342,13 +357,24 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
   return c.json({ ok: true });
 });
 
+// `sent` is a report the admin has made to NCMEC's CyberTipline, with the number it gave.
+const answerReport = z.discriminatedUnion("status", [
+  z.object({ status: z.enum(["actioned", "dismissed"]) }),
+  z.object({ status: z.literal("sent"), reference: z.string().trim().min(1).max(60) }),
+]);
+
 adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   const admin = requireAdmin(c);
   const id = c.req.param("id");
-  const { status } = await parseJson(c, z.object({ status: z.enum(["actioned", "dismissed"]) }));
-  found(await safetyRepo.closeReport(c.get("db"), id, status, admin.id));
+  const answer = await parseJson(c, answerReport);
+  const { status } = answer;
+  found(
+    answer.status === "sent"
+      ? await safetyRepo.sentReport(c.get("db"), id, answer.reference, admin.id)
+      : await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id),
+  );
   // A report from a video call, upheld: the person reported loses video everywhere.
-  if (status === "actioned") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
+  if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
   await audit(c, `report.${status}`, { id });
   return c.json({ ok: true });
 });

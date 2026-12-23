@@ -137,7 +137,7 @@ export async function postPhoto(
   return post?.imageKey ? bucket.get(post.imageKey) : null;
 }
 
-/** Removes pictures no post names: sent and never posted, or left behind when their post's row went with its account. */
+/** Removes pictures no post, open report or kept report names: sent and never posted, or left behind when their post's row went with its account. */
 export async function sweepPostPhotos(db: Db, bucket: R2Bucket, now = Date.now()): Promise<number> {
   let removed = 0;
   let cursor: string | undefined;
@@ -147,10 +147,12 @@ export async function sweepPostPhotos(db: Db, bucket: R2Bucket, now = Date.now()
       .filter((o) => o.uploaded.getTime() < now - KEEP_UNUSED_MS)
       .map((o) => o.key);
     if (old.length > 0) {
-      const named = await db
-        .select({ key: clubPosts.imageKey })
-        .from(clubPosts)
-        .where(sql`${clubPosts.imageKey} IN (SELECT value FROM json_each(${JSON.stringify(old)}))`);
+      const named = await db.all<{
+        key: string;
+      }>(sql`SELECT value AS key FROM json_each(${JSON.stringify(old)})
+        WHERE value IN (SELECT image_key FROM club_posts WHERE image_key IS NOT NULL
+          UNION ALL SELECT reported_image FROM reports WHERE status = 'open' AND reported_image IS NOT NULL
+          UNION ALL SELECT record ->> 'image' FROM report_copies WHERE record ->> 'image' IS NOT NULL)`);
       const kept = new Set(named.map((n) => n.key));
       const gone = old.filter((key) => !kept.has(key));
       if (gone.length > 0) await bucket.delete(gone);

@@ -226,6 +226,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             readId={read.id}
             meetings={page.meetings}
             leads={leads}
+            privateRoom={read.visibility === "private"}
             viewerId={viewerId}
             sets={leads}
             owner={seat.role === "owner"}

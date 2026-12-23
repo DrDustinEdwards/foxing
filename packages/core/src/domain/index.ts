@@ -33,6 +33,7 @@ export * as clubMeetingsDomain from "./club-meetings";
 export * as clubMoneyDomain from "./club-money";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 export * as clubSweeps from "./club-sweeps";
+export * as reportNotices from "./report-notices";
 export * as meetingCalendar from "./meeting-calendar";
 export * as videoRooms from "./video-rooms";
 

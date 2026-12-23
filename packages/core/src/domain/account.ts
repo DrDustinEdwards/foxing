@@ -3,7 +3,7 @@
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
-import { and, eq, getTableName, inArray, or, sql, isNull } from "drizzle-orm";
+import { and, eq, getTableName, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -65,6 +65,7 @@ import {
   writerRecommendations,
 } from "../schema";
 import { CANCELED } from "../repositories/orders";
+import { keepBeforeErasure } from "../repositories/report-copies";
 
 type Entry = {
   key: string;
@@ -167,7 +168,20 @@ const REGISTRY: Entry[] = [
   byColumn("writerRecommendations", writerRecommendations, writerRecommendations.writerId),
   // Only the reader's own: who blocked or reported them is not theirs to see.
   byColumn("blocks", blocks, blocks.blockerId),
-  byColumn("reports", reports, reports.reporterId),
+  // A held piece's report names its writer as its reporter: not theirs either.
+  {
+    ...byColumn("reports", reports, reports.reporterId),
+    select: (db, userId) =>
+      db
+        .select()
+        .from(reports)
+        .where(
+          and(
+            eq(reports.reporterId, userId),
+            or(isNull(reports.reportedUserId), ne(reports.reportedUserId, userId)),
+          ),
+        ),
+  },
   byColumn("readingLists", readingLists, readingLists.userId),
   byColumn("activityEvents", activityEvents, activityEvents.userId),
   byColumn("notifications", notifications, notifications.userId),
@@ -323,6 +337,7 @@ async function erasureStatements(
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
+    ...keepBeforeErasure(db, userId),
     ...handover,
     ...left,
     // A meeting they started in a club that stays is its leader's from now on: people may hold tickets to it.

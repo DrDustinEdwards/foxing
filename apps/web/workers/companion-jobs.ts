@@ -8,6 +8,7 @@ import {
   dailyMessage,
   push,
   seatsDomain,
+  reportNotices,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
@@ -15,6 +16,7 @@ import {
   anthropicFactChecker,
   anthropicStructured,
 } from "../app/lib/anthropic.server";
+import { adminEmails } from "@dustinedwards/site-runtime/access";
 import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
 // chapterId: one chapter digest the companion route would not wait for (core companion/request.ts).
@@ -31,6 +33,7 @@ export async function runPushSweep(env: Env): Promise<void> {
     () => clubSweeps.closeDuePolls(db, deps.nowUtcMs),
     () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
     () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
+    () => reportNotices.writeReportNotices(db, adminEmails(env), deps.nowUtcMs),
     () =>
       push.sweepPushDeliveries(db, {
         ...deps,
