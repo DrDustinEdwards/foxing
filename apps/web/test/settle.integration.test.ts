@@ -16,6 +16,7 @@ import {
   adult,
   buySeat,
   fakeStripe,
+  invoice,
   orderOf,
   paid,
   paymentsOf,
@@ -23,6 +24,7 @@ import {
   datedChapters,
   pricedRead,
   startSeat,
+  subscribe,
   sweep,
   sweepTogether,
 } from "./money";
@@ -35,23 +37,6 @@ async function pay(f: Fake, readId: string, user: string) {
   await paid(f, orderId);
   return orderId;
 }
-
-/** A reader's monthly seat in r1, its checkout paid. */
-async function subscribe(f: Fake) {
-  await pricedRead("r1", { priceKind: "monthly" });
-  await adult("reader");
-  const orderId = await startSeat(f, "r1", "reader");
-  await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
-  return orderId;
-}
-
-/** One month's invoice of that seat, as Stripe's event carries it. */
-const month = (id: string) => ({
-  id,
-  customer: "cus_1",
-  amount_paid: 1000,
-  parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
-});
 
 /** The leader owes the 846 share of one refunded seat, which Stripe would not take back, and the 59 its card cost. */
 async function indebt(f: Fake) {
@@ -70,7 +55,7 @@ const refundedTo = (f: Fake, orderId: string, cents: number) =>
 beforeEach(wipe);
 
 describe("a leader's share", () => {
-  it("is sent once when the job runs twice at the same moment", async () => {
+  it("is sent once when the job runs three times at the same moment", async () => {
     const f = fakeStripe();
     await pricedRead("r1");
     const orderId = await pay(f, "r1", "reader");
@@ -196,17 +181,6 @@ describe("a leader's share", () => {
 });
 
 describe("a payment that bought nothing", () => {
-  const monthly = (f: Fake, orderId: string) =>
-    f.send("invoice.paid", {
-      id: "in_1",
-      customer: "cus_1",
-      amount_paid: 1000,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
-    });
-
   it("goes back, and its subscription stops, when the checkout had already been closed", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceKind: "monthly" });
@@ -215,7 +189,7 @@ describe("a payment that bought nothing", () => {
     await db().update(schema.orders).set({ status: "expired" });
     await db().update(schema.clubMembers).set({ status: "left" });
     await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
-    await monthly(f, orderId);
+    await invoice(f, "in_1", { orderId });
     expect((await seatOf("r1", "reader")).status).toBe("left");
     expect(await db().select().from(schema.notifications)).toHaveLength(0);
     await sweep(f);
@@ -264,14 +238,7 @@ describe("a refund asked for twice", () => {
   it("stops a monthly seat on the second ask when the first could only give the money back", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", {
-      id: "in_1",
-      amount_paid: 1000,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
-    });
+    await invoice(f, "in_1", { orderId });
     const end = f.client.endSubscription;
     f.client.endSubscription = async () => {
       throw new Error("Stripe is down");
@@ -311,7 +278,7 @@ describe("a monthly seat whose card keeps failing", () => {
   it("keeps its seat for 27 days, is then ended at Stripe, and its later events never end the seat bought again", async () => {
     const f = fakeStripe();
     const old = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const changed = () =>
       f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
     // The next month's charge failed and Stripe has stopped trying: the month it was for began today.
@@ -342,12 +309,7 @@ describe("a monthly seat whose card keeps failing", () => {
     // The old subscription's last invoice, paid after all, buys nothing: it goes straight back and no share is sent for it.
     const transfers = f.asked.transfers.length;
     const payments = (await paymentsOf(old)).length;
-    await f.send("invoice.paid", {
-      id: "in_late",
-      customer: "cus_1",
-      amount_paid: 1000,
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
-    });
+    await invoice(f, "in_late");
     await sweep(f);
     expect(f.asked.refunds.at(-1)).toMatchObject({
       paymentIntentId: "pi_in_late",
@@ -360,7 +322,7 @@ describe("a monthly seat whose card keeps failing", () => {
   it("is left alone when the card has paid since, whatever Foxing last heard", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     f.set.subs.set("sub_seat", {
       status: "past_due",
       currentPeriodEnd: Math.floor(Date.now() / 1000),
@@ -509,8 +471,8 @@ describe("a payment a bank is disputing", () => {
 
   it("won after its monthly seat ended leaves the seat ended", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    const orderId = await subscribe(f, { priceCents: 3000 });
+    await invoice(f, "in_1", { amount_paid: 3000 });
     const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 3000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
     // The month ran out while the bank was deciding.
@@ -526,7 +488,7 @@ describe("a payment a bank is disputing", () => {
   it("ends a monthly seat and its subscription when the bank gives the month back", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 1000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
     // No more months are charged while the bank decides; the seat is kept.
@@ -541,7 +503,7 @@ describe("a payment a bank is disputing", () => {
   it("is refunded before it comes when the bank warns of fraud on a small payment, and its subscription ends", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const warning = { id: "issfr_1", payment_intent: "pi_in_1", actionable: true };
     await f.send("radar.early_fraud_warning.created", { ...warning, actionable: false });
     expect(f.asked.refunds).toEqual([]);
@@ -572,8 +534,9 @@ describe("two runs of the job five minutes apart, the first still working", () =
     const orderId = await buySeat(f, "r1", "reader");
     await post(f, `/orders/${orderId}/refund`, "leader");
     // The first run began before the hour and reaches the payment as the second begins after it.
-    const late = new Date("2027-03-01T10:01:00Z");
-    const times = [new Date("2027-03-01T09:56:00Z"), late];
+    const hour = Math.ceil((Date.now() + DAY) / 3_600_000) * 3_600_000;
+    const late = new Date(hour + 60_000);
+    const times = [new Date(hour - 4 * 60_000), late];
     await Promise.all([
       orderEvents.sweepPayments(f.m, () => times.shift() ?? late),
       orderEvents.sweepPayments(f.m, () => late),
@@ -599,7 +562,7 @@ describe("a refunded share the leader's balance covers only in part", () => {
     // What is still in the leader's balance is never paid out to them.
     f.set.balanceCents = 6400;
     f.set.pendingCents = 0;
-    expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-10T09:00:00Z"))).toEqual({
+    expect(await leaderDomain.payLeaders(f.m, new Date(Date.now() + DAY))).toEqual({
       paid: 1,
     });
     expect(f.asked.payouts).toMatchObject([{ amountCents: 5900 }]);
@@ -653,7 +616,7 @@ describe("a class's order", () => {
 
     // Stripe's plain no closes the order; a fault at Stripe leaves it open, since the invoice may have been sent.
     f.set.invoiceError = new billing.StripeError(400, "email_invalid", "POST customers");
-    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(500);
+    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(422);
     expect(
       (await db().select().from(schema.orders)).filter((o) => o.status === "pending"),
     ).toHaveLength(0);

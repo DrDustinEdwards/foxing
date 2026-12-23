@@ -6,6 +6,7 @@ import {
   adult,
   call,
   fakeStripe,
+  invoice,
   orderOf,
   paid,
   paymentsOf,
@@ -115,15 +116,10 @@ describe("a payment with sales tax", () => {
     await pricedRead("r1", { priceKind: "monthly" });
     await adult("ann");
     const orderId = await startSeat(f, "r1", "ann");
-    await f.send("invoice.paid", {
-      id: "in_1",
-      customer: "cus_1",
+    await invoice(f, "in_1", {
+      orderId,
       amount_paid: 1083,
       total_taxes: [{ amount: 63 }, { amount: 20 }],
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
     });
     await sweep(f);
     expect((await paymentsOf(orderId))[0]).toMatchObject({

@@ -7,6 +7,7 @@ import {
   adult,
   buySeat,
   fakeStripe,
+  invoice,
   orderOf,
   paid,
   paymentsOf,
@@ -15,6 +16,7 @@ import {
   datedChapters,
   pricedRead,
   startSeat,
+  subscribe,
   sweep,
 } from "./money";
 import { callApi, seedUser, DAY, db, json, seatOf, wipe } from "./test-api";
@@ -384,37 +386,24 @@ describe("a refund", () => {
 });
 
 describe("a monthly seat", () => {
-  const invoice = (f: Fake, type: string, id: string, orderId: string) =>
-    f.send(type, {
-      id,
-      customer: "cus_1",
-      amount_paid: type === "invoice.paid" ? 1000 : 0,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
-    });
-
-  async function subscribe(f: Fake) {
-    await pricedRead("r1", { priceKind: "monthly" });
-    await adult("reader");
-    const orderId = await startSeat(f, "r1", "reader");
+  /** The seat with its first month paid and its leader's share sent. */
+  async function firstMonth(f: Fake) {
+    const orderId = await subscribe(f);
     expect(f.asked.sessions[0].line).toMatchObject({ interval: "month" });
-    await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
-    await invoice(f, "invoice.paid", "in_1", orderId);
+    await invoice(f, "in_1", { orderId });
     await sweep(f);
     return orderId;
   }
 
   it("pays the leader for every month and never turns on Plus", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
+    const orderId = await firstMonth(f);
     expect(await orderOf(orderId)).toMatchObject({
       status: "paid",
       stripeSubscriptionId: "sub_seat",
     });
     expect((await seatOf("r1", "reader")).status).toBe("active");
-    await invoice(f, "invoice.paid", "in_2", orderId);
+    await invoice(f, "in_2", { orderId });
     await sweep(f);
     expect(await paymentsOf(orderId)).toHaveLength(2);
     expect(f.asked.transfers).toHaveLength(2);
@@ -428,9 +417,9 @@ describe("a monthly seat", () => {
 
   it("is kept while Stripe retries a failed payment and ends when the subscription does", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
+    const orderId = await firstMonth(f);
     f.set.subs.set("sub_seat", { status: "past_due" });
-    await invoice(f, "invoice.payment_failed", "in_2", orderId);
+    await invoice(f, "in_2", { type: "invoice.payment_failed", orderId });
     expect((await orderOf(orderId)).status).toBe("past_due");
     expect((await seatOf("r1", "reader")).status).toBe("past_due");
     expect(
@@ -445,7 +434,7 @@ describe("a monthly seat", () => {
     expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 1, owed: 0 });
     expect(f.asked.paidDue).toEqual([["sub_seat"]]);
     f.set.subs.set("sub_seat", { status: "active" });
-    await invoice(f, "invoice.paid", "in_2", orderId);
+    await invoice(f, "in_2", { orderId });
     expect((await seatOf("r1", "reader")).status).toBe("active");
     // The leader is shown what came in after a card failed.
     expect(await paymentsRepo.sumOrdersForRead(db(), "r1")).toMatchObject({
@@ -461,7 +450,7 @@ describe("a monthly seat", () => {
 
   it("stops at the end of the paid month when its buyer cancels, and at once when the read finishes", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
+    const orderId = await firstMonth(f);
     const res = await post(f, `/orders/${orderId}/cancel`, "reader");
     expect(await json<{ order: Record<string, unknown> }>(res)).toMatchObject({
       order: { status: "paid", endsAtPeriodEnd: true },
@@ -479,7 +468,7 @@ describe("a monthly seat", () => {
 
   it("refunds the month just paid only if no chapter has opened in it", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
+    const orderId = await firstMonth(f);
     await datedChapters("r1", 1, 2, Date.now() - DAY);
     // The newest chapter opened before this month was paid for.
     expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);

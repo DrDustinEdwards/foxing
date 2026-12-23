@@ -1,6 +1,6 @@
-// Plus, on the web through Stripe and on a phone through its store.
+// Plus on the web, through Stripe.
 import { env } from "cloudflare:test";
-import { billing, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
+import { billing, ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   type Fake,
   adult,
   fakeStripe,
+  invoice,
   orderOf,
   paid,
   paymentsOf,
@@ -182,13 +183,7 @@ describe("Plus", () => {
     await paid(f, orderId, { customer: "cus_1", subscription: "sub_plus", payment_intent: null });
     return orderId;
   }
-  const invoice = (f: Fake, type: string, id: string) =>
-    f.send(type, {
-      id,
-      customer: "cus_1",
-      amount_paid: type === "invoice.paid" ? 799 : 0,
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_plus" } },
-    });
+  const plus = { sub: "sub_plus" };
   const fails = (f: Fake, over: Call = {}) => {
     const now = { status: "past_due", ...over };
     f.set.subs.set("sub_plus", now);
@@ -198,8 +193,8 @@ describe("Plus", () => {
   it("writes each payment down as a seat's is, and keeps all of it", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    await invoice(f, "invoice.paid", "in_1");
-    await invoice(f, "invoice.paid", "in_1");
+    await invoice(f, "in_1", { ...plus, amount_paid: 799 });
+    await invoice(f, "in_1", { ...plus, amount_paid: 799 });
     expect(await paymentsOf(orderId)).toMatchObject([
       { amountCents: 799, stripePaymentIntentId: "pi_in_1", leaderId: null, recovered: false },
     ]);
@@ -215,7 +210,7 @@ describe("Plus", () => {
     fails(f, { status: "canceled" });
     await f.send("customer.subscription.deleted", { id: "sub_plus", customer: "cus_1" });
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
-    await invoice(f, "invoice.paid", "in_late");
+    await invoice(f, "in_late", { ...plus, amount_paid: 799 });
     expect(f.asked.refunds).toMatchObject([{ paymentIntentId: "pi_in_late", amountCents: 799 }]);
     expect(await paymentsOf(orderId)).toEqual([]);
     expect((await profileOf("reader")).subscriptionTier).toBe("free");
@@ -224,10 +219,10 @@ describe("Plus", () => {
   it("says once that the card failed, stays through the grace, and ends before a second month is charged", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    await invoice(f, "invoice.paid", "in_1");
+    await invoice(f, "in_1", { ...plus, amount_paid: 799 });
     fails(f, { currentPeriodEnd: Math.floor(Date.now() / 1000) + 30 * 86400 });
-    await invoice(f, "invoice.payment_failed", "in_2");
-    await invoice(f, "invoice.payment_failed", "in_2");
+    await invoice(f, "in_2", { ...plus, type: "invoice.payment_failed" });
+    await invoice(f, "in_2", { ...plus, type: "invoice.payment_failed" });
     expect(
       (await db().select().from(schema.notifications)).filter((n) => n.type === "payment_problem"),
     ).toMatchObject([{ userId: "reader", body: "Update your card to keep Foxing Plus." }]);
@@ -273,11 +268,11 @@ describe("Plus", () => {
   it("marks a payment that came in after its card failed, and pays what is owed with a new card", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    await invoice(f, "invoice.paid", "in_1");
+    await invoice(f, "in_1", { ...plus, amount_paid: 799 });
     // Nothing is owed: nothing is asked of Stripe.
     expect(await json(await post(f, "/billing/pay-due", "reader"))).toEqual({ paid: 0, owed: 0 });
     fails(f);
-    await invoice(f, "invoice.payment_failed", "in_2");
+    await invoice(f, "in_2", { ...plus, type: "invoice.payment_failed" });
 
     const portal = await post(f, "/billing/portal?card=1", "reader");
     expect(await json(portal)).toEqual({ url: "https://stub.stripe/portal" });
@@ -297,7 +292,7 @@ describe("Plus", () => {
 
     f.set.subs.set("sub_plus", { status: "active" });
     f.set.current = { status: "active" };
-    await invoice(f, "invoice.paid", "in_2");
+    await invoice(f, "in_2", { ...plus, amount_paid: 799 });
     expect((await paymentsOf(orderId)).map((p) => p.recovered).sort()).toEqual([false, true]);
     expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
     // The ordinary billing pages are still one press away.
@@ -311,12 +306,7 @@ describe("Plus", () => {
   it("stops renewing when a bank disputes a payment, and ends when the bank gives the money back", async () => {
     const f = fakeStripe();
     const orderId = await subscribed(f);
-    await f.send("invoice.paid", {
-      id: "in_1",
-      customer: "cus_1",
-      amount_paid: 7999,
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_plus" } },
-    });
+    await invoice(f, "in_1", { ...plus, amount_paid: 7999 });
     const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 7999 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
     expect(f.asked.ended).toEqual([{ id: "sub_plus", when: "period_end" }]);
@@ -504,206 +494,5 @@ describe("the app store's age range", () => {
       },
     });
     expect((await post(f, "/me/age-signal", "reader", { source: "web" })).status).toBe(422);
-  });
-});
-
-describe("Plus bought in the phone app", () => {
-  const hook = (f: Fake, event: Call, secret = "rc-secret") =>
-    f.api.fetch(
-      new Request("https://test.local/webhooks/revenuecat", {
-        method: "POST",
-        headers: { authorization: secret, "content-type": "application/json" },
-        body: JSON.stringify({ api_version: "1.0", event }),
-      }),
-      { ...env, REVENUECAT_WEBHOOK_SECRET: "rc-secret" } as never,
-    );
-  const t0 = Date.now();
-  const event = (id: string, type: string, over: Call = {}) => ({
-    id,
-    type,
-    app_user_id: "reader",
-    store: "APP_STORE",
-    original_transaction_id: "apple_1",
-    environment: "PRODUCTION",
-    entitlement_ids: ["plus"],
-    event_timestamp_ms: t0,
-    purchased_at_ms: t0,
-    expiration_at_ms: t0 + 30 * DAY,
-    price_in_purchased_currency: 7.99,
-    currency: "USD",
-    ...over,
-  });
-
-  it("turns Plus on and off by RevenueCat's events", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    expect((await hook(f, event("rc_1", "INITIAL_PURCHASE"), "wrong")).status).toBe(403);
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-    expect((await hook(f, event("rc_1", "INITIAL_PURCHASE"))).status).toBe(200);
-    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
-    // Settings can send the reader to the right place to manage it.
-    const me = await json<{ profile: { plusFrom: string } }>(
-      await callApi(f.api, "/me", { user: "reader" }),
-    );
-    expect(me.profile.plusFrom).toBe("apple");
-    expect(await db().select().from(schema.orders)).toMatchObject([
-      {
-        kind: "plus",
-        provider: "apple",
-        providerRef: "apple_1",
-        status: "paid",
-        amountCents: 799,
-        priceKind: "monthly",
-      },
-    ]);
-
-    await hook(
-      f,
-      event("rc_2", "RENEWAL", {
-        event_timestamp_ms: t0 + 30 * DAY,
-        expiration_at_ms: t0 + 60 * DAY,
-      }),
-    );
-    // An older event arriving late, and a repeat, change nothing.
-    await hook(f, event("rc_0", "BILLING_ISSUE", { event_timestamp_ms: t0 - DAY }));
-    await hook(f, event("rc_2", "EXPIRATION", { event_timestamp_ms: t0 + 90 * DAY }));
-    const [order] = await db().select().from(schema.orders);
-    expect(order).toMatchObject({ status: "paid" });
-    expect(order.periodEnd?.getTime()).toBe(t0 + 60 * DAY);
-    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
-
-    await hook(
-      f,
-      event("rc_3", "EXPIRATION", {
-        event_timestamp_ms: t0 + 61 * DAY,
-        expiration_at_ms: t0 + 60 * DAY,
-      }),
-    );
-    expect((await db().select().from(schema.orders))[0].status).toBe(ordersRepo.CANCELED);
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-  });
-
-  it("counts only a real purchase of Plus", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    // A store's test purchase, another product, and an event that is not about a subscription's state.
-    await hook(f, event("rc_1", "INITIAL_PURCHASE", { environment: "SANDBOX" }));
-    await hook(f, event("rc_2", "INITIAL_PURCHASE", { entitlement_ids: ["other"] }));
-    await hook(f, event("rc_3", "TEST"));
-    expect(await db().select().from(schema.orders)).toHaveLength(0);
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-  });
-
-  it("keeps Plus while the store retries a failed card, and ends it at once on a refund", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    await hook(f, event("rc_1", "INITIAL_PURCHASE", { expiration_at_ms: t0 - DAY }));
-    // The paid time is over and the store is still trying the card: RevenueCat has not said it expired.
-    await hook(
-      f,
-      event("rc_2", "BILLING_ISSUE", { event_timestamp_ms: t0 + 1, expiration_at_ms: t0 - DAY }),
-    );
-    expect((await db().select().from(schema.orders))[0].status).toBe("past_due");
-    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
-    await hook(f, event("rc_3", "RENEWAL", { event_timestamp_ms: t0 + 2 }));
-    // Canceling runs to the end of the paid time; a refund by the store does not.
-    await hook(
-      f,
-      event("rc_4", "CANCELLATION", { event_timestamp_ms: t0 + 3, cancel_reason: "UNSUBSCRIBE" }),
-    );
-    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
-    await hook(
-      f,
-      event("rc_5", "CANCELLATION", {
-        event_timestamp_ms: t0 + 4,
-        cancel_reason: "CUSTOMER_SUPPORT",
-      }),
-    );
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-  });
-
-  it("moves with the store account to the reader who restores it", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    await seedUser("other");
-    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
-    await hook(f, {
-      id: "rc_2",
-      type: "TRANSFER",
-      environment: "PRODUCTION",
-      store: "APP_STORE",
-      event_timestamp_ms: t0 + 1,
-      transferred_from: ["reader"],
-      transferred_to: ["other"],
-    });
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-    expect((await profileOf("other")).subscriptionTier).toBe("plus");
-    expect(await db().select().from(schema.orders)).toMatchObject([{ userId: "other" }]);
-    // The reader it left can buy Plus on the web.
-    expect((await post(f, "/billing/checkout", "reader", { plan: "monthly" })).status).toBe(200);
-  });
-
-  it("follows a reader who deleted their account and came back", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
-    // Deleting the account keeps the order without its buyer; the store goes on charging.
-    await db().update(schema.orders).set({ userId: null });
-    await seedUser("again");
-    await hook(
-      f,
-      event("rc_2", "RENEWAL", { app_user_id: "again", event_timestamp_ms: t0 + 30 * DAY }),
-    );
-    expect(await db().select().from(schema.orders)).toMatchObject([{ userId: "again" }]);
-    expect((await profileOf("again")).subscriptionTier).toBe("plus");
-  });
-
-  it("is ended by the nightly compare when its end was never reported", async () => {
-    const f = fakeStripe();
-    await seedUser("reader");
-    await hook(f, event("rc_1", "INITIAL_PURCHASE"));
-    const soon = new Date(t0 + 40 * DAY);
-    expect(await orderEvents.compareWithStripe(f.m, soon)).toMatchObject({ corrected: 0 });
-    expect((await profileOf("reader")).subscriptionTier).toBe("plus");
-    const late = new Date(t0 + 70 * DAY);
-    expect(await orderEvents.compareWithStripe(f.m, late)).toMatchObject({ corrected: 1 });
-    expect((await profileOf("reader")).subscriptionTier).toBe("free");
-  });
-
-  it("leaves on Plus a reader who subscribed at Stripe before orders existed", async () => {
-    const f = fakeStripe();
-    await seedUser("old", "plus", { stripeCustomerId: "cus_old" });
-    await seedUser("comped", "plus", { stripeCustomerId: "cus_comped" });
-    const current = f.client.getCurrentSubscription;
-    // "comped" was given Plus by an administrator: Stripe has no subscription for them, and the compare leaves them alone.
-    f.client.getCurrentSubscription = async (customerId) =>
-      customerId === "cus_old" ? current(customerId) : null;
-    await orderEvents.compareWithStripe(f.m);
-    expect(await db().select().from(schema.orders)).toMatchObject([
-      { userId: "old", kind: "plus", status: "paid", stripeSubscriptionId: "sub_plus" },
-    ]);
-    expect((await profileOf("comped")).subscriptionTier).toBe("plus");
-    // So a phone store's event about another subscription of theirs cannot take Plus away.
-    await hook(f, event("rc_1", "EXPIRATION", { app_user_id: "old" }));
-    expect((await profileOf("old")).subscriptionTier).toBe("plus");
-  });
-
-  it("is refused until its secret is set, and refuses a body that is not an event", async () => {
-    const f = fakeStripe();
-    const res = await f.api.fetch(
-      new Request("https://test.local/webhooks/revenuecat", { method: "POST", body: "{}" }),
-      env as never,
-    );
-    expect(res.status).toBe(503);
-    // With the secret set, a body that is not an event is refused, never a fault.
-    const bad = await f.api.fetch(
-      new Request("https://test.local/webhooks/revenuecat", {
-        method: "POST",
-        headers: { authorization: "rc-secret" },
-        body: "not json",
-      }),
-      { ...env, REVENUECAT_WEBHOOK_SECRET: "rc-secret" } as never,
-    );
-    expect(bad.status).toBe(422);
   });
 });

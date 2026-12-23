@@ -42,7 +42,6 @@ describe("a class", () => {
   it("is paid for by its leader, who is not then paid for it", async () => {
     const f = fakeStripe();
     await pricedRead("c1", { priceKind: "group", priceCents: 800 });
-    await adult("reader");
     expect((await post(f, "/reads/c1/checkout", "leader")).status).toBe(422);
     const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
     expect(f.asked.sessions[0]).toMatchObject({ quantity: 25, line: { amountCents: 800 } });

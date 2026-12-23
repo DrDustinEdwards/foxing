@@ -79,6 +79,14 @@ export function fakeStripe() {
     plusPlan: null,
     ...over,
   });
+  /** What a stored payment took from the card, tax included. */
+  const charged = async (paymentIntentId: string) => {
+    const [row] = await db()
+      .select()
+      .from(schema.orderPayments)
+      .where(eq(schema.orderPayments.stripePaymentIntentId, paymentIntentId));
+    return row ? row.amountCents + row.taxCents : 0;
+  };
   const client: BillingClient = {
     async createCheckoutSession(a) {
       if (set.checkoutError) throw set.checkoutError;
@@ -131,7 +139,7 @@ export function fakeStripe() {
     async getPayment(paymentIntentId) {
       return {
         chargeId: `ch_${paymentIntentId}`,
-        amountCents: 0,
+        amountCents: await charged(paymentIntentId),
         cardFeeCents: set.cardFeeCents,
         refundedCents: set.refunded.get(paymentIntentId) ?? 0,
         transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
@@ -145,14 +153,10 @@ export function fakeStripe() {
       if (set.down) throw new Error("Stripe is down");
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
-      const [charge] = await db()
-        .select()
-        .from(schema.orderPayments)
-        .where(eq(schema.orderPayments.stripePaymentIntentId, a.paymentIntentId));
       if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
       // As Stripe does, a refund of nothing is refused.
       const gone = set.refunded.get(a.paymentIntentId) ?? 0;
-      const cents = a.amountCents ?? charge.amountCents + charge.taxCents - gone;
+      const cents = a.amountCents ?? (await charged(a.paymentIntentId)) - gone;
       if (cents <= 0)
         throw new billing.StripeError(400, "parameter_invalid_integer", "POST refunds");
       asked.refunds.push(a);
@@ -333,6 +337,36 @@ export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
     payment_intent: `pi_${orderId}`,
     ...extra,
   });
+
+/** A reader's monthly seat in r1, its checkout paid. */
+export async function subscribe(f: Fake, read: Parameters<typeof pricedRead>[1] = {}) {
+  await pricedRead("r1", { priceKind: "monthly", ...read });
+  await adult("reader");
+  const orderId = await startSeat(f, "r1", "reader");
+  await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
+  return orderId;
+}
+
+/** Stripe says a subscription's invoice was paid, or what `type` says of it. */
+export const invoice = (
+  f: Fake,
+  id: string,
+  { type = "invoice.paid", sub = "sub_seat", orderId = "", ...extra }: Call & InvoiceOf = {},
+) =>
+  f.send(type, {
+    id,
+    customer: "cus_1",
+    amount_paid: type === "invoice.paid" ? 1000 : 0,
+    parent: {
+      type: "subscription_details",
+      subscription_details: {
+        subscription: sub,
+        ...(orderId && { metadata: { order_id: orderId } }),
+      },
+    },
+    ...extra,
+  });
+type InvoiceOf = { type?: string; sub?: string; orderId?: string };
 
 let clock = Date.now();
 /** The five-minute job, the only place a leader's share is sent or taken back. Each run is five minutes after the last. */

@@ -12,6 +12,7 @@ import {
   paid,
   startSeat,
   fakeStripe,
+  invoice,
   leaderOf,
   orderOf,
   paymentsOf,
@@ -80,7 +81,6 @@ describe("a read's money", () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceCents: null, priceKind: null });
     await datedChapters("r1", 1, 2);
-    await db().update(schema.clubs).set({ currentBookId: "book_r1" });
     const price = { price: { cents: 900, currency: "usd", kind: "once" } };
     await db().update(schema.leaderAccounts).set({ status: "incomplete" });
     const refused = await call(f, "PATCH", "/reads/r1", "leader", price);
@@ -140,7 +140,7 @@ describe("a read's money", () => {
     expect(await seatOf("r1", "removed")).toMatchObject({ status: "banned" });
     expect((await paymentsOf(removed))[0]).toMatchObject({ refundedCents: 500 });
 
-    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBeLessThan(300);
+    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBe(200);
     expect(await seatOf("r1", "left")).toMatchObject({ status: "left" });
     expect(f.asked.refunds).toHaveLength(1);
     expect(await orderOf(left)).toMatchObject({ status: "paid" });
@@ -188,7 +188,7 @@ describe("a read's money", () => {
     expect(await seatOf("r1", "left")).toMatchObject({ status: "active" });
     f.set.down = false;
     expect((await post(f, "/reads/r1/seats/removed/ban", "leader")).status).toBe(200);
-    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBeLessThan(300);
+    expect((await call(f, "DELETE", "/reads/r1/seats/me", "left")).status).toBe(200);
     expect(f.asked.ended.map((e) => e.id)).toEqual(["sub_removed", "sub_left"]);
 
     f.set.down = true;
@@ -280,15 +280,7 @@ describe("a read's money", () => {
     await keepsSeat(f, orderId);
     // What was paid before the hand-over stays the old leader's; the next month's is the new leader's.
     expect((await paymentsOf(orderId))[0]).toMatchObject({ leaderId: "leader" });
-    await f.send("invoice.paid", {
-      id: "in_2",
-      customer: "cus_1",
-      amount_paid: 1000,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_reader", metadata: { order_id: other } },
-      },
-    });
+    await invoice(f, "in_2", { sub: "sub_reader", orderId: other });
     const months = await paymentsOf(other);
     expect(months.map((p) => p.leaderId).sort()).toEqual(["co", "leader"]);
   });
