@@ -76,7 +76,7 @@ export async function writeMeetingReminders(db: Db, nowMs: number): Promise<numb
           title: `${meeting.title} ${says(ahead.key, meeting.meetingDate, nowMs, zone)}`,
           body: `${when(meeting.meetingDate, zone)}, ${groupName}`,
           data: { meetingId: meeting.id, clubId: meeting.clubId },
-          dedupeKey: `meeting:${meeting.id}:${ahead.key}`,
+          dedupeKey: `meeting:${meeting.id}:${ahead.key}:${meeting.meetingDate.getTime()}`,
           createdAt: new Date(nowMs),
         };
       });
