@@ -20,6 +20,11 @@ describe("the features list", () => {
     expect(pages.filter((p) => !listed.includes(p) && !skipped(p))).toEqual([]);
   });
 
+  it("keeps what is not open off the readers' list", () => {
+    const open = FEATURE_SECTIONS.flatMap((s) => s.items).flatMap((f) => f.pages);
+    expect(NOT_OPEN.flatMap((f) => f.pages).filter((p) => open.includes(p))).toEqual([]);
+  });
+
   it("names only pages that exist", () => {
     expect(listed.filter((p) => !pages.includes(p))).toEqual([]);
   });
