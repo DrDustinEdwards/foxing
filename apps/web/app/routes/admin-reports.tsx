@@ -1,9 +1,16 @@
 import { REPORT_REASONS } from "@foxing/client";
-import { safetyRepo } from "@foxing/core";
+import { reportCopiesRepo, safetyRepo } from "@foxing/core";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink } from "capsomer/react/link";
+import { useState } from "react";
 import { useRevalidator } from "react-router";
-import { AdminButton, AdminError, AdminRow, useAdminAction } from "~/components/admin/admin-form";
+import {
+  AdminButton,
+  AdminError,
+  AdminField,
+  AdminRow,
+  useAdminAction,
+} from "~/components/admin/admin-form";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import { adminLoaderBase } from "~/lib/admin.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -11,7 +18,11 @@ import type { Route } from "./+types/admin-reports";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = await adminLoaderBase(context, request);
-  return { reports: await safetyRepo.listOpenReports(db) };
+  const [reports, copies] = await Promise.all([
+    safetyRepo.listOpenReports(db),
+    reportCopiesRepo.listCopies(db),
+  ]);
+  return { reports, copies };
 }
 
 export function meta() {
@@ -19,6 +30,9 @@ export function meta() {
 }
 
 export const handle = { hydrate: true };
+
+const reasonLabel = (reason: string) =>
+  REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
 
 const TARGETS: Record<string, string> = {
   club_post: "Club post",
@@ -29,11 +43,13 @@ const TARGETS: Record<string, string> = {
   reader_list: "List",
   ai_answer: "AI answer",
   read: "Read",
+  video_call: "Video call",
 };
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {
-  const { reports } = loaderData;
+  const { reports, copies } = loaderData;
   const revalidator = useRevalidator();
+  const reload = () => void revalidator.revalidate();
 
   return (
     <AdminShell title="Reports">
@@ -45,12 +61,105 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul className="divided">
             {reports.map((r) => (
-              <ReportRow key={r.id} report={r} onDone={() => void revalidator.revalidate()} />
+              <ReportRow key={r.id} report={r} onDone={reload} />
             ))}
           </ul>
         )}
       </AdminCard>
+      {copies.length > 0 ? (
+        <AdminCard title="Child safety records">
+          <ul className="divided">
+            {copies.map((c) => (
+              <CopyRow key={c.id} copy={c} onDone={reload} />
+            ))}
+          </ul>
+        </AdminCard>
+      ) : null}
     </AdminShell>
+  );
+}
+
+/** The words reported, and the reporter's note. */
+function Said({ text, note }: { text: string | null; note: string | null }) {
+  return (
+    <>
+      {text ? (
+        <p className="cap-text" data-size="small" data-face="ui">
+          {text}
+        </p>
+      ) : null}
+      {note ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Note: {note}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+type Run = ReturnType<typeof useAdminAction>["run"];
+
+/** Written down after the admin has filed the report at NCMEC: it takes the piece down and keeps the record for a year. */
+function SentForm({ id, pending, run }: { id: string; pending: boolean; run: Run }) {
+  const [reference, setReference] = useState("");
+  return (
+    <form
+      className="cap-cluster"
+      data-gap="3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run(`/reports/${id}`, { body: { status: "sent", reference } }, "Could not save");
+      }}
+    >
+      <AdminField label="CyberTipline report number" value={reference} onChange={setReference} />
+      <AdminButton type="submit" pending={pending} disabled={!reference.trim()}>
+        Sent to NCMEC, keep one year
+      </AdminButton>
+    </form>
+  );
+}
+
+function CopyRow({
+  copy: { id, record, sentAt, sentReference, keepUntil },
+  onDone,
+}: {
+  copy: Route.ComponentProps["loaderData"]["copies"][number];
+  onDone: () => void;
+}) {
+  const { pending, error, run } = useAdminAction({ onDone });
+  const who = (p: typeof record.reported) =>
+    p ? [p.username && `@${p.username}`, p.email, p.ip].filter(Boolean).join(", ") : "nobody";
+
+  return (
+    <AdminRow
+      title={
+        sentAt
+          ? `Sent ${formatDate(sentAt, { style: "medium" })}, number ${sentReference}`
+          : `${reasonLabel(record.reason)}: an account was deleted before this was answered`
+      }
+      meta={`${TARGETS[record.targetType] ?? record.targetType} · reported ${formatDate(record.reportedAt, { style: "medium", time: true })}${keepUntil ? ` · kept until ${formatDate(keepUntil, { style: "medium" })}` : ""}`}
+      actions={
+        sentAt ? null : (
+          <AdminButton
+            pending={pending}
+            onClick={() =>
+              void run(`/reports/${id}`, { body: { status: "dismissed" } }, "Could not update")
+            }
+          >
+            Nothing to send
+          </AdminButton>
+        )
+      }
+    >
+      <p className="cap-text" data-size="small" data-face="ui">
+        About {who(record.reported)}. Reported by{" "}
+        {record.reporter?.id === record.reported?.id ? "Foxing's check" : who(record.reporter)}.
+        {record.read ? ` In ${record.read}.` : ""}
+      </p>
+      <Said text={record.text} note={record.note} />
+      {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
+      <AdminError error={error} />
+    </AdminRow>
   );
 }
 
@@ -64,11 +173,10 @@ function ReportRow({
   const { pending, error, run } = useAdminAction({ onDone });
   const close = (status: "actioned" | "dismissed") =>
     void run(`/reports/${report.id}`, { body: { status } }, "Could not update");
-  const reason = REPORT_REASONS.find((r) => r.value === report.reason)?.label ?? report.reason;
 
   return (
     <AdminRow
-      title={`${reason}: ${report.reported ? `@${report.reported}` : "deleted reader"}`}
+      title={`${reasonLabel(report.reason)}: ${report.reported ? `@${report.reported}` : "deleted reader"}`}
       meta={`${TARGETS[report.targetType] ?? report.targetType} · ${report.held ? "held by Foxing's check, nobody has seen it" : `reported by @${report.reporter ?? "unknown"}`} · ${formatDate(report.createdAt, { style: "medium", time: true })}`}
       actions={
         <>
@@ -84,16 +192,8 @@ function ReportRow({
         </>
       }
     >
-      {report.content ? (
-        <p className="cap-text" data-size="small" data-face="ui">
-          {report.content}
-        </p>
-      ) : null}
-      {report.note ? (
-        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          Note: {report.note}
-        </p>
-      ) : null}
+      <Said text={report.content} note={report.note} />
+      <SentForm id={report.id} pending={pending} run={run} />
       <AdminError error={error} />
     </AdminRow>
   );

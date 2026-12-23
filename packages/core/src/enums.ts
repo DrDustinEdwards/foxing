@@ -132,7 +132,16 @@ export const reportTarget = z.enum(reportTargetValues);
 
 export type ReportTarget = z.infer<typeof reportTarget>;
 
-export const reportReasonValues = tuple(["spam", "harassment", "hate", "sexual", "other"] as const);
+/** Only Foxing's admins see or answer a report with this reason; a club's leaders never do. */
+export const CHILD_SAFETY = "child_safety";
+export const reportReasonValues = tuple([
+  "spam",
+  "harassment",
+  "hate",
+  "sexual",
+  CHILD_SAFETY,
+  "other",
+] as const);
 export const reportReason = z.enum(reportReasonValues);
 
 export const reportStatusValues = tuple(["open", "actioned", "dismissed"] as const);
