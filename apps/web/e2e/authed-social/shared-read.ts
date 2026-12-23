@@ -84,14 +84,13 @@ export async function ensureRead(browser: Browser): Promise<{ title: string; cha
   // The read is private, so B joins by its invite code, as a reader with the link would.
   if (!holds((await b.get("/reads/mine")) as MyReads, read.id))
     await b.send("POST", `/join/${page.leading?.joinCode}`);
-  // The highlights A shared and never removed, from runs that failed before their last step: enough of them cover every paragraph
-  // of the chapter, and the test then finds no unmarked passage.
-  const mine = (await a.get("/annotations?types=highlight")) as {
-    notes: { id: string; visibility: string; book: { slug: string } | null }[];
+  // The marks A made in this book and never removed, from runs that failed before their last step: the test needs two unmarked
+  // passages on one page.
+  const mine = (await a.get("/annotations?types=highlight,note")) as {
+    notes: { id: string; book: { slug: string } | null }[];
   };
   for (const n of mine.notes) {
-    if (n.book?.slug === SLUG && n.visibility === "read")
-      await a.send("DELETE", `/annotations/${n.id}`);
+    if (n.book?.slug === SLUG) await a.send("DELETE", `/annotations/${n.id}`);
   }
   const first = ((await a.get(`/reads/${read.id}`)) as ReadPage).chapters.find((c) => c.isOpen);
   expect(first, "the read has no open chapter").toBeDefined();
