@@ -59,7 +59,16 @@ function AddWanted({ clubId }: { clubId: string }) {
 }
 
 /** The left column: the want list, with its poll button, and the books that fit the club. */
-export function ClubWantList({ clubId, canWrite }: { clubId: string; canWrite: boolean }) {
+export function ClubWantList({
+  clubId,
+  canWrite,
+  canPoll,
+}: {
+  clubId: string;
+  canWrite: boolean;
+  /** May start a poll: the club's leader can keep that from members. */
+  canPoll: boolean;
+}) {
   const shelf = useClubShelf(clubId).data;
   const add = useAddWanted();
   const remove = useRemoveWanted();
@@ -100,7 +109,7 @@ export function ClubWantList({ clubId, canWrite }: { clubId: string; canWrite: b
           ))}
         </ul>
       )}
-      {want.length >= 2 && canWrite ? (
+      {want.length >= 2 && canPoll ? (
         <button
           type="button"
           className="cap-btn"

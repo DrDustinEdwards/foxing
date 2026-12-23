@@ -164,7 +164,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             readId={club.id}
             base={`/reads/${slug}`}
             threads={page.threads}
-            canWrite={canWrite && may("post")}
+            canWrite={may("post")}
             leads={leads}
           />
           <PollsSection
@@ -173,7 +173,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             leads={leads}
             member={may("poll") ? viewerId : undefined}
           />
-          <ClubWantList clubId={club.id} canWrite={canWrite} />
+          <ClubWantList clubId={club.id} canWrite={canWrite} canPoll={may("poll")} />
           {page.readBefore.length > 0 ? (
             <section className="cap-stack" data-gap="4">
               <h2 className="cap-title" data-size="3">
