@@ -17,4 +17,12 @@ describe("a BookNotification club page", () => {
     });
     expect(pickFromTable(html, 11, 2026)).toBeNull();
   });
+
+  it("reads a short year, and the entities in a title", () => {
+    const html = table(row("July '26 Pick", "A. Writer", "Salt &amp; the Sailor&#8217;s Wife"));
+    expect(pickFromTable(html, 7, 2026)).toEqual({
+      title: "Salt & the Sailor's Wife",
+      author: "A. Writer",
+    });
+  });
 });

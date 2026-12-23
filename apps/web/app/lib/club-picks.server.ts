@@ -162,22 +162,8 @@ export async function runClubPicks(env: Env) {
             .bind(bookId, pick.title, pick.author, slugify(pick.author), slug, at, at)
             .run()
         ).meta.changes > 0;
-      if (!(await insertBook(baseSlug))) {
-        // The slug is taken. Adopt that row only when it is the same work; a different book that shares the slug
-        // must not carry this pick, so this one gets its own address.
-        const taken = await env.DB.prepare("SELECT id, title, author FROM books WHERE slug = ?")
-          .bind(baseSlug)
-          .first<{ id: string; title: string; author: string }>();
-        if (
-          taken &&
-          taken.title.toLowerCase() === pick.title.toLowerCase() &&
-          taken.author.toLowerCase().includes(lastName.toLowerCase())
-        ) {
-          bookId = taken.id;
-        } else if (!(await insertBook(`${baseSlug}-${bookId.slice(0, 8)}`))) {
-          continue;
-        }
-      }
+      // Another book may own the slug; this one then gets its own address.
+      if (!(await insertBook(baseSlug))) await insertBook(`${baseSlug}-${bookId.slice(0, 8)}`);
     }
 
     await env.DB.prepare(
