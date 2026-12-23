@@ -1,6 +1,6 @@
 import { preloads } from "@dustinedwards/site-runtime/preload";
 import { renameRedirect } from "@dustinedwards/site-runtime/url";
-import { useMyBook, useShelves } from "@foxing/client";
+import { useMyBook, useShelves, yearText } from "@foxing/client";
 import { catalogRepo, views } from "@foxing/core";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { BookCard, BookGrid } from "~/components/book-card";
@@ -14,13 +14,14 @@ import { coverAttributes } from "~/lib/images";
 import { affiliateConfig, catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { render } from "@drdustinedwards/site-helpers/render/nomath";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
-import { excerpt, htmlToText } from "@drdustinedwards/site-helpers/text";
+import { excerpt, htmlToText, plural } from "@drdustinedwards/site-helpers/text";
 import { markup } from "capsomer/behavior/trusted-html";
 import { bookLd, buildMeta } from "~/lib/seo";
 import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import type { Route } from "./+types/book-detail";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
+import "~/styles/prose.css";
 
 // For signed-in readers only, and its own file, so the page a search engine and a signed-out visitor get does not carry it.
 const ReadTogether = lazy(() => import("~/components/reads/read-together"));
@@ -44,7 +45,7 @@ function coverLink(src: string | null): string {
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
-  const page = await views.bookPage(db, params.slug, affiliateConfig(env));
+  const page = await views.bookFacts(db, params.slug, affiliateConfig(env));
   if (!page) throw new Response("Not found", { status: 404 });
   if (page.book.slug !== params.slug) {
     // One 301 to the book's own address (renameRedirect), so each book keeps one URL.
@@ -126,10 +127,10 @@ export const headers: Route.HeadersFunction = ({ loaderHeaders }) => {
 
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Book not found | Foxing" }];
-  const { book, community } = data;
+  const { book, community, readable } = data;
   const description =
     (book.description ? excerpt(book.description, 200) : null) ??
-    `${book.title} by ${book.author} on Foxing. Read the classics and track your reading.`;
+    `${book.title} by ${book.author} on Foxing.${readable ? " Read it free in your browser." : ""}`;
   return [
     ...buildMeta({
       title: `${book.title} by ${book.author}`,
@@ -148,7 +149,7 @@ function readingTime(words: number | null): string | null {
   if (!words) return null;
   const hours = words / (250 * 60);
   if (hours < 1) return `${Math.max(1, Math.round(words / 250))} min read`;
-  return `${hours.toFixed(1)} hours`;
+  return plural(Math.round(hours), "hour");
 }
 
 export default function BookDetail({ loaderData }: Route.ComponentProps) {
@@ -182,7 +183,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                   sizes="(min-width: 64rem) 260px, 60vw"
                 />
               </div>
-              <div className="fx-book-detail-stack">
+              <div className="fx-book-detail-stack" data-no-prefetch>
                 {readable ? (
                   <Button to={`/read/${book.slug}`} variant="primary">
                     Read now
@@ -249,7 +250,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 </div>
 
                 <div className="fx-book-detail-row">
-                  {book.publicationYear ? <Chip>{book.publicationYear}</Chip> : null}
+                  {book.publicationYear ? <Chip>{yearText(book.publicationYear)}</Chip> : null}
                   {time ? <Chip>{time}</Chip> : null}
                   {book.publisher ? <Chip>{book.publisher}</Chip> : null}
                 </div>
@@ -289,7 +290,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                 <div className="fx-book-detail-notes">
                   {notes.map((n) => (
                     <details key={n.id}>
-                      <summary>{n.title}</summary>
+                      <summary className="fx-summary">{n.title}</summary>
                       <div className="article-prose" dangerouslySetInnerHTML={markup(n.html)} />
                     </details>
                   ))}
@@ -306,13 +307,12 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                           {r.title}
                         </Link>
                         <span className="cap-text" data-tone="dim">
-                          {r.club ? ` · ${r.club}` : ""} · {r.seatsTaken}{" "}
-                          {r.seatsTaken === 1 ? "reader" : "readers"}
+                          {r.club ? ` · ${r.club}` : ""} · {plural(r.seatsTaken, "reader")}
                         </span>
                       </li>
                     ))}
                     <li className="cap-text" data-size="small" data-face="ui">
-                      <Link to={`/reads?q=${encodeURIComponent(book.title)}`} className="link">
+                      <Link to={`/reads?book=${bookId}`} className="link">
                         Every read of this book
                       </Link>
                     </li>
@@ -349,5 +349,3 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

@@ -47,11 +47,12 @@ export default function ProfileScreen() {
   const profile = me.data?.profile ?? null;
   const statsQuery = useStats();
   const stats = statsQuery.data;
-  const people = usePeople();
-  const missing = [statsQuery, people].find((q) => q.isError && !q.data);
+  const following = usePeople("following");
+  const followers = usePeople("followers");
+  const missing = [statsQuery, following, followers].find((q) => q.isError && !q.data);
   const highlights = (useMyAnnotations(["highlight"]).data?.pages[0]?.notes ?? []).slice(0, 3);
   const [editing, setEditing] = useState(false);
-  const reading = useLibrary().data?.find((e) => e.status === "reading");
+  const reading = useLibrary("reading").data?.pages[0].books[0];
 
   const signOut = async () => {
     try {
@@ -106,13 +107,13 @@ export default function ProfileScreen() {
               />
               <Divider />
               <StatTile
-                value={people.data?.following.length}
+                value={following.data?.pages[0].total}
                 label="Following"
                 onPress={() => router.push("/follows?tab=following")}
               />
               <Divider />
               <StatTile
-                value={people.data?.followers.length}
+                value={followers.data?.pages[0].total}
                 label="Followers"
                 onPress={() => router.push("/follows?tab=followers")}
               />

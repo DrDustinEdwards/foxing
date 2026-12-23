@@ -1,5 +1,6 @@
 // Social views in their /api/v1 wire shape (@foxing/types). Visibility resolves here, server-side (socialDomain.visibleVisibilitiesFor); no caller re-implements it.
 import type * as W from "@foxing/types";
+import { localYear } from "../domain/library";
 import type { Db } from "../db";
 import * as recapDomain from "../domain/recap";
 import * as socialDomain from "../domain/social";
@@ -15,7 +16,7 @@ import * as safetyRepo from "../repositories/safety";
 import * as socialRepo from "../repositories/social";
 import { finishedSpread } from "./library";
 import { hasPublicProfile, isPublicPref } from "../domain/visibility";
-import { bookRefs, ms } from "./wire";
+import { bookRefs, ms, pageFrom } from "./wire";
 
 export async function feed(db: Db, viewerId: string, cursor: string | null): Promise<W.FeedPage> {
   const page = await socialDomain.getFeed(db, viewerId, { cursor });
@@ -134,13 +135,14 @@ export async function profilePage(
 
   return {
     isPrivate: false,
+    year: localYear(Date.now(), profile.timezone),
     profile: {
       id: profile.id,
       username: profile.username,
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       bio: profile.bio,
-      favoriteGenres: profile.favoriteGenres ?? [],
+      favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
       createdAt: ms(profile.createdAt),
     },
     isOwner,
@@ -214,25 +216,21 @@ export async function diaryEntry(
 const picker = (summaries: Map<string, W.ProfileSummary>) => (ids: string[]) =>
   ids.flatMap((id) => summaries.get(id) ?? []);
 
-export async function people(db: Db, viewerId: string): Promise<W.PeoplePage> {
-  const [followingIds, followerIds, closeFriendIds] = await Promise.all([
-    socialRepo.listFollowingIds(db, viewerId),
-    socialRepo.listFollowerIds(db, viewerId),
-    socialRepo.listCloseFriendIds(db, viewerId),
+const PEOPLE_PAGE = 50;
+
+export async function people(
+  db: Db,
+  viewerId: string,
+  list: W.PeopleList,
+  cursor?: string | null,
+): Promise<W.PeoplePage> {
+  const [{ rows, nextCursor }, total] = await Promise.all([
+    pageFrom(cursor, PEOPLE_PAGE, (limit, offset) =>
+      socialRepo.listPeople(db, viewerId, list, limit, offset),
+    ),
+    socialRepo.countPeople(db, viewerId, list),
   ]);
-  const summaries = await profilesRepo.getProfileSummaries(db, [
-    ...followingIds,
-    ...followerIds,
-    ...closeFriendIds,
-  ]);
-  const pick = picker(summaries);
-  const following = new Set(followingIds);
-  const close = new Set(closeFriendIds);
-  return {
-    following: pick(followingIds).map((p) => ({ ...p, isClose: close.has(p.id) })),
-    followers: pick(followerIds).map((p) => ({ ...p, isFollowing: following.has(p.id) })),
-    closeFriends: pick(closeFriendIds),
-  };
+  return { people: rows, total, nextCursor };
 }
 
 export async function blocked(db: Db, viewerId: string): Promise<W.ProfileSummary[]> {

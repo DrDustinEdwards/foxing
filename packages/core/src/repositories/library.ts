@@ -1,5 +1,6 @@
 // Shelf state, custom shelves and saved words, all user-scoped. Status writes go through domain/library.changeBookStatus, which also emits.
-import { and, desc, eq, getTableColumns, isNotNull, sql, type SQL } from "drizzle-orm";
+import type * as W from "@foxing/types";
+import { and, count, desc, eq, getTableColumns, isNotNull, sql, type SQL } from "drizzle-orm";
 import { type Db, inList } from "../db";
 import type { UserBookStatus } from "../enums";
 import {
@@ -172,17 +173,20 @@ export async function removeFromLibrary(db: Db, userId: string, bookId: string):
   return rows.length > 0;
 }
 
+const LIBRARY_ORDER: Record<W.LibrarySort, SQL> = {
+  updated: desc(userBooks.updatedAt),
+  title: sql`${books.title} COLLATE NOCASE`,
+  author: sql`${books.author} COLLATE NOCASE`,
+  finished: desc(userBooks.finishedAt),
+};
+
 export async function listLibrary(
   db: Db,
   userId: string,
-): Promise<
-  (LibraryEntry & {
-    finishedAt: Date | null;
-    readable: boolean;
-    fileStatus: string | null;
-    fileProblem: string | null;
-  })[]
-> {
+  { status, sort }: { status: UserBookStatus; sort: W.LibrarySort },
+  limit: number,
+  offset: number,
+) {
   return db
     .select({
       bookId: userBooks.bookId,
@@ -197,8 +201,28 @@ export async function listLibrary(
     })
     .from(userBooks)
     .innerJoin(books, eq(userBooks.bookId, books.id))
+    .where(shelved(userId, userId, status))
+    .orderBy(LIBRARY_ORDER[sort], userBooks.bookId)
+    .limit(limit)
+    .offset(offset);
+}
+
+/** The status of every book in the reader's library, by book. */
+export async function libraryStatuses(db: Db, userId: string): Promise<Record<string, string>> {
+  const rows = await db
+    .select({ bookId: userBooks.bookId, status: userBooks.status })
+    .from(userBooks)
+    .where(shelved(userId, userId));
+  return Object.fromEntries(rows.map((r) => [r.bookId, r.status]));
+}
+
+export async function countLibrary(db: Db, userId: string): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ status: userBooks.status, n: count() })
+    .from(userBooks)
     .where(shelved(userId, userId))
-    .orderBy(desc(userBooks.updatedAt));
+    .groupBy(userBooks.status);
+  return Object.fromEntries(rows.map((r) => [r.status, r.n]));
 }
 
 export async function countFinishedBooks(
@@ -281,14 +305,6 @@ export async function listCurrentlyReading(
     .where(shelved(userId, viewerId, "reading"))
     .orderBy(desc(userBooks.updatedAt))
     .limit(limit);
-}
-
-export async function listOwnedBookIds(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ bookId: userBooks.bookId })
-    .from(userBooks)
-    .where(eq(userBooks.userId, userId));
-  return rows.map((r) => r.bookId);
 }
 
 export const signalBook = {
@@ -452,19 +468,22 @@ export async function removeBookFromShelf(
   return true;
 }
 
-export async function listShelfBooks(
-  db: Db,
-  userId: string,
-  shelfId: string,
-): Promise<ProfileBook[]> {
+export async function listShelfBooks(db: Db, userId: string, shelfId: string) {
   return db
-    .select({ bookId: customShelfBooks.bookId, ...bookRef })
+    .select({
+      bookId: customShelfBooks.bookId,
+      progressPct: userBooks.progressPct,
+      updatedAt: userBooks.updatedAt,
+      readable: isNotNull(books.epubUrl).mapWith(Boolean) as SQL<boolean>,
+      ...bookRef,
+    })
     .from(customShelfBooks)
     .innerJoin(
       customShelves,
       and(eq(customShelves.id, customShelfBooks.shelfId), eq(customShelves.userId, userId)),
     )
     .innerJoin(books, eq(customShelfBooks.bookId, books.id))
+    .leftJoin(userBooks, and(eq(userBooks.bookId, books.id), eq(userBooks.userId, userId)))
     .where(and(eq(customShelfBooks.shelfId, shelfId), visibleTo(books.id, userId)))
     .orderBy(desc(customShelfBooks.addedAt));
 }

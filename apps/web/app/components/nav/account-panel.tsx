@@ -1,4 +1,4 @@
-// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and the three it lacks pass their own path.
+// The account panel of Capsomer's site header for a signed-in reader; icons are Capsomer's, and those it lacks pass their own path.
 import type { HeaderAccount } from "capsomer/react/site-header";
 import {
   Icon,
@@ -7,6 +7,7 @@ import {
   iconFolder,
   iconGoals,
   iconSettings,
+  iconShield,
   iconStats,
 } from "capsomer/react/icons";
 import { Link } from "capsomer/react/link";
@@ -17,11 +18,19 @@ import { Avatar, avatarInitials } from "../ui";
 const OWN = {
   profile: "M12 5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7zM5.5 19.5a6.5 6.5 0 0 1 13 0",
   write: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
-  admin: "M12 3.5l7 2.8v4.7c0 4.3-2.9 7.2-7 8.5-4.1-1.3-7-4.2-7-8.5V6.3z",
   signout:
     "M14 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 12h10M17 9l3 3-3 3",
 };
-const READING_ICONS = [iconStats, iconGoals, iconAward];
+const READING_ICONS: Record<(typeof READING_LINKS)[number]["to"], string> = {
+  "/stats": iconStats,
+  "/goals": iconGoals,
+  "/year": iconAward,
+};
+const ADMIN_LINK = { to: "/admin", label: "Admin dashboard" };
+const ownLinks = (user: NavUser) => [
+  { to: `/u/${user.username}`, label: "Profile", icon: OWN.profile },
+  { to: "/settings", label: "Settings", icon: iconSettings },
+];
 const ME_LINK = { to: "/me", label: "Me" };
 const WRITER_LINKS = [
   { to: "/write", label: "Your books" },
@@ -143,17 +152,15 @@ export function headerAccount(
     groups: [
       {
         links: [
-          ...[ME_LINK, ...READING_LINKS, VOCABULARY_LINK, ...COLLECTION_LINKS, ...WRITER_LINKS].map(
-            (l) => ({
-              label: l.label,
-              href: l.to,
-            }),
-          ),
-          ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
-          { label: "Messages", href: "/messages" },
-          { label: "Profile", href: `/u/${user.username}` },
-          { label: "Settings", href: "/settings" },
-        ],
+          ME_LINK,
+          ...READING_LINKS,
+          VOCABULARY_LINK,
+          ...COLLECTION_LINKS,
+          ...WRITER_LINKS,
+          ...(user.isAdmin ? [ADMIN_LINK] : []),
+          { to: "/messages", label: "Messages" },
+          ...ownLinks(user),
+        ].map((l) => ({ label: l.label, href: l.to })),
       },
     ],
     panel: <AccountPanel user={user} signingOut={signingOut} onSignOut={onSignOut} />,
@@ -222,8 +229,8 @@ function AccountPanel({
 
       <div className="fx-acct-group">
         <MenuLink {...ME_LINK} icon={OWN.profile} />
-        {READING_LINKS.map((l, i) => (
-          <MenuLink key={l.to} {...l} icon={READING_ICONS[i]} />
+        {READING_LINKS.map((l) => (
+          <MenuLink key={l.to} {...l} icon={READING_ICONS[l.to]} />
         ))}
         <MenuLink {...VOCABULARY_LINK} sublabel={vocab} icon={iconBook} />
       </div>
@@ -235,16 +242,17 @@ function AccountPanel({
 
       {user.isAdmin ? (
         <div className="fx-acct-group">
-          <MenuLink to="/admin" label="Admin dashboard" icon={OWN.admin} />
+          <MenuLink {...ADMIN_LINK} icon={iconShield} />
         </div>
       ) : null}
 
       <div className="fx-acct-foots">
-        <FooterAction icon={OWN.profile} label="Profile" to={`/u/${user.username}`} />
-        <FooterAction icon={iconSettings} label="Settings" to="/settings" />
+        {ownLinks(user).map((l) => (
+          <FooterAction key={l.to} {...l} />
+        ))}
         <FooterAction
           icon={OWN.signout}
-          label={signingOut ? "..." : "Sign out"}
+          label={signingOut ? "Signing out..." : "Sign out"}
           onClick={onSignOut}
           danger
           disabled={signingOut}

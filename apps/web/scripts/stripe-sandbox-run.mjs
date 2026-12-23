@@ -8,13 +8,14 @@
 //   STRIPE_WEBHOOK_SECRET           any text: the script signs the events it carries with it
 //   STRIPE_CONNECT_WEBHOOK_SECRET   any other text
 //   STRIPE_PRICE_MONTHLY, STRIPE_PRICE_ANNUAL   two prices made in that sandbox
+//   STRIPE_TAX="off"   Stripe Tax refuses every checkout until the sandbox has a head office address
 //   ADMIN_EMAIL="house@sandbox.invalid"         the house account, whose clubs need no leader account
 //   BETTER_AUTH_URL="http://localhost:5173"
 // Then: npx wrangler d1 migrations apply foxing --local; npm run dev; node scripts/stripe-sandbox-run.mjs [scenario ...]
 // With no scenario it runs them all. `connect` needs a sandbox with Connect switched on, which Stripe's claimable sandbox is not.
 import { createHmac, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { STRIPE_API_VERSION } from "../../../packages/core/src/billing/stripe-call.ts";
 
 const { writers } = await import("./stripe-sandbox-writers.mjs");
 const BASE = "http://localhost:5173";
@@ -28,15 +29,14 @@ const vars = Object.fromEntries(
 const KEY = vars.STRIPE_SECRET_KEY ?? "";
 if (!/^(sk|rk|rkcs)_test_/.test(KEY))
   throw new Error("STRIPE_SECRET_KEY in .dev.vars is not a sandbox key.");
-const VERSION = "2026-11-18.endive";
 
-process.env.E2E_D1_LOCAL = "true";
+delete process.env.E2E_D1_REMOTE;
 process.env.NO_PROXY = "localhost,127.0.0.1";
 process.env.E2E_PASSKEY_PRIVATE_KEY ??= generateKeyPairSync("ec", { namedCurve: "P-256" })
   .privateKey.export({ format: "der", type: "pkcs8" })
   .toString("base64");
-const { d1, seedAccount } = await import("./e2e-account.mjs");
-const { signInWithPasskey } = await import("../e2e/passkey.ts");
+const { seedAccount } = await import("./e2e-account.mjs");
+const { d1, signInWithPasskey } = await import("../e2e/passkey.ts");
 const { pay } = await import("./stripe-sandbox-pay.mjs");
 const { payout } = await import("./stripe-sandbox-payout.mjs");
 
@@ -58,7 +58,7 @@ async function stripe(method, path, params = {}) {
   const query = method === "GET" && fields.size ? `?${fields}` : "";
   const res = await fetch(`https://api.stripe.com/v1/${path}${query}`, {
     method,
-    headers: { authorization: `Bearer ${KEY}`, "stripe-version": VERSION },
+    headers: { authorization: `Bearer ${KEY}`, "stripe-version": STRIPE_API_VERSION },
     ...(method === "GET" ? {} : { body: fields }),
   });
   const body = await res.json();
@@ -113,7 +113,14 @@ const carried = new Set();
 const since = Math.floor(Date.now() / 1000) - 5;
 async function events(waitMs = 4000) {
   await sleep(waitMs);
-  const { data } = await stripe("GET", "events", { limit: 100, created: { gte: since } });
+  // Newest first, a page of 100 at a time.
+  const data = [];
+  for (let page = { has_more: true }; page.has_more; data.push(...page.data))
+    page = await stripe("GET", "events", {
+      limit: 100,
+      created: { gte: since },
+      starting_after: data.at(-1)?.id,
+    });
   const types = [];
   for (const event of data.reverse()) {
     if (carried.has(event.id)) continue;
@@ -154,17 +161,6 @@ const sweep = () => job("*/5 * * * *");
 
 // What the app wrote down, read through its own API, and through D1 where no route shows it.
 const orderOf = async (name, id) => (await must(name, "GET", `/orders/${id}`)).order;
-const sql = (text) =>
-  JSON.parse(
-    createRequire(import.meta.url)("node:child_process")
-      .execSync(
-        `npx wrangler d1 execute foxing --local --json --command "${text.replace(/"/g, '\\"')}"`,
-        {
-          stdio: ["ignore", "pipe", "ignore"],
-        },
-      )
-      .toString(),
-  )[0].results;
 
 const results = [];
 function check(what, ok, detail = "") {
@@ -206,7 +202,7 @@ const scenarios = {
       (await orderOf("ann", orderId)).status === "paid",
     );
     await sweep();
-    const [payment] = sql(
+    const [payment] = d1(
       `select card_fee_cents, fee_cents, transfer_cents from order_payments where order_id='${orderId}'`,
     );
     check("the job reads Stripe's card fee", payment?.card_fee_cents > 0, JSON.stringify(payment));
@@ -248,11 +244,11 @@ const scenarios = {
       first.status === "paid" && !!first.periodEnd,
       JSON.stringify(first),
     );
-    const [{ stripe_subscription_id: sub }] = sql(
+    const [{ stripe_subscription_id: sub }] = d1(
       `select stripe_subscription_id from orders where id='${orderId}'`,
     );
     check("the order holds Stripe's subscription", !!sub);
-    const [{ stripe_customer_id: customer }] = sql(
+    const [{ stripe_customer_id: customer }] = d1(
       `select stripe_customer_id from profiles where id=${who}`,
     );
 
@@ -272,9 +268,7 @@ const scenarios = {
         failed.status === "past_due",
         failed.status,
       );
-      const [seat] = sql(
-        `select status from club_members where club_id='${id}' and user_id=${who}`,
-      );
+      const [seat] = d1(`select status from club_members where club_id='${id}' and user_id=${who}`);
       check(
         "the member keeps the seat, marked past due",
         seat?.status === "past_due",
@@ -294,7 +288,7 @@ const scenarios = {
       );
       await eventsUntil("invoice.paid");
       check("the order is paid again", (await orderOf("bob", orderId)).status === "paid");
-      const [recovered] = sql(
+      const [recovered] = d1(
         `select count(*) n from order_payments where order_id='${orderId}' and recovered=1`,
       );
       check("the recovered payment is marked", recovered.n === 1);
@@ -314,7 +308,7 @@ const scenarios = {
     const id = await club({ cents: 1000, kind: "once" });
     const orderId = await buy("cat", id, "4000000000000259");
     await eventsUntil("charge.dispute.created");
-    const [marked] = sql(
+    const [marked] = d1(
       `select disputed_cents, dispute_id from order_payments where order_id='${orderId}'`,
     );
     check(
@@ -375,7 +369,7 @@ const scenarios = {
     const { gifts } = await must("fay", "GET", `/reads/${id}/gifts`);
     check("a paid gift has a link to send", !!gifts[0]?.code, JSON.stringify(gifts));
     await must("gus", "POST", `/gifts/${gifts[0].code}/claim`);
-    const [seat] = sql(
+    const [seat] = d1(
       `select status from club_members where club_id='${id}' and user_id=(select id from user where email='${emailOf("gus")}')`,
     );
     check("claiming the gift seats its reader", seat?.status === "active", seat?.status);
@@ -394,10 +388,10 @@ const scenarios = {
     const me = await must("hal", "GET", "/me");
     check(
       "a started trial makes the reader Plus",
-      JSON.stringify(me).includes('"plus"'),
-      JSON.stringify(me).slice(0, 200),
+      me.profile?.subscriptionTier === "plus",
+      me.profile?.subscriptionTier,
     );
-    const [{ stripe_customer_id: customer }] = sql(
+    const [{ stripe_customer_id: customer }] = d1(
       `select stripe_customer_id from profiles where id=(select id from user where email='${emailOf("hal")}')`,
     );
     const portal = await api("hal", "POST", "/billing/portal");
@@ -427,7 +421,6 @@ const scenarios = {
       eventsUntil,
       check,
       orderOf,
-      sql,
       d1,
       sweep,
       emailOf,
@@ -457,7 +450,7 @@ const scenarios = {
     );
   },
 
-  /** A leader's own account, the transfer of their share, its reversal on a refund, and a payout. Needs Connect. */
+  /** A leader's own Stripe account is made and its onboarding page opens. Needs Connect. */
   async connect() {
     const start = await api("lee", "POST", "/me/leader/onboarding");
     check(
@@ -471,7 +464,7 @@ const scenarios = {
   async payout() {
     const account = process.env.LEADER_ACCOUNT;
     if (!account) return console.log("  skip payout: LEADER_ACCOUNT is not set");
-    await payout({ account, run, must, buy, sweep, job, check, sql, orderOf, eventsUntil });
+    await payout({ account, run, must, buy, sweep, job, check, d1, orderOf, eventsUntil });
   },
 };
 

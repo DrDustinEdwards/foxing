@@ -8,6 +8,7 @@ import {
 } from "@dustinedwards/site-api";
 import { adminRepo, type catalogRepo } from "@foxing/core";
 import type { JournalPreview } from "../../context";
+import { JOURNAL_PAGES } from "../seo";
 import { JournalSourceError, sourceToJournal, type JournalFields } from "./journal-source";
 
 export type JournalPost = catalogRepo.JournalPost;
@@ -17,9 +18,6 @@ export const FOXING = "Foxing";
 export const KIND = "journal";
 
 export const UNSAVED_PREVIEW_SLUG = "carrel-preview";
-
-/** Addresses under /journal/ that a route answers before any post, so no post may take one. */
-const RESERVED_SLUGS = new Set(["archive", "tag"]);
 
 /** An earlier version's id, from journal_post_versions: distinct from a current version's digits. */
 export const REVISION_PREFIX = "r-";
@@ -108,7 +106,6 @@ export function readSource(source: string): JournalFields {
 }
 
 const FILE_KEY: Record<string, string> = {
-  seriesPart: "seriesPart",
   coverImageUrl: "cover_image_url",
   coverImageAlt: "cover_image_alt",
   ogTitle: "searchTitle",
@@ -121,7 +118,7 @@ const FILE_KEY: Record<string, string> = {
 };
 
 export function validated(slug: string, fields: JournalFields) {
-  if (RESERVED_SLUGS.has(slug))
+  if (JOURNAL_PAGES.includes(slug))
     throw new RefusedError(
       `/journal/${slug} is a Journal page of its own, so no post can take it.`,
     );
@@ -215,7 +212,7 @@ export function revisionItems(
         authors: [credited],
         message: v.fields
           ? `${EVENT_MESSAGE[v.event ?? "save"] ?? EVENT_MESSAGE.save} Every field is kept.`
-          : "The text before a save. This older version kept the title, excerpt and body; the rest is as it is now.",
+          : "The text before a save. This older version kept the title, excerpt, and body; the rest is as it is now.",
       };
     }),
   ];

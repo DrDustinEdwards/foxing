@@ -18,8 +18,12 @@ type Props = {
   call: RoomJoin;
   /** Report and Block for one other person in the call, by their Foxing user id. */
   actions: (person: { id: string; name: string }) => ReactNode;
-  /** The host's Remove, by Foxing user id. */
-  onRemove?: (userId: string) => void;
+  /** People this person blocked, by Foxing user id: not seen or heard here. */
+  hidden: ReadonlySet<string>;
+  /** The host's Remove. */
+  onRemove?: (person: { id: string; name: string }) => void;
+  /** What went wrong with the camera, the microphone or a host's act; null once one works. */
+  onFault: (words: string | null) => void;
   /** The call is over for this person, and why. */
   onOver: (why: RoomOver) => void;
   /** The host's "End the call for everyone". */
@@ -35,7 +39,7 @@ export default function VideoCall(props: Props) {
   );
 }
 
-function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
+function Call({ call, actions, hidden, onRemove, onFault, onOver, onEnd }: Props) {
   const { meeting } = useRealtimeKitMeeting();
   const { wait, others, waiting, micOn, camOn, clock } = useCallState(
     useRealtimeKitSelector,
@@ -43,6 +47,14 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
     call.endsAt,
     onOver,
   );
+  const shown = others.filter((p) => !hidden.has(p.customParticipantId ?? ""));
+  const run = (act: () => unknown, failed: string) => () =>
+    void Promise.resolve()
+      .then(act)
+      .then(
+        () => onFault(null),
+        () => onFault(failed),
+      );
   if (wait) return <p role="status">{wait}</p>;
 
   return (
@@ -65,17 +77,23 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
                   className="cap-btn"
                   data-size="sm"
                   data-variant="primary"
-                  onClick={() => meeting.participants.acceptWaitingRoomRequest(p.id)}
+                  onClick={run(
+                    () => meeting.participants.acceptWaitingRoomRequest(p.id),
+                    `${p.name} was not let in. Try again.`,
+                  )}
                 >
-                  Let in
+                  Let in<span className="cap-sr-only"> {p.name}</span>
                 </button>
                 <button
                   type="button"
                   className="cap-btn"
                   data-size="sm"
-                  onClick={() => void meeting.participants.rejectWaitingRoomRequest(p.id)}
+                  onClick={run(
+                    () => meeting.participants.rejectWaitingRoomRequest(p.id),
+                    `${p.name} was not turned away. Try again.`,
+                  )}
                 >
-                  Turn away
+                  Turn away<span className="cap-sr-only"> {p.name}</span>
                 </button>
               </li>
             ))}
@@ -88,7 +106,7 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
           <Tile person={meeting.self} on={camOn} mirrored />
           <p className="fx-room-name">You{micOn ? "" : " (muted)"}</p>
         </li>
-        {others.map((p) => (
+        {shown.map((p) => (
           <li key={p.id} className="fx-room-tile">
             <Tile person={p} on={p.videoEnabled} />
             <Voice person={p} />
@@ -104,9 +122,9 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
                     className="cap-btn"
                     data-size="sm"
                     data-variant="quiet"
-                    onClick={() => void p.disableAudio()}
+                    onClick={run(() => p.disableAudio(), `${p.name} was not muted. Try again.`)}
                   >
-                    Mute
+                    Mute<span className="cap-sr-only"> {p.name}</span>
                   </button>
                   {onRemove && p.customParticipantId ? (
                     <button
@@ -114,9 +132,11 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
                       className="cap-btn"
                       data-size="sm"
                       data-variant="quiet"
-                      onClick={() => onRemove(p.customParticipantId as string)}
+                      onClick={() =>
+                        onRemove({ id: p.customParticipantId as string, name: p.name })
+                      }
                     >
-                      Remove
+                      Remove<span className="cap-sr-only"> {p.name}</span>
                     </button>
                   ) : null}
                 </>
@@ -131,16 +151,20 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
         <button
           type="button"
           className="cap-btn"
-          aria-pressed={micOn}
-          onClick={() => void (micOn ? meeting.self.disableAudio() : meeting.self.enableAudio())}
+          onClick={run(
+            () => (micOn ? meeting.self.disableAudio() : meeting.self.enableAudio()),
+            "The microphone did not change. Check that your browser lets Foxing use it.",
+          )}
         >
           {micOn ? "Mute microphone" : "Turn microphone on"}
         </button>
         <button
           type="button"
           className="cap-btn"
-          aria-pressed={camOn}
-          onClick={() => void (camOn ? meeting.self.disableVideo() : meeting.self.enableVideo())}
+          onClick={run(
+            () => (camOn ? meeting.self.disableVideo() : meeting.self.enableVideo()),
+            "The camera did not change. Check that your browser lets Foxing use it.",
+          )}
         >
           {camOn ? "Turn camera off" : "Turn camera on"}
         </button>
@@ -148,7 +172,10 @@ function Call({ call, actions, onRemove, onOver, onEnd }: Props) {
           <button
             type="button"
             className="cap-btn"
-            onClick={() => void meeting.participants.disableAllAudio(true)}
+            onClick={run(
+              () => meeting.participants.disableAllAudio(true),
+              "Not everyone was muted. Try again.",
+            )}
           >
             Mute everyone
           </button>

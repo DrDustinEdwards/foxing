@@ -2,8 +2,8 @@ import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DAY, api, db, post, seedChapters, setRead, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seedChapters, setRead } from "./reads-seed";
+import { seedUser, DAY, db, wipe } from "./test-api";
 
 type Club = { club: W.BookClubCard };
 const shelf = async (id: string, user: string) =>

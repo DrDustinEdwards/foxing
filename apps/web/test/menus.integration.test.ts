@@ -1,21 +1,15 @@
-import { env } from "cloudflare:test";
-import { clubsRepo, createDb, libraryRepo, profilesRepo, schema, views } from "@foxing/core";
+import { clubsRepo, libraryRepo, profilesRepo, schema, views } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser } from "./test-api";
+import { seedUser, db, wipe } from "./test-api";
 
 // The nav menus federate people + clubs into the command palette and show a live
 // "N words to master" count in the account menu. These drive the core reads directly
 // against D1 (the same reads the /api/v1/search/suggest endpoint and the root nav loader
-// call). The visible menu behavior is covered by the Playwright authed nav spec.
-
-const db = () => createDb(env.DB);
+// call).
 
 describe("command-palette federated search (public only)", () => {
   beforeEach(async () => {
-    await db().delete(schema.clubs);
-    await db().delete(schema.vocabulary);
-    await db().delete(schema.profiles);
-    await db().delete(schema.user);
+    await wipe();
     await seedUser("marlowe", "free", { displayName: "Marlowe Reads" });
     await seedUser("marlowe_private", "free", {
       displayName: "Marlowe Hidden",
@@ -83,9 +77,7 @@ describe("command-palette federated search (public only)", () => {
 
 describe("account-menu vocabulary count", () => {
   beforeEach(async () => {
-    await db().delete(schema.vocabulary);
-    await db().delete(schema.profiles);
-    await db().delete(schema.user);
+    await wipe();
     await seedUser("learner");
   });
 

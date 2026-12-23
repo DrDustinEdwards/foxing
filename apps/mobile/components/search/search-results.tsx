@@ -59,7 +59,7 @@ export function BookResult({
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel={
-          shelf ? `${hit.title} is on ${shelf}` : `Add ${hit.title} to Want to Read`
+          shelf ? `${hit.title} is on ${shelf}` : `Add ${hit.title} to Want to read`
         }
         className="px-3 py-1 rounded-full"
         style={{ backgroundColor: colors.brandSubtle }}

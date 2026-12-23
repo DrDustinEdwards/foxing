@@ -1,24 +1,24 @@
 import { adminRepo } from "@foxing/core";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
+import { AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
-  adminInputClass,
   useAdminAction,
+  AdminList,
   AdminRow,
+  AdminSearch,
   AdminField,
 } from "~/components/admin/admin-form";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { FormError } from "~/components/ui";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-books";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
-  const q = new URL(request.url).searchParams.get("q")?.trim() || undefined;
-  const books = await adminRepo.listBooksAdmin(db, { q });
-  return { q: q ?? "", books };
+  const { db } = await requireAdmin(context, request);
+  return adminPage(request, (page) => adminRepo.listBooksAdmin(db, page));
 }
 
 export function meta() {
@@ -28,41 +28,16 @@ export function meta() {
 export const handle = { hydrate: true };
 
 export default function AdminBooks({ loaderData }: Route.ComponentProps) {
-  const { q, books } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => revalidator.revalidate();
 
   return (
     <AdminShell title="Books">
       <div className="cap-stack" data-gap="6">
-        <AdminCard>
-          <form method="get" className="cap-cluster" data-gap="3">
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder="Title or author"
-              aria-label="Title or author"
-              className={adminInputClass}
-            />
-            <AdminButton variant="primary" type="submit">
-              Search
-            </AdminButton>
-          </form>
-        </AdminCard>
-
-        <AdminCard>
-          {books.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No books match this search.
-            </p>
-          ) : (
-            <ul className="divided">
-              {books.map((b) => (
-                <BookRow key={b.id} book={b} onDone={() => void reload()} />
-              ))}
-            </ul>
-          )}
-        </AdminCard>
+        <AdminSearch q={loaderData.q} label="Title or author" />
+        <AdminList list={loaderData} empty="No books match this search.">
+          {(b) => <BookRow key={b.id} book={b} onDone={() => void reload()} />}
+        </AdminList>
       </div>
     </AdminShell>
   );
@@ -72,7 +47,7 @@ function BookRow({
   book,
   onDone,
 }: {
-  book: Route.ComponentProps["loaderData"]["books"][number];
+  book: Route.ComponentProps["loaderData"]["rows"][number];
   onDone: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -153,7 +128,7 @@ function BookRow({
           </div>
         </div>
       ) : null}
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }
@@ -162,7 +137,7 @@ function BookEdit({
   book,
   onDone,
 }: {
-  book: Route.ComponentProps["loaderData"]["books"][number];
+  book: Route.ComponentProps["loaderData"]["rows"][number];
   onDone: () => void;
 }) {
   const [title, setTitle] = useState(book.title);
@@ -170,8 +145,8 @@ function BookEdit({
   const [publicationYear, setPublicationYear] = useState(
     book.publicationYear != null ? String(book.publicationYear) : "",
   );
-  const [publisher, setPublisher] = useState("");
-  const [description, setDescription] = useState("");
+  const [publisher, setPublisher] = useState(book.publisher ?? "");
+  const [description, setDescription] = useState(book.description ?? "");
   const { pending, error, run } = useAdminAction({ onDone });
 
   async function save() {
@@ -184,8 +159,8 @@ function BookEdit({
           title: title.trim(),
           author: author.trim(),
           publicationYear: year ? Number(year) : null,
-          publisher: publisher.trim() || undefined,
-          description: description.trim() || undefined,
+          publisher: publisher.trim() || null,
+          description: description.trim() || null,
         },
       },
       "Could not save the book",
@@ -209,7 +184,7 @@ function BookEdit({
       <AdminButton variant="primary" pending={pending} onClick={() => void save()}>
         {pending ? "Saving..." : "Save"}
       </AdminButton>
-      <AdminError error={error} />
+      <FormError error={error} />
     </div>
   );
 }

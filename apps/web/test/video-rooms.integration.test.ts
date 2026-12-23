@@ -1,12 +1,10 @@
 // A meeting's video room: every rule the server checks before it gives a token, against a stand-in for the video service (no network).
-import { env } from "cloudflare:test";
-import { createDb, schema, video, videoRooms, type RoomClient } from "@foxing/core";
+import { schema, video, videoRooms, type RoomClient } from "@foxing/core";
 import type { RoomJoin, RoomStatus } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 const ago = (ms: number) => new Date(Date.now() - ms);

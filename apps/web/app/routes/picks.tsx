@@ -3,6 +3,7 @@ import { PageShell } from "~/components/page-shell";
 import { Container, EntityCard, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/picks";
@@ -21,7 +22,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     ...buildMeta({
       title: "Celebrity and retailer book club picks",
       description:
-        "Every pick from Oprah, Reese, Jenna, Belletrist, and more, gathered in one place on Foxing.",
+        "Picks from Oprah, Reese, Jenna, Belletrist, and more, gathered in one place on Foxing.",
       pathname: location.pathname,
       pageType: "CollectionPage",
     }),
@@ -41,7 +42,7 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
     <PageShell>
       <Container>
         <PageHeader title="Book club picks" />
-        <div className="fx-picks-grid">
+        <div className="fx-card-grid">
           {clubs.map((c) => (
             <EntityCard key={c.slug} to={`/picks/${c.slug}`}>
               <h2 className="fx-picks-title">{c.name}</h2>
@@ -50,8 +51,8 @@ export default function Picks({ loaderData }: Route.ComponentProps) {
                   {c.curator}
                 </p>
               ) : null}
-              <p className="fx-picks-caps">
-                {c.pickCount} {c.pickCount === 1 ? "pick" : "picks"}
+              <p className="group-label">
+                {plural(c.pickCount, "pick")}
                 {c.focus ? ` · ${c.focus}` : ""}
               </p>
             </EntityCard>

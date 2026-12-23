@@ -11,14 +11,12 @@ import {
   submitted,
 } from "~/components/release-fields";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-new";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { profile } = await requireProfile(env, request);
+  const { profile } = await requireProfile(context, request);
   return { name: profile.displayName ?? "" };
 }
 
@@ -63,7 +61,7 @@ export default function WriteNew({ loaderData }: Route.ComponentProps) {
           </div>
 
           <fieldset className="cap-stack" data-gap="3">
-            <legend className="fx-club-new-field">Your right to share it</legend>
+            <legend className="fx-field-label">Your right to share it</legend>
             <RightsFields />
           </fieldset>
 

@@ -1,8 +1,7 @@
-import { env } from "cloudflare:test";
-import { companion, createDb, schema } from "@foxing/core";
+import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, json } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, fail on BREAK, clear the rest.
 let asked = 0;
@@ -23,8 +22,6 @@ const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
     path,
     req,
   );
-const db = () => createDb(env.DB);
-const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
 const post = (user: string, content: string) =>
   json<{ post: { id: string; held?: boolean } }>(
     call("/threads/t1/posts", { method: "POST", user, body: { content } }),
@@ -209,12 +206,14 @@ describe("the screen on shared writing", () => {
       .select({ id: schema.clubPosts.id })
       .from(schema.clubPosts)
       .where(eq(schema.clubPosts.threadId, thread.id));
-    const report = await call("/reports", {
-      method: "POST",
-      user: "cy",
-      body: { targetType: "club_post", targetId: first?.id, reason: "spam" },
-    });
-    expect(report.status).toBe(404);
+    const target = { targetType: "club_post", targetId: first?.id };
+    for (const [path, method, extra] of [
+      ["/reactions", "PUT", { kind: "like" }],
+      ["/reports", "POST", { reason: "spam" }],
+    ] as const) {
+      const res = await call(path, { method, user: "cy", body: { ...target, ...extra } });
+      expect(res.status, path).toBe(404);
+    }
   });
 
   it("shows the person answering a held review as it now reads, and closes the question when it goes private", async () => {
@@ -233,6 +232,29 @@ describe("the screen on shared writing", () => {
 
     expect((await change({ visibility: "private" })).status).toBe(200);
     expect(await open()).toHaveLength(0);
+  });
+
+  it("takes a review held after an edit out of the feed, and brings its line back when it is let through", async () => {
+    const { entry } = await json<{ entry: { id: string } }>(
+      call("/diary", {
+        method: "POST",
+        user: "bob",
+        body: { bookId: "b1", review: "Kind words", visibility: "public" },
+      }),
+    );
+    const line = async () => (await db().select().from(schema.activityEvents))[0]?.visibility;
+    expect(await line()).toBe("public");
+    await call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body: { review: "SELL" } });
+    expect(await line()).toBe("private");
+    const { items } = await json<{ items: { id: string }[] }>(
+      call("/admin/reports", { user: "admin" }),
+    );
+    await call(`/admin/reports/${items[0].id}`, {
+      method: "POST",
+      user: "admin",
+      body: { status: "dismissed" },
+    });
+    expect(await line()).toBe("public");
   });
 
   it("holds a shared review and a shared note, and never reads a private one", async () => {

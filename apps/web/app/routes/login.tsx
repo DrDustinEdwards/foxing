@@ -1,18 +1,12 @@
 import { PRIVATE_PAGE_HEADERS } from "@dustinedwards/site-runtime/edge-cache";
 import { signInMethods } from "@dustinedwards/site-runtime/sign-in";
-import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
 import { useSearchParams } from "react-router";
-import {
-  AuthDivider,
-  AuthLink,
-  AuthShell,
-  MagicLinkForm,
-  PasskeyButton,
-  SocialButtons,
-  signInErrorMessage,
-} from "~/components/auth-shell";
+import { AuthDivider, AuthLink, AuthShell, signInErrorMessage } from "~/components/auth-shell";
+import { MagicLinkForm } from "~/components/email-sign-in";
+import { PasskeyButton, SocialButtons } from "~/components/sign-in-buttons";
 import { cloudflareContext } from "~/context";
 import type { Route } from "./+types/login";
+import { nextFrom } from "~/lib/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export const headers = () => PRIVATE_PAGE_HEADERS;
@@ -23,11 +17,7 @@ export function meta() {
 
 export function loader({ context, request }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
-  const next = new URL(request.url).searchParams.get("next");
-  return {
-    methods: signInMethods(env, { social: true }),
-    next: next ? safeNextPath(next, { fallback: "/me" }) : null,
-  };
+  return { methods: signInMethods(env, { social: true }), next: nextFrom(request) };
 }
 
 export default function Login({ loaderData }: Route.ComponentProps) {
@@ -39,10 +29,13 @@ export default function Login({ loaderData }: Route.ComponentProps) {
     <AuthShell
       title="Sign in"
       terms
-      subtitle={next ? "Sign in again to go on." : undefined}
+      subtitle={next ? "Sign in to go on." : undefined}
       footer={
         <>
-          New to Foxing? <AuthLink to="/signup">Create an account</AuthLink>
+          New to Foxing?{" "}
+          <AuthLink to={next ? `/signup?${new URLSearchParams({ next })}` : "/signup"}>
+            Create an account
+          </AuthLink>
         </>
       }
     >

@@ -234,7 +234,7 @@ const shown = (m: typeof messages.$inferSelect, me: string): W.MessageItem => ({
   ...(m.heldAt && { held: true as const }),
 });
 
-/** One conversation with a page of its messages, newest first. Opening its first page marks it read. */
+/** One conversation with a page of its messages, newest first. Reading it marks nothing: markSeen does. */
 export async function openConversation(
   db: Db,
   me: string,
@@ -261,17 +261,21 @@ export async function openConversation(
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
   const [item] = await items(db, me, [conversation]);
-  if (!after)
-    await db
-      .update(conversations)
-      .set(conversation.userA === me ? { seenA: new Date() } : { seenB: new Date() })
-      .where(eq(conversations.id, id));
   return {
-    conversation: { ...item, unread: after ? item.unread : 0 },
+    conversation: item,
     bar: await barTo(db, me, otherOf(conversation, me), conversation),
     messages: page.map((m) => shown(m, me)),
     nextCursor: rows.length > PAGE ? encodeCursor(last.createdAt.getTime(), last.id) : null,
   };
+}
+
+/** The reader has the conversation open: what is in it now is read. */
+export async function markSeen(db: Db, me: string, id: string): Promise<void> {
+  const conversation = await mine(db, me, id);
+  await db
+    .update(conversations)
+    .set(conversation.userA === me ? { seenA: new Date() } : { seenB: new Date() })
+    .where(eq(conversations.id, id));
 }
 
 /** Whether the reader can write to that person, for a "Message" button beside their name. */

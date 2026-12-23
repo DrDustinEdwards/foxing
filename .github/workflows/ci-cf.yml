@@ -142,6 +142,8 @@ jobs:
     env:
       PLAYWRIGHT_BASE_URL: http://localhost:4173
       E2E_EMAIL: e2e@foxing.app
+      # The local build has no Stripe settings (authed/billing.spec.ts).
+      E2E_PLUS_OPEN: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -174,7 +176,7 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors "$PLAYWRIGHT_BASE_URL/books"
           E2E_PASSKEY_PRIVATE_KEY=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0)
           export E2E_PASSKEY_PRIVATE_KEY
-          E2E_D1_LOCAL=true node scripts/seed-e2e-user.mjs
+          node scripts/seed-e2e-user.mjs
           npx playwright test --project=public --project=authed --grep-invert @live
       - name: Show the server's log
         if: failure()
@@ -221,8 +223,9 @@ jobs:
           E2E_B_EMAIL: ${{ secrets.E2E_B_EMAIL }}
           E2E_C_EMAIL: ${{ secrets.E2E_C_EMAIL }}
           # The ephemeral-account onboarding spec (e2e/onboarding-flow.spec.ts) shells
-          # out to `wrangler d1 execute --remote` to write the fresh account and its passkey
+          # out to `wrangler d1 execute` to write the fresh account and its passkey
           # it provisions per run, the same rows scripts/seed-e2e-user.mjs writes.
+          E2E_D1_REMOTE: "true"
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm exec -w web -- playwright test

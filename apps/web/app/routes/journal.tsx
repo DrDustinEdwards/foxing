@@ -1,4 +1,5 @@
 import type { ImageAttributes } from "@dustinedwards/site-runtime/image";
+import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
@@ -13,6 +14,7 @@ import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
 import { buildMeta, journalLd } from "~/lib/seo";
 import type { Route } from "./+types/journal";
+import "~/styles/journal.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -30,12 +32,13 @@ export const headers = listingPageHeaders;
 const JOURNAL_DESCRIPTION =
   "Essays and close readings from Foxing: what the great books mean and why they endure.";
 
-export function meta({ location }: Route.MetaArgs) {
+export function meta({ loaderData, location }: Route.MetaArgs) {
   return [
     ...buildMeta({
       title: "The Journal",
       description: JOURNAL_DESCRIPTION,
       pathname: location.pathname,
+      page: loaderData?.result.page,
       pageType: "CollectionPage",
     }),
     jsonLd(journalLd(JOURNAL_DESCRIPTION)),
@@ -65,7 +68,7 @@ export default function Journal({ loaderData }: Route.ComponentProps) {
             <>
               {lead ? <LeadPost post={lead} cover={covers[lead.coverImageUrl ?? ""]} /> : null}
               {rest.length > 0 ? (
-                <div className="fx-journal-grid">
+                <div className="fx-card-grid fx-journal-grid">
                   {rest.map((p) => (
                     <PostCard key={p.slug} post={p} cover={covers[p.coverImageUrl ?? ""]} />
                   ))}
@@ -116,7 +119,7 @@ function LeadPost({ post, cover }: { post: Post; cover?: ImageAttributes }) {
             ) : null}
             <h2 className="fx-journal-title">{post.title}</h2>
           </div>
-          {post.excerpt ? <p className="fx-journal-text-2">{post.excerpt}</p> : null}
+          {post.excerpt ? <p className="fx-clamp-3 fx-journal-text-2">{post.excerpt}</p> : null}
           <PostMeta post={post} />
         </div>
       </div>
@@ -142,7 +145,7 @@ function PostCard({ post, cover }: { post: Post; cover?: ImageAttributes }) {
         ) : null}
         <div className="cap-stack" data-gap="5">
           <h3 className="fx-journal-title-2">{post.title}</h3>
-          {post.excerpt ? <p className="fx-journal-text-3">{post.excerpt}</p> : null}
+          {post.excerpt ? <p className="fx-clamp-3 fx-journal-text-3">{post.excerpt}</p> : null}
         </div>
         <PostMeta post={post} />
       </div>
@@ -153,7 +156,7 @@ function PostCard({ post, cover }: { post: Post; cover?: ImageAttributes }) {
 function PostMeta({ post }: { post: Post }) {
   const date = formatDate(post.publishedAt);
   return (
-    <div className="fx-journal-row-2">
+    <div className="fx-small-dim cap-cluster fx-journal-row-2">
       {date ? <span>{date}</span> : null}
       {post.readingTimeMinutes ? (
         <>
@@ -162,7 +165,7 @@ function PostMeta({ post }: { post: Post }) {
         </>
       ) : null}
       {post.tags?.slice(0, 1).map((t) => (
-        <TagPill key={t}>{t}</TagPill>
+        <TagPill key={t}>{titleCase(t)}</TagPill>
       ))}
     </div>
   );

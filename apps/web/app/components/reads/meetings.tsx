@@ -1,5 +1,5 @@
 // A read's or a book club's meetings: when and where, who hosts, who is coming and what they bring, the waiting list, and each
-// meeting's own thread. The people who run a meeting change it, call it off and tick who came. In a read its leaders add one;
+// meeting's own thread. The people who run a meeting change it, call it off, and tick who came. In a read its leaders add one;
 // in a book club any member does.
 import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@foxing/client";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -13,6 +13,8 @@ import {
   WAITLISTED_WORDS,
 } from "@foxing/client/talk-words";
 import type { ReadMeeting } from "@foxing/types";
+import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
+import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
@@ -21,7 +23,8 @@ import { useNavigate, useSearchParams } from "react-router";
 import { MeetingMoney } from "~/components/clubs/club-money";
 import { RoomCard } from "~/components/video/room-card";
 import { FormError } from "~/components/ui";
-import { toField } from "~/lib/read-form";
+import { must, toField } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 const MeetingForm = lazy(() => import("./meeting-form"));
 const LeadQuestions = lazy(() => import("./lead-questions"));
@@ -49,6 +52,7 @@ function Meeting({
   const attended = useMarkAttended();
   const thread = useMeetingThread();
   const navigate = useNavigate();
+  const calling = useConfirmAction<"one" | "following">();
   const [editing, setEditing] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const where = meetingPlace(m);
@@ -70,9 +74,9 @@ function Meeting({
     );
 
   return (
-    <li className="cap-card cap-stack fx-club-schedule-card-3" data-gap="4">
+    <li className="cap-card cap-stack fx-club-schedule-card-2" data-gap="4">
       <div className="cap-stack" data-gap="2">
-        <p className="fx-club-schedule-text-3">{m.title}</p>
+        <p className="fx-ui-text">{m.title}</p>
         {/* The viewer's zone, named, with UTC beside it, so members in other zones read the same moment. */}
         <p className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
           <Time at={m.meetingDate} format="exact" />
@@ -91,14 +95,9 @@ function Meeting({
             {where}
           </p>
         ) : null}
-        {m.locationUrl && !m.isCancelled ? (
+        {m.locationUrl && !m.isCancelled && !past ? (
           <p>
-            <a
-              href={m.locationUrl}
-              rel="noreferrer"
-              target="_blank"
-              className="fx-club-schedule-btn"
-            >
+            <a href={m.locationUrl} rel="noreferrer" target="_blank" className="fx-ui-accent">
               Join the video call
             </a>
           </p>
@@ -157,7 +156,7 @@ function Meeting({
                     placeholder="Bringing something?"
                     className="cap-input"
                   />
-                  <button type="submit" disabled={rsvp.pending} className="fx-club-schedule-btn">
+                  <button type="submit" disabled={rsvp.pending} className="fx-ui-accent">
                     Save
                   </button>
                 </form>
@@ -200,40 +199,32 @@ function Meeting({
           ) : null}
           <div className="fx-club-schedule-row">
             {past ? null : (
-              <a href={`/api/v1/meetings/${m.id}.ics`} className="fx-club-schedule-btn">
+              <a href={`/api/v1/meetings/${m.id}.ics`} className="fx-ui-accent">
                 Add to calendar
               </a>
             )}
-            <Link to={`/meetings/${m.id}`} className="fx-club-schedule-btn">
+            <Link to={`/meetings/${m.id}`} className="fx-ui-accent">
               Get ready for it
             </Link>
-            <button type="button" onClick={() => void talk()} className="fx-club-schedule-btn">
+            <button type="button" onClick={() => void talk()} className="fx-ui-accent">
               {m.threadId ? "Open its thread" : "Start its thread"}
             </button>
             {m.discusses?.canDraft && m.discusses.bookId ? (
-              <button
-                type="button"
-                onClick={() => setDrafting((v) => !v)}
-                className="fx-club-schedule-btn"
-              >
+              <button type="button" onClick={() => setDrafting((v) => !v)} className="fx-ui-accent">
                 {drafting ? "Close the questions" : "Draft questions"}
               </button>
             ) : null}
             {m.canChange ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="fx-club-schedule-btn"
-                >
+                <button type="button" onClick={() => setEditing(true)} className="fx-ui-accent">
                   Change
                 </button>
                 {past && !sets ? null : (
                   <button
                     type="button"
                     disabled={cancel.pending}
-                    onClick={() => void cancel.run({ readId, meetingId: m.id })}
-                    className="fx-club-schedule-btn-2"
+                    onClick={(e) => calling.ask("one", e.currentTarget)}
+                    className="fx-ui-small fx-club-schedule-btn-2"
                   >
                     Call off
                   </button>
@@ -242,8 +233,8 @@ function Meeting({
                   <button
                     type="button"
                     disabled={cancel.pending}
-                    onClick={() => void cancel.run({ readId, meetingId: m.id, scope: "following" })}
-                    className="fx-club-schedule-btn-2"
+                    onClick={(e) => calling.ask("following", e.currentTarget)}
+                    className="fx-ui-small fx-club-schedule-btn-2"
                   >
                     Call off this and the later ones
                   </button>
@@ -274,6 +265,30 @@ function Meeting({
         </Suspense>
       ) : null}
       <FormError error={rsvp.error ?? cancel.error ?? attended.error ?? thread.error} />
+      <ConfirmDialog
+        open={calling.subject !== null}
+        title={
+          calling.subject === "following"
+            ? `Call off ${m.title} and every later one?`
+            : `Call off ${m.title}?`
+        }
+        body={[
+          "Everyone here is told, and it cannot be put back.",
+          ...(m.money ? ["Every ticket and share already paid is given back."] : []),
+        ]}
+        action="Call off"
+        cancelLabel="Keep it"
+        perform={async () =>
+          must(
+            await cancel.run({
+              readId,
+              meetingId: m.id,
+              ...(calling.subject === "following" && { scope: "following" }),
+            }),
+          )
+        }
+        {...calling.props}
+      />
     </li>
   );
 }
@@ -313,11 +328,13 @@ export function MeetingsSection({
         { replace: true, preventScrollReset: true },
       );
   };
-  const [now] = useState(() => Date.now());
+  const [opened] = useState(() => Date.now());
+  const now = useNow(60_000, opened);
   const { upcoming, past } = splitMeetings(meetings, now);
 
   return (
     <section className="cap-stack" data-gap="4" id="meetings">
+      <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
       <div className="cap-spread" data-gap="4" data-align="center">
         <h2 className="cap-title" data-size="4">
           Meetings
@@ -326,7 +343,7 @@ export function MeetingsSection({
           <button
             type="button"
             onClick={open ? close : () => setAdding(true)}
-            className="fx-club-schedule-btn"
+            className="fx-ui-accent"
           >
             {open ? "Cancel" : "Add"}
           </button>
@@ -338,7 +355,7 @@ export function MeetingsSection({
         </Suspense>
       ) : null}
       {upcoming.length === 0 ? (
-        <p className="fx-club-schedule-text-2">No meetings scheduled.</p>
+        <p className="fx-ui-dim">No meetings scheduled.</p>
       ) : (
         <ul className="cap-stack" data-gap="3">
           {upcoming.map((m) => (
@@ -348,7 +365,7 @@ export function MeetingsSection({
       )}
       {past.length > 0 ? (
         <details>
-          <summary className="fx-club-schedule-btn">{plural(past.length, "past meeting")}</summary>
+          <summary className="fx-ui-accent">{plural(past.length, "past meeting")}</summary>
           <ul className="cap-stack" data-gap="3">
             {past.map((m) => (
               <Meeting key={m.id} readId={readId} base={base} m={m} past {...money} />

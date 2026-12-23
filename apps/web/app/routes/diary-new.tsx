@@ -1,25 +1,19 @@
-import { catalogRepo, createDb } from "@foxing/core";
+import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { DiaryBookPicker } from "~/components/social/diary-book-picker";
 import { DiaryForm } from "~/components/social/diary-form";
 import { Container, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary-new";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { db, user } = await requireProfile(context, request);
   const bookParam = new URL(request.url).searchParams.get("book");
-  if (!bookParam) return { book: null, username: profile.username };
-  const db = createDb(env.DB);
+  if (!bookParam) return { book: null };
   const book = await catalogRepo.getBookByIdOrSlug(db, bookParam, user.id);
-  return {
-    book: book ? { id: book.id, title: book.title } : null,
-    username: profile.username,
-  };
+  return { book: book && { id: book.id, title: book.title } };
 }
 
 export function meta() {
@@ -27,23 +21,18 @@ export function meta() {
 }
 
 export default function DiaryNew({ loaderData }: Route.ComponentProps) {
-  const { book, username } = loaderData;
+  const { book } = loaderData;
   return (
     <PageShell>
       <Container>
         <PageHeader title="Log a book" />
         <div className="cap-stack" data-gap="6">
           {book ? (
-            <DiaryForm
-              mode="create"
-              bookId={book.id}
-              bookTitle={book.title}
-              redirectTo={`/u/${username}`}
-            />
+            <DiaryForm mode="create" bookId={book.id} bookTitle={book.title} />
           ) : (
             <DiaryBookPicker />
           )}
-          <p className="fx-diary-new-text">
+          <p className="fx-ui">
             <Link to="/library" className="link">
               Go to your library
             </Link>

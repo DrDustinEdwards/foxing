@@ -88,6 +88,8 @@ export type ProfilePage =
     }
   | {
       isPrivate: false;
+      /** The year it is where the reader is. */
+      year: number;
       profile: PublicProfile;
       isOwner: boolean;
       isFollowing: boolean;
@@ -114,10 +116,13 @@ export type ProfilePage =
       activity: ActivityItem[];
     };
 
+export type PeopleList = "following" | "followers" | "close";
+
+/** GET /people?list=: one of the reader's lists of people, the latest first, a page at a time. */
 export interface PeoplePage {
-  following: (ProfileSummary & { isClose: boolean })[];
-  followers: (ProfileSummary & { isFollowing: boolean })[];
-  closeFriends: ProfileSummary[];
+  people: (ProfileSummary & { isFollowing: boolean; isClose: boolean })[];
+  total: number;
+  nextCursor: NextCursor;
 }
 
 export interface ListPage {

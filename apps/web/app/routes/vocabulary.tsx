@@ -1,10 +1,9 @@
 import { useSetMastered, useVocabulary } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { VocabularyWord } from "@foxing/types";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, FilterTab, FormError, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/vocabulary";
 import { noindexPageMeta } from "~/lib/seo";
@@ -14,9 +13,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { words: await views.vocabulary(createDb(env.DB), user.id) };
+  const { db, user } = await requireProfile(context, request);
+  return { words: await views.vocabulary(db, user.id) };
 }
 
 type Filter = "all" | "learning" | "mastered";
@@ -39,7 +37,7 @@ export default function Vocabulary({ loaderData }: Route.ComponentProps) {
           <EmptyState title="No saved words yet." />
         ) : (
           <div className="cap-stack" data-gap="6">
-            <nav aria-label="Filter words" className="fx-vocabulary-row">
+            <div role="group" aria-label="Filter words" className="fx-vocabulary-row">
               <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>
                 All {words.length}
               </FilterTab>
@@ -49,7 +47,7 @@ export default function Vocabulary({ loaderData }: Route.ComponentProps) {
               <FilterTab active={filter === "mastered"} onClick={() => setFilter("mastered")}>
                 Mastered {masteredCount}
               </FilterTab>
-            </nav>
+            </div>
 
             {shown.length === 0 ? (
               <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -74,14 +72,16 @@ function WordItem({ word }: { word: VocabularyWord }) {
 
   return (
     <li className="cap-card">
-      <div className="fx-vocabulary-row-2">
+      <div className="fx-baseline-between">
         <h2 className="fx-vocabulary-title">{word.word}</h2>
         <div className="cap-keep fx-vocabulary-row-3">
           {word.mastered ? <span className="fx-vocabulary-caps">Mastered</span> : null}
           <button
             type="button"
             onClick={() => setMastered.fire({ id: word.id, mastered: !word.mastered })}
-            className="fx-vocabulary-btn"
+            className="fx-ui-small fx-vocabulary-btn"
+            aria-label={`Mastered: ${word.word}`}
+            aria-pressed={word.mastered}
           >
             {word.mastered ? "Unmark" : "Mark mastered"}
           </button>

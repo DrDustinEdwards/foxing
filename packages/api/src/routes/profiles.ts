@@ -30,7 +30,7 @@ function usernameTaken(err: unknown): never {
 
 /** The reader's own profile as the apps see it. */
 const mine = async (c: Context<Env>, profile: Profile) =>
-  views.myProfile(profile, await plusRepo.plusProvider(c.get("db"), profile.id));
+  views.myProfile(profile, (await plusRepo.plusOrder(c.get("db"), profile.id))?.provider ?? null);
 
 profileRoutes.get("/me", async (c) => {
   const session = requireSession(c);

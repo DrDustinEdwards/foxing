@@ -1,10 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { failApiWrite } from "../helpers";
 
-// Personal surfaces (diary, goals, year) driven through ONLY the visible controls with a
-// REAL session (auth.setup.ts signed in through the form). A goal is created and edited
-// through the page's own inputs, and a failed write is asserted to surface, never swallow.
-
 test.describe("reading goals (signed in)", () => {
   test("the goals page renders and a new goal appears through the visible form", async ({
     page,
@@ -30,6 +26,7 @@ test.describe("reading goals (signed in)", () => {
         .first()
         .getByRole("button", { name: /^remove$/i })
         .click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
       await expect(rows).toHaveCount(left - 1);
     }
   });

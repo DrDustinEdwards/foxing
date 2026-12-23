@@ -101,7 +101,7 @@ export async function saveReminders(prefs: ReminderPrefs, streak: Streak | undef
 /** Cancels the app's local reminders (sign-out: the next account on this device starts with none). */
 export async function cancelReminders(): Promise<void> {
   for (const id of [REMINDER_ID, STREAK_RISK_ID])
-    await Notifications.cancelScheduledNotificationAsync(id);
+    await Notifications.cancelScheduledNotificationAsync(id).catch(Sentry.captureException);
 }
 
 /** When a streak is next at risk: this evening when today has no reading yet, else tomorrow evening. Null with no streak to lose. */

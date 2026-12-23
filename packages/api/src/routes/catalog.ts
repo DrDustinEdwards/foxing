@@ -23,9 +23,12 @@ function catalogQuery(c: Context<Env>): views.CatalogQuery {
   };
 }
 
-catalogRoutes.get("/search/suggest", async (c) => {
-  return c.json(await views.suggest(c.get("db"), queryText(c, "q") ?? ""), 200, EDGE_CACHE);
-});
+// Names people and clubs, so no shared cache keeps it: a profile made private is gone from the next answer.
+catalogRoutes.get("/search/suggest", rateLimit("suggest"), async (c) =>
+  c.json(await views.suggest(c.get("db"), queryText(c, "q") ?? ""), 200, {
+    "Cache-Control": "private, max-age=30",
+  }),
+);
 
 catalogRoutes.get("/discover", async (c) => {
   return c.json(await views.discover(c.get("db")), 200, EDGE_CACHE);
@@ -51,13 +54,13 @@ catalogRoutes.get("/books/:idOrSlug", async (c) => {
 
 // Per reader (saved position, their clubs), so never edge-cached.
 catalogRoutes.get("/books/:idOrSlug/reader", async (c) => {
-  const page = await views.readerPage(
+  const found = await views.readerPage(
     c.get("db"),
     c.get("session")?.id ?? null,
     c.req.param("idOrSlug"),
   );
-  if (!page) throw errors.notFound("Book not found.");
-  return c.json(page);
+  if (!found) throw errors.notFound("Book not found.");
+  return c.json(found.page);
 });
 
 catalogRoutes.get("/authors/:slug", async (c) => {
@@ -90,6 +93,10 @@ catalogRoutes.get("/awards/:slug", async (c) => {
   if (!award) throw errors.notFound("Award not found.");
   return c.json(award, 200, EDGE_CACHE);
 });
+
+catalogRoutes.get("/announcements", async (c) =>
+  c.json(await views.announcements(c.get("db")), 200, EDGE_CACHE),
+);
 
 // The Journal's newest posts; the full post is read on the web page.
 catalogRoutes.get("/journal", async (c) => {

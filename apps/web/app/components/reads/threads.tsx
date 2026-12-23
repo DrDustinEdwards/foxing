@@ -1,24 +1,23 @@
 // A read's general threads, on its page, a book club's and a book's forum: start one, search them, and see which hold something new.
 import { useCreateThread, useReadThreads } from "@foxing/client";
-import type { ReadThreadItem } from "@foxing/types";
+import type { ReadThreadsPage } from "@foxing/types";
+import { useDebounced } from "capsomer/react/form-hooks";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
-import { FormError, Waiting } from "~/components/ui";
-
-/** The page that comes with the read's own; a list this long has more behind it. */
-const FIRST = 50;
+import { FormError, ShowMore, Waiting } from "~/components/ui";
+import "~/styles/clubs.css";
 
 export function ThreadsSection({
   readId,
   base,
   threads,
+  nextCursor,
   canWrite,
   leads = false,
-}: {
+}: ReadThreadsPage & {
   readId: string;
   /** Where its thread pages live: `/reads/:slug`, or a book's talk page. */
   base: string;
-  threads: ReadThreadItem[];
   canWrite: boolean;
   /** The people leading may announce: a thread that tells every seat. */
   leads?: boolean;
@@ -26,9 +25,9 @@ export function ThreadsSection({
   const { run, error, pending } = useCreateThread();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const asked = q.trim();
+  const asked = useDebounced(q.trim(), 250);
   // The server's list is asked for a search, and for the pages after the first.
-  const listed = useReadThreads(readId, asked, asked.length > 0 || threads.length >= FIRST);
+  const listed = useReadThreads(readId, asked, asked !== "" || nextCursor !== null);
   const shown = listed.data?.pages.flatMap((p) => p.threads) ?? (asked ? [] : threads);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
@@ -53,8 +52,9 @@ export function ThreadsSection({
         {canWrite ? (
           <button
             type="button"
+            aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className="fx-club-sections-btn-2"
+            className="fx-ui-accent"
           >
             {open ? "Cancel" : "New thread"}
           </button>
@@ -66,6 +66,7 @@ export function ThreadsSection({
           <input
             name="title"
             required
+            maxLength={240}
             placeholder="Thread title"
             aria-label="Thread title"
             className="cap-input"
@@ -133,7 +134,7 @@ export function ThreadsSection({
               <Link to={`${base}/t/${t.id}`}>
                 <div className="cap-card">
                   {t.type === "announcement" || t.isPinned || t.unread ? (
-                    <p className="fx-club-sections-caps">
+                    <p className="fx-caps-wide fx-club-sections-caps">
                       {[
                         t.unread ? "New" : null,
                         t.type === "announcement" ? "Announcement" : t.isPinned ? "Pinned" : null,
@@ -155,16 +156,7 @@ export function ThreadsSection({
           ))}
         </ul>
       )}
-      {listed.hasNextPage ? (
-        <button
-          type="button"
-          className="fx-club-sections-btn-2"
-          disabled={listed.isFetchingNextPage}
-          onClick={() => void listed.fetchNextPage()}
-        >
-          {listed.isFetchingNextPage ? "Loading..." : "Show more"}
-        </button>
-      ) : null}
+      <ShowMore list={listed} />
     </section>
   );
 }

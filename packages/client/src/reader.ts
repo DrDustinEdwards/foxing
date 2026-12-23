@@ -3,6 +3,7 @@ import type * as W from "@foxing/types";
 import { type InfiniteData, useQuery } from "@tanstack/react-query";
 import { path, qs } from "./http";
 import { keys } from "./keys";
+import { patchShelf } from "./library";
 import { useApi } from "./provider";
 import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
 import { sendReaction, useWrite } from "./query";
@@ -205,8 +206,8 @@ export function useSaveProgress(talk?: string[] | null) {
         progress: locator,
         progressPct,
       })),
-      patch<W.LibraryEntry[]>(keys.library, (list) =>
-        list.map((e) => (e.bookId === bookId ? { ...e, progressPct } : e)),
+      patchShelf("reading", (books) =>
+        books.map((e) => (e.bookId === bookId ? { ...e, progressPct } : e)),
       ),
     ],
     invalidates: ({ bookId }, saved) =>

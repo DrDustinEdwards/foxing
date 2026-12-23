@@ -1,12 +1,7 @@
-import { env } from "cloudflare:test";
-import { createDb, schema, views } from "@foxing/core";
+import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
-
-// Personal surfaces. The goal-edit contract drives the API directly (x-test-user stands
-// in for the Better Auth session the Worker injects). The visible /diary, /goals, and
-// /year UI are covered by the Playwright authed spec with the real login fixture.
+import { callApi, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 const api = testApi();
 
@@ -16,15 +11,12 @@ const call = (
   req?: Omit<NonNullable<Parameters<typeof callApi>[2]>, "user">,
 ) => callApi(api, path, { ...req, user });
 
-describe("reading goal edit", () => {
-  beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.readingGoals);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
-    await seedUser("reader");
-  });
+beforeEach(async () => {
+  await wipe();
+  await seedUser("reader");
+});
 
+describe("reading goal edit", () => {
   it("retargets a goal the caller owns and reflects it", async () => {
     const created = await call("/goals", "reader", {
       method: "POST",
@@ -38,9 +30,7 @@ describe("reading goal edit", () => {
       body: { target: 24 },
     });
     expect(patched.status).toBe(200);
-
-    const db = createDb(env.DB);
-    const [row] = await db
+    const [row] = await db()
       .select({ target: schema.readingGoals.target })
       .from(schema.readingGoals)
       .where(eq(schema.readingGoals.id, goal.id));
@@ -60,33 +50,33 @@ describe("reading goal edit", () => {
       body: { target: 99 },
     });
     expect(res.status).toBe(404);
+    const [row] = await db().select().from(schema.readingGoals);
+    expect(row.target).toBe(5);
   });
 });
 
 it("a reader's year names their most highlighted book to them alone, and a saved word names its book", async () => {
-  const db = createDb(env.DB);
-  for (const t of [schema.annotations, schema.vocabulary, schema.books, schema.user])
-    await db.delete(t);
-  await seedUser("reader");
   await seedBook("emma", { title: "Emma" });
   await seedBook("persuasion", { title: "Persuasion" });
   const at = new Date(Date.UTC(2026, 5, 1));
-  await db.insert(schema.annotations).values(
-    ["emma", "persuasion", "persuasion"].map((bookId, i) => ({
-      id: `h${i}`,
-      userId: "reader",
-      bookId,
-      type: "highlight",
-      selectedText: "x",
-      createdAt: at,
-      updatedAt: at,
-    })),
-  );
-  const year = (viewer: string | null) => views.recap(db, { username: "reader" }, 2026, viewer);
+  await db()
+    .insert(schema.annotations)
+    .values(
+      ["emma", "persuasion", "persuasion"].map((bookId, i) => ({
+        id: `h${i}`,
+        userId: "reader",
+        bookId,
+        type: "highlight",
+        selectedText: "x",
+        createdAt: at,
+        updatedAt: at,
+      })),
+    );
+  const year = (viewer: string | null) => views.recap(db(), { username: "reader" }, 2026, viewer);
   expect((await year("reader"))?.mostHighlighted).toMatchObject({ title: "Persuasion", count: 2 });
   expect((await year(null))?.mostHighlighted).toBeNull();
 
-  await db.insert(schema.vocabulary).values({
+  await db().insert(schema.vocabulary).values({
     userId: "reader",
     bookId: "emma",
     word: "valetudinarian",
@@ -101,14 +91,11 @@ it("a reader's year names their most highlighted book to them alone, and a saved
 });
 
 it("a shelf says which of its books Foxing has the text of", async () => {
-  const db = createDb(env.DB);
-  for (const t of [schema.books, schema.user]) await db.delete(t);
-  await seedUser("reader");
   await seedBook("here", { epubUrl: "books/here.epub" });
   await seedBook("listed");
   for (const id of ["here", "listed"])
     await call(`/library/${id}`, "reader", { method: "PUT", body: { status: "want" } });
-  const shelf = await views.library(db, "reader");
+  const { books: shelf } = await views.library(db(), "reader", { status: "want" });
   expect(Object.fromEntries(shelf.map((b) => [b.bookId, b.readable]))).toEqual({
     here: true,
     listed: false,

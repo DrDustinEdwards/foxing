@@ -19,7 +19,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Awards | Foxing" }];
   return [
     ...buildMeta({
-      title: "Literary awards",
+      title: "Award winners",
       description:
         "Nobel, Pulitzer, Newbery, and more. Browse award-winning classics you can read on Foxing.",
       pathname: location.pathname,
@@ -28,7 +28,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     jsonLd(
       itemList(
         SITE_ORIGIN,
-        "Literary awards",
+        "Award winners",
         data.awards.map((a) => ({ name: a.name, path: `/awards/${a.slug}` })),
       ),
     ),
@@ -40,8 +40,8 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container>
-        <PageHeader title="Literary awards" />
-        <div className="fx-awards-grid">
+        <PageHeader title="Award winners" />
+        <div className="fx-card-grid">
           {awards.map((a) => (
             <EntityCard key={a.slug} to={`/awards/${a.slug}`}>
               <h2 className="fx-awards-title">{a.name}</h2>

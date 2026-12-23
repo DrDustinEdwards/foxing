@@ -1,17 +1,19 @@
 // After a sign-in: offer a passkey unless they have one, said "Not now" in the last 30 days, or the device cannot make one. `next` is a path on this site only.
-import { dismissPasskeyOffer, shouldOfferPasskey } from "@dustinedwards/site-runtime/sign-in";
-import { safeNextPath } from "@dustinedwards/site-runtime/sign-in-form";
+import {
+  dismissPasskeyOffer,
+  sessionLookup,
+  shouldOfferPasskey,
+} from "@dustinedwards/site-runtime/sign-in";
 import { canOfferPasskey } from "@dustinedwards/site-runtime/sign-in-client";
 import { useEffect, useState } from "react";
 import { Form, redirect } from "react-router";
 import { AuthShell } from "~/components/auth-shell";
 import { cloudflareContext } from "~/context";
 import { authClient, signInAgainIfStale } from "~/lib/auth-client";
-import { sessionLookup } from "@dustinedwards/site-runtime/sign-in";
 import { getAuth } from "~/lib/auth.server";
 import type { Route } from "./+types/passkey-offer";
 import { noindexPageMeta } from "~/lib/seo";
-import { signInFrom } from "~/lib/sign-in-path";
+import { nextFrom, signInFrom } from "~/lib/sign-in-path";
 
 export function meta() {
   return noindexPageMeta("Create a passkey | Foxing");
@@ -19,7 +21,7 @@ export function meta() {
 
 async function signedIn({ context, request }: Route.LoaderArgs | Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
-  const next = safeNextPath(new URL(request.url).searchParams.get("next"), { fallback: "/me" });
+  const next = nextFrom(request) ?? "/me";
   const auth = await getAuth(env);
   const session = await auth.api.getSession(sessionLookup(request));
   if (!session?.user) throw redirect(signInFrom(request));
@@ -80,7 +82,7 @@ export default function PasskeyOffer({ loaderData }: Route.ComponentProps) {
         >
           {pending ? "Waiting for your device..." : "Create a passkey"}
         </button>
-        <Form method="post" className="cap-text fx-auth-shell-box-2" data-align="center">
+        <Form method="post" className="cap-text fx-ui-dim" data-align="center">
           <button type="submit" className="cap-btn" data-variant="ghost" disabled={pending}>
             Not now
           </button>

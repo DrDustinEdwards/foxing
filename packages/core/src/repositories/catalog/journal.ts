@@ -36,7 +36,11 @@ const CARD_COLUMNS = {
   coverFocus,
   tags: journalPosts.tags,
   featured: journalPosts.featured,
-  publishedAt: journalPosts.publishedAt,
+  /** Null when Carrel hides the date. */
+  publishedAt:
+    sql<Date | null>`CASE WHEN ${journalPosts.showPublishedAt} THEN ${journalPosts.publishedAt} END`.mapWith(
+      journalPosts.publishedAt,
+    ),
   readingTimeMinutes: journalPosts.readingTimeMinutes,
 } as const;
 

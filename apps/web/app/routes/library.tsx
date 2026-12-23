@@ -1,8 +1,7 @@
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import {
-  goalPeriodLabel,
+  goalIsCurrent,
   useCreateShelf,
-  useDeleteGoal,
   useDeleteUpload,
   useDeleteShelf,
   useGoals,
@@ -11,32 +10,27 @@ import {
   useStreak,
   useUploadBook,
 } from "@foxing/client";
+import { views } from "@foxing/core";
+import { SHELF_LABELS } from "@foxing/types";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { type ReactNode, useState } from "react";
 import { ButtonLink, Link } from "capsomer/react/link";
-import { Meter } from "capsomer/react/meter";
-import "capsomer/meter.css";
 import { Tabs, TabsList, TabsTrigger } from "capsomer/react/tabs";
 import { BookStatusControl } from "~/components/book-status-control";
 import { BoughtBooks } from "~/components/finished-book";
 import { CoverImage } from "~/components/cover-image";
-import { GoalPeriodSelect, TargetInput, useGoalDraft } from "~/components/goal-form";
+import { FileButton } from "~/components/file-button";
+import { CreateGoal, GoalItem } from "~/components/goal-form";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { loadLibraryData } from "~/lib/library.server";
+import { RemoveButton } from "~/components/remove-button";
+import { Container, EmptyState, FormError, ShowMore } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/library";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/stats.css";
 
-const STATUS_TABS: { value: ShelfStatus; label: string }[] = [
-  { value: "reading", label: "Reading" },
-  { value: "want", label: "Want to read" },
-  { value: "finished", label: "Finished" },
-  { value: "paused", label: "Paused" },
-  { value: "abandoned", label: "Abandoned" },
-];
+const STATUS_TABS: ShelfStatus[] = ["reading", "want", "finished", "paused", "abandoned"];
 
 const EMPTY_COPY: Record<ShelfStatus, string> = {
   reading: "Nothing in progress.",
@@ -47,9 +41,14 @@ const EMPTY_COPY: Record<ShelfStatus, string> = {
 };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return loadLibraryData(env, user.id);
+  const { db, user, profile } = await requireProfile(context, request);
+  const [library, shelves, goals, streak] = await Promise.all([
+    views.library(db, user.id, { status: "reading" }),
+    views.shelves(db, user.id),
+    views.goals(db, user.id),
+    views.streak(db, user.id, Date.now(), profile),
+  ]);
+  return { library, shelves, goals, streak };
 }
 
 export function meta() {
@@ -57,17 +56,14 @@ export function meta() {
 }
 
 export default function Library({ loaderData }: Route.ComponentProps) {
-  const library = useLibrary(loaderData.library).data;
   const shelves = useShelves(loaderData.shelves).data;
   const goals = useGoals(loaderData.goals).data;
   const streak = useStreak(loaderData.streak).data;
   const [tab, setTab] = useState<ShelfStatus>("reading");
-
-  const counts = library.reduce<Record<string, number>>((acc, e) => {
-    acc[e.status] = (acc[e.status] ?? 0) + 1;
-    return acc;
-  }, {});
-  const shown = library.filter((e) => e.status === tab);
+  const reading = useLibrary("reading", { first: loaderData.library });
+  const library = useLibrary(tab);
+  const counts = (library.data ?? reading.data)?.pages[0].counts ?? {};
+  const shown = library.data?.pages.flatMap((page) => page.books) ?? [];
 
   return (
     <PageShell>
@@ -93,13 +89,13 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               <TabsList aria-label="Reading status">
                 {STATUS_TABS.map((t) => (
                   <TabsTrigger
-                    key={t.value}
-                    value={t.value}
-                    id={`library-tab-${t.value}`}
+                    key={t}
+                    value={t}
+                    id={`library-tab-${t}`}
                     aria-controls="library-panel"
-                    count={counts[t.value] || undefined}
+                    count={counts[t] || undefined}
                   >
-                    {t.label}
+                    {SHELF_LABELS[t]}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -111,14 +107,18 @@ export default function Library({ loaderData }: Route.ComponentProps) {
               aria-labelledby={`library-tab-${tab}`}
               tabIndex={0}
             >
-              {shown.length === 0 ? (
+              {!library.data ? (
+                <p className="fx-small-dim" role="status">
+                  {library.isError ? "Your books did not load. Reload the page." : "Loading..."}
+                </p>
+              ) : shown.length === 0 ? (
                 <EmptyState title={EMPTY_COPY[tab]}>
                   <Link to="/books" className="cap-btn">
                     Find a book
                   </Link>
                 </EmptyState>
               ) : (
-                <div className="fx-library-grid-2">
+                <div className="fx-grid-2 fx-library-grid-2">
                   {shown.map((e) => (
                     <div
                       key={e.bookId}
@@ -133,8 +133,8 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                           sizes="(min-width: 64rem) 200px, (min-width: 40rem) 30vw, 45vw"
                         />
                         {e.status === "paused" || e.status === "abandoned" ? (
-                          <span className="fx-library-label-2">
-                            {e.status === "paused" ? "Paused" : "Abandoned"}
+                          <span className="fx-ui-small fx-library-label-2">
+                            {SHELF_LABELS[e.status]}
                           </span>
                         ) : null}
                         {e.status === "reading" && e.progressPct > 0 ? (
@@ -155,15 +155,15 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                         ) : null}
                       </BookLink>
                       <div className="cap-stack fx-library-box" data-gap="2">
-                        <BookLink entry={e} className="fx-library-link-2">
+                        <BookLink entry={e} className="fx-item-title fx-library-link-2">
                           {e.title}
                         </BookLink>
                         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                          {waiting(e) ? (e.fileProblem ?? "Adding…") : e.author}
+                          {waiting(e) ? (e.fileProblem ?? "Adding...") : e.author}
                         </p>
                       </div>
                       <div className="fx-library-box">
-                        {isUploadSlug(e.slug) ? <RemoveUpload bookId={e.bookId} /> : null}
+                        {e.fileStatus !== null ? <RemoveUpload book={e} /> : null}
                         {waiting(e) ? null : (
                           <BookStatusControl
                             book={{
@@ -183,6 +183,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
                   ))}
                 </div>
               )}
+              <ShowMore list={library} />
             </div>
           </div>
 
@@ -190,7 +191,7 @@ export default function Library({ loaderData }: Route.ComponentProps) {
           <aside className="cap-stack" data-gap="6">
             <BoughtBooks />
             <StreakCard streak={streak} />
-            <GoalsCard goals={goals} />
+            <Goals goals={goals} />
             <ShelvesCard shelves={shelves} />
           </aside>
         </div>
@@ -199,8 +200,6 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   );
 }
 
-// An uploaded book's slug starts u_, which no catalog slug does.
-const isUploadSlug = (slug: string) => slug.startsWith("u_");
 /** An upload still being unpacked, or one that could not be. */
 const waiting = (e: LibraryEntry) => e.fileStatus !== null && e.fileStatus !== "ready";
 
@@ -225,41 +224,38 @@ function BookLink({
 function UploadBook() {
   const upload = useUploadBook();
   return (
-    <div className="cap-stack" data-gap="2">
-      <label className="cap-btn" data-variant="secondary">
-        {upload.pending ? "Uploading…" : "Add your own book"}
-        <input
-          type="file"
-          accept=".epub,application/epub+zip"
-          hidden
-          disabled={upload.pending}
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            if (file) upload.fire(file);
-          }}
-        />
-      </label>
+    <div className="cap-stack" data-gap="2" data-align="start">
+      <FileButton
+        accept=".epub,.mobi,.azw3,.azw,application/epub+zip,application/x-mobipocket-ebook"
+        pending={upload.pending}
+        onFile={(file) => upload.fire(file)}
+      >
+        {upload.pending ? "Uploading..." : "Add your own book"}
+      </FileButton>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        A DRM-free EPUB, up to 40 MB. It stays private to you.
+        A DRM-free EPUB or Kindle file (MOBI or AZW3), up to 40 MB. It stays private to you.
       </p>
       <FormError error={upload.error} />
     </div>
   );
 }
 
-function RemoveUpload({ bookId }: { bookId: string }) {
+function RemoveUpload({ book }: { book: LibraryEntry }) {
   const remove = useDeleteUpload();
   return (
-    <button
-      type="button"
-      className="cap-btn"
-      data-variant="quiet"
-      disabled={remove.pending}
-      onClick={() => remove.fire({ bookId })}
-    >
-      Remove upload
-    </button>
+    <>
+      <RemoveButton
+        title={`Remove ${book.title}?`}
+        body="The file you uploaded is deleted, with your notes and your place in it. This cannot be undone."
+        className="cap-btn"
+        data-variant="quiet"
+        disabled={remove.pending}
+        remove={() => remove.run({ bookId: book.bookId })}
+      >
+        Remove upload
+      </RemoveButton>
+      <FormError error={remove.error} />
+    </>
   );
 }
 
@@ -275,7 +271,7 @@ function StreakCard({ streak: s }: { streak: Streak }) {
           { k: "Longest", v: s.longestStreak },
           { k: "Finished", v: s.totalBooksFinished },
         ].map((x) => (
-          <div key={x.k} className="fx-stat">
+          <div key={x.k}>
             <dt className="cap-text" data-size="tiny" data-tone="dim" data-face="ui">
               {x.k}
             </dt>
@@ -289,69 +285,27 @@ function StreakCard({ streak: s }: { streak: Streak }) {
   );
 }
 
-function GoalsCard({ goals }: { goals: GoalWithProgress[] }) {
-  const draft = useGoalDraft();
-  const remove = useDeleteGoal();
-  const error = draft.error ?? remove.error;
-
+function Goals({ goals }: { goals: GoalWithProgress[] }) {
+  const [now] = useState(() => new Date());
+  const current = goals.filter((g) => goalIsCurrent(g.goal, now));
   return (
-    <section className="cap-card cap-stack" data-gap="5">
-      <div className="cap-stack" data-gap="3">
+    <section className="cap-stack" data-gap="4">
+      <div className="cap-spread" data-gap="4" data-align="baseline">
         <h2 className="cap-title" data-size="3">
           Reading goals
         </h2>
-        {goals.length === 0 ? (
-          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            No goals set.
-          </p>
-        ) : (
-          <ul className="cap-stack" data-gap="4">
-            {goals.map(({ goal, progress }) => (
-              <li key={goal.id} className="cap-stack" data-gap="2">
-                <div className="fx-library-row">
-                  <span>
-                    {goal.target} {goal.type} in {goalPeriodLabel(goal)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => remove.fire({ id: goal.id })}
-                    className="fx-library-btn"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <Meter
-                  label="Progress"
-                  value={progress}
-                  max={goal.target}
-                  valueText={`${progress} of ${goal.target} ${goal.type} in ${goalPeriodLabel(goal)}`}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+        <Link to="/goals" className="cap-text" data-size="small" data-face="ui">
+          All goals
+        </Link>
       </div>
-      <div className="cap-stack" data-gap="3">
-        <div className="fx-library-row-2">
-          <TargetInput label="Books" value={draft.target} onChange={draft.setTarget} />
-          <GoalPeriodSelect value={draft.period} onChange={draft.setPeriod} />
-          <button
-            type="button"
-            onClick={draft.add}
-            disabled={draft.pending}
-            className="cap-btn"
-            data-size="sm"
-          >
-            Set
-          </button>
-        </div>
-        {draft.pending ? (
-          <p className="fx-library-text" role="status">
-            Saving...
-          </p>
-        ) : null}
-        <FormError error={error} />
-      </div>
+      {current.length > 0 ? (
+        <ul className="cap-stack" data-gap="4">
+          {current.map((g) => (
+            <GoalItem key={g.goal.id} row={g} active now={now} />
+          ))}
+        </ul>
+      ) : null}
+      <CreateGoal />
     </section>
   );
 }
@@ -380,17 +334,17 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
         ) : (
           <ul className="fx-library-stack">
             {shelves.map((s) => (
-              <li key={s.id} className="fx-library-row">
+              <li key={s.id} className="fx-between fx-ui">
                 <Link to={`/shelves/${s.id}`} className="hover-accent">
                   {s.name}
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => remove.fire({ id: s.id })}
+                <RemoveButton
+                  title={`Remove the shelf ${s.name}?`}
+                  body="The books on it stay in your library."
                   className="fx-library-btn"
-                >
-                  Remove
-                </button>
+                  disabled={remove.pending}
+                  remove={() => remove.run({ id: s.id })}
+                />
               </li>
             ))}
           </ul>
@@ -416,7 +370,7 @@ function ShelvesCard({ shelves }: { shelves: Shelf[] }) {
           </button>
         </div>
         {create.pending ? (
-          <p className="fx-library-text" role="status">
+          <p className="fx-small-dim" role="status">
             Saving...
           </p>
         ) : null}

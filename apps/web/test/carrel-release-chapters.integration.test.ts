@@ -1,18 +1,16 @@
 import { createExecutionContext, env } from "cloudflare:test";
 import { memoryLimiter } from "@dustinedwards/site-api/testing";
-import { createDb, releasesDomain, schema } from "@foxing/core";
+import { releasesDomain, schema } from "@foxing/core";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
-import { carrelReleaseStep } from "../app/lib/carrel/release-chapters.server";
-import { carrelKeyOffPrefix } from "../app/lib/carrel/site-api.server";
-import { seedUser } from "./test-api";
+import { carrelKeyOffPrefix, carrelStep } from "../app/lib/carrel/site-api.server";
+import { db, seedUser } from "./test-api";
 
-// Carrel's chapter intake as workers/app.ts runs it: the step alone, with site-api's guards, writing as the site owner.
+// Carrel's chapter intake as workers/app.ts runs it, one of the site API's own routes, writing as the site owner.
 
 // Fake test data only: not a real key.
 const KEY = "test-carrel-key-0123456789abcdefghijklmnop";
 const OWNER = "owner";
-const db = () => createDb(env.DB);
 
 const testEnv = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -42,7 +40,8 @@ function send(path: string, { method = "POST", key = KEY, json, body, type, e }:
     headers,
     body: json !== undefined ? JSON.stringify(json) : body,
   });
-  return carrelReleaseStep(request, e ?? testEnv(), createExecutionContext(), {} as never);
+  const kit = { url: new URL(request.url), purgeAfterWrite() {} };
+  return carrelStep(request, e ?? testEnv(), createExecutionContext(), kit as never);
 }
 
 const CHAPTER = { title: "One", format: "markdown", content: "It was *late*.", status: "ready" };
@@ -88,14 +87,6 @@ describe("Carrel's chapter intake", () => {
       expect(await res!.json()).toMatchObject({ error: "unauthorized", message: "Unauthorized." });
     }
     expect(await db().select().from(schema.bookChapters)).toEqual([]);
-  });
-
-  it("leaves every other method and path to the site API", async () => {
-    const book = await release();
-    expect(await send(path(book.id), { method: "GET" })).toBeUndefined();
-    expect(await send(`/api/carrel/v1/releases/${book.id}`, { json: CHAPTER })).toBeUndefined();
-    expect(await send("/api/carrel/v1/content/x/publish", { json: {} })).toBeUndefined();
-    expect(await send(`/api/v1/releases/${book.id}/chapters`, { json: CHAPTER })).toBeUndefined();
   });
 
   it("adds a chapter to the owner's release and stores its file", async () => {
@@ -147,7 +138,9 @@ describe("Carrel's chapter intake", () => {
 
   it("refuses a body that is not a chapter", async () => {
     const book = await release();
-    expect((await send(path(book.id), { json: { title: "No text" } }))?.status).toBe(422);
+    const noText = await send(path(book.id), { json: { title: "No text" } });
+    expect(noText?.status).toBe(422);
+    expect(((await noText!.json()) as { message: string }).message).toMatch(/^- content: /m);
     const noTitle = await send(path(book.id, "?status=draft"), {
       body: new Uint8Array([1]),
       type: "application/octet-stream",
@@ -184,6 +177,13 @@ describe("Carrel's chapter intake", () => {
     const other = await send(at, { json: { ...CHAPTER, content: "Different." } });
     expect(other?.status).toBe(422);
     expect(await other!.json()).toMatchObject({ error: "refused" });
+  });
+
+  it("refuses a change id it cannot replay, before writing", async () => {
+    const book = await release();
+    const res = await send(path(book.id, "?changeId=a%20b"), { json: CHAPTER });
+    expect(res?.status).toBe(422);
+    expect(await db().select().from(schema.bookChapters)).toEqual([]);
   });
 
   it("answers as the site API does when the limit is spent or the counter fails", async () => {
@@ -231,7 +231,10 @@ describe("Carrel's chapter intake", () => {
       json: CHAPTER,
       e: testEnv({ ADMIN_EMAIL: "nobody@example.com" }),
     });
-    expect(res?.status).toBe(503);
+    expect(res?.status).toBe(422);
+    expect(await res!.json()).toMatchObject({
+      message: "The site owner has no Foxing account yet.",
+    });
   });
 
   it("the key is still refused on the session route (off its prefix)", async () => {

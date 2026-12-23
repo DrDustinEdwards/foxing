@@ -1,11 +1,11 @@
 import {
-  useLibrary,
+  useBookStatuses,
   useRecommendations,
   useRefreshRecommendations,
   useSetBookStatus,
 } from "@foxing/client";
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from "react-native";
-import { shelfLabel } from "@/components/library/library-types";
+import { SHELF_LABELS } from "@foxing/types";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Line, Problem } from "@/components/ui/form-parts";
@@ -23,7 +23,7 @@ export default function FindNextBookScreen() {
   const refresh = useRefreshRecommendations();
   const setBookStatus = useSetBookStatus();
   const data = recs.data;
-  const shelves = new Map(useLibrary().data?.map((e) => [e.bookId, shelfLabel(e.status)]));
+  const statuses = useBookStatuses().data ?? {};
 
   return (
     <Screen>
@@ -117,13 +117,13 @@ export default function FindNextBookScreen() {
                     className="flex-row items-center justify-end"
                     style={{ marginTop: 10, gap: 10 }}
                   >
-                    {shelves.has(r.bookId) ? (
-                      <Line accessibilityLiveRegion="polite">{`On ${shelves.get(r.bookId)}`}</Line>
+                    {statuses[r.bookId] ? (
+                      <Line accessibilityLiveRegion="polite">{`On ${SHELF_LABELS[statuses[r.bookId]]}`}</Line>
                     ) : (
                       <Button
                         quiet
-                        label="Add to Want to Read"
-                        accessibilityLabel={`Add ${r.title} to Want to Read`}
+                        label="Add to Want to read"
+                        accessibilityLabel={`Add ${r.title} to Want to read`}
                         onPress={() =>
                           setBookStatus.fire({
                             bookId: r.bookId,

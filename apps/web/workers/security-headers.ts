@@ -1,5 +1,6 @@
 // Every security header Foxing sends: the shared package's set (@dustinedwards/site-runtime, ./header-set.ts) and the
-// CSP built from the list below. workers/app.ts calls withSecurityHeaders on every response; no other file sets one.
+// CSP built from the list below. workers/app.ts calls withSecurityHeaders on every response; no other file sets one but the
+// video room's page, which sends its own Permissions-Policy (app/lib/video-room.server.ts).
 import type { CspSources, SitePolicy } from "@dustinedwards/site-runtime/csp";
 import { pageSecurity } from "@dustinedwards/site-runtime/page-headers";
 import { TURNSTILE_ORIGIN } from "@dustinedwards/site-runtime/turnstile";
@@ -45,7 +46,7 @@ function readerPolicy(nonce?: string): SitePolicy {
   return {
     sources: {
       ...SITE_SOURCES,
-      style: ["'unsafe-inline'", "blob:", ...(SITE_SOURCES.style ?? [])],
+      style: ["'unsafe-inline'", "blob:"],
       img: ["data:", "blob:", ...(SITE_SOURCES.img ?? [])],
       frame: ["blob:"],
     },

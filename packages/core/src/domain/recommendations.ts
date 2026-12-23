@@ -29,6 +29,8 @@ export interface RecommendationSet {
   recommendations: Recommendation[];
   aiPersonalized: boolean;
   isPlus: boolean;
+  /** A Plus reader with no answer kept from the AI: asking it now would give them one. */
+  canAsk: boolean;
 }
 
 export interface RecKv {
@@ -266,26 +268,11 @@ function picksSchema(ids: string[]): Record<string, unknown> {
 async function aiOverlay(
   db: Db,
   userId: string,
-  deps: RecDeps,
+  { caller, kv, now = new Date() }: RecDeps & { caller: StructuredCaller; kv: RecKv },
   dataRanked: RankedRec[],
   profilePrompt: string,
 ): Promise<Recommendation[] | null> {
-  const { caller, kv } = deps;
-  if (!caller || !kv) return null;
-  const now = deps.now ?? new Date();
-
-  const refresh = deps.refresh ?? false;
-
-  const recsCacheKey = `recs:${userId}`;
   const byId = new Map(dataRanked.map((r) => [r.candidate.id, r]));
-
-  if (!refresh) {
-    const cached = await kv.get(recsCacheKey);
-    if (cached) {
-      const resolved = resolveCached(cached, byId, dataRanked);
-      if (resolved) return resolved;
-    }
-  }
 
   const top = dataRanked.slice(0, AI_CANDIDATES);
   const allowed = new Set(top.map((r) => r.candidate.id));
@@ -330,7 +317,7 @@ async function aiOverlay(
 
   const selection = selectAiPicks(value, allowed);
   if (!selection || selection.length < 6) {
-    await kv.put(recsCacheKey, "[]", { expirationTtl: AI_MISS_TTL });
+    await kv.put(recsKey(userId), "[]", { expirationTtl: AI_MISS_TTL });
     return null;
   }
 
@@ -344,19 +331,19 @@ async function aiOverlay(
     dataRanked,
   );
   await kv.put(
-    recsCacheKey,
+    recsKey(userId),
     JSON.stringify(recs.map((r) => ({ bookId: r.bookId, reason: r.reason }))),
     { expirationTtl: AI_CACHE_TTL },
   );
   return recs;
 }
 
+/** Where a reader's AI picks are kept. */
+export const recsKey = (userId: string) => `recs:${userId}`;
+
 /** The stored picks against today's candidates; empty for a stored miss, null when too few are left to show. */
-function resolveCached(
-  cached: string,
-  byId: Map<string, RankedRec>,
-  dataRanked: RankedRec[],
-): Recommendation[] | null {
+function resolveCached(cached: string, dataRanked: RankedRec[]): Recommendation[] | null {
+  const byId = new Map(dataRanked.map((r) => [r.candidate.id, r]));
   try {
     const parsed = JSON.parse(cached) as Array<{ bookId: string; reason: string }>;
     if (!Array.isArray(parsed)) return null;
@@ -456,33 +443,44 @@ export async function getRecommendations(
   userId: string,
   deps: RecDeps,
 ): Promise<RecommendationSet> {
-  const [profile, ownedIds, finished, rated] = await Promise.all([
+  const [profile, statuses, finished, rated] = await Promise.all([
     profilesRepo.getProfileById(db, userId),
-    libraryRepo.listOwnedBookIds(db, userId),
+    libraryRepo.libraryStatuses(db, userId),
     libraryRepo.listFinishedForSignals(db, [userId]),
     diaryRepo.listRatedForSignals(db, [userId]),
   ]);
 
   const favoriteGenres = normalizeGenres(profile?.favoriteGenres);
   const isPlus = profile?.subscriptionTier === "plus";
-  const dataRanked = await rankFor(db, favoriteGenres, finished, rated, new Set(ownedIds));
+  const dataRanked = await rankFor(
+    db,
+    favoriteGenres,
+    finished,
+    rated,
+    new Set(Object.keys(statuses)),
+  );
   if (dataRanked.length === 0) {
-    return { recommendations: [], aiPersonalized: false, isPlus };
+    return { recommendations: [], aiPersonalized: false, isPlus, canAsk: false };
   }
   const dataTop = dataRanked.slice(0, TARGET).map(toRec);
 
-  if (isPlus && deps.caller) {
-    try {
+  const { caller, kv } = deps;
+  const data = { recommendations: dataTop, aiPersonalized: false, isPlus, canAsk: false };
+  if (!isPlus || !kv) return data;
+  try {
+    const cached = deps.refresh ? null : await kv.get(recsKey(userId));
+    let ai = cached ? resolveCached(cached, dataRanked) : null;
+    if (!ai && !caller) return { ...data, canAsk: true };
+    if (!ai && caller) {
       // The model is told only of books whose writer or uploader lets AI near them.
       const [read, liked] = [finished.filter(aiAllowed), rated.filter(aiAllowed)];
       const told = buildSignals(favoriteGenres, read, liked);
       const profilePrompt = buildProfilePrompt(favoriteGenres, read, liked, told);
-      const ai = await aiOverlay(db, userId, deps, dataRanked, profilePrompt);
-      if (ai && ai.length) return { recommendations: ai, aiPersonalized: true, isPlus };
-    } catch (err) {
-      logEvent("recommendations_ai_failed", { error: err }, { level: "error" }); // falls back to the data ranking
+      ai = await aiOverlay(db, userId, { ...deps, caller, kv }, dataRanked, profilePrompt);
     }
+    if (ai?.length) return { ...data, recommendations: ai, aiPersonalized: true };
+  } catch (err) {
+    logEvent("recommendations_ai_failed", { error: err }, { level: "error" }); // falls back to the data ranking
   }
-
-  return { recommendations: dataTop, aiPersonalized: false, isPlus };
+  return data;
 }

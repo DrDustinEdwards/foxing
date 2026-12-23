@@ -25,7 +25,7 @@ export function useBrowse(query: CatalogQuery) {
 /** Search as the reader types: it waits for a pause, asks for nothing under two characters, and keeps the last answer up while the next loads. */
 export function useSearch(q: string) {
   const api = useApi();
-  const typed = q.trim().length < 2 ? "" : q.trim();
+  const typed = q.trim();
   const term = useDebounced(typed, 250);
   const { data, error, isError, isFetching, refetch } = useQuery({
     queryKey: keys.search(term),
@@ -115,6 +115,15 @@ export function useAward(slug: string) {
   return useQuery({
     queryKey: keys.award(slug),
     queryFn: () => api.get<W.AwardDetail>(path`/awards/${slug}`),
+  });
+}
+
+/** Foxing's notices to every reader. The web page draws them from its loader. */
+export function useAnnouncements() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.announcements,
+    queryFn: () => api.get<W.Announcement[]>("/announcements"),
   });
 }
 

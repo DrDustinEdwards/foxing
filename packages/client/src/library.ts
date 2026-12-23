@@ -1,24 +1,51 @@
 // Reads take an optional seed (the web loader's data); writes patch the cache first and refetch only what they touched.
+import { SHELF_LABELS } from "@foxing/types";
 import type * as W from "@foxing/types";
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi, useStatusWriter } from "./provider";
-import { patch, useSeededQuery } from "capsomer/react/data";
-import { useClockedQuery, useWrite, whilePreparing } from "./query";
+import { patch, patchAll, useSeededQuery } from "capsomer/react/data";
+import { useWrite, whilePreparing } from "./query";
 
-export function useLibrary<S extends W.LibraryEntry[] | undefined = undefined>(seed?: S) {
+/** One status of the reader's library, a page at a time; `first` is the page the server already sent, latest first. */
+export function useLibrary(
+  status: W.ShelfStatus,
+  { sort = "updated", first }: { sort?: W.LibrarySort; first?: W.LibraryPage } = {},
+) {
   const api = useApi();
-  return useClockedQuery(
-    {
-      queryKey: keys.library,
-      queryFn: () => api.get<{ library: W.LibraryEntry[] }>("/library").then((r) => r.library),
-      // An upload is unpacked after its answer: look again until it is ready or has failed.
-    },
-    whilePreparing((list: W.LibraryEntry[]) => list.some((e) => e.fileStatus === "preparing")),
-    seed,
-  );
+  return useInfiniteQuery({
+    queryKey: [...keys.libraryShelf(status), sort],
+    queryFn: ({ pageParam }) =>
+      api.get<W.LibraryPage>(`/library${qs({ status, sort, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    // An upload is unpacked after its answer: look again until it is ready or has failed.
+    refetchInterval: whilePreparing((all: InfiniteData<W.LibraryPage>) =>
+      all.pages.some((p) => p.books.some((e) => e.fileStatus === "preparing")),
+    ),
+    ...(first && { initialData: { pages: [first], pageParams: [null] } }),
+  });
 }
+
+/** The status of every book in the library, by book, for the screens that only mark which books are in it. */
+export function useBookStatuses() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.libraryStatuses,
+    queryFn: () => api.get<Record<string, W.ShelfStatus>>("/library/statuses"),
+  });
+}
+
+/** Changes the books of every loaded page of one status. */
+export const patchShelf = (
+  status: W.ShelfStatus,
+  update: (books: W.LibraryEntry[], page: number) => W.LibraryEntry[],
+) =>
+  patchAll<InfiniteData<W.LibraryPage>>(keys.libraryShelf(status), (all) => ({
+    ...all,
+    pages: all.pages.map((p, i) => ({ ...p, books: update(p.books, i) })),
+  }));
 
 export function useMyBook<S extends W.MyBookState | undefined = undefined>(
   bookId: string,
@@ -39,8 +66,10 @@ export function useMyBook<S extends W.MyBookState | undefined = undefined>(
 interface SetStatusVars {
   bookId: string;
   status: W.ShelfStatus | null;
-  book?: W.BookRef & { readable?: boolean };
+  book?: W.BookRef & Partial<Pick<W.LibraryEntry, "readable" | "progressPct">>;
 }
+
+const SHELVES = Object.keys(SHELF_LABELS) as W.ShelfStatus[];
 
 export function useSetBookStatus() {
   const api = useApi();
@@ -53,34 +82,34 @@ export function useSetBookStatus() {
           ? api.delete(path`/library/${bookId}`)
           : api.put(path`/library/${bookId}`, { status }),
     optimistic: ({ bookId, status, book }) => [
-      patch<W.LibraryEntry[]>(keys.library, (list) => {
-        if (status === null) return list.filter((e) => e.bookId !== bookId);
-        if (list.some((e) => e.bookId === bookId)) {
-          return list.map((e) =>
-            e.bookId === bookId
-              ? { ...e, status, finishedAt: status === "finished" ? Date.now() : e.finishedAt }
-              : e,
-          );
-        }
-        if (!book) return list;
-        return [
-          {
-            bookId,
-            status,
-            progressPct: 0,
-            title: book.title,
-            author: book.author,
-            slug: book.slug,
-            coverUrl: book.coverUrl,
-            updatedAt: Date.now(),
-            finishedAt: status === "finished" ? Date.now() : null,
-            readable: book.readable ?? false,
-            fileStatus: null,
-            fileProblem: null,
-          },
-          ...list,
-        ];
-      }),
+      ...SHELVES.map((shelf) =>
+        patchShelf(shelf, (books, page) => {
+          const others = books.filter((e) => e.bookId !== bookId);
+          if (shelf !== status || page > 0 || !book) return others;
+          return [
+            {
+              bookId,
+              status,
+              progressPct: book.progressPct ?? 0,
+              title: book.title,
+              author: book.author,
+              slug: book.slug,
+              coverUrl: book.coverUrl,
+              updatedAt: Date.now(),
+              finishedAt: status === "finished" ? Date.now() : null,
+              readable: book.readable ?? false,
+              fileStatus: null,
+              fileProblem: null,
+            },
+            ...others,
+          ];
+        }),
+      ),
+      patch<Record<string, W.ShelfStatus>>(keys.libraryStatuses, (all) =>
+        status === null
+          ? Object.fromEntries(Object.entries(all).filter(([id]) => id !== bookId))
+          : { ...all, [bookId]: status },
+      ),
       patch<W.MyBookState>(keys.myBook(bookId), (s) => ({ ...s, status })),
     ],
     // A finish moves goal progress, the statistics, and the streak's finished count.
@@ -258,16 +287,16 @@ export function useSetMastered() {
   });
 }
 
-export function useNotifications<S extends W.NotificationsPage | undefined = undefined>(seed?: S) {
+export function useNotifications() {
   const api = useApi();
-  return useSeededQuery(
-    { queryKey: keys.notifications, queryFn: () => api.get<W.NotificationsPage>("/notifications") },
-    seed,
-  );
+  return useQuery({
+    queryKey: keys.notifications,
+    queryFn: () => api.get<W.NotificationsPage>("/notifications"),
+  });
 }
 
-/** Every notification, newest first, a page at a time. */
-export function useNotificationPages() {
+/** Every notification, newest first, a page at a time; `first` is the page the server already sent. */
+export function useNotificationPages(first?: W.NotificationsPage) {
   const api = useApi();
   return useInfiniteQuery({
     queryKey: keys.notificationPages,
@@ -275,6 +304,7 @@ export function useNotificationPages() {
       api.get<W.NotificationsPage>(`/notifications${qs({ cursor: pageParam })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    ...(first && { initialData: { pages: [first], pageParams: [null] } }),
   });
 }
 
@@ -302,12 +332,12 @@ export function useMarkNotificationsRead() {
   });
 }
 
-/** The reader's own DRM-free EPUB, sent as the raw file: it becomes a private book in the library, ready once unpacked. */
+/** The reader's own DRM-free EPUB or Kindle file, sent raw: it becomes a private book in the library, ready once unpacked. */
 export function useUploadBook() {
   const api = useApi();
   return useWrite<File, W.UploadItem>({
     write: (file) =>
-      api.post<W.UploadItem>("/uploads", new Blob([file], { type: "application/epub+zip" })),
+      api.post<W.UploadItem>("/uploads", new Blob([file], { type: "application/octet-stream" })),
     invalidates: () => [keys.library],
   });
 }

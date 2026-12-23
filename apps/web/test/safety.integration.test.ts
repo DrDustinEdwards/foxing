@@ -1,12 +1,10 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
   callApi(testApi({ checkAdminAccess: async () => true }), path, req);
-const db = () => createDb(env.DB);
 const block = (user: string, id: string) => call(`/blocks/${id}`, { method: "POST", user });
 const report = (user: string, body: unknown) => call("/reports", { method: "POST", user, body });
 

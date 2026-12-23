@@ -44,7 +44,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
           }}
         >
           {t.type === "announcement" ? "Announcement · " : ""}
-          {t.author ? `${personName(t.author)} · ` : ""}
+          {t.chapterId ? "" : `${personName(t.author, "Deleted account")} · `}
           {relativeTime(t.createdAt)} · {count(t.postCount, "post")}
           {t.hasSpoilers ? " · Spoilers" : ""}
         </Text>

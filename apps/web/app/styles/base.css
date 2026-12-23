@@ -1,6 +1,6 @@
 /* Foxing's own tokens, its element defaults and the small vocabulary every page uses: the page
-   column, the spacing helpers and the labels of design-system.md. Colors, the card radius, the
-   display face and the on state of Rule 05 are Capsomer's tokens (the fox family under Capsomer's
+   column, the spacing helpers and the small-caps labels. Colors, the card radius, the display face
+   and the on state (a chosen control in accent) are Capsomer's tokens (the fox family under Capsomer's
    foxing site layer); Foxing adds only what Capsomer has no token for: the reading canvas. */
 :root {
   --fx-body: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
@@ -8,8 +8,6 @@
   --fx-hover: color-mix(in srgb, var(--sunken), var(--line) 50%);
   --fx-charcoal: #16100b;
   --fx-on-dark: #f5edde;
-}
-:root {
   accent-color: var(--on);
 }
 @media (prefers-contrast: more) {
@@ -81,9 +79,6 @@
 .measure-xs {
   max-inline-size: 20rem;
 }
-.measure-xl {
-  max-inline-size: 36rem;
-}
 .measure {
   max-inline-size: 42rem;
 }
@@ -135,7 +130,7 @@
 
 /* Text roles are Capsomer's (.cap-text, .cap-title, .cap-clamp in capsomer/text.css), at
    Foxing's sizes and weights from its site entry: UI chrome is DM Sans (data-face="ui"), metadata
-   the dim ink. Rule 07's small-caps labels are DM Mono and stay here. */
+   the dim ink. The small-caps labels are DM Mono and stay here. */
 .italic {
   font-style: italic;
 }
@@ -152,24 +147,11 @@
   letter-spacing: var(--tracking-spread);
   color: var(--dim);
 }
-.group-label,
-.fx-journal-tag-caps,
-.fx-books-caps,
-.fx-award-detail-caps,
-.fx-botm-caps,
-.fx-picks-caps,
-.fx-pick-club-caps {
+.group-label {
   font-family: var(--mono);
   font-size: var(--fs-tiny);
   text-transform: uppercase;
   letter-spacing: var(--tracking-spaced);
-  color: var(--dim);
-}
-.card-label {
-  font-family: var(--mono);
-  font-size: var(--fs-tiny-5);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-widest);
   color: var(--dim);
 }
 .badge,

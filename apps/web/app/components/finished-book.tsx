@@ -7,7 +7,7 @@ import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { leave } from "./clubs/club-money";
 import { AdultStep } from "~/components/adult-step";
-import { TO_PAY } from "./reads/join";
+import { TO_PAY } from "./adult-step";
 import { FormError } from "./ui";
 
 /** `loginHref` is null for a signed-in reader. */

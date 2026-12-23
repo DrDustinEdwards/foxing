@@ -2,10 +2,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
-export async function expectNoSeriousViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
+export async function expectNoSeriousViolations(page: Page, exclude?: string) {
+  const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
+  if (exclude) axe.exclude(exclude);
+  const results = await axe.analyze();
   const serious = results.violations.filter(
     (v) => v.impact === "serious" || v.impact === "critical",
   );
@@ -34,3 +34,7 @@ export async function handleFromMe(page: Page): Promise<string> {
     .innerText();
   return handle.replace(/^@/, "").trim();
 }
+
+/** Where the reader stands (reader-view sets it on each position change), so a page turn is waited on by its landing. */
+export const readerPosition = (page: Page) =>
+  page.getByTestId("reader-container").getAttribute("data-position");

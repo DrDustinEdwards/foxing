@@ -9,25 +9,22 @@ import {
   seatBilling,
 } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   call,
-  db,
   fakeStripe,
-  json,
   orderOf,
   paid,
   paymentsOf,
   post,
-  seatOf,
   startSeat,
-  seedChapters,
-  seedRead,
+  datedChapters,
+  pricedRead,
   sweep,
 } from "./money";
+import { DAY, db, json, seatOf, wipe } from "./test-api";
 
 const member = (clubId: string, userId: string, role = "member") =>
   db()
@@ -37,7 +34,7 @@ const member = (clubId: string, userId: string, role = "member") =>
 /** A book club with dues (a published row with no book) led by "leader", who is seated, and its meeting next week. */
 async function club(values: Partial<typeof schema.clubs.$inferInsert> = {}) {
   const f = fakeStripe();
-  await seedRead("c1", { priceKind: "yearly", priceCents: 2400, ...values });
+  await pricedRead("c1", { priceKind: "yearly", priceCents: 2400, ...values });
   await member("c1", "leader", "owner");
   await db()
     .insert(schema.clubMeetings)
@@ -60,8 +57,8 @@ async function joined(userId: string) {
 /** The club with dues by the year, reading one free read "r1", and Ann, who is not yet in it. */
 async function reading() {
   const f = await club();
-  await seedRead("r1", { clubId: "c1", priceCents: null, priceKind: null });
-  await seedChapters("r1", 1, 2);
+  await pricedRead("r1", { clubId: "c1", priceCents: null, priceKind: null });
+  await datedChapters("r1", 1, 2);
   await adult("ann");
   return f;
 }
@@ -109,6 +106,8 @@ const erase = (f: Fake, userId: string) =>
 
 const meetingMoney = async (f: Fake, user: string) =>
   (await json<W.BookClubMemberPage>(await call(f, "GET", "/clubs/c1", user))).meetings[0].money;
+
+beforeEach(wipe);
 
 describe("a club's dues", () => {
   it("are charged each year, and seat the member in what the club is reading", async () => {
@@ -342,7 +341,7 @@ describe("a meeting's ticket", () => {
     // Ann pays a checkout the under-18 signal from her phone's store had already closed.
     const late = await json<{ orderId: string }>(await post(f, "/meetings/m1/checkout", "ann"));
     const signal = { source: "apple", lowerBound: 13, upperBound: 17 };
-    expect((await post(f, "/me/age-signal", "ann", signal)).status).toBeLessThan(300);
+    expect((await post(f, "/me/age-signal", "ann", signal)).status).toBe(200);
     expect(await orderOf(late.orderId)).toMatchObject({ status: "expired" });
     await paid(f, late.orderId);
     expect(await rsvpOf("ann")).toBeUndefined();
@@ -665,8 +664,8 @@ describe("a seat nobody joined for", () => {
     expect((await post(f, "/reads/c1/checkout", "ann")).status).toBe(422);
     expect(f.asked.sessions).toHaveLength(0);
     const said = { agreeRules: true, answers: ["The books"] };
-    expect((await post(f, "/reads/c1/join", "ann", said)).status).toBeLessThan(300);
-    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBeLessThan(300);
+    expect((await post(f, "/reads/c1/join", "ann", said)).status).toBe(201);
+    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBe(200);
   });
 
   it("is not given past them, nor past a waiting list", async () => {
@@ -708,8 +707,8 @@ describe("what goes with a seat, and who may call a meeting off", () => {
     expect(
       (await call(f, "PUT", "/reads/c1/members/ann/sees-money", "leader", { seesMoney: true }))
         .status,
-    ).toBeLessThan(300);
-    expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBeLessThan(300);
+    ).toBe(200);
+    expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBe(200);
     expect((await seatOf("c1", "ann"))?.seesMoney).toBe(false);
   });
 

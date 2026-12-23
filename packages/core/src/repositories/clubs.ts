@@ -82,6 +82,8 @@ export async function bookClubIds(db: Db, ids: string[]): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
+export const clubKind = sql<"club" | "read">`CASE WHEN ${isBookClub} THEN 'club' ELSE 'read' END`;
+
 /** PUBLIC clubs with a slug only, so it is safe on the anonymous suggest endpoint. */
 export async function searchClubs(
   db: Db,
@@ -95,7 +97,7 @@ export async function searchClubs(
       id: clubs.id,
       slug: clubs.slug,
       name: clubs.name,
-      kind: sql<"club" | "read">`CASE WHEN ${isBookClub} THEN 'club' ELSE 'read' END`,
+      kind: clubKind,
     })
     .from(clubs)
     .where(and(likeContains(clubs.name, q), listed, isNotNull(clubs.slug)))

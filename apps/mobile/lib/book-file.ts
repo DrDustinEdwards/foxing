@@ -1,6 +1,6 @@
 // The book's file on this phone. It comes from the API with the reader's sign-in and sits in that reader's own folder. A copy already
-// here opens at once and is checked against the server meanwhile: a changed book is fetched for the next open, one no longer theirs
-// is deleted.
+// here opens at once and is checked against the server meanwhile. What the check finds waits for the next open, since a book may be
+// open: a changed book is swapped in then, and one no longer theirs is deleted.
 
 import { onlineManager } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
@@ -12,6 +12,8 @@ import { webPage } from "./web-url";
 
 // Among the caches, since every file here can be fetched again: the phone's backup leaves them out, a reader's own uploads included.
 const ROOT = `${FileSystem.cacheDirectory}books/`;
+// Where earlier builds kept them, inside the backup and out of sign-out's reach.
+const OLD_ROOTS = ["books/", "epubs/"].map((name) => `${FileSystem.documentDirectory}${name}`);
 
 /** The folder that holds everything this phone keeps for one reader. */
 export function readerFolder(userId: string): string {
@@ -35,7 +37,7 @@ let cleared = 0;
 /** Deletes every book file on this phone, at sign-out. */
 export async function clearBookFiles(): Promise<void> {
   cleared++;
-  await remove(ROOT);
+  for (const root of [ROOT, ...OLD_ROOTS]) await remove(root);
 }
 
 // Returns the file:// URI of the book, since ReadiumView only accepts local paths. Callers opening the same book share one fetch.
@@ -68,6 +70,7 @@ async function fetchBookFile(key: string): Promise<string> {
   const file = bookFileOnPhone(key);
   const dir = file.slice(0, file.lastIndexOf("/") + 1);
   const next = `${file}.next`;
+  for (const root of OLD_ROOTS) await remove(root);
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
   // Side files an earlier run of the app left unfinished; one still being written is left alone.
   for (const name of await FileSystem.readDirectoryAsync(dir)) {
@@ -75,7 +78,9 @@ async function fetchBookFile(key: string): Promise<string> {
     if (name.endsWith(".part") && path.startsWith(`${file}.`) && !running.has(path))
       await remove(path);
   }
-  // What the last open's check brought. It was not swapped in then, under an open book.
+  if ((await FileSystem.getInfoAsync(`${file}.gone`)).exists)
+    for (const path of [file, `${file}.etag`, `${file}.gone`]) await remove(path);
+  // What the last open's check brought.
   if ((await FileSystem.getInfoAsync(next)).exists)
     await install(
       next,
@@ -122,8 +127,7 @@ async function download(key: string): Promise<void> {
     if (result.status === 304) return;
     // The server says this reader may not open it any more.
     if (result.status === 403 || result.status === 404) {
-      await remove(file);
-      await remove(`${file}.etag`);
+      if (await have()) await FileSystem.writeAsStringAsync(`${file}.gone`, "");
       throw new Error("This book is not on your shelf any more.");
     }
     throw new Error("The book could not be downloaded. Try again in a moment.");

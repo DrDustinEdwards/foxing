@@ -1,19 +1,18 @@
-import { titleCase } from "@drdustinedwards/site-helpers/text";
+import { plural, titleCase } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
-import { redirect } from "react-router";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
 import { JournalCard } from "~/components/journal-card";
 import { PageShell } from "~/components/page-shell";
 import { Pager } from "~/components/pager";
-import { Breadcrumbs, Container, EmptyState, PageHeader } from "~/components/ui";
+import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, journalTagPath, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-tag";
+import "~/styles/journal.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
-  const tag = params.tag;
-  if (!tag) throw redirect("/journal/archive");
+  const { tag } = params;
   const page = parsePage(new URL(request.url).searchParams.get("page"));
   const result = await catalogRepo.listPostsByTag(db, tag, { page });
   // The tag is free text from the URL: an empty one is a 404, not a thin indexable page.
@@ -24,20 +23,20 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 export const headers = listingPageHeaders;
 
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
-  const label = data ? titleCase(data.tag) : "";
+  if (!data) return [{ title: "Tag not found | Foxing" }];
+  const label = titleCase(data.tag);
   return buildMeta({
     title: label,
     description: `Essays and close readings from the Foxing Journal tagged ${label.toLowerCase()}, on what the great books mean and why they endure.`,
     pathname: location.pathname,
     pageType: "CollectionPage",
-    breadcrumbs: data
-      ? [
-          { name: SITE_NAME, path: "/" },
-          { name: "Journal", path: "/journal" },
-          { name: "All articles", path: "/journal/archive" },
-          { name: label, path: location.pathname.replace(/\/+$/, "") },
-        ]
-      : undefined,
+    page: data.result.page,
+    breadcrumbs: [
+      { name: SITE_NAME, path: "/" },
+      { name: "Journal", path: "/journal" },
+      { name: "All articles", path: "/journal/archive" },
+      { name: label, path: location.pathname.replace(/\/+$/, "") },
+    ],
   });
 }
 
@@ -56,28 +55,22 @@ export default function JournalTag({ loaderData }: Route.ComponentProps) {
             { label: label },
           ]}
         />
-        <PageHeader
-          title={label}
-          lede={`${result.total} ${result.total === 1 ? "post" : "posts"}`}
-        />
+        <PageHeader title={label} lede={plural(result.total, "article")} />
 
         <div className="cap-stack" data-gap="8">
-          {result.posts.length === 0 ? (
-            <EmptyState title="Nothing here yet." />
-          ) : (
-            <div className="fx-journal-tag-grid">
-              {result.posts.map((post) => (
-                <JournalCard
-                  key={post.slug}
-                  to={`/journal/${post.slug}`}
-                  label={post.tags?.[0]?.replace(/-/g, " ")}
-                  title={post.title}
-                  excerpt={post.excerpt}
-                  minutes={post.readingTimeMinutes}
-                />
-              ))}
-            </div>
-          )}
+          <div className="fx-card-grid fx-journal-tag-grid">
+            {result.posts.map((post) => (
+              <JournalCard
+                key={post.slug}
+                to={`/journal/${post.slug}`}
+                label={post.tags?.[0] && titleCase(post.tags[0])}
+                heading="h2"
+                title={post.title}
+                excerpt={post.excerpt}
+                minutes={post.readingTimeMinutes}
+              />
+            ))}
+          </div>
           <Pager
             page={result.page}
             pageCount={result.pageCount}

@@ -1,5 +1,5 @@
 {
-  "note": "sha256 of each migration. devkit-migrations compares against this. Adding a migration means adding its hash in the same commit.",
+  "note": "sha256 of each migration. devkit-migrations compares against this. Adding a migration means adding its hash in the same commit. 0044, 0051, and 0055 are gaps: numbers taken on branches that never landed.",
   "expand_only_after": "0012_journal_media_placeholder.sql",
   "sha256": {
     "0000_old_daredevil.sql": "1676ff100ee816e77c69d65621fbb3d8fe61ca1687835755d96bdc13b0e9c66c",
@@ -62,6 +62,7 @@
     "0060_sell_ebook.sql": "daa1b6e9f995373d1972f741d5117f156a8a5e82a6de77e61529aad094be96b4",
     "0061_books_search.sql": "9ae46feb89367428f0008e3e5f262ad2ca0da0fdb2daabfc3162518be5cd2064",
     "0062_query_indexes.sql": "a170dd979cdc953efd699813b991886f43d0dfe0b2bc3e31a0d6580db8cfd280",
-    "0063_drop_books_fts.sql": "592caeebfc70c2e66835594123417d54e2d1dab4137f00c20dac75182f71b5aa"
+    "0063_drop_books_fts.sql": "592caeebfc70c2e66835594123417d54e2d1dab4137f00c20dac75182f71b5aa",
+    "0064_one_pick_a_month.sql": "175ec8929b12da9be1ca0f83a9ee10ab30800bcb3646845314a734d4449e4a82"
   }
 }

@@ -1,9 +1,8 @@
 import { env } from "cloudflare:test";
-import { catalogRepo, createDb, schema } from "@foxing/core";
+import { catalogRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-
-const db = () => createDb(env.DB);
+import { db, seedBook, wipe } from "./test-api";
 
 async function seed() {
   const d = db();
@@ -62,7 +61,7 @@ async function seed() {
 
 describe("catalog search", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
@@ -76,6 +75,15 @@ describe("catalog search", () => {
     const res = await catalogRepo.searchCatalog(db(), "Dostoevski");
     expect(res.fuzzy).toBe(true);
     expect(res.books[0]?.slug).toBe("the-brothers-karamazov-dostoyevsky");
+  });
+
+  it("finds a title by a word too short for the index, and clamps a page past the end", async () => {
+    await seedBook("oz", { title: "The Wizard of Oz", author: "L. Frank Baum" });
+    const oz = await catalogRepo.searchCatalog(db(), "Oz", { page: 9 });
+    expect(oz).toMatchObject({ total: 1, page: 1, pageCount: 1, fuzzy: false });
+    expect(oz.books.map((b) => b.title)).toEqual(["The Wizard of Oz"]);
+    expect((await catalogRepo.suggest(db(), "of")).map((b) => b.id)).toEqual(["oz"]);
+    expect((await catalogRepo.searchCatalog(db(), "zz")).books).toEqual([]);
   });
 
   it("excludes community books from search", async () => {
@@ -115,13 +123,29 @@ describe("catalog search", () => {
 
 describe("author search + starter set", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
   it("finds catalog authors by name substring, ranked by book count", async () => {
+    for (const [id, author] of [
+      ["a1", "Caroline Austen"],
+      ["a2", "Jane Austen"],
+    ])
+      await seedBook(id, { author, authorSlug: author.toLowerCase().replace(" ", "-") });
     const hits = await catalogRepo.searchAuthors(db(), "austen");
-    expect(hits).toEqual([{ author: "Jane Austen", authorSlug: "jane-austen", bookCount: 1 }]);
+    expect(hits).toEqual([
+      { author: "Jane Austen", authorSlug: "jane-austen", bookCount: 2 },
+      { author: "Caroline Austen", authorSlug: "caroline-austen", bookCount: 1 },
+    ]);
+  });
+
+  it("finds an accented name typed with or without its accents", async () => {
+    await seedBook("z1", { author: "Émile Zola", authorSlug: "emile-zola" });
+    for (const q of ["émile", "Emile Zola", "ÉMILE"])
+      expect((await catalogRepo.searchAuthors(db(), q)).map((a) => a.author)).toEqual([
+        "Émile Zola",
+      ]);
   });
 
   it("never surfaces community authors", async () => {
@@ -137,7 +161,7 @@ describe("author search + starter set", () => {
 
 describe("catalog browse + detail", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
@@ -172,8 +196,7 @@ describe("catalog browse + detail", () => {
 
 describe("today's pick (botm -> staff pick fallback)", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
-    await db().delete(schema.bookOfTheMonth);
+    await wipe();
     await seed();
   });
 
@@ -225,7 +248,7 @@ describe("today's pick (botm -> staff pick fallback)", () => {
 
 describe("journal tags + archive", () => {
   beforeEach(async () => {
-    await db().delete(schema.journalPosts);
+    await wipe();
     await db()
       .insert(schema.journalPosts)
       .values([
@@ -269,16 +292,27 @@ describe("journal tags + archive", () => {
   });
 
   it("lists published posts by tag, newest first, excluding drafts", async () => {
+    const post = (slug: string, day: string) => ({
+      title: slug,
+      slug,
+      content: "...",
+      tags: ["romance"],
+      isPublished: true,
+      publishedAt: new Date(day),
+    });
+    await db()
+      .insert(schema.journalPosts)
+      .values([post("newer", "2026-03-01"), post("older", "2025-01-01")]);
     const result = await catalogRepo.listPostsByTag(db(), "romance");
-    expect(result.posts.map((p) => p.slug)).toEqual(["austens-wit"]);
-    expect(result.posts[0].publishedAt).toBeInstanceOf(Date);
-    expect(result.posts[0].publishedAt?.toISOString().slice(0, 10)).toBe("2026-02-01");
+    expect(result.posts.map((p) => p.slug)).toEqual(["newer", "austens-wit", "older"]);
+    expect(result.posts[1].publishedAt).toEqual(new Date("2026-02-01"));
   });
 });
 
 describe("journal series", () => {
+  beforeEach(wipe);
+
   it("lists a series' live parts in reading order, an unnumbered part last", async () => {
-    await db().delete(schema.journalPosts);
     const part = (slug: string, seriesPart: number | null, isPublished = true) => ({
       title: slug,
       slug,

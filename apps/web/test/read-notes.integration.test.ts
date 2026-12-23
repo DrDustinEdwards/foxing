@@ -1,8 +1,6 @@
-import { env } from "cloudflare:test";
 import {
   bookNotes,
   chapterNotes,
-  createDb,
   myNotes,
   pinNote,
   profilesRepo,
@@ -15,9 +13,8 @@ import {
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markChapter, seedPeople, seedRelease } from "./read-fixture";
-import { callApi, seedBook, testApi } from "./test-api";
+import { callApi, seedBook, testApi, db, json } from "./test-api";
 
-const db = () => createDb(env.DB);
 const at = (chapter: number, progression: number, highlight = "a passage") => ({
   href: `c${chapter}.xhtml`,
   type: "application/xhtml+xml",
@@ -41,8 +38,6 @@ const save = async (
   );
 const shared = (user: string, chapter: number, progression: number, extra = {}) =>
   save(user, { visibility: "read", readId: "read", locator: at(chapter, progression), ...extra });
-
-const finish = markChapter;
 
 /** Chapter 1 open, chapter 2 opens tomorrow, 3 has no date; and a classic beside the release. */
 beforeEach(async () => {
@@ -86,7 +81,6 @@ describe("saving a note", () => {
 
   it("keeps a queued note private, and says why, where online it would be refused", async () => {
     const queued = { queued: true };
-    expect((await shared("reader", 1, 0.5, {}).catch(() => null)) ?? null).toBeNull();
     const closed = await save(
       "reader",
       { visibility: "read", readId: "read", locator: at(1, 0.5) },
@@ -115,7 +109,7 @@ describe("saving a note", () => {
 
     // Nothing ahead of where the friend has got to.
     expect(await seen("reader")).toEqual([]);
-    await finish("reader", ids[0]);
+    await markChapter("reader", ids[0]);
     expect(await seen("reader")).toEqual(["Early"]);
     expect(await seen("writer")).toEqual([]);
     // Close friends is one way: the friend's own notes are not shown back.
@@ -157,7 +151,7 @@ describe("a chapter's notes", () => {
     await shared("co", 0, 0.1, { body: "Co-leader, early" });
     await shared("reader", 0, 0.8, { body: "Reader, late" });
     const early = await shared("slow", 0, 0.2, { body: "Slow, early" });
-    await finish("reader", ids[0]);
+    await markChapter("reader", ids[0]);
 
     const gate = async (user: string) => (await readGate(db(), user, "read"))!;
     const slow = await chapterNotes(db(), "slow", await gate("slow"), ids[0]);
@@ -172,7 +166,7 @@ describe("a chapter's notes", () => {
     expect(reader.group!.nextCursor).toBeNull();
 
     // An answer sits under its note; a pinned note comes first.
-    await finish("slow", ids[0]);
+    await markChapter("slow", ids[0]);
     await save("slow", { parentId: reader.group!.notes[1].id, body: "An answer" });
     await pinNote(db(), "writer", reader.group!.notes[1].id, true);
     const after = await chapterNotes(db(), "reader", await gate("reader"), ids[0]);
@@ -219,6 +213,16 @@ describe("a chapter's notes", () => {
       (await updateNote(db(), "reader", open.id, { visibility: "private" }))!.note.readId,
     ).toBeNull();
     expect(await updateNote(db(), "reader", closed.id, { body: "x" })).toBeNull();
+    // A note kept private in a chapter that has not opened cannot be shared from there.
+    const ahead = (await save("reader", { locator: at(1, 0.5) })).note;
+    await expect(
+      updateNote(db(), "reader", ahead.id, { visibility: "read", readId: "read" }),
+    ).rejects.toMatchObject({ status: 403 });
+    const [kept] = await db()
+      .select()
+      .from(schema.annotations)
+      .where(eq(schema.annotations.id, ahead.id));
+    expect(kept.visibility).toBe("private");
   });
 });
 
@@ -247,7 +251,7 @@ describe("the reader's layers and my notes", () => {
     await expect(save("reader", answer)).rejects.toMatchObject({ status: 403 });
     expect((await bookNotes(db(), "reader", book, {})).talk).toBeNull();
 
-    await finish("reader", ids[0]);
+    await markChapter("reader", ids[0]);
     const after = await bookNotes(db(), "reader", book, { read: "read" });
     expect(after.group.map((x) => x.body)).toEqual(["Group talk"]);
     expect(after.leader.map((x) => x.body)).toEqual(["Guidance"]);
@@ -272,7 +276,6 @@ describe("the reader's layers and my notes", () => {
 describe("the note calls (web -> api -> core -> D1)", () => {
   const api = testApi();
   const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
-  const json = async <T>(res: Response) => (await res.json()) as T;
   type Layers = Awaited<ReturnType<typeof bookNotes>>;
   const layers = async (user: string | undefined, book = "rel", read = "") =>
     json<Layers>(await call(`/books/${book}/notes${read ? `?read=${read}` : ""}`, { user }));
@@ -309,7 +312,7 @@ describe("the note calls (web -> api -> core -> D1)", () => {
     };
     expect(
       (await call("/annotations", { method: "POST", user: "stranger", body: outside })).status,
-    ).not.toBe(201);
+    ).toBe(404);
     expect((await call("/annotations", { method: "POST", body: note })).status).toBe(401);
 
     // Slow has not finished the chapter: the note is not theirs to see, so not theirs to like.
@@ -317,10 +320,10 @@ describe("the note calls (web -> api -> core -> D1)", () => {
     expect((await call("/reactions", { method: "PUT", user: "slow", body: like })).status).toBe(
       404,
     );
-    await finish("slow", ids[0]);
-    expect(
-      (await call("/reactions", { method: "PUT", user: "slow", body: like })).status,
-    ).toBeLessThan(300);
+    await markChapter("slow", ids[0]);
+    expect((await call("/reactions", { method: "PUT", user: "slow", body: like })).status).toBe(
+      201,
+    );
     expect((await layers("slow", "rel", "read")).group).toMatchObject([
       { id: "api-1", likeCount: 1, likedByMe: true },
     ]);
@@ -367,7 +370,7 @@ describe("the note calls (web -> api -> core -> D1)", () => {
     await save("slow", { locator: at(0, 0.5), body: "Private to slow" });
     await shared("slow", 0, 0.6, { body: "Shared by slow" });
     await shared("co", 0, 0.2, { body: "Guidance" });
-    await finish("reader", ids[0]);
+    await markChapter("reader", ids[0]);
     const seen = async () => {
       const l = await layers("reader", "rel", "read");
       return [...l.leader, ...l.group].map((x) => x.body);

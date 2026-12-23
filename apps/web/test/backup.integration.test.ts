@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { resetDb } from "@dustinedwards/devkit/d1";
+import { tableNames } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BACKUP_EXCLUDE } from "../app/lib/backup-checks";
 import {
@@ -124,6 +125,7 @@ describe("nightly backup", () => {
     await env.MEDIA.put("reader/sample-book/chapter.xhtml", "re-derivable from the EPUB");
     await env.MEDIA.put("reader/r_release/chapter.xhtml", "a writer's chapter");
     await env.MEDIA.put("reader/u_upload/chapter.xhtml", "a reader's own book");
+    await env.MEDIA.put("post-photos/u1/picture.png", "a posted picture");
     const ran = (await operatorTools(workerEnv, backupJobs).run_job.run({ backup: true })) as {
       runs: { job: string; status: string }[];
     };
@@ -136,21 +138,30 @@ describe("nightly backup", () => {
 
     const written = await keys();
     expect(written.some((k) => k.endsWith("/_complete.json"))).toBe(true);
-    for (const t of ["user", "profiles", "books", "annotations", "journal_posts", "books_search"]) {
+    const excluded: readonly string[] = BACKUP_EXCLUDE;
+    const dumped = tableNames.filter((t) => !excluded.includes(t));
+    expect(dumped).toEqual(
+      expect.arrayContaining([
+        "conversations",
+        "messages",
+        "report_copies",
+        "writer_recommendations",
+      ]),
+    );
+    for (const t of [...dumped, "books_search"]) {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
     }
     for (const t of BACKUP_EXCLUDE) {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(false);
     }
 
-    let read = 0;
+    expect(written.length).toBeGreaterThan(10);
     for (const k of written) {
-      const text = (await (await env.BACKUPS.get(k))?.text()) ?? "";
-      read += 1;
+      const file = await env.BACKUPS.get(k);
+      expect(file, k).not.toBeNull();
+      const text = await file!.text();
       for (const secret of SECRETS) expect(text).not.toContain(secret);
     }
-    expect(read).toBe(written.length);
-    expect(read).toBeGreaterThan(10);
     const journalKey = written.find((k) => k.endsWith("/journal_posts.json")) ?? "";
     expect(await (await env.BACKUPS.get(journalKey))?.text()).toContain(
       "Prose that exists nowhere else.",
@@ -177,6 +188,8 @@ describe("nightly backup", () => {
       "files/uploads/reader/u_upload/chapter.xhtml",
     ]);
 
+    expect(written).toContain("files/post-photos/post-photos/u1/picture.png");
+
     const answer = (await operatorTools(workerEnv, backupJobs).backup_status.run({})) as {
       files: Record<string, { age_hours: number }>;
     };
@@ -185,6 +198,7 @@ describe("nightly backup", () => {
       "covers",
       "releases",
       "uploads",
+      "post-photos",
       "journal-revisions",
     ]);
     expect(answer.files.covers.age_hours).toBeLessThan(1);

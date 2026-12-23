@@ -80,7 +80,7 @@ const QUEUE = "sync_queue";
 
 async function sendQueue(): Promise<void> {
   try {
-    const { answered, keptPrivate } = await flush(readerKey(QUEUE), syncTransport);
+    const { answered, keptPrivate, notDeleted } = await flush(readerKey(QUEUE), syncTransport);
     // A shared note the server kept private is said, never passed over in silence.
     const why =
       keptPrivate[0] && (KEPT_PRIVATE[keptPrivate[0]] ?? "This note could not be shared.");
@@ -88,6 +88,11 @@ async function sendQueue(): Promise<void> {
       Alert.alert(
         "Saved as private",
         keptPrivate.length === 1 ? why : `${keptPrivate.length} notes were kept private. ${why}`,
+      );
+    if (notDeleted > 0)
+      Alert.alert(
+        "Kept",
+        `${notDeleted === 1 ? "Something you deleted was" : `${notDeleted} things you deleted were`} changed on another device after that, and kept.`,
       );
     // Refused ones count too: the screens then show what the server has, not what was typed here.
     if (answered === 0) return;

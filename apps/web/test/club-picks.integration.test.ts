@@ -1,15 +1,17 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runClubPicks } from "../app/lib/club-picks.server";
-import { seedBook } from "./test-api";
+import { seedBook, wipe } from "./test-api";
 
 const monthName = new Date().toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 const year = new Date().getUTCFullYear();
 const page = `<table id="clublist"><tr><td>1</td><td>${monthName} ${year} Pick</td><td>Ann Patchett</td><td>Tom Lake</td></tr></table>`;
 
 const picks = () =>
-  env.DB.prepare("SELECT book_id FROM external_book_club_picks").all<{ book_id: string }>();
+  env.DB.prepare("SELECT book_id, is_published FROM external_book_club_picks").all<{
+    book_id: string;
+    is_published: number;
+  }>();
 const bookBySlug = (slug: string) =>
   env.DB.prepare("SELECT id, title FROM books WHERE slug = ?")
     .bind(slug)
@@ -17,10 +19,7 @@ const bookBySlug = (slug: string) =>
 
 describe("club picks from BookNotification", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.externalBookClubPicks);
-    await db.delete(schema.books);
-    await db.delete(schema.externalBookClubs);
+    await wipe();
     await env.DB.prepare(
       "INSERT INTO external_book_clubs (id, slug, name, short_name, sort_order, is_active, created_at) VALUES ('c1', 'oprah', 'Oprah', 'Oprah', 0, 1, 1)",
     ).run();
@@ -35,11 +34,40 @@ describe("club picks from BookNotification", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("publishes the pick against a new book", async () => {
+  it("keeps the pick unpublished, for review, against a new book", async () => {
     await runClubPicks(env as never);
     const book = await bookBySlug("tom-lake-patchett");
     expect(book?.title).toBe("Tom Lake");
-    expect((await picks()).results.map((r) => r.book_id)).toEqual([book!.id]);
+    expect((await picks()).results).toEqual([{ book_id: book!.id, is_published: 0 }]);
+    await runClubPicks(env as never);
+    expect((await picks()).results).toHaveLength(1);
+  });
+
+  it("stores a cover only when the bytes are a picture", async () => {
+    let bytes = new Uint8Array(2048);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("booknotification.com")) return new Response(page);
+        if (String(url).includes("googleapis.com"))
+          return Response.json({
+            items: [{ volumeInfo: { imageLinks: { thumbnail: "https://img.test/c?zoom=1" } } }],
+          });
+        return new Response(bytes);
+      }),
+    );
+    const cover = async () =>
+      (await env.DB.prepare("SELECT cover_url FROM books").first<{ cover_url: string | null }>())
+        ?.cover_url;
+    const noMemory = { ...env, APP_KV: undefined } as never;
+    await runClubPicks(noMemory);
+    expect(await cover()).toBeNull();
+    bytes = new Uint8Array(2048);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await runClubPicks(noMemory);
+    expect(await cover()).toMatch(/\/tom-lake-patchett\.png$/);
+    const stored = await env.COVERS.head("tom-lake-patchett.png");
+    expect(stored?.httpMetadata?.contentType).toBe("image/png");
   });
 
   it("never attaches the pick to a different book that owns the slug", async () => {
@@ -58,14 +86,13 @@ describe("club picks from BookNotification", () => {
     expect(own?.slug).toMatch(/^tom-lake-patchett-/);
   });
 
-  it("adopts the row that owns the slug when it is the same work", async () => {
+  it("reuses a book Foxing already has", async () => {
     await seedBook("same", {
       title: "Tom Lake",
       author: "Ann Patchett",
       slug: "tom-lake-patchett",
       source: "community",
     });
-    // The title and author lookup finds it first, so no second row is made either way.
     await runClubPicks(env as never);
     expect((await picks()).results.map((r) => r.book_id)).toEqual(["same"]);
   });

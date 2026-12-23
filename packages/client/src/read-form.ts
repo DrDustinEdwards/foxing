@@ -8,6 +8,9 @@ import type {
   UpdateReadInput,
 } from "@foxing/types";
 
+/** Said wherever a leader sets a price. */
+export const REFUND_FEE = "A refund takes back your share and the card fee on it.";
+
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
 /** The chosen book. Only its id is sent; the phone keeps the title and author to show. */
@@ -147,6 +150,9 @@ export const JOINING_HELP = {
   welcome: "Shown once to each person when they get their seat.",
 };
 
+/** Five questions of 200 characters, with the line breaks between them. */
+export const QUESTIONS_MAX = 5 * 200 + 4;
+
 /** The questions asked of a person who joins, one from each line, or why they may not be asked. */
 export function questionsFrom(text: string): string[] | string {
   const questions = lines(text);
@@ -155,9 +161,9 @@ export function questionsFrom(text: string): string[] | string {
   return questions;
 }
 
-/** What the form may not send, in words for its leader; null when it may. */
-export function fieldsProblem(f: ReadFields): string | null {
-  if (!f.title.trim()) return "Give the read a title.";
+/** What the form may not send, in words for its leader; null when it may. A club's next book needs no title: the server names it. */
+export function fieldsProblem(f: ReadFields, nextInClub = false): string | null {
+  if (!nextInClub && !f.title.trim()) return "Give the read a title.";
   if (f.startsOn.trim() && !isDay(f.startsOn.trim()))
     return "The first day is not a date. Write it as YYYY-MM-DD, like 2027-01-15.";
   if (!isTime(f.openTime.trim()))

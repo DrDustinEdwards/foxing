@@ -1,6 +1,6 @@
 // Follow and close-friend toggles patch every open screen that shows them, so a toggle never reloads the page.
 import type * as W from "@foxing/types";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -31,7 +31,11 @@ export function useFeedPages() {
   });
 }
 
-export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): string {
+/** The newest few from people the reader follows; the feed also carries "started following you" rows, which are not. */
+export const fromFollowed = (rows: W.FeedRow[]) =>
+  rows.filter((r) => r.kind === "activity").slice(0, 3);
+
+export function activityText(row: { type: string; data: Record<string, unknown> }): string {
   const title = typeof row.data.title === "string" ? row.data.title : "a book";
   switch (row.type) {
     case "finished_book":
@@ -48,6 +52,8 @@ export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): str
       return "joined a club";
     case "list_created":
       return `created a list${typeof row.data.title === "string" ? `: ${row.data.title}` : ""}`;
+    case "profile_onboarded":
+      return "joined Foxing";
     default:
       return row.type.replace(/_/g, " ");
   }
@@ -67,13 +73,30 @@ export function useProfilePage<S extends W.ProfilePage | undefined = undefined>(
   );
 }
 
-export function usePeople<S extends W.PeoplePage | undefined = undefined>(seed?: S) {
+/** One of the reader's lists of people, a page at a time; `first` is the page the server already sent. */
+export function usePeople(list: W.PeopleList, first?: W.PeoplePage) {
   const api = useApi();
-  return useSeededQuery(
-    { queryKey: keys.people, queryFn: () => api.get<W.PeoplePage>("/people") },
-    seed,
-  );
+  return useInfiniteQuery({
+    queryKey: keys.peopleList(list),
+    queryFn: ({ pageParam }) => api.get<W.PeoplePage>(`/people${qs({ list, cursor: pageParam })}`),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    ...(first && { initialData: { pages: [first], pageParams: [null] } }),
+  });
 }
+
+/** Changes one person wherever they stand in the loaded lists. */
+const patchPerson = (
+  userId: string,
+  change: Partial<Pick<W.PeoplePage["people"][number], "isFollowing" | "isClose">>,
+) =>
+  patchAll<InfiniteData<W.PeoplePage>>(keys.people, (all) => ({
+    ...all,
+    pages: all.pages.map((page) => ({
+      ...page,
+      people: page.people.map((p) => (p.id === userId ? { ...p, ...change } : p)),
+    })),
+  }));
 
 export function useDiary<S extends W.DiaryEntry[] | undefined = undefined>(seed?: S) {
   const api = useApi();
@@ -133,10 +156,7 @@ export function useFollow() {
           ? p
           : { ...p, isFollowing: on, followerCount: Math.max(0, p.followerCount + (on ? 1 : -1)) },
       ),
-      patch<W.PeoplePage>(keys.people, (people) => ({
-        ...people,
-        followers: people.followers.map((f) => (f.id === userId ? { ...f, isFollowing: on } : f)),
-      })),
+      patchPerson(userId, { isFollowing: on }),
     ],
     invalidates: () => [keys.profiles, keys.people, keys.feed, keys.writers],
   });
@@ -149,23 +169,7 @@ export function useCloseFriend() {
       on ? api.put(path`/close-friends/${userId}`) : api.delete(path`/close-friends/${userId}`),
     optimistic: ({ userId, on }) => [
       patchProfile(userId, (p) => ({ ...p, viewerHasAsCloseFriend: on })),
-      patch<W.PeoplePage>(keys.people, (people) => {
-        const person = [...people.following, ...people.followers].find((p) => p.id === userId);
-        const closeFriends = people.closeFriends.filter((p) => p.id !== userId);
-        if (on && person) {
-          closeFriends.push({
-            id: person.id,
-            username: person.username,
-            displayName: person.displayName,
-            avatarUrl: person.avatarUrl,
-          });
-        }
-        return {
-          ...people,
-          following: people.following.map((f) => (f.id === userId ? { ...f, isClose: on } : f)),
-          closeFriends,
-        };
-      }),
+      patchPerson(userId, { isClose: on }),
     ],
     invalidates: () => [keys.profiles, keys.people],
   });
@@ -208,6 +212,23 @@ export const REPORT_REASONS: { value: W.ReportReason; label: string }[] = [
   { value: "child_safety", label: "A child is at risk" },
   { value: "other", label: "Something else" },
 ];
+
+export const reportReason = (reason: string) =>
+  REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
+
+/** What was reported, in a word or two. */
+export const REPORTED: Record<string, string> = {
+  club_post: "A post",
+  club_thread: "A thread",
+  annotation: "A note",
+  profile: "A profile",
+  book_review: "A book review",
+  reader_list: "A list",
+  ai_answer: "An AI answer",
+  read: "A read",
+  message: "A message",
+  video_call: "A video call",
+} satisfies Record<W.ReportTarget, string>;
 
 export function useReport() {
   const api = useApi();
@@ -333,3 +354,10 @@ export function useDeleteDiaryEntry() {
     invalidates: () => DIARY_TOUCHES,
   });
 }
+
+/** Who sees a review, a note, or a list, as every screen says it. */
+export const VISIBILITY_LABELS: Record<W.Visibility, string> = {
+  private: "Private",
+  friends: "Close friends",
+  public: "Public",
+};

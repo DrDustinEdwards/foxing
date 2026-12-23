@@ -14,11 +14,10 @@ import type {
 import type { ReadLiveMessage } from "@foxing/types";
 
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
-// ClubRoom socket. The DO is fan-out only and never writes D1.
+// ClubRoom socket. The DO is fan-out only and never writes D1; before each send it closes the socket of anyone whose seat has ended.
 export type ClubLiveHub = {
   broadcast: (clubId: string, message: ReadLiveMessage) => Promise<void>;
   connect: (clubId: string, userId: string, request: Request) => Promise<Response>;
-  disconnect: (clubId: string, userId: string) => Promise<void>;
 };
 
 // RoomEnv: the three REALTIMEKIT_ secrets of the video rooms (core video/client.ts). Any one unset: no room opens.
@@ -75,28 +74,28 @@ export type Env = { Bindings: Bindings; Variables: Variables };
 // The Worker injects session resolution, keeping this package free of an auth-provider dependency. Like resolveCompanionCaller it is a
 // per-request function, since secrets are only reachable per request; tests inject stubs.
 export type ApiDeps = {
-  resolveSession: (req: Request, env: Bindings) => Promise<SessionUser | null>;
-  resolveCompanionCaller: (env: Bindings) => CompanionCaller;
-  resolveStructuredCaller?: (env: Bindings) => StructuredCaller | null;
+  resolveSession(req: Request, env: Bindings): Promise<SessionUser | null>;
+  resolveCompanionCaller(env: Bindings): CompanionCaller;
+  resolveStructuredCaller?(env: Bindings): StructuredCaller | null;
   // Per-request like the above; unset secrets yield a stub whose methods throw a 503.
-  resolveBilling: (env: Bindings) => { client: BillingClient; prices: BillingPriceConfig };
+  resolveBilling(env: Bindings): { client: BillingClient; prices: BillingPriceConfig };
   // The video service's client; absent, it is built from the REALTIMEKIT_ secrets (null when one is missing). Tests give a stand-in.
-  resolveRooms?: (env: Bindings) => RoomClient | null;
+  resolveRooms?(env: Bindings): RoomClient | null;
   // Optional: a no-op hub is supplied when absent, so non-club callers run without a Durable Object binding.
-  resolveHub?: (env: Bindings) => ClubLiveHub;
+  resolveHub?(env: Bindings): ClubLiveHub;
   // Whether Cloudflare Access let this request through for `email` (the signed-in
   // admin), checked on /admin/* (middleware/admin-access.ts). The Worker
   // verifies Access's signed token (site-runtime ./access accessAdmin). Absent: refused.
-  checkAdminAccess?: (req: Request, env: Bindings, email: string) => Promise<boolean>;
+  checkAdminAccess?(req: Request, env: Bindings, email: string): Promise<boolean>;
   // Whether the reader signed in within the last 10 minutes (site-runtime requireFreshSession),
   // for the account export. Deletion checks its own, in Better Auth's deleteUser.
-  isFresh: (req: Request, env: Bindings) => Promise<boolean>;
+  isFresh(req: Request, env: Bindings): Promise<boolean>;
   // The reader's own deletion (DELETE /account): the Worker runs Better Auth's deleteUser, which
   // needs a sign-in from the last 10 minutes and runs core eraseAccountData with `successors`
   // first. "not_fresh": refused, nothing deleted.
-  deleteUser: (
+  deleteUser(
     req: Request,
     env: Bindings,
     input: { userId: string; successors: ClubSuccessors; billing: SeatBilling },
-  ) => Promise<"deleted" | "not_fresh">;
+  ): Promise<"deleted" | "not_fresh">;
 };

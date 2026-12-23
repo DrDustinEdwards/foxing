@@ -1,6 +1,8 @@
 // The reader's charts, drawn by Enarratio into Capsomer's ChartFrame. A bar chart takes `fit` (the height the server drew at the frame's width) so the redraw does not push the page down on a phone.
 import { formatCount, plural } from "@drdustinedwards/site-helpers/text";
 import { MONTH_ABBR, MONTH_NAMES } from "@foxing/client";
+import { listText } from "capsomer/behavior/hooks";
+import { formatDate } from "capsomer/behavior/time";
 import { heatStrip } from "enarratio";
 import { barChart } from "enarratio/lite/bar";
 import type { ChartFit } from "capsomer/react/chart-frame";
@@ -65,10 +67,7 @@ export function genresChart(genres: Array<{ name: string; value: number }>, year
 export const WEEKS_TITLE = "Books finished per week, the last year";
 
 export function weeksChart(weeks: Array<{ start: number; books: number }>) {
-  const label = (ms: number) => {
-    const d = new Date(ms);
-    return `Week of ${d.getUTCDate()} ${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  };
+  const label = (ms: number) => `Week of ${formatDate(ms)}`;
   const total = weeks.reduce((a, w) => a + w.books, 0);
   const active = weeks.filter((w) => w.books > 0).length;
   const alt = `${plural(total, "book", undefined, { grouped: true })} finished over the last ${weeks.length} weeks, in ${plural(active, "week", undefined, { grouped: true })}.`;
@@ -89,19 +88,16 @@ export function weeksChart(weeks: Array<{ start: number; books: number }>) {
     });
 }
 
-export function pollChart(
-  id: string,
-  options: Array<{ label: string; votes: number }>,
-  closed: boolean,
-) {
+/** The votes so far in a poll people rank or pick several in; a one-choice or closed poll shows its votes on the choices. */
+export function pollChart(id: string, options: Array<{ label: string; votes: number }>) {
   const total = options.reduce((a, o) => a + o.votes, 0);
   const most = Math.max(...options.map((o) => o.votes));
   const leaders = options.filter((o) => o.votes === most).map((o) => o.label);
-  const tied = leaders.length > 1;
-  const verb = closed ? (tied ? "tied" : "won") : tied ? "tie" : "leads";
-  const alt = tied
-    ? `${leaders.join(" and ")} ${verb} with ${plural(most, "vote", undefined, { grouped: true })} each, of ${plural(total, "vote", undefined, { grouped: true })}.`
-    : `${leaders[0]} ${verb} with ${most} of ${plural(total, "vote", undefined, { grouped: true })}.`;
+  const of = plural(total, "vote", undefined, { grouped: true });
+  const alt =
+    leaders.length > 1
+      ? `${listText(leaders)} tie with ${plural(most, "vote", undefined, { grouped: true })} each, of ${of}.`
+      : `${leaders[0]} leads with ${most} of ${of}.`;
   const data = options.map((o) => ({ option: o.label, votes: o.votes }));
   return (width: number, fit: ChartFit = {}) =>
     barChart({
@@ -115,12 +111,12 @@ export function pollChart(
       height: 60 + options.length * 36,
       ...fit,
       id: `poll-${id}`,
-      title: closed ? "Final votes" : "Votes so far",
+      title: "Votes so far",
       alt,
       xLabel: "Option",
       yLabel: "Votes",
       yUnit: "votes",
       formatValue: formatCount,
-      source: "Club members' votes",
+      source: "Votes in this poll",
     });
 }

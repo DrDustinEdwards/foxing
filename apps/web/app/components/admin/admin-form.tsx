@@ -1,7 +1,11 @@
-// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser with a visible pending state and role=alert error; no admin write may fail silently.
+// Shared admin write helpers: every mutation is an /api/v1/admin call from the browser whose button is disabled while it runs and whose error is role=alert; no admin write may fail silently.
 import { OFFLINE_MESSAGE } from "@foxing/client";
+import { formatDate } from "capsomer/behavior/time";
+import { pageHref } from "capsomer/behavior/pagination";
 import { useState } from "react";
-import { FormError } from "~/components/ui";
+import { useLocation } from "react-router";
+import { Pager } from "~/components/pager";
+import { AdminCard } from "./admin-shell";
 
 type Result = { ok: boolean; status: number; body: unknown };
 
@@ -34,27 +38,73 @@ export function useAdminAction(opts?: { onDone?: () => void }) {
   ): Promise<Result | null> {
     setPending(true);
     setError(null);
-    try {
-      const result = await adminFetch(path, init);
-      if (!result.ok) {
-        setError(messageFrom(result, fallback));
-        return null;
-      }
-      opts?.onDone?.();
-      return result;
-    } catch {
-      setError(OFFLINE_MESSAGE);
+    const result = await adminFetch(path, init).catch(() => null);
+    setPending(false);
+    if (!result?.ok) {
+      setError(result ? messageFrom(result, fallback) : OFFLINE_MESSAGE);
       return null;
-    } finally {
-      setPending(false);
     }
+    opts?.onDone?.();
+    return result;
   }
 
   return { pending, error, setError, run };
 }
 
-export function AdminError({ error }: { error: string | null }) {
-  return <FormError error={error} />;
+/** An admin's date and time, in UTC and saying so. */
+export const adminTime = (at: Date | number | null) =>
+  formatDate(at, { style: "medium", time: true, zoneName: true });
+
+/** The rows of an admin page (adminPage), the words when there are none, and the way to the next page. */
+export function AdminList<T>({
+  list: { rows, page = 1, hasNext = false },
+  title,
+  empty,
+  children,
+}: {
+  list: { rows: T[]; page?: number; hasNext?: boolean };
+  title?: string;
+  empty: string;
+  children: (row: T) => React.ReactNode;
+}) {
+  const { pathname, search } = useLocation();
+  return (
+    <AdminCard title={title}>
+      {rows.length === 0 ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {empty}
+        </p>
+      ) : (
+        <ul className="divided">{rows.map(children)}</ul>
+      )}
+      <Pager
+        page={page}
+        pageCount={0}
+        hasNext={hasNext}
+        hrefFor={(to) => pageHref(pathname, new URLSearchParams(search), to)}
+      />
+    </AdminCard>
+  );
+}
+
+export function AdminSearch({ q, label }: { q: string; label: string }) {
+  return (
+    <AdminCard>
+      <form method="get" className="cap-cluster" data-gap="3">
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder={label}
+          aria-label={label}
+          className={adminInputClass}
+        />
+        <AdminButton variant="primary" type="submit">
+          Search
+        </AdminButton>
+      </form>
+    </AdminCard>
+  );
 }
 
 export function AdminField({
@@ -69,6 +119,7 @@ export function AdminField({
   rows?: number;
   type?: string;
   placeholder?: string;
+  maxLength?: number;
 }) {
   return (
     <label className="cap-field">

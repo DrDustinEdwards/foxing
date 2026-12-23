@@ -4,6 +4,7 @@ import { PageShell } from "~/components/page-shell";
 import { Breadcrumbs, Container, PageHeader } from "~/components/ui";
 import { loaderBase, staticPageHeaders } from "~/lib/loader.server";
 import { itemList, jsonLd } from "@drdustinedwards/site-helpers/schema";
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { SITE_ORIGIN } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/award-detail";
@@ -23,7 +24,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   return [
     ...buildMeta({
       title: award.name,
-      description: `${award.entries.length} ${award.name} winners you can read on Foxing.`,
+      description: `${plural(award.entries.length, `${award.name} winner`)} you can read on Foxing.`,
       pathname: location.pathname,
       pageType: "CollectionPage",
     }),
@@ -51,14 +52,14 @@ export default function AwardDetail({ loaderData }: Route.ComponentProps) {
         />
         <PageHeader
           title={award.name}
-          lede={`${award.scope ? `${award.scope}, ` : ""}${award.entries.length} ${award.entries.length === 1 ? "winner" : "winners"}`}
+          lede={`${award.scope ? `${award.scope}, ` : ""}${plural(award.entries.length, "winner")}`}
         />
         <BookGrid>
           {award.entries.map((e) => (
             <div key={`${e.book.slug}-${e.year}`} className="cap-stack" data-gap="3">
               <BookCard book={e.book} headingLevel={2} />
               {e.year ? (
-                <p className="fx-award-detail-caps">
+                <p className="group-label fx-award-detail-caps">
                   {e.year} · {e.distinction}
                 </p>
               ) : null}
@@ -69,5 +70,3 @@ export default function AwardDetail({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

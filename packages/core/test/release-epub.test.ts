@@ -65,7 +65,7 @@ describe("releaseEpubFiles", () => {
     const opf = await zip.file("package.opf")!.async("string");
     expect(opf).toContain("<dc:title>Ça ira &amp; Other Stories</dc:title>");
     expect(opf).toContain("<dc:creator>Zoë Müller</dc:creator>");
-    expect(opf).toContain("<dc:publisher>Foxing Press</dc:publisher>");
+    expect(opf).not.toContain("dc:publisher");
     expect(opf).toContain(
       "<dc:description>A &quot;quoted&quot; &lt;description&gt;</dc:description>",
     );

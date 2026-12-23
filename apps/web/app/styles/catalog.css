@@ -1,8 +1,7 @@
 /* The catalog: book cards and their grid, covers, the search field and its suggestions, the
    search filters and results, the book page. */
 
-/* Book cards: Capsomer's card (capsomer/card.css, book-card.tsx) in Foxing's look (design-system
-   Rule 15): a tight inset, the cover across the top, the title in the display face, which turns
+/* Book cards: Capsomer's card (capsomer/card.css, book-card.tsx) in Foxing's look: a tight inset, the cover across the top, the title in the display face, which turns
    accent under the pointer. The cover keeps its own 2:3 box (.cover-img), its top corners the card's. */
 .fx-book {
   --pad-card: var(--space-3-5);
@@ -91,34 +90,12 @@ a:hover > .fx-book > :is(h2, h3) {
 .fx-book-status-control-box {
   width: 100%;
 }
-.fx-book-status-control-text,
-.fx-onboarding-label-2,
-.fx-diary-link-2,
-.fx-highlights-text,
-.fx-u-profile-label-3,
-.fx-club-sections-btn,
-.fx-club-schedule-btn-3,
-.fx-journal-tag-text-2,
-.fx-commonplace-text-2,
-.fx-goals-text-2,
-.fx-library-text,
-.fx-goals-text-4,
-.fx-journal-row-2 {
+.fx-small-dim {
   font-family: var(--ui);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
   color: var(--dim);
 }
-.fx-book-status-control-text-2,
-.fx-u-profile-label-4 {
-  font-family: var(--ui);
-  font-size: var(--fs-small);
-  line-height: var(--line-box-4);
-}
-.fx-book-status-control-text-2 {
-  color: var(--crit);
-}
-
 .fx-account-panel-label {
   flex-grow: 1;
 }
@@ -130,13 +107,7 @@ a:hover > .fx-book > :is(h2, h3) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.fx-result-row,
-.fx-list-detail-card,
-.fx-people-card,
-.fx-profile-row,
-.fx-club-schedule-card-4,
-.fx-account-sections-label,
-.fx-library-row {
+.fx-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,15 +137,7 @@ a:hover > .fx-book > :is(h2, h3) {
   line-height: var(--line-box-6);
   color: var(--text);
 }
-.fx-grouped-results-label,
-.fx-people-label-2,
-.fx-lists-text-2,
-.fx-notifications-text-3,
-.fx-preference-sections-label-3,
-.fx-feed-link-2,
-.fx-u-profile-text-4,
-.fx-journal-archive-label,
-.fx-u-profile-text-3 {
+.fx-mono-dim {
   font-family: var(--mono);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
@@ -263,21 +226,13 @@ a:hover > .fx-book > :is(h2, h3) {
   color: var(--muted);
 }
 /* The notes on the author, the reading order and similar books: native disclosures, closed, on the description's
-   measure, with rules between them. Capsomer's disclosure.css would add 2.2 kB gzip to the page for three summaries
-   (devkit-route-weight), so, as on /books (styles/books.css), the few rules they need are here. */
+   measure, with rules between them. */
 .fx-book-detail-notes {
   max-width: 65ch;
   border-block-start: var(--line-w) solid var(--line);
 
   & > details {
     border-block-end: var(--line-w) solid var(--line);
-  }
-  & summary {
-    padding-block: var(--space-3);
-    font-family: var(--ui);
-    font-weight: var(--weight-semibold);
-    color: var(--text);
-    cursor: pointer;
   }
   & details[open] > summary {
     margin-block-end: var(--space-2);
@@ -291,15 +246,6 @@ a:hover > .fx-book > :is(h2, h3) {
   font-family: var(--display);
   font-size: var(--title-3);
   line-height: var(--line-box-8);
-}
-
-.fx-find-next-book-card,
-.fx-goals-label,
-.fx-journal-post-row,
-.fx-journal-row-2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
 }
 
 .fx-botm-card {
@@ -327,10 +273,7 @@ a:hover > .fx-book > :is(h2, h3) {
   font-size: var(--title-2);
   line-height: var(--leading-tight-5);
 }
-.fx-botm-grid,
-.fx-find-next-book-grid,
-.fx-library-grid-2,
-.fx-year-grid {
+.fx-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5);
@@ -358,15 +301,7 @@ a:hover > .fx-book > :is(h2, h3) {
   background-color: var(--sunken);
   padding-inline: var(--space-5);
 }
-.fx-find-next-book-btn,
-.fx-companion-test-text,
-.fx-list-form-btn,
-.fx-paywall-label-2,
-.fx-shelf-detail-link,
-.fx-stats-label,
-.fx-book-picker-btn,
-.fx-admin-notifications-text-2,
-.fx-admin-user-detail-text-2 {
+.fx-ui {
   font-family: var(--ui);
   font-size: var(--fs-body);
   line-height: var(--line-box-5);
@@ -399,37 +334,18 @@ a:hover > .fx-book > :is(h2, h3) {
   flex-direction: column;
   padding-inline: var(--space-1);
 }
-.fx-find-next-book-title,
-.fx-journal-archive-title,
-.fx-onboarding-title-2,
-.fx-pick-club-title,
-.fx-library-link-2 {
+.fx-item-title {
   font-family: var(--display);
   font-size: var(--title-6);
   line-height: var(--leading-snug-5);
   color: var(--text);
-}
-.fx-find-next-book-title,
-.fx-journal-archive-title,
-.fx-onboarding-title-2 {
   transition-property: color, background-color, border-color;
   transition-duration: var(--dur-quick);
-}
-.fx-find-next-book-title,
-.fx-journal-archive-title {
   a:is(:hover, :focus-visible) & {
     color: var(--accent-text);
   }
 }
-.fx-find-next-book-text,
-.fx-remove-book-button-btn,
-.fx-vocabulary-btn,
-.fx-club-schedule-btn-2,
-.fx-auth-shell-label-3,
-.fx-paywall-label,
-.fx-paywall-text-2,
-.fx-goals-btn,
-.fx-goals-btn-2 {
+.fx-ui-small {
   font-family: var(--ui);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);
@@ -442,12 +358,7 @@ a:hover > .fx-book > :is(h2, h3) {
   padding-block-start: var(--space-4);
 }
 
-.fx-picks-grid,
-.fx-awards-grid,
-.fx-pick-club-grid,
-.fx-u-profile-grid,
-.fx-journal-tag-grid,
-.fx-journal-grid {
+.fx-card-grid {
   display: grid;
   gap: var(--grid-gap, var(--space-5));
   @media (min-width: 40rem) {

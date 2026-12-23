@@ -16,7 +16,7 @@ export type ProfileSummary = {
   avatarUrl: string | null;
 };
 
-const SUMMARY = {
+export const SUMMARY = {
   id: profiles.id,
   username: profiles.username,
   displayName: profiles.displayName,

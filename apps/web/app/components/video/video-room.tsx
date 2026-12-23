@@ -12,10 +12,14 @@ import {
 } from "@foxing/client/video-rooms";
 import type { RoomStatus } from "@foxing/types";
 import { Link } from "capsomer/react/link";
-import { lazy, Suspense } from "react";
+import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
+import confirmDialogCss from "capsomer/confirm-dialog.css?url";
+import { lazy, Suspense, useState } from "react";
 import { AdultStep } from "~/components/adult-step";
 import { SafetyActions } from "~/components/social/safety-actions";
 import { FormError } from "~/components/ui";
+import { must } from "~/lib/read-form";
+import "~/styles/clubs.css";
 
 const VideoCall = lazy(() => import("./video-call.client"));
 
@@ -30,12 +34,17 @@ export function VideoRoom({
 }) {
   const door = useRoomDoor(seed.meetingId);
   const status = useRoomStatus(seed.meetingId, seed, !door.call).data;
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const [fault, setFault] = useState<string | null>(null);
+  // Someone to remove, or "all": the call to end for everyone. Neither can be taken back.
+  const ending = useConfirmAction<{ id: string; name: string } | "all">();
+  const { host } = door;
 
   return (
     <div className="cap-stack" data-gap="5">
       <div className="cap-stack" data-gap="2">
         <p>
-          <Link to={home} className="fx-club-thread-link">
+          <Link to={home} className="fx-ui-accent">
             &larr; Back
           </Link>
         </p>
@@ -51,19 +60,44 @@ export function VideoRoom({
           <VideoCall
             call={door.call}
             onOver={door.onOver}
-            onEnd={door.host?.end}
-            onRemove={door.host?.remove}
+            hidden={hidden}
+            onFault={setFault}
+            onEnd={host ? () => ending.ask("all") : undefined}
+            onRemove={host ? ending.ask : undefined}
             actions={(person) =>
               person.id === viewerId ? null : (
                 <SafetyActions
                   person={{ id: person.id, username: null, displayName: person.name }}
                   targetType="video_call"
                   targetId={roomReportTarget(status.meetingId, person.id)}
+                  onBlocked={() => setHidden((was) => new Set(was).add(person.id))}
                 />
               )
             }
           />
-          <FormError error={door.host?.error} />
+          <FormError error={fault} />
+          <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
+          {host ? (
+            <ConfirmDialog
+              open={ending.subject !== null}
+              title={
+                ending.subject === "all"
+                  ? "End the call for everyone?"
+                  : `Remove ${ending.subject?.name ?? ""} from the call?`
+              }
+              body={[
+                ending.subject === "all"
+                  ? "Everyone leaves the room, and it does not open again."
+                  : "They leave at once and cannot come back in.",
+              ]}
+              action={ending.subject === "all" ? "End the call" : "Remove"}
+              perform={async () => {
+                const who = ending.subject;
+                if (who) must(await (who === "all" ? host.end() : host.remove(who.id)));
+              }}
+              {...ending.props}
+            />
+          ) : null}
         </Suspense>
       ) : (
         <div className="cap-stack" data-gap="3">

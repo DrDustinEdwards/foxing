@@ -15,8 +15,9 @@ describe("the features list", () => {
   const closed = NOT_OPEN.flatMap((f) => f.pages);
   const listed = [...shown, ...closed];
   const pages = paths(routes);
-  const skipped = (p: string) =>
-    NOT_FEATURES.some((n) => (n.endsWith("/*") ? p.startsWith(n.slice(0, -1)) : n === p));
+  const covers = (n: string, p: string) =>
+    n.endsWith("/*") ? p.startsWith(n.slice(0, -1)) : n === p;
+  const skipped = (p: string) => NOT_FEATURES.some((n) => covers(n, p));
 
   it("accounts for every page", () => {
     expect(pages.filter((p) => !listed.includes(p) && !skipped(p))).toEqual([]);
@@ -28,5 +29,6 @@ describe("the features list", () => {
 
   it("names only pages that exist", () => {
     expect(listed.filter((p) => !pages.includes(p))).toEqual([]);
+    expect(NOT_FEATURES.filter((n) => !pages.some((p) => covers(n, p)))).toEqual([]);
   });
 });

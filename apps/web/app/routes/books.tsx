@@ -18,17 +18,17 @@ type Filters = {
   subject?: string;
   era?: string;
   length?: string;
-  sort?: "title" | "year-desc" | "year-asc";
+  sort: "title" | "year-desc" | "year-asc";
   page: number;
 };
 
-export function parseFilters(url: URL): Filters {
+function parseFilters(url: URL): Filters {
   const p = url.searchParams;
   const sort = p.get("sort");
   return {
     subject: catalogRepo.toGenres([p.get("subject") ?? ""])[0],
-    era: p.get("era") || undefined,
-    length: p.get("length") || undefined,
+    era: catalogRepo.resolveEra(p.get("era"))?.slug,
+    length: catalogRepo.resolveLength(p.get("length"))?.slug,
     sort: sort === "year-desc" || sort === "year-asc" ? sort : "title",
     page: parsePage(p.get("page")),
   };
@@ -65,11 +65,11 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
     ? `${catalogRepo.genreLabel(filters.subject)} books`
     : "Browse the library";
   // Only a genre and its pages are indexed; era, length and sort are kept from crawlers in robots.txt (ROBOTS_DISALLOW).
-  // Each page is its own canonical, as Google's pagination guidance asks, never page 1.
-  const canonicalPath = query({ subject: filters.subject, page: filters.page }, {});
+  const canonicalPath = query({ subject: filters.subject, sort: "title", page: filters.page }, {});
   return [
     ...buildMeta({
-      title: filters.page > 1 ? `${label}, page ${filters.page}` : label,
+      title: label,
+      page: filters.page,
       description: `Browse ${formatCount(result.total)} readable classics on Foxing. Filter by genre, era, and length.`,
       pathname: location.pathname,
       canonical: absoluteUrl(canonicalPath),
@@ -105,7 +105,7 @@ function FacetLink({
 function FacetGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="3">
-      <p className="fx-books-caps">{label}</p>
+      <p className="group-label">{label}</p>
       <div className="cap-cluster" data-gap="3">
         {children}
       </div>
@@ -131,7 +131,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
           {/* Filters: plain links, no client JS, fully cacheable. A native disclosure, closed on a phone so the
               first books are on screen; from 40rem it is always open and its summary is hidden (styles/books.css). */}
           <details className="fx-books-filters">
-            <summary>
+            <summary className="fx-summary">
               Filter and sort
               {activeLabels.length ? (
                 <span className="cap-text" data-tone="dim" data-size="small">
@@ -179,7 +179,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                   </FacetLink>
                 ))}
               </FacetGroup>
-              <div className="fx-books-row">
+              <div className="fx-ruled fx-books-row">
                 <div className="cap-cluster" data-gap="3">
                   <span className="group-label">Sort</span>
                   {(
@@ -191,7 +191,7 @@ export default function Books({ loaderData }: Route.ComponentProps) {
                   ).map(([value, label]) => (
                     <FacetLink
                       key={value}
-                      active={(filters.sort ?? "title") === value}
+                      active={filters.sort === value}
                       to={query(filters, { sort: value === "title" ? null : value, page: null })}
                     >
                       {label}

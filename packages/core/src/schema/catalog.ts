@@ -176,18 +176,22 @@ export const externalBookClubPicks = sqliteTable(
   (t) => [index("external_picks_club_published_idx").on(t.clubId, t.isPublished)],
 );
 
-export const bookOfTheMonth = sqliteTable("book_of_the_month", {
-  id: idPk(),
-  bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
-  year: integer("year").notNull(),
-  month: integer("month").notNull(),
-  category: text("category"),
-  curatorNote: text("curator_note"),
-  amazonUrl: text("amazon_url"),
-  bookshopUrl: text("bookshop_url"),
-  isPublished: bool("is_published").notNull().default(false),
-  createdAt: createdAt(),
-});
+export const bookOfTheMonth = sqliteTable(
+  "book_of_the_month",
+  {
+    id: idPk(),
+    bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
+    year: integer("year").notNull(),
+    month: integer("month").notNull(),
+    category: text("category"),
+    curatorNote: text("curator_note"),
+    amazonUrl: text("amazon_url"),
+    bookshopUrl: text("bookshop_url"),
+    isPublished: bool("is_published").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("book_of_the_month_month_uq").on(t.year, t.month)],
+);
 
 export const journalPosts = sqliteTable(
   "journal_posts",

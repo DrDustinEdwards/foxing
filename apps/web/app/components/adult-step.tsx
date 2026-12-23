@@ -1,6 +1,8 @@
-// "I am 18 or over", asked before a step that takes money or is for adults.
+// "I am 18 or older", asked before a step that takes money or is for adults.
 import { useConfirmAdult } from "@foxing/client";
 import { FormError } from "~/components/ui";
+
+export const TO_PAY = "Paying needs you to be 18 or older.";
 
 export function AdultStep({ why, onConfirmed }: { why?: string; onConfirmed?: () => void }) {
   const confirmAdult = useConfirmAdult();
@@ -13,7 +15,7 @@ export function AdultStep({ why, onConfirmed }: { why?: string; onConfirmed?: ()
         disabled={confirmAdult.pending}
         onClick={() => void confirmAdult.run().then((done) => done && onConfirmed?.())}
       >
-        I am 18 or over
+        I am 18 or older
       </button>
       <FormError error={confirmAdult.error} />
     </div>

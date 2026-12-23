@@ -92,13 +92,12 @@ function Lead({ page }: { page: LeaderPage }) {
   const viewerId = authClient.useSession().data?.user.id ?? null;
   const [tab, setTab] = useState<Tab>("schedule");
   const { read, leading } = page;
-  const { isLeader, earns, undated } = leadFacts(page);
-  const state = STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state];
+  const { isLeader, earns, undated, state } = leadFacts(page);
 
   return (
     <>
       <Line tone="dim">
-        {state} · {count(read.seatsTaken, "seat")} taken
+        {STATE[state]} · {count(read.seatsTaken, "seat")} taken
         {read.publishedAt ? " · " : null}
         {read.publishedAt ? (
           <Text

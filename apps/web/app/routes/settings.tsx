@@ -1,4 +1,4 @@
-// Account settings (auth-gated, noindex). Every write shows a visible pending state and a role=alert error.
+// Account settings (auth-gated, noindex).
 import { readCapped } from "@dustinedwards/site-runtime/body";
 import { securityHistoryWords } from "@dustinedwards/site-runtime/sign-in-words";
 import {
@@ -9,13 +9,12 @@ import {
   securityHistory,
   signInMethods,
 } from "@dustinedwards/site-runtime/sign-in";
-import { billing, createDb, plusRepo, views } from "@foxing/core";
+import { billing, plusRepo, views } from "@foxing/core";
 import { formatDate, UNREADABLE } from "capsomer/behavior/time";
 import { useState } from "react";
 import { redirect } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Paywall } from "~/components/paywall";
-import { cloudflareContext } from "~/context";
 import { getAuth } from "~/lib/auth.server";
 import { requireProfile } from "~/lib/profile.server";
 import { Container, PageHeader } from "~/components/ui";
@@ -26,30 +25,30 @@ import {
   EmailSection,
   ProfileSection,
   UsernameSection,
-} from "../components/settings/account-sections";
-import { DangerSection } from "../components/settings/account-danger-section";
+} from "~/components/settings/account-sections";
+import { DangerSection } from "~/components/settings/account-danger-section";
 import {
   SecurityHistorySection,
   SessionsSection,
   SignInSection,
-} from "../components/settings/account-sign-in-sections";
+} from "~/components/settings/account-sign-in-sections";
 import {
   AppearanceSection,
   BillingSection,
   CloseFriendsSection,
   NotificationsSection,
   VisibilitySection,
-} from "../components/settings/preference-sections";
+} from "~/components/settings/preference-sections";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
+  const { env, db, user, profile } = await requireProfile(context, request);
   const isPlus = profile.subscriptionTier === "plus";
   const auth = await getAuth(env);
-  const [people, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
-    views.people(createDb(env.DB), user.id),
+  const [closeFriends, plus, passkeys, lastUsed, accounts, sessions, history] = await Promise.all([
+    views.people(db, user.id, "close"),
+    plusRepo.plusOrder(db, user.id),
     auth.api.listPasskeys({ headers: request.headers }),
     passkeyLastUsed(env.DB, user.id),
     auth.api.listUserAccounts({ headers: request.headers }),
@@ -59,7 +58,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   ]);
   const methods = signInMethods(env, { social: true });
   const linked = new Map(accounts.map((a) => [a.providerId, a.id]));
-  const { visibility, notificationPrefs } = views.myProfile(profile, null);
+  const { visibility, notificationPrefs, plusFrom } = views.myProfile(
+    profile,
+    plus?.provider ?? null,
+  );
   return {
     username: profile.username,
     userId: user.id,
@@ -71,15 +73,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     tier: isPlus ? ("plus" as const) : ("free" as const),
     canUpgrade: !isPlus && billing.stripeSettings(env) !== null,
     subscriptionStatus: profile.subscriptionStatus,
-    plusByStripe: (await plusRepo.plusProvider(createDb(env.DB), user.id)) === "stripe",
+    plusFrom,
+    plusEnds: plus?.ends ?? false,
     periodEndLabel: formatDate(profile.subscriptionPeriodEnd),
     visibility: visibility as Required<typeof visibility>,
-    people,
+    closeFriends,
     notifications: notificationPrefs,
     signIn: {
-      userId: user.id,
-      email: user.email,
-      displayName: profile.displayName ?? "",
       passkeys: passkeyRows(passkeys, lastUsed).map((p) => ({
         id: p.id,
         credentialId: passkeys.find((raw) => raw.id === p.id)?.credentialID ?? "",
@@ -118,8 +118,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 // Signs another device out by session id, so no session token reaches the page; a Better Auth write, not /api/v1.
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  await requireProfile(env, request);
+  const { env } = await requireProfile(context, request);
   const form = await readCapped(request, 4 * 1024);
   if (form === null)
     throw new Response("Payload Too Large", {
@@ -152,15 +151,16 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           <BillingSection
             tier={loaderData.tier}
             status={loaderData.subscriptionStatus}
-            byStripe={loaderData.plusByStripe}
+            from={loaderData.plusFrom}
+            ends={loaderData.plusEnds}
             periodEndLabel={loaderData.periodEndLabel}
             onUpgrade={loaderData.canUpgrade ? () => setPaywallOpen(true) : null}
           />
           <VisibilitySection initial={loaderData.visibility} />
           <NotificationsSection initial={loaderData.notifications} />
           <AppearanceSection />
-          <CloseFriendsSection people={loaderData.people} />
-          <SignInSection initial={loaderData.signIn} />
+          <CloseFriendsSection first={loaderData.closeFriends} />
+          <SignInSection initial={loaderData.signIn} who={loaderData} />
           <SessionsSection sessions={loaderData.sessions} />
           <SecurityHistorySection activity={loaderData.activity} />
           <DataSection fresh={loaderData.sessions !== null} />

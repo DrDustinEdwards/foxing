@@ -1,7 +1,7 @@
 import type { Db } from "../db";
 import { notificationType } from "../enums";
 import { announcements, profiles } from "../schema";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 
 /**
  * A notice from Foxing to one reader, or to every reader who is not suspended. One statement, so it reaches all of them or none. A type
@@ -21,28 +21,30 @@ export async function sendNotice(
   return meta.changes;
 }
 
+/** How many readers a notice to everyone reaches. */
+export const countNoticeReaders = (db: Db) => db.$count(profiles, eq(profiles.isSuspended, false));
+
 export type Announcement = typeof announcements.$inferSelect;
 
 export async function listAnnouncements(db: Db): Promise<Announcement[]> {
   return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(100);
 }
 
-/** The live announcement for a placement; window bounds (null = open-ended) are checked in JS to keep the null semantics readable. */
-export async function getActiveAnnouncement(
-  db: Db,
-  placement = "banner",
-): Promise<Announcement | null> {
+/** What readers are shown now: the newest active announcement of each placement, inside its dates when it has them. */
+export async function activeAnnouncements(db: Db): Promise<Announcement[]> {
   const now = new Date();
   const rows = await db
     .select()
     .from(announcements)
-    .where(and(eq(announcements.isActive, true), eq(announcements.placement, placement)))
-    .orderBy(desc(announcements.createdAt))
-    .limit(10);
-  const live = rows.find(
-    (a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt >= now),
-  );
-  return live ?? null;
+    .where(
+      and(
+        eq(announcements.isActive, true),
+        or(isNull(announcements.startsAt), lte(announcements.startsAt, now)),
+        or(isNull(announcements.endsAt), gte(announcements.endsAt, now)),
+      ),
+    )
+    .orderBy(desc(announcements.createdAt));
+  return rows.filter((a, i) => rows.findIndex((b) => b.placement === a.placement) === i);
 }
 
 export type AnnouncementInput = {

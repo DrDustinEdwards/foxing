@@ -1,10 +1,10 @@
 // Lists are of catalog books alone; the reads of one book (getBookByIdOrSlug, getBookById) return any kind its viewer may see, and
 // the caller decides. Readability is derived (catalog AND epub_url), never a column.
-import { and, asc, type Column, desc, eq, gt, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, type Column, desc, eq, gt, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { clampPageSize } from "./page-size";
-import { type Db, inList } from "../../db";
+import { type Db, inList, notInList } from "../../db";
 import { bookAwards, books, userBooks } from "../../schema";
 import { resolveEra, resolveLength, toGenres } from "./facets";
 
@@ -229,7 +229,7 @@ export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<Bo
 type RelatedRow = Parameters<typeof toCard>[0];
 
 export async function getNextInSeries(db: Db, book: Book): Promise<BookCard | null> {
-  if (!book.seriesName || book.seriesOrder == null) return null;
+  if (!book.seriesName) return null;
   const rows = await db
     .select(CARD_COLUMNS)
     .from(books)
@@ -237,10 +237,11 @@ export async function getNextInSeries(db: Db, book: Book): Promise<BookCard | nu
       and(
         eq(books.seriesName, book.seriesName),
         eq(books.sourceType, "catalog"),
-        gt(books.seriesOrder, book.seriesOrder),
+        ne(books.id, book.id),
+        book.seriesOrder == null ? undefined : gt(books.seriesOrder, book.seriesOrder),
       ),
     )
-    .orderBy(asc(books.seriesOrder))
+    .orderBy(sql`${books.seriesOrder} ASC NULLS LAST`)
     .limit(1);
   return rows[0] ? toCard(rows[0]) : null;
 }
@@ -292,11 +293,11 @@ export async function listStarterBooks(db: Db, limit = 6): Promise<BookCard[]> {
   return rows.map(toCard);
 }
 
-/** Catalog books missing any of the given cached-generator actions, oldest-updated first. Action names are passed in to keep this repo decoupled from the companion registry. */
+/** Catalog books missing any of the given cached-generator actions: among `only` when given, and never one in `skip`. Action names are passed in to keep this repo decoupled from the companion registry. */
 export async function findBooksNeedingCache(
   db: Db,
   actionNames: readonly string[],
-  limit: number,
+  { limit, only, skip = [] }: { limit: number; only?: string[]; skip?: string[] },
 ): Promise<Book[]> {
   const rows = await db
     .select()
@@ -308,6 +309,8 @@ export async function findBooksNeedingCache(
           SELECT COUNT(*) FROM book_ai_cache
           WHERE book_ai_cache.book_id = ${books.id} AND ${inList(sql`book_ai_cache.action`, actionNames)}
         ) < ${actionNames.length}`,
+        only && inList(books.id, only),
+        notInList(books.id, skip),
       ),
     )
     // Any of them, so a book whose generation keeps failing does not hold up the ones behind it.

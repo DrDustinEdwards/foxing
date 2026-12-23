@@ -11,17 +11,12 @@ const HUBS = [
   {
     path: "/awards",
     title: "Awards",
-    description: "Nobel, Pulitzer, Newbery and other award-winning classics.",
+    description: "Nobel, Pulitzer, Newbery, and other award-winning classics.",
   },
   {
     path: "/picks",
     title: "Picks",
-    description: "Every pick from Oprah, Reese, Jenna, Belletrist and other clubs.",
-  },
-  {
-    path: "/book-of-the-month",
-    title: "Book of the month",
-    description: "Foxing's own monthly pick.",
+    description: "Picks from Oprah, Reese, Jenna, Belletrist, and other clubs.",
   },
   {
     path: "/journal",
@@ -31,7 +26,7 @@ const HUBS = [
   {
     path: "/guide",
     title: "Guide",
-    description: "How to find books, track reading, join clubs and follow readers.",
+    description: "How to find books, track reading, join clubs, and follow readers.",
   },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
   {

@@ -66,6 +66,21 @@ export function fromLeader(t: Pick<TodayRead, "hasIntro" | "leaderNoteCount">): 
   return added.length > 0 ? `From the leader: ${added.join(" and ")}.` : null;
 }
 
+export function timeOfDay(hour: number): string {
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
+/** "The next chapter opens Wednesday at 6:00 AM.", on the clock of the device that shows it; null when none is to come. */
+export function opensLine(t: Pick<TodayRead, "chapter" | "nextOpensAt">): string | null {
+  if (t.nextOpensAt === null) return null;
+  const at = new Date(t.nextOpensAt);
+  const day = at.toLocaleDateString(undefined, { weekday: "long" });
+  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return `${t.chapter ? "The next chapter opens" : "The first chapter opens"} ${day} at ${time}.`;
+}
+
 /** What happens to a read or club nobody takes over when its leader deletes their account; null when somebody does. */
 export function endsWithAccount(club: ClubHandover, successor: string | null): string | null {
   if (successor) return null;

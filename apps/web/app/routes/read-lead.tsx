@@ -1,5 +1,6 @@
 import { usePublishRead, useReadPage } from "@foxing/client";
 import { type LeaderPage, leadFacts } from "@foxing/client/lead";
+import { count } from "@foxing/client/read-words";
 import type { ReadLeading, ReadState } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "capsomer/react/tabs";
@@ -10,13 +11,12 @@ import { LeadPeople } from "~/components/reads/lead-people";
 import { LeadReports } from "~/components/reads/lead-reports";
 import { LeadSchedule } from "~/components/reads/lead-schedule";
 import { Container, EmptyState, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { loadLeaderPage } from "~/lib/reads.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/read-lead";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  return loadLeaderPage(context.get(cloudflareContext).env, request, params.slug);
+  return loadLeaderPage(context, request, params.slug);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -47,7 +47,7 @@ const NEEDS: Record<ReadLeading["publishNeeds"][number], React.ReactNode> = {
   ),
   adult: (
     <>
-      A read with a price needs you to confirm you are 18 or over, under{" "}
+      A read with a price needs you to confirm you are 18 or older, under{" "}
       <Link to="/payouts">Payouts</Link>.
     </>
   ),
@@ -84,8 +84,8 @@ function Publish({
       )}
       {undated > 0 ? (
         <p className="cap-text" data-size="small" data-tone="crit">
-          {undated} {undated === 1 ? "chapter has" : "chapters have"} no date yet and will not open
-          until given one, under Schedule.
+          {count(undated, "chapter has", "chapters have")} no date yet and will not open until given
+          one, under Schedule.
         </p>
       ) : null}
       <div>
@@ -119,7 +119,7 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
   }
   const page = live as LeaderPage;
   const { read, leading } = page;
-  const { isLeader, earns, undated } = leadFacts(page);
+  const { isLeader, earns, undated, state } = leadFacts(page);
   const path = `/reads/${read.slug ?? read.id}`;
 
   return (
@@ -132,12 +132,11 @@ export default function ReadLead({ loaderData, params }: Route.ComponentProps) {
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {read.club ? (
               <>
-                <Link to={`/clubs/${read.club.slug}`}>{read.club.name}</Link>
+                <Link to={`/clubs/${read.club.slug ?? read.club.id}`}>{read.club.name}</Link>
                 {" · "}
               </>
             ) : null}
-            {STATE[read.state === "finished" && !read.finishedAt ? "running" : read.state]} ·{" "}
-            {read.seatsTaken} {read.seatsTaken === 1 ? "seat" : "seats"} taken
+            {STATE[state]} · {count(read.seatsTaken, "seat")} taken
             {!read.publishedAt ? null : (
               <>
                 {" · "}

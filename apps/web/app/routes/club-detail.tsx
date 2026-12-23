@@ -28,6 +28,7 @@ import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/club-detail";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   // A link-only club opens to a person who is not in it only with its code.
@@ -37,7 +38,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     affiliate: affiliateConfig(env),
     isAdmin: (email) => isAdminEmail(env, email),
   });
-  // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
+  // Signed out, only a listed club opens; anything else asks for the sign-in first.
   if (!reader) {
     if (page?.club.visibility !== "public") throw redirect(signInFrom(request));
     return {
@@ -69,10 +70,10 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 /** Search engines may find a club only when anyone may open it, and never by a link that carries its code. */
 export function meta({ loaderData, location }: Route.MetaArgs) {
   const club = loaderData?.page.club;
-  const title = `${club?.name ?? "Book club"} | Foxing`;
+  const title = club?.name ?? "Book club";
   return club?.visibility === "public" && !location.search
     ? buildMeta({ title, description: club.about ?? undefined, pathname: location.pathname })
-    : noindexPageMeta(title);
+    : noindexPageMeta(`${title} | Foxing`);
 }
 
 type PublicProps = { page: BookClubPublicPage; code?: string; adult: boolean };
@@ -165,12 +166,13 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
               </div>
             )}
             <GetTheBook page={page} />
-            {leads ? <PickBook clubId={club.id} slug={club.slug ?? club.id} /> : null}
+            {leads ? <PickBook clubId={club.id} slug={slug} /> : null}
           </section>
           <ThreadsSection
             readId={club.id}
             base={`/reads/${slug}`}
             threads={page.threads}
+            nextCursor={page.nextCursor}
             canWrite={may("post")}
             leads={leads}
           />
@@ -277,5 +279,3 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

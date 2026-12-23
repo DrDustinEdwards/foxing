@@ -110,7 +110,7 @@ async function readerMarks(db: Db, viewerId: string, bookIds: string[]) {
   };
 }
 
-function seatIn(read: ReadRow, member: SeatRow) {
+export function seatState(read: ReadRow, member: SeatRow) {
   const leads =
     !!member && isActiveMember(member.status) && canModerate(member.role as ClubMemberRole);
   // A draft is its leaders' alone until it is published.
@@ -298,7 +298,7 @@ async function groupGate(
     marks: Awaited<ReturnType<typeof readerMarks>>;
   },
 ): Promise<ReadGate> {
-  const { leads, seat } = seatIn(read, member);
+  const { leads, seat } = seatState(read, member);
   const classic = !!book && bookKind(book) === "classic";
   const elsewhere =
     book && bookKind(book) === "release" && book.addedBy !== read.creatorId
@@ -379,7 +379,7 @@ export async function bookAccess(
         eq(clubs.creatorId, book.addedBy),
       ),
     );
-  const held = seats.map((s) => ({ read: s.read, ...seatIn(s.read, s) })).filter((s) => s.seat);
+  const held = seats.map((s) => ({ read: s.read, ...seatState(s.read, s) })).filter((s) => s.seat);
   if (held.length === 0) return onPage;
   if (held.some((s) => s.leads)) return "all";
 

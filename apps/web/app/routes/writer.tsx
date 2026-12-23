@@ -20,6 +20,7 @@ import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/writer";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, env } = loaderBase(context, request);
@@ -82,7 +83,7 @@ function Book({
           {book.chapters.map((c) => {
             const day = chapterDay(c, page);
             return (
-              <li key={c.chapterId} className="fx-club-schedule-card-4">
+              <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
                 {c.isOpen ? (
                   <Link to={`/read/${book.book.slug}?chapter=${c.chapterId}`}>{c.title}</Link>
                 ) : (
@@ -91,7 +92,7 @@ function Book({
                   </span>
                 )}
                 {day ? (
-                  <span className="fx-club-schedule-caps">
+                  <span className="fx-caps-wide">
                     {day.own ? (
                       <Time at={day.at} format="date" />
                     ) : day.at ? (
@@ -221,5 +222,3 @@ export default function Writer({ loaderData, params }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

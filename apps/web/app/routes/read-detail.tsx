@@ -5,6 +5,7 @@ import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/type
 import { Link } from "capsomer/react/link";
 import { redirect } from "react-router";
 import { Time } from "capsomer/react/time";
+import { BuyLinks } from "~/components/clubs/club-links";
 import { PaidNote } from "~/components/reads/paid-note";
 import { PageShell } from "~/components/page-shell";
 import { Join } from "~/components/reads/join";
@@ -19,11 +20,13 @@ import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { pageBilling } from "~/lib/reads.server";
+import { opensInReader } from "@foxing/client/book-links";
 import { personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
 import { noindexPageMeta } from "~/lib/seo";
 import { UpdateCard } from "~/components/update-card";
 import type { Route } from "./+types/read-detail";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   // A link-only read opens to a person without a seat only with its code.
@@ -33,7 +36,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),
   });
-  // Signed out, only a listed read opens; anything else asks for the sign-in first, as every read page once did.
+  // Signed out, only a listed read opens; anything else asks for the sign-in first.
   if (!reader) {
     if (page?.read.visibility !== "public") throw redirect(signInFrom(request));
     return { page, code, adult: false, signIn: signInFrom(request), viewerId: "" };
@@ -82,15 +85,7 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
       )}
       {page.buys.length > 0 ? (
         <p className="cap-text" data-size="small" data-face="ui">
-          Get the book:{" "}
-          {page.buys.map((b, i) => (
-            <span key={b.url}>
-              {i > 0 ? " · " : ""}
-              <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
-                {b.label}
-              </a>
-            </span>
-          ))}
+          Get the book: <BuyLinks links={page.buys} />
         </p>
       ) : null}
       <section className="cap-stack" data-gap="4">
@@ -99,10 +94,10 @@ function PublicRead({ page, code, adult, signIn }: PublicProps & { signIn: strin
         </h2>
         <ol className="cap-stack" data-gap="2">
           {page.chapters.map((c) => (
-            <li key={c.chapterId} className="fx-club-schedule-card-4">
+            <li key={c.chapterId} className="fx-between fx-club-schedule-card-4">
               <span className="cap-text">{c.title}</span>
               {c.opensAt ? (
-                <span className="fx-club-schedule-caps">
+                <span className="fx-caps-wide">
                   <Time at={c.opensAt} format="date" />
                 </span>
               ) : null}
@@ -134,7 +129,7 @@ function ChapterRow({
     "No date yet"
   );
   return (
-    <li className="fx-club-schedule-card-4">
+    <li className="fx-between fx-club-schedule-card-4">
       {chapter.isOpen ? (
         <Link to={`/reads/${slug}/chapters/${chapter.chapterId}`}>{chapter.title}</Link>
       ) : (
@@ -142,7 +137,7 @@ function ChapterRow({
           {chapter.title}
         </span>
       )}
-      <span className="fx-club-schedule-caps">
+      <span className="fx-caps-wide">
         {state}
         {group ? ` · ${group}` : ""}
       </span>
@@ -196,7 +191,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
                 Chapters
               </h2>
               {page.streak ? (
-                <span className="fx-club-schedule-caps">{page.streak} in a row on time</span>
+                <span className="fx-caps-wide">{page.streak} in a row on time</span>
               ) : null}
             </div>
             {chapters.length === 0 ? (
@@ -215,6 +210,7 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
             readId={read.id}
             base={`/reads/${slug}`}
             threads={page.threads}
+            nextCursor={page.nextCursor}
             canWrite={canWrite}
             leads={leads}
           />
@@ -266,7 +262,7 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
               {/* A writer's release has no catalog page: its name opens the book. */}
               <Link
                 to={
-                  read.book.slug.includes("_")
+                  opensInReader(read.book.slug)
                     ? `/read/${read.book.slug}?read=${read.id}`
                     : `/books/${read.book.slug}`
                 }
@@ -303,5 +299,3 @@ export default function ReadDetail({ loaderData, params }: Route.ComponentProps)
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

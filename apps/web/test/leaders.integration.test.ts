@@ -5,28 +5,29 @@ import {
   DISPUTE_FEE_CENTS,
   LEADER_SHARE_PERCENT,
   MIN_PAYOUT_CENTS,
+  PAYOUT_AT_LEAST_DAYS,
 } from "@foxing/core/billing/config";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   buySeat,
-  db,
   fakeStripe,
-  json,
   leaderOf,
   orderOf,
   paymentsOf,
   paid,
   post,
-  seatOf,
-  seedRead,
+  pricedRead,
   startSeat,
   sweep,
 } from "./money";
-import { callApi, seedUser } from "./test-api";
+import Terms from "../app/routes/terms";
+import { callApi, seedUser, DAY, db, json, seatOf, wipe } from "./test-api";
 
 /** Stripe says the school's invoice for 30 seats is paid, with this much charged at Stripe; the class then has its seats. */
 async function invoicePaid(f: Fake, orderId: string, cents: number) {
@@ -40,11 +41,12 @@ async function invoicePaid(f: Fake, orderId: string, cents: number) {
   expect(read.seatsPaid).toBe(30);
 }
 
+beforeEach(wipe);
+
 describe("a class", () => {
   it("is paid for by its leader, who is not then paid for it", async () => {
     const f = fakeStripe();
-    await seedRead("c1", { priceKind: "group", priceCents: 800 });
-    await adult("reader");
+    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
     expect((await post(f, "/reads/c1/checkout", "leader")).status).toBe(422);
     const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
     expect(f.asked.sessions[0]).toMatchObject({ quantity: 25, line: { amountCents: 800 } });
@@ -62,7 +64,7 @@ describe("a class", () => {
 
   it("can be invoiced to a school, which pays the leader", async () => {
     const f = fakeStripe();
-    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
     await adult("reader");
     const invoice = {
       payerName: "Lincoln High",
@@ -96,7 +98,7 @@ describe("a class", () => {
 
   it("gets its seats when the school pays by check and the invoice is marked paid at Stripe", async () => {
     const f = fakeStripe();
-    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
     const invoice = {
       payerName: "Lincoln High",
       payerEmail: "office@lincoln.example",
@@ -163,7 +165,7 @@ describe("a leader", () => {
 
   it("sees what a read has earned, and nobody else does", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const kept = await buySeat(f, "r1", "one");
     const back = await buySeat(f, "r1", "two");
     await post(f, `/orders/${back}/refund`, "leader");
@@ -201,7 +203,7 @@ describe("a leader", () => {
 
   it("is paid out at most once a month, once enough is waiting", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const now = new Date("2027-02-10T09:00:00Z");
     f.set.balanceCents = 4999;
     expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 0 });
@@ -234,9 +236,26 @@ describe("a leader", () => {
     expect(LEADER_MONEY_WORDS.givenBack).toContain(dollars(DISPUTE_FEE_CENTS) + " more");
   });
 
+  it("is promised in the terms what the money code does; a change there needs 30 days' notice first", () => {
+    const router = createMemoryRouter([{ id: "root", path: "/", Component: Terms }]);
+    const text = renderToStaticMarkup(createElement(RouterProvider, { router }))
+      .replaceAll("&#x27;", "'")
+      .replaceAll(/<[^>]+>/g, "");
+    for (const promise of [
+      "You get 90% of what is left and Foxing keeps 10%.",
+      "can change the 90% share",
+      "when you are owed $50 or more",
+      "the bank's $15 dispute fee",
+      "in full for seven days, if you",
+      "your money back within seven days if",
+    ])
+      expect(text).toContain(promise);
+    expect(PAYOUT_AT_LEAST_DAYS).toBe(365); // "paid at least once a year"
+  });
+
   it("is paid less than the minimum once a year has passed with no payout", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     f.set.balanceCents = 1200;
     f.set.payoutList = [SENT];
     expect(await leaderDomain.payLeaders(f.m, new Date("2028-02-11T09:00:00Z"))).toEqual({
@@ -255,7 +274,7 @@ describe("a leader", () => {
 
   it("is never paid out a share that is owed back to a refunded buyer", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     // Refunded the next day: the share is in the leader's Stripe balance but not yet available, so Stripe will not take it back.
     f.set.refuseReversal = true;
@@ -290,9 +309,9 @@ describe("a leader", () => {
 describe("the nightly compare", () => {
   it("corrects what a missed event left wrong", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
-    await seedRead("r2", { priceKind: "monthly" });
+    await pricedRead("r2", { priceKind: "monthly" });
     await db().insert(schema.orders).values({
       id: "o_monthly",
       userId: "reader",
@@ -322,7 +341,7 @@ describe("the nightly compare", () => {
 
   it("goes on past a row Stripe cannot read, and sees a leader's account Stripe has stopped", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const lost = await buySeat(f, "r1", "one");
     const kept = await buySeat(f, "r1", "two");
     const read = f.client.getPayment;

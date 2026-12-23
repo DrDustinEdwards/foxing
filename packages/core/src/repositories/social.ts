@@ -1,5 +1,6 @@
 // Social data access: follows, close_friends, reading lists and the activity_events feed query. No authorization or event emission (domain/social.ts).
-import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import type { PeopleList } from "@foxing/types";
 import { type Db, inList, olderThan } from "../db";
 import { uniqueSlug } from "@drdustinedwards/site-helpers/slug";
 import {
@@ -8,10 +9,12 @@ import {
   closeFriends,
   follows,
   notifications,
+  profiles,
   readingListBooks,
   readingLists,
 } from "../schema";
 import { visibleTo } from "./catalog/books";
+import { SUMMARY } from "./profiles";
 import { DAY_MS } from "../time";
 
 export type ReadingList = typeof readingLists.$inferSelect;
@@ -57,21 +60,11 @@ export async function listFollowerIds(db: Db, userId: string): Promise<string[]>
   return rows.map((r) => r.id);
 }
 
-export async function countFollowers(db: Db, userId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(follows)
-    .where(eq(follows.followingId, userId));
-  return row?.n ?? 0;
-}
+export const countFollowers = (db: Db, userId: string): Promise<number> =>
+  db.$count(follows, eq(follows.followingId, userId));
 
-export async function countFollowing(db: Db, userId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(follows)
-    .where(eq(follows.followerId, userId));
-  return row?.n ?? 0;
-}
+export const countFollowing = (db: Db, userId: string): Promise<number> =>
+  db.$count(follows, eq(follows.followerId, userId));
 
 // close_friends is a one-directional list the owner curates (friend_id is granted the owner's friends-only content): NOT symmetric, not the follows graph.
 
@@ -102,6 +95,46 @@ export async function listCloseFriendIds(db: Db, userId: string): Promise<string
     .where(eq(closeFriends.userId, userId));
   return rows.map((r) => r.id);
 }
+
+/** Where each of a reader's lists is kept: the table, whose list a row is on, and who the row names. */
+const PEOPLE = {
+  following: { table: follows, owner: follows.followerId, person: follows.followingId },
+  followers: { table: follows, owner: follows.followingId, person: follows.followerId },
+  close: { table: closeFriends, owner: closeFriends.userId, person: closeFriends.friendId },
+};
+
+export async function listPeople(
+  db: Db,
+  userId: string,
+  list: PeopleList,
+  limit: number,
+  offset: number,
+) {
+  const { table, owner, person } = PEOPLE[list];
+  const followed = db
+    .select({ id: follows.followingId })
+    .from(follows)
+    .where(eq(follows.followerId, userId));
+  const close = db
+    .select({ id: closeFriends.friendId })
+    .from(closeFriends)
+    .where(eq(closeFriends.userId, userId));
+  return db
+    .select({
+      ...SUMMARY,
+      isFollowing: inArray(profiles.id, followed).mapWith(Boolean) as SQL<boolean>,
+      isClose: inArray(profiles.id, close).mapWith(Boolean) as SQL<boolean>,
+    })
+    .from(table)
+    .innerJoin(profiles, eq(profiles.id, person))
+    .where(eq(owner, userId))
+    .orderBy(desc(table.createdAt), profiles.id)
+    .limit(limit)
+    .offset(offset);
+}
+
+export const countPeople = (db: Db, userId: string, list: PeopleList): Promise<number> =>
+  db.$count(PEOPLE[list].table, eq(PEOPLE[list].owner, userId));
 
 export async function listCloseFriendOfIds(db: Db, viewerId: string): Promise<string[]> {
   const rows = await db

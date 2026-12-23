@@ -10,13 +10,8 @@
 }
 
 /* The filters' disclosure: a native details whose summary reads as a control, the active filters beside it.
-   Closed, a phone shows one row instead of the four groups above the first book. Capsomer's disclosure.css is
-   2.4 kB gzip for this one summary, so the few rules it needs are here. */
+   Closed, a phone shows one row instead of the four groups above the first book. */
 .fx-books-filters > summary {
-  padding-block: var(--space-3);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-
   & > span {
     margin-inline-start: var(--space-3);
   }

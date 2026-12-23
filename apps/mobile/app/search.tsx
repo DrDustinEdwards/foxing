@@ -1,11 +1,11 @@
-import { useLibrary, useSearch, useSetBookStatus } from "@foxing/client";
+import { useBookStatuses, useSearch, useSetBookStatus } from "@foxing/client";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 import { type Href, useRouter } from "expo-router";
 import { MagnifyingGlass, X as XIcon } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
-import { shelfLabel } from "@/components/library/library-types";
+import { SHELF_LABELS } from "@foxing/types";
 import {
   AuthorResult,
   BookResult,
@@ -60,7 +60,6 @@ function useRecent() {
 export default function SearchScreen() {
   const colors = useColors();
   const router = useRouter();
-  const library = useLibrary();
   const setBookStatus = useSetBookStatus();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
@@ -75,7 +74,7 @@ export default function SearchScreen() {
   const people = shown("people");
   const clubs = shown("clubs");
   const found = books.length + authors.length + people.length + clubs.length;
-  const shelves = new Map(library.data?.map((e) => [e.bookId, shelfLabel(e.status)]));
+  const statuses = useBookStatuses().data ?? {};
 
   const open = (name: string, href: Href) => {
     remember(name);
@@ -156,7 +155,7 @@ export default function SearchScreen() {
               <BookResult
                 key={b.id}
                 hit={b}
-                shelf={shelves.get(b.id)}
+                shelf={SHELF_LABELS[statuses[b.id]]}
                 onPress={() => open(b.title, `/book/${b.slug}`)}
                 onAdd={() => setBookStatus.fire({ bookId: b.id, status: "want", book: b })}
               />

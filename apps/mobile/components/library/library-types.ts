@@ -1,21 +1,18 @@
+import { SHELF_LABELS } from "@foxing/types";
 import type * as W from "@foxing/types";
 
 export type ShelfKey =
   | { kind: "status"; status: W.ShelfStatus; label: string }
   | { kind: "custom"; shelfId: string; label: string };
 
-export const STATUS_SHELVES: Array<{ status: W.ShelfStatus; label: string }> = [
-  { status: "reading", label: "Reading" },
-  { status: "paused", label: "Paused" },
-  { status: "want", label: "Want to Read" },
-  { status: "finished", label: "Finished" },
-  { status: "abandoned", label: "Abandoned" },
-];
+const SHELF_ORDER: W.ShelfStatus[] = ["reading", "paused", "want", "finished", "abandoned"];
 
-export const shelfLabel = (status: W.ShelfStatus) =>
-  STATUS_SHELVES.find((s) => s.status === status)!.label;
+export const STATUS_SHELVES = SHELF_ORDER.map((status) => ({
+  status,
+  label: SHELF_LABELS[status],
+}));
 
-export type SortKey = "updated" | "title" | "author";
+export type SortKey = Exclude<W.LibrarySort, "finished">;
 
 export const SORT_OPTIONS: Array<{ id: SortKey; label: string }> = [
   { id: "updated", label: "Recently updated" },

@@ -1,12 +1,10 @@
 import { env } from "cloudflare:test";
-import { createDb, schema, syncRepo } from "@foxing/core";
+import { schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db, wipe } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
-
-const db = () => createDb(env.DB);
 
 async function push(user: string, ops: unknown[]) {
   const res = await call("/sync", { method: "POST", user, body: { ops } });
@@ -53,27 +51,7 @@ const storeFails = (table: string) =>
 const storeWorks = () => env.DB.prepare("DROP TRIGGER store_down").run();
 
 describe("sync API (web -> api -> core -> D1)", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.pushTokens,
-      schema.notifications,
-      schema.annotations,
-      schema.diaryEntries,
-      schema.vocabulary,
-      schema.readingSessions,
-      schema.readThroughs,
-      schema.userBooks,
-      schema.activityEvents,
-      schema.books,
-      schema.profiles,
-      schema.user,
-      schema.readingStreaks,
-      schema.syncChanges,
-    ]) {
-      await d.delete(t);
-    }
-  });
+  beforeEach(wipe);
 
   it("create is applied, and a replayed create is an idempotent no-op", async () => {
     await seedUser("alice");
@@ -344,60 +322,55 @@ describe("sync API (web -> api -> core -> D1)", () => {
     expect(row.userId).toBe("alice");
   });
 
-  type Pull = {
-    cursor: number;
-    full: boolean;
-    more: boolean;
-    changes: Record<string, { id?: string; bookId?: string; updatedAt?: unknown }[]>;
-    deleted: Record<string, string[]>;
-  };
-  const pull = async (user: string, since: number) =>
-    (await (await call(`/sync?since=${since}`, { user })).json()) as Pull;
+  it("another reader's rows are out of reach by their ids, and the answer is final", async () => {
+    await seedUser("alice");
+    await seedUser("bob");
+    await seedBook("b1");
+    const payloads = {
+      annotation: { bookId: "b1", type: "note", body: "mine" },
+      diary: { bookId: "b1", review: "mine" },
+      vocabulary: { word: "mine", definition: "n." },
+      session: { bookId: "b1", startedAt: 100, pagesRead: 5 },
+    };
+    const ops = (verb: string, clientTs: number, change = {}) =>
+      Object.entries(payloads).map(([resource, payload]) => ({
+        id: `${resource}-1`,
+        resource,
+        verb,
+        clientTs,
+        payload: { ...payload, ...change },
+      }));
+    const rows = () =>
+      Promise.all(
+        [schema.annotations, schema.diaryEntries, schema.vocabulary, schema.readingSessions].map(
+          (t) => db().select().from(t),
+        ),
+      );
+    await push("alice", ops("create", 100));
+    const before = await rows();
+    expect(before.map((r) => r.length)).toEqual([1, 1, 1, 1]);
+    const theirs = { body: "bob's", review: "bob's", word: "bob's", pagesRead: 99 };
+    for (const verb of ["create", "update", "delete"]) {
+      const { results } = await push("bob", ops(verb, 200, theirs));
+      expect(
+        results.map((r) => r.status),
+        verb,
+      ).toEqual(["skipped", "skipped", "skipped", "skipped"]);
+      for (const r of results) expect(r, `${verb} ${r.id}`).not.toHaveProperty("retry");
+    }
+    expect(await rows()).toEqual(before);
+    // Nor did the session count toward Bob's streak.
+    expect((await db().select().from(schema.readingStreaks)).map((r) => r.userId)).toEqual([
+      "alice",
+    ]);
+  });
+
   const annOp = (id: string, clientTs: number, verb = "create") => ({
     id,
     resource: "annotation",
     verb,
     clientTs,
     payload: { bookId: "b1", type: "highlight", color: "yellow", quote: id },
-  });
-
-  it("GET /sync with no cursor sends everything and a server-assigned cursor", async () => {
-    await seedUser("alice");
-    await seedBook("b1");
-    await push("alice", [annOp("ann-p", 10_000)]);
-    const body = await pull("alice", 0);
-    expect(body.full).toBe(true);
-    expect(body.changes.annotation).toHaveLength(1);
-    expect(body.cursor).toBeGreaterThan(0);
-    expect(body.cursor).toBeLessThan(1_000_000);
-  });
-
-  it("a row pushed late with an old client time still reaches a device that already pulled", async () => {
-    await seedUser("alice");
-    await seedBook("b1");
-    await push("alice", [annOp("ann-first", Date.now())]);
-    const first = await pull("alice", 0);
-    // An offline phone comes online and pushes an edit it made last week.
-    await push("alice", [annOp("ann-late", Date.now() - 7 * 86_400_000)]);
-    const next = await pull("alice", first.cursor);
-    expect(next.full).toBe(false);
-    expect(next.changes.annotation.map((r) => r.id)).toEqual(["ann-late"]);
-    expect(next.cursor).toBeGreaterThan(first.cursor);
-  });
-
-  it("a delete reaches other devices as a key, and a web delete does too", async () => {
-    await seedUser("alice");
-    await seedBook("b1");
-    await push("alice", [annOp("ann-d", Date.now()), annOp("ann-w", Date.now())]);
-    const first = await pull("alice", 0);
-    await push("alice", [
-      { id: "ann-d", resource: "annotation", verb: "delete", clientTs: Date.now() },
-    ]);
-    // A write that bypasses the push path (the web app) is logged by the same triggers.
-    await db().delete(schema.annotations).where(eq(schema.annotations.id, "ann-w"));
-    const next = await pull("alice", first.cursor);
-    expect(next.changes.annotation).toHaveLength(0);
-    expect(next.deleted.annotation?.sort()).toEqual(["ann-d", "ann-w"]);
   });
 
   it("a shelf change queued offline is stamped and announced like PUT /library, at the reader's time", async () => {
@@ -421,54 +394,6 @@ describe("sync API (web -> api -> core -> D1)", () => {
     // Finishing again is not announced twice.
     await push("alice", [shelfOp("sh-3", at + 2000, "finished")]);
     expect(await eventTypes("alice")).toHaveLength(2);
-  });
-
-  it("a user_book delete comes back as the book id", async () => {
-    await seedUser("alice");
-    await seedBook("b1");
-    await push("alice", [
-      {
-        id: "ub1",
-        resource: "user_book",
-        verb: "create",
-        clientTs: Date.now(),
-        payload: { bookId: "b1", status: "want" },
-      },
-    ]);
-    const first = await pull("alice", 0);
-    expect(first.changes.user_book).toHaveLength(1);
-    await push("alice", [
-      {
-        id: "ub1",
-        resource: "user_book",
-        verb: "delete",
-        clientTs: Date.now(),
-        payload: { bookId: "b1" },
-      },
-    ]);
-    const next = await pull("alice", first.cursor);
-    expect(next.deleted.user_book).toEqual(["b1"]);
-  });
-
-  it("another user's changes never appear", async () => {
-    await seedUser("alice");
-    await seedUser("bob");
-    await seedBook("b1");
-    await push("bob", [annOp("ann-bob", Date.now())]);
-    const body = await pull("alice", 0);
-    expect(body.changes.annotation).toHaveLength(0);
-    const next = await pull("alice", body.cursor);
-    expect(next.changes.annotation).toHaveLength(0);
-    expect(next.deleted).toEqual({});
-  });
-
-  it("an old millisecond cursor is treated as a full pull, not as 'nothing new'", async () => {
-    await seedUser("alice");
-    await seedBook("b1");
-    await push("alice", [annOp("ann-m", Date.now())]);
-    const body = await pull("alice", Date.now());
-    expect(body.full).toBe(true);
-    expect(body.changes.annotation).toHaveLength(1);
   });
 
   it("a client time far in the future is clamped so it cannot win every later edit", async () => {
@@ -547,34 +472,20 @@ describe("sync API (web -> api -> core -> D1)", () => {
     await storeWorks();
     expect((await push("alice", [op])).results[0]).toMatchObject({ status: "applied" });
     const [streak] = await db().select().from(schema.readingStreaks);
-    expect(streak.currentStreak).toBeGreaterThan(0);
+    // The try that failed counted nothing: the five pages are there once.
+    expect(streak).toMatchObject({ currentStreak: 1, totalPagesRead: 5 });
   });
 
-  it("pruning keeps the newest log entry and drops old ones", async () => {
+  it("pruning drops the change log's old entries", async () => {
     await seedUser("alice");
     await seedBook("b1");
     await push("alice", [annOp("ann-1", Date.now()), annOp("ann-2", Date.now())]);
     const old = Date.now() - 40 * 86_400_000;
-    await env.DB.prepare("UPDATE sync_changes SET at = ?").bind(old).run();
+    await env.DB.prepare("UPDATE sync_changes SET at = ? WHERE row_id = 'ann-1'").bind(old).run();
     await syncRepo.pruneSyncChanges(db());
     const left = await env.DB.prepare("SELECT count(*) AS n FROM sync_changes").first<{
       n: number;
     }>();
     expect(left?.n).toBe(1);
-  });
-
-  it("push register writes a token row", async () => {
-    await seedUser("alice");
-    const reg = await call("/push/register", {
-      method: "POST",
-      user: "alice",
-      body: { token: "ExponentPushToken[abc]", platform: "ios" },
-    });
-    expect(reg.status).toBe(201);
-    const [tok] = await db()
-      .select()
-      .from(schema.pushTokens)
-      .where(eq(schema.pushTokens.userId, "alice"));
-    expect(tok.token).toBe("ExponentPushToken[abc]");
   });
 });

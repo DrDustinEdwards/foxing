@@ -1,4 +1,5 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
+import { STORE_ORDER_ATTRIBUTE } from "@foxing/types";
 import { sql } from "drizzle-orm";
 import {
   PLUS_ENTITLEMENT,
@@ -41,6 +42,8 @@ export type RevenueCatEvent = {
   price_in_purchased_currency?: number | null;
   currency?: string | null;
   cancel_reason?: string;
+  /** What the app told the store's library about the buyer: the order it was paying last. */
+  subscriber_attributes?: Record<string, { value?: string | null }> | null;
   transferred_from?: string[];
   transferred_to?: string[];
 };
@@ -182,7 +185,7 @@ async function saleClosed(db: Db, order: Order, soldAt: Date): Promise<boolean> 
 
 /**
  * A sale that is not Plus. The app asked for its order first (checkout.ts), at the price of the product the store then sold, and
- * the sale pays the buyer's newest such order: what `paidStmts` writes for a card is written here. The payment is what the store
+ * the sale pays the order the app named, or else the buyer's newest such order: what `paidStmts` writes for a card is written here. The payment is what the store
  * pays Foxing, its fee and tax already out, so the leader's share is of that, and it waits until the store has paid
  * (`payableAt`). A month or year bought this way ends on its date: the reader buys the next one, which starts where this one stops.
  * A refund is the store's to give, and it takes back what the sale bought.
@@ -207,7 +210,13 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
   }
   if (event.type !== "NON_RENEWING_PURCHASE" || !event.app_user_id) return null;
   if (await ordersRepo.getOrderByProviderRef(db, provider, ref)) return null;
-  const found = await plusRepo.storeOrderToPay(db, event.app_user_id, provider, cents);
+  const found = await plusRepo.storeOrderToPay(
+    db,
+    event.app_user_id,
+    provider,
+    cents,
+    event.subscriber_attributes?.[STORE_ORDER_ATTRIBUTE]?.value ?? null,
+  );
   if (!found) {
     // Money a store took for nothing Foxing knows of: a person looks, and the buyer asks the store for it back.
     logEvent(

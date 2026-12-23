@@ -3,10 +3,18 @@
 import { useListingDraft } from "@foxing/client/lead";
 import type { BookRef } from "@foxing/types";
 import { FormError } from "../ui";
-import { Field } from "./read-fields";
+import { Field, INPUT } from "../form-fields";
 
 export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
   const draft = useListingDraft(onMade);
+
+  // Enter in one of these boxes would send the read's own form.
+  const onEnter = (act: (() => unknown) | null | false) => (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (act) void act();
+  };
+  const make = onEnter(!draft.disabled && draft.make);
 
   return (
     <div className="cap-card cap-stack" data-gap="4">
@@ -20,7 +28,8 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
           maxLength={300}
           value={draft.title}
           onChange={(e) => draft.setTitle(e.target.value)}
-          className="cap-input py-2 fx-club-new-input"
+          onKeyDown={make}
+          className={INPUT}
         />
       </Field>
       <Field id="listingAuthor" label="Author">
@@ -29,7 +38,8 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
           maxLength={200}
           value={draft.author}
           onChange={(e) => draft.setAuthor(e.target.value)}
-          className="cap-input py-2 fx-club-new-input"
+          onKeyDown={make}
+          className={INPUT}
         />
       </Field>
       <Field
@@ -43,11 +53,11 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
           value={draft.list}
           onChange={(e) => draft.setList(e.target.value)}
           aria-describedby="listingChapters-help"
-          className="cap-input py-2 fx-club-new-input"
+          className={INPUT}
         />
       </Field>
       <fieldset className="cap-stack" data-gap="3">
-        <legend className="block fx-club-new-field">Or split the book by pages</legend>
+        <legend className="block fx-field-label">Or split the book by pages</legend>
         <div className="cap-cluster" data-gap="4" data-align="end">
           <Field id="listingPages" label="Pages in the book">
             <input
@@ -58,6 +68,7 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
               inputMode="numeric"
               value={draft.pages}
               onChange={(e) => draft.setPages(e.target.value)}
+              onKeyDown={onEnter(draft.split)}
               className="cap-input py-2"
             />
           </Field>
@@ -70,6 +81,7 @@ export function ListingForm({ onMade }: { onMade: (book: BookRef) => void }) {
               inputMode="numeric"
               value={draft.parts}
               onChange={(e) => draft.setParts(e.target.value)}
+              onKeyDown={onEnter(draft.split)}
               className="cap-input py-2"
             />
           </Field>

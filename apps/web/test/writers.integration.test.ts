@@ -3,21 +3,8 @@ import { dailyMessage, readGate, releasesDomain, schema, views } from "@foxing/c
 import type { Order, WritersIndex } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  adult,
-  buySeat,
-  DAY,
-  db,
-  json,
-  leaderOf,
-  orderOf,
-  paid,
-  paymentsOf,
-  post,
-  seatOf,
-  sweep,
-} from "./money";
-import { seedUser } from "./test-api";
+import { adult, buySeat, leaderOf, orderOf, paid, paymentsOf, post, sweep } from "./money";
+import { seedUser, DAY, db, json, seatOf } from "./test-api";
 
 import {
   as,
@@ -65,7 +52,7 @@ describe("a writer's page", () => {
     expect((await pageOf("mem"))!.viewer.seat).toMatchObject({ status: "active" });
 
     // A member who leaves is charged no more and reads what a visitor reads.
-    expect((await as("mem", `/reads/${id}/seats/me`, "DELETE")).status).toBeLessThan(300);
+    expect((await as("mem", `/reads/${id}/seats/me`, "DELETE")).status).toBe(200);
     expect(await opens("mem", book)).toEqual([true, false, false]);
   });
 
@@ -75,7 +62,7 @@ describe("a writer's page", () => {
     await putOn(book, { freeAfterDays: 0 }, [0, 5]);
     await seedUser("fan");
     const at = async (chapter: string) =>
-      (await views.readerPage(db(), "fan", book.slug, chapter))!.initialLocator;
+      (await views.readerPage(db(), "fan", book.slug, chapter))!.page.initialLocator;
     expect(await at(book.ids[0])).toMatchObject({ href: `ch-${book.ids[0]}.xhtml` });
     expect(await at(book.ids[1])).toBeNull();
     const progress = {
@@ -243,7 +230,7 @@ describe("the membership", () => {
     const id = await writer();
     await buySeat(f, id, "mem");
     const res = await as("ada", "/account", "DELETE");
-    expect(res.status).toBeLessThan(300);
+    expect(res.status).toBe(204);
     expect(f.asked.refunds).toHaveLength(1);
     expect(await db().select().from(schema.clubs)).toHaveLength(0);
   });
@@ -309,7 +296,7 @@ describe("a writer's money", () => {
       expect((await give("ann", id)).status).toBe(404);
     }
     // Someone the writer removed is not blocked, and still gives nothing.
-    expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBeLessThan(300);
+    expect((await post(f, `/reads/${id}/seats/mem/ban`, "ada")).status).toBe(200);
     expect((await give("mem", id)).status).toBe(404);
     expect((await pageOf("mem"))!.takesSupport).toBe(false);
 
@@ -351,7 +338,7 @@ describe("a writer's money", () => {
     expect((await post(f, `/orders/${second}/refund`, "nan")).status).toBe(409);
     expect(f.asked.refunds).toHaveLength(1);
     // Taken off the page, the book opened nothing to a member.
-    expect((await as("ada", `/releases/${book.id}/page`, "DELETE")).status).toBeLessThan(300);
+    expect((await as("ada", `/releases/${book.id}/page`, "DELETE")).status).toBe(200);
     expect((await post(f, `/orders/${second}/refund`, "nan")).status).toBe(200);
     expect(f.asked.refunds).toHaveLength(2);
   });
@@ -470,7 +457,7 @@ describe("a writer's money", () => {
     expect(await opens("ann", book)).toEqual([true, true, true]);
     expect(await opens(null, book)).toEqual([false, false, false]);
 
-    expect((await as("ada", "/account", "DELETE")).status).toBeLessThan(300);
+    expect((await as("ada", "/account", "DELETE")).status).toBe(204);
     expect(f.asked.refunds).toHaveLength(0);
     expect(await sweepFiles()).toBe(0);
     expect((await as("ann", `/releases/${book.id}/epub`)).status).toBe(200);
@@ -494,7 +481,7 @@ describe("a writer's money", () => {
   it("clears the files of a leaving writer's unsold books", async () => {
     await writer();
     const book = await release();
-    expect((await as("ada", "/account", "DELETE")).status).toBeLessThan(300);
+    expect((await as("ada", "/account", "DELETE")).status).toBe(204);
     expect(await releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA)).toBe(1);
     expect((await env.MEDIA.list({ prefix: `reader/${book.slug}/` })).objects).toHaveLength(0);
   });
@@ -524,7 +511,7 @@ describe("a writer's money", () => {
   it("takes back nobody who left once the page is closed, and is not an admin's club to delete", async () => {
     const id = await writer();
     await buySeat(f, id, "mem");
-    expect((await as("mem", `/reads/${id}/seats/me`, "DELETE")).status).toBeLessThan(300);
+    expect((await as("mem", `/reads/${id}/seats/me`, "DELETE")).status).toBe(200);
     await setPage({ isOpen: false });
     expect((await post(f, `/reads/${id}/checkout`, "mem")).status).toBe(404);
     await adult("admin");
@@ -668,7 +655,7 @@ describe("finding writers", () => {
     await as("fan", "/follows/bo", "PUT");
     await as("fan", "/follows/ada", "PUT");
     const done = await as("reader", `/books/${old.id}/chapters/${old.ids[0]}/finished`, "PUT");
-    expect(done.status).toBeLessThan(300);
+    expect(done.status).toBe(200);
     expect((await lists())[1]).toEqual(["The Salt Road", "Fresh"]);
     await db()
       .update(schema.follows)

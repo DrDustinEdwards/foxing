@@ -5,19 +5,11 @@ import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:
 import { describe, expect, it } from "vitest";
 import worker from "../workers/app";
 
-const testEnv = {
-  ...env,
-  BETTER_AUTH_URL: "https://foxing.test",
-  BETTER_AUTH_SECRET: "test-secret-value-for-edge-cache-suite",
-  GOOGLE_CLIENT_ID: "test-google-client-id",
-  GOOGLE_CLIENT_SECRET: "test-google-client-secret",
-} as unknown as Env;
-
 async function fetchHome(headers?: HeadersInit) {
   const ctx = createExecutionContext();
   const response = await worker.fetch(
     new Request("https://foxing.test/", { headers }),
-    testEnv,
+    env as unknown as Env,
     ctx,
   );
   await response.text();

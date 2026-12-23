@@ -1,29 +1,34 @@
-import { useReadsIndex } from "@foxing/client";
+import { useMyReads } from "@foxing/client";
 import { views } from "@foxing/core";
-import type { ReadsIndex } from "@foxing/types";
 import { ButtonLink } from "capsomer/react/link";
-import { Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
+import { address, Finder, ForYouLists, foundFrom } from "~/components/clubs/finder";
 import { PageShell } from "~/components/page-shell";
 import { ReadRow } from "~/components/reads/read-row";
 import { Container, EmptyState } from "~/components/ui";
 import { openPage } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/reads";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, userId, url } = await openPage(context, request);
   const found = foundFrom(url);
   const [mine, listed, forYou] = await Promise.all([
     userId ? views.myReads(db, userId) : [],
-    views.listedReads(db, found),
+    views.listedReads(db, {
+      q: found.q,
+      genre: found.genre,
+      bookId: found.book,
+      cursor: url.searchParams.get("cursor") ?? undefined,
+    }),
     userId ? views.readsForYou(db, userId) : { shelf: [], friends: [] },
   ]);
   const held = new Set(mine.map((r) => r.id));
-  const index: ReadsIndex = { mine, discover: { reads: [], nextCursor: null } };
   return {
-    index,
+    mine,
     found,
     listed: listed.reads.filter((r) => !held.has(r.id)),
+    more: listed.nextCursor && address("/reads", { ...found, cursor: listed.nextCursor }),
     forYou,
     signedIn: !!userId,
   };
@@ -34,9 +39,9 @@ export function meta() {
 }
 
 export default function Reads({ loaderData }: Route.ComponentProps) {
-  const { index, found, listed, forYou, signedIn } = loaderData;
-  const { mine } = useReadsIndex(index, signedIn).data;
-  const narrowed = !!found.q || !!found.genre;
+  const { found, listed, more, forYou, signedIn } = loaderData;
+  const mine = useMyReads(loaderData.mine, signedIn).data;
+  const narrowed = !!found.q || !!found.genre || !!found.book;
 
   return (
     <PageShell>
@@ -74,7 +79,7 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
             <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
               {narrowed
                 ? "No read matches. Try other words or another genre."
-                : "No reads are listed yet."}
+                : "No other reads are open to join."}
             </p>
           ) : (
             <div className="fx-clubs-grid">
@@ -83,6 +88,11 @@ export default function Reads({ loaderData }: Route.ComponentProps) {
               ))}
             </div>
           )}
+          {more ? (
+            <p>
+              <ButtonLink to={more}>More reads</ButtonLink>
+            </p>
+          ) : null}
         </section>
       </Container>
     </PageShell>

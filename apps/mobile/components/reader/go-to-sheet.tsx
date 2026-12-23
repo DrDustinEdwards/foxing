@@ -67,6 +67,7 @@ export function GoToSheet({
     onClose();
   };
   const goToPercent = () => {
+    if (!(asked >= 0)) return; // an empty field, sent from the keyboard
     onNavigateFraction(Math.min(100, asked) / 100);
     onClose();
   };

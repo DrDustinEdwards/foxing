@@ -2,6 +2,7 @@
 import type * as W from "@foxing/types";
 import { useQuery } from "@tanstack/react-query";
 import { useDebounced } from "capsomer/react/form-hooks";
+import { useEffect, useRef } from "react";
 import { qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -34,6 +35,19 @@ export function useUpdateMe() {
     optimistic: (fields) => [patchMe((p) => ({ ...p, ...fields }))],
     invalidates: () => [keys.me, keys.profiles],
   });
+}
+
+/** Saves the device's zone when the account has none or another, so daily messages and quiet hours run on the reader's clock. */
+export function useSavedTimezone(saved: string | null | undefined) {
+  const { fire } = useUpdateMe();
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Once a launch per zone: a refused save rolls the profile back and must not send again.
+    if (saved === undefined || !zone || saved === zone || sent.current === zone) return;
+    sent.current = zone;
+    fire({ timezone: zone });
+  }, [saved, fire]);
 }
 
 export function useOnboarding() {

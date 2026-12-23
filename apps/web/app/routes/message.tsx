@@ -20,6 +20,7 @@ import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import "~/styles/messages.css";
 import type { Route } from "./+types/message";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId } = await seatViewer(context, request);
@@ -37,14 +38,14 @@ function Message({ m, page }: { m: MessageItem; page: ConversationPage }) {
     <li className="cap-card cap-stack fx-message" data-gap="2" data-mine={m.mine}>
       <p className="fx-club-thread-text">{m.body}</p>
       <Waiting held={m.held} />
-      <p className="fx-club-thread-caps">
+      <p className="fx-caps-wide">
         {m.mine ? "You" : personName(them)} · <Time at={m.createdAt} format="exact" />
       </p>
       <div className="cap-cluster" data-gap="4">
         {m.mine ? (
           <button
             type="button"
-            className="fx-club-sections-btn"
+            className="fx-small-dim fx-club-sections-btn"
             disabled={remove.pending}
             onClick={() => remove.fire({ messageId: m.id })}
           >
@@ -91,7 +92,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
       <Container className="cap-stack" data-gap="6">
         <div className="cap-stack" data-gap="3">
           <p>
-            <Link to="/messages" className="fx-club-thread-link">
+            <Link to="/messages" className="fx-ui-accent">
               &larr; Messages
             </Link>
           </p>
@@ -109,7 +110,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
             <div>
               <button
                 type="button"
-                className="fx-club-sections-btn"
+                className="fx-small-dim fx-club-sections-btn"
                 disabled={more.isFetchingNextPage}
                 onClick={() => void more.fetchNextPage()}
               >
@@ -167,7 +168,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
         ) : (
           <form onSubmit={(e) => void write(e)} className="cap-stack" data-gap="3">
             <div className="cap-field">
-              <label htmlFor="message-body" className="block fx-club-thread-field">
+              <label htmlFor="message-body" className="block fx-field-label">
                 {asked ? "Or answer, which accepts" : "Write a message"}
               </label>
               <textarea
@@ -176,7 +177,7 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
                 rows={3}
                 required
                 maxLength={2000}
-                className="cap-input py-2 fx-club-thread-input"
+                className="cap-input py-2 fx-full"
               />
             </div>
             <FormError error={send.error} />
@@ -199,5 +200,3 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

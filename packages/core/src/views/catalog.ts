@@ -5,6 +5,7 @@ import { isTemplateDescription } from "../domain/catalog-health";
 import type { Db } from "../db";
 import { listChapters } from "../domain/chapters";
 import { bookAccess, mayOpenChapter } from "../domain/read-gate";
+import { activeAnnouncements } from "../repositories/admin-announcements";
 import * as catalogRepo from "../repositories/catalog";
 import * as clubsRepo from "../repositories/clubs";
 import * as companionRepo from "../repositories/companion";
@@ -15,6 +16,18 @@ import * as readerSocial from "../repositories/reader-social";
 import { readCards } from "./reads";
 import { ms } from "./wire";
 import { DAY_MS } from "../time";
+
+/** GET /announcements: Foxing's own notices to every reader, at most one a placement. */
+export async function announcements(db: Db): Promise<W.Announcement[]> {
+  return (await activeAnnouncements(db)).map((a) => ({
+    id: a.id,
+    title: a.title,
+    body: a.body,
+    placement: a.placement as W.Announcement["placement"],
+    linkUrl: a.linkUrl,
+    linkLabel: a.linkLabel ?? "Read more",
+  }));
+}
 
 async function peopleAndClubs(db: Db, q: string, limit: number) {
   const [people, clubs] = await Promise.all([
@@ -71,6 +84,18 @@ export async function discover(db: Db, now = Date.now()): Promise<W.DiscoverPage
     eras: catalogRepo.ERA_BUCKETS.map(bucket),
     lengths: catalogRepo.LENGTH_BUCKETS.map(bucket),
   };
+}
+
+/** The signed-out home page: today's pick, and what readers opened this month, filled up with the newest books. */
+export async function home(db: Db, now = Date.now()) {
+  const [pick, trending, newest, { total }] = await Promise.all([
+    catalogRepo.getTodaysPick(db),
+    catalogRepo.listTrending(db, now - 30 * DAY_MS, 10),
+    catalogRepo.listNewest(db, 10),
+    catalogRepo.listBooks(db, { pageSize: 1 }),
+  ]);
+  const books = [...new Map([...trending, ...newest].map((b) => [b.id, b])).values()].slice(0, 10);
+  return { pick, books, total };
 }
 
 const BROWSE_SORTS = new Set(["title", "year-desc", "year-asc"]);
@@ -158,6 +183,18 @@ export async function author(db: Db, slug: string): Promise<W.AuthorPage | null>
   return { ...found, bio: cachedText(bio ?? undefined) };
 }
 
+type BookFacts = Omit<W.BookPage, "nextInSeries" | "reviews" | "popular" | "readerCount">;
+
+/** What the web page of a book shows. The phone's bookPage adds what its readers made of it. */
+export async function bookFacts(
+  db: Db,
+  idOrSlug: string,
+  affiliate: AffiliateConfig = {},
+): Promise<BookFacts | null> {
+  const book = await catalogRepo.getPublicBook(db, idOrSlug);
+  return book && factsOf(db, book, affiliate);
+}
+
 export async function bookPage(
   db: Db,
   idOrSlug: string,
@@ -165,28 +202,45 @@ export async function bookPage(
 ): Promise<W.BookPage | null> {
   const book = await catalogRepo.getPublicBook(db, idOrSlug);
   if (!book) return null;
+  const [facts, nextInSeries, reviews, popular, readerCount] = await Promise.all([
+    factsOf(db, book, affiliate),
+    catalogRepo.getNextInSeries(db, book),
+    diaryRepo.listPublicReviewsForBook(db, book.id, 3),
+    readerSocial.popularHighlights(db, book.id),
+    libraryRepo.countReaders(db, book.id),
+  ]);
+  const reviewers = await profilesRepo.getProfileSummaries(
+    db,
+    reviews.map((r) => r.userId),
+  );
+  return {
+    ...facts,
+    nextInSeries,
+    reviews: reviews.map((r) => ({
+      id: r.id,
+      author: reviewers.get(r.userId) ?? null,
+      ratingHalf: r.ratingHalf,
+      review: r.review ?? "",
+      containsSpoilers: r.containsSpoilers,
+      logDate: ms(r.logDate),
+    })),
+    popular,
+    readerCount,
+  };
+}
 
-  const [awards, related, byAuthor, nextInSeries, cached, reviewed, reads, popular, readerCount] =
-    await Promise.all([
-      catalogRepo.getBookAwards(db, book.id),
-      catalogRepo.getRelatedBooks(db, book, 6),
-      book.authorSlug ? catalogRepo.listBooksByAuthorSlug(db, book.authorSlug) : [],
-      catalogRepo.getNextInSeries(db, book),
-      companionRepo.listCachedActions(db, book.id),
-      // The reviewers are read as soon as their reviews are, beside the other reads.
-      diaryRepo.listPublicReviewsForBook(db, book.id, 3).then(async (rows) => ({
-        rows,
-        people: await profilesRepo.getProfileSummaries(
-          db,
-          rows.map((r) => r.userId),
-        ),
-      })),
-      clubsRepo.listPublicClubsReading(db, book.id).then((reads) => readCards(db, reads)),
-      readerSocial.popularHighlights(db, book.id),
-      libraryRepo.countReaders(db, book.id),
-    ]);
-  const reviewRows = reviewed.rows;
-  const reviewers = reviewed.people;
+async function factsOf(
+  db: Db,
+  book: catalogRepo.Book,
+  affiliate: AffiliateConfig,
+): Promise<BookFacts> {
+  const [awards, related, byAuthor, cached, reads] = await Promise.all([
+    catalogRepo.getBookAwards(db, book.id),
+    catalogRepo.getRelatedBooks(db, book, 6),
+    book.authorSlug ? catalogRepo.listBooksByAuthorSlug(db, book.authorSlug) : [],
+    companionRepo.listCachedActions(db, book.id),
+    clubsRepo.listPublicClubsReading(db, book.id).then((rows) => readCards(db, rows)),
+  ]);
   const ai = new Map(cached.map((c) => [c.action, c]));
 
   return {
@@ -219,28 +273,16 @@ export async function bookPage(
     awards,
     related,
     moreByAuthor: byAuthor.filter((b) => b.id !== book.id).slice(0, 6),
-    nextInSeries,
     ai: {
       description: cachedText(ai.get("book_description")),
       authorBio: cachedText(ai.get("author_bio")),
       similarBooks: cachedText(ai.get("similar_books")),
       readingOrder: cachedText(ai.get("reading_order")),
     },
-    reviews: reviewRows.map((r) => ({
-      id: r.id,
-      author: reviewers.get(r.userId) ?? null,
-      ratingHalf: r.ratingHalf,
-      review: r.review ?? "",
-      containsSpoilers: r.containsSpoilers,
-      logDate: ms(r.logDate),
-    })),
     reads,
-    popular,
-    readerCount,
   };
 }
 
-/** Null when the book is missing or has no file. */
 /** The first page of a chapter. Readium takes a progression of exactly 0 for none given. */
 const startOf = (href: string, fragment: string | null): W.Locator => ({
   href,
@@ -248,13 +290,14 @@ const startOf = (href: string, fragment: string | null): W.Locator => ({
   locations: fragment ? { fragments: [fragment] } : { progression: 1e-9 },
 });
 
+/** Null when the book is missing or has no file. */
 export async function readerPage(
   db: Db,
   userId: string | null,
   idOrSlug: string,
   /** Opens at the start of this chapter, unless the reader's place is already in it. */
   chapterId?: string | null,
-): Promise<W.ReaderPage | null> {
+): Promise<{ page: W.ReaderPage; row: catalogRepo.Book } | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug, userId);
   // A release stores no manifest: the reader's file route makes one for each viewer.
   const epubUrl =
@@ -273,16 +316,19 @@ export async function readerPage(
       ? (await listChapters(db, book.id)).find((c) => c.id === chapterId && c.href)
       : undefined;
   return {
-    book: {
-      id: book.id,
-      slug: book.slug,
-      title: book.title,
-      author: book.author,
-      epubUrl,
-      language: book.language,
+    row: book,
+    page: {
+      book: {
+        id: book.id,
+        slug: book.slug,
+        title: book.title,
+        author: book.author,
+        epubUrl,
+        language: book.language,
+      },
+      initialLocator:
+        asked?.href && place?.href !== asked.href ? startOf(asked.href, asked.fragment) : place,
+      shareableClubs,
     },
-    initialLocator:
-      asked?.href && place?.href !== asked.href ? startOf(asked.href, asked.fragment) : place,
-    shareableClubs,
   };
 }

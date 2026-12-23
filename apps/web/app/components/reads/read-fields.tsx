@@ -1,66 +1,23 @@
 // The fields of a read, shared by "Start a read" and the leader's Details: one set of inputs and one way to read them back.
-import { EVERY_DAY, JOINING_HELP } from "@foxing/client/read-form";
+import {
+  EVERY_DAY,
+  fieldsOfRead,
+  JOINING_HELP,
+  NEW_READ,
+  QUESTIONS_MAX,
+  REFUND_FEE,
+} from "@foxing/client/read-form";
 import type { BookRef, ReadInfo, ReadPace } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { useState } from "react";
 import { BookCombobox } from "../book-combobox";
+import { Check, Field, INPUT, TextBox } from "../form-fields";
 import { ListingForm } from "./listing-form";
+import "~/styles/clubs.css";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type Picked = Pick<BookRef, "id" | "title" | "author">;
-
-export function Field({
-  id,
-  label,
-  help,
-  children,
-}: {
-  id: string;
-  label: string;
-  help?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="cap-field">
-      <label htmlFor={id} className="block fx-club-new-field">
-        {label}
-      </label>
-      {children}
-      {help ? (
-        <p id={`${id}-help`} className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-          {help}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function TextBox({
-  id,
-  label,
-  help,
-  value,
-}: {
-  id: string;
-  label: string;
-  help: string;
-  value?: string | null;
-}) {
-  return (
-    <Field id={id} label={label} help={help}>
-      <textarea
-        id={id}
-        name={id}
-        rows={3}
-        maxLength={5000}
-        defaultValue={value ?? ""}
-        aria-describedby={`${id}-help`}
-        className="cap-input py-2 fx-club-new-input"
-      />
-    </Field>
-  );
-}
 
 export function AboutField({ about }: { about?: string | null }) {
   return (
@@ -87,6 +44,7 @@ function JoiningFields({
         label="Questions for people who join"
         help={JOINING_HELP.joinQuestions}
         value={from?.joinQuestions.join("\n")}
+        maxLength={QUESTIONS_MAX}
       />
       <TextBox
         id="welcome"
@@ -95,21 +53,6 @@ function JoiningFields({
         value={from?.welcome}
       />
     </>
-  );
-}
-
-function Check({ name, label, on }: { name: string; label: string; on?: boolean }) {
-  return (
-    <label
-      className="cap-text cap-cluster"
-      data-size="small"
-      data-tone="muted"
-      data-face="ui"
-      data-gap="3"
-    >
-      <input type="checkbox" name={name} defaultChecked={on} className="fx-club-new-input-2" />
-      {label}
-    </label>
   );
 }
 
@@ -132,9 +75,10 @@ export function ReadFields({
   const [book, setBook] = useState<Picked | null>(read?.book ?? null);
   const [adding, setAdding] = useState(false);
   const [selfPaced, setSelfPaced] = useState(read?.selfPaced ?? !!club);
-  // Who finds a club's read and who is let in are the club's to say; the form carries them unchanged.
+  // Who finds a club's read and who is let in are the club's to say, so its form does not ask.
   const clubs = club || !!read?.club;
-  const [priceKind, setPriceKind] = useState<string>(read?.price?.kind ?? "free");
+  const was = read ? fieldsOfRead(read) : NEW_READ;
+  const [priceKind, setPriceKind] = useState<string>(was.priceKind);
   const pace: ReadPace = read?.pace ?? { chaptersPerOpening: 1, weekdays: EVERY_DAY };
 
   const more = (
@@ -180,7 +124,7 @@ export function ReadFields({
       </Field>
       {selfPaced ? null : (
         <fieldset className="cap-stack" data-gap="3">
-          <legend className="fx-club-new-field">On these days</legend>
+          <legend className="fx-field-label">On these days</legend>
           <div className="cap-cluster" data-gap="4">
             {WEEKDAYS.map((day, i) => (
               <Check
@@ -206,12 +150,8 @@ export function ReadFields({
         </fieldset>
       )}
 
-      {clubs ? (
-        <>
-          <input type="hidden" name="visibility" value={read?.visibility ?? "public"} />
-          {read?.memberApproval ? <input type="hidden" name="memberApproval" value="on" /> : null}
-        </>
-      ) : (
+      {/* Every member of a club has a seat in what it reads, so its read has no seat limit and no mark of its own. */}
+      {clubs ? null : (
         <>
           <Field id="visibility" label="Who can find it">
             <NativeSelect
@@ -229,14 +169,9 @@ export function ReadFields({
             label="Approve each reader before they join"
             on={read?.memberApproval}
           />
-        </>
-      )}
-      {/* Every member of a club has a seat in what it reads, so its read has no seat limit and no mark of its own. */}
-      {clubs ? null : (
-        <>
           <Check
             name="adultsOnly"
-            label="For adults: readers confirm they are 18 or over"
+            label="For adults: readers confirm they are 18 or older"
             on={read?.adultsOnly}
           />
           <Field id="seatLimit" label="Seat limit" help="Leave empty for no limit.">
@@ -269,16 +204,17 @@ export function ReadFields({
           />
         </Field>
         {priceKind === "free" ? null : (
-          <Field id="priceDollars" label="US dollars">
+          <Field id="priceDollars" label="US dollars" help={REFUND_FEE}>
             <input
               id="priceDollars"
+              aria-describedby="priceDollars-help"
               name="priceDollars"
               type="number"
               min={1}
               max={10000}
               step="0.01"
               required
-              defaultValue={read?.price ? read.price.cents / 100 : ""}
+              defaultValue={was.priceDollars}
               className="cap-input py-2 fx-lead-short"
             />
           </Field>
@@ -300,7 +236,7 @@ export function ReadFields({
           required={!club}
           maxLength={120}
           defaultValue={read?.title}
-          className="cap-input py-2 fx-club-new-input"
+          className={INPUT}
         />
       </Field>
       <AboutField about={read?.about} />

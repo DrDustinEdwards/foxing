@@ -33,8 +33,6 @@
 .fx-pick {
   --radius-l: var(--fx-radius-hero);
   --card-shadow: var(--shadow-s);
-}
-.fx-pick {
   --pad-card: var(--space-6);
   gap: var(--space-6);
 }
@@ -52,6 +50,7 @@
 }
 
 .fx-guide-row {
+  color: var(--accent-text);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-5);

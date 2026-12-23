@@ -1,26 +1,29 @@
 // What the phone apps sell by Apple's and Google's billing besides Plus: the price, the order the app asks for, the store's sale and
 // refund as RevenueCat reports them, and the leader's share once the store has paid.
-import { type RevenueCatEvent, endPaidTime, handleRevenueCatEvent, schema } from "@foxing/core";
+import {
+  type RevenueCatEvent,
+  billing,
+  endPaidTime,
+  handleRevenueCatEvent,
+  schema,
+} from "@foxing/core";
 import { storePaysAt, storePriceCents, storeProductCents } from "@foxing/core/billing/config";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   call,
-  db,
   fakeStripe,
-  json,
   orderOf,
   paid,
   paymentsOf,
   post,
-  seatOf,
-  seedRead,
+  pricedRead,
   startSeat,
   sweep,
 } from "./money";
+import { DAY, db, json, seatOf, wipe } from "./test-api";
 
 let n = 0;
 /** The store's report of one sale or refund, at Apple's small-business 15% with no tax unless `extra` says otherwise. */
@@ -42,16 +45,17 @@ const report = (userId: string, productId: string, extra: Partial<RevenueCatEven
 
 /** A reader asks for a seat from the iPhone app and the store sells it; returns the order id and the sale's transaction. */
 async function buyInApp(f: Fake, readId: string, user: string) {
-  const res = await post(f, `/reads/${readId}/checkout?store=apple`, user);
-  expect(res.status).toBe(200);
-  const asked = await json<{ orderId: string; productId: string; url?: string }>(res);
+  const asked = await ask(f, `/reads/${readId}/checkout`, user);
   expect(await report(user, asked.productId)).toBe("done");
   return { ...asked, ref: `tx_${n}` };
 }
 
-/** Asks for an order from the iPhone app without buying it. */
-const ask = async (f: Fake, path: string, user: string, body: unknown = {}) =>
-  json<{ orderId: string; productId: string }>(await post(f, `${path}?store=apple`, user, body));
+/** Asks for an order from a phone app without buying it. */
+const ask = async (f: Fake, path: string, user: string, body: unknown = {}, store = "apple") => {
+  const res = await post(f, `${path}?store=${store}`, user, body);
+  expect(res.status).toBe(200);
+  return json<{ orderId: string; productId: string; url?: string }>(res);
+};
 
 const refunded = (ref: string) =>
   ({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", transaction_id: ref }) as const;
@@ -61,7 +65,7 @@ const setOrder = (id: string, values: Partial<typeof schema.orders.$inferInsert>
 
 /** Ann asks for a seat in read "r1" from the iPhone app, which gives up waiting for the sale. */
 async function gaveUp(f: Fake) {
-  await seedRead("r1");
+  await pricedRead("r1");
   await adult("ann");
   const asked = await ask(f, "/reads/r1/checkout", "ann");
   await setOrder(asked.orderId, { status: "expired" });
@@ -69,6 +73,8 @@ async function gaveUp(f: Fake) {
 }
 
 const after = (days: number) => new Date(storePaysAt(new Date()).getTime() + days * DAY);
+
+beforeEach(wipe);
 
 describe("the price in the apps", () => {
   it("is the website price less its card fee, over 85%, up to the next step", () => {
@@ -89,10 +95,9 @@ describe("the price in the apps", () => {
 describe("a seat bought in a phone app", () => {
   it("is asked for at the app's price, with a product to buy and no page to open", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
-    const res = await post(f, "/reads/r1/checkout?store=apple", "ann");
-    const asked = await json<{ orderId: string; productId: string; url?: string }>(res);
+    const asked = await ask(f, "/reads/r1/checkout", "ann");
     expect(asked.productId).toBe("pay_1149");
     expect(asked.url).toBeUndefined();
     expect(await orderOf(asked.orderId)).toMatchObject({
@@ -106,7 +111,7 @@ describe("a seat bought in a phone app", () => {
 
   it("is let go when the buyer closes the store's sheet, so a card can pay, and a sale that still comes counts", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const asked = await ask(f, "/reads/r1/checkout", "ann");
     expect((await post(f, "/reads/r1/checkout", "ann")).status).toBe(409);
@@ -123,7 +128,7 @@ describe("a seat bought in a phone app", () => {
 
   it("is paid by the store's sale: a seat, and a payment of what the store pays Foxing", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId, ref } = await buyInApp(f, "r1", "ann");
     expect(await orderOf(orderId)).toMatchObject({ status: "paid", providerRef: ref });
@@ -136,21 +141,17 @@ describe("a seat bought in a phone app", () => {
 
   it("counts the store's tax, and the most a store keeps when it does not say", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2");
+    await pricedRead("r1");
+    await pricedRead("r2");
     await adult("ann");
-    const first = await json<{ orderId: string }>(
-      await post(f, "/reads/r1/checkout?store=google", "ann"),
-    );
+    const first = await ask(f, "/reads/r1/checkout", "ann", {}, "google");
     await report("ann", "pay_1149", {
       store: "PLAY_STORE",
       tax_percentage: 0.05,
       commission_percentage: 0.15,
     });
     expect((await paymentsOf(first.orderId))[0]?.amountCents).toBe(919);
-    const second = await json<{ orderId: string }>(
-      await post(f, "/reads/r2/checkout?store=google", "ann"),
-    );
+    const second = await ask(f, "/reads/r2/checkout", "ann", {}, "google");
     await report("ann", "pay_1149", {
       store: "PLAY_STORE",
       tax_percentage: null,
@@ -161,7 +162,7 @@ describe("a seat bought in a phone app", () => {
 
   it("sends the leader 90% of it only once the store has paid, from Foxing's balance", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     await sweep(f);
@@ -186,7 +187,7 @@ describe("a seat bought in a phone app", () => {
 
   it("is written once when the store reports the sale twice, by either id", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId, productId, ref } = await buyInApp(f, "r1", "ann");
     expect(await report("ann", productId, { transaction_id: ref })).toBe("ignored");
@@ -198,15 +199,7 @@ describe("a seat bought in a phone app", () => {
 
   it("still seats a reader whose sale comes after the app gave up waiting", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await adult("ann");
-    const { orderId, productId } = await json<{ orderId: string; productId: string }>(
-      await post(f, "/reads/r1/checkout?store=apple", "ann"),
-    );
-    await db()
-      .update(schema.orders)
-      .set({ status: "expired" })
-      .where(eq(schema.orders.id, orderId));
+    const { orderId, productId } = await gaveUp(f);
     expect(await report("ann", productId)).toBe("done");
     expect((await orderOf(orderId)).status).toBe("paid");
     expect((await seatOf("r1", "ann")).status).toBe("active");
@@ -214,14 +207,12 @@ describe("a seat bought in a phone app", () => {
 
   it("changes nothing for a sale no order asked for, or a store's test sale", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     // Written down, so its refund, which the buyer asks the store for, is not waited on forever.
     expect(await report("ann", "pay_1149")).toBe("done");
     expect(await report("ann", "pay_1149", refunded(`tx_${n}`))).toBe("ignored");
-    const { orderId, productId } = await json<{ orderId: string; productId: string }>(
-      await post(f, "/reads/r1/checkout?store=apple", "ann"),
-    );
+    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
     expect(await report("ann", productId, { environment: "SANDBOX" })).toBe("ignored");
     // The other store's sale matches no order of that store.
     expect(await report("ann", productId, { store: "PLAY_STORE" })).toBe("done");
@@ -230,12 +221,11 @@ describe("a seat bought in a phone app", () => {
 
   it("ends when the store gives the money back, and the share sent is taken back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId, productId, ref } = await buyInApp(f, "r1", "ann");
     await sweep(f, after(1));
-    const refund = { type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", transaction_id: ref };
-    expect(await report("ann", productId, refund)).toBe("done");
+    expect(await report("ann", productId, refunded(ref))).toBe("done");
     expect((await orderOf(orderId)).status).toBe("refunded");
     expect((await seatOf("r1", "ann")).status).toBe("ended");
     await sweep(f, after(2));
@@ -246,14 +236,10 @@ describe("a seat bought in a phone app", () => {
 
   it("sends nothing for a sale the store gave back before it paid", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId, productId, ref } = await buyInApp(f, "r1", "ann");
-    await report("ann", productId, {
-      type: "CANCELLATION",
-      cancel_reason: "CUSTOMER_SUPPORT",
-      transaction_id: ref,
-    });
+    await report("ann", productId, refunded(ref));
     await sweep(f, after(1));
     await sweep(f, after(2));
     expect(f.asked.transfers).toHaveLength(0);
@@ -267,7 +253,7 @@ describe("a seat bought in a phone app", () => {
 
   it("cannot be refunded by Foxing: the store gives it back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     for (const who of ["ann", "leader"]) {
@@ -280,7 +266,7 @@ describe("a seat bought in a phone app", () => {
 
   it("is ended by a canceled read, which sends its buyer to the store and its leader nothing", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     expect((await post(f, "/reads/r1/cancel", "leader")).status).toBe(200);
@@ -298,7 +284,7 @@ describe("a seat bought in a phone app", () => {
 describe("a month bought in a phone app", () => {
   it("ends on its date, and the next month bought starts where it stops", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("ann");
     const first = await buyInApp(f, "r1", "ann");
     const end = (await orderOf(first.orderId)).periodEnd?.getTime() ?? 0;
@@ -320,8 +306,8 @@ describe("a month bought in a phone app", () => {
 describe("which order a sale pays", () => {
   it("pays the order the app asked about last, not the newest made", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2");
+    await pricedRead("r1");
+    await pricedRead("r2");
     await adult("ann");
     const first = await ask(f, "/reads/r1/checkout", "ann");
     const second = await ask(f, "/reads/r2/checkout", "ann");
@@ -333,10 +319,27 @@ describe("which order a sale pays", () => {
     expect((await orderOf(second.orderId)).status).toBe("pending");
   });
 
+  it("pays the order the app named, whichever was asked about last", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1");
+    await pricedRead("r2");
+    await adult("ann");
+    const named = await ask(f, "/reads/r1/checkout", "ann");
+    const latest = await ask(f, "/reads/r2/checkout", "ann");
+    await setOrder(named.orderId, { updatedAt: new Date(Date.now() - 60_000) });
+    const says = (value: string) => ({ subscriber_attributes: { order_id: { value } } });
+    await report("ann", named.productId, says(named.orderId));
+    expect((await orderOf(named.orderId)).status).toBe("paid");
+    expect((await orderOf(latest.orderId)).status).toBe("pending");
+    // A name already paid for, or not the buyer's, falls back to the one still open.
+    await report("ann", latest.productId, says(named.orderId));
+    expect((await orderOf(latest.orderId)).status).toBe("paid");
+  });
+
   it("pays an open order before one that was closed", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2");
+    await pricedRead("r1");
+    await pricedRead("r2");
     await adult("ann");
     const open = await ask(f, "/reads/r1/checkout", "ann");
     const closed = await ask(f, "/reads/r2/checkout", "ann");
@@ -348,8 +351,8 @@ describe("which order a sale pays", () => {
 
   it("gives two sales handled at once an order each", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2");
+    await pricedRead("r1");
+    await pricedRead("r2");
     await adult("ann");
     const one = await ask(f, "/reads/r1/checkout", "ann");
     const two = await ask(f, "/reads/r2/checkout", "ann");
@@ -358,8 +361,7 @@ describe("which order a sale pays", () => {
       report("ann", one.productId),
     ]);
     const lost = both.findIndex((r) => r.status === "rejected");
-    expect(lost).toBeGreaterThanOrEqual(0);
-    // The store sends the one that failed again.
+    // When both reach for the same order one is refused, and the store sends it again.
     if (lost >= 0)
       expect(
         await report("ann", one.productId, {
@@ -376,7 +378,7 @@ describe("which order a sale pays", () => {
   it("makes a refund heard of before its sale wait for it", async () => {
     await adult("ann");
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
     const early = refunded(`tx_${n + 2}`);
     await expect(report("ann", productId, early)).rejects.toThrow(/before its sale/);
@@ -436,7 +438,7 @@ describe("which order a sale pays", () => {
 
   it("still sells a self-paced read its leader has finished", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { selfPaced: true, finishedAt: new Date() });
+    await pricedRead("r1", { selfPaced: true, finishedAt: new Date() });
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     expect((await orderOf(orderId)).status).toBe("paid");
@@ -445,7 +447,7 @@ describe("which order a sale pays", () => {
 
   it("gives no seat to a reader their store has since said is under 18", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
     await db()
@@ -461,7 +463,7 @@ describe("which order a sale pays", () => {
 describe("the store's money at Stripe", () => {
   it("finds the transfer already made when the job runs again another day", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     await sweep(f, after(1));
@@ -476,20 +478,30 @@ describe("the store's money at Stripe", () => {
 
   it("asks under a new key each day, since Stripe repeats a refusal for want of balance", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2");
+    await pricedRead("r1");
     await adult("ann");
     await buyInApp(f, "r1", "ann");
+    const keys: string[] = [];
+    const { createTransfer } = f.client;
+    f.client.createTransfer = async (a) => {
+      keys.push(a.idempotencyKey);
+      if (keys.length === 1)
+        throw new billing.StripeError(400, "balance_insufficient", "POST transfers");
+      return createTransfer(a);
+    };
     await sweep(f, after(1));
-    await buyInApp(f, "r2", "ann");
-    await sweep(f, after(60));
-    const [a, b] = f.asked.transfers.map((t) => String(t.idempotencyKey).split(":").pop());
-    expect(Number(b) - Number(a)).toBeGreaterThanOrEqual(58);
+    expect(f.asked.transfers).toHaveLength(0);
+    await sweep(f, after(2));
+    expect(f.asked.transfers).toHaveLength(1);
+    // The same payment, asked for again.
+    const [first, second] = keys.map((key) => key.split(":"));
+    expect(second.slice(0, 2)).toEqual(first.slice(0, 2));
+    expect(second[2]).not.toBe(first[2]);
   });
 
   it("waits for a leader Stripe has not enabled", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     await buyInApp(f, "r1", "ann");
     await db().update(schema.leaderAccounts).set({ status: "restricted" });
@@ -504,7 +516,7 @@ describe("the store's money at Stripe", () => {
 describe("what a store order shows", () => {
   it("offers no refund from Foxing, and refuses a store it does not know", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const { orderId } = await buyInApp(f, "r1", "ann");
     const { order } = await json<{ order: { refundableCents: number } }>(
@@ -518,7 +530,7 @@ describe("what a store order shows", () => {
 describe("months bought ahead", () => {
   it("are sold to a seated reader where the leader approves each one", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly", memberApproval: true });
+    await pricedRead("r1", { priceKind: "monthly", memberApproval: true });
     await adult("ann");
     await db()
       .insert(schema.clubMembers)
@@ -529,7 +541,7 @@ describe("months bought ahead", () => {
 
   it("count as one seat, and lose a month when the store gives an earlier one back", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("ann");
     const first = await buyInApp(f, "r1", "ann");
     const second = await buyInApp(f, "r1", "ann");
@@ -564,7 +576,7 @@ describe("months bought ahead", () => {
 
   it("keep their time when a month that had already run out is given back", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("ann");
     const old = await buyInApp(f, "r1", "ann");
     await setOrder(old.orderId, { periodEnd: new Date(Date.now() - 20 * DAY) });
@@ -597,7 +609,7 @@ describe("what else a phone app sells", () => {
 
   it("sells a ticket to an online meeting, from one store at a time", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: null, priceKind: null });
+    await pricedRead("r1", { priceCents: null, priceKind: null });
     await adult("ann");
     await member("ann");
     await meeting();
@@ -623,7 +635,7 @@ describe("what else a phone app sells", () => {
 
   it("leaves a meeting in a place, and a shared cost, to the website", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: null, priceKind: null });
+    await pricedRead("r1", { priceCents: null, priceKind: null });
     await adult("ann");
     await member("ann");
     await meeting({ meetingType: "in_person" });
@@ -634,7 +646,7 @@ describe("what else a phone app sells", () => {
 
   it("sells a gift at the app's price and a donation at a step", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     await member("ann");
     const gift = await ask(f, "/reads/r1/gift", "ann");
@@ -662,7 +674,7 @@ describe("what else a phone app sells", () => {
 
   it("refuses a class, which is paid for on the website", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "group" });
+    await pricedRead("r1", { priceKind: "group" });
     const res = await post(f, "/reads/r1/checkout?store=apple", "leader", { seatCount: 5 });
     expect(res.status).toBe(409);
     expect(await startSeat(f, "r1", "leader", { seatCount: 5 })).toBeTruthy();

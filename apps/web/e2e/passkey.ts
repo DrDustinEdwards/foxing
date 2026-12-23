@@ -6,6 +6,7 @@
 // passkey", as a reader does. The seed scripts, which have no browser, sign the same assertion
 // themselves (signInWithPasskey). scripts/seed-e2e-passkeys.mjs makes the key and stores the
 // public halves in D1.
+import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, type KeyObject, sign } from "node:crypto";
 import type { Page } from "@playwright/test";
 
@@ -17,8 +18,7 @@ export function privateKey(): KeyObject {
   if (!pkcs8) {
     throw new Error(
       "E2E_PASSKEY_PRIVATE_KEY is required for the signed-in specs: the e2e accounts' passkey " +
-        "(see scripts/seed-e2e-passkeys.mjs). Set it, or run only the public project: " +
-        "`playwright test --project=public`.",
+        "(see scripts/seed-e2e-passkeys.mjs). `--project=public` needs none.",
     );
   }
   return createPrivateKey({ key: Buffer.from(pkcs8, "base64"), format: "der", type: "pkcs8" });
@@ -50,6 +50,32 @@ export function passkeyRowSql(email: string, key: KeyObject): string {
     `SELECT 'e2e-${credentialId.slice(0, 16)}', 'E2E passkey', '${cosePublicKey(key)}', id, '${credentialId}', 0, 'singleDevice', 0, 'internal', unixepoch()*1000 ` +
     `FROM user WHERE email = '${email}';`
   );
+}
+
+/** Every write goes to the local D1; E2E_D1_REMOTE=true sends them to the live one (E2E_D1_NAME, default foxing). */
+export const remote = process.env.E2E_D1_REMOTE === "true";
+
+/** Runs one statement and answers its rows. */
+export function d1<Row = Record<string, unknown>>(sql: string): Row[] {
+  const db = ["d1", "execute", process.env.E2E_D1_NAME ?? "foxing"];
+  const out = execFileSync(
+    "npx",
+    ["wrangler", ...db, remote ? "--remote" : "--local", "--json", "--command", sql],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
+  return JSON.parse(out)[0].results;
+}
+
+/** A verified user with the e2e passkey. */
+export function putUser(email: string, name: string) {
+  if (`${email}${name}`.includes("'"))
+    throw new Error(`${email}, ${name}: a quote cannot go into the SQL.`);
+  d1(
+    "INSERT OR IGNORE INTO user (id, name, email, email_verified, created_at, updated_at) " +
+      `VALUES ('${crypto.randomUUID()}', '${name}', '${email}', 1, unixepoch()*1000, unixepoch()*1000);`,
+  );
+  d1(`UPDATE user SET email_verified = 1 WHERE email = '${email}';`);
+  d1(passkeyRowSql(email, privateKey()));
 }
 
 // Signature counters only go up. Seconds since 1970 are always ahead of the last sign-in,

@@ -1,16 +1,14 @@
-import { createDb, socialRepo } from "@foxing/core";
+import { socialRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
 import { ListForm } from "~/components/social/list-form";
 import { Container, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/list-edit";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const list = await socialRepo.getListById(createDb(env.DB), params.id);
+  const { db, user } = await requireProfile(context, request);
+  const list = await socialRepo.getListById(db, params.id);
   if (!list || list.userId !== user.id) throw new Response("Not found", { status: 404 });
   return {
     list: {
@@ -44,5 +42,3 @@ export default function ListEdit({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

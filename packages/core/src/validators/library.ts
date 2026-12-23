@@ -1,9 +1,16 @@
 import { z } from "zod";
-import { goalPeriod, goalType, userBookStatus } from "../enums";
+import { goalPeriod, goalType, librarySort, userBookStatus } from "../enums";
 
 export const setStatusInput = z.object({
   status: userBookStatus,
 });
+
+export const libraryQuery = z.object({
+  status: userBookStatus,
+  sort: librarySort.default("updated"),
+  cursor: z.string().optional(),
+});
+export type LibraryQuery = z.input<typeof libraryQuery>;
 
 export const createShelfInput = z.object({
   name: z.string().trim().min(1).max(120),

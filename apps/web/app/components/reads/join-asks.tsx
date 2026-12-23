@@ -1,9 +1,8 @@
 // What a read or a club asks of a person before they join: its rules, agreed to with a tick, and an answer to each of the leader's
 // questions. And what it says to them once they are in: the leader's welcome, shown until they close it.
 import { type Asked, useAnswers, useJoinAsks, useWelcome } from "@foxing/client/book-clubs";
-import { useHydrated } from "capsomer/react/hooks";
+import { useHydrated, useRemembered } from "capsomer/react/hooks";
 import { ButtonLink } from "capsomer/react/link";
-import { useState } from "react";
 
 /** The asks as form fields, with what was entered (`useAnswers`). */
 export function useJoinAsksForm(idOrSlug: string, code?: string) {
@@ -34,14 +33,14 @@ export function useAsksForm(asked: Asked) {
           </div>
         ) : null}
         {questions.map((question, i) => (
-          <label key={question} className="cap-stack" data-gap="2">
+          <label key={`${i}-${question}`} className="cap-stack" data-gap="2">
             <span className="group-label">{question}</span>
             <textarea
               rows={2}
               maxLength={1000}
               value={asks.answers[i]}
               onChange={(e) => asks.answer(i, e.target.value)}
-              className="cap-input py-2 fx-club-new-input"
+              className="cap-input py-2 fx-full"
             />
           </label>
         ))}
@@ -55,29 +54,19 @@ export function useAsksForm(asked: Asked) {
   return { fields, input: asks.input, ready: asks.ready, error: asks.error };
 }
 
-const seenKey = (id: string) => `foxing:welcome:${id}`;
-
 /** The leader's welcome (`useWelcome`), at the top of the page. */
 export function Welcome({ id, joinedAt }: { id: string; joinedAt: number | null }) {
   const welcome = useWelcome(id, joinedAt);
   const hydrated = useHydrated();
-  const [closed, setClosed] = useState(false);
-  if (!welcome || !hydrated || closed || localStorage.getItem(seenKey(id))) return null;
+  const [seen, setSeen] = useRemembered(`foxing:welcome:${id}`);
+  if (!welcome || !hydrated || seen) return null;
   return (
     <aside className="cap-card cap-stack" data-gap="3" aria-label="Welcome">
       <h2 className="cap-title" data-size="4">
         Welcome
       </h2>
       <p className="fx-club-detail-text">{welcome}</p>
-      <button
-        type="button"
-        className="cap-btn"
-        data-size="sm"
-        onClick={() => {
-          localStorage.setItem(seenKey(id), "1");
-          setClosed(true);
-        }}
-      >
+      <button type="button" className="cap-btn" data-size="sm" onClick={() => setSeen("1")}>
         Got it
       </button>
     </aside>

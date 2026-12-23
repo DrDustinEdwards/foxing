@@ -1,6 +1,6 @@
 // Admin surface, for a signed-in admin or the admin MCP Worker (operator bearer, middleware/operator.ts): both pass
-// requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspend and tier changes are preview then
-// perform (admin-roles.ts). Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
+// requireAdmin (admin-shared.ts), every mutation writes an admin_audit_log entry, and suspending, changing a tier (admin-roles.ts),
+// deleting a reader or a club, and writing to every reader are preview then perform. Who is an admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting alone.
 import { notFoundReport } from "@dustinedwards/site-runtime/not-found";
 import {
   adminRepo,
@@ -25,13 +25,22 @@ import { errors } from "../error";
 import { parseJson, parseOptionalJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
-import { audit, requireAdmin, requireNotAdmin } from "./admin-shared";
+import {
+  audit,
+  confirmToken,
+  found,
+  previewOrPerform,
+  requireAdmin,
+  requireNotAdmin,
+  somethingIn,
+} from "./admin-shared";
 import { money } from "./billing";
 import { readBilling } from "./reads";
 
 export const adminRoutes = new Hono<Env>();
 
 const onOff = z.object({ on: z.boolean() });
+const confirmOnly = z.object({ confirm: confirmToken });
 
 const MAX_PAGE = 50;
 
@@ -206,32 +215,29 @@ adminRoutes.get("/admin/catalog-health", async (c) => {
   });
 });
 
-const noticeInput = z.object({
-  title: z.string().trim().min(1).max(200),
-  body: z.string().max(2000).nullable().optional(),
-});
-
-adminRoutes.post("/admin/users/:id/notify", rateLimit("write"), async (c) => {
-  requireAdmin(c);
-  const id = c.req.param("id");
-  const input = await parseJson(c, noticeInput);
-  found((await adminRepo.sendNotice(c.get("db"), { type: "system", ...input }, id)) > 0);
-  await audit(c, "user.notify", { id, title: input.title });
-  return c.json({ ok: true });
-});
-
 adminRoutes.delete("/admin/users/:id", rateLimit("write"), async (c) => {
   const admin = requireAdmin(c);
   const id = c.req.param("id");
-  await requireNotAdmin(c, admin, id);
-  if (!c.env.MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
-  // Nothing may go on charging a card whose owner is gone.
-  await ordersDomain.endBuyerBilling(money(c), id);
-  const removeFiles = await uploadFilesOf(c.get("db"), c.env.MEDIA, id);
-  await deleteAccount(c.get("db"), id, {}, readBilling(c));
-  await removeFiles();
-  await audit(c, "user.delete", { id });
-  return c.json({ ok: true });
+  const target = await requireNotAdmin(c, admin, id);
+  const { MEDIA } = c.env;
+  if (!MEDIA) throw errors.serviceUnavailable("Book storage is not set up.");
+  const { username, displayName } = target;
+  return previewOrPerform(c, (await parseOptionalJson(c, confirmOnly)).confirm, {
+    kind: "delete-user",
+    from: "account",
+    to: "deleted",
+    target: { id, username, displayName },
+    summary: `The account @${username} and all of its data are erased. This cannot be undone.`,
+    auditAction: "user.delete",
+    async apply() {
+      // Nothing may go on charging a card whose owner is gone.
+      await ordersDomain.endBuyerBilling(money(c), id);
+      const removeFiles = await uploadFilesOf(c.get("db"), MEDIA, id);
+      await deleteAccount(c.get("db"), id, {}, readBilling(c));
+      await removeFiles();
+      return { id };
+    },
+  });
 });
 
 const bookMetaInput = z.object({
@@ -243,14 +249,6 @@ const bookMetaInput = z.object({
   // Genre slugs from Foxing's fixed list only, so a raw subject heading never becomes a reader's genre.
   subjects: z.array(z.enum(catalogRepo.GENRE_SLUGS)).nullable().optional(),
 });
-
-/** An edit that names no field changes nothing, so it is refused, not reported as saved. */
-const somethingIn = <S extends z.ZodType<object>>(schema: S) =>
-  schema.refine((patch) => Object.values(patch).some((v) => v !== undefined), "Nothing to change.");
-
-function found(changed: boolean) {
-  if (!changed) throw errors.notFound("Nothing with that id.");
-}
 
 adminRoutes.patch("/admin/books/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
@@ -289,11 +287,14 @@ async function realBook(c: Context<Env>, bookId: string | null | undefined) {
     throw errors.notFound("No book with that id.");
 }
 
+const monthTaken = () => errors.conflict("That month already has a pick.");
+
 adminRoutes.post("/admin/botm", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const input = await parseJson(c, botmInput);
   await realBook(c, input.bookId);
   const id = await adminRepo.createBotm(c.get("db"), input);
+  if (!id) throw monthTaken();
   await audit(c, "botm.create", { id, year: input.year, month: input.month });
   return c.json({ id }, 201);
 });
@@ -303,6 +304,10 @@ adminRoutes.patch("/admin/botm/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const input = await parseJson(c, somethingIn(botmInput.partial()));
   await realBook(c, input.bookId);
+  const row = await adminRepo.getBotm(c.get("db"), id);
+  if (!row) throw errors.notFound("Nothing with that id.");
+  const taken = await adminRepo.botmIn(c.get("db"), { ...row, ...input });
+  if (taken && taken !== id) throw monthTaken();
   found(await adminRepo.updateBotm(c.get("db"), id, input));
   await audit(c, "botm.update", { id });
   return c.json({ ok: true });
@@ -412,57 +417,19 @@ adminRoutes.post("/admin/releases/:id/close-page", rateLimit("write"), async (c)
 adminRoutes.delete("/admin/clubs/:id", rateLimit("write"), async (c) => {
   requireAdmin(c);
   const id = c.req.param("id");
-  found(await adminRepo.hasClubAdmin(c.get("db"), id));
-  // Its paid seats are refunded and its monthly seats stopped before its rows go.
-  await readBilling(c).closeReadBilling(id, "canceled");
-  found(await clubsRepo.deleteClub(c.get("db"), id));
-  await audit(c, "club.delete", { id });
-  return c.json({ ok: true });
-});
-
-adminRoutes.post("/admin/notifications/broadcast", rateLimit("write"), async (c) => {
-  requireAdmin(c);
-  const input = await parseJson(
-    c,
-    noticeInput.extend({ type: z.string().max(60).default("system") }),
-  );
-  const count = await adminRepo.sendNotice(c.get("db"), input);
-  await audit(c, "notification.broadcast", { title: input.title, recipients: count });
-  return c.json({ recipients: count });
-});
-
-const announcementInput = z.object({
-  title: z.string().min(1).max(200),
-  body: z.string().min(1).max(5000),
-  placement: z.enum(["banner", "home", "journal"]).optional(),
-  linkUrl: webUrl(1000).nullable().optional(),
-  linkLabel: z.string().max(120).nullable().optional(),
-  isActive: z.boolean().optional(),
-  startsAt: z.coerce.date().nullable().optional(),
-  endsAt: z.coerce.date().nullable().optional(),
-});
-
-adminRoutes.post("/admin/announcements", rateLimit("write"), async (c) => {
-  const admin = requireAdmin(c);
-  const input = await parseJson(c, announcementInput);
-  const id = await adminRepo.createAnnouncement(c.get("db"), input, admin.id);
-  await audit(c, "announcement.create", { id, title: input.title });
-  return c.json({ id }, 201);
-});
-
-adminRoutes.patch("/admin/announcements/:id", rateLimit("write"), async (c) => {
-  requireAdmin(c);
-  const id = c.req.param("id");
-  const input = await parseJson(c, somethingIn(announcementInput.partial()));
-  found(await adminRepo.updateAnnouncement(c.get("db"), id, input));
-  await audit(c, "announcement.update", { id });
-  return c.json({ ok: true });
-});
-
-adminRoutes.delete("/admin/announcements/:id", rateLimit("write"), async (c) => {
-  requireAdmin(c);
-  const id = c.req.param("id");
-  found(await adminRepo.deleteAnnouncement(c.get("db"), id));
-  await audit(c, "announcement.delete", { id });
-  return c.json({ ok: true });
+  const name = await adminRepo.clubNameAdmin(c.get("db"), id);
+  if (name === null) throw errors.notFound("Nothing with that id.");
+  return previewOrPerform(c, (await parseOptionalJson(c, confirmOnly)).confirm, {
+    kind: "delete-club",
+    from: "club",
+    to: "deleted",
+    target: { id, name },
+    summary: `${name}, its talk, and its seats are erased, and its paid seats are refunded. This cannot be undone.`,
+    auditAction: "club.delete",
+    async apply() {
+      // Its paid seats are refunded and its monthly seats stopped before its rows go.
+      await readBilling(c).closeReadBilling(id, "canceled");
+      return (await clubsRepo.deleteClub(c.get("db"), id)) ? { id } : null;
+    },
+  });
 });

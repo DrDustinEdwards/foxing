@@ -1,11 +1,11 @@
 import { count } from "@foxing/client/read-words";
-import { useAuthor, useLibrary } from "@foxing/client";
+import { useAuthor, useBookStatuses } from "@foxing/client";
 import type * as W from "@foxing/types";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Bookmark, CheckCircle, Clock, Pause, XCircle } from "phosphor-react-native";
 import { BookTile } from "@/components/book/book-tile";
-import { shelfLabel } from "@/components/library/library-types";
+import { SHELF_LABELS } from "@foxing/types";
 import { BackHeader } from "@/components/ui/back-header";
 import { ErrorScreen } from "@/components/ui/error-state";
 import { Heading, Line } from "@/components/ui/form-parts";
@@ -27,7 +27,7 @@ export default function AuthorScreen() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const author = useAuthor(slug);
-  const statuses = new Map(useLibrary().data?.map((e) => [e.bookId, e.status]));
+  const statuses = useBookStatuses().data ?? {};
   const page = author.data;
 
   if (author.isPending) {
@@ -67,12 +67,12 @@ export default function AuthorScreen() {
         <SectionBlock inset={0} title="Works in Foxing">
           <View className="flex-row flex-wrap justify-between" style={{ rowGap: 14 }}>
             {page.books.map((b) => {
-              const status = statuses.get(b.id);
+              const status = statuses[b.id];
               return (
                 <BookTile
                   key={b.id}
                   book={{ ...b, author: page.name }}
-                  state={status && `on ${shelfLabel(status)}`}
+                  state={status && `on ${SHELF_LABELS[status]}`}
                   badge={status ? <StatusBadge status={status} /> : null}
                   onPress={() => router.push(`/book/${b.slug}`)}
                 />

@@ -1,9 +1,9 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { deleteUserAccount, getAuth, sessionUserFromRequest } from "../app/lib/auth.server";
-import { cookiesFrom, testApi } from "./test-api";
+import { cookiesFrom, testApi, db } from "./test-api";
 
 let harnesses = 0;
 
@@ -107,9 +107,9 @@ describe("deleting the account", () => {
       testEnv as never,
     );
     expect(res.status).toBe(204);
-
-    const db = createDb(env.DB);
-    expect(await db.select().from(schema.user).where(eq(schema.user.email, email))).toHaveLength(0);
+    expect(await db().select().from(schema.user).where(eq(schema.user.email, email))).toHaveLength(
+      0,
+    );
     expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
     await vi.waitFor(() => expect(sent.at(-1)?.text).toContain("were deleted"));
     expect(sent.at(-1)?.to).toBe(email);

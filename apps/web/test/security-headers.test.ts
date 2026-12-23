@@ -1,27 +1,20 @@
-// What the live check (site-runtime-security) cannot reach: the reader's own policy at
-// /read/:slug, the video room's permissions, and a book's files: a script served so that it cannot
-// run, how long each is stored, and an upload's or a release's refused to whoever may not open it. The real Worker entry, the
-// real root Layout and server entry (test/server-build.stub.ts), graded by the shared check.
+// What the live check (site-runtime-security) cannot reach: the reader's own policy at /read/:slug, the video room's permissions,
+// and a book's files: a script served so that it cannot run, how long each is stored, and an upload's or a release's refused to
+// whoever may not open it. The real Worker entry, root Layout, server entry and reader route (test/server-build.stub.ts), graded by
+// the shared check.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { checkSecurityHeaders, failures } from "@dustinedwards/site-runtime/check";
 import { describe, expect, it } from "vitest";
 import { ROOM_PAGE_HEADERS } from "../app/lib/video-room.server";
 import worker from "../workers/app";
 import { withSecurityHeaders } from "../workers/security-headers";
+import { seedBook } from "./test-api";
 
 const ORIGIN = "https://foxing.test";
 
-const testEnv = {
-  ...env,
-  BETTER_AUTH_URL: ORIGIN,
-  BETTER_AUTH_SECRET: "test-secret-value-for-headers-suite",
-  GOOGLE_CLIENT_ID: "test-google-client-id",
-  GOOGLE_CLIENT_SECRET: "test-google-client-secret",
-} as unknown as Env;
-
 async function fetchPath(path: string, init?: RequestInit) {
   const ctx = createExecutionContext();
-  const response = await worker.fetch(new Request(`${ORIGIN}${path}`, init), testEnv, ctx);
+  const response = await worker.fetch(new Request(`${ORIGIN}${path}`, init), env as never, ctx);
   const body = await response.text();
   await waitOnExecutionContext(ctx);
   return { response, body };
@@ -76,6 +69,8 @@ describe("security headers the live check cannot reach", () => {
   });
 
   it("the reader passes the check: blob: frames and base-uri 'self', scripts still nonce-only", async () => {
+    await seedBook("some-book", { slug: "some-book", epubUrl: "https://epub.test/some-book" });
+    expect((await fetchPath("/read/no-such-book")).response.status).toBe(404);
     const { response, body } = await fetchPath("/read/some-book");
     expect(response.status).toBe(200);
     // Only the reader keeps 'unsafe-inline' on style-src: Readium styles the book it renders inline.
@@ -84,7 +79,9 @@ describe("security headers the live check cannot reach", () => {
     const nonce = nonceOf(policy);
     const scriptSrc = policy.split("; ").find((d) => d.startsWith("script-src ")) ?? "";
     expect(scriptSrc).not.toMatch(/blob:|'unsafe-inline'|'unsafe-eval'/);
-    for (const s of scripts(body).filter((x) => x.executable)) expect(s.nonce).toBe(nonce);
+    expect(nonce).toBeDefined();
+    const nonces = scripts(body).flatMap((s) => (s.executable ? [s.nonce] : []));
+    expect([...new Set(nonces)]).toEqual([nonce]);
   });
 
   it("a book's script file is served as text/plain, which nosniff refuses to run", async () => {

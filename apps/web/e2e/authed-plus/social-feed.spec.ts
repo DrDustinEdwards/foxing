@@ -8,24 +8,23 @@ import { handleFromMe } from "../helpers";
 //   - B's PUBLIC review reaches A (feed + profile).
 //   - B's FRIENDS-only review is hidden from A until B adds A as a close friend.
 //   - B's PRIVATE review never appears to A.
-// The fine-grained public/friends/private matrix is asserted on B's profile, which
-// renders review TEXT (the feed intentionally shows only "reviewed <title>", never the
-// review body). The feed's own resolution is proven exhaustively at the API level in
-// test/social.integration.test.ts; here we confirm the real UI drives the same contract.
+// B's profile shows a review's text; the feed shows only "reviewed <title>", so each review is of a book of its own.
 
-// Log a book with a review + visibility, entirely through the visible diary form.
-async function logReview(page: Page, reviewText: string, visibility: string) {
+/** Logs the picker's nth book with a review through the visible diary form; answers the book's title. */
+async function logReview(page: Page, nth: number, reviewText: string, visibility: string) {
   // A fill before hydration never reaches the picker's state, so no results would come.
   await page.goto("/diary/new", { waitUntil: "networkidle" });
   await page.getByRole("combobox", { name: /find the book to log/i }).fill("the");
-  // Pick the first suggestion from the picker's own listbox.
-  await page.getByRole("listbox").getByRole("option").first().click();
-  await expect(page.getByText(/^Logging/)).toBeVisible();
+  await page.getByRole("listbox").getByRole("option").nth(nth).click();
+  const logging = page.getByText(/^Logging/);
+  await expect(logging).toBeVisible();
+  const title = (await logging.innerText()).replace(/^Logging\s+/, "").trim();
 
   await page.getByLabel(/^Review$/i).fill(reviewText);
   await page.getByLabel(/who can see this/i).selectOption(visibility);
   await page.getByRole("button", { name: /^save entry$/i }).click();
-  await expect(page).toHaveURL(/\/u\//);
+  await expect(page).toHaveURL(/\/diary$/);
+  return title;
 }
 
 test.describe("social feed visibility (two real users)", () => {
@@ -33,7 +32,7 @@ test.describe("social feed visibility (two real users)", () => {
   test.afterEach(async ({ page, baseURL }) => {
     const headers = { origin: baseURL ?? "" };
     const list = await page.request.get("/api/v1/diary", { headers });
-    if (!list.ok()) return;
+    expect(list.ok(), "the diary was not listed to empty it").toBe(true);
     const { entries } = (await list.json()) as { entries: { id: string }[] };
     for (const e of entries) await page.request.delete(`/api/v1/diary/${e.id}`, { headers });
   });
@@ -62,20 +61,18 @@ test.describe("social feed visibility (two real users)", () => {
     // profile is public (a private one hides B's close-friend control), A does not follow
     // B yet, and A is not B's close friend. Set each through the same visible controls if
     // an earlier run left it otherwise.
-    await pageA.goto("/settings");
+    await pageA.goto("/settings", { waitUntil: "networkidle" });
     const publicProfile = pageA.getByRole("switch", { name: /public profile/i });
-    if ((await publicProfile.getAttribute("aria-checked")) !== "true") {
+    if (!(await publicProfile.isChecked())) {
       await publicProfile.click();
       await pageA.getByRole("button", { name: /save visibility/i }).click();
       await expect(pageA.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
     }
 
     await page.goto(`/u/${aUsername}`);
-    const closeFriend = page.getByRole("button", { name: /^(add close friend|close friend)$/i });
-    if ((await closeFriend.innerText()).trim().toLowerCase() === "close friend") {
-      await closeFriend.click();
-    }
-    await expect(page.getByRole("button", { name: /^add close friend$/i })).toBeVisible();
+    const closeFriend = page.getByRole("button", { name: /^close friend/i });
+    if ((await closeFriend.getAttribute("aria-pressed")) === "true") await closeFriend.click();
+    await expect(closeFriend).toHaveAttribute("aria-pressed", "false");
 
     await pageA.goto(`/u/${bUsername}`);
     const follow = pageA.getByRole("button", { name: /^(follow|following)$/i });
@@ -89,9 +86,10 @@ test.describe("social feed visibility (two real users)", () => {
     await expect(pageA.getByRole("button", { name: /^following$/i })).toBeVisible();
 
     // B authors three reviews at three visibilities.
-    await logReview(page, publicReview, "public");
-    await logReview(page, friendsReview, "friends");
-    await logReview(page, privateReview, "private");
+    const publicBook = await logReview(page, 1, publicReview, "public");
+    const friendsBook = await logReview(page, 2, friendsReview, "friends");
+    const privateBook = await logReview(page, 3, privateReview, "private");
+    const inFeed = (title: string) => pageA.getByRole("link", { name: title, exact: true });
 
     await pageA.goto(`/u/${bUsername}`);
     await expect(pageA.getByText(publicReview)).toBeVisible();
@@ -99,19 +97,24 @@ test.describe("social feed visibility (two real users)", () => {
     await expect(pageA.getByText(privateReview)).toHaveCount(0);
 
     await pageA.goto("/feed");
-    await expect(
-      pageA.getByRole("link", { name: new RegExp(bUsername, "i") }).first(),
-    ).toBeVisible();
+    await expect(inFeed(publicBook)).toBeVisible();
+    await expect(inFeed(friendsBook)).toHaveCount(0);
+    await expect(inFeed(privateBook)).toHaveCount(0);
 
     await page.goto(`/u/${aUsername}`);
-    await page.getByRole("button", { name: /^add close friend$/i }).click();
-    // The label flips at once and the button stays disabled until the write has landed.
-    await expect(page.getByRole("button", { name: /^close friend$/i })).toBeEnabled();
+    await closeFriend.click();
+    // The mark flips at once and the button stays disabled until the write has landed.
+    await expect(closeFriend).toHaveAttribute("aria-pressed", "true");
+    await expect(closeFriend).toBeEnabled();
 
     await pageA.goto(`/u/${bUsername}`);
     await expect(pageA.getByText(publicReview)).toBeVisible();
     await expect(pageA.getByText(friendsReview)).toBeVisible();
     await expect(pageA.getByText(privateReview)).toHaveCount(0);
+
+    await pageA.goto("/feed");
+    await expect(inFeed(friendsBook)).toBeVisible();
+    await expect(inFeed(privateBook)).toHaveCount(0);
 
     await ctxA.close();
   });

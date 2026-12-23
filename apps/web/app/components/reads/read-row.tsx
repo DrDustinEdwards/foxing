@@ -1,6 +1,7 @@
 import { readLine } from "@foxing/client/read-words";
 import type { ReadCard } from "@foxing/types";
 import { Link } from "capsomer/react/link";
+import "~/styles/clubs.css";
 
 /** A read in a list: its title, its book, and the line of who leads it and where it stands. */
 export function ReadRow({ read }: { read: ReadCard }) {
@@ -11,7 +12,7 @@ export function ReadRow({ read }: { read: ReadCard }) {
           {read.title}
         </h3>
         {read.book ? (
-          <p className="fx-clubs-text">
+          <p className="fx-prose-muted fx-clubs-text">
             {read.book.title} by {read.book.author}
           </p>
         ) : null}

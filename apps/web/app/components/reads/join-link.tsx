@@ -13,30 +13,37 @@ export function JoinLink({
   name,
   code,
   isLeader,
+  level = 2,
 }: {
   readId: string;
   /** The read's or the club's name, for the email and the picture's label. */
   name: string;
   code: string;
   isLeader: boolean;
+  /** Its heading's level where it sits. */
+  level?: 2 | 3;
 }) {
+  const Title = `h${level}` as const;
   const rotate = useRotateInviteCode();
   const hydrated = useHydrated();
-  const [copied, setCopied] = useState<boolean | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const link = `${hydrated ? window.location.origin : "https://foxing.app"}/join/${code}`;
   const invite = useInviteBox(readId);
   // The picture is the link as a QR code, drawn here: the drawing code loads only when it is asked for.
-  const [picture, setPicture] = useState<{ size: number; path: string } | null>(null);
+  const [drawn, setDrawn] = useState<{ link: string; size: number; path: string } | null>(null);
+  // A picture of an old link opens nothing, so it goes when the link changes.
+  const picture = drawn?.link === link ? drawn : null;
   async function showCode() {
-    if (picture) return setPicture(null);
-    const { codePicture } = await import("@foxing/client/code-picture");
-    setPicture(codePicture(link));
+    if (picture) return setDrawn(null);
+    const code = await import("@foxing/client/code-picture").catch(() => null);
+    if (code) setDrawn({ link, ...code.codePicture(link) });
+    else setSaid("The picture did not load. Check your connection and try again.");
   }
   return (
     <section className="cap-stack" data-gap="3">
-      <h2 className="cap-title" data-size="4">
+      <Title className="cap-title" data-size="4">
         Join link
-      </h2>
+      </Title>
       <p className="cap-text" data-size="small" data-face="ui">
         {link}
       </p>
@@ -47,12 +54,12 @@ export function JoinLink({
           disabled={!hydrated}
           onClick={() =>
             void navigator.clipboard.writeText(link).then(
-              () => setCopied(true),
-              () => setCopied(false),
+              () => setSaid("Copied."),
+              () => setSaid("Your browser did not allow the copy: select the link and copy it."),
             )
           }
         >
-          {copied ? "Copied" : "Copy"}
+          Copy
         </button>
         {isLeader ? (
           <button
@@ -61,7 +68,7 @@ export function JoinLink({
             data-variant="quiet"
             disabled={rotate.pending}
             onClick={() => {
-              setCopied(null);
+              setSaid(null);
               rotate.fire({ readId });
             }}
           >
@@ -70,11 +77,7 @@ export function JoinLink({
         ) : null}
       </div>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui" role="status">
-        {copied === false
-          ? "Your browser did not allow the copy: select the link and copy it."
-          : isLeader
-            ? "A new link stops the old one working."
-            : ""}
+        {said ?? (isLeader ? "A new link stops the old one working." : "")}
       </p>
       <FormError error={rotate.error} />
       <div className="cap-cluster" data-gap="3" data-align="center">
@@ -118,7 +121,7 @@ export function JoinLink({
             onChange={(e) => invite.setText(e.target.value)}
             placeholder="ann, bob"
             autoCapitalize="none"
-            className="cap-input py-2 fx-club-new-input"
+            className="cap-input py-2 fx-full"
           />
         </label>
         <button type="submit" className="cap-btn" data-size="sm" disabled={invite.disabled}>

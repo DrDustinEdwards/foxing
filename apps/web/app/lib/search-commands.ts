@@ -1,9 +1,11 @@
-// The search palette's commands, shared by the React palette and the search-palette island. No React and relative imports only: the islands are bundled on their own.
+// The search palette's commands, shared by the React palette and the search-palette island. No React and nothing through the app's ~ alias: the islands are bundled on their own.
 import type { Command } from "capsomer/behavior/command-menu";
 import { readStored, writeStored } from "capsomer/behavior/hooks";
 import { fetchSuggest } from "./book-suggest";
-import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "./record-links";
+import { COLLECTION_LINKS, READING_LINKS } from "./record-links";
 
+/** Marks the header's search button, which the island finds by it. */
+export const SEARCH_BUTTON_CLASS = "fx-search-open";
 export const SEARCH_BUTTON_LABEL = "Search the catalog";
 export const PALETTE_LABEL = "Search Foxing";
 export const PALETTE_PLACEHOLDER = "Search books, people, clubs...";
@@ -16,7 +18,6 @@ const PUBLIC_LINKS = [
   { to: "/awards", label: "Award winners" },
   { to: "/picks", label: "Celebrity picks" },
   { to: "/writers", label: "Writers" },
-  { to: "/book-of-the-month", label: "Book of the Month" },
   { to: "/journal", label: "Journal" },
 ];
 const SIGNED_IN_LINKS = [
@@ -30,7 +31,6 @@ const SIGNED_IN_LINKS = [
   { to: "/reads", label: "Reads" },
   { to: "/me", label: "Me" },
   ...READING_LINKS,
-  VOCABULARY_LINK,
   ...COLLECTION_LINKS,
   { to: "/settings", label: "Settings" },
 ];

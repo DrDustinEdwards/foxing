@@ -1,8 +1,8 @@
 import { schema, socialDomain } from "@foxing/core";
+import type { PeoplePage } from "@foxing/types";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "./reads-seed";
-import { callApi, seedUser, testApi, seedBook } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
 
@@ -284,6 +284,44 @@ describe("social API (web -> api -> core -> D1)", () => {
     expect(await feedBooks()).toEqual(["b1"]);
     await db().insert(schema.closeFriends).values({ userId: "alice", friendId: "carol" });
     expect(await feedBooks()).toEqual(["b1", "b2"]);
+  });
+
+  it("GET /people gives one list at a time, latest first, in pages, with its total", async () => {
+    await seedUser("carol");
+    const ids = Array.from({ length: 51 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+    for (const [i, id] of ids.entries()) {
+      await seedUser(id);
+      await db()
+        .insert(schema.follows)
+        .values({ followerId: id, followingId: "carol", createdAt: new Date(i * 60_000) });
+    }
+    await call("/follows/p50", { method: "PUT", user: "carol" });
+    await call("/close-friends/p50", { method: "PUT", user: "carol" });
+    const page = async (query: string) =>
+      (await (await call(`/people?${query}`, { user: "carol" })).json()) as PeoplePage;
+
+    const first = await page("list=followers");
+    expect(first).toMatchObject({ total: 51, people: { length: 50 } });
+    expect(first.people[0]).toMatchObject({ id: "p50", isFollowing: true, isClose: true });
+    expect(first.people[1]).toMatchObject({ id: "p49", isFollowing: false, isClose: false });
+    const rest = await page(`list=followers&cursor=${first.nextCursor}`);
+    expect(rest).toMatchObject({ people: [{ id: "p00" }], nextCursor: null });
+    for (const list of ["following", "close"])
+      expect(await page(`list=${list}`)).toMatchObject({ total: 1, people: [{ id: "p50" }] });
+    expect((await call("/people?list=all", { user: "carol" })).status).toBe(422);
+  });
+
+  it("deleting a review takes its feed line with it", async () => {
+    await seedUser("alice");
+    await seedBook("bk");
+    const body = { bookId: "bk", review: "Lovely.", visibility: "public" };
+    const made = await call("/diary", { method: "POST", user: "alice", body });
+    const { entry } = (await made.json()) as { entry: { id: string } };
+    const lines = () =>
+      db().$count(schema.activityEvents, eq(schema.activityEvents.type, "reviewed"));
+    expect(await lines()).toBe(1);
+    await call(`/diary/${entry.id}`, { method: "DELETE", user: "alice" });
+    expect(await lines()).toBe(0);
   });
 
   it("GET /feed still answers, newest first, for a reader who follows more people than D1 binds in one query", async () => {

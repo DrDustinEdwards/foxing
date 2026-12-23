@@ -1,23 +1,18 @@
 // What the money suites share: a stand-in for Stripe that records what it was asked and answers from what a test set, and the rows a
 // paid read needs.
-import { env } from "cloudflare:test";
 import {
   type BillingClient,
   type BillingSubscriptionLite,
   billing,
-  createDb,
   DomainError,
   orderEvents,
   schema,
 } from "@foxing/core";
-import { and, eq } from "drizzle-orm";
-import { beforeEach, expect } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { eq } from "drizzle-orm";
+import { expect } from "vitest";
+import { callApi, DAY, db, json, seedBook, seedUser, testApi } from "./test-api";
 
 type StripeEvent = Awaited<ReturnType<BillingClient["verifyWebhook"]>>;
-
-export const db = () => createDb(env.DB);
-export const DAY = 24 * 60 * 60_000;
 
 /** Stripe as these tests need it: it records what it was asked and answers from what a test set. */
 export function fakeStripe() {
@@ -77,13 +72,21 @@ export function fakeStripe() {
   ): BillingSubscriptionLite => ({
     id,
     status: "active",
-    currentPeriodEnd: 1_900_000_000,
+    currentPeriodEnd: Math.floor((Date.now() + 30 * DAY) / 1000),
     customerId: "cus_1",
     cancelAtPeriodEnd: false,
     orderId: null,
     plusPlan: null,
     ...over,
   });
+  /** What a stored payment took from the card, tax included. */
+  const charged = async (paymentIntentId: string) => {
+    const [row] = await db()
+      .select()
+      .from(schema.orderPayments)
+      .where(eq(schema.orderPayments.stripePaymentIntentId, paymentIntentId));
+    return row ? row.amountCents + row.taxCents : 0;
+  };
   const client: BillingClient = {
     async createCheckoutSession(a) {
       if (set.checkoutError) throw set.checkoutError;
@@ -136,7 +139,7 @@ export function fakeStripe() {
     async getPayment(paymentIntentId) {
       return {
         chargeId: `ch_${paymentIntentId}`,
-        amountCents: 0,
+        amountCents: await charged(paymentIntentId),
         cardFeeCents: set.cardFeeCents,
         refundedCents: set.refunded.get(paymentIntentId) ?? 0,
         transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
@@ -150,14 +153,10 @@ export function fakeStripe() {
       if (set.down) throw new Error("Stripe is down");
       if (set.refuseRefund)
         throw new billing.StripeError(400, "charge_already_refunded", "POST refunds");
-      const [charge] = await db()
-        .select()
-        .from(schema.orderPayments)
-        .where(eq(schema.orderPayments.stripePaymentIntentId, a.paymentIntentId));
       if (asked.refunds.some((r) => r.idempotencyKey === a.idempotencyKey)) return;
       // As Stripe does, a refund of nothing is refused.
       const gone = set.refunded.get(a.paymentIntentId) ?? 0;
-      const cents = a.amountCents ?? charge.amountCents + charge.taxCents - gone;
+      const cents = a.amountCents ?? (await charged(a.paymentIntentId)) - gone;
       if (cents <= 0)
         throw new billing.StripeError(400, "parameter_invalid_integer", "POST refunds");
       asked.refunds.push(a);
@@ -255,7 +254,7 @@ export async function adult(id: string, values: Partial<typeof schema.profiles.$
 }
 
 /** A published, priced read led by `leader`, who can be paid. */
-export async function seedRead(
+export async function pricedRead(
   id: string,
   values: Partial<typeof schema.clubs.$inferInsert> = {},
   leader = "leader",
@@ -284,7 +283,7 @@ export async function seedRead(
 }
 
 /** Gives the read `opened` chapters already open and `closed` still to come. */
-export async function seedChapters(
+export async function datedChapters(
   readId: string,
   opened: number,
   closed: number,
@@ -321,10 +320,6 @@ export const post = (f: Fake, path: string, user: string, body: unknown = {}) =>
 export const call = (f: Fake, method: string, path: string, user: string, body?: unknown) =>
   callApi(f.api, path, { method, user, body });
 
-export async function json<T = Record<string, never>>(res: Response): Promise<T> {
-  return (await res.json()) as T;
-}
-
 /** Starts a seat checkout and returns its order id. */
 export async function startSeat(f: Fake, readId: string, user: string, body: unknown = {}) {
   const res = await post(f, `/reads/${readId}/checkout`, user, body);
@@ -342,6 +337,36 @@ export const paid = (f: Fake, orderId: string, extra: Call = {}) =>
     payment_intent: `pi_${orderId}`,
     ...extra,
   });
+
+/** A reader's monthly seat in r1, its checkout paid. */
+export async function subscribe(f: Fake, read: Parameters<typeof pricedRead>[1] = {}) {
+  await pricedRead("r1", { priceKind: "monthly", ...read });
+  await adult("reader");
+  const orderId = await startSeat(f, "r1", "reader");
+  await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
+  return orderId;
+}
+
+/** Stripe says a subscription's invoice was paid, or what `type` says of it. */
+export const invoice = (
+  f: Fake,
+  id: string,
+  { type = "invoice.paid", sub = "sub_seat", orderId = "", ...extra }: Call & InvoiceOf = {},
+) =>
+  f.send(type, {
+    id,
+    customer: "cus_1",
+    amount_paid: type === "invoice.paid" ? 1000 : 0,
+    parent: {
+      type: "subscription_details",
+      subscription_details: {
+        subscription: sub,
+        ...(orderId && { metadata: { order_id: orderId } }),
+      },
+    },
+    ...extra,
+  });
+type InvoiceOf = { type?: string; sub?: string; orderId?: string };
 
 let clock = Date.now();
 /** The five-minute job, the only place a leader's share is sent or taken back. Each run is five minutes after the last. */
@@ -369,34 +394,7 @@ export const paymentsOf = (orderId: string) =>
   db().select().from(schema.orderPayments).where(eq(schema.orderPayments.orderId, orderId));
 export const profileOf = async (id: string) =>
   (await db().select().from(schema.profiles).where(eq(schema.profiles.id, id)))[0];
-export const seatOf = async (clubId: string, userId: string) =>
-  (
-    await db()
-      .select()
-      .from(schema.clubMembers)
-      .where(and(eq(schema.clubMembers.clubId, clubId), eq(schema.clubMembers.userId, userId)))
-  )[0];
 export const leaderOf = async (userId: string) =>
   (
     await db().select().from(schema.leaderAccounts).where(eq(schema.leaderAccounts.userId, userId))
   )[0];
-
-beforeEach(async () => {
-  const d = db();
-  for (const table of [
-    schema.billingEvents,
-    schema.notifications,
-    schema.orderPayments,
-    schema.orders,
-    schema.leaderAccounts,
-    schema.leftLeaders,
-    schema.readChapters,
-    schema.clubMembers,
-    schema.clubs,
-    schema.bookChapters,
-    schema.books,
-    schema.profiles,
-    schema.user,
-  ])
-    await d.delete(table);
-});

@@ -1,6 +1,7 @@
 import type { RightsBasis } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
+import { Check, Field, INPUT } from "./form-fields";
 import { BOOK_LANGUAGES, RIGHTS_BASIS_LABELS, RIGHTS_CONFIRMATION } from "~/lib/release-rights";
 
 /** A submitted form's fields as trimmed text; the page does not reload. */
@@ -32,43 +33,7 @@ export function WriteHeading({ title, children }: { title: string; children?: Re
   );
 }
 
-export function Field({
-  id,
-  label,
-  children,
-}: {
-  id: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="cap-field">
-      <label htmlFor={id} className="block fx-club-new-field">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-export function Tick({ name, label, checked }: { name: string; label: string; checked?: boolean }) {
-  return (
-    <label
-      className="cap-text cap-cluster"
-      data-size="small"
-      data-tone="muted"
-      data-face="ui"
-      data-gap="3"
-    >
-      <input type="checkbox" name={name} defaultChecked={checked} className="fx-club-new-input-2" />
-      {label}
-    </label>
-  );
-}
-
-const INPUT = "cap-input py-2 fx-club-new-input";
-
-/** A book's title, cover name and description, for a new release and a kept one. */
+/** A book's title, cover name, and description, for a new release and a kept one. */
 export function DetailsFields({
   title,
   author,
@@ -116,10 +81,10 @@ export function DetailsFields({
 
 export function AiAllowed({ checked }: { checked?: boolean }) {
   return (
-    <Tick
+    <Check
       name="aiAllowed"
       label="Let Foxing's AI helper read this book to help its readers"
-      checked={checked}
+      on={checked}
     />
   );
 }

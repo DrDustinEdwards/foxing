@@ -1,11 +1,10 @@
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import * as schema from "@foxing/core/schema";
-import * as seed from "./reads-seed";
-import { seedUser } from "./test-api";
+import { schema } from "@foxing/core";
+import { api, post, seedChapters, seedClub } from "./reads-seed";
+import { DAY, db, seedUser, wipe } from "./test-api";
 
-const { DAY, api, db, post } = seed;
 type Made = { meeting: W.ReadMeeting };
 let clubId = "";
 let readId = "";
@@ -27,9 +26,9 @@ const finish = (user: string, chapter: string) =>
 
 /** A club of four reading Emma, three chapters, each at their own speed. */
 beforeEach(async () => {
-  await seed.wipe();
-  clubId = await seed.seedClub("ann", "bob", "cy");
-  await seed.seedChapters("emma", 3, { title: "Emma", epubUrl: "x.epub" });
+  await wipe();
+  clubId = await seedClub("ann", "bob", "cy");
+  await seedChapters("emma", 3, { title: "Emma", epubUrl: "x.epub" });
   const read = await post<{ read: W.ReadInfo }>(`/clubs/${clubId}/reads`, "lead", {
     bookId: "emma",
   });

@@ -92,13 +92,15 @@ export async function enqueue(
 
 /**
  * Sends the queue in batches. The server answers a batch op by op, in order; an answered op leaves the queue, whether it was applied
- * or refused. One pass at a time: the caller sees to that. `answered` counts the ops the server settled.
+ * or refused. One pass at a time: the caller sees to that. `answered` counts the ops the server settled, `notDeleted` the
+ * deletes it did not make because the thing was changed elsewhere later.
  */
 export async function flush(
   key: string,
   transport: SyncTransport,
-): Promise<{ answered: number; keptPrivate: string[] }> {
+): Promise<{ answered: number; keptPrivate: string[]; notDeleted: number }> {
   let answered = 0;
+  let notDeleted = 0;
   const keptPrivate: string[] = [];
   for (;;) {
     const batch = (await exclusive(() => readQueue(key))).slice(0, MAX_BATCH);
@@ -136,6 +138,7 @@ export async function flush(
           "error",
         );
       if (result.keptPrivate) keptPrivate.push(result.keptPrivate);
+      if (op.verb === "delete" && result.reason === "stale") notDeleted++;
       return true;
     });
     const done = settled.filter(Boolean).length;
@@ -149,5 +152,5 @@ export async function flush(
     // No forward progress: stop rather than hot-loop on a failing head op.
     if (done === 0 || left === 0) break;
   }
-  return { answered, keptPrivate };
+  return { answered, keptPrivate, notDeleted };
 }

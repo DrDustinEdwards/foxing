@@ -1,10 +1,9 @@
-import { notificationPath, useMarkNotificationsRead, useNotifications } from "@foxing/client";
+import { notificationPath, useMarkNotificationsRead, useNotificationPages } from "@foxing/client";
 import { Link } from "capsomer/react/link";
-import { createDb, views } from "@foxing/core";
-import { dateFormat } from "enarratio";
+import { Time } from "capsomer/react/time";
+import { views } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
+import { Container, EmptyState, FormError, PageHeader, ShowMore } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/notifications";
 import { noindexPageMeta } from "~/lib/seo";
@@ -14,18 +13,17 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return views.notifications(createDb(env.DB), user.id);
+  const { db, user } = await requireProfile(context, request);
+  return views.notifications(db, user.id);
 }
 
-const formatDate = dateFormat({ time: true });
-
 export default function Notifications({ loaderData }: Route.ComponentProps) {
-  const { notifications, unread } = useNotifications(loaderData).data;
+  const list = useNotificationPages(loaderData);
+  const pages = list.data?.pages ?? [loaderData];
+  const notifications = pages.flatMap((p) => p.notifications);
+  const { unread } = pages[0];
   const markRead = useMarkNotificationsRead();
   const { pending, error } = markRead;
-  const markAllRead = () => markRead.fire();
 
   return (
     <PageShell>
@@ -36,7 +34,7 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
             unread > 0 ? (
               <button
                 type="button"
-                onClick={markAllRead}
+                onClick={() => markRead.fire()}
                 disabled={pending}
                 className="cap-btn cap-keep"
               >
@@ -46,11 +44,7 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
           }
         />
         <div className="cap-stack" data-gap="5">
-          {error ? (
-            <p className="fx-notifications-text" role="alert">
-              {error}
-            </p>
-          ) : null}
+          <FormError error={error} />
           {notifications.length === 0 ? (
             <EmptyState title="No notifications yet." />
           ) : (
@@ -77,13 +71,16 @@ export default function Notifications({ loaderData }: Route.ComponentProps) {
                         n.title
                       )}
                     </p>
-                    {n.body ? <p className="fx-notifications-text-2">{n.body}</p> : null}
-                    <p className="fx-notifications-text-3">{formatDate(new Date(n.createdAt))}</p>
+                    {n.body ? <p className="fx-ui-muted">{n.body}</p> : null}
+                    <p className="fx-mono-dim">
+                      <Time at={n.createdAt} format="exact" />
+                    </p>
                   </div>
                 </li>
               ))}
             </ul>
           )}
+          <ShowMore list={list} />
         </div>
       </Container>
     </PageShell>

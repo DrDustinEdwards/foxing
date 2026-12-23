@@ -257,6 +257,8 @@ export interface ReadKeepsake {
 export interface ClubYear {
   club: { id: string; slug: string | null; name: string };
   year: number;
+  /** The year it is where the club is: there is none after it. */
+  thisYear: number;
   /** The year the club was made: there is none before it. */
   firstYear: number;
   books: { read: ReadRef; book: BookRef; finished: boolean }[];

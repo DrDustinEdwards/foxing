@@ -46,7 +46,12 @@ export function Members({
               {p.profile && p.profile.username !== me ? (
                 <>
                   {" · "}
-                  <Link to={`/messages?to=${p.userId}`}>Message</Link>
+                  <Link
+                    to={`/messages?to=${p.userId}`}
+                    aria-label={`Message ${personName(p.profile)}`}
+                  >
+                    Message
+                  </Link>
                 </>
               ) : null}
               {progressWords(p) ? <span data-tone="dim"> · {progressWords(p)}</span> : null}
@@ -62,6 +67,13 @@ export function Members({
 /** The bell: what this read or club may tell the reader about. News of their own seat and money always comes. */
 export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) {
   const seat = useUpdateSeat();
+  const [chosen, setChosen] = useState(notify);
+
+  async function choose(next: GroupBell) {
+    setChosen(next);
+    if (!(await seat.run({ readId, notify: next }))) setChosen(notify);
+  }
+
   return (
     <div className="cap-field">
       <label htmlFor="bell" className="cap-text" data-size="small" data-face="ui">
@@ -70,23 +82,25 @@ export function Bell({ readId, notify }: { readId: string; notify: GroupBell }) 
       <NativeSelect
         id="bell"
         size="sm"
-        defaultValue={notify}
+        value={chosen}
         disabled={seat.pending}
         options={BELL}
-        onChange={(e) => void seat.run({ readId, notify: e.target.value as GroupBell })}
+        onChange={(e) => void choose(e.target.value as GroupBell)}
       />
       <FormError error={seat.error} />
     </div>
   );
 }
 
+const refundWords = (order: Order) =>
+  `Get ${money(order.refundableCents, order.price.currency)} back and leave`;
+
 /**
  * What the member pays for their own seat, and their ways out of it that keep or return money: a payment made each month or year
  * stops at the end of the time paid for, and while the refund rule allows one, the money comes back and the seat ends.
  */
-export function Payment({ order, onLeft }: { order: Order; onLeft: () => void }) {
+function Payment({ order, onRefund }: { order: Order; onRefund: () => void }) {
   const cancel = useCancelOrder();
-  const refund = useRefundOrder();
   const again = order.price.kind === "monthly" || order.price.kind === "yearly";
   const until = order.periodEnd ? <Time at={order.periodEnd} format="date" /> : null;
   return (
@@ -111,23 +125,19 @@ export function Payment({ order, onLeft }: { order: Order; onLeft: () => void })
         </button>
       ) : null}
       {order.refundableCents > 0 ? (
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={refund.pending}
-          onClick={() => void refund.run(order.id).then((done) => done && onLeft())}
-        >
-          Get {money(order.refundableCents, order.price.currency)} back and leave
+        <button type="button" className="cap-btn" onClick={onRefund}>
+          {refundWords(order)}
         </button>
       ) : null}
-      <FormError error={cancel.error ?? refund.error} />
+      <FormError error={cancel.error} />
     </div>
   );
 }
 
 /**
  * Giving up a seat in a read or a place in a book club; the leader hands over or closes instead. `order` is what the member pays
- * for the seat, if anything: leaving ends it at once and returns nothing, so the gentler ways out are offered first.
+ * for the seat, if anything: leaving ends it at once and returns nothing, so the gentler ways out are offered first, and with no
+ * `label` they are the only ones.
  */
 export function Leave({
   readId,
@@ -137,25 +147,43 @@ export function Leave({
   onLeft,
 }: {
   readId: string;
-  label: string;
+  label?: string;
   note?: string;
   order?: Order | null;
   onLeft: () => void;
 }) {
   const leave = useLeaveRead();
+  const refund = useRefundOrder();
   // Asked once more before going, with the choice of what happens to what they wrote.
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"leave" | "refund" | null>(null);
   const [takeDown, setTakeDown] = useState(false);
   const paid = order && (order.status === "paid" || order.status === "past_due") ? order : null;
-  const paidNote = paid ? "Leaving ends what you paid for now, and nothing is given back." : null;
+  const paidNote =
+    paid && asking === "leave"
+      ? "Leaving ends what you paid for now, and nothing is given back."
+      : null;
   const words = [note, paidNote].filter(Boolean).join(" ");
+  const pending = leave.pending || refund.pending;
+
+  async function go() {
+    // The refund ends the seat. Leaving after it is only for taking down what they wrote, and is what a second try does.
+    if (asking === "refund" && paid) {
+      if (!(await refund.run(paid.id))) return;
+      if (!takeDown) return onLeft();
+      setAsking("leave");
+    }
+    if (await leave.run({ readId, keepWriting: !takeDown })) onLeft();
+  }
+
   if (!asking)
     return (
       <div className="cap-stack" data-gap="3" data-align="start">
-        {paid ? <Payment order={paid} onLeft={onLeft} /> : null}
-        <button type="button" className="cap-btn" onClick={() => setAsking(true)}>
-          {label}
-        </button>
+        {paid ? <Payment order={paid} onRefund={() => setAsking("refund")} /> : null}
+        {label ? (
+          <button type="button" className="cap-btn" onClick={() => setAsking("leave")}>
+            {label}
+          </button>
+        ) : null}
       </div>
     );
   return (
@@ -170,21 +198,18 @@ export function Leave({
         {takeDown ? LEAVE_WORDS.takeDown : LEAVE_WORDS.keep}
       </p>
       <div className="cap-cluster" data-gap="3">
-        <button
-          type="button"
-          className="cap-btn"
-          disabled={leave.pending}
-          onClick={() =>
-            void leave.run({ readId, keepWriting: !takeDown }).then((left) => left && onLeft())
-          }
-        >
-          {leave.pending ? "Leaving..." : label}
+        <button type="button" className="cap-btn" disabled={pending} onClick={() => void go()}>
+          {pending
+            ? "Leaving..."
+            : asking === "refund" && paid
+              ? refundWords(paid)
+              : (label ?? "Leave")}
         </button>
         <button
           type="button"
           className="cap-btn"
           data-variant="quiet"
-          onClick={() => setAsking(false)}
+          onClick={() => setAsking(null)}
         >
           Stay
         </button>
@@ -194,7 +219,7 @@ export function Leave({
           {words}
         </p>
       ) : null}
-      <FormError error={leave.error} />
+      <FormError error={refund.error ?? leave.error} />
     </div>
   );
 }

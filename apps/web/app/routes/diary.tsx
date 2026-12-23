@@ -1,5 +1,5 @@
-import { useDiary } from "@foxing/client";
-import { createDb, views } from "@foxing/core";
+import { useDiary, VISIBILITY_LABELS } from "@foxing/client";
+import { views } from "@foxing/core";
 import type { DiaryEntry as OwnDiaryEntry } from "@foxing/types";
 import { useState } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -10,7 +10,6 @@ import { formatDate } from "capsomer/behavior/time";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, PageHeader, Waiting } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary";
 import { noindexPageMeta } from "~/lib/seo";
@@ -21,19 +20,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  return { entries: await views.diary(createDb(env.DB), user.id) };
-}
-
-const VIS_LABEL: Record<string, string> = {
-  private: "Private",
-  friends: "Friends",
-  public: "Public",
-};
-
-function VisibilityBadge({ visibility }: { visibility: string }) {
-  return <span className="cap-keep fx-diary-caps">{VIS_LABEL[visibility] ?? visibility}</span>;
+  const { db, user } = await requireProfile(context, request);
+  return { entries: await views.diary(db, user.id) };
 }
 
 type RatingFilter = "all" | "rated" | "unrated";
@@ -119,7 +107,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
           <div className="cap-stack" data-gap="6">
             <div className="cap-cluster" data-gap="5">
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Rating</span>
+                <span className="fx-caps fx-diary-caps-2">Rating</span>
                 <NativeSelect
                   value={rating}
                   onChange={(e) => setRating(e.target.value as RatingFilter)}
@@ -131,7 +119,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Review</span>
+                <span className="fx-caps fx-diary-caps-2">Review</span>
                 <NativeSelect
                   value={review}
                   onChange={(e) => setReview(e.target.value as ReviewFilter)}
@@ -142,7 +130,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
                 />
               </label>
               <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                <span className="fx-diary-caps-2">Sort</span>
+                <span className="fx-caps fx-diary-caps-2">Sort</span>
                 <NativeSelect
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortOrder)}
@@ -182,7 +170,7 @@ export default function Diary({ loaderData }: Route.ComponentProps) {
 }
 
 function RereadBadge() {
-  return <span className="cap-keep fx-diary-caps-4">Re-read</span>;
+  return <span className="cap-keep fx-caps fx-diary-caps-4">Re-read</span>;
 }
 
 function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean }) {
@@ -225,11 +213,11 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
               ) : null}
             </div>
           </div>
-          <VisibilityBadge visibility={e.visibility} />
+          <span className="cap-keep fx-diary-caps">{VISIBILITY_LABELS[e.visibility]}</span>
         </div>
-        {e.review?.trim() ? <p className="fx-diary-text">{e.review}</p> : null}
+        {e.review?.trim() ? <p className="fx-clamp-3 fx-diary-text">{e.review}</p> : null}
         <Waiting held={e.held} />
-        <Link to={`/diary/${e.id}/edit`} className="fx-diary-link-2">
+        <Link to={`/diary/${e.id}/edit`} className="fx-small-dim fx-diary-link-2">
           Edit
         </Link>
       </div>

@@ -1,28 +1,27 @@
 import { NativeSelect } from "capsomer/react/select-native";
-import { MONTH_NAMES } from "@foxing/client";
-import { adminRepo, createDb } from "@foxing/core";
+import { MONTH_NAMES, monthText } from "@foxing/client";
+import { adminRepo } from "@foxing/core";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
-  adminInputClass,
   useAdminAction,
+  AdminList,
   AdminRow,
   AdminField,
 } from "~/components/admin/admin-form";
+import { FormError } from "~/components/ui";
 import { BookPicker } from "~/components/admin/book-picker";
-import { cloudflareContext } from "~/context";
-import { requireAdmin } from "~/lib/admin.server";
+import { DeleteButton } from "~/components/admin/confirm-change";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-botm";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  await requireAdmin(env, request);
-  const rows = await adminRepo.listBotmAdmin(createDb(env.DB));
-  return { rows };
+  const { db } = await requireAdmin(context, request);
+  return adminPage(request, (page) => adminRepo.listBotmAdmin(db, page));
 }
 
 export function meta() {
@@ -30,7 +29,6 @@ export function meta() {
 }
 
 export default function AdminBotm({ loaderData }: Route.ComponentProps) {
-  const { rows } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => revalidator.revalidate();
 
@@ -38,32 +36,20 @@ export default function AdminBotm({ loaderData }: Route.ComponentProps) {
     <AdminShell title="Book of the Month">
       <div className="cap-stack" data-gap="6">
         <CreateBotm onDone={() => void reload()} />
-        <AdminCard title="Scheduled picks">
-          {rows.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No picks yet.
-            </p>
-          ) : (
-            <ul className="divided">
-              {rows.map((r) => (
-                <BotmRow key={r.id} row={r} onDone={() => void reload()} />
-              ))}
-            </ul>
-          )}
-        </AdminCard>
+        <AdminList list={loaderData} title="Scheduled picks" empty="No picks yet.">
+          {(r) => <BotmRow key={r.id} row={r} onDone={() => void reload()} />}
+        </AdminList>
       </div>
     </AdminShell>
   );
 }
 
 function CreateBotm({ onDone }: { onDone: () => void }) {
-  const [year, setYear] = useState(() => new Date().getUTCFullYear());
+  const [year, setYear] = useState(() => String(new Date().getUTCFullYear()));
   const [month, setMonth] = useState(() => new Date().getUTCMonth() + 1);
   const [book, setBook] = useState<{ id: string; title: string; author: string } | null>(null);
   const [category, setCategory] = useState("");
   const [curatorNote, setCuratorNote] = useState("");
-  const [bookshopUrl, setBookshopUrl] = useState("");
-  const [amazonUrl, setAmazonUrl] = useState("");
   const [publish, setPublish] = useState(false);
   const { pending, error, setError, run } = useAdminAction({ onDone });
 
@@ -77,12 +63,10 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
       {
         body: {
           bookId: book.id,
-          year,
+          year: Number(year),
           month,
           category: category.trim() || null,
           curatorNote: curatorNote.trim() || null,
-          bookshopUrl: bookshopUrl.trim() || null,
-          amazonUrl: amazonUrl.trim() || null,
           isPublished: publish,
         },
       },
@@ -92,8 +76,6 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
       setBook(null);
       setCategory("");
       setCuratorNote("");
-      setBookshopUrl("");
-      setAmazonUrl("");
       setPublish(false);
     }
   }
@@ -111,15 +93,7 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
               options={MONTH_NAMES.map((m, i) => ({ value: String(i + 1), label: m }))}
             />
           </label>
-          <label className="cap-field">
-            <span className="fx-label">Year</span>
-            <input
-              type="number"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className={adminInputClass}
-            />
-          </label>
+          <AdminField label="Year" type="number" value={year} onChange={setYear} />
         </div>
         <BookPicker
           label="Book"
@@ -132,20 +106,6 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
           value={curatorNote}
           onChange={setCuratorNote}
           rows={3}
-        />
-        <AdminField
-          label="Bookshop.org link (optional)"
-          value={bookshopUrl}
-          onChange={setBookshopUrl}
-          type="url"
-          placeholder="https://bookshop.org/..."
-        />
-        <AdminField
-          label="Amazon link (optional)"
-          value={amazonUrl}
-          onChange={setAmazonUrl}
-          type="url"
-          placeholder="https://www.amazon.com/..."
         />
         <label
           className="cap-text cap-cluster"
@@ -160,7 +120,7 @@ function CreateBotm({ onDone }: { onDone: () => void }) {
         <AdminButton variant="primary" pending={pending} onClick={() => void create()}>
           {pending ? "Creating..." : "Create pick"}
         </AdminButton>
-        <AdminError error={error} />
+        <FormError error={error} />
       </div>
     </AdminCard>
   );
@@ -179,7 +139,7 @@ function BotmRow({
     <AdminRow
       title={
         <>
-          {MONTH_NAMES[row.month - 1]} {row.year}
+          {monthText(row.year, row.month)}
           {row.isPublished ? (
             <span className="badge ml-2">Live</span>
           ) : (
@@ -202,17 +162,15 @@ function BotmRow({
           >
             {row.isPublished ? "Unpublish" : "Publish"}
           </AdminButton>
-          <AdminButton
-            variant="danger"
-            pending={pending}
-            onClick={() => void run(`/botm/${row.id}`, { method: "DELETE" }, "Could not delete")}
-          >
-            Delete
-          </AdminButton>
+          <DeleteButton
+            path={`/botm/${row.id}`}
+            name={`the ${monthText(row.year, row.month)} pick`}
+            onDone={onDone}
+          />
         </>
       }
     >
-      <AdminError error={error} />
+      <FormError error={error} />
     </AdminRow>
   );
 }

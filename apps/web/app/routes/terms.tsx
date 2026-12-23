@@ -1,3 +1,9 @@
+import {
+  DISPUTE_FEE_CENTS,
+  LEADER_SHARE_PERCENT,
+  MIN_PAYOUT_CENTS,
+  SELF_PACED_REFUND_MS,
+} from "@foxing/core/billing/config";
 import { contactSection } from "~/components/contact-section";
 import { PageShell } from "~/components/page-shell";
 import { LegalDoc, type LegalSection } from "capsomer/react/legal-doc";
@@ -9,6 +15,11 @@ import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
 const UPDATED = "2026-12-23";
+
+/** A small whole number as the terms write it. */
+const inWords = (n: number) =>
+  ["none", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
+const REFUND_DAYS = inWords(SELF_PACED_REFUND_MS / 86_400_000);
 
 const SECTIONS: LegalSection[] = [
   {
@@ -130,9 +141,9 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           A finished ebook you buy from a writer is yours to read on Foxing and to download, even if
-          the writer later takes it down or leaves Foxing. You can have your money back within seven
-          days if you have finished no more than one chapter. If Foxing has to take the book down,
-          you can no longer open it here and can have your money back at any time.
+          the writer later takes it down or leaves Foxing. You can have your money back within{" "}
+          {REFUND_DAYS} days if you have finished no more than one chapter. If Foxing has to take
+          the book down, you can no longer open it here and can have your money back at any time.
         </p>
         <p>
           The writer receives what you pay, less the card fee and Foxing's share of what is left:
@@ -213,8 +224,8 @@ const SECTIONS: LegalSection[] = [
             A read with dated chapters: in full, for any reason, until its second chapter opens.
           </li>
           <li>
-            A read at your own pace: in full for seven days, if you have finished no more than one
-            chapter.
+            A read at your own pace: in full for {REFUND_DAYS} days, if you have finished no more
+            than one chapter.
           </li>
           <li>A monthly seat: the month just paid, if no chapter has opened in it.</li>
           <li>
@@ -240,12 +251,13 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            The payment company's fee comes out of each payment first. You get 90% of what is left
-            and Foxing keeps 10%.
+            The payment company's fee comes out of each payment first. You get{" "}
+            {LEADER_SHARE_PERCENT}% of what is left and Foxing keeps {100 - LEADER_SHARE_PERCENT}%.
           </li>
           <li>
-            Foxing pays you once a month when you are owed $50 or more. A smaller amount waits, but
-            is paid at least once a year, and when you delete your account.
+            Foxing pays you once a month when you are owed ${MIN_PAYOUT_CENTS / 100} or more. A
+            smaller amount waits, but is paid at least once a year, and when you delete your
+            account.
           </li>
           <li>
             When a seat is refunded, your share of it is taken back, and so is the payment company's
@@ -254,7 +266,7 @@ const SECTIONS: LegalSection[] = [
           <li>
             If a reader disputes a charge with their bank, your share is held until the bank
             decides. If the bank sides with the reader, the seat is treated as refunded and you also
-            bear the bank's $15 dispute fee.
+            bear the bank's ${DISPUTE_FEE_CENTS / 100} dispute fee.
           </li>
           <li>What you owe beyond your balance comes out of your later earnings.</li>
           <li>You report and pay your own taxes. You are not Foxing's employee or agent.</li>
@@ -275,9 +287,9 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>
           Foxing can refuse or close a paid read that breaks these terms or the law, remove its
-          leader, and refund its seats. Foxing can change the 90% share or the payout rules for
-          reads that start after it gives leaders 30 days' notice; reads already open keep the terms
-          they started with.
+          leader, and refund its seats. Foxing can change the {LEADER_SHARE_PERCENT}% share or the
+          payout rules for reads that start after it gives leaders 30 days' notice; reads already
+          open keep the terms they started with.
         </p>
       </>
     ),

@@ -64,6 +64,10 @@ export async function changeBookStatus(
 export const localDay = (atMs: number, timezone: string | null): number =>
   Math.round(Date.parse(`${dayKey(new Date(atMs), knownZone(timezone))}T00:00:00Z`) / DAY_MS);
 
+/** The year it is on a reader's own calendar. */
+export const localYear = (atMs: number, timezone: string | null): number =>
+  new Date(localDay(atMs, timezone) * DAY_MS).getUTCFullYear();
+
 export interface StreakState {
   current: number;
   longest: number;
@@ -79,10 +83,9 @@ export function nextStreak(prev: StreakState, day: number): StreakState {
 
 export async function recordReadingSession(
   db: Db,
-  userId: string,
-  startedAtMs: number,
-  pagesRead: number,
+  session: Parameters<typeof goalsRepo.saveSession>[1],
 ): Promise<void> {
+  const { userId, startedAt } = session;
   const [row, profile] = await Promise.all([
     goalsRepo.getStreak(db, userId),
     profilesRepo.getProfileById(db, userId),
@@ -91,12 +94,11 @@ export async function recordReadingSession(
   const last = row?.lastReadDate ? localDay(row.lastReadDate.getTime(), tz) : null;
   const next = nextStreak(
     { current: row?.currentStreak ?? 0, longest: row?.longestStreak ?? 0, lastDay: last },
-    localDay(startedAtMs, tz),
+    localDay(startedAt.getTime(), tz),
   );
-  await goalsRepo.saveStreak(db, userId, {
+  await goalsRepo.saveSession(db, session, {
     currentStreak: next.current,
     longestStreak: next.longest,
-    lastReadDate: next.lastDay === last ? (row?.lastReadDate ?? null) : new Date(startedAtMs),
-    pagesRead,
+    lastReadDate: next.lastDay === last ? (row?.lastReadDate ?? null) : startedAt,
   });
 }

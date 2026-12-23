@@ -9,8 +9,7 @@ import {
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, wipe } from "./reads-seed";
-import { callApi, noMoney, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, noMoney, seedBook, seedUser, testApi, db, wipe } from "./test-api";
 
 // The model stands in as: a child is at risk in whatever says MEET, and nothing else is held.
 const screening: companion.StructuredCaller = async (args) => ({
@@ -57,8 +56,7 @@ describe("child safety reports", () => {
   beforeEach(async () => {
     await wipe();
     const d = db();
-    await d.delete(schema.reportCopies);
-    await d.delete(schema.reports);
+    await wipe();
     await seedBook("b1");
     for (const id of ["ana", "bob", "cy", "admin"]) await seedUser(id);
     await d.insert(schema.clubs).values({
@@ -181,8 +179,9 @@ describe("child safety reports", () => {
       },
     });
     expect(copy.record.reported?.email).toContain("bob");
-    const sent = copy.sentAt as Date;
-    expect(copy.keepUntil?.getUTCFullYear()).toBe(sent.getUTCFullYear() + 1);
+    const yearOn = new Date(copy.sentAt as Date);
+    yearOn.setUTCFullYear(yearOn.getUTCFullYear() + 1);
+    expect(copy.keepUntil).toEqual(yearOn);
 
     const later = Date.now() + 48 * 3_600_000;
     expect(await postPhotos.sweepPostPhotos(db(), env.MEDIA, later)).toBe(0);

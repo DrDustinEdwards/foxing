@@ -1,3 +1,4 @@
+import { plural, titleCase } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
@@ -7,6 +8,7 @@ import { Breadcrumbs, Container, EmptyState, PageHeader, TagPill } from "~/compo
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta, journalTagPath, SITE_NAME } from "~/lib/seo";
 import type { Route } from "./+types/journal-archive";
+import "~/styles/journal.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
@@ -20,12 +22,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 export const headers = listingPageHeaders;
 
-export function meta({ location }: Route.MetaArgs) {
+export function meta({ loaderData, location }: Route.MetaArgs) {
   return buildMeta({
     title: "All articles",
     description:
       "Every published essay and close reading from the Foxing Journal, on the great books and why they endure, browsable by tag.",
     pathname: location.pathname,
+    page: loaderData?.result.page,
     pageType: "CollectionPage",
     breadcrumbs: [
       { name: SITE_NAME, path: "/" },
@@ -48,10 +51,7 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
             { label: "All articles" },
           ]}
         />
-        <PageHeader
-          title="All articles"
-          lede={`${result.total} ${result.total === 1 ? "article" : "articles"}`}
-        />
+        <PageHeader title="All articles" lede={plural(result.total, "article")} />
 
         <div className="cap-stack" data-gap="8">
           <div className="cap-stack" data-gap="7">
@@ -59,14 +59,14 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
               <div className="fx-journal-archive-row">
                 {tags.map((t) => (
                   <TagPill key={t.tag} to={journalTagPath(t.tag)}>
-                    {t.tag.replace(/-/g, " ")} &middot; {t.count}
+                    {titleCase(t.tag)} &middot; {t.count}
                   </TagPill>
                 ))}
               </div>
             ) : null}
 
             {result.posts.length === 0 ? (
-              <EmptyState title="No articles match those filters." />
+              <EmptyState title="Nothing published yet" />
             ) : (
               <ul className="fx-journal-archive-stack">
                 {result.posts.map((post) => (
@@ -76,19 +76,17 @@ export default function JournalArchive({ loaderData }: Route.ComponentProps) {
                       className="group items-start py-4 fx-journal-archive-link-2"
                     >
                       <div className="cap-stack fx-journal-archive-box" data-gap="1">
-                        <p className="cap-clamp fx-journal-archive-title" data-lines="1">
+                        <p className="cap-clamp fx-item-title" data-lines="1">
                           {post.title}
                         </p>
                         {post.excerpt ? (
-                          <p className="cap-clamp fx-journal-archive-text" data-lines="1">
+                          <p className="cap-clamp fx-prose-muted" data-lines="1">
                             {post.excerpt}
                           </p>
                         ) : null}
                       </div>
                       {post.tags?.[0] ? (
-                        <span className="cap-keep fx-journal-archive-label">
-                          {post.tags[0].replace(/-/g, " ")}
-                        </span>
+                        <span className="cap-keep fx-mono-dim">{titleCase(post.tags[0])}</span>
                       ) : null}
                     </Link>
                   </li>

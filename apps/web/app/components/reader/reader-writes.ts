@@ -7,19 +7,14 @@ import {
   useUpdateAnnotation,
 } from "@foxing/client";
 import { newId } from "capsomer/behavior/state-hooks";
-import type { HighlightColor } from "@foxing/core";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from "react";
+import { annotationPct, type HighlightColor } from "@foxing/core";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ReaderEngine } from "~/lib/reader/engine.client";
-import type { Locator } from "~/lib/reader/locator";
+import { type Locator, samePosition } from "~/lib/reader/locator";
+import { type ReaderNote, splitLayers } from "~/lib/reader/marks";
 import type { BookNotes } from "@foxing/types";
-import { pageKeyAction, type ReaderNote, splitLayers } from "./reader-types";
+
+const PROGRESS_DEBOUNCE = 1500;
 
 /** The notes drawn over the book. They live in the shared cache: every write patches it first and rolls back on failure. */
 export function useReaderLayers(bookId: string, readId: string | null, seed: BookNotes) {
@@ -32,7 +27,6 @@ export function useReaderWrites({
   readId,
   talk,
   requireSignIn,
-  setAttribution,
 }: {
   bookId: string;
   /** The read whose seat the reader holds for this book, to share a note with; null when there is none. */
@@ -40,7 +34,6 @@ export function useReaderWrites({
   /** That read's chapters whose talk is open to the reader. */
   talk: string[] | null;
   requireSignIn: () => boolean;
-  setAttribution: Dispatch<SetStateAction<ReaderNote | null>>;
 }) {
   // Writes never swallow a failure: saving drives a role="status" indicator, writeError a role="alert" banner.
   const writes = [
@@ -63,6 +56,8 @@ export function useReaderWrites({
 
   const persistAnnotation = useCallback(
     async (payload: {
+      /** Made when the passage was picked, so a second press or a retry is the same note. */
+      id: string;
       type: "highlight" | "note" | "bookmark";
       locator: Locator;
       color?: HighlightColor;
@@ -75,7 +70,6 @@ export function useReaderWrites({
       // False when the save failed (the error shows in the banner), so the caller keeps what the reader typed.
       const saved = await saveRun({
         ...note,
-        id: newId(),
         bookId,
         ...(share && readId ? { visibility: "read" as const, readId } : {}),
       });
@@ -99,15 +93,9 @@ export function useReaderWrites({
   const toggleLike = useCallback(
     (other: ReaderNote) => {
       if (!requireSignIn()) return;
-      const on = !other.likedByMe;
-      setAttribution((cur) =>
-        cur && cur.id === other.id
-          ? { ...cur, likedByMe: on, likeCount: Math.max(0, cur.likeCount + (on ? 1 : -1)) }
-          : cur,
-      );
-      likeFire({ bookId, id: other.id, on });
+      likeFire({ bookId, id: other.id, on: !other.likedByMe });
     },
-    [requireSignIn, likeFire, bookId, setAttribution],
+    [requireSignIn, likeFire, bookId],
   );
 
   // A reply goes to the read the note was shared with; the server takes the read and chapter from that note.
@@ -122,9 +110,10 @@ export function useReaderWrites({
 
   return {
     saving,
+    savingNote: saveNote.pending,
     writeError,
     dismissWriteError,
-    saveFire: saveProgress.fire,
+    saveProgress: saveProgress.run,
     persistAnnotation,
     patchAnnotation,
     removeAnnotation,
@@ -133,33 +122,88 @@ export function useReaderWrites({
   };
 }
 
-export function usePageKeys(engineRef: RefObject<ReaderEngine | null>, blocked: boolean) {
+type KeyLike = {
+  key: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+
+/**
+ * What a key press does to the page. Browser shortcuts (Alt or Cmd with an arrow is Back and Forward) are left
+ * alone, and so are keys typed into a field, slider or select; Space is not taken from a focused button or link,
+ * where it activates it.
+ */
+export function pageKeyAction(e: KeyLike, target: Element | null): "next" | "prev" | null {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  const el = target as HTMLElement | null;
+  if (
+    el?.isContentEditable ||
+    el?.closest?.("input,textarea,select,[role=slider],[contenteditable=true]")
+  ) {
+    return null;
+  }
+  const activatable = !!el?.closest?.(
+    "button,a[href],summary,[role=button],[role=tab],[role=menuitem]",
+  );
+  if (e.key === " ") return activatable ? null : "next";
+  if (e.key === "ArrowRight" || e.key === "PageDown") return "next";
+  if (e.key === "ArrowLeft" || e.key === "PageUp") return "prev";
+  return null;
+}
+
+export function usePageKeys(engine: ReaderEngine | null, blocked: boolean) {
   useEffect(() => {
     if (blocked) return;
     const onKey = (e: KeyboardEvent) => {
       const action = pageKeyAction(e, document.activeElement);
       if (!action) return;
       e.preventDefault();
-      if (action === "next") engineRef.current?.next();
-      else engineRef.current?.prev();
+      engine?.[action]();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [blocked, engineRef]);
+  }, [blocked, engine]);
 }
 
-/** Closing the tab or switching away unmounts nothing, so the position waiting out the save debounce is saved on hide. */
-export function useFlushOnHide(flush: RefObject<() => void>) {
+/** Saves where the reader is once they rest there, and at once when they leave: closing the tab unmounts nothing. */
+export function useSavedPlace(
+  bookId: string,
+  initial: Locator | null,
+  save: ReturnType<typeof useReaderWrites>["saveProgress"],
+) {
+  const waiting = useRef<Locator | null>(null);
+  const saved = useRef(initial);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const at = waiting.current;
+    waiting.current = null;
+    if (!at || samePosition(at, saved.current)) return;
+    // Only a place the server took counts as saved, so a failed save is sent again.
+    void save({ bookId, locator: at, progressPct: annotationPct(at) ?? 0 }).then((ok) => {
+      if (ok) saved.current = at;
+    });
+  }, [bookId, save]);
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === "hidden") flush.current();
+      if (document.visibilityState === "hidden") flush();
     };
-    const onPageHide = () => flush.current();
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pagehide", flush);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
   }, [flush]);
+  return useCallback(
+    (at: Locator) => {
+      waiting.current = at;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, PROGRESS_DEBOUNCE);
+    },
+    [flush],
+  );
 }

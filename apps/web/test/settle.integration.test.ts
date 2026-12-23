@@ -10,25 +10,25 @@ import {
   schema,
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   buySeat,
-  db,
   fakeStripe,
+  invoice,
   orderOf,
   paid,
   paymentsOf,
   post,
-  seatOf,
-  seedChapters,
-  seedRead,
+  datedChapters,
+  pricedRead,
   startSeat,
+  subscribe,
   sweep,
   sweepTogether,
 } from "./money";
+import { DAY, db, seatOf, wipe } from "./test-api";
 
 /** A paid order whose share has not been sent yet. */
 async function pay(f: Fake, readId: string, user: string) {
@@ -37,23 +37,6 @@ async function pay(f: Fake, readId: string, user: string) {
   await paid(f, orderId);
   return orderId;
 }
-
-/** A reader's monthly seat in r1, its checkout paid. */
-async function subscribe(f: Fake) {
-  await seedRead("r1", { priceKind: "monthly" });
-  await adult("reader");
-  const orderId = await startSeat(f, "r1", "reader");
-  await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
-  return orderId;
-}
-
-/** One month's invoice of that seat, as Stripe's event carries it. */
-const month = (id: string) => ({
-  id,
-  customer: "cus_1",
-  amount_paid: 1000,
-  parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
-});
 
 /** The leader owes the 846 share of one refunded seat, which Stripe would not take back, and the 59 its card cost. */
 async function indebt(f: Fake) {
@@ -69,10 +52,12 @@ async function indebt(f: Fake) {
 const refundedTo = (f: Fake, orderId: string, cents: number) =>
   f.send("charge.refunded", { payment_intent: `pi_${orderId}`, amount_refunded: cents });
 
+beforeEach(wipe);
+
 describe("a leader's share", () => {
-  it("is sent once when the job runs twice at the same moment", async () => {
+  it("is sent once when the job runs three times at the same moment", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await pay(f, "r1", "reader");
     await sweepTogether(f);
     expect(f.asked.transfers).toHaveLength(1);
@@ -82,7 +67,7 @@ describe("a leader's share", () => {
 
   it("is not sent for a payment given back before the job ran, and its leader owes the card fee all the same", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await pay(f, "r1", "reader");
     await post(f, `/orders/${orderId}/refund`, "leader");
     await sweep(f);
@@ -96,7 +81,7 @@ describe("a leader's share", () => {
 
   it("has a debt kept from it once, when two payments are settled together", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await indebt(f);
     const two = await pay(f, "r1", "two");
     const three = await pay(f, "r1", "three");
@@ -111,7 +96,7 @@ describe("a leader's share", () => {
 
   it("kept for a debt is owed again when its own payment is refunded", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await indebt(f);
     const second = await buySeat(f, "r1", "two");
     expect((await paymentsOf(second))[0]).toMatchObject({
@@ -132,7 +117,7 @@ describe("a leader's share", () => {
 
   it("is not taken back twice when Stripe took it and Foxing never wrote it down", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await refundedTo(f, orderId, 400);
     // Stripe took the 362 back, and the job stopped before saying so.
@@ -149,10 +134,10 @@ describe("a leader's share", () => {
 
   it("stays with whoever led the read when it was paid", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const before = await pay(f, "r1", "one");
     // The read is handed over before the job has run.
-    await seedRead("other", {}, "new");
+    await pricedRead("other", {}, "new");
     await db().update(schema.clubs).set({ creatorId: "new" }).where(eq(schema.clubs.id, "r1"));
     await sweep(f);
     expect(f.asked.transfers).toMatchObject([{ accountId: "acct_leader", orderId: before }]);
@@ -169,8 +154,8 @@ describe("a leader's share", () => {
 
   it("waits for a leader Stripe has stopped, and holds nobody else up", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedRead("r2", {}, "new");
+    await pricedRead("r1");
+    await pricedRead("r2", {}, "new");
     const waiting = await pay(f, "r1", "one");
     await db()
       .update(schema.leaderAccounts)
@@ -196,26 +181,15 @@ describe("a leader's share", () => {
 });
 
 describe("a payment that bought nothing", () => {
-  const monthly = (f: Fake, orderId: string) =>
-    f.send("invoice.paid", {
-      id: "in_1",
-      customer: "cus_1",
-      amount_paid: 1000,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
-    });
-
   it("goes back, and its subscription stops, when the checkout had already been closed", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader");
     await db().update(schema.orders).set({ status: "expired" });
     await db().update(schema.clubMembers).set({ status: "left" });
     await paid(f, orderId, { subscription: "sub_seat", payment_intent: null });
-    await monthly(f, orderId);
+    await invoice(f, "in_1", { orderId });
     expect((await seatOf("r1", "reader")).status).toBe("left");
     expect(await db().select().from(schema.notifications)).toHaveLength(0);
     await sweep(f);
@@ -230,7 +204,7 @@ describe("a payment that bought nothing", () => {
 
   it("is written as Stripe has it when Stripe will not refund it again", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const gone = await pay(f, "r1", "one");
     const stuck = await pay(f, "r1", "two");
     await db().update(schema.orders).set({ status: "expired" });
@@ -248,8 +222,8 @@ describe("a payment that bought nothing", () => {
 
   it("is not what a reader removed after paying gets: they get the rule's share, once", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 3, 1);
+    await pricedRead("r1");
+    await datedChapters("r1", 3, 1);
     const orderId = await buySeat(f, "r1", "reader");
     expect(await ordersDomain.refundSeat(f.m, "r1", "reader")).toBe(250);
     await db().update(schema.clubMembers).set({ status: "banned" });
@@ -264,14 +238,7 @@ describe("a refund asked for twice", () => {
   it("stops a monthly seat on the second ask when the first could only give the money back", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", {
-      id: "in_1",
-      amount_paid: 1000,
-      parent: {
-        type: "subscription_details",
-        subscription_details: { subscription: "sub_seat", metadata: { order_id: orderId } },
-      },
-    });
+    await invoice(f, "in_1", { orderId });
     const end = f.client.endSubscription;
     f.client.endSubscription = async () => {
       throw new Error("Stripe is down");
@@ -287,7 +254,7 @@ describe("a refund asked for twice", () => {
 
   it("at the same moment by the buyer and the leader goes back once", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await Promise.all([
       post(f, `/orders/${orderId}/refund`, "leader"),
@@ -311,7 +278,7 @@ describe("a monthly seat whose card keeps failing", () => {
   it("keeps its seat for 27 days, is then ended at Stripe, and its later events never end the seat bought again", async () => {
     const f = fakeStripe();
     const old = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const changed = () =>
       f.send("customer.subscription.updated", { id: "sub_seat", customer: "cus_1" });
     // The next month's charge failed and Stripe has stopped trying: the month it was for began today.
@@ -342,12 +309,7 @@ describe("a monthly seat whose card keeps failing", () => {
     // The old subscription's last invoice, paid after all, buys nothing: it goes straight back and no share is sent for it.
     const transfers = f.asked.transfers.length;
     const payments = (await paymentsOf(old)).length;
-    await f.send("invoice.paid", {
-      id: "in_late",
-      customer: "cus_1",
-      amount_paid: 1000,
-      parent: { type: "subscription_details", subscription_details: { subscription: "sub_seat" } },
-    });
+    await invoice(f, "in_late");
     await sweep(f);
     expect(f.asked.refunds.at(-1)).toMatchObject({
       paymentIntentId: "pi_in_late",
@@ -360,7 +322,7 @@ describe("a monthly seat whose card keeps failing", () => {
   it("is left alone when the card has paid since, whatever Foxing last heard", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     f.set.subs.set("sub_seat", {
       status: "past_due",
       currentPeriodEnd: Math.floor(Date.now() / 1000),
@@ -378,7 +340,7 @@ describe("a monthly seat whose card keeps failing", () => {
 describe("a payment a bank is disputing", () => {
   it("is not shared with the leader until the bank decides for Foxing", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: 3000 });
+    await pricedRead("r1", { priceCents: 3000 });
     const orderId = await pay(f, "r1", "reader");
     const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
@@ -395,7 +357,7 @@ describe("a payment a bank is disputing", () => {
 
   it("waits for its payment when Stripe sends it first", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: 3000 });
+    await pricedRead("r1", { priceCents: 3000 });
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader");
     const dispute = { id: "dp_1", payment_intent: `pi_${orderId}`, amount: 3000 };
@@ -409,7 +371,7 @@ describe("a payment a bank is disputing", () => {
 
   it("has its share held back from the leader's payout when it was already sent", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: 3000 });
+    await pricedRead("r1", { priceCents: 3000 });
     const orderId = await buySeat(f, "r1", "reader");
     const [payment] = await paymentsOf(orderId);
     const share = payment.amountCents - payment.cardFeeCents - payment.feeCents;
@@ -437,7 +399,7 @@ describe("a payment a bank is disputing", () => {
 
   it("is given back at once when it is small: refunded while the bank only asks, accepted once it is a dispute", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const asked = await buySeat(f, "r1", "reader");
     await f.send("charge.dispute.created", {
       id: "dp_1",
@@ -462,7 +424,7 @@ describe("a payment a bank is disputing", () => {
 
   it("gives back only what is asked, once, however often the bank's question is delivered", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: 3000 });
+    await pricedRead("r1", { priceCents: 3000 });
     const orderId = await buySeat(f, "r1", "reader");
     const inquiry = {
       id: "dp_1",
@@ -481,7 +443,7 @@ describe("a payment a bank is disputing", () => {
 
   it("is not marked by an opening that arrives after its end", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: 3000 });
+    await pricedRead("r1", { priceCents: 3000 });
     const won = await pay(f, "r1", "reader");
     const dispute = { id: "dp_1", payment_intent: `pi_${won}`, amount: 3000 };
     await f.send("charge.dispute.closed", { ...dispute, status: "won" });
@@ -509,8 +471,8 @@ describe("a payment a bank is disputing", () => {
 
   it("won after its monthly seat ended leaves the seat ended", async () => {
     const f = fakeStripe();
-    const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    const orderId = await subscribe(f, { priceCents: 3000 });
+    await invoice(f, "in_1", { amount_paid: 3000 });
     const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 3000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
     // The month ran out while the bank was deciding.
@@ -526,7 +488,7 @@ describe("a payment a bank is disputing", () => {
   it("ends a monthly seat and its subscription when the bank gives the month back", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const dispute = { id: "dp_1", payment_intent: "pi_in_1", amount: 1000 };
     await f.send("charge.dispute.created", { ...dispute, status: "needs_response" });
     // No more months are charged while the bank decides; the seat is kept.
@@ -541,7 +503,7 @@ describe("a payment a bank is disputing", () => {
   it("is refunded before it comes when the bank warns of fraud on a small payment, and its subscription ends", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await f.send("invoice.paid", month("in_1"));
+    await invoice(f, "in_1");
     const warning = { id: "issfr_1", payment_intent: "pi_in_1", actionable: true };
     await f.send("radar.early_fraud_warning.created", { ...warning, actionable: false });
     expect(f.asked.refunds).toEqual([]);
@@ -558,7 +520,7 @@ describe("a payment a bank is disputing", () => {
     expect(await orderOf(held)).toMatchObject({ status: "paid", refundedCents: 0 });
 
     // A large one is left for a person: Stripe's own rules may already be handling it.
-    await seedRead("r2", { priceCents: 3000 });
+    await pricedRead("r2", { priceCents: 3000 });
     const big = await buySeat(f, "r2", "other");
     await f.send("radar.early_fraud_warning.created", { ...warning, payment_intent: `pi_${big}` });
     expect(f.asked.refunds).toHaveLength(1);
@@ -568,12 +530,13 @@ describe("a payment a bank is disputing", () => {
 describe("two runs of the job five minutes apart, the first still working", () => {
   it("take a refunded share back once", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await post(f, `/orders/${orderId}/refund`, "leader");
     // The first run began before the hour and reaches the payment as the second begins after it.
-    const late = new Date("2027-03-01T10:01:00Z");
-    const times = [new Date("2027-03-01T09:56:00Z"), late];
+    const hour = Math.ceil((Date.now() + DAY) / 3_600_000) * 3_600_000;
+    const late = new Date(hour + 60_000);
+    const times = [new Date(hour - 4 * 60_000), late];
     await Promise.all([
       orderEvents.sweepPayments(f.m, () => times.shift() ?? late),
       orderEvents.sweepPayments(f.m, () => late),
@@ -586,7 +549,7 @@ describe("two runs of the job five minutes apart, the first still working", () =
 describe("a refunded share the leader's balance covers only in part", () => {
   it("becomes a debt for the part that is gone, and the rest is held and taken back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     f.set.refuseReversal = true;
     f.set.balanceCents = 300;
@@ -599,7 +562,7 @@ describe("a refunded share the leader's balance covers only in part", () => {
     // What is still in the leader's balance is never paid out to them.
     f.set.balanceCents = 6400;
     f.set.pendingCents = 0;
-    expect(await leaderDomain.payLeaders(f.m, new Date("2027-02-10T09:00:00Z"))).toEqual({
+    expect(await leaderDomain.payLeaders(f.m, new Date(Date.now() + DAY))).toEqual({
       paid: 1,
     });
     expect(f.asked.payouts).toMatchObject([{ amountCents: 5900 }]);
@@ -613,7 +576,7 @@ describe("a refunded share the leader's balance covers only in part", () => {
 describe("a read priced in another currency", () => {
   it("is not sold", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { currency: "eur" });
+    await pricedRead("r1", { currency: "eur" });
     await adult("reader");
     expect((await post(f, "/reads/r1/checkout", "reader")).status).toBe(409);
   });
@@ -622,7 +585,7 @@ describe("a read priced in another currency", () => {
 describe("a class's order", () => {
   it("is given back only when its read is canceled, never to its leader on request", async () => {
     const f = fakeStripe();
-    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
     const orderId = await startSeat(f, "c1", "leader", { seatCount: 25 });
     await paid(f, orderId);
     expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(409);
@@ -633,7 +596,7 @@ describe("a class's order", () => {
 
   it("has one unpaid invoice per payer, canceled at Stripe with the read", async () => {
     const f = fakeStripe();
-    await seedRead("c1", { priceKind: "group", priceCents: 800 });
+    await pricedRead("c1", { priceKind: "group", priceCents: 800 });
     const body = {
       seatCount: 30,
       invoice: {
@@ -653,7 +616,7 @@ describe("a class's order", () => {
 
     // Stripe's plain no closes the order; a fault at Stripe leaves it open, since the invoice may have been sent.
     f.set.invoiceError = new billing.StripeError(400, "email_invalid", "POST customers");
-    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(500);
+    expect((await post(f, "/reads/c1/checkout", "leader", body)).status).toBe(422);
     expect(
       (await db().select().from(schema.orders)).filter((o) => o.status === "pending"),
     ).toHaveLength(0);

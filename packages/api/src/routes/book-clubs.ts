@@ -68,14 +68,14 @@ bookClubRoutes.get("/clubs/:idOrSlug", async (c) => {
   return c.json(page);
 });
 
-/** A book club's year, for its members. */
-bookClubRoutes.get("/clubs/:idOrSlug/year/:year{[0-9]{4}}", async (c) => {
+/** A book club's year, for its members; this year when none is named. */
+bookClubRoutes.get("/clubs/:idOrSlug/year/:year{[0-9]{4}}?", async (c) => {
   const session = requireSession(c);
   const page = await views.clubYear(
     c.get("db"),
     session.id,
     c.req.param("idOrSlug"),
-    Number(c.req.param("year")),
+    Number(c.req.param("year")) || null,
   );
   if (!page) throw errors.notFound("Book club not found.");
   return c.json(page);

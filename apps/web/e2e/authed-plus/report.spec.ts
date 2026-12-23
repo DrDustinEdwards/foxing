@@ -17,10 +17,10 @@ test("a reader reports another reader's profile and is told it was sent", async 
   });
 
   await reporter.goto(`/u/${reported}`, { waitUntil: "networkidle" });
-  // The first Report is the profile's own; each review below it has another.
+  // The profile's own Report, beside its name; each review below it has another.
   await reporter
-    .getByRole("button", { name: /^report$/i })
-    .first()
+    .locator("main header")
+    .getByRole("button", { name: /^report /i })
     .click();
   const form = reporter.getByRole("form", { name: "Report" });
   await form.getByLabel("What is wrong?").selectOption("harassment");

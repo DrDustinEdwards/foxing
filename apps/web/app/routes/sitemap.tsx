@@ -1,6 +1,7 @@
 import { kvPageRecord } from "@drdustinedwards/site-helpers/lastmod";
 import { type SitemapEntry, sitemapResponse } from "@drdustinedwards/site-helpers/sitemap";
-import { catalogRepo, sitemapClubs, views } from "@foxing/core";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { catalogRepo, shop, sitemapClubs, views } from "@foxing/core";
 import { submitIndexNowIfChanged } from "@drdustinedwards/site-helpers/indexnow";
 import { INDEXNOW_KEY } from "~/lib/indexnow";
 import { SITE_ORIGIN } from "~/lib/origins";
@@ -8,13 +9,13 @@ import { PAGE_DATES_KEY, TRACKED_PAGES } from "~/lib/page-dates";
 import { absoluteUrl, journalSeriesPath, journalTagPath } from "~/lib/seo";
 import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import type { Route } from "./+types/sitemap";
-import { parseFilters } from "./books";
 
 const SITEMAP_HASH_KEY = "indexnow:sitemap-hash";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, env, ctx } = loaderBase(context, request);
 
+  const merch = shop.shopSettings(env);
   const [
     books,
     authors,
@@ -24,10 +25,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     posts,
     tags,
     series,
-    homePick,
-    homeBooks,
+    home,
     browse,
     writers,
+    products,
     pageDates,
   ] = await Promise.all([
     catalogRepo.listSitemapBooks(db),
@@ -38,10 +39,16 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     catalogRepo.listPublishedSlugs(db),
     catalogRepo.listSitemapTags(db),
     catalogRepo.listSitemapSeries(db),
-    catalogRepo.getTodaysPick(db),
-    catalogRepo.listBooks(db, { sort: "title", pageSize: 10 }),
-    views.browse(db, parseFilters(new URL("/books", request.url))),
+    views.home(db),
+    views.browse(db, {}),
     views.sitemapWriters(db),
+    // Printful's list, once the shop is open. A sitemap without it is better than none.
+    merch
+      ? shop.listProducts(merch.printfulToken).catch((err: unknown) => {
+          logEvent("sitemap_shop_missing", { error: String(err) }, { level: "error" });
+          return [];
+        })
+      : [],
     // The hubs and code-written pages have no row to date them: the daily page-dates job keeps the day each last changed.
     kvPageRecord(env.APP_KV, PAGE_DATES_KEY).load(),
   ]);
@@ -56,7 +63,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       loc,
       ...hub(loc),
       ...(loc === "/"
-        ? covers([homePick?.book, ...homeBooks.books])
+        ? covers([home.pick?.book, ...home.books])
         : loc === "/books"
           ? covers(browse.books)
           : {}),
@@ -71,13 +78,15 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     ...clubs.map((c) => ({ loc: `/picks/${c.slug}`, lastmod: c.updatedAt })),
     ...writers.map((w) => ({ loc: `/writers/${w.username}`, lastmod: w.updatedAt })),
     // Listed book clubs: the only club pages a search engine is let into.
-    { loc: "/clubs" },
     ...bookClubs.map((c) => ({ loc: `/clubs/${c.slug}`, lastmod: c.updatedAt })),
     ...posts.map((p) => ({
       loc: `/journal/${p.slug}`,
       lastmod: p.updatedAt,
     })),
     ...tags.map((t) => ({ loc: journalTagPath(t.tag), lastmod: t.updatedAt })),
+    ...(merch
+      ? ["/shop", ...products.map((p) => `/shop/item/${p.id}`)].map((loc) => ({ loc }))
+      : []),
     ...series.map((s) => ({
       loc: journalSeriesPath(s.series),
       lastmod: s.updatedAt,

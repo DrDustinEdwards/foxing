@@ -60,6 +60,14 @@ describe("cleanBookMarkup", () => {
     expect(out).toContain('content="A refreshing read"');
   });
 
+  it("writes out a book's own names for characters, and none that could hold markup or an address", async () => {
+    const input =
+      '<!DOCTYPE html [<!ENTITY nbsp "&#160;"><!ENTITY e1 "é"><!ENTITY lt2 "&#60;"><!ENTITY js "javascript:1">]>' +
+      '<p title="&e1;">a&nbsp;b&lt2;&amp;<a href="&js;">c</a></p>';
+    const page = '<!DOCTYPE html><p title="é">a\u00a0b&lt2;&amp;<a href="&js;">c</a></p>';
+    for (const step of [1, 7, 4096]) expect(await clean(input, step)).toBe(page);
+  });
+
   it("cleans the same however the file is cut up", async () => {
     const input =
       '<html><head><script>alert(1)</script></head><body onload="x()"><p class="é">caf\u00e9 &amp; 😀</p>' +

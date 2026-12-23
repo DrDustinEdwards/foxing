@@ -1,6 +1,7 @@
 // Shared reading-goal helpers. The ISO-week math mirrors core periodRange (weeks start Monday; week 1 holds the year's first Thursday) so client
 // and progress query agree on which finishes count.
 import { MONTH_NAMES } from "./months";
+import { count } from "./read-words";
 
 /** The ISO week (weeks start Monday; week 1 holds the year's first Thursday) and the year it belongs to, which is not
  *  the calendar year near New Year: 31 Dec 2029 is week 1 of 2030. Reads the date's local fields, the reader's own day. */
@@ -40,7 +41,7 @@ export function goalIsCurrent(goal: GoalPeriod, now: Date): boolean {
   );
 }
 
-export function goalPeriodLabel(goal: {
+function goalPeriodLabel(goal: {
   periodType: string;
   year: number;
   month: number | null;
@@ -51,6 +52,12 @@ export function goalPeriodLabel(goal: {
   if (goal.periodType === "week" && goal.week) return `week ${goal.week}, ${goal.year}`;
   return `${goal.year}`;
 }
+
+type GoalOf = { type: string; target: number } & Parameters<typeof goalPeriodLabel>[0];
+
+/** "12 books in 2026", or how far along: "3 of 12 books in 2026". */
+export const goalLine = (goal: GoalOf, progress?: number) =>
+  `${progress === undefined ? "" : `${progress} of `}${count(goal.target, goal.type.replace(/s$/, ""))} in ${goalPeriodLabel(goal)}`;
 
 function clamp01(f: number): number {
   if (!Number.isFinite(f)) return 1;

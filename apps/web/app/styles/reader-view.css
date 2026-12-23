@@ -1,3 +1,26 @@
+/* The reader at /read/:slug: its canvas, foot, engine frame, settings controls and floating boxes. The read route
+   alone imports this file, reader-panels.css and reader-popovers.css. */
+.fx-reader-view-stack {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ui);
+}
+.fx-reader-view-box {
+  flex: 1 1 0%;
+  overflow: hidden;
+}
+.fx-reader-view-grid {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raise);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-body);
+  line-height: var(--line-box-5);
+  color: var(--dim);
+}
 .fx-reader-view-btn,
 .fx-reader-view-btn-2 {
   top: 0;
@@ -41,7 +64,8 @@
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 .fx-reader-view-input {
-  height: 0.25rem;
+  /* The browser draws its thin track in the middle of this box: the box is what a finger hits. */
+  height: 1.5rem;
   flex: 1 1 0%;
   cursor: pointer;
   accent-color: var(--primary);

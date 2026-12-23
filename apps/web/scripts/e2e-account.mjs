@@ -1,37 +1,42 @@
-// Shared by the e2e seed scripts: makes one persistent e2e account ready to sign in and
-// use. The user row and its e2e passkey go straight into D1 (Foxing has no passwords, and
-// a new reader's first sign-in is an email link no script can click), then the script
-// signs in with the passkey and onboards the account so authed pages do not bounce to
+// Shared by the e2e seed scripts and the Stripe sandbox run: makes one persistent e2e account
+// ready to sign in and use. The user row and its e2e passkey go straight into D1 (Foxing has no
+// passwords, and a new reader's first sign-in is an email link no script can click), then the
+// script signs in with the passkey and onboards the account so authed pages do not bounce to
 // /onboarding. Idempotent: an existing account keeps its row and gets its passkey again.
-import { execSync } from "node:child_process";
-import { passkeyRowSql, privateKey, signInWithPasskey } from "../e2e/passkey.ts";
+//
+// Every script writes the local D1. E2E_D1_REMOTE=true writes the live one (e2e/passkey.ts).
+import { putUser, remote, signInWithPasskey } from "../e2e/passkey.ts";
 
-const dbName = process.env.E2E_D1_NAME ?? "foxing";
-const scope = process.env.E2E_D1_LOCAL === "true" ? "--local" : "--remote";
+/** The persistent accounts: a free reader, a Plus one, and the two others of the shared-notes specs. */
+export const EMAILS = {
+  free: process.env.E2E_EMAIL ?? "e2e@foxing.app",
+  plus: process.env.E2E_PLUS_EMAIL ?? "e2e-plus@foxing.app",
+  b: process.env.E2E_B_EMAIL ?? "e2e-b@foxing.app",
+  c: process.env.E2E_C_EMAIL ?? "e2e-c@foxing.app",
+};
 
-export function d1(sql) {
-  execSync(`npx wrangler d1 execute ${dbName} ${scope} --command "${sql.replace(/"/g, '\\"')}"`, {
-    stdio: "inherit",
-    shell: true,
-  });
-}
+export async function seedAccount({
+  base = process.env.E2E_SEED_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL,
+  email,
+  name,
+  username,
+}) {
+  if (!base) throw new Error("Set E2E_SEED_BASE_URL to the site whose D1 this writes.");
+  putUser(email, name);
 
-// Keep addresses simple (no '): they go into SQL as written.
-export async function seedAccount({ base, email, name, username }) {
-  d1(
-    "INSERT OR IGNORE INTO user (id, name, email, email_verified, created_at, updated_at) " +
-      `VALUES ('${crypto.randomUUID()}', '${name}', '${email}', 1, unixepoch()*1000, unixepoch()*1000);`,
-  );
-  d1(`UPDATE user SET email_verified = 1 WHERE email = '${email}';`);
-  d1(passkeyRowSql(email, privateKey()));
-
-  const cookie = await signInWithPasskey(base, email);
+  const headers = { cookie: await signInWithPasskey(base, email), origin: new URL(base).origin };
   const onboard = await fetch(new URL("/api/v1/me/onboard", base), {
     method: "POST",
-    headers: { "content-type": "application/json", cookie, origin: new URL(base).origin },
+    headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify({ username }),
   });
-  if (!onboard.ok && onboard.status !== 409) {
-    console.warn(`Onboard returned ${onboard.status} for ${email}. Complete it once in the UI.`);
-  }
+  // A 409 is an account onboarded before, or a username someone else holds: only the profile tells.
+  const me = await (await fetch(new URL("/api/v1/me", base), { headers })).json();
+  if (!me.profile)
+    throw new Error(
+      `${email} has no profile: onboarding as ${username} answered ${onboard.status}.`,
+    );
+  console.log(
+    `${email} is ready (${remote ? "live" : "local"} D1, username ${me.profile.username}).`,
+  );
 }

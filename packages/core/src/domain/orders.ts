@@ -175,9 +175,13 @@ export async function startSeatCheckout(
       await ordersRepo.setOrder(m.db, made.id, { invoiceRef: invoice.id }, "pending");
       return { url: invoice.url, orderId: made.id };
     } catch (err) {
-      if (err instanceof StripeError && err.refused)
-        await ordersRepo.setOrder(m.db, made.id, { status: "expired" }, "pending");
-      throw err;
+      if (!(err instanceof StripeError && err.refused)) throw err;
+      await ordersRepo.setOrder(m.db, made.id, { status: "expired" }, "pending");
+      // Stripe's words for something typed wrong: email_invalid, postal_code_invalid, customer_tax_location_invalid.
+      if (!err.stripeCode?.endsWith("_invalid")) throw err;
+      throw domainErrors.validation(
+        `Stripe would not take the payer's details (${err.stripeCode}). Check the email address and the ZIP code.`,
+      );
     }
   }
 

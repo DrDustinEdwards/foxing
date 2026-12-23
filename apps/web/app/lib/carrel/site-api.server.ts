@@ -16,11 +16,12 @@ import { OWASP_EVENTS, logEvent, requestFields } from "@dustinedwards/site-runti
 import type { GatewayStep } from "@dustinedwards/site-runtime/worker";
 import { journalPreviewContext } from "../../context";
 import { INDEXNOW_KEY } from "../indexnow";
-import { PREVIEW_ORIGIN, SITE_ORIGIN } from "../origins";
+import { SITE_ORIGIN } from "../origins";
 import { journalSiteAdapter } from "./journal-adapter.server";
+import { releaseChapterRoute } from "./release-chapters.server";
 
 /**
- * One site API over the Journal for a Carrel request, a preview link and the cron alike: site-api's standard store and
+ * One site API over the Journal, with Foxing's own route for a release's chapters, for a Carrel request, a preview link and the cron alike: site-api's standard store and
  * hooks (writes are safe to resend under their change id; failed hooks are retried by the cron). Carrel's limit
  * is counted on RATE_LIMITER; a missing or failing counter answers 503: it fails closed rather than unlimited.
  * `kit` is the gateway's, for a request: a preview draws the journal route in-process with the post handed to it, with no
@@ -46,7 +47,9 @@ function carrelSiteApi(env: Env, sourceIp: string | null, kit?: StepKit): SiteAp
     key: env.CARREL_SITE_KEY,
     limiter: env.RATE_LIMITER,
     db: env.DB,
-    ...([SITE_ORIGIN, PREVIEW_ORIGIN].includes(env.BETTER_AUTH_URL)
+    routes: [releaseChapterRoute(env)],
+    // Only the live site may tell search engines about foxing.app: a preview deployment publishes to no one.
+    ...(new URL(env.BETTER_AUTH_URL).origin === SITE_ORIGIN
       ? { indexNow: { origin: SITE_ORIGIN, key: INDEXNOW_KEY } }
       : {}),
     hooks: (standard) => [standard.indexNow, standard.webmention],

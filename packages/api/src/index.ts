@@ -9,6 +9,7 @@ import { profileMw } from "./middleware/profile";
 import { sessionMw } from "./middleware/session";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
+import { adminNoticeRoutes } from "./routes/admin-notices";
 import { adminRoleRoutes } from "./routes/admin-roles";
 import { annotationRoutes } from "./routes/annotations";
 import { billingRoutes } from "./routes/billing";
@@ -43,7 +44,6 @@ const PRIVATE_BY_DEFAULT = { "Cache-Control": "private, no-store" } as const;
 /** Without a live layer: nothing is sent, and a socket is refused. */
 const noopHub: ClubLiveHub = {
   async broadcast() {},
-  async disconnect() {},
   async connect() {
     return new Response("Live layer unavailable.", { status: 503 });
   },
@@ -109,6 +109,7 @@ export function createApi(deps: ApiDeps) {
   app.route("/", pushRoutes);
   app.route("/", adminRoutes);
   app.route("/", adminRoleRoutes);
+  app.route("/", adminNoticeRoutes);
 
   return app;
 }

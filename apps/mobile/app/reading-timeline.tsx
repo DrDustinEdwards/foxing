@@ -8,17 +8,15 @@ import { BackHeader } from "@/components/ui/back-header";
 import { CoverBox } from "@/components/book/cover-box";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Heading, Line, dayText } from "@/components/ui/form-parts";
+import { Heading, Line, ShowMore, dayText } from "@/components/ui/form-parts";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
 import { bookPath } from "@/lib/book-path";
 
-/** The finished books by the year they were finished in, newest first; the ones with no date come last. */
-function byYear(library: LibraryEntry[]) {
+/** The finished books, newest first, by the year they were finished in; the ones with no date come last. */
+function byYear(finished: LibraryEntry[]) {
   const years = new Map<string, LibraryEntry[]>();
-  for (const e of library
-    .filter((b) => b.status === "finished")
-    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))) {
+  for (const e of finished) {
     const year = e.finishedAt ? String(new Date(e.finishedAt).getFullYear()) : "Undated";
     years.set(year, [...(years.get(year) ?? []), e]);
   }
@@ -28,7 +26,7 @@ function byYear(library: LibraryEntry[]) {
 export default function ReadingTimelineScreen() {
   const colors = useColors();
   const router = useRouter();
-  const library = useLibrary();
+  const library = useLibrary("finished", { sort: "finished" });
   const rating = new Map<string, number>();
   // The diary is newest first, so the first rating seen for a book is its latest.
   for (const d of useDiary().data ?? [])
@@ -43,7 +41,7 @@ export default function ReadingTimelineScreen() {
         <ErrorState query={library} />
       ) : (
         <SectionList
-          sections={byYear(library.data)}
+          sections={byYear(library.data.pages.flatMap((page) => page.books))}
           keyExtractor={(e) => e.bookId}
           contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 48 }}
           stickySectionHeadersEnabled={false}
@@ -52,6 +50,7 @@ export default function ReadingTimelineScreen() {
               {section.title}
             </Heading>
           )}
+          ListFooterComponent={<ShowMore list={library} />}
           ListEmptyComponent={
             <EmptyState
               icon={<BookOpen color={colors.brandSubtleText} size={28} />}

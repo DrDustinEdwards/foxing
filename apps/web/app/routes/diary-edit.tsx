@@ -1,21 +1,17 @@
-import { catalogRepo, createDb, diaryRepo } from "@foxing/core";
+import { catalogRepo, diaryRepo } from "@foxing/core";
 import { PageShell } from "~/components/page-shell";
 import { DiaryForm } from "~/components/social/diary-form";
 import { Container, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary-edit";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { db, user } = await requireProfile(context, request);
   const entry = await diaryRepo.getEntryById(db, params.id);
   if (!entry || entry.userId !== user.id) throw new Response("Not found", { status: 404 });
   const book = await catalogRepo.getBookById(db, entry.bookId, user.id);
   return {
-    username: profile.username,
     entry: {
       id: entry.id,
       bookId: entry.bookId,
@@ -33,7 +29,7 @@ export function meta() {
 }
 
 export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
-  const { entry, username } = loaderData;
+  const { entry } = loaderData;
   return (
     <PageShell>
       <Container>
@@ -43,7 +39,6 @@ export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
           entryId={entry.id}
           bookId={entry.bookId}
           bookTitle={entry.bookTitle}
-          redirectTo={`/u/${username}`}
           initial={{
             ratingHalf: entry.ratingHalf,
             review: entry.review,
@@ -57,5 +52,3 @@ export default function DiaryEdit({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

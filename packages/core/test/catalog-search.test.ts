@@ -5,12 +5,15 @@ describe("search sanitize", () => {
   it("lowercases, strips FTS operators, collapses whitespace", () => {
     expect(sanitize('  Pride & "Prejudice"!  ')).toBe("pride prejudice");
     expect(sanitize("O'Brien")).toBe("o brien");
+    expect(sanitize("word ".repeat(1000)).length).toBeLessThanOrEqual(100);
   });
 });
 
 describe("authorLike", () => {
   it("joins the words into one pattern, and gives none when D1 would refuse its length", () => {
     expect(authorLike("jane austen")).toBe("%jane%austen%");
+    expect(authorLike("Émile")).toBe("%emile%");
+    expect(authorLike("?!")).toBeNull();
     expect(authorLike("a long pasted sentence about the history of the roman empire")).toBeNull();
   });
 });

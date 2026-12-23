@@ -1,4 +1,4 @@
-import { adminRepo } from "@foxing/core";
+import { adminRepo, catalogRepo } from "@foxing/core";
 import { useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { Link } from "capsomer/react/link";
@@ -6,20 +6,24 @@ import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
-  AdminError,
   adminInputClass,
+  adminTime,
   useAdminAction,
 } from "~/components/admin/admin-form";
-import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { FormError } from "~/components/ui";
+import { SuspendButton, useAdminChange } from "~/components/admin/confirm-change";
+import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-user-detail";
 import { noindexPageMeta } from "~/lib/seo";
+import "~/styles/admin.css";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env, db } = await adminLoaderBase(context, request);
-  const user = await adminRepo.getUserDetail(db, params.id, env);
+  const { env, db } = await requireAdmin(context, request);
+  const [user, stats] = await Promise.all([
+    adminRepo.getUserDetail(db, params.id, env),
+    adminRepo.getUserActivityStats(db, params.id),
+  ]);
   if (!user) throw new Response("Not found", { status: 404 });
-  const stats = await adminRepo.getUserActivityStats(db, params.id);
   return { user, stats };
 }
 
@@ -32,8 +36,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="cap-stack" data-gap="1">
-      <p className="fx-admin-user-detail-caps">{label}</p>
-      <p className="fx-admin-user-detail-text">{children}</p>
+      <p className="fx-caps fx-admin-user-detail-caps">{label}</p>
+      <p className="fx-ui-text">{children}</p>
     </div>
   );
 }
@@ -44,7 +48,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
       <p className="cap-title" data-size="3">
         {value}
       </p>
-      <p className="fx-admin-user-detail-caps-2">{label}</p>
+      <p className="fx-caps fx-admin-user-detail-caps-2">{label}</p>
     </div>
   );
 }
@@ -52,14 +56,16 @@ function StatTile({ label, value }: { label: string; value: number }) {
 export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
   const { user, stats } = loaderData;
   const revalidator = useRevalidator();
-  const suspend = useRoleChange({ onDone: () => void revalidator.revalidate() });
-  const genres = user.favoriteGenres?.length ? user.favoriteGenres.join(", ") : "None set";
+  const suspend = useAdminChange({ onDone: () => void revalidator.revalidate() });
+  const genres = user.favoriteGenres?.length
+    ? user.favoriteGenres.map(catalogRepo.genreLabel).join(", ")
+    : "None set";
 
   return (
     <AdminShell>
       <div className="cap-stack" data-gap="3">
         <p>
-          <Link to="/admin/users" className="fx-admin-user-detail-link">
+          <Link to="/admin/users" className="fx-ui-muted fx-admin-user-detail-link">
             Back to users
           </Link>
         </p>
@@ -80,18 +86,12 @@ export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
           <Field label="Genres">{genres}</Field>
           <Field label="Timezone">{user.timezone ?? "Not set"}</Field>
           <Field label="Onboarded">
-            {user.onboardedAt
-              ? formatDate(user.onboardedAt, { style: "medium", time: true })
-              : "Not onboarded"}
+            {user.onboardedAt ? adminTime(user.onboardedAt) : "Not onboarded"}
           </Field>
-          <Field label="Last active">
-            {user.lastActiveAt
-              ? formatDate(user.lastActiveAt, { style: "medium", time: true })
-              : "Never"}
-          </Field>
+          <Field label="Last sign-in">{adminTime(user.lastSignInAt) ?? "None kept"}</Field>
           <Field label="Joined">{formatDate(user.createdAt, { style: "medium" })}</Field>
         </div>
-        <AdminError error={suspend.error} />
+        <FormError error={suspend.error} />
         {suspend.dialog}
       </AdminCard>
 
@@ -125,11 +125,11 @@ function OperatorControls({
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const { pending, error, run } = useAdminAction({ onDone: () => void revalidator.revalidate() });
-  const tier = useRoleChange({ onDone: () => void revalidator.revalidate() });
+  const tier = useAdminChange({ onDone: () => void revalidator.revalidate() });
+  const erase = useAdminChange({ onDone: () => void navigate("/admin/users") });
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [notifySent, setNotifySent] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState("");
 
   async function sendNotification() {
     setNotifySent(false);
@@ -145,11 +145,6 @@ function OperatorControls({
     }
   }
 
-  async function remove() {
-    const result = await run(`/users/${userId}`, { method: "DELETE" }, "Could not delete");
-    if (result) void navigate("/admin/users");
-  }
-
   return (
     <AdminCard title="Operator controls">
       <div className="cap-stack" data-gap="6">
@@ -158,23 +153,22 @@ function OperatorControls({
             <AdminButton
               pending={tier.pending}
               onClick={() =>
-                void tier.request(
-                  `/users/${userId}/tier`,
-                  { tier: isPlus ? "free" : "plus" },
-                  isPlus ? "Downgrade to Free" : "Upgrade to Plus",
-                )
+                void tier.request({
+                  path: `/users/${userId}/tier`,
+                  body: { tier: isPlus ? "free" : "plus" },
+                  label: isPlus ? "Downgrade to Free" : "Upgrade to Plus",
+                })
               }
             >
               {isPlus ? "Downgrade to Free" : "Upgrade to Plus"}
             </AdminButton>
           </div>
-          <AdminError error={tier.error} />
+          <FormError error={tier.error} />
           {tier.dialog}
         </div>
 
         <div className="cap-stack fx-admin-user-detail-box" data-gap="3">
-          <label
-            htmlFor="admin-notify-title"
+          <p
             className="cap-text"
             data-size="small"
             data-tone="ink"
@@ -182,13 +176,12 @@ function OperatorControls({
             data-face="ui"
           >
             Send a notification
-          </label>
+          </p>
           <input
-            id="admin-notify-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title"
-            aria-label="Notification title"
+            aria-label="Title"
             maxLength={200}
             className={adminInputClass}
           />
@@ -221,35 +214,31 @@ function OperatorControls({
               </span>
             ) : null}
           </div>
+          <FormError error={error} />
         </div>
 
         <div className="cap-stack fx-admin-user-detail-box-2" data-gap="3">
-          <p className="fx-admin-user-detail-text-2">Delete account</p>
+          <p className="fx-ui fx-admin-user-detail-text-2">Delete account</p>
           <p className="cap-text" data-size="tiny" data-tone="muted" data-face="ui">
-            Permanently erases this account and all of its data. Type{" "}
-            <span className="cap-text" data-tone="ink" data-weight="strong">
-              {username}
-            </span>{" "}
-            to confirm.
+            Permanently erases this account and all of its data.
           </p>
-          <input
-            value={confirmDelete}
-            onChange={(e) => setConfirmDelete(e.target.value)}
-            placeholder={username}
-            aria-label={`Type ${username} to confirm deletion`}
-            className={adminInputClass}
-          />
           <AdminButton
             variant="danger"
-            pending={pending}
-            disabled={confirmDelete.trim() !== username}
-            onClick={() => void remove()}
+            pending={erase.pending}
+            onClick={() =>
+              void erase.request({
+                path: `/users/${userId}`,
+                method: "DELETE",
+                label: "Delete",
+                typeToConfirm: username,
+              })
+            }
           >
-            Delete this account
+            Delete
           </AdminButton>
+          <FormError error={erase.error} />
+          {erase.dialog}
         </div>
-
-        <AdminError error={error} />
       </div>
     </AdminCard>
   );

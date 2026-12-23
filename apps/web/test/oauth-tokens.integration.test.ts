@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { getAuth } from "../app/lib/auth.server";
 
-// FX-3: Foxing stores no Google tokens. A Google sign-in's account writes (createOAuthUser on
+// Foxing stores no Google tokens. A Google sign-in's account writes (createOAuthUser on
 // sign-up, updateAccount on each later sign-in) keep none, and migration 0005 clears the rows
 // stored before. Fake tokens and a fake secret.
 const testEnv = {

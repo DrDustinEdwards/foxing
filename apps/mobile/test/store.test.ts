@@ -17,6 +17,7 @@ const phone = vi.hoisted(() => {
       configure: vi.fn(),
       logIn: vi.fn(async () => {}),
       logOut: vi.fn(async () => {}),
+      setAttributes: vi.fn(async () => {}),
       purchaseStoreProduct: vi.fn(async () => {}),
       PURCHASES_ERROR_CODE: {
         PURCHASE_CANCELLED_ERROR: "1",
@@ -141,6 +142,7 @@ test("buying asks for the order, pays at the store, and waits for Foxing to hear
     store: "google",
     input: { code: "abc" },
   });
+  expect(phone.store.setAttributes).toHaveBeenCalledWith({ order_id: "o1" });
   expect(phone.store.purchaseStoreProduct).toHaveBeenCalledWith(product);
   expect(page.now).toMatchObject({ waiting: "sent", paid: false, busy: false, problem: null });
   // Leaving the page and coming back does not offer to pay twice, and nothing else at that price is sold meanwhile.

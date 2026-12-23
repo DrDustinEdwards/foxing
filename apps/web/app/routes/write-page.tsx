@@ -9,7 +9,7 @@ import {
   useSaveWriterPage,
   useSetRecommendations,
 } from "@foxing/client/writers";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import type { MyWriterPage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
@@ -18,17 +18,17 @@ import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
 import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { Emails } from "~/components/reads/lead-people";
-import { Field, submitted, Tick, WriteHeading } from "~/components/release-fields";
+import { Check, Field } from "~/components/form-fields";
+import { submitted, WriteHeading } from "~/components/release-fields";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/write-page";
+import "~/styles/clubs.css";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  return { mine: await views.myWriterPage(createDb(env.DB), user.id), username: profile.username };
+  const { db, user, profile } = await requireProfile(context, request);
+  return { mine: await views.myWriterPage(db, user.id), username: profile.username };
 }
 
 export function meta() {
@@ -62,7 +62,7 @@ function Settings({ page }: { page: MyWriterPage["page"] }) {
           rows={4}
           maxLength={4000}
           defaultValue={page?.about ?? ""}
-          className="cap-input py-2 fx-club-new-input"
+          className="cap-input py-2 fx-full"
         />
       </Field>
       <div className="cap-stack" data-gap="3">
@@ -105,8 +105,8 @@ function Settings({ page }: { page: MyWriterPage["page"] }) {
           </p>
         ) : null}
       </div>
-      <Tick name="adultsOnly" label="For adults only" checked={page?.adultsOnly} />
-      <Tick name="isOpen" label="Open to readers" checked={page?.isOpen ?? true} />
+      <Check name="adultsOnly" label="For adults only" on={page?.adultsOnly} />
+      <Check name="isOpen" label="Open to readers" on={page?.isOpen ?? true} />
       <FormError error={error} />
       <div className="cap-cluster" data-gap="3">
         <button

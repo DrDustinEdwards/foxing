@@ -2,9 +2,20 @@
 // until then only its leader sees them, in the form below.
 import { useUpdateBookClub } from "@foxing/client/book-clubs";
 import { CLUB_LINKS } from "@foxing/client/club-form";
-import type { BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
-import { useState } from "react";
+import type { BuyLink, BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
+import { Fragment, useState } from "react";
 import { SubmitRow } from "../settings/settings-card";
+
+/** The shops and a library search that have a book, in a line. */
+export const BuyLinks = ({ links }: { links: BuyLink[] }) =>
+  links.map((b, i) => (
+    <Fragment key={b.url}>
+      {i > 0 ? " · " : ""}
+      <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
+        {b.label}
+      </a>
+    </Fragment>
+  ));
 
 /** One line a book: the club's shop first, then the shops and a library search. */
 export function GetTheBook({ page }: { page: BookClubPage }) {
@@ -21,14 +32,7 @@ export function GetTheBook({ page }: { page: BookClubPage }) {
           {" · "}
         </>
       ) : null}
-      {book.links.map((b, i) => (
-        <span key={b.url}>
-          {i > 0 ? " · " : ""}
-          <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
-            {b.label}
-          </a>
-        </span>
-      ))}
+      <BuyLinks links={book.links} />
     </p>
   ));
 }
@@ -53,7 +57,7 @@ export function ClubMark({ club }: { club: BookClubCard }) {
 
 type Leading = NonNullable<BookClubMemberPage["leading"]>;
 
-/** The leader's own: the club's shop and site, and the two files. */
+/** The club's shop and site, which the leader alone sets, and the two files, for everyone leading. */
 export function ClubOwnLinks({
   club,
   leading,
@@ -90,7 +94,7 @@ export function ClubOwnLinks({
             {club.isVerified ? CLUB_LINKS.verified : CLUB_LINKS.unverified}
           </p>
           <div className="cap-field">
-            <label htmlFor="shopUrl" className="block fx-club-new-field">
+            <label htmlFor="shopUrl" className="block fx-field-label">
               Shop link
             </label>
             <input
@@ -99,11 +103,11 @@ export function ClubOwnLinks({
               type="url"
               maxLength={300}
               defaultValue={leading.shopUrl ?? ""}
-              className="cap-input py-2 fx-club-new-input"
+              className="cap-input py-2 fx-full"
             />
           </div>
           <div className="cap-field">
-            <label htmlFor="websiteUrl" className="block fx-club-new-field">
+            <label htmlFor="websiteUrl" className="block fx-field-label">
               Website
             </label>
             <input
@@ -112,11 +116,10 @@ export function ClubOwnLinks({
               type="url"
               maxLength={300}
               defaultValue={leading.websiteUrl ?? ""}
-              className="cap-input py-2 fx-club-new-input"
+              className="cap-input py-2 fx-full"
             />
           </div>
           <SubmitRow
-            disabled={update.pending}
             pending={update.pending}
             label="Save the links"
             pendingLabel="Saving..."

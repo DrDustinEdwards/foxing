@@ -1,5 +1,6 @@
 import { useReadLive, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
+import { personName } from "@foxing/client/read-words";
 import { meetingAnswers, meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
@@ -151,7 +152,7 @@ function Chapter({
                       {p.hasSpoiler ? "A post that gives something away" : p.content}
                       <span className="cap-text" data-tone="dim" data-face="ui">
                         {" "}
-                        · {p.author?.displayName ?? p.author?.username ?? "A reader"}
+                        · {personName(p.author)}
                       </span>
                     </li>
                   ))}
@@ -178,6 +179,7 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
   const { meeting, place, read } = page;
   const rsvp = useRsvp();
   const [now] = useState(() => Date.now());
+  const over = meeting.meetingDate <= now;
   const home = `/${place.kind === "club" ? "clubs" : "reads"}/${place.slug}`;
   const where = meetingPlace(meeting);
   useReadLive(read?.id ?? "");
@@ -204,7 +206,7 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
           ) : null}
           {meeting.isCancelled ? null : (
             <div className="cap-cluster" data-gap="3" role="group" aria-label="Are you coming">
-              {meetingAnswers(meeting, page.owner).map(({ status, label, mine }) => (
+              {(over ? [] : meetingAnswers(meeting, page.owner)).map(({ status, label, mine }) => (
                 <button
                   key={status}
                   type="button"
@@ -217,8 +219,8 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
                 </button>
               ))}
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-                {meeting.rsvps.going} going
-                {meeting.myRsvp === "waitlisted" ? " · you are on the waiting list" : ""}
+                {meeting.rsvps.going} {over ? "said they would come" : "going"}
+                {meeting.myRsvp === "waitlisted" && !over ? " · you are on the waiting list" : ""}
               </span>
             </div>
           )}
@@ -228,7 +230,7 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
             leads={page.owner}
             owner={page.owner}
             viewerId={viewerId}
-            mayPay={!meeting.isCancelled && meeting.meetingDate > now}
+            mayPay={!meeting.isCancelled && !over}
           />
         </BackHead>
 
@@ -263,5 +265,3 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

@@ -1,4 +1,4 @@
-// A reader's own DRM-free EPUB: the file is stored as it came (R2 reader/<slug>/), then unpacked beside itself in the background.
+// A reader's own DRM-free EPUB or Kindle book: the file is stored as it came (R2 reader/<slug>/), then unpacked beside itself in the background.
 // It is a source_type 'upload' book that only its uploader can open. Catalog reads are scoped to source_type 'catalog', and
 // every other read that shows a book to somebody carries `visibleTo` (repositories/catalog/books.ts). It has no epub_url until its
 // files are ready, so nothing can open it before.
@@ -20,7 +20,8 @@ import {
 } from "./epub-explode";
 import { domainErrors } from "./errors";
 import { bookSlug } from "./text";
-import { BookFileError, openZip, UNREADABLE, type Zip, type ZipSource } from "./zip";
+import { isKindle, openKindle } from "./kindle";
+import { BookFileError, DRM, openZip, UNREADABLE, type Zip, type ZipSource } from "./zip";
 
 const MB = 1024 * 1024;
 export const UPLOAD_MAX_BYTES = 40 * MB;
@@ -49,7 +50,7 @@ export async function refuseDrm(zip: Zip): Promise<void> {
   const encryption = (await readEntryText(zip, "META-INF/encryption.xml")) ?? "";
   const algorithms = [...encryption.matchAll(/Algorithm\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   if (algorithms.some((a) => !FONT_ALGORITHMS.has(a)) || zip.entries.has("META-INF/rights.xml"))
-    throw new BookFileError("This book has DRM. Foxing only opens DRM-free books.");
+    throw new BookFileError(DRM);
 }
 
 /** Stores the file as it arrives and lists the book as preparing; `unpackUpload` does the rest. `size` is the body's exact length. */
@@ -170,8 +171,11 @@ async function writeBookFiles(
       return new Uint8Array(await storage(part.arrayBuffer()));
     },
   };
-  const zip = await openZip(source, UNPACK_LIMITS);
-  await refuseDrm(zip);
+  const kindle = await isKindle(source);
+  const zip = kindle
+    ? await openKindle(source, UNPACK_LIMITS)
+    : await openZip(source, UNPACK_LIMITS);
+  if (!kindle) await refuseDrm(zip);
 
   const pending = new Set<Promise<unknown>>();
   const put: PutFile = async (path, size, chunks) => {

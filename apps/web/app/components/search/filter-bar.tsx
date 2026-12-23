@@ -4,7 +4,7 @@ import { NativeSelect } from "capsomer/react/select-native";
 import { Form } from "react-router";
 import { ERA_BUCKETS, LENGTH_BUCKETS } from "@foxing/core/catalog-buckets";
 
-export type ActiveFilters = { genre?: string; era?: string; length?: string };
+type ActiveFilters = { genre?: string; era?: string; length?: string };
 
 function Facet({
   name,

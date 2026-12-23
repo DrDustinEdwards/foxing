@@ -1,10 +1,8 @@
-import { env } from "cloudflare:test";
-import { clubSweeps, createDb, emit, schema, seatsDomain } from "@foxing/core";
+import { clubSweeps, emit, schema, seatsDomain } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
-const db = () => createDb(env.DB);
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // 2027-01-06 18:00 UTC, noon in Chicago.
@@ -53,18 +51,7 @@ const told = async (type: "meeting_reminder" | "poll") =>
 
 describe("what a group's polls and meetings do by the clock", () => {
   beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.notifications,
-      schema.clubPollVotes,
-      schema.clubPolls,
-      schema.clubMeetingRsvps,
-      schema.clubMeetings,
-      schema.clubMembers,
-      schema.clubs,
-      schema.user,
-    ])
-      await d.delete(t);
+    await wipe();
     await group();
   });
 
@@ -187,15 +174,7 @@ describe("what a group's polls and meetings do by the clock", () => {
 
 describe("the bell on a group", () => {
   beforeEach(async () => {
-    const d = db();
-    for (const t of [
-      schema.notifications,
-      schema.clubMeetings,
-      schema.clubMembers,
-      schema.clubs,
-      schema.user,
-    ])
-      await d.delete(t);
+    await wipe();
     await group();
   });
 
@@ -258,8 +237,7 @@ describe("the bell on a group", () => {
 describe("the waiting list", () => {
   beforeEach(async () => {
     const d = db();
-    for (const t of [schema.notifications, schema.clubMembers, schema.clubs, schema.user])
-      await d.delete(t);
+    await wipe();
     await group();
     for (const id of ["cy", "di"]) await seedUser(id, "free");
     await d.update(schema.clubs).set({ maxMembers: 3 });
@@ -375,28 +353,5 @@ describe("the waiting list", () => {
     expect(note?.body).toBe(
       "You are off the waiting list for Thursday readers. Pay within 72 hours to keep it.",
     );
-  });
-});
-
-describe("Add to calendar", () => {
-  beforeEach(async () => {
-    const d = db();
-    for (const t of [schema.clubMeetings, schema.clubMembers, schema.clubs, schema.user])
-      await d.delete(t);
-    await group();
-    await seedUser("out", "free");
-    await meeting("m1", 2 * DAY, DAY);
-  });
-
-  it("gives a seat the meeting's file, and nobody else", async () => {
-    const res = await callApi(testApi(), "/meetings/m1.ics", { user: "ann" });
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
-    expect(res.headers.get("content-disposition")).toBe('attachment; filename="g1-meeting.ics"');
-    const text = await res.text();
-    expect(text).toContain("UID:meeting-m1@foxing.app");
-    expect(text).toContain("SUMMARY:Chapter 12 (Thursday readers)");
-    expect((await callApi(testApi(), "/meetings/m1.ics", { user: "out" })).status).toBe(404);
-    expect((await callApi(testApi(), "/meetings/nope.ics", { user: "ann" })).status).toBe(404);
   });
 });

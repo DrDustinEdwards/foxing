@@ -42,6 +42,7 @@
   overflow: hidden;
 }
 .fx-acct {
+  --icon-size: var(--title-6);
   inline-size: 20rem;
   max-inline-size: 100%;
 }
@@ -99,9 +100,6 @@
 .fx-acct-icon {
   flex: none;
   color: var(--dim);
-}
-.fx-acct {
-  --icon-size: var(--title-6);
 }
 .fx-acct-row .fx-acct-icon {
   margin-block-start: var(--space-1);

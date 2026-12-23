@@ -1,6 +1,5 @@
 // Reads and seats (the shapes are in @foxing/types, reads.ts). Thin handlers: guard the session, validate, call the core domain (it authorizes,
-// commits to D1 and emits), answer in the wire shape. A seat given up, banned or ended by a cancel has its live sockets closed after the
-// write; one that ends by a refund keeps them until the page closes, and they carry ids only, which the gate then refuses to open.
+// commits to D1 and emits), answer in the wire shape. A seat that ends hears nothing more live: the room asks who still has one as it sends.
 import { CSV_CONTENT_TYPE, recordsCsv } from "@dustinedwards/site-runtime/csv";
 import {
   banMemberInput,
@@ -41,7 +40,7 @@ import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit } from "./admin-shared";
 import { money } from "./billing";
-import { disconnect, tellRead } from "./read-talk";
+import { tellRead } from "./read-talk";
 
 export const readRoutes = new Hono<Env>();
 
@@ -136,16 +135,7 @@ readRoutes.post("/reads/:id/cancel", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const id = c.req.param("id");
   await requireRead(c.get("db"), id);
-  const { read, refunds, ended } = await readsDomain.cancelRead(
-    c.get("db"),
-    actor,
-    id,
-    readBilling(c),
-  );
-  await disconnect(
-    c,
-    ended.map((userId) => ({ readId: id, userId })),
-  );
+  const { read, refunds } = await readsDomain.cancelRead(c.get("db"), actor, id, readBilling(c));
   return c.json({ ...(await readOf(c, read)), refunds });
 });
 
@@ -258,23 +248,8 @@ async function readByCode(c: Context<Env>) {
   return read;
 }
 
-// `club` and `memberCount` (here) and `club` (below) are what the phone's join screen read before reads; they go when
-// its screen takes the read's own shape.
 readRoutes.get("/join/:code", async (c) => {
-  const read = await readByCode(c);
-  const preview = await views.joinPreview(c.get("db"), read, affiliateOf(c));
-  return c.json({
-    ...preview,
-    club: {
-      id: read.id,
-      slug: read.slug,
-      name: read.name,
-      description: read.description,
-      coverUrl: read.coverUrl,
-      memberApproval: read.memberApproval,
-    },
-    memberCount: preview.read.seatsTaken,
-  });
+  return c.json(await views.joinPreview(c.get("db"), await readByCode(c), affiliateOf(c)));
 });
 
 readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
@@ -290,7 +265,6 @@ readRoutes.post("/join/:code", rateLimit("write"), async (c) => {
     {
       read: { id: read.id, slug: read.slug, title: read.name },
       seat: await views.mySeat(c.get("db"), seat),
-      club: { id: read.id, slug: read.slug },
     },
     201,
   );
@@ -306,16 +280,12 @@ readRoutes.patch("/reads/:id/seats/me", rateLimit("write"), async (c) => {
 readRoutes.delete("/reads/:id/seats/me", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   // `?keepWriting=0`: the person's posts there are taken down and their shared notes made private as they go.
-  const left = await seatsDomain.leaveRead(
+  await seatsDomain.leaveRead(
     c.get("db"),
     actor,
     c.req.param("id"),
     readBilling(c),
     c.req.query("keepWriting") !== "0",
-  );
-  await disconnect(
-    c,
-    left.map((readId) => ({ readId, userId: actor.userId })),
   );
   return c.json({ ok: true });
 });
@@ -371,13 +341,10 @@ readRoutes.post("/reads/:id/seats/:userId/ban", rateLimit("write"), async (c) =>
   const { actor } = actorOf(c);
   const { id, userId } = c.req.param();
   const { reason } = await parseOptionalJson(c, banMemberInput);
-  const db = c.get("db");
-  const { seat, gone } = await seatsDomain.banSeat(db, actor, id, userId, reason, readBilling(c));
-  await disconnect(
+  return person(
     c,
-    gone.map((readId) => ({ readId, userId })),
+    await seatsDomain.banSeat(c.get("db"), actor, id, userId, reason, readBilling(c)),
   );
-  return person(c, seat);
 });
 
 readRoutes.post("/reads/:id/seats/:userId/unban", rateLimit("write"), async (c) => {

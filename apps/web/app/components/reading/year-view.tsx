@@ -7,19 +7,21 @@ import { TopBooks, YearNumbers } from "./recap-parts";
 import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { genresChart, monthsChart } from "~/lib/reading-charts";
 import { bookHref } from "~/lib/book-href";
+import "~/styles/stats.css";
 
-export type YearData = RecapPage & { year: number; years: number[] };
+type YearData = RecapPage & { year: number; years: number[] };
 
 export function YearView({
   data,
   notice,
   yearHref,
-  share = true,
+  share,
 }: {
   data: YearData;
   notice?: ReactNode;
   yearHref: (year: number) => string;
-  share?: boolean;
+  /** The year is on a public page of its own: only for a reader whose profile is public. */
+  share: boolean;
 }) {
   const { recap, year, years, username, monthly, genres } = data;
   const firstBook = recap.finished[0];
@@ -28,7 +30,7 @@ export function YearView({
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <PageHeader title="Your reading year" />
+        <PageHeader title="Your year in reading" />
         {notice}
 
         <nav aria-label="Choose a year" className="cap-cluster" data-gap="3">
@@ -98,11 +100,11 @@ export function YearView({
 function Bookend({ label, book }: { label: string; book: RecapBook }) {
   return (
     <div className="cap-card">
-      <p className="fx-year-caps">{label}</p>
+      <p className="fx-caps-wide">{label}</p>
       <Link to={bookHref(book.slug)} className="block fx-year-link">
         {book.title}
       </Link>
-      <p className="fx-year-text-2">{book.author}</p>
+      <p className="fx-ui-muted">{book.author}</p>
     </div>
   );
 }

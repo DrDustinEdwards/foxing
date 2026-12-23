@@ -27,7 +27,11 @@ export default function Compare() {
           Checked {CHECKED}, on each company&rsquo;s own pages. A dash means we found nothing there.
         </Prose>
 
-        <Table caption="Foxing and six reading apps, feature by feature" captionHidden reflow>
+        <Table
+          caption={`Foxing and ${APPS.length - 1} reading apps, feature by feature`}
+          captionHidden
+          reflow
+        >
           <thead>
             <tr>
               <th scope="col">What you get</th>

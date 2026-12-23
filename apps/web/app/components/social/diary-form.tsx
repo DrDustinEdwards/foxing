@@ -1,10 +1,11 @@
 import { useCreateDiaryEntry, useUpdateDiaryEntry } from "@foxing/client";
-import type { Visibility } from "@foxing/types";
+import { AUDIENCE_LABELS, type Visibility } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { FormError } from "~/components/ui";
 import { useHydrated } from "capsomer/react/hooks";
 
 export function DiaryForm({
@@ -12,14 +13,12 @@ export function DiaryForm({
   entryId,
   bookId,
   bookTitle,
-  redirectTo,
   initial,
 }: {
   mode: "create" | "edit";
   entryId?: string;
   bookId: string;
   bookTitle: string;
-  redirectTo: string;
   initial?: {
     ratingHalf: number | null;
     review: string | null;
@@ -49,13 +48,13 @@ export function DiaryForm({
       mode === "create"
         ? await create.run({ bookId, ...body })
         : await update.run({ id: entryId ?? "", ...body });
-    if (ok) void navigate(redirectTo, { replace: true });
+    if (ok) void navigate("/diary", { replace: true });
   }
 
   return (
     <form onSubmit={(e) => void submit(e)} className="cap-stack" data-gap="6">
       <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-        Logging{" "}
+        {mode === "create" ? "Logging" : "Editing your entry for"}{" "}
         <span className="cap-text" data-tone="ink" data-weight="strong">
           {bookTitle}
         </span>
@@ -96,18 +95,17 @@ export function DiaryForm({
           value={visibility}
           onChange={(e) => setVisibility(e.target.value as Visibility)}
           options={[
-            { value: "public", label: "Public - anyone, shown in followers' feeds" },
-            { value: "friends", label: "Close friends only" },
-            { value: "private", label: "Private - only you" },
+            { value: "public", label: AUDIENCE_LABELS.public },
+            { value: "friends", label: AUDIENCE_LABELS.friends },
+            { value: "private", label: AUDIENCE_LABELS.private },
           ]}
         />
+        <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          A public entry shows in your followers&apos; feeds.
+        </span>
       </label>
 
-      {error ? (
-        <p role="alert" className="py-2 fx-diary-form-text">
-          {error}
-        </p>
-      ) : null}
+      <FormError error={error} />
 
       <div className="cap-cluster" data-gap="4">
         <button
@@ -120,8 +118,8 @@ export function DiaryForm({
         </button>
         <button
           type="button"
-          onClick={() => void navigate(redirectTo)}
-          className="fx-diary-form-btn"
+          onClick={() => void navigate("/diary")}
+          className="fx-ui-muted fx-diary-form-btn"
         >
           Cancel
         </button>

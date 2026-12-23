@@ -1,5 +1,4 @@
 // Profile gate for authenticated routes: a signed-in user with no profile row has not finished onboarding, so profile-dependent loaders send them to /onboarding. Loaders never self-fetch /api/v1: that loopback returns a 404 HTML page.
-import type { SignedInProfile } from "@foxing/core";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { createDb, profilesRepo } from "@foxing/core";
 import { redirect } from "react-router";
@@ -8,44 +7,58 @@ import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "./auth.server";
 import { signInFrom } from "./sign-in-path";
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   email: string;
 }
 
-export interface ProfileContext {
-  user: SessionUser;
-  profile: SignedInProfile;
-}
+const readers = new WeakMap<Request, ReturnType<typeof lookUp>>();
 
-export async function requireProfileForUser(env: Env, user: SessionUser): Promise<ProfileContext> {
+async function lookUp(env: Env, request: Request) {
+  const user: SessionUser | null = await sessionUserFromRequest(request, env);
+  if (!user) return null;
   const row = await profilesRepo.getProfileById(createDb(env.DB), user.id);
-  if (!row) throw redirect("/onboarding");
   // Admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting (site-runtime isAdminEmail), never the stored row.
-  const profile = { ...row, isAdmin: isAdminEmail(env, user.email) };
-  return { user, profile };
+  return { user, profile: row ? { ...row, isAdmin: isAdminEmail(env, user.email) } : null };
 }
 
-export async function requireProfile(env: Env, request: Request): Promise<ProfileContext> {
-  const user = await sessionUserFromRequest(request, env);
-  if (!user) throw redirect(signInFrom(request));
-  return requireProfileForUser(env, user);
+/**
+ * The person behind a request, and their profile once they have one. React Router hands every loader of a page the same Request, so
+ * the root's and the page's share one look-up; the loaders that run after an action get a new one.
+ */
+export function readerOf(env: Env, request: Request) {
+  let reader = readers.get(request);
+  if (!reader) {
+    reader = lookUp(env, request);
+    readers.set(request, reader);
+  }
+  return reader;
 }
 
-/** For a page a signed-out visitor may open: the reader, or null. */
-async function optionalProfile(env: Env, request: Request): Promise<ProfileContext | null> {
-  const user = await sessionUserFromRequest(request, env);
-  return user ? requireProfileForUser(env, user) : null;
+/** The reader, or null when signed out; one with no profile has not finished onboarding, which brings them back to this address. */
+async function onboarded(env: Env, request: Request) {
+  const reader = await readerOf(env, request);
+  if (!reader) return null;
+  if (!reader.profile) throw redirect(signInFrom(request, "/onboarding"));
+  return { user: reader.user, profile: reader.profile };
+}
+
+/** What a signed-in page starts from: the reader, their profile, the database, and the Worker's bindings. */
+export async function requireProfile(context: Readonly<RouterContextProvider>, request: Request) {
+  const { env } = context.get(cloudflareContext);
+  const reader = await onboarded(env, request);
+  if (!reader) throw redirect(signInFrom(request));
+  return { env, db: createDb(env.DB, env.APP_KV), ...reader };
 }
 
 /** What a page anyone may open starts from: the database, the reader's id if there is a reader, and the address asked for. */
 export async function openPage(context: Readonly<RouterContextProvider>, request: Request) {
   const { env } = context.get(cloudflareContext);
-  const reader = await optionalProfile(env, request);
+  const reader = await onboarded(env, request);
   const url = new URL(request.url);
   return {
     env,
-    db: createDb(env.DB),
+    db: createDb(env.DB, env.APP_KV),
     reader,
     userId: reader?.user.id ?? null,
     url,

@@ -6,7 +6,7 @@ export { accountReads, type ClubSuccessors } from "./read-handover";
 export * from "./onboarding";
 export * from "./text";
 export * from "./word-filter";
-export { changeBookStatus } from "./library";
+export { changeBookStatus, localDay, localYear } from "./library";
 
 export * from "./errors";
 export {
@@ -27,7 +27,13 @@ export * as invites from "./invites";
 export * as postPhotos from "./post-photos";
 export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";
-export { requireActive, requireLeader, requireModerator, requireRead } from "./club-guards";
+export {
+  requireActive,
+  requireLeader,
+  requireModerator,
+  requireRead,
+  stillIn,
+} from "./club-guards";
 export { startBookCheckout } from "./book-sale";
 export * as clubMeetingsDomain from "./club-meetings";
 export * as clubMoneyDomain from "./club-money";
@@ -45,7 +51,12 @@ export * as reactionsDomain from "./reactions";
 export * as recapDomain from "./recap";
 export type { Recap, RecapBook } from "./recap";
 
-export { getRecommendations, groupRecommendations, rankCandidates } from "./recommendations";
+export {
+  getRecommendations,
+  groupRecommendations,
+  rankCandidates,
+  recsKey,
+} from "./recommendations";
 export type {
   Recommendation,
   RecommendationSet,
@@ -57,7 +68,7 @@ export type {
 
 export * as syncDomain from "./sync";
 export { resolveSyncOp } from "./sync";
-export type { SyncDecision, SyncOpResult, SyncPull } from "./sync";
+export type { SyncDecision, SyncOpResult } from "./sync";
 
 export * as dailyMessage from "./daily-message";
 export { planDelivery } from "./push";
@@ -86,6 +97,8 @@ export * from "./chapter-position";
 export { extractChapters, bookFileText } from "./epub-chapters";
 export type { ExtractedChapter, ExtractedChapters } from "./epub-chapters";
 export type { ReadBookFile } from "./epub-package";
+export { explodeEpub } from "./epub-explode";
+export { openZip } from "./zip";
 export * from "./chapters";
 export * from "./chapter-text";
 export * from "./reader-chapters";

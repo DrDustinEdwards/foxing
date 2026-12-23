@@ -25,7 +25,7 @@ export function useCompanionPanel(
     setRequest({ action: text ? actionForSelection(text) : "chat", text });
   const panel = request ? (
     <SidePanel title="Ask" onClose={() => setRequest(null)} canvas={canvas}>
-      <Suspense fallback={<p className="cap-text">Opening…</p>}>
+      <Suspense fallback={<p className="cap-text">Opening...</p>}>
         <CompanionPanel
           key={`${request.action}:${request.text ?? ""}`}
           bookId={bookId}
