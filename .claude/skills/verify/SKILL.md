@@ -55,12 +55,13 @@ Anything else in the console errors line is a finding.
 Then the signed-in account: e2e signs in through the visible form with the seeded
 `e2e@foxing.app`, whose passkey sits in Chromium's virtual authenticator. For the
 local D1 make your own key; never run `scripts/seed-e2e-passkeys.mjs`, which writes the
-repo's real `E2E_PASSKEY_PRIVATE_KEY` Actions secret through `gh`. The seed signs in
-once to onboard the account, so the server must be running:
+repo's real `E2E_PASSKEY_PRIVATE_KEY` Actions secret through `gh`, and never set
+`E2E_D1_REMOTE`, which points the seeds at the live D1. The seed signs in once to onboard
+the account, so the server must be running:
 
 ```sh
 node -e 'const {generateKeyPairSync:g}=require("crypto");process.stdout.write(g("ec",{namedCurve:"P-256"}).privateKey.export({format:"der",type:"pkcs8"}).toString("base64"))' > $SCRATCH/key
-E2E_PASSKEY_PRIVATE_KEY=$(cat $SCRATCH/key) E2E_EMAIL=e2e@foxing.app E2E_D1_LOCAL=true \
+E2E_PASSKEY_PRIVATE_KEY=$(cat $SCRATCH/key) E2E_EMAIL=e2e@foxing.app \
   E2E_SEED_BASE_URL=http://localhost:5173 node ./scripts/seed-e2e-user.mjs
 ```
 

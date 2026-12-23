@@ -1,25 +1,14 @@
 // A leader is paid: the share sent after a sale, taken back after a refund, and paid out to their bank. Needs a sandbox with
 // Connect on and, in LEADER_ACCOUNT, one of its accounts that has been through Stripe's sign-up form (the form asks a person).
-export async function payout({
-  account,
-  run,
-  must,
-  buy,
-  sweep,
-  job,
-  check,
-  sql,
-  orderOf,
-  eventsUntil,
-}) {
+export async function payout({ account, run, must, buy, sweep, job, check, orderOf, eventsUntil }) {
   await must("lee", "POST", "/me/leader/onboarding");
   const user = `(select id from user where email='lee-${run}@sandbox.invalid')`;
-  sql(`delete from leader_accounts where stripe_account_id='${account}'`);
-  sql(`update leader_accounts set stripe_account_id='${account}' where user_id=${user}`);
+  d1(`delete from leader_accounts where stripe_account_id='${account}'`);
+  d1(`update leader_accounts set stripe_account_id='${account}' where user_id=${user}`);
   const { account: leader } = await must("lee", "GET", "/me/leader");
   // The job takes a payment up again only after four minutes; the run cannot wait them.
   const sweepNow = async () => {
-    sql("update order_payments set tried_at=null");
+    d1("update order_payments set tried_at=null");
     await sweep();
   };
   // What an earlier run left to take back goes first.
@@ -42,7 +31,7 @@ export async function payout({
   const returned = await buy("bob", club.id, card);
   await sweepNow();
   const paymentOf = (id) =>
-    sql(
+    d1(
       `select card_fee_cents, fee_cents, transfer_cents, reversed_cents, debt_cents, stripe_transfer_id from order_payments where order_id='${id}'`,
     )[0];
   const sent = paymentOf(kept);

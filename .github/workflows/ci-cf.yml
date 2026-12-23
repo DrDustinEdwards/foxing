@@ -174,7 +174,7 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors "$PLAYWRIGHT_BASE_URL/books"
           E2E_PASSKEY_PRIVATE_KEY=$(openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0)
           export E2E_PASSKEY_PRIVATE_KEY
-          E2E_D1_LOCAL=true node scripts/seed-e2e-user.mjs
+          node scripts/seed-e2e-user.mjs
           npx playwright test --project=public --project=authed --grep-invert @live
       - name: Show the server's log
         if: failure()
