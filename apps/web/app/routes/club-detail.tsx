@@ -1,6 +1,7 @@
+import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
-import { personName } from "@foxing/client/read-words";
+import { personName, priceWords } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
 import { GENRES } from "@foxing/types";
 import type { BookClubMemberPage, BookClubPublicPage } from "@foxing/types";
@@ -21,6 +22,7 @@ import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/meetings";
 import { ThreadsSection } from "~/components/reads/threads";
 import { Container } from "~/components/ui";
+import { UpdateCard } from "~/components/update-card";
 import { affiliateConfig } from "~/lib/loader.server";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
@@ -33,6 +35,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const page = await views.bookClubPage(db, params.slug, userId, {
     code,
     affiliate: affiliateConfig(env),
+    isAdmin: (email) => isAdminEmail(env, email),
   });
   // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
   if (!reader) {
@@ -101,6 +104,7 @@ function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null 
         </div>
       )}
       <GetTheBook page={props.page} />
+      {club.price ? <p className="cap-text">Dues: {priceWords(club.price)}</p> : null}
       {signIn ? (
         <SignInToJoin href={signIn} />
       ) : (
@@ -136,6 +140,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
   return (
     <>
       <Welcome id={club.id} joinedAt={seat.joinedAt} />
+      {seat.status === "past_due" ? <UpdateCard what="your dues" /> : null}
       <p className="cap-text" data-size="small" data-face="ui">
         <Link to={`/clubs/${slug}/year`}>Our year</Link>
       </p>
@@ -194,7 +199,7 @@ function MemberClub({ page, viewerId, origin }: MemberProps) {
             owner={seat.role === "owner"}
           />
           <ClubRecord clubId={club.id} />
-          {seat.role === "owner" || !club.price ? null : (
+          {seat.role === "owner" || !page.takesMoney ? null : (
             <GiveSection
               readId={club.id}
               price={club.price}

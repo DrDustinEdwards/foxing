@@ -5,10 +5,12 @@ import type * as W from "@foxing/types";
 import { type AffiliateConfig, buyLinks } from "../config/affiliate";
 import type { Db } from "../db";
 import { RESTORE_DAYS, closedClubs, clubReads, clubsOf, isBookClub } from "../domain/book-clubs";
+import { sells } from "../domain/checkout";
 import { canModerate, isActiveMember } from "../domain/membership";
 import { readThreads } from "../domain/read-talk";
 import { findClubs, type FindQuery } from "../repositories/club-finder";
 import * as clubsRepo from "../repositories/clubs";
+import * as paymentsRepo from "../repositories/payments";
 import { getProfileSummaries } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import { readMeetings, readPolls } from "./clubs";
@@ -179,7 +181,7 @@ export async function bookClubPage(
   db: Db,
   idOrSlug: string,
   viewerId: string | null,
-  opts: { code?: string; affiliate?: AffiliateConfig } = {},
+  opts: { code?: string; affiliate?: AffiliateConfig; isAdmin?: (email: string) => boolean } = {},
 ): Promise<W.BookClubPage | null> {
   const club =
     (await clubsRepo.getClubById(db, idOrSlug)) ?? (await clubsRepo.getClubBySlug(db, idOrSlug));
@@ -211,6 +213,9 @@ export async function bookClubPage(
   return {
     view: "member",
     club: card,
+    takesMoney:
+      sells(club) &&
+      (await paymentsRepo.paysTo(db, club.creatorId, opts.isAdmin ?? (() => false))) !== null,
     seat: await mySeat(db, seat),
     getTheBook: links,
     readBefore: await readCards(db, reads.before),

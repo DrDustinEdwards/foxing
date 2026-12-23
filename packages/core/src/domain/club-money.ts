@@ -28,10 +28,12 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
-import { requireActive, requireClub, requireLeader } from "./club-guards";
+import { requireActive, requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
+import { requireLetIn } from "./seats";
+import type { JoinReadInput } from "../validators/reads";
 
 type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
 
@@ -341,6 +343,7 @@ export async function claimGift(
   m: Money,
   userId: string,
   code: string,
+  input: JoinReadInput = {},
   now = new Date(),
 ): Promise<{ readId: string }> {
   const [order] = await m.db.select().from(orders).where(eq(orders.giftCode, code));
@@ -357,6 +360,7 @@ export async function claimGift(
   if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
+  const asked = await requireLetIn(m.db, club, seat, input, now);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
   const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
   if (own) await closeCheckout(m, own);
@@ -368,6 +372,8 @@ export async function claimGift(
     shareEmail: false,
   });
   if (!held) throw domainErrors.readFull();
+  if (Object.keys(asked).length > 0)
+    await clubsRepo.setMemberStatus(m.db, club.id, userId, "pending_payment", asked);
   const period = periodDays(order.priceKind) * DAY;
   const mine = sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'paid' AND for_user_id = ${userId})`;
   const [claimed] = await m.db.batch([
@@ -448,31 +454,6 @@ export async function listGifts(db: Db, userId: string, clubId: string): Promise
   return rows.map((o, i) => ({ order: seen[i], code: o.forUserId ? null : o.giftCode }));
 }
 
-// The money helper
-
-/** PUT /reads/:id/members/:userId/sees-money: the leader lets a member see the earnings screen, or stops it. */
-export async function setSeesMoney(
-  db: Db,
-  leaderId: string,
-  clubId: string,
-  userId: string,
-  seesMoney: boolean,
-): Promise<void> {
-  await requireLeader(db, clubId, leaderId);
-  await requireActive(db, clubId, userId);
-  await db
-    .update(clubMembers)
-    .set({ seesMoney })
-    .where(and(eq(clubMembers.clubId, clubId), eq(clubMembers.userId, userId)));
-}
-
-/** Whether this person may see a read's or club's earnings: its leader, or a member the leader has let. */
-export async function seesMoney(db: Db, club: clubsRepo.Club, userId: string): Promise<boolean> {
-  if (club.creatorId === userId) return true;
-  const seat = await clubsRepo.getMembership(db, club.id, userId);
-  return !!seat?.seesMoney && isActiveMember(seat.status);
-}
-
 /**
  * Paying is what says "going" to a meeting with a ticket price, so the free answer is refused there, except to the leader, whose
  * meeting it is, and to someone who holds a ticket and is changing their answer back. A shared cost is paid after.
@@ -496,5 +477,12 @@ export async function giftPreview(db: Db, code: string, viewerId: string) {
   if (order.forUserId && order.forUserId !== viewerId) return null;
   const club = await clubsRepo.getClubById(db, order.clubId);
   if (!club) return null;
-  return { name: club.name, path: clubPage("", club), claimed: !!order.forUserId };
+  return {
+    name: club.name,
+    path: clubPage("", club),
+    claimed: !!order.forUserId,
+    // Asked here: a gift's holder may not be able to open a link-only club to be asked there.
+    rules: club.rules,
+    questions: club.joinQuestions ?? [],
+  };
 }

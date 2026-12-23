@@ -37,6 +37,7 @@ import {
 } from "./checkout";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
+import { requireLetIn } from "./seats";
 
 export type Money = { db: Db; client: BillingClient };
 export type { Buyer };
@@ -260,6 +261,8 @@ export async function startSeatCheckout(
       (club.memberApproval && !approved && !again)
     )
       throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
+    // Joining asks the rules and questions; paying without having joined must not pass them by.
+    if (!again) await requireLetIn(m.db, club, seat, {}, now);
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group && !again) {

@@ -11,7 +11,11 @@ import { useState } from "react";
  * and while the asks are still loading: the join button waits on it.
  */
 export function useJoinAsksForm(idOrSlug: string, code?: string) {
-  const asks = useJoinAsks(idOrSlug, code).data;
+  return useAsksFields(useJoinAsks(idOrSlug, code).data);
+}
+
+/** The same fields for rules and questions already in hand. */
+export function useAsksFields(asks: { rules: string | null; questions: string[] } | undefined) {
   const [agree, setAgree] = useState(false);
   const [answers, setAnswers] = useState<string[]>([]);
   const questions = asks?.questions ?? [];

@@ -226,8 +226,8 @@ describe("a meeting's ticket", () => {
     expect((await call(f, "PUT", "/meetings/m1/money", "ann", price)).status).toBe(403);
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(200);
 
-    // A club that takes no money of its own sells no tickets either.
-    await db().update(schema.clubs).set({ currency: null }).where(eq(schema.clubs.id, "c1"));
+    // Foxing charges in dollars: a club in another currency sells nothing.
+    await db().update(schema.clubs).set({ currency: "gbp" }).where(eq(schema.clubs.id, "c1"));
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(409);
     await db().update(schema.clubs).set({ currency: "usd" }).where(eq(schema.clubs.id, "c1"));
 
@@ -596,5 +596,82 @@ describe("the money helper", () => {
     );
     expect((await call(f, "GET", "/reads/c1/earnings", "ann")).status).toBe(200);
     expect((await call(f, "GET", "/reads/c1/earnings", "bob")).status).toBe(403);
+  });
+});
+
+describe("a club with no price of its own", () => {
+  const free = { priceKind: null, priceCents: null, currency: null };
+
+  it("takes a donation and sells a ticket, and says it can be given to", async () => {
+    const f = await club(free);
+    await joined("ann");
+    const page = await json<{ takesMoney: boolean }>(await call(f, "GET", "/clubs/c1", "ann"));
+    expect(page.takesMoney).toBe(true);
+    const price = { priceCents: 800 };
+    expect((await call(f, "PUT", "/meetings/m1/money", "leader", price)).status).toBe(200);
+    const orderId = await pay(f, "/reads/c1/give", "ann", { amountCents: 500 });
+    expect((await orderOf(orderId)).status).toBe("paid");
+  });
+});
+
+describe("a seat nobody joined for", () => {
+  const asks = { rules: "Be kind.", joinQuestions: ["Why this club?"] };
+
+  it("is not sold past the rules and questions", async () => {
+    const f = await club(asks);
+    await adult("ann");
+    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBe(422);
+    expect(f.asked.sessions).toHaveLength(0);
+    const said = { agreeRules: true, answers: ["The books"] };
+    expect((await post(f, "/reads/c1/join", "ann", said)).status).toBeLessThan(300);
+    expect((await post(f, "/reads/c1/checkout", "ann")).status).toBeLessThan(300);
+  });
+
+  it("is not given past them, nor past a waiting list", async () => {
+    const f = await club();
+    await joined("fay");
+    await adult("gus");
+    const orderId = await pay(f, "/reads/c1/gift", "fay");
+    const [{ giftCode }] = await db()
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, orderId));
+    const claim = (body?: object) => post(f, `/gifts/${giftCode}/claim`, "gus", body);
+    await db().update(schema.clubs).set(asks).where(eq(schema.clubs.id, "c1"));
+    expect((await claim()).status).toBe(422);
+    // Full: the leader has the only place.
+    await db().update(schema.clubs).set({ maxMembers: 1 }).where(eq(schema.clubs.id, "c1"));
+    const said = { agreeRules: true, answers: ["The books"] };
+    expect((await claim(said)).status).toBe(409);
+    await db().update(schema.clubs).set({ maxMembers: null }).where(eq(schema.clubs.id, "c1"));
+    expect((await claim(said)).status).toBe(200);
+    expect(await seatOf("c1", "gus")).toMatchObject({
+      status: "active",
+      joinAnswers: ["The books"],
+    });
+  });
+});
+
+describe("what goes with a seat, and who may call a meeting off", () => {
+  it("drops the leave to see earnings with the seat", async () => {
+    const f = await club();
+    await joined("ann");
+    expect(
+      (await call(f, "PUT", "/reads/c1/members/ann/sees-money", "leader", { seesMoney: true }))
+        .status,
+    ).toBeLessThan(300);
+    expect((await call(f, "DELETE", "/reads/c1/seats/me", "ann")).status).toBeLessThan(300);
+    expect((await seatOf("c1", "ann"))?.seesMoney).toBe(false);
+  });
+
+  it("leaves a meeting that has begun to the leaders", async () => {
+    const f = await club();
+    await joined("ann");
+    await db()
+      .update(schema.clubMeetings)
+      .set({ hostId: "ann", meetingDate: new Date(Date.now() - DAY) })
+      .where(eq(schema.clubMeetings.id, "m1"));
+    expect((await post(f, "/meetings/m1/cancel", "ann")).status).toBe(403);
+    expect((await post(f, "/meetings/m1/cancel", "leader")).status).toBe(200);
   });
 });

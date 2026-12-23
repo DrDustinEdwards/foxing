@@ -8,7 +8,7 @@ import * as clubsRepo from "../repositories/clubs";
 import { bookChapters, clubs, clubThreads } from "../schema";
 import type { CreateMeetingInput, UpdateMeetingInput } from "../validators/clubs";
 import { clubLets, isBookClub } from "./book-clubs";
-import { requireClub, type SeatBilling } from "./club-guards";
+import { requireClub, requireLeader, type SeatBilling } from "./club-guards";
 import { requireFreeRsvp } from "./club-money";
 import { mayEnd, seatIn } from "./club-polls-meetings";
 import { domainErrors } from "./errors";
@@ -294,6 +294,9 @@ export async function cancelMeeting(
 ): Promise<Meeting> {
   const meeting = await found(db, meetingId);
   await mayChange(db, actor.userId, meeting);
+  // Calling off a meeting that has begun gives every ticket back, so its host alone cannot.
+  if (!meeting.isCancelled && meeting.meetingDate.getTime() <= Date.now())
+    await requireLeader(db, meeting.clubId, actor.userId);
   // Asking again finishes the refunds that failed.
   if (meeting.isCancelled) {
     await billing.closeMeetingBilling(meeting.id);

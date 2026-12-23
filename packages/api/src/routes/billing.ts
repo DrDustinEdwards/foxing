@@ -6,12 +6,14 @@ import {
   ageSignalInput,
   billingCheckoutInput,
   clubMoneyDomain,
+  moneyHelperDomain,
   giveInput,
   meetingMoneyInput,
   ordersDomain,
   seatBilling,
   seatCheckoutInput,
   seesMoneyInput,
+  joinReadInput,
   views,
 } from "@foxing/core";
 import type { Context } from "hono";
@@ -120,7 +122,14 @@ billingRoutes.get("/reads/:id/gifts", async (c) =>
 );
 
 billingRoutes.post("/gifts/:code/claim", rateLimit("write"), async (c) =>
-  c.json(await clubMoneyDomain.claimGift(money(c), requireSession(c).id, c.req.param("code"))),
+  c.json(
+    await clubMoneyDomain.claimGift(
+      money(c),
+      requireSession(c).id,
+      c.req.param("code"),
+      joinReadInput.parse(await c.req.json().catch(() => ({}))),
+    ),
+  ),
 );
 
 billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
@@ -133,7 +142,7 @@ billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
 
 billingRoutes.put("/reads/:id/members/:userId/sees-money", rateLimit("write"), async (c) => {
   const { seesMoney } = await parseJson(c, seesMoneyInput);
-  await clubMoneyDomain.setSeesMoney(
+  await moneyHelperDomain.setSeesMoney(
     c.get("db"),
     requireSession(c).id,
     c.req.param("id"),

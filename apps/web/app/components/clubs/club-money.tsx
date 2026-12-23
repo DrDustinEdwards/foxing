@@ -12,6 +12,7 @@ import { money, priceWords } from "@foxing/client/read-words";
 import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
+import { useAsksFields } from "~/components/reads/join-asks";
 
 const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
@@ -233,20 +234,26 @@ export function GiveSection({
 /** The page a gift's link opens: one button takes the seat. */
 export function ClaimGift({
   code,
+  asks,
   onClaimed,
 }: {
   code: string;
+  asks: { rules: string | null; questions: string[] };
   onClaimed: (readId: string) => void;
 }) {
   const claim = useClaimGift();
+  const form = useAsksFields(asks);
   return (
     <div className="cap-stack" data-gap="3" data-align="start">
+      {form.fields}
       <button
         type="button"
         className="cap-btn"
         data-variant="primary"
-        disabled={claim.pending}
-        onClick={() => void claim.run({ code }).then((done) => done && onClaimed(done.readId))}
+        disabled={claim.pending || !form.ready}
+        onClick={() =>
+          void claim.run({ code, ...form.input }).then((done) => done && onClaimed(done.readId))
+        }
       >
         Take your place
       </button>

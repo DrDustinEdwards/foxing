@@ -45,6 +45,27 @@ async function seatChoices(db: Db, userId: string, input: JoinReadInput, now: Da
 const isClass = (read: Read) => read.priceKind === "group";
 
 /**
+ * What a seat that was not got by joining still has to pass (paid for straight off, or given): the leader's yes, the rules and
+ * questions, and the waiting list. Nothing for a person already let in. Returns what to write on the seat.
+ */
+export async function requireLetIn(
+  db: Db,
+  read: Read,
+  seat: Seat | null,
+  input: JoinReadInput,
+  now: Date,
+) {
+  if (seat?.status === "pending_payment") return {};
+  if (read.memberApproval && seat?.status !== "invited")
+    throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
+  const asked = answersTo(read, input, seat);
+  const taken = await clubsRepo.countActiveMembers(db, read.id);
+  if (read.maxMembers != null && (await takenWithLine(db, read, taken, now)) >= read.maxMembers)
+    throw domainErrors.readFull();
+  return asked;
+}
+
+/**
  * Joins a read, or accepts an invitation to it. A free seat is active at once, or waits for the leader or for room. A priced seat
  * is held unpaid for half an hour and goes on to checkout. A link-only read is joined by its code or an invitation, never by its id.
  * A book club's read is its members' alone, and to them it is an invitation. Joining a club seats the person in what it is reading.
