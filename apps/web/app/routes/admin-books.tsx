@@ -76,6 +76,8 @@ function BookRow({
   onDone: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [reason, setReason] = useState("");
   const { pending, error, run } = useAdminAction({ onDone });
 
   return (
@@ -97,6 +99,11 @@ function BookRow({
           <AdminButton pending={pending} onClick={() => setEditing((v) => !v)}>
             {editing ? "Close" : "Edit metadata"}
           </AdminButton>
+          {book.sourceType === "release" ? (
+            <AdminButton pending={pending} onClick={() => setWithdrawing((v) => !v)}>
+              {withdrawing ? "Close" : "Withdraw"}
+            </AdminButton>
+          ) : null}
           <AdminButton
             pending={pending}
             onClick={() =>
@@ -113,6 +120,27 @@ function BookRow({
       }
     >
       {editing ? <BookEdit book={book} onDone={onDone} /> : null}
+      {withdrawing ? (
+        // A writer's book: closes its files to every reader at once.
+        <div className="cap-stack" data-gap="3">
+          <AdminField label="Reason" value={reason} onChange={setReason} />
+          <div>
+            <AdminButton
+              variant="primary"
+              pending={pending}
+              onClick={() =>
+                void run(
+                  `/releases/${book.id}/withdraw`,
+                  { body: { reason: reason.trim() || undefined } },
+                  "Could not withdraw",
+                ).then((r) => r && setWithdrawing(false))
+              }
+            >
+              Close it to all readers
+            </AdminButton>
+          </div>
+        </div>
+      ) : null}
       <AdminError error={error} />
     </AdminRow>
   );

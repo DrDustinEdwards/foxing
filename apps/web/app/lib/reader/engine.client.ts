@@ -6,6 +6,7 @@ import {
   type IInjectableRule,
 } from "@readium/navigator";
 import type { HighlightColor } from "@foxing/core";
+import { chapterTitleCss } from "@foxing/core/chapter-title-style";
 import {
   allowDocumentParsing,
   installTrustedTypes,
@@ -245,18 +246,14 @@ export async function createEngine(opts: CreateEngineOptions): Promise<ReaderEng
 }
 
 /**
- * A chapter's title above its text, as a style sheet for that one file. The file holds no heading and none is written into it: a
- * rename shows at once and no note's place moves.
+ * A chapter's title above its text, as a style sheet for that one file (the rule is chapterTitleCss, shared with the phone's book
+ * file).
  */
 function chapterTitleRules(toc: { href: string; title?: string }[]): IInjectableRule[] {
   return toc.flatMap((entry, i) => {
-    // Every character but letters, digits and spaces goes in as its code point, so nothing in a title can end the string.
-    const title = (entry.title ?? "")
-      .trim()
-      .replace(/[^\p{L}\p{N} ]/gu, (c) => `\\${c.codePointAt(0)!.toString(16)} `);
+    const css = chapterTitleCss(entry.title ?? "");
     const file = entry.href.split("#")[0]!;
-    if (!title || toc.findIndex((e) => e.href.split("#")[0] === file) !== i) return [];
-    const css = `body::before{content:"${title}";display:block;margin:1em 0 1.5em;font-size:1.5em;font-weight:600;line-height:1.25;text-align:start;text-indent:0;break-after:avoid}`;
+    if (!css || toc.findIndex((e) => e.href.split("#")[0] === file) !== i) return [];
     return [
       {
         resources: [file],

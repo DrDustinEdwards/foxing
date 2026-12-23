@@ -36,8 +36,8 @@ describe("account export completeness", () => {
     expect(missing).toEqual([]);
   });
 
-  it("export keys are unique and one per registered table", () => {
+  it("export keys are unique: one per registered table, and the person's releases", () => {
     expect(new Set(ACCOUNT_EXPORT_KEYS).size).toBe(ACCOUNT_EXPORT_KEYS.length);
-    expect(ACCOUNT_EXPORT_KEYS.length).toBe(USER_SCOPED_TABLE_NAMES.size);
+    expect(ACCOUNT_EXPORT_KEYS.length).toBe(USER_SCOPED_TABLE_NAMES.size + 1);
   });
 });
