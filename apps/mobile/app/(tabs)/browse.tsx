@@ -131,8 +131,9 @@ export default function Discover() {
           </Pressable>
         </View>
 
-        <View className="flex-row mx-4 mt-3" style={{ gap: 10 }}>
+        <View className="flex-row flex-wrap mx-4 mt-3" style={{ gap: 10 }}>
           {[
+            ["Writers", "/writers"],
             ["Book of the Month", "/botm"],
             ["Book club picks", "/picks"],
             ["Awards", "/awards"],
@@ -142,7 +143,8 @@ export default function Discover() {
               key={href}
               onPress={() => router.push(href as never)}
               accessibilityRole="button"
-              className="flex-1 p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+              className="p-3 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark"
+              style={{ flexGrow: 1, flexBasis: "30%" }}
             >
               <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
                 {label}

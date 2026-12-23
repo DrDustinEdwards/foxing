@@ -10,6 +10,8 @@ export interface ListRow {
   /** The book, under the title. */
   book: string | null;
   line: string;
+  /** What it is about, for a row of things the reader may not know. */
+  about?: string | null;
   href: string;
 }
 

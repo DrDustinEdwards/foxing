@@ -1,6 +1,6 @@
 import { keys, useChapterNotes, useChapterPage, useReadLive, useReadPage } from "@foxing/client";
 import type * as W from "@foxing/types";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { readerPath } from "@/lib/chapter-start";
 import { type ScrollViewInstance, Text, View } from "react-native";
@@ -9,6 +9,7 @@ import { HeldBack } from "@/components/reads/held-back";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
 import { usePosts } from "@/components/reads/posts";
 import { Button } from "@/components/ui/button";
+import { useWriterInstead } from "@/components/writers/use-writer-instead";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { SectionLabel } from "@/components/ui/section-label";
 import { useColors } from "@/constants/colors";
@@ -30,6 +31,7 @@ export default function ChapterScreen() {
   const router = useRouter();
   const { id, chapterId } = useLocalSearchParams<{ id: string; chapterId: string }>();
   const chapterPage = useChapterPage(id ?? "", chapterId ?? "");
+  const writer = useWriterInstead(chapterPage, id ?? "", chapterId);
   const readPage = useReadPage(id ?? "").data;
   const viewerId = authClient.useSession().data?.user.id ?? null;
   useReadLive(chapterPage.data?.read.id ?? null);
@@ -44,9 +46,11 @@ export default function ChapterScreen() {
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   const heading = { marginTop: 24, marginBottom: 10 };
 
+  if (writer.path) return <Redirect href={writer.path as never} />;
+
   return (
     <ReadFrame
-      query={chapterPage}
+      query={writer.query}
       notFound="We couldn't find that chapter."
       title={(page) => page.read.title}
       refresh={[keys.readChapters]}

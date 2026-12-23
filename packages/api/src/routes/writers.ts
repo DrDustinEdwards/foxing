@@ -13,6 +13,7 @@ import { errors } from "../error";
 import { actorOf, parseJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { bookOf } from "./chapters";
 import { readBilling } from "./reads";
 
 export const writerRoutes = new Hono<Env>();
@@ -38,6 +39,25 @@ writerRoutes.put("/writers/me/recommendations", rateLimit("write"), async (c) =>
   await writersDomain.setRecommendations(c.get("db"), session.id, usernames);
   return c.json(await views.myWriterPage(c.get("db"), session.id));
 });
+
+writerRoutes.get("/writers/at/:pageId", async (c) => {
+  const { id } = requireSession(c);
+  const at = await views.writerAt(c.get("db"), c.req.param("pageId"), id, c.req.query("chapter"));
+  if (!at) throw errors.notFound("Writer not found.");
+  return c.json(at);
+});
+
+/** Null for a book that is on no writer's page. */
+writerRoutes.get("/books/:id/writer", async (c) =>
+  c.json({
+    after: await views.afterChapter(
+      c.get("db"),
+      c.get("session")?.id ?? null,
+      await bookOf(c),
+      (email) => isAdminEmail(c.env, email),
+    ),
+  }),
+);
 
 writerRoutes.get("/writers/:username", async (c) => {
   const viewerId = c.get("session")?.id ?? null;

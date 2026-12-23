@@ -319,6 +319,7 @@ export default function Reader() {
 
       {chrome ? (
         <ReaderBottomBar
+          bookId={book.id}
           chromeBg={chromeBg}
           isTablet={isTablet}
           progress={progress}

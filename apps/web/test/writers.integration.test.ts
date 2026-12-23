@@ -211,6 +211,22 @@ describe("the membership", () => {
     expect(await views.listedBookClubs(db())).toEqual([]);
     expect(await readGate(db(), "mem", id)).toBeNull();
     expect(await views.pageKind(db(), id, "mem")).toEqual({ kind: "writer", slug: "ada" });
+    // The phone's links name the page by its id, as a read's do.
+    const book = await release();
+    await putOn(book);
+    const at = await as("mem", `/writers/at/${id}?chapter=${book.ids[1]}`);
+    expect(await at.json()).toEqual({ username: "ada", bookId: book.id });
+    expect(await (await as("ann", `/writers/at/${id}?chapter=${book.ids[1]}`)).json()).toEqual({
+      username: "ada",
+      bookId: null,
+    });
+    expect(await (await as("mem", `/writers/at/${id}`)).json()).toEqual({
+      username: "ada",
+      bookId: null,
+    });
+    await setPage({ isOpen: false });
+    expect((await as("mem", `/writers/at/${id}`)).status).toBe(200);
+    expect((await as("ann", `/writers/at/${id}`)).status).toBe(404);
     const refused = await Promise.all([
       as("ada", `/reads/${id}`, "PATCH", { title: "X" }),
       post(f, `/reads/${id}/finish`, "ada"),
@@ -614,6 +630,9 @@ describe("finding writers", () => {
       recommends: [{ username: "bo" }],
     });
     expect(await views.afterChapter(db(), "ada", row, () => false)).toBeNull();
+    expect(await (await as(undefined, `/books/${book.id}/writer`)).json()).toMatchObject({
+      after: { writer: { username: "ada" }, isMember: false },
+    });
     await setPage({ isOpen: false }, "bo");
     expect((await pageOf())!.recommends).toEqual([]);
     await setPage({}, "bo");

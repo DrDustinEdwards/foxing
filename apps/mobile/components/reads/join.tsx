@@ -27,7 +27,7 @@ export function Join({
   code,
 }: {
   id: string;
-  what: "read" | "club";
+  what: "read" | "club" | "writer";
   /** Its page on the website, where a place can also be paid for by card. */
   url: string;
   price: ReadPrice | null;
@@ -46,28 +46,29 @@ export function Join({
   const adult = !!useMe().data?.profile?.adultConfirmedAt;
   const asks = useAnswers(useJoinAsks(id, code));
   const status = seat?.status;
+  const page = what === "writer" ? "writer's page" : what;
 
   if (status === "requested")
     return <Line size={14}>You asked to join. The leader has not answered yet.</Line>;
   if (status === "waitlisted")
     return <Line size={14}>You are on the waiting list. You are told when a place is yours.</Line>;
-  if (status === "banned") return <Line size={14}>You cannot join this {what}.</Line>;
+  if (status === "banned") return <Line size={14}>You cannot join this {page}.</Line>;
   const invited = status === "invited";
   if (!canJoin && !full && !invited && status !== "pending_payment")
     return (
       <Line size={14}>
-        This {what} is not taking new {what === "club" ? "members" : "readers"}.
+        This {what} is not taking new {what === "read" ? "readers" : "members"}.
       </Line>
     );
   const line = linePrice(price);
-  if (line === null) return <Line size={14}>This {what} cannot be joined in the app.</Line>;
+  if (line === null) return <Line size={14}>This {page} cannot be joined in the app.</Line>;
   const paid = price && price.kind !== "group" ? price : null;
   const cents = appCents(price);
   const unpaid = status === "pending_payment";
   // Joining asks nobody and a place is free, so the payment follows at once; any other way in, it follows the leader's answer.
   const payNow = unpaid || (!!paid && !memberApproval && !full && !invited);
   if ((adultsOnly || paid) && !adult)
-    return <AdultStep words={adultsOnly ? `This ${what} is for adults. Joining it` : "Paying"} />;
+    return <AdultStep words={adultsOnly ? `This ${page} is for adults. Joining it` : "Paying"} />;
   const take = () =>
     code ? byCode.run({ code, ...asks.input }) : join.run({ readId: id, ...asks.input });
   const byCard = seatLink ? (
@@ -107,8 +108,8 @@ export function Join({
           time={PAID_TIME[paid!.kind]}
           label={(amount) =>
             unpaid
-              ? `Pay for your ${what === "club" ? "place" : "seat"} (${amount})`
-              : `Join (${amount})`
+              ? `Pay for your ${{ read: "seat", club: "place", writer: "membership" }[what]} (${amount})`
+              : `${what === "writer" ? "Become a member" : "Join"} (${amount})`
           }
           otherWay={byCard}
           disabled={!unpaid && !asks.ready}
@@ -127,7 +128,7 @@ export function Join({
                 ? "Join the waiting list"
                 : memberApproval
                   ? "Ask to join"
-                  : `Join this ${what}`
+                  : `Join this ${page}`
           }
           disabled={join.pending || byCode.pending || !asks.ready}
           onPress={() => void take()}

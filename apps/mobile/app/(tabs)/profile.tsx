@@ -188,6 +188,7 @@ export default function ProfileScreen() {
                 { label: "Timeline", href: "/reading-timeline" },
                 { label: "Feed", href: "/feed" },
                 { label: "Messages", href: "/messages" },
+                { label: "Your Writing", href: "/writer-page" },
               ].map((l) => (
                 <Pressable
                   key={l.href}

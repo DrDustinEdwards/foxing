@@ -15,7 +15,7 @@ import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";
 import { BookOpen } from "phosphor-react-native";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { CoverBox } from "@/components/book/cover-box";
 import { SectionRow } from "@/components/discover/discover-sections";
 import { FeedRow } from "@/components/feed/feed-row";
@@ -87,14 +87,14 @@ export default function Today() {
       {waiting.map((w) => (
         <Pressable
           key={w.id}
-          onPress={() => void Linking.openURL(`https://foxing.app/reads/${w.slug ?? w.id}`)}
+          onPress={() => router.push(`/reads/${w.id}` as never)}
           accessibilityRole="link"
           className={CARD}
         >
           <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
             {w.seat.status === "invited"
               ? `You are invited to ${w.title}.`
-              : `Your seat in ${w.title} is held until you pay.`}
+              : `Your place in ${w.title} is held until you pay.`}
           </Text>
         </Pressable>
       ))}

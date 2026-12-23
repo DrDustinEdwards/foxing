@@ -1,7 +1,7 @@
 // A writer's finished ebook: buying it on their page, and what a buyer has from then on, here and in their library.
 import { useOrders, useRefundOrder } from "@foxing/client";
 import { money, priceWords } from "@foxing/client/read-words";
-import { useBookCheckout } from "@foxing/client/writers";
+import { boughtBooks, useBookCheckout } from "@foxing/client/writers";
 import type { BookRef, Order, WriterBook } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { useState } from "react";
@@ -92,12 +92,7 @@ function Bought({ order, book }: { order: Order; book: BookRef }) {
 
 /** In the library: the ebooks this reader bought, which stay here when a writer takes the book or their page away. */
 export function BoughtBooks() {
-  const orders = useOrders().data ?? [];
-  const held = orders.flatMap((order) =>
-    order.book && (order.status === "paid" || order.status === "disputed")
-      ? [{ order, book: order.book }]
-      : [],
-  );
+  const held = boughtBooks(useOrders().data ?? []);
   if (held.length === 0) return null;
   return (
     <section className="cap-card cap-stack" data-gap="4">

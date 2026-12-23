@@ -1,7 +1,14 @@
 // The writer's own settings for their page: what it says, the membership, who follows, and the writers they recommend.
 import { cents } from "@foxing/client/read-form";
 import { personName } from "@foxing/client/read-words";
-import { useMyWriterPage, useSaveWriterPage, useSetRecommendations } from "@foxing/client/writers";
+import {
+  MEMBERSHIP_WORDS,
+  pageCounts,
+  RECOMMEND_NOTE,
+  useMyWriterPage,
+  useSaveWriterPage,
+  useSetRecommendations,
+} from "@foxing/client/writers";
 import { createDb, views } from "@foxing/core";
 import type { MyWriterPage } from "@foxing/types";
 import { useHydrated } from "capsomer/react/hooks";
@@ -89,13 +96,12 @@ function Settings({ page }: { page: MyWriterPage["page"] }) {
         </div>
         {paid ? (
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            Members read each chapter the day it opens. Foxing keeps 10% after card fees. It needs
-            your <Link to="/payouts">payouts</Link> set up.
+            {MEMBERSHIP_WORDS.what} {MEMBERSHIP_WORDS.terms} It needs your{" "}
+            <Link to="/payouts">payouts</Link> set up.
           </p>
         ) : page?.price ? (
           <p className="cap-text" data-size="small" data-tone="crit" data-face="ui">
-            This ends the membership when you save. Nobody is charged again, and members read on to
-            the end of the month they paid for.
+            {MEMBERSHIP_WORDS.ends}
           </p>
         ) : null}
       </div>
@@ -137,7 +143,7 @@ function Recommendations({ recommends }: Pick<MyWriterPage, "recommends">) {
         Writers you recommend
       </h2>
       <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-        Your readers see them on your page and at the end of each chapter.
+        {RECOMMEND_NOTE}
       </p>
       {recommends.length > 0 ? (
         <ul className="cap-stack" data-gap="2">
@@ -189,8 +195,7 @@ export default function WritePage({ loaderData }: Route.ComponentProps) {
         <WriteHeading title="Your page">
           {page ? (
             <>
-              {page.members} {page.members === 1 ? "member" : "members"} · {page.followers}{" "}
-              {page.followers === 1 ? "follower" : "followers"} ·{" "}
+              {pageCounts(page)} ·{" "}
               <Link to={`/writers/${loaderData.username}`}>See it as readers do</Link>
             </>
           ) : null}
