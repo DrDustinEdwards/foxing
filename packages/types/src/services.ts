@@ -179,8 +179,8 @@ export interface SeatCheckoutInput extends JoinReadInput {
   code?: string;
   /** A class: how many seats its leader is buying. */
   seatCount?: number;
-  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. */
-  invoice?: { payerName: string; payerEmail: string };
+  /** A class paid by a school: who Stripe sends the invoice to, instead of a card checkout. Its ZIP code decides the sales tax. */
+  invoice?: { payerName: string; payerEmail: string; payerZip: string };
 }
 
 export interface CheckoutResult {

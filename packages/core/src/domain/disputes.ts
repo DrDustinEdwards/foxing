@@ -1,7 +1,7 @@
 // What a bank says about a payment: a dispute opened or decided, and a warning of fraud before one. Called with Stripe's events
 // (order-events.ts), and held to its rules: each returns the writes for one batch, and can be replayed.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { type BillingIntent, DISPUTE_FEE_CENTS } from "../billing";
+import { type BillingIntent, DISPUTE_FEE_CENTS, beforeTax } from "../billing";
 import { boughtRepo, disputesRepo, leftLeadersRepo, ordersRepo } from "../repositories";
 import type { Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
@@ -30,7 +30,10 @@ export async function disputeStmts(
   if (!found) return unknownPayment(m, "dispute", intent.paymentIntentId);
   const { order, payment } = found;
   const { disputeId } = intent;
-  const asked = Math.min(intent.amountCents ?? payment.amountCents, payment.amountCents);
+  const asked = Math.min(
+    intent.amountCents === null ? payment.amountCents : beforeTax(payment, intent.amountCents),
+    payment.amountCents,
+  );
   const left = payment.amountCents - payment.refundedCents;
   const subscribed = order.stripeSubscriptionId;
   const small = asked <= DISPUTE_FEE_CENTS;
