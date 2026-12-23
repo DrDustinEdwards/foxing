@@ -1,8 +1,6 @@
-import { env } from "cloudflare:test";
 import {
   bookNotes,
   chapterNotes,
-  createDb,
   myNotes,
   pinNote,
   profilesRepo,
@@ -15,9 +13,8 @@ import {
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markChapter, seedPeople, seedRelease } from "./read-fixture";
-import { callApi, seedBook, testApi } from "./test-api";
+import { callApi, seedBook, testApi, db, json } from "./test-api";
 
-const db = () => createDb(env.DB);
 const at = (chapter: number, progression: number, highlight = "a passage") => ({
   href: `c${chapter}.xhtml`,
   type: "application/xhtml+xml",
@@ -272,7 +269,6 @@ describe("the reader's layers and my notes", () => {
 describe("the note calls (web -> api -> core -> D1)", () => {
   const api = testApi();
   const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
-  const json = async <T>(res: Response) => (await res.json()) as T;
   type Layers = Awaited<ReturnType<typeof bookNotes>>;
   const layers = async (user: string | undefined, book = "rel", read = "") =>
     json<Layers>(await call(`/books/${book}/notes${read ? `?read=${read}` : ""}`, { user }));

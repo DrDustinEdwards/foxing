@@ -2,8 +2,8 @@ import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, db, post, seedChapters, seedClub, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seedChapters, seedClub } from "./reads-seed";
+import { seedUser, db, wipe } from "./test-api";
 
 let clubId = "";
 let readId = "";
@@ -32,8 +32,7 @@ const year = (user: string, of = YEAR) => api<W.ClubYear>(`/clubs/${clubId}/year
 
 beforeEach(async () => {
   await wipe();
-  await db().delete(schema.annotations);
-  await db().delete(schema.reactions);
+  await wipe();
   await seedChapters("book", 3);
   clubId = await seedClub("ann", "bob");
   const made = await post<{ read: W.ReadCard }>(`/clubs/${clubId}/reads`, "lead", {

@@ -3,11 +3,12 @@
 // asked, so its output differs from its input.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import type { ErrorBody, MediaDetail, MediaItem, WriteResult } from "@dustinedwards/site-api";
-import { adminRepo, createDb, schema } from "@foxing/core";
+import { adminRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderJournalBody } from "../app/lib/journal-body.server";
 import worker from "../workers/app";
+import { db, wipe } from "./test-api";
 
 // Fake test data only: not a real key.
 const KEY = "test-carrel-key-0123456789abcdefghijklmnop";
@@ -111,16 +112,11 @@ const objectBytes = async (bucket: R2Bucket, key: string) => {
   return object ? new Uint8Array(await object.arrayBuffer()) : null;
 };
 
-const db = () => createDb(env.DB);
-
 /** A media id as one path segment: its slashes encoded, as Carrel sends it. */
 const enc = encodeURIComponent;
 
 beforeEach(async () => {
-  await db().delete(schema.media);
-  await db().delete(schema.mediaRevisions);
-  await db().delete(schema.journalPosts);
-  await db().delete(schema.adminAuditLog);
+  await wipe();
 });
 
 describe("Journal media: upload, serve, use and delete", () => {

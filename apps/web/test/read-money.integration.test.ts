@@ -3,27 +3,24 @@
 import type * as W from "@foxing/types";
 import { finishEndedReads, leaderDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   call,
   buySeat,
   paid,
   startSeat,
-  db,
   fakeStripe,
-  json,
   leaderOf,
   orderOf,
   paymentsOf,
   post,
-  seatOf,
-  seedChapters,
-  seedRead,
+  datedChapters,
+  pricedRead,
   sweep,
 } from "./money";
+import { DAY, db, json, seatOf, wipe } from "./test-api";
 
 /** The leader's own seat, which the read's own routes ask for. */
 const seatLeader = (readId: string, userId = "leader") =>
@@ -55,8 +52,8 @@ const payable = (userId: string) =>
 /** A running monthly read with its leader seated. */
 async function monthlyRead() {
   const f = fakeStripe();
-  await seedRead("r1", { priceKind: "monthly" });
-  await seedChapters("r1", 1, 3);
+  await pricedRead("r1", { priceKind: "monthly" });
+  await datedChapters("r1", 1, 3);
   await seatLeader("r1");
   return f;
 }
@@ -76,11 +73,13 @@ async function keepsSeat(f: Fake, orderId: string) {
   expect(await seatOf("r1", "co")).toMatchObject({ status: "active", role: "owner" });
 }
 
+beforeEach(wipe);
+
 describe("a read's money", () => {
   it("takes a price only from a leader who can be paid, or from Foxing itself", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceCents: null, priceKind: null });
-    await seedChapters("r1", 1, 2);
+    await pricedRead("r1", { priceCents: null, priceKind: null });
+    await datedChapters("r1", 1, 2);
     await db().update(schema.clubs).set({ currentBookId: "book_r1" });
     const price = { price: { cents: 900, currency: "usd", kind: "once" } };
     await db().update(schema.leaderAccounts).set({ status: "incomplete" });
@@ -93,7 +92,11 @@ describe("a read's money", () => {
 
     // admin@example.com is one of Foxing's administrators: a house read needs no Stripe account.
     await adult("admin");
-    await seedRead("r2", { priceCents: null, priceKind: null, currentBookId: "book_r1" }, "admin");
+    await pricedRead(
+      "r2",
+      { priceCents: null, priceKind: null, currentBookId: "book_r1" },
+      "admin",
+    );
     await db().insert(schema.readChapters).values({
       clubId: "r2",
       chapterId: "r1_ch0",
@@ -106,8 +109,8 @@ describe("a read's money", () => {
 
   it("shows a reader the order on their seat and what leaving now would give back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 1, 3);
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 3);
     const orderId = await buySeat(f, "r1", "reader");
     const seen = await json<{ view: string; seat: W.MySeat }>(
       await call(f, "GET", "/reads/r1", "reader"),
@@ -126,8 +129,8 @@ describe("a read's money", () => {
 
   it("gives a removed reader the unopened share back, and a reader who leaves nothing by leaving", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
+    await pricedRead("r1");
+    await datedChapters("r1", 2, 2);
     await seatLeader("r1");
     const removed = await buySeat(f, "r1", "removed");
     const left = await buySeat(f, "r1", "left");
@@ -145,8 +148,8 @@ describe("a read's money", () => {
 
   it("refunds every paid seat when the leader cancels, and says beforehand what that comes to", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
+    await pricedRead("r1");
+    await datedChapters("r1", 2, 2);
     await seatLeader("r1");
     await buySeat(f, "r1", "ann");
     await buySeat(f, "r1", "bob");
@@ -167,8 +170,8 @@ describe("a read's money", () => {
 
   it("asks Stripe again when a removal, a leave or a cancel is asked again after Stripe failed", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
-    await seedChapters("r1", 2, 2, Date.now() - 40 * DAY);
+    await pricedRead("r1", { priceKind: "monthly" });
+    await datedChapters("r1", 2, 2, Date.now() - 40 * DAY);
     await seatLeader("r1");
     for (const [user, sub] of [
       ["removed", "sub_removed"],
@@ -206,8 +209,8 @@ describe("a read's money", () => {
 
   it("stops the monthly seats of a read that finished by itself", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
-    await seedChapters("r1", 3, 0);
+    await pricedRead("r1", { priceKind: "monthly" });
+    await datedChapters("r1", 3, 0);
     const orderId = await buySeat(f, "r1", "reader");
     // Its last chapter opened fifteen days ago and nobody tapped Finish: it sells no more seats.
     await db()
@@ -223,8 +226,8 @@ describe("a read's money", () => {
 
   it("a leader cannot delete a read that took money; an admin's delete refunds its seats first, whatever its price is now", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 1, 3);
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 3);
     await buySeat(f, "r1", "reader");
     expect((await call(f, "DELETE", "/reads/r1", "leader")).status).toBe(409);
     await db().update(schema.clubs).set({ priceCents: null, priceKind: null });
@@ -235,8 +238,8 @@ describe("a read's money", () => {
 
   it("totals what a cancel would give back for a read with more seats than one query can ask about", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 1, 1);
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 1);
     const paidAt = new Date();
     for (let i = 0; i < 120; i += 5) {
       const ids = Array.from({ length: 5 }, (_, k) => `o${i + k}`);
@@ -304,7 +307,7 @@ describe("a read's money", () => {
 /** A $30 read whose co-leader can be paid, so it is handed on, not canceled, when its leader goes. */
 async function handedOnRead() {
   const f = fakeStripe();
-  await seedRead("r1", { priceCents: 3000 });
+  await pricedRead("r1", { priceCents: 3000 });
   await seatLeader("r1");
   await adult("co");
   await seatLeader("r1", "co");
@@ -316,8 +319,8 @@ async function handedOnRead() {
 describe("a leader who deletes their account", () => {
   it("has their canceled read refunded, and is paid all that Stripe holds for them a month after", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
+    await pricedRead("r1");
+    await datedChapters("r1", 2, 2);
     await seatLeader("r1");
     const orderId = await buySeat(f, "r1", "reader");
     const [{ transferCents, cardFeeCents }] = await paymentsOf(orderId);
@@ -447,7 +450,7 @@ describe("a leader who deletes their account", () => {
 
   it("who is still a leader, because the deletion did not go through, is not paid as one who left", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await db()
       .insert(schema.leftLeaders)
       .values({ stripeAccountId: "acct_leader", currency: "usd", leftAt: new Date(0) });

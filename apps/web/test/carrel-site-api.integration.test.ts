@@ -10,7 +10,7 @@ import {
 import { runConformance } from "@dustinedwards/site-api/conformance";
 import { d1SiteApiStore } from "@dustinedwards/site-api/store";
 import { memoryLimiter } from "@dustinedwards/site-api/testing";
-import { adminRepo, catalogRepo, createDb, schema } from "@foxing/core";
+import { adminRepo, catalogRepo, schema } from "@foxing/core";
 import { Hono } from "hono";
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ import { sessionUserFromRequest } from "../app/lib/auth.server";
 import { journalSiteAdapter } from "../app/lib/carrel/journal-adapter.server";
 import { carrelKeyOffPrefix, carrelStep } from "../app/lib/carrel/site-api.server";
 import { cloudflareContext, cspNonceContext } from "../app/context";
-import { testApi } from "./test-api";
+import { testApi, db, wipe } from "./test-api";
 
 // Carrel's site API composed as workers/app.ts composes it: the off-prefix refusal and the site API's step with
 // site-api's D1 store (so the conformance replay checks run), then /api/v1, then a stand-in catch-all. The PLANT
@@ -111,8 +111,6 @@ const withKey = (init: RequestInit = {}, key = KEY): RequestInit => ({
 
 const json = (method: string, body: unknown) => withKey({ method, body: JSON.stringify(body) });
 
-const db = () => createDb(env.DB);
-
 async function seedPost(slug: string, opts: { isPublished?: boolean } = {}) {
   const id = await adminRepo.createJournalPost(
     db(),
@@ -157,12 +155,7 @@ async function auditRows() {
 }
 
 beforeEach(async () => {
-  await db().delete(schema.journalSlugRedirects);
-  await db().delete(schema.journalPostVersions);
-  await db().delete(schema.journalPosts);
-  await db().delete(schema.adminAuditLog);
-  await db().delete(schema.profiles);
-  await db().delete(schema.user);
+  await wipe();
 });
 
 describe("Carrel site API: conformance", () => {

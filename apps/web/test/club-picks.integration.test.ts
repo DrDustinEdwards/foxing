@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runClubPicks } from "../app/lib/club-picks.server";
-import { seedBook } from "./test-api";
+import { seedBook, db, wipe } from "./test-api";
 
 const monthName = new Date().toLocaleString("en-US", { month: "long", timeZone: "UTC" });
 const year = new Date().getUTCFullYear();
@@ -17,10 +17,7 @@ const bookBySlug = (slug: string) =>
 
 describe("club picks from BookNotification", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.externalBookClubPicks);
-    await db.delete(schema.books);
-    await db.delete(schema.externalBookClubs);
+    await wipe();
     await env.DB.prepare(
       "INSERT INTO external_book_clubs (id, slug, name, short_name, sort_order, is_active, created_at) VALUES ('c1', 'oprah', 'Oprah', 'Oprah', 0, 1, 1)",
     ).run();

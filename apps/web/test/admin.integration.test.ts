@@ -1,9 +1,9 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../workers/app";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
 // The admin surface is gated on ADMIN_EMAIL and CO_OWNER_EMAILS (vitest.config.ts) and every mutation is audited.
 // The x-test-user stub stands in for the Better Auth session.
@@ -26,11 +26,7 @@ const post = (pathname: string, user: string | null, body: unknown) =>
 
 describe("admin write surface gate + audit log", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.announcements);
-    await db.delete(schema.adminAuditLog);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedUser("admin");
     await seedUser("reader");
   });
@@ -56,12 +52,11 @@ describe("admin write surface gate + audit log", () => {
     expect((await send({})).status).toBe(401);
     expect((await send({ "x-test-user": "admin", "x-test-no-access": "1" })).status).toBe(403);
     expect((await send({ "x-test-user": "reader" })).status).toBe(403);
-    const db = createDb(env.DB);
-    expect(await db.select().from(schema.announcements)).toHaveLength(0);
+    expect(await db().select().from(schema.announcements)).toHaveLength(0);
 
     const suspend = await post("/admin/users/reader/suspend", "reader", { suspended: true });
     expect(suspend.status).toBe(403);
-    const [row] = await db.select().from(schema.profiles).where(eq(schema.profiles.id, "reader"));
+    const [row] = await db().select().from(schema.profiles).where(eq(schema.profiles.id, "reader"));
     expect(row.isSuspended).toBe(false);
   });
 
@@ -78,9 +73,8 @@ describe("admin write surface gate + audit log", () => {
   });
 
   it("lets only an admin withdraw a release, closing it for everyone, and records it", async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.books);
-    await db.insert(schema.books).values({
+    await db().delete(schema.books);
+    await db().insert(schema.books).values({
       id: "rel",
       slug: "r_abcdefghijklmn",
       title: "The Salt Road",
@@ -91,7 +85,7 @@ describe("admin write surface gate + audit log", () => {
       addedBy: "reader",
     });
     const withdrawn = async () =>
-      (await db.select().from(schema.books).where(eq(schema.books.id, "rel")))[0].withdrawnBy;
+      (await db().select().from(schema.books).where(eq(schema.books.id, "rel")))[0].withdrawnBy;
 
     expect((await post("/admin/releases/rel/withdraw", "reader", {})).status).toBe(403);
     expect(await withdrawn()).toBeNull();
@@ -102,14 +96,14 @@ describe("admin write surface gate + audit log", () => {
     });
     expect(res.status).toBe(200);
     expect(await withdrawn()).toBe("admin");
-    const [audit] = await db
+    const [audit] = await db()
       .select()
       .from(schema.adminAuditLog)
       .orderBy(desc(schema.adminAuditLog.performedAt))
       .limit(1);
     expect(audit.action).toBe("release.withdraw");
     expect(audit.actor).toBe("admin");
-    await db.delete(schema.books);
+    await db().delete(schema.books);
   });
 
   it("lets an admin create an announcement and records the audit log", async () => {
@@ -120,13 +114,11 @@ describe("admin write surface gate + audit log", () => {
     expect(res.status).toBe(201);
     const created = (await res.json()) as { id: string };
     expect(created.id).toBeTruthy();
-
-    const db = createDb(env.DB);
-    const rows = await db.select().from(schema.announcements);
+    const rows = await db().select().from(schema.announcements);
     expect(rows).toHaveLength(1);
     expect(rows[0].createdBy).toBe("admin");
 
-    const [audit] = await db
+    const [audit] = await db()
       .select()
       .from(schema.adminAuditLog)
       .orderBy(desc(schema.adminAuditLog.performedAt))
@@ -136,27 +128,25 @@ describe("admin write surface gate + audit log", () => {
   });
 
   it("changes and takes down an announcement, and says when there is none", async () => {
-    const db = createDb(env.DB);
     await post("/admin/announcements", "admin", { title: "Tonight", body: "Offline." });
-    const [{ id }] = await db.select().from(schema.announcements);
+    const [{ id }] = await db().select().from(schema.announcements);
     const send = (method: string, of: string, body?: unknown) =>
       callApi(api, `/admin/announcements/${of}`, { method, user: "admin", body });
     expect((await send("PATCH", "gone", { title: "x" })).status).toBe(404);
     expect((await send("DELETE", "gone")).status).toBe(404);
     expect((await send("PATCH", id, {})).status).toBe(422);
     expect((await send("PATCH", id, { title: "Tomorrow" })).status).toBe(200);
-    expect(await db.select().from(schema.announcements)).toMatchObject([
+    expect(await db().select().from(schema.announcements)).toMatchObject([
       { title: "Tomorrow", body: "Offline." },
     ]);
     expect((await send("DELETE", id)).status).toBe(200);
-    expect(await db.select().from(schema.announcements)).toEqual([]);
+    expect(await db().select().from(schema.announcements)).toEqual([]);
     expect(await auditRows("announcement.update")).toHaveLength(1);
     expect(await auditRows("announcement.delete")).toHaveLength(1);
   });
 
   it("sends a notice to every reader, or to the one named, without a push or an email waiting", async () => {
-    const db = createDb(env.DB);
-    const notices = () => db.select().from(schema.notifications);
+    const notices = () => db().select().from(schema.notifications);
     const notice = { title: "New shelves", body: "Come and see." };
     const all = "/admin/notifications/broadcast";
     expect((await post(all, "reader", notice)).status).toBe(403);
@@ -172,10 +162,9 @@ describe("admin write surface gate + audit log", () => {
   });
 
   it("verifies a club, and takes it back, for an admin alone", async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.clubs);
-    await db.insert(schema.clubs).values({ id: "c1", name: "C", creatorId: "reader" });
-    const verified = async () => (await db.select().from(schema.clubs))[0].isVerified;
+    await db().delete(schema.clubs);
+    await db().insert(schema.clubs).values({ id: "c1", name: "C", creatorId: "reader" });
+    const verified = async () => (await db().select().from(schema.clubs))[0].isVerified;
     expect((await post("/admin/clubs/c1/verify", "reader", { on: true })).status).toBe(403);
     expect((await post("/admin/clubs/gone/verify", "admin", { on: true })).status).toBe(404);
     expect(await verified()).toBe(false);
@@ -191,8 +180,7 @@ describe("admin write surface gate + audit log", () => {
     expect((await post("/admin/users/admin/suspend", "admin", { suspended: true })).status).toBe(
       403,
     );
-    const db = createDb(env.DB);
-    await db
+    await db()
       .update(schema.profiles)
       .set({ isSuspended: true })
       .where(eq(schema.profiles.id, "reader"));
@@ -218,18 +206,12 @@ type Preview = {
 };
 
 async function profileOf(id: string) {
-  const [row] = await createDb(env.DB)
-    .select()
-    .from(schema.profiles)
-    .where(eq(schema.profiles.id, id));
+  const [row] = await db().select().from(schema.profiles).where(eq(schema.profiles.id, id));
   return row;
 }
 
 async function auditRows(action: string) {
-  return createDb(env.DB)
-    .select()
-    .from(schema.adminAuditLog)
-    .where(eq(schema.adminAuditLog.action, action));
+  return db().select().from(schema.adminAuditLog).where(eq(schema.adminAuditLog.action, action));
 }
 
 const tierOf = async (id: string) => (await profileOf(id)).subscriptionTier;
@@ -245,10 +227,7 @@ const performPlus = (target: string, token: string, actor = "admin") =>
 
 describe("admin 404 report and catalog health", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
-    await db.delete(schema.books);
+    await wipe();
     await env.DB.prepare("DELETE FROM page_404_daily").run();
     await seedUser("admin");
     await seedUser("reader");
@@ -282,7 +261,6 @@ describe("admin 404 report and catalog health", () => {
   });
 
   it("finds the catalog's problems: counts for every check, findings for the one asked", async () => {
-    const db = createDb(env.DB);
     const base = {
       author: "Jane Austen",
       source: "gutenberg",
@@ -294,12 +272,14 @@ describe("admin 404 report and catalog health", () => {
       publicationYear: 1813,
       subjects: ["Fiction"],
     };
-    await db.insert(schema.books).values([
-      { ...base, id: "ok", title: "Emma", slug: "emma" },
-      { ...base, id: "p1", title: "Pride and Prejudice", slug: "pride-1" },
-      { ...base, id: "p2", title: "The Pride & Prejudice", slug: "pride-2", coverUrl: null },
-      { ...base, id: "bad", title: "Persuasion", slug: "persuasion", isbn: "0306406153" },
-    ]);
+    await db()
+      .insert(schema.books)
+      .values([
+        { ...base, id: "ok", title: "Emma", slug: "emma" },
+        { ...base, id: "p1", title: "Pride and Prejudice", slug: "pride-1" },
+        { ...base, id: "p2", title: "The Pride & Prejudice", slug: "pride-2", coverUrl: null },
+        { ...base, id: "bad", title: "Persuasion", slug: "persuasion", isbn: "0306406153" },
+      ]);
     const res = await get("/admin/catalog-health?check=duplicate_title_author");
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -324,10 +304,7 @@ describe("admin 404 report and catalog health", () => {
 describe("admin role changes: preview then perform", () => {
   beforeEach(async () => {
     vi.useRealTimers();
-    const db = createDb(env.DB);
-    await db.delete(schema.adminAuditLog);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedUser("admin");
     await seedUser("admin2");
     await seedUser("reader");
@@ -357,7 +334,7 @@ describe("admin role changes: preview then perform", () => {
     const token = await previewPlus("reader");
     expect((await performPlus("reader", token)).status).toBe(200);
     // With the target put back, only the spent token stands between a replay and a write.
-    await createDb(env.DB)
+    await db()
       .update(schema.profiles)
       .set({ subscriptionTier: "free" })
       .where(eq(schema.profiles.id, "reader"));
@@ -379,7 +356,7 @@ describe("admin role changes: preview then perform", () => {
 
   it("refuses a stale token when the target changed after the preview", async () => {
     const token = await previewPlus("reader");
-    await createDb(env.DB)
+    await db()
       .update(schema.profiles)
       .set({ subscriptionTier: "plus" })
       .where(eq(schema.profiles.id, "reader"));
@@ -436,10 +413,7 @@ type Page<T> = { items: T[]; has_more: boolean; next_offset: number | null };
 
 describe("admin operator bearer", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.adminAuditLog);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedUser("admin");
     await seedUser("reader");
   });
@@ -453,7 +427,7 @@ describe("admin operator bearer", () => {
   });
 
   it("refuses a wrong token, no named admin, a non-admin or unknown actor, a suspended admin and routes outside /admin", async () => {
-    await createDb(env.DB)
+    await db()
       .update(schema.profiles)
       .set({ isSuspended: true })
       .where(eq(schema.profiles.id, "admin"));
@@ -481,18 +455,13 @@ describe("admin operator bearer", () => {
     const preview = await suspend({ suspended: true });
     expect(preview.status).toBe(200);
     expect(
-      (
-        await createDb(env.DB)
-          .select()
-          .from(schema.profiles)
-          .where(eq(schema.profiles.id, "reader"))
-      )[0].isSuspended,
+      (await db().select().from(schema.profiles).where(eq(schema.profiles.id, "reader")))[0]
+        .isSuspended,
     ).toBe(false);
     const { token } = ((await preview.json()) as Preview).confirm;
     const res = await suspend({ suspended: true, confirm: token });
     expect(res.status).toBe(200);
-    const db = createDb(env.DB);
-    const [audit] = await db.select().from(schema.adminAuditLog);
+    const [audit] = await db().select().from(schema.adminAuditLog);
     expect(audit.action).toBe("user.suspend");
     expect(audit.actor).toBe("admin");
     expect(audit.params).toEqual({ id: "reader", from: false, to: true, via: "operator" });
@@ -517,16 +486,14 @@ describe("admin operator bearer", () => {
     expect(page2.has_more).toBe(false);
     expect(page2.next_offset).toBeNull();
     expect(page2.items[0].id).not.toBe(page1.items[0].id);
-
-    const db = createDb(env.DB);
-    await db
+    await db()
       .insert(schema.externalBookClubs)
       .values({ id: "ec", slug: "ec", name: "Club", shortName: "Club" });
     // The same month three times: the id breaks the tie, so no page repeats or drops a pick.
-    await db
+    await db()
       .insert(schema.externalBookClubPicks)
       .values(["a", "b", "c"].map((id) => ({ id, clubId: "ec", pickYear: 2026, pickMonth: 1 })));
-    await db
+    await db()
       .insert(schema.bookOfTheMonth)
       .values([1, 2].map((month) => ({ id: `m${month}`, year: 2026, month })));
     const ids = async (path: string) => {

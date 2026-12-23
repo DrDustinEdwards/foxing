@@ -1,17 +1,7 @@
-import { env } from "cloudflare:test";
-import {
-  createDb,
-  emit,
-  notificationsRepo,
-  planDelivery,
-  push,
-  reportNotices,
-  schema,
-} from "@foxing/core";
+import { emit, notificationsRepo, planDelivery, push, reportNotices, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-
-const db = () => createDb(env.DB);
+import { db } from "./test-api";
 
 // 15:00 UTC is 10:00 in New York.
 const NOON_ISH = Date.UTC(2026, 0, 15, 15, 0, 0);

@@ -1,9 +1,8 @@
-import { env } from "cloudflare:test";
 import type * as W from "@foxing/types";
-import { companion, createDb, schema } from "@foxing/core";
+import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, clear the rest.
 const screening: companion.StructuredCaller = async (args) => ({
@@ -12,7 +11,6 @@ const screening: companion.StructuredCaller = async (args) => ({
     : { verdict: "clear", reason: "other" },
   usage: companion.emptyUsage(),
 });
-const db = () => createDb(env.DB);
 async function call<T = Record<string, never>>(
   path: string,
   user: string,

@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { COMPANION_QUOTA, companion, companionRepo, createDb, schema } from "@foxing/core";
+import { COMPANION_QUOTA, companion, companionRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
 function stubCaller(text = "Hello, reader."): companion.CompanionCaller {
   return async function* stub() {
@@ -18,8 +18,6 @@ function throwingCaller(error = new Error("model call failed")): companion.Compa
     throw error;
   };
 }
-
-const db = () => createDb(env.DB);
 
 async function seedBook(): Promise<string> {
   const d = db();
@@ -118,12 +116,7 @@ describe("fact-check selection (local D1)", () => {
 describe("companion route (forged x-test-user session, API-contract layer)", () => {
   beforeEach(async () => {
     const d = db();
-    await d.delete(schema.companionUsage);
-    await d.delete(schema.companionMessages);
-    await d.delete(schema.companionThreads);
-    await d.delete(schema.profiles);
-    await d.delete(schema.user);
-    await d.delete(schema.books);
+    await wipe();
     queued.length = 0;
   });
 

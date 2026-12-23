@@ -1,10 +1,10 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { clubsRepo, createDb, schema } from "@foxing/core";
+import { clubsRepo, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ClubRoom, clubRoomHub } from "../workers/club-room";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
 
 // Captures live broadcasts without a real Durable Object.
 function captureHub(): {
@@ -40,11 +40,10 @@ async function createClub(
   user: string,
   overrides: { visibility?: string; memberApproval?: boolean } = {},
 ) {
-  const db = createDb(env.DB);
   // A read has a book; a published row without one is a book club (book-clubs.integration.test.ts).
-  if (!(await db.select().from(schema.books).where(eq(schema.books.id, "tb"))).length)
+  if (!(await db().select().from(schema.books).where(eq(schema.books.id, "tb"))).length)
     await seedBook("tb");
-  const club = await clubsRepo.createClub(db, user, {
+  const club = await clubsRepo.createClub(db(), user, {
     name: "Test Club",
     publishedAt: new Date(),
     currentBookId: "tb",
@@ -55,15 +54,11 @@ async function createClub(
 
 /** A read's talk opens once it is published. */
 async function publish(id: string) {
-  await createDb(env.DB)
-    .update(schema.clubs)
-    .set({ publishedAt: new Date() })
-    .where(eq(schema.clubs.id, id));
+  await db().update(schema.clubs).set({ publishedAt: new Date() }).where(eq(schema.clubs.id, id));
 }
 
 describe("clubs API (web -> api -> core -> D1)", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
     for (const t of [
       schema.clubPollVotes,
       schema.clubPolls,
@@ -78,7 +73,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       schema.profiles,
       schema.user,
     ]) {
-      await db.delete(t);
+      await db().delete(t);
     }
   });
 
@@ -100,9 +95,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     const join = await call(`/reads/${body.club.id}/join`, { method: "POST", user: "req_user" });
     const { seat } = (await join.json()) as { seat: { status: string } };
     expect(seat.status).toBe("requested");
-
-    const db = createDb(env.DB);
-    const ownerNotifs = await db
+    const ownerNotifs = await db()
       .select()
       .from(schema.notifications)
       .where(
@@ -121,14 +114,14 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     });
     expect(approve.status).toBe(200);
 
-    const [after] = await db
+    const [after] = await db()
       .select()
       .from(schema.clubMembers)
       .where(
         and(eq(schema.clubMembers.clubId, body.club.id), eq(schema.clubMembers.userId, "req_user")),
       );
     expect(after.status).toBe("active");
-    const approvalNotif = await db
+    const approvalNotif = await db()
       .select()
       .from(schema.notifications)
       .where(
@@ -139,7 +132,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       );
     expect(approvalNotif).toHaveLength(1);
     expect(approvalNotif[0].data).toMatchObject({ clubId: body.club.id });
-    const joinedActivity = await db
+    const joinedActivity = await db()
       .select()
       .from(schema.activityEvents)
       .where(
@@ -177,8 +170,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     expect((await call(`/reads/${id}`, { user: "outsider" })).status).toBe(200);
 
     // A private join is not a public activity row the feed would hand to followers.
-    const db = createDb(env.DB);
-    const joined = await db
+    const joined = await db()
       .select()
       .from(schema.activityEvents)
       .where(eq(schema.activityEvents.targetId, id));
@@ -268,11 +260,12 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     expect(
       (await call(`/polls/${poll.id}/close`, { method: "POST", user: "owner6" }, hub)).status,
     ).toBe(409);
-
-    const db = createDb(env.DB);
-    const [row] = await db.select().from(schema.clubPolls).where(eq(schema.clubPolls.id, poll.id));
+    const [row] = await db()
+      .select()
+      .from(schema.clubPolls)
+      .where(eq(schema.clubPolls.id, poll.id));
     expect(row.isClosed).toBe(true);
-    const closedNotif = await db
+    const closedNotif = await db()
       .select()
       .from(schema.notifications)
       .where(and(eq(schema.notifications.userId, "voter6"), eq(schema.notifications.type, "poll")));
@@ -304,7 +297,7 @@ describe("clubs API (web -> api -> core -> D1)", () => {
     });
     expect(meetingRes.status).toBe(201);
 
-    const rows = await createDb(env.DB)
+    const rows = await db()
       .select()
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, "member7"));
@@ -410,8 +403,9 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       body: { successors: { [clubId]: "outsider2" } },
     });
     expect(bad.status).toBe(422);
-    const db = createDb(env.DB);
-    expect(await db.select().from(schema.user).where(eq(schema.user.id, "leaver"))).toHaveLength(1);
+    expect(await db().select().from(schema.user).where(eq(schema.user.id, "leaver"))).toHaveLength(
+      1,
+    );
 
     const ok = await call("/account", {
       method: "DELETE",
@@ -419,17 +413,17 @@ describe("clubs API (web -> api -> core -> D1)", () => {
       body: { successors: { [clubId]: "stayer" } },
     });
     expect(ok.status).toBe(204);
-    const [club] = await db.select().from(schema.clubs).where(eq(schema.clubs.id, clubId));
+    const [club] = await db().select().from(schema.clubs).where(eq(schema.clubs.id, clubId));
     expect(club.creatorId).toBe("stayer");
-    const [member] = await db
+    const [member] = await db()
       .select()
       .from(schema.clubMembers)
       .where(and(eq(schema.clubMembers.clubId, clubId), eq(schema.clubMembers.userId, "stayer")));
     expect(member.role).toBe("owner");
     expect(
-      await db.select().from(schema.clubPosts).where(eq(schema.clubPosts.authorId, "stayer")),
+      await db().select().from(schema.clubPosts).where(eq(schema.clubPosts.authorId, "stayer")),
     ).toHaveLength(1);
-    const notes = await db
+    const notes = await db()
       .select()
       .from(schema.notifications)
       .where(
@@ -439,6 +433,8 @@ describe("clubs API (web -> api -> core -> D1)", () => {
         ),
       );
     expect(notes).toHaveLength(1);
-    expect(await db.select().from(schema.user).where(eq(schema.user.id, "leaver"))).toHaveLength(0);
+    expect(await db().select().from(schema.user).where(eq(schema.user.id, "leaver"))).toHaveLength(
+      0,
+    );
   });
 });

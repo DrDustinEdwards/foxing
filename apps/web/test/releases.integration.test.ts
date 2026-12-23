@@ -1,14 +1,13 @@
 import { env } from "cloudflare:test";
-import { canOpenBookFile, createDb, releasesDomain, schema } from "@foxing/core";
+import { canOpenBookFile, releasesDomain, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, fetchApi, seedUser, testApi } from "./test-api";
+import { callApi, fetchApi, seedUser, testApi, db } from "./test-api";
 
 // Writer releases against local D1 and R2: the book and its stated rights, chapter intake (typed, Word, EPUB), who may read
 // unopened text, the compiled EPUB, and delete against withdraw.
 
-const db = () => createDb(env.DB);
 const api = testApi();
 const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
 const raw = (path: string, user: string, body: Uint8Array, type: string) =>

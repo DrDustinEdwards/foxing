@@ -1,10 +1,10 @@
 import type * as W from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import * as schema from "@foxing/core/schema";
-import { api, DAY, db, post, seedChapters, seedClub, setRead, wipe } from "./reads-seed";
+import { schema } from "@foxing/core";
+import { api, post, seedChapters, seedClub, setRead } from "./reads-seed";
 import { deleteAccount } from "@foxing/core";
-import { noMoney, seedUser } from "./test-api";
+import { noMoney, seedUser, DAY, db, wipe } from "./test-api";
 
 type Made = { meeting: W.ReadMeeting };
 let clubId = "";

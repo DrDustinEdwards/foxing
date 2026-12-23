@@ -1,15 +1,14 @@
 // The stored render a cache miss reads instead of rendering again: it is as fresh as the edge copy (a purge drops it, even one
 // whose render began before the purge), expires with the edge copy's fresh day, and a failing store still renders.
-import { env } from "cloudflare:test";
-import { createDb, renderMemoRepo, schema } from "@foxing/core";
+import { renderMemoRepo, schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { memoRender } from "../app/lib/render-memo.server";
+import { db, wipe } from "./test-api";
 
-const db = () => createDb(env.DB);
 const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(async () => {
-  await db().delete(schema.renderMemo);
+  await wipe();
 });
 
 describe("render memo rows", () => {

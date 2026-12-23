@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedAuthUser, testApi } from "./test-api";
+import { seedAuthUser, testApi, db, wipe } from "./test-api";
 
 // The test session resolver acts as the user named in the x-test-user header.
 const api = testApi();
@@ -12,10 +12,7 @@ const call = (pathname: string, init?: RequestInit) =>
 
 describe("profiles API (web -> api -> core -> D1)", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.activityEvents);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
   });
 
   it("returns 401 for GET /me without a session", async () => {
@@ -27,8 +24,7 @@ describe("profiles API (web -> api -> core -> D1)", () => {
 
   it("round-trips a profile through core to D1", async () => {
     await seedAuthUser("u_round");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
+    await db().insert(schema.profiles).values({
       id: "u_round",
       username: "roundtrip",
       createdAt: new Date(),
@@ -61,8 +57,7 @@ describe("profiles API (web -> api -> core -> D1)", () => {
 
   it("persists visibility prefs through PATCH /me/visibility", async () => {
     await seedAuthUser("u_vis");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
+    await db().insert(schema.profiles).values({
       id: "u_vis",
       username: "visuser",
       createdAt: new Date(),
@@ -80,7 +75,7 @@ describe("profiles API (web -> api -> core -> D1)", () => {
     });
     expect(res.status).toBe(200);
 
-    const [row] = await db
+    const [row] = await db()
       .select({ visibility: schema.profiles.visibility })
       .from(schema.profiles)
       .where(eq(schema.profiles.id, "u_vis"));
@@ -93,8 +88,7 @@ describe("profiles API (web -> api -> core -> D1)", () => {
 
   it("rejects an invalid visibility value", async () => {
     await seedAuthUser("u_vis2");
-    const db = createDb(env.DB);
-    await db.insert(schema.profiles).values({
+    await db().insert(schema.profiles).values({
       id: "u_vis2",
       username: "visuser2",
       createdAt: new Date(),

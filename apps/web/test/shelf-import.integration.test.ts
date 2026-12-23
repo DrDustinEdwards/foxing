@@ -1,11 +1,8 @@
-import { env } from "cloudflare:test";
 import { readShelfFile, sendShelf, shelfImportWords } from "@foxing/client/shelf-file";
-import { createDb, eraseAccountData, schema } from "@foxing/core";
+import { eraseAccountData, schema } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { callApi, noMoney, seedBook, seedUser, testApi } from "./test-api";
-
-const db = () => createDb(env.DB);
+import { callApi, noMoney, seedBook, seedUser, testApi, db } from "./test-api";
 
 const GOODREADS = `Book Id,Title,Author,Author l-f,ISBN,ISBN13,My Rating,Date Read,Exclusive Shelf,My Review
 1,"Pride and Prejudice","Jane Austen","Austen, Jane","=""0141439513""","=""9780141439518""",5,2024/03/09,read,"Loved it, twice."

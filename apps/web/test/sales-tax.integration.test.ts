@@ -1,33 +1,33 @@
 // Sales tax sits on top of a payment and is nobody's share: what a leader earns, what is refunded, and what Stripe is asked for.
 import { orderEvents, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   adult,
   call,
-  db,
   fakeStripe,
-  json,
   orderOf,
   paid,
   paymentsOf,
   post,
-  seatOf,
-  seedRead,
+  pricedRead,
   startSeat,
   sweep,
 } from "./money";
+import { db, json, seatOf, wipe } from "./test-api";
 
 /** Ann's $10 seat in Austin: $10.83 on her card. */
 async function taxedSeat() {
   const f = fakeStripe();
-  await seedRead("r1");
+  await pricedRead("r1");
   await adult("ann");
   const orderId = await startSeat(f, "r1", "ann");
   await paid(f, orderId, { total_details: { amount_tax: 83 } });
   await sweep(f);
   return { f, orderId, intent: `pi_${orderId}` };
 }
+
+beforeEach(wipe);
 
 describe("a payment with sales tax", () => {
   it("shares the price, not the tax", async () => {
@@ -97,7 +97,7 @@ describe("a payment with sales tax", () => {
 
   it("goes back whole when it bought nothing", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("ann");
     const orderId = await startSeat(f, "r1", "ann");
     await db()
@@ -112,7 +112,7 @@ describe("a payment with sales tax", () => {
 
   it("is written down without its tax when it comes as an invoice", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("ann");
     const orderId = await startSeat(f, "r1", "ann");
     await f.send("invoice.paid", {

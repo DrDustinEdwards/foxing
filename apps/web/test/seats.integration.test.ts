@@ -1,32 +1,30 @@
 // A seat in a read: buying it, the leader's share, and every way its money comes back.
 import { ordersDomain, ordersRepo, paymentsRepo, schema, seatBilling } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
-  DAY,
   adult,
   buySeat,
-  db,
   fakeStripe,
-  json,
   orderOf,
   paid,
   paymentsOf,
   post,
   profileOf,
-  seatOf,
-  seedChapters,
-  seedRead,
+  datedChapters,
+  pricedRead,
   startSeat,
   sweep,
 } from "./money";
-import { callApi, seedUser } from "./test-api";
+import { callApi, seedUser, DAY, db, json, seatOf, wipe } from "./test-api";
+
+beforeEach(wipe);
 
 describe("a seat", () => {
   it("needs an adult buyer and a leader who can be paid", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await seedUser("minor");
     const refused = await post(f, "/reads/r1/checkout", "minor");
     expect(refused.status).toBe(403);
@@ -43,7 +41,7 @@ describe("a seat", () => {
 
   it("is held while its buyer pays, and theirs once Stripe says paid", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader", { ownCopy: true, shareEmail: true });
     expect(f.asked.sessions[0]).toMatchObject({
@@ -117,7 +115,7 @@ describe("a seat", () => {
 
   it("waits to pay the leader until Stripe has written the card fee", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     f.set.cardFeeCents = null;
     const orderId = await buySeat(f, "r1", "reader");
     expect(f.asked.transfers).toHaveLength(0);
@@ -131,7 +129,7 @@ describe("a seat", () => {
     const f = fakeStripe();
     // admin@example.com is one of Foxing's administrators, and has no leader account.
     await adult("admin");
-    await seedRead("house", {}, "admin");
+    await pricedRead("house", {}, "admin");
     const orderId = await buySeat(f, "house", "reader");
     expect(await orderOf(orderId)).toMatchObject({
       transfer: "none",
@@ -143,7 +141,7 @@ describe("a seat", () => {
 
   it("is not sold when the read is full, unapproved, private or not selling", async () => {
     const f = fakeStripe();
-    await seedRead("full", { maxMembers: 1 });
+    await pricedRead("full", { maxMembers: 1 });
     await adult("a");
     await adult("b");
     await startSeat(f, "full", "a");
@@ -156,7 +154,7 @@ describe("a seat", () => {
       (await db().select().from(schema.orders)).filter((o) => o.status === "pending"),
     ).toHaveLength(1);
 
-    await seedRead("approval", { memberApproval: true });
+    await pricedRead("approval", { memberApproval: true });
     const unapproved = await post(f, "/reads/approval/checkout", "b");
     expect(await json<{ code: string }>(unapproved)).toMatchObject({ code: "payment_required" });
     // The leader's yes is a seat waiting for payment.
@@ -172,18 +170,18 @@ describe("a seat", () => {
     // Starting to pay never shortens the three days the leader's yes gave.
     expect((await seatOf("approval", "b")).payBy?.getTime()).toBeGreaterThan(Date.now() + 2 * DAY);
 
-    await seedRead("private", { visibility: "private", joinCode: "sesame" });
+    await pricedRead("private", { visibility: "private", joinCode: "sesame" });
     expect((await post(f, "/reads/private/checkout", "b")).status).toBe(404);
     await startSeat(f, "private", "b", { code: "sesame" });
 
-    await seedRead("draft", { publishedAt: null });
+    await pricedRead("draft", { publishedAt: null });
     expect((await post(f, "/reads/draft/checkout", "b")).status).toBe(409);
     expect((await post(f, "/reads/full/checkout", "leader")).status).toBe(409);
   });
 
   it("goes back when nobody pays for it", async () => {
     const f = fakeStripe();
-    await seedRead("r1", { maxMembers: 1 });
+    await pricedRead("r1", { maxMembers: 1 });
     await adult("a");
     await adult("b");
     const orderId = await startSeat(f, "r1", "a");
@@ -202,7 +200,7 @@ describe("a seat", () => {
       ordersExpired: 1,
     });
     // Someone who was asked in keeps the invitation.
-    await seedRead("r2");
+    await pricedRead("r2");
     await db().insert(schema.clubMembers).values({
       clubId: "r2",
       userId: "a",
@@ -216,7 +214,7 @@ describe("a seat", () => {
 
   it("is refunded to someone removed while they were paying", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader");
     await db().update(schema.clubMembers).set({ status: "banned" });
@@ -236,8 +234,8 @@ describe("a seat", () => {
 describe("a refund", () => {
   it("is the buyer's in full until the second chapter opens, and takes the leader's share back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 1, 3);
+    await pricedRead("r1");
+    await datedChapters("r1", 1, 3);
     const orderId = await buySeat(f, "r1", "reader");
     const res = await post(f, `/orders/${orderId}/refund`, "reader");
     expect(res.status).toBe(200);
@@ -269,8 +267,8 @@ describe("a refund", () => {
 
   it("is refused to the buyer once the second chapter has opened, but the leader may give it", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
+    await pricedRead("r1");
+    await datedChapters("r1", 2, 2);
     const orderId = await buySeat(f, "r1", "reader");
     expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(409);
     expect((await post(f, `/orders/${orderId}/refund`, "stranger")).status).toBe(404);
@@ -281,8 +279,8 @@ describe("a refund", () => {
 
   it("counts a chapter still a draft on its day as not opened", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 2, 2);
+    await pricedRead("r1");
+    await datedChapters("r1", 2, 2);
     const orderId = await buySeat(f, "r1", "reader");
     await db().update(schema.bookChapters).set({ status: "draft" });
     expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
@@ -290,8 +288,8 @@ describe("a refund", () => {
 
   it("gives back the unopened share when the leader removes a reader or cancels the read", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
-    await seedChapters("r1", 3, 1);
+    await pricedRead("r1");
+    await datedChapters("r1", 3, 1);
     const removed = await buySeat(f, "r1", "removed");
     const stays = await buySeat(f, "r1", "stays");
     await adult("paying");
@@ -314,7 +312,7 @@ describe("a refund", () => {
 
   it("the leader's balance cannot cover becomes a debt taken from their next payment", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const first = await buySeat(f, "r1", "one");
     f.set.refuseReversal = true;
     await post(f, `/orders/${first}/refund`, "leader");
@@ -325,7 +323,7 @@ describe("a refund", () => {
     await sweep(f);
     expect((await paymentsOf(first))[0].debtCents).toBe(905);
 
-    await seedRead("r2", { priceCents: 5000 });
+    await pricedRead("r2", { priceCents: 5000 });
     f.set.cardFeeCents = 175;
     const second = await buySeat(f, "r2", "two");
     // (5000 - 175) * 0.9 = 4342, less the 905 owed.
@@ -338,7 +336,7 @@ describe("a refund", () => {
 
   it("follows a refund made in Stripe's own dashboard", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await f.send("charge.refunded", { payment_intent: `pi_${orderId}`, amount_refunded: 400 });
     await sweep(f);
@@ -354,7 +352,7 @@ describe("a refund", () => {
 
   it("a bank forces ends the seat and takes the leader's share back", async () => {
     const f = fakeStripe();
-    await seedRead("r1");
+    await pricedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     await f.send("charge.dispute.created", { id: "dp_1", payment_intent: `pi_${orderId}` });
     expect((await orderOf(orderId)).status).toBe("disputed");
@@ -398,7 +396,7 @@ describe("a monthly seat", () => {
     });
 
   async function subscribe(f: Fake) {
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await adult("reader");
     const orderId = await startSeat(f, "r1", "reader");
     expect(f.asked.sessions[0].line).toMatchObject({ interval: "month" });
@@ -482,7 +480,7 @@ describe("a monthly seat", () => {
   it("refunds the month just paid only if no chapter has opened in it", async () => {
     const f = fakeStripe();
     const orderId = await subscribe(f);
-    await seedChapters("r1", 1, 2, Date.now() - DAY);
+    await datedChapters("r1", 1, 2, Date.now() - DAY);
     // The newest chapter opened before this month was paid for.
     expect((await post(f, `/orders/${orderId}/refund`, "reader")).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);

@@ -1,8 +1,7 @@
-import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db, wipe } from "./test-api";
 
 // The restoration pass: admin user-detail operator mutations and the
 // settings username change/availability endpoints. The
@@ -22,11 +21,7 @@ const call = (
 
 describe("admin user-detail operator mutations", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.notifications);
-    await db.delete(schema.adminAuditLog);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedUser("admin");
     await seedUser("reader", "free");
   });
@@ -38,8 +33,7 @@ describe("admin user-detail operator mutations", () => {
       body: { title: "Heads up", body: "A note." },
     });
     expect(res.status).toBe(200);
-    const db = createDb(env.DB);
-    const notes = await db
+    const notes = await db()
       .select()
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, "reader"));
@@ -52,8 +46,10 @@ describe("admin user-detail operator mutations", () => {
     expect(self.status).toBe(403);
     const res = await call("/admin/users/reader", "admin", { method: "DELETE" });
     expect(res.status).toBe(200);
-    const db = createDb(env.DB);
-    const [gone] = await db.select().from(schema.profiles).where(eq(schema.profiles.id, "reader"));
+    const [gone] = await db()
+      .select()
+      .from(schema.profiles)
+      .where(eq(schema.profiles.id, "reader"));
     expect(gone).toBeUndefined();
   });
 
@@ -68,9 +64,7 @@ describe("admin user-detail operator mutations", () => {
 
 describe("settings username change", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
     await seedUser("taken");
     await seedUser("mover");
   });
@@ -95,8 +89,7 @@ describe("settings username change", () => {
       body: { username: "moved" },
     });
     expect(ok.status).toBe(200);
-    const db = createDb(env.DB);
-    const [row] = await db
+    const [row] = await db()
       .select({ username: schema.profiles.username })
       .from(schema.profiles)
       .where(eq(schema.profiles.id, "mover"));

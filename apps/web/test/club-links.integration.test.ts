@@ -2,8 +2,8 @@ import type * as W from "@foxing/types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { api, db, post, seedChapters, setRead, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seedChapters, setRead } from "./reads-seed";
+import { seedUser, db, wipe } from "./test-api";
 
 const page = async (id: string, user?: string) =>
   (await api<W.BookClubMemberPage>(`/clubs/${id}`, { user })).body;

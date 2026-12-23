@@ -1,12 +1,10 @@
 import { env } from "cloudflare:test";
-import { createDb, getRecommendations, schema } from "@foxing/core";
+import { getRecommendations, schema } from "@foxing/core";
 import type { StructuredCaller } from "@foxing/core";
 import { inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { suggestedBooks } from "../app/lib/recommendations.server";
-import { seedUser } from "./test-api";
-
-const db = () => createDb(env.DB);
+import { seedUser, db, wipe } from "./test-api";
 
 function stubCaller(value: unknown): StructuredCaller {
   const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
@@ -46,13 +44,7 @@ async function seedBook(b: BookSeed) {
 }
 
 async function clearAll() {
-  const d = db();
-  await d.delete(schema.diaryEntries);
-  await d.delete(schema.userBooks);
-  await d.delete(schema.bookAwards);
-  await d.delete(schema.books);
-  await d.delete(schema.profiles);
-  await d.delete(schema.user);
+  await wipe();
 }
 
 describe("getRecommendations - data tiers (no AI)", () => {

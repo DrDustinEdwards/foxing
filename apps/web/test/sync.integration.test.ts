@@ -1,12 +1,10 @@
 import { env } from "cloudflare:test";
-import { createDb, schema, syncRepo } from "@foxing/core";
+import { schema, syncRepo } from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi, seedBook } from "./test-api";
+import { callApi, seedUser, testApi, seedBook, db } from "./test-api";
 
 const call = (path: string, req?: Parameters<typeof callApi>[2]) => callApi(testApi(), path, req);
-
-const db = () => createDb(env.DB);
 
 async function push(user: string, ops: unknown[]) {
   const res = await call("/sync", { method: "POST", user, body: { ops } });

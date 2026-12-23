@@ -1,23 +1,18 @@
 // What the money suites share: a stand-in for Stripe that records what it was asked and answers from what a test set, and the rows a
 // paid read needs.
-import { env } from "cloudflare:test";
 import {
   type BillingClient,
   type BillingSubscriptionLite,
   billing,
-  createDb,
   DomainError,
   orderEvents,
   schema,
 } from "@foxing/core";
-import { and, eq } from "drizzle-orm";
-import { beforeEach, expect } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { eq } from "drizzle-orm";
+import { expect } from "vitest";
+import { callApi, DAY, db, json, seedBook, seedUser, testApi } from "./test-api";
 
 type StripeEvent = Awaited<ReturnType<BillingClient["verifyWebhook"]>>;
-
-export const db = () => createDb(env.DB);
-export const DAY = 24 * 60 * 60_000;
 
 /** Stripe as these tests need it: it records what it was asked and answers from what a test set. */
 export function fakeStripe() {
@@ -77,7 +72,7 @@ export function fakeStripe() {
   ): BillingSubscriptionLite => ({
     id,
     status: "active",
-    currentPeriodEnd: 1_900_000_000,
+    currentPeriodEnd: Math.floor((Date.now() + 30 * DAY) / 1000),
     customerId: "cus_1",
     cancelAtPeriodEnd: false,
     orderId: null,
@@ -255,7 +250,7 @@ export async function adult(id: string, values: Partial<typeof schema.profiles.$
 }
 
 /** A published, priced read led by `leader`, who can be paid. */
-export async function seedRead(
+export async function pricedRead(
   id: string,
   values: Partial<typeof schema.clubs.$inferInsert> = {},
   leader = "leader",
@@ -284,7 +279,7 @@ export async function seedRead(
 }
 
 /** Gives the read `opened` chapters already open and `closed` still to come. */
-export async function seedChapters(
+export async function datedChapters(
   readId: string,
   opened: number,
   closed: number,
@@ -320,10 +315,6 @@ export const post = (f: Fake, path: string, user: string, body: unknown = {}) =>
 
 export const call = (f: Fake, method: string, path: string, user: string, body?: unknown) =>
   callApi(f.api, path, { method, user, body });
-
-export async function json<T = Record<string, never>>(res: Response): Promise<T> {
-  return (await res.json()) as T;
-}
 
 /** Starts a seat checkout and returns its order id. */
 export async function startSeat(f: Fake, readId: string, user: string, body: unknown = {}) {
@@ -369,34 +360,7 @@ export const paymentsOf = (orderId: string) =>
   db().select().from(schema.orderPayments).where(eq(schema.orderPayments.orderId, orderId));
 export const profileOf = async (id: string) =>
   (await db().select().from(schema.profiles).where(eq(schema.profiles.id, id)))[0];
-export const seatOf = async (clubId: string, userId: string) =>
-  (
-    await db()
-      .select()
-      .from(schema.clubMembers)
-      .where(and(eq(schema.clubMembers.clubId, clubId), eq(schema.clubMembers.userId, userId)))
-  )[0];
 export const leaderOf = async (userId: string) =>
   (
     await db().select().from(schema.leaderAccounts).where(eq(schema.leaderAccounts.userId, userId))
   )[0];
-
-beforeEach(async () => {
-  const d = db();
-  for (const table of [
-    schema.billingEvents,
-    schema.notifications,
-    schema.orderPayments,
-    schema.orders,
-    schema.leaderAccounts,
-    schema.leftLeaders,
-    schema.readChapters,
-    schema.clubMembers,
-    schema.clubs,
-    schema.bookChapters,
-    schema.books,
-    schema.profiles,
-    schema.user,
-  ])
-    await d.delete(table);
-});

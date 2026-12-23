@@ -1,9 +1,8 @@
 import { env } from "cloudflare:test";
-import { catalogRepo, createDb, schema } from "@foxing/core";
+import { catalogRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-
-const db = () => createDb(env.DB);
+import { db, wipe } from "./test-api";
 
 async function seed() {
   const d = db();
@@ -62,7 +61,7 @@ async function seed() {
 
 describe("catalog search", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
@@ -117,7 +116,7 @@ describe("catalog search", () => {
 
 describe("author search + starter set", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
@@ -139,7 +138,7 @@ describe("author search + starter set", () => {
 
 describe("catalog browse + detail", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
+    await wipe();
     await seed();
   });
 
@@ -174,8 +173,7 @@ describe("catalog browse + detail", () => {
 
 describe("today's pick (botm -> staff pick fallback)", () => {
   beforeEach(async () => {
-    await db().delete(schema.books);
-    await db().delete(schema.bookOfTheMonth);
+    await wipe();
     await seed();
   });
 
@@ -227,7 +225,7 @@ describe("today's pick (botm -> staff pick fallback)", () => {
 
 describe("journal tags + archive", () => {
   beforeEach(async () => {
-    await db().delete(schema.journalPosts);
+    await wipe();
     await db()
       .insert(schema.journalPosts)
       .values([

@@ -2,8 +2,8 @@ import type * as W from "@foxing/types";
 import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, db, post, seatOf, seedChapters, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seedChapters } from "./reads-seed";
+import { seedUser, db, seatOf, wipe } from "./test-api";
 
 type Club = { club: W.BookClubCard };
 type Read = { read: W.ReadInfo };

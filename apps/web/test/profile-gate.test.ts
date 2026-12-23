@@ -1,8 +1,8 @@
 import { env } from "cloudflare:test";
-import { createDb, schema } from "@foxing/core";
+import { schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { requireProfileForUser } from "../app/lib/profile.server";
-import { seedAuthUser } from "./test-api";
+import { seedAuthUser, db, wipe } from "./test-api";
 
 // Regression: a signed-in user with NO profile row (account predates onboarding, or
 // signed up but never chose a username) must be redirected to /onboarding. The /me
@@ -11,9 +11,7 @@ import { seedAuthUser } from "./test-api";
 
 describe("profile gate", () => {
   beforeEach(async () => {
-    const db = createDb(env.DB);
-    await db.delete(schema.profiles);
-    await db.delete(schema.user);
+    await wipe();
   });
 
   it("redirects a signed-in user with no profile to /onboarding", async () => {
@@ -35,7 +33,7 @@ describe("profile gate", () => {
 
   it("returns the profile when one exists (no redirect)", async () => {
     await seedAuthUser("u_hasprofile");
-    await createDb(env.DB).insert(schema.profiles).values({
+    await db().insert(schema.profiles).values({
       id: "u_hasprofile",
       username: "haver",
       createdAt: new Date(),

@@ -1,10 +1,8 @@
-import { env } from "cloudflare:test";
 import {
   bookAccess,
   bookIndexCut,
   bookChapterList,
   canOpenBookFile,
-  createDb,
   gateAnswers,
   readGate,
   schema,
@@ -12,9 +10,8 @@ import {
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NOW, ago, markChapter, seedPeople, seedRelease as release } from "./read-fixture";
-import { seedBook } from "./test-api";
+import { seedBook, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const HOUR = 3_600_000;
 
 describe("the gate's table", () => {

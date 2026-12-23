@@ -1,20 +1,8 @@
 import { dailyMessage, releasesDomain, schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedUser } from "./test-api";
-import {
-  adult,
-  buySeat,
-  DAY,
-  db,
-  json,
-  orderOf,
-  paid,
-  paymentsOf,
-  post,
-  seatOf,
-  sweep,
-} from "./money";
+import { seedUser, DAY, db, json, seatOf } from "./test-api";
+import { adult, buySeat, orderOf, paid, paymentsOf, post, sweep } from "./money";
 import {
   as,
   bought,

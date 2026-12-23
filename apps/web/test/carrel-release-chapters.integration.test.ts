@@ -1,18 +1,17 @@
 import { createExecutionContext, env } from "cloudflare:test";
 import { memoryLimiter } from "@dustinedwards/site-api/testing";
-import { createDb, releasesDomain, schema } from "@foxing/core";
+import { releasesDomain, schema } from "@foxing/core";
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it } from "vitest";
 import { carrelReleaseStep } from "../app/lib/carrel/release-chapters.server";
 import { carrelKeyOffPrefix } from "../app/lib/carrel/site-api.server";
-import { seedUser } from "./test-api";
+import { seedUser, db } from "./test-api";
 
 // Carrel's chapter intake as workers/app.ts runs it: the step alone, with site-api's guards, writing as the site owner.
 
 // Fake test data only: not a real key.
 const KEY = "test-carrel-key-0123456789abcdefghijklmnop";
 const OWNER = "owner";
-const db = () => createDb(env.DB);
 
 const testEnv = (overrides: Record<string, unknown> = {}) =>
   ({

@@ -2,8 +2,8 @@ import type * as W from "@foxing/types";
 import { schema, views } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, db, post, seedChapters, wipe } from "./reads-seed";
-import { seedUser } from "./test-api";
+import { api, post, seedChapters } from "./reads-seed";
+import { seedUser, db, wipe } from "./test-api";
 
 const forum = (user: string, q = "") => api<W.BookForumPage>(`/books/book/forum${q}`, { user });
 const chapter = (user: string, n: number) =>
@@ -30,7 +30,7 @@ async function reach(userId: string, n: number) {
 // "admin" is admin@example.com, the suite's ADMIN_EMAIL: Foxing's own account, which every forum row belongs to.
 beforeEach(async () => {
   await wipe();
-  await db().delete(schema.userBooks);
+  await wipe();
   for (const id of ["admin", "ann", "bob"]) await seedUser(id);
   await seedChapters("book", 3);
 });

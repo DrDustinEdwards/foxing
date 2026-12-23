@@ -2,25 +2,24 @@
 import { env } from "cloudflare:test";
 import { billing, orderEvents, ordersDomain, ordersRepo, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Call,
   type Fake,
-  DAY,
   adult,
-  db,
   fakeStripe,
-  json,
   orderOf,
   paid,
   paymentsOf,
   post,
   profileOf,
-  seedRead,
+  pricedRead,
   startSeat,
   sweep,
 } from "./money";
-import { callApi, seedUser } from "./test-api";
+import { callApi, seedUser, DAY, db, json, wipe } from "./test-api";
+
+beforeEach(wipe);
 
 describe("Plus", () => {
   it("opens one checkout per reader, however many times the button is pressed", async () => {
@@ -410,7 +409,7 @@ describe("Plus", () => {
   it("stops every subscription before an account is deleted", async () => {
     const f = fakeStripe();
     await seedUser("reader", "plus", { stripeCustomerId: "cus_1" });
-    await seedRead("r1", { priceKind: "monthly" });
+    await pricedRead("r1", { priceKind: "monthly" });
     await db().insert(schema.orders).values({
       userId: "reader",
       kind: "seat",
@@ -435,7 +434,7 @@ describe("Plus", () => {
     expect((await profileOf("staying")).stripeCustomerId).toBeNull();
 
     // A checkout left open in another tab is closed at Stripe. Paid all the same, it has nobody to seat: the money goes back.
-    await seedRead("r2");
+    await pricedRead("r2");
     await adult("leaving");
     const open = await startSeat(f, "r2", "leaving");
     await callApi(f.api, "/account", { method: "DELETE", user: "leaving", body: {} });
@@ -476,7 +475,7 @@ describe("the app store's age range", () => {
     expect((await profileOf("reader")).adultConfirmedAt).not.toBeNull();
 
     // A seat's checkout already open is closed with it.
-    await seedRead("r1");
+    await pricedRead("r1");
     const open = await startSeat(f, "r1", "reader");
     await signal(13, 15);
     expect(f.asked.expired).toEqual([`cs_${open}`]);

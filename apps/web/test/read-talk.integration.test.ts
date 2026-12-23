@@ -1,13 +1,11 @@
 import { env } from "cloudflare:test";
 import type { ClubLiveHub } from "@foxing/api";
-import { createDb, postPhotos, readTalk, schema } from "@foxing/core";
+import { postPhotos, readTalk, schema } from "@foxing/core";
 import type { ChapterPage, ReadThreadPage, ReadThreadsPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ago, markChapter, seedPeople, seedRelease } from "./read-fixture";
-import { callApi, testApi } from "./test-api";
-
-const db = () => createDb(env.DB);
+import { callApi, testApi, db, json } from "./test-api";
 
 let ids: string[];
 const sent: { readId: string; message: unknown }[] = [];
@@ -22,7 +20,6 @@ const hub: ClubLiveHub = {
 };
 const api = testApi({ resolveHub: () => hub });
 const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);
-const json = async <T>(res: Response) => (await res.json()) as T;
 const post = (user: string, path: string, body: unknown = {}, method = "POST") =>
   call(path, { method, user, body });
 

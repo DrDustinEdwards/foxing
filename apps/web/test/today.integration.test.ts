@@ -1,12 +1,11 @@
 import { env } from "cloudflare:test";
-import { createDb, dailyMessage, push, schema } from "@foxing/core";
+import { dailyMessage, push, schema } from "@foxing/core";
 import type { TodayPage } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db } from "./test-api";
 
 type Req = Parameters<typeof callApi>[2];
-const db = () => createDb(env.DB);
 const call = (path: string, req?: Req) => callApi(testApi(), path, req);
 
 const HOUR = 60 * 60 * 1000;

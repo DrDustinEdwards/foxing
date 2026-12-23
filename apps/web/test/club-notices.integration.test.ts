@@ -1,10 +1,8 @@
-import { env } from "cloudflare:test";
-import { clubSweeps, createDb, emit, schema, seatsDomain } from "@foxing/core";
+import { clubSweeps, emit, schema, seatsDomain } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedUser, testApi } from "./test-api";
+import { callApi, seedUser, testApi, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // 2027-01-06 18:00 UTC, noon in Chicago.

@@ -2,19 +2,8 @@ import type * as W from "@foxing/types";
 import { schema } from "@foxing/core";
 import { and, desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  api,
-  DAY,
-  db,
-  post,
-  seatOf,
-  seedChapters,
-  seedRead,
-  setRead,
-  setSeat,
-  wipe,
-} from "./reads-seed";
-import { seedBook, seedUser } from "./test-api";
+import { api, post, seedChapters, seedRead, setRead, setSeat } from "./reads-seed";
+import { seedBook, seedUser, DAY, db, seatOf, wipe } from "./test-api";
 
 type Read = { read: W.ReadInfo };
 type Chapters = { chapters: W.ReadChapterItem[] };
@@ -630,7 +619,7 @@ describe("seat moves", () => {
     expect((await post(`/reads/${id}/join`, "ann", { shareEmail: true })).body.code).toBe(
       "adult_required",
     );
-    expect(await seatOf(id, "ann")).toBeNull();
+    expect(await seatOf(id, "ann")).toBeUndefined();
     await confirmAdult("ann");
     await post(`/reads/${id}/join`, "ann", { shareEmail: true });
     await post(`/reads/${id}/join`, "bob");
@@ -737,7 +726,7 @@ describe("the leader changes", () => {
       memberApproval: true,
     });
     expect(await status(nextId, "ann")).toBe("invited");
-    expect(await seatOf(nextId, "bob")).toBeNull();
+    expect(await seatOf(nextId, "bob")).toBeUndefined();
     const mine = async () =>
       (await api<{ reads: W.MyReadCard[] }>("/reads/mine", { user: "ann" })).body.reads.map(
         (r) => r.id,
@@ -786,13 +775,13 @@ describe("the leader changes", () => {
       api("/account", { method: "DELETE", user: "lead", body: { successors } });
     expect((await del({ [id]: "cy" })).status).toBe(422); // no seat: refused, nothing deleted
     expect((await del({ nope: "ann" })).status).toBe(422);
-    expect(await seatOf(id, "lead")).not.toBeNull();
+    expect(await seatOf(id, "lead")).toBeDefined();
     expect((await del({ [id]: "ann" })).status).toBe(204);
 
     const [read] = await db().select().from(schema.clubs);
     expect(read).toMatchObject({ id, creatorId: "ann" }); // the other two went with the account
     expect((await seatOf(id, "ann"))?.role).toBe("owner");
-    expect(await seatOf(id, "lead")).toBeNull();
+    expect(await seatOf(id, "lead")).toBeUndefined();
     const [thread] = await db().select().from(schema.clubThreads);
     expect(thread.authorId).toBe("ann");
     expect(await db().select().from(schema.clubPosts)).toHaveLength(1); // ann's reply survives

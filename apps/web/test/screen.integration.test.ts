@@ -1,8 +1,7 @@
-import { env } from "cloudflare:test";
-import { companion, createDb, schema } from "@foxing/core";
+import { companion, schema } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { callApi, seedBook, seedUser, testApi } from "./test-api";
+import { callApi, seedBook, seedUser, testApi, db, json } from "./test-api";
 
 // The model stands in as: hold whatever says SELL, fail on BREAK, clear the rest.
 let asked = 0;
@@ -23,8 +22,6 @@ const call = (path: string, req?: Parameters<typeof callApi>[2]) =>
     path,
     req,
   );
-const db = () => createDb(env.DB);
-const json = async <T>(res: Response | Promise<Response>) => (await (await res).json()) as T;
 const post = (user: string, content: string) =>
   json<{ post: { id: string; held?: boolean } }>(
     call("/threads/t1/posts", { method: "POST", user, body: { content } }),

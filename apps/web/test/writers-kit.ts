@@ -1,10 +1,9 @@
 // What the writers' tests are set up with: an adult writer who can be paid, a release on their page, and a reader who buys it.
-import { env } from "cloudflare:test";
 import { canOpenBookFile, schema } from "@foxing/core";
 import type { MyWriterPage, ReleasePage, WriterPage } from "@foxing/types";
 import { expect } from "vitest";
-import { adult, DAY, db, type Fake, fakeStripe, json, paid, post, sweep } from "./money";
-import { callApi } from "./test-api";
+import { adult, type Fake, fakeStripe, paid, post, sweep } from "./money";
+import { callApi, DAY, db, json, wipe } from "./test-api";
 
 export let f: Fake;
 export const as = (user: string | undefined, path: string, method = "GET", body?: unknown) =>
@@ -92,12 +91,8 @@ export const pageOf = async (viewer?: string, name = "ada") => {
 
 /** A new Stripe and empty tables of the writers' own, before each test. */
 export async function freshWriters() {
-  for (const t of [schema.reports, schema.blocks, schema.follows, schema.writerRecommendations])
-    await db().delete(t);
+  await wipe();
   f = fakeStripe();
-  // One writer does more than a minute's writes across these tests; without a counter every one passes.
-  const { fetch } = f.api;
-  f.api.fetch = (req) => fetch(req, { ...env, RATE_LIMITER: undefined } as never);
 }
 
 export const buy = (user: string, book: { id: string }) =>

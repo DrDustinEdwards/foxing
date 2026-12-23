@@ -2,7 +2,6 @@ import { env } from "cloudflare:test";
 import {
   chapterText,
   storedBookReader,
-  createDb,
   finishedChapterIds,
   listChapters,
   savedPlace,
@@ -13,9 +12,8 @@ import { and, eq } from "drizzle-orm";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it } from "vitest";
 import { explodeBuffer } from "./explode-buffer";
-import { callApi, seedUser, testApi, uploadBook } from "./test-api";
+import { callApi, seedUser, testApi, uploadBook, db } from "./test-api";
 
-const db = () => createDb(env.DB);
 const api = testApi({ checkAdminAccess: async () => true });
 const words = (n: number, w: string) => Array.from({ length: n }, () => w).join(" ");
 const page = (body: string) => `<html><head><title>x</title></head><body>${body}</body></html>`;
