@@ -94,6 +94,21 @@ describe("catalog search", () => {
     const philosophy = await catalogRepo.searchCatalog(db(), "pride", { subject: "philosophy" });
     expect(philosophy.books).toHaveLength(0);
   });
+
+  // The catalog import once loaded books with INSERT OR REPLACE: a new rowid each time and no delete trigger.
+  it("lists a book once after it is replaced, renamed or deleted", async () => {
+    const replace = env.DB.prepare(
+      "INSERT OR REPLACE INTO books SELECT * FROM books WHERE slug = 'pride-and-prejudice-austen'",
+    );
+    await replace.run();
+    await replace.run();
+    expect((await catalogRepo.searchCatalog(db(), "prejudice")).total).toBe(1);
+    await env.DB.prepare("UPDATE books SET title = 'Persuasion' WHERE slug = 'pride-and-prejudice-austen'").run();
+    expect((await catalogRepo.searchCatalog(db(), "persuasion")).total).toBe(1);
+    await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
+    const rows = await env.DB.prepare("SELECT book_id FROM books_fts").all();
+    expect(rows.results).toHaveLength(2);
+  });
 });
 
 describe("author search + starter set", () => {
