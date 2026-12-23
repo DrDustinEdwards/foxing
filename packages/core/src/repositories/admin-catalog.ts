@@ -191,7 +191,10 @@ export async function listBotmAdmin(
 }
 
 /** The pick a month already has. */
-export async function botmIn(db: Db, year: number, month: number): Promise<string | null> {
+export async function botmIn(
+  db: Db,
+  { year, month }: { year: number; month: number },
+): Promise<string | null> {
   const [row] = await db
     .select({ id: bookOfTheMonth.id })
     .from(bookOfTheMonth)
@@ -216,12 +219,14 @@ export type BotmInput = {
   isPublished?: boolean;
 };
 
-export async function createBotm(db: Db, input: BotmInput): Promise<string> {
+/** Null when the month already has a pick. */
+export async function createBotm(db: Db, input: BotmInput): Promise<string | null> {
   const [row] = await db
     .insert(bookOfTheMonth)
     .values({ ...input, isPublished: input.isPublished ?? false })
+    .onConflictDoNothing()
     .returning({ id: bookOfTheMonth.id });
-  return row.id;
+  return row?.id ?? null;
 }
 
 export async function updateBotm(db: Db, id: string, input: Partial<BotmInput>): Promise<boolean> {
@@ -403,12 +408,12 @@ export type AdminClubRow = {
 /** What an admin lists and deletes: a club or a read. A writer's page goes with its writer's account, and a book's forum with its book. */
 const clubOrRead = and(eq(clubs.isWriter, false), eq(clubs.isForum, false));
 
-export async function hasClubAdmin(db: Db, id: string): Promise<boolean> {
+export async function clubNameAdmin(db: Db, id: string): Promise<string | null> {
   const [row] = await db
-    .select({ id: clubs.id })
+    .select({ name: clubs.name })
     .from(clubs)
     .where(and(eq(clubs.id, id), clubOrRead));
-  return !!row;
+  return row?.name ?? null;
 }
 
 export async function listClubsAdmin(

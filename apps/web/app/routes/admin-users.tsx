@@ -4,7 +4,7 @@ import { ButtonLink } from "capsomer/react/link";
 import { AdminShell } from "~/components/admin/admin-shell";
 import { AdminList, AdminRow, AdminSearch } from "~/components/admin/admin-form";
 import { FormError } from "~/components/ui";
-import { SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
+import { SuspendButton, useAdminChange } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-users";
 import { noindexPageMeta } from "~/lib/seo";
@@ -42,7 +42,7 @@ function UserRow({
   user: Route.ComponentProps["loaderData"]["rows"][number];
   onDone: () => void;
 }) {
-  const suspend = useRoleChange({ onDone });
+  const suspend = useAdminChange({ onDone });
 
   return (
     <AdminRow

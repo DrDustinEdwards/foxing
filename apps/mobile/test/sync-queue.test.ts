@@ -20,7 +20,13 @@ vi.mock("react-native", () => ({ Alert: { alert } }));
 const { enqueue, flush } = await import("../lib/sync-queue");
 
 type Sent = { id: string; verb: string };
-type Result = { status: string; retry?: boolean; error?: string; keptPrivate?: string };
+type Result = {
+  status: string;
+  retry?: boolean;
+  error?: string;
+  reason?: string;
+  keptPrivate?: string;
+};
 const KEY = "reader.u1.sync_queue";
 const queue = () => (JSON.parse(kept.get(KEY) ?? "[]") as Sent[]).map((op) => [op.id, op.verb]);
 const note = (id: string, verb: "create" | "delete") =>
@@ -77,6 +83,16 @@ test("an op to be tried again stays, with the later ones on its row", async () =
     ["n1", "create"],
     ["n1", "delete"],
   ]);
+});
+
+test("a delete the server passed over, for a later change made elsewhere, is counted", async () => {
+  await note("n1", "delete");
+  await note("n2", "delete");
+  const result = await flush(
+    KEY,
+    server((op) => (op.id === "n1" ? { status: "skipped", reason: "stale" } : applied())),
+  );
+  expect(result).toMatchObject({ answered: 2, notDeleted: 1 });
 });
 
 test("a refused op leaves the queue and is reported without what it said", async () => {

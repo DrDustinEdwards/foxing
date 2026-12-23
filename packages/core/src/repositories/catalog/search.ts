@@ -2,13 +2,14 @@
 // tolerance, so on zero strict matches we re-query with the term's trigrams OR'd and rank by bm25: a misspelled author still
 // returns the right book.
 import { ftsLiteral } from "@drdustinedwards/site-helpers/search";
+import { slugify } from "@drdustinedwards/site-helpers/slug";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { clampPageSize } from "./page-size";
 import type { Db } from "../../db";
 import { type BookCard, getBooksByIds } from "./books";
 import { resolveEra, resolveLength } from "./facets";
-import { pageCountOf } from "capsomer/behavior/pagination";
+import { pageEnvelope } from "capsomer/behavior/pagination";
 
 export type SearchResult = {
   books: BookCard[];
@@ -45,9 +46,13 @@ function filterConditions(filters: SearchFilters): SQL[] {
   return conds;
 }
 
+// A longer query is a pasted passage: every word of it would be one more term for the index to match.
+const QUERY_MAX = 100;
+
 /** Keep letters, digits, spaces. Everything else is an FTS operator we do not want. */
 export function sanitize(q: string): string {
   return q
+    .slice(0, QUERY_MAX)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
@@ -74,109 +79,78 @@ export function fuzzyExpr(q: string): string | null {
   return [...grams].map(ftsLiteral).join(" OR ");
 }
 
+type Match = { where: SQL; rank: SQL };
+
+const byIndex = (expr: string): Match => ({
+  where: sql`books_search MATCH ${expr}`,
+  rank: sql`bm25(books_search)`,
+});
+
+/** The index knows nothing under three letters, so a query of short words alone ("It", "Oz") looks for titles with words that begin so. */
+function strictMatch(q: string): Match {
+  const expr = strictExpr(q);
+  if (expr) return byIndex(expr);
+  const words = tokens(q).map((t) => sql`' ' || books_search.title LIKE ${`% ${t}%`}`);
+  return {
+    where: sql.join(words, sql` AND `),
+    rank: sql`length(books_search.title), books_search.title`,
+  };
+}
+
 async function runMatch(
   db: Db,
-  expr: string,
-  page: number,
+  { where, rank }: Match,
+  { page, ...filters }: SearchFilters & { page?: number },
   pageSize: number,
-  filters: SearchFilters,
-): Promise<{ ids: string[]; total: number }> {
-  const offset = (page - 1) * pageSize;
-  const conds = filterConditions(filters);
-
-  if (conds.length === 0) {
-    const rows = await db.all<{ book_id: string }>(sql`
-      SELECT book_id FROM books_search
-      WHERE books_search MATCH ${expr} AND source_type = 'catalog'
-      ORDER BY bm25(books_search) LIMIT ${pageSize} OFFSET ${offset}
-    `);
-    const [{ n }] = await db.all<{ n: number }>(sql`
-      SELECT COUNT(*) AS n FROM books_search
-      WHERE books_search MATCH ${expr} AND source_type = 'catalog'
-    `);
-    return { ids: rows.map((r) => r.book_id), total: Number(n) };
-  }
-
-  // Filters present: join the catalog row and AND the column predicates. bm25 still
-  // ranks on the matched FTS table (books_search stays unaliased so the aux fn resolves).
-  const where = sql.join(conds, sql` AND `);
-  const rows = await db.all<{ book_id: string }>(sql`
-    SELECT books_search.book_id FROM books_search
-    JOIN books b ON b.id = books_search.book_id
-    WHERE books_search MATCH ${expr} AND books_search.source_type = 'catalog' AND ${where}
-    ORDER BY bm25(books_search) LIMIT ${pageSize} OFFSET ${offset}
-  `);
-  const [{ n }] = await db.all<{ n: number }>(sql`
-    SELECT COUNT(*) AS n FROM books_search
-    JOIN books b ON b.id = books_search.book_id
-    WHERE books_search MATCH ${expr} AND books_search.source_type = 'catalog' AND ${where}
-  `);
-  return { ids: rows.map((r) => r.book_id), total: Number(n) };
+) {
+  const conds = [where, sql`books_search.source_type = 'catalog'`, ...filterConditions(filters)];
+  // books_search stays unaliased so bm25 resolves.
+  const matched = sql`FROM books_search JOIN books b ON b.id = books_search.book_id
+    WHERE ${sql.join(conds, sql` AND `)}`;
+  const [{ n }] = await db.all<{ n: number }>(sql`SELECT COUNT(*) AS n ${matched}`);
+  const at = pageEnvelope(page ?? 1, pageSize, n);
+  const rows = await db.all<{ id: string }>(
+    sql`SELECT b.id ${matched} ORDER BY ${rank} LIMIT ${at.perPage} OFFSET ${at.offset}`,
+  );
+  const books = await getBooksByIds(
+    db,
+    rows.map((r) => r.id),
+  );
+  return { books, total: at.total, page: at.page, pageSize: at.perPage, pageCount: at.pageCount };
 }
 
 export async function searchCatalog(
   db: Db,
   rawQuery: string,
-  opts: { page?: number; pageSize?: number } & SearchFilters = {},
+  { pageSize: size, ...opts }: { page?: number; pageSize?: number } & SearchFilters = {},
 ): Promise<SearchResult> {
-  const page = Math.max(1, opts.page ?? 1);
-  const pageSize = clampPageSize(opts.pageSize, 48, 24);
-  const empty: SearchResult = { books: [], total: 0, fuzzy: false, page, pageSize, pageCount: 1 };
-
+  const pageSize = clampPageSize(size, 48, 24);
   const q = sanitize(rawQuery);
-  if (!q) return empty;
+  if (!q) return { books: [], total: 0, fuzzy: false, page: 1, pageSize, pageCount: 1 };
 
-  const filters: SearchFilters = { subject: opts.subject, era: opts.era, length: opts.length };
-  const strict = strictExpr(q);
-  let fuzzy = false;
-  let ids: string[] = [];
-  let total = 0;
-
-  if (strict) {
-    const res = await runMatch(db, strict, page, pageSize, filters);
-    ids = res.ids;
-    total = res.total;
-  }
-
-  if (total === 0) {
-    const expr = fuzzyExpr(q);
-    if (expr) {
-      const res = await runMatch(db, expr, page, pageSize, filters);
-      ids = res.ids;
-      total = res.total;
-      fuzzy = res.total > 0;
-    }
-  }
-
-  const found = await getBooksByIds(db, ids);
-  return {
-    books: found,
-    total,
-    fuzzy,
-    page,
-    pageSize,
-    pageCount: pageCountOf(total, pageSize),
-  };
+  const strict = await runMatch(db, strictMatch(q), opts, pageSize);
+  const loose = strict.total === 0 ? fuzzyExpr(q) : null;
+  if (!loose) return { ...strict, fuzzy: false };
+  const found = await runMatch(db, byIndex(loose), opts, pageSize);
+  return { ...found, fuzzy: found.total > 0 };
 }
 
-/** D1 refuses a LIKE pattern over 50 bytes, and no author name is matched by a query that long. */
+/** The query as author_slug spells names, accents folded. D1 refuses a LIKE pattern over 50 bytes, and no author's name is that long. */
 export function authorLike(q: string): string | null {
-  const like = `%${q.split(" ").filter(Boolean).join("%")}%`;
-  return new TextEncoder().encode(like).length > 50 ? null : like;
+  const slug = slugify(sanitize(q));
+  const like = `%${slug.replaceAll("-", "%")}%`;
+  return !slug || like.length > 50 ? null : like;
 }
 
 /** Authors whose name contains the query, by catalog book count. Derived from books (no authors table), so a plain substring match. */
 export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promise<AuthorHit[]> {
-  const q = sanitize(rawQuery);
-  if (!q) return [];
-  const like = authorLike(q);
+  const like = authorLike(rawQuery);
   if (!like) return [];
   const rows = await db.all<{ author: string; author_slug: string; n: number }>(sql`
     SELECT author, author_slug, COUNT(*) AS n
     FROM books
     WHERE source_type = 'catalog'
-      AND author_slug IS NOT NULL AND author_slug != ''
-      AND lower(author) LIKE ${like}
+      AND author_slug LIKE ${like}
     GROUP BY author_slug
     ORDER BY n DESC, author ASC
     LIMIT ${limit}
@@ -190,15 +164,5 @@ export async function searchAuthors(db: Db, rawQuery: string, limit = 8): Promis
 
 export async function suggest(db: Db, rawQuery: string, limit = 8): Promise<BookCard[]> {
   const q = sanitize(rawQuery);
-  const strict = strictExpr(q);
-  if (!strict) return [];
-  const rows = await db.all<{ book_id: string }>(sql`
-    SELECT book_id FROM books_search
-    WHERE books_search MATCH ${strict} AND source_type = 'catalog'
-    ORDER BY bm25(books_search) LIMIT ${limit}
-  `);
-  return getBooksByIds(
-    db,
-    rows.map((r) => r.book_id),
-  );
+  return q ? (await runMatch(db, strictMatch(q), {}, limit)).books : [];
 }

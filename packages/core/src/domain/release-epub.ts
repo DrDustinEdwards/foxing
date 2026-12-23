@@ -110,7 +110,6 @@ export async function* releaseEpubFiles(
 <dc:title>${escapeHtml(meta.title)}</dc:title>
 <dc:creator>${escapeHtml(meta.author)}</dc:creator>
 <dc:language>${escapeHtml(language)}</dc:language>
-<dc:publisher>Foxing Press</dc:publisher>
 ${meta.description ? `<dc:description>${escapeHtml(meta.description)}</dc:description>\n` : ""}${
       meta.rights ? `<dc:rights>${escapeHtml(meta.rights)}</dc:rights>\n` : ""
     }<meta property="dcterms:modified">${modified}</meta>

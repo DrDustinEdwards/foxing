@@ -351,13 +351,8 @@ export function useReadLive(readId: string | null) {
         setPresence(msg.users);
         break;
       case "thread":
-        for (const key of shows({ readId, threadId: msg.threadId })) again(key);
-        break;
       case "post":
-        // Busy clubs post often: only what holds the thread is asked for again, not the whole read's page.
-        again(talk.thread(msg.threadId));
-        again(talk.threads(readId));
-        if (msg.chapterId) again(talk.chapter(readId, msg.chapterId));
+        for (const key of shows({ readId, threadId: msg.threadId })) again(key);
         break;
       case "note":
         again(talk.chapter(readId, msg.chapterId));

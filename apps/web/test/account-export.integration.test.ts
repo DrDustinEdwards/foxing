@@ -1,4 +1,4 @@
-import { ACCOUNT_EXPORT_KEYS, deleteAccount, exportAccount, schema } from "@foxing/core";
+import { ACCOUNT_EXPORT_KEYS, deleteAccount, exportAccount, readTalk, schema } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { noMoney, seedBook, seedUser, db, wipe } from "./test-api";
 
@@ -95,7 +95,13 @@ describe("account export payload", () => {
 
     await deleteAccount(db(), "gone", {}, noMoney());
     const threads = await db().select().from(schema.clubThreads);
-    expect(threads.map((t) => [t.id, t.authorId])).toEqual([["answered", "lead"]]);
+    await db().insert(schema.clubMembers).values({ clubId: "c1", userId: "lead", role: "owner" });
+    // The leader's to look after, and nobody's name on it.
+    expect(threads.map((t) => [t.id, t.authorId, t.authorGone])).toEqual([
+      ["answered", "lead", true],
+    ]);
+    const [shown] = (await readTalk.readThreads(db(), "lead", "c1")).threads;
+    expect(shown).toMatchObject({ title: "Answered", author: null });
     const posts = await db().select().from(schema.clubPosts);
     expect(posts.map((p) => [p.id, p.parentPostId])).toEqual([["p2", null]]);
     expect((await db().select().from(schema.clubPolls))[0].createdBy).toBe("lead");

@@ -10,7 +10,7 @@ import { LEADER_SHARE_PERCENT } from "@foxing/core/billing/config";
 import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
 import type { BookClubCard } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
-import { QUESTIONS_MAX } from "@foxing/client/read-form";
+import { QUESTIONS_MAX, REFUND_FEE } from "@foxing/client/read-form";
 import { typedIn } from "~/lib/read-form";
 import { Check, Field, Help, INPUT, TextBox } from "../form-fields";
 
@@ -66,7 +66,7 @@ export function ClubFields({ club, leading }: { club?: BookClubCard; leading?: C
       <Field
         id="priceDollars"
         label="Amount in US dollars"
-        help={`Left at Free, the amount is ignored. Dues need payouts set up first; you keep ${LEADER_SHARE_PERCENT}% after the card fee.`}
+        help={`Left at Free, the amount is ignored. Dues need payouts set up first; you keep ${LEADER_SHARE_PERCENT}% after the card fee. ${REFUND_FEE}`}
       >
         <input
           id="priceDollars"

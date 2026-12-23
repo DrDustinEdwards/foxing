@@ -1,8 +1,8 @@
 // Sync executors: one adapter per single-owner resource. The pure conflict decision is domain/sync.ts (resolveSyncOp); this file only executes
 // it against D1, scoped to the session user (payload.user_id never trusted).
 import { toDate } from "@dustinedwards/site-runtime/time";
-import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
-import { type Db, inList } from "../db";
+import { and, eq, lt, sql } from "drizzle-orm";
+import type { Db } from "../db";
 import type { UserBookStatus } from "../enums";
 import { getUserBook, recordReadThrough, removeFromLibrary, statusTimestamp } from "./library";
 import {
@@ -31,14 +31,9 @@ export type SyncAdapter = {
   insert(db: Db, userId: string, op: SyncOp): Promise<void>;
   update(db: Db, userId: string, op: SyncOp): Promise<void>;
   remove(db: Db, userId: string, op: SyncOp): Promise<void>;
-  /** Every row the user has, for a device pulling from scratch. */
-  listAll(db: Db, userId: string): Promise<unknown[]>;
-  /** The rows still there for these keys (the key is the log's row_id: the row id, or a user_book's book id). */
-  byKeys(db: Db, userId: string, keys: string[]): Promise<unknown[]>;
-  keyOf(row: Record<string, unknown>): string;
 };
 
-// A queued note is saved and changed by domain/read-notes.ts, the same way as an online one; this adapter only finds, removes and lists.
+// A queued note is saved and changed by domain/read-notes.ts, the same way as an online one; this adapter only finds and removes.
 const annotationAdapter: Omit<SyncAdapter, "insert" | "update"> = {
   async probe(db, userId, op) {
     const [row] = await db
@@ -53,16 +48,6 @@ const annotationAdapter: Omit<SyncAdapter, "insert" | "update"> = {
       .delete(annotations)
       .where(and(eq(annotations.id, op.id), eq(annotations.userId, userId)));
   },
-  async listAll(db, userId) {
-    return db.select().from(annotations).where(eq(annotations.userId, userId));
-  },
-  async byKeys(db, userId, keys) {
-    return db
-      .select()
-      .from(annotations)
-      .where(and(eq(annotations.userId, userId), inList(annotations.id, keys)));
-  },
-  keyOf: (row) => row.id as string,
 };
 
 function userBookValues(p: Record<string, unknown>, clientTs: number) {
@@ -75,7 +60,6 @@ function userBookValues(p: Record<string, unknown>, clientTs: number) {
   if ("pausedAt" in p) v.pausedAt = toDate(p.pausedAt as number | null);
   if ("pausedNote" in p) v.pausedNote = p.pausedNote;
   if ("abandonedAt" in p) v.abandonedAt = toDate(p.abandonedAt as number | null);
-  if ("moodTags" in p) v.moodTags = p.moodTags;
   if ("personalNotes" in p) v.personalNotes = p.personalNotes;
   return v;
 }
@@ -131,16 +115,6 @@ const userBookAdapter: SyncAdapter = {
     if (!bookId) return;
     await removeFromLibrary(db, userId, bookId);
   },
-  async listAll(db, userId) {
-    return db.select().from(userBooks).where(eq(userBooks.userId, userId));
-  },
-  async byKeys(db, userId, keys) {
-    return db
-      .select()
-      .from(userBooks)
-      .where(and(eq(userBooks.userId, userId), inList(userBooks.bookId, keys)));
-  },
-  keyOf: (row) => row.bookId as string,
 };
 
 // A queued session is written by domain/library.ts, with the streak it counts toward.
@@ -153,16 +127,6 @@ const sessionAdapter: Omit<SyncAdapter, "insert" | "update" | "remove"> = {
       .limit(1);
     return row ? { updatedAt: row.createdAt?.getTime() ?? 0 } : null;
   },
-  async listAll(db, userId) {
-    return db.select().from(readingSessions).where(eq(readingSessions.userId, userId));
-  },
-  async byKeys(db, userId, keys) {
-    return db
-      .select()
-      .from(readingSessions)
-      .where(and(eq(readingSessions.userId, userId), inList(readingSessions.id, keys)));
-  },
-  keyOf: (row) => row.id as string,
 };
 
 const VOCAB_TS = sql<number>`coalesce(${vocabulary.updatedAt}, ${vocabulary.createdAt})`;
@@ -208,16 +172,6 @@ const vocabularyAdapter: SyncAdapter = {
   async remove(db, userId, op) {
     await db.delete(vocabulary).where(and(eq(vocabulary.id, op.id), eq(vocabulary.userId, userId)));
   },
-  async listAll(db, userId) {
-    return db.select().from(vocabulary).where(eq(vocabulary.userId, userId));
-  },
-  async byKeys(db, userId, keys) {
-    return db
-      .select()
-      .from(vocabulary)
-      .where(and(eq(vocabulary.userId, userId), inList(vocabulary.id, keys)));
-  },
-  keyOf: (row) => row.id as string,
 };
 
 // A queued diary entry is written by domain/diary.ts, the same way as an online one.
@@ -230,16 +184,6 @@ const diaryAdapter: Omit<SyncAdapter, "insert" | "update" | "remove"> = {
       .limit(1);
     return row ? { updatedAt: row.updatedAt?.getTime() ?? 0 } : null;
   },
-  async listAll(db, userId) {
-    return db.select().from(diaryEntries).where(eq(diaryEntries.userId, userId));
-  },
-  async byKeys(db, userId, keys) {
-    return db
-      .select()
-      .from(diaryEntries)
-      .where(and(eq(diaryEntries.userId, userId), inList(diaryEntries.id, keys)));
-  },
-  keyOf: (row) => row.id as string,
 };
 
 export const syncAdapters = {
@@ -250,35 +194,7 @@ export const syncAdapters = {
   diary: diaryAdapter,
 } as const;
 
-/** The pull log's newest and oldest seq, or null when it is empty. */
-export async function changeLogRange(db: Db): Promise<{ min: number; max: number } | null> {
-  const [row] = await db
-    .select({
-      min: sql<number | null>`min(${syncChanges.seq})`,
-      max: sql<number | null>`max(${syncChanges.seq})`,
-    })
-    .from(syncChanges);
-  return row?.min == null || row.max == null
-    ? null
-    : { min: Number(row.min), max: Number(row.max) };
-}
-
-/** The user's log entries after a seq, oldest first. */
-export async function changesAfter(db: Db, userId: string, seq: number, limit: number) {
-  return db
-    .select({ seq: syncChanges.seq, resource: syncChanges.resource, rowId: syncChanges.rowId })
-    .from(syncChanges)
-    .where(and(eq(syncChanges.userId, userId), gt(syncChanges.seq, seq)))
-    .orderBy(asc(syncChanges.seq))
-    .limit(limit);
-}
-
-/** Drops log entries older than the cutoff, but never the newest, so the log's range stays readable. */
+/** Drops the change log's entries older than the cutoff. Triggers (migration 0034) still write it; no app reads it. */
 export async function pruneSyncChanges(db: Db, now = Date.now(), keepDays = 30): Promise<void> {
-  const cutoff = new Date(now - keepDays * DAY_MS);
-  const range = await changeLogRange(db);
-  if (!range) return;
-  await db
-    .delete(syncChanges)
-    .where(and(lt(syncChanges.at, cutoff), lt(syncChanges.seq, range.max)));
+  await db.delete(syncChanges).where(lt(syncChanges.at, new Date(now - keepDays * DAY_MS)));
 }

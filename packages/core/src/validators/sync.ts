@@ -33,7 +33,6 @@ const userBookPayload = z.object({
   pausedAt: z.number().int().nullable().optional(),
   pausedNote: z.string().max(2000).nullable().optional(),
   abandonedAt: z.number().int().nullable().optional(),
-  moodTags: z.array(z.string().max(60)).max(50).nullable().optional(),
   personalNotes: z.string().max(20_000).nullable().optional(),
 });
 

@@ -18,15 +18,3 @@ syncRoutes.post("/sync", rateLimit("sync"), async (c) => {
   });
   return c.json({ results });
 });
-
-syncRoutes.get("/sync", async (c) => {
-  const session = requireSession(c);
-  const sinceRaw = c.req.query("since");
-  const since = sinceRaw ? Number(sinceRaw) : 0;
-  const pull = await syncDomain.pullSync(
-    c.get("db"),
-    session.id,
-    Number.isFinite(since) ? since : 0,
-  );
-  return c.json(pull);
-});

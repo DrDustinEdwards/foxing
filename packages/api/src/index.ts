@@ -43,7 +43,6 @@ const PRIVATE_BY_DEFAULT = { "Cache-Control": "private, no-store" } as const;
 /** Without a live layer: nothing is sent, and a socket is refused. */
 const noopHub: ClubLiveHub = {
   async broadcast() {},
-  async disconnect() {},
   async connect() {
     return new Response("Live layer unavailable.", { status: 503 });
   },

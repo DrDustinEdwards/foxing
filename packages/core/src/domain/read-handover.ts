@@ -56,7 +56,13 @@ function handOverStatements(
       .where(and(inRead(clubMembers), eq(clubMembers.userId, toId))),
     db
       .update(clubThreads)
-      .set({ authorId: toId })
+      .set({
+        authorId: toId,
+        // Handed over by a deleted account, a discussion of its own keeps its title and nobody's name.
+        ...(leaving && {
+          authorGone: sql`${clubThreads.chapterId} IS NULL AND ${clubThreads.meetingId} IS NULL`,
+        }),
+      })
       .where(
         and(
           inRead(clubThreads),

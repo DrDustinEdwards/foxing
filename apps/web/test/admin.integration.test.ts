@@ -138,7 +138,13 @@ describe("admin write surface gate + audit log", () => {
     expect((await post("/admin/users/gone/notify", "admin", notice)).status).toBe(404);
     expect(await notices()).toEqual([]);
 
-    expect(await (await post(all, "admin", notice)).json()).toEqual({ recipients: 2 });
+    const { preview, confirm } = (await (await post(all, "admin", notice)).json()) as Preview;
+    expect(preview.summary).toContain("(2)");
+    expect(await notices()).toEqual([]);
+    const other = { ...notice, title: "Other words", confirm: confirm.token };
+    expect((await post(all, "admin", other)).status).toBe(403);
+    const sent = await post(all, "admin", { ...notice, confirm: confirm.token });
+    expect(await sent.json()).toMatchObject({ recipients: 2 });
     expect((await notices()).map((n) => n.userId).sort()).toEqual(["admin", "reader"]);
     expect((await auditRows("notification.broadcast"))[0].actor).toBe("admin");
     expect((await post("/admin/users/reader/notify", "admin", notice)).status).toBe(200);
@@ -234,10 +240,12 @@ describe("an admin's note to a reader, and deleting one", () => {
   });
 
   it("deletes a user, account and email with them, but not the acting admin", async () => {
-    const remove = (id: string) =>
-      callApi(api, `/admin/users/${id}`, { method: "DELETE", user: "admin" });
+    const remove = (id: string, confirm?: string) =>
+      callApi(api, `/admin/users/${id}`, { method: "DELETE", user: "admin", body: { confirm } });
     expect((await remove("admin")).status).toBe(403);
-    expect((await remove("reader")).status).toBe(200);
+    const { confirm } = (await (await remove("reader")).json()) as Preview;
+    expect(await db().select().from(schema.profiles)).toHaveLength(2);
+    expect((await remove("reader", confirm.token)).status).toBe(200);
     expect((await db().select().from(schema.user)).map((u) => u.id)).toEqual(["admin"]);
     expect((await db().select().from(schema.profiles)).map((p) => p.id)).toEqual(["admin"]);
   });

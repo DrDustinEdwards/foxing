@@ -1,14 +1,14 @@
 // A read's own life: draft, published, finished or canceled, with its schedule and its leader. A read is a row of `clubs`. Its
 // state is worked out from its dates and never stored. Seats are in seats.ts; who may see what is read-gate.ts.
 import type { ReadState, UpdateBookClubInput, UpdateReadInput } from "@foxing/types";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { emit, type EventActor } from "../events";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileById } from "../repositories/profiles";
 import * as readsRepo from "../repositories/reads";
 import type { ReadSpan } from "../repositories/reads";
-import { bookRights, books, clubMembers, clubs } from "../schema";
+import { bookRights, books, clubs } from "../schema";
 import { DAY_MS } from "../time";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
@@ -314,7 +314,7 @@ export async function cancelRead(
   readId: string,
   billing: SeatBilling,
   now = new Date(),
-): Promise<{ read: Read; refunds: number; ended: string[] }> {
+): Promise<{ read: Read; refunds: number }> {
   const read = await requireLeader(db, readId, actor.userId);
   if (!read.publishedAt) throw domainErrors.conflict("This read is still a draft.");
   const paid = !!read.priceCents && read.priceKind !== "group";
@@ -330,11 +330,7 @@ export async function cancelRead(
   }
   await readsRepo.endSeats(db, readId, paid ? [...SEATED, ...WAITING] : WAITING, read.creatorId);
   const refunds = await billing.closeReadBilling(readId, "canceled");
-  const ended = await db
-    .select({ userId: clubMembers.userId })
-    .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, readId), eq(clubMembers.status, "ended")));
-  return { read: canceled ?? read, refunds, ended: ended.map((seat) => seat.userId) };
+  return { read: canceled ?? read, refunds };
 }
 
 export async function rotateInviteCode(db: Db, actor: EventActor, readId: string): Promise<string> {

@@ -1,4 +1,4 @@
-// Offline sync. resolveSyncOp is the PURE conflict-resolution core; applySync/pullSync run it against D1. Contract:
+// Offline sync. resolveSyncOp is the PURE conflict-resolution core; applySync runs it against D1. Contract:
 //   - create: insert if absent; a replayed create (client id already present) is an
 //     idempotent no-op. Client nanoids make offline creates safe to replay.
 //   - update: row-level LWW on updated_at -- apply only if the op is at least as new as
@@ -7,18 +7,17 @@
 //     from client_ts on every synced write).
 //   - session: append-only; only create applies, updates/deletes are no-ops.
 //   - delete: idempotent; deleting a missing row is success. A delete older than the row's last change is stale, like an update: the
-//     later change, made on another device, is kept.
+//     later change, made on another device, is kept, and the phone tells the reader so by the answer's reason.
 //   - reader_chapter: no conflict to resolve. The earliest reached and finished times win, so it always applies; it is never deleted.
 //     A synced position (user_book with progress) also records the chapter it is in, as PUT /books/:id/progress does.
 //   - clientTs is clamped to now + 5 minutes, so a wrong clock cannot win every later conflict.
-//   - pull: a server-assigned cursor over a change log written by triggers (migration 0034); deletes come back as keys.
 // Every op is scoped to the session user; payload.user_id is never trusted.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { toDate } from "@dustinedwards/site-runtime/time";
 import type { StructuredCaller } from "../companion/client";
 import { isRefusedRow, type Db } from "../db";
 import type { UserBookStatus } from "../enums";
-import { changeLogRange, changesAfter, syncAdapters, type Existing } from "../repositories/sync";
+import { syncAdapters, type Existing } from "../repositories/sync";
 import { syncPayloadSchemas, type SyncOp } from "../validators/sync";
 import type { readerChapterPayload } from "../validators/chapters";
 import type { z } from "zod";
@@ -288,75 +287,4 @@ export async function applySync(
     }
   }
   return results;
-}
-
-type PulledResource = keyof typeof syncAdapters;
-
-// reader_chapter is push only: a device reads its chapter records with the book's reader page.
-const PULL_RESOURCES: PulledResource[] = [
-  "annotation",
-  "user_book",
-  "session",
-  "vocabulary",
-  "diary",
-];
-
-/** How many pull-log entries one pull reads; `more` says to pull again from the new cursor. */
-const PULL_PAGE = 500;
-
-export type SyncPull = {
-  /** The server-assigned position to send back as `since`. Never a clock time. */
-  cursor: number;
-  /** Rows that exist now, by resource. */
-  changes: Record<string, unknown[]>;
-  /** Keys of rows changed since and gone now (a user_book's key is its book id), by resource. */
-  deleted: Record<string, string[]>;
-  /** True when the device had nothing to go on and `changes` is everything it has. */
-  full: boolean;
-  /** True when the log held more than one page: pull again from `cursor`. */
-  more: boolean;
-};
-
-/**
- * Pull everything after a server-assigned cursor. Triggers on the synced tables log every insert, update and delete with an
- * increasing seq, so a row written late from an offline device, written on the web, or deleted still reaches every device.
- * A cursor of 0, one past the newest seq (a pre-seq millisecond cursor), or one older than the pruned log is a full pull.
- */
-export async function pullSync(db: Db, userId: string, since: number): Promise<SyncPull> {
-  const range = await changeLogRange(db);
-  const stale = !range || since <= 0 || since > range.max || since < range.min - 1;
-  if (stale) {
-    // Read the log's head first: a write that lands during the listing is then sent again by the next pull.
-    const head = range?.max ?? 0;
-    const changes: Record<string, unknown[]> = {};
-    for (const resource of PULL_RESOURCES) {
-      changes[resource] = await syncAdapters[resource].listAll(db, userId);
-    }
-    return { cursor: head, changes, deleted: {}, full: true, more: false };
-  }
-
-  const log = await changesAfter(db, userId, since, PULL_PAGE);
-  const keys = new Map<PulledResource, Set<string>>();
-  for (const entry of log) {
-    const resource = entry.resource as PulledResource;
-    if (!(resource in syncAdapters)) continue;
-    const set = keys.get(resource) ?? new Set<string>();
-    set.add(entry.rowId);
-    keys.set(resource, set);
-  }
-
-  const changes: Record<string, unknown[]> = {};
-  const deleted: Record<string, string[]> = {};
-  for (const resource of PULL_RESOURCES) {
-    const wanted = [...(keys.get(resource) ?? [])];
-    const adapter = syncAdapters[resource];
-    const rows = wanted.length ? await adapter.byKeys(db, userId, wanted) : [];
-    changes[resource] = rows;
-    const present = new Set(rows.map((r) => adapter.keyOf(r as Record<string, unknown>)));
-    const gone = wanted.filter((k) => !present.has(k));
-    if (gone.length) deleted[resource] = gone;
-  }
-
-  const cursor = log.length ? log[log.length - 1].seq : since;
-  return { cursor, changes, deleted, full: false, more: log.length === PULL_PAGE };
 }

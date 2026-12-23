@@ -9,6 +9,7 @@ import {
   MEMBERS_MAY,
   newClubFrom,
 } from "@foxing/client/club-form";
+import { REFUND_FEE } from "@foxing/client/read-form";
 import { pressed } from "@foxing/client/talk-words";
 import { type BookClubCard, type CreateBookClubInput, GENRES } from "@foxing/types";
 import { useState } from "react";
@@ -119,7 +120,7 @@ export function ClubSheet({
           {fields.priceKind === "free" ? null : (
             <TextField
               label="Amount in US dollars"
-              help="Dues need your payouts set up first."
+              help={`Dues need your payouts set up first. ${REFUND_FEE}`}
               keyboardType="decimal-pad"
               maxLength={8}
               value={fields.priceDollars}

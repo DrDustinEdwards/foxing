@@ -24,7 +24,7 @@ import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "../app/context";
 import { loader as ogBook } from "../app/routes/og-book";
-import { callApi, noMoney, seedBook, seedUser, testApi, db } from "./test-api";
+import { callApi, db, json, noMoney, seedBook, seedUser, testApi } from "./test-api";
 
 // The card's drawing is WebAssembly this pool cannot load; what is tested is whose book gets one.
 vi.mock("../app/lib/og.server", () => ({ ogCard: async () => new Response("card") }));
@@ -470,14 +470,14 @@ describe("uploaded books", () => {
     await unpackUpload(db(), env.MEDIA, gone.bookId);
     await unpackUpload(db(), env.MEDIA, kept.bookId);
 
-    const res = await testApi({ checkAdminAccess: async () => true }).fetch(
-      new Request("https://test.local/admin/users/up-leaving", {
+    const erase = (confirm?: string) =>
+      callApi(testApi({ checkAdminAccess: async () => true }), "/admin/users/up-leaving", {
         method: "DELETE",
-        headers: { "x-test-user": "admin" },
-      }),
-      env as never,
-    );
-    expect(res.status).toBe(200);
+        user: "admin",
+        body: { confirm },
+      });
+    const asked = await json<{ confirm: { token: string } }>(erase());
+    expect((await erase(asked.confirm.token)).status).toBe(200);
 
     expect(await keys(gone.slug)).toEqual([]);
     expect(await env.MEDIA.head(`reader/${kept.slug}/manifest.json`)).not.toBeNull();

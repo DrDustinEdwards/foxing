@@ -129,7 +129,7 @@ async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.
     isPinned: t.isPinned,
     hasSpoilers: t.hasSpoilers,
     // A chapter's own thread belongs to the read, not to a person.
-    author: t.chapterId ? null : (people.get(t.authorId) ?? null),
+    author: t.chapterId || t.authorGone ? null : (people.get(t.authorId) ?? null),
     postCount: postCount.get(t.id) ?? 0,
     unread: unread.has(t.id),
     createdAt: t.createdAt.getTime(),

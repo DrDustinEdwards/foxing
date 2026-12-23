@@ -10,7 +10,7 @@ import {
   AdminSearch,
 } from "~/components/admin/admin-form";
 import { FormError } from "~/components/ui";
-import { DeleteButton } from "~/components/admin/confirm-change";
+import { useAdminChange } from "~/components/admin/confirm-change";
 import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-clubs";
 import { noindexPageMeta } from "~/lib/seo";
@@ -50,6 +50,7 @@ function ClubRow({
   onDone: () => void;
 }) {
   const { pending, error, run } = useAdminAction({ onDone });
+  const erase = useAdminChange({ onDone });
 
   return (
     <AdminRow
@@ -84,11 +85,20 @@ function ClubRow({
           >
             {club.isVerified ? "Unverify" : "Verify"}
           </AdminButton>
-          <DeleteButton path={`/clubs/${club.id}`} name={club.name} onDone={onDone} />
+          <AdminButton
+            variant="danger"
+            pending={erase.pending}
+            onClick={() =>
+              void erase.request({ path: `/clubs/${club.id}`, method: "DELETE", label: "Delete" })
+            }
+          >
+            Delete
+          </AdminButton>
         </>
       }
     >
-      <FormError error={error} />
+      <FormError error={error ?? erase.error} />
+      {erase.dialog}
     </AdminRow>
   );
 }

@@ -1,6 +1,6 @@
 // Lists are of catalog books alone; the reads of one book (getBookByIdOrSlug, getBookById) return any kind its viewer may see, and
 // the caller decides. Readability is derived (catalog AND epub_url), never a column.
-import { and, asc, type Column, desc, eq, gt, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, type Column, desc, eq, gt, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { pageEnvelope } from "capsomer/behavior/pagination";
 import { clampPageSize } from "./page-size";
@@ -229,7 +229,7 @@ export async function getRelatedBooks(db: Db, book: Book, limit = 6): Promise<Bo
 type RelatedRow = Parameters<typeof toCard>[0];
 
 export async function getNextInSeries(db: Db, book: Book): Promise<BookCard | null> {
-  if (!book.seriesName || book.seriesOrder == null) return null;
+  if (!book.seriesName) return null;
   const rows = await db
     .select(CARD_COLUMNS)
     .from(books)
@@ -237,10 +237,11 @@ export async function getNextInSeries(db: Db, book: Book): Promise<BookCard | nu
       and(
         eq(books.seriesName, book.seriesName),
         eq(books.sourceType, "catalog"),
-        gt(books.seriesOrder, book.seriesOrder),
+        ne(books.id, book.id),
+        book.seriesOrder == null ? undefined : gt(books.seriesOrder, book.seriesOrder),
       ),
     )
-    .orderBy(asc(books.seriesOrder))
+    .orderBy(sql`${books.seriesOrder} ASC NULLS LAST`)
     .limit(1);
   return rows[0] ? toCard(rows[0]) : null;
 }

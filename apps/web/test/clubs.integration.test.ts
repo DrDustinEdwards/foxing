@@ -21,7 +21,6 @@ function captureHub(): {
       async connect() {
         return new Response(null, { status: 101 });
       },
-      async disconnect() {},
     },
   };
 }

@@ -11,7 +11,7 @@ import {
   useAdminAction,
 } from "~/components/admin/admin-form";
 import { FormError } from "~/components/ui";
-import { DeleteButton, SuspendButton, useRoleChange } from "~/components/admin/confirm-change";
+import { SuspendButton, useAdminChange } from "~/components/admin/confirm-change";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-user-detail";
 import { noindexPageMeta } from "~/lib/seo";
@@ -56,7 +56,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
 export default function AdminUserDetail({ loaderData }: Route.ComponentProps) {
   const { user, stats } = loaderData;
   const revalidator = useRevalidator();
-  const suspend = useRoleChange({ onDone: () => void revalidator.revalidate() });
+  const suspend = useAdminChange({ onDone: () => void revalidator.revalidate() });
   const genres = user.favoriteGenres?.length
     ? user.favoriteGenres.map(catalogRepo.genreLabel).join(", ")
     : "None set";
@@ -125,7 +125,8 @@ function OperatorControls({
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const { pending, error, run } = useAdminAction({ onDone: () => void revalidator.revalidate() });
-  const tier = useRoleChange({ onDone: () => void revalidator.revalidate() });
+  const tier = useAdminChange({ onDone: () => void revalidator.revalidate() });
+  const erase = useAdminChange({ onDone: () => void navigate("/admin/users") });
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [notifySent, setNotifySent] = useState(false);
@@ -152,11 +153,11 @@ function OperatorControls({
             <AdminButton
               pending={tier.pending}
               onClick={() =>
-                void tier.request(
-                  `/users/${userId}/tier`,
-                  { tier: isPlus ? "free" : "plus" },
-                  isPlus ? "Downgrade to Free" : "Upgrade to Plus",
-                )
+                void tier.request({
+                  path: `/users/${userId}/tier`,
+                  body: { tier: isPlus ? "free" : "plus" },
+                  label: isPlus ? "Downgrade to Free" : "Upgrade to Plus",
+                })
               }
             >
               {isPlus ? "Downgrade to Free" : "Upgrade to Plus"}
@@ -221,13 +222,22 @@ function OperatorControls({
           <p className="cap-text" data-size="tiny" data-tone="muted" data-face="ui">
             Permanently erases this account and all of its data.
           </p>
-          <DeleteButton
-            path={`/users/${userId}`}
-            name={`@${username}`}
-            body="This erases the account and all of its data. It cannot be undone."
-            typeToConfirm={username}
-            onDone={() => void navigate("/admin/users")}
-          />
+          <AdminButton
+            variant="danger"
+            pending={erase.pending}
+            onClick={() =>
+              void erase.request({
+                path: `/users/${userId}`,
+                method: "DELETE",
+                label: "Delete",
+                typeToConfirm: username,
+              })
+            }
+          >
+            Delete
+          </AdminButton>
+          <FormError error={erase.error} />
+          {erase.dialog}
         </div>
       </div>
     </AdminCard>

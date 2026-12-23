@@ -134,6 +134,7 @@ export interface ReadThreadItem {
   ofMeeting: boolean;
   isPinned: boolean;
   hasSpoilers: boolean;
+  /** Null on a chapter's own thread, and where whoever started it has deleted their account. */
   author: ProfileSummary | null;
   postCount: number;
   /** Someone else has written here since the viewer last opened it. Always false without a seat. */

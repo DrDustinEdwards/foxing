@@ -25,7 +25,7 @@ export function Field({
   );
 }
 
-export const Help = ({ id, children }: { id: string; children: React.ReactNode }) => (
+export const Help = ({ id, children }: { id?: string; children: React.ReactNode }) => (
   <p id={id} className="cap-text" data-size="small" data-tone="dim" data-face="ui">
     {children}
   </p>

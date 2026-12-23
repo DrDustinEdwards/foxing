@@ -442,14 +442,14 @@ describe("the compiled EPUB", () => {
     return { book, one: one!, second: second! };
   }
 
-  it("holds the ready chapters, Foxing Press and the rights statement, under a version that changes when the book does", async () => {
+  it("holds the ready chapters and the rights statement, under a version that changes when the book does", async () => {
     const { book, one } = await two();
     const res = await call(`/releases/${book.id}/epub`, { user: "writer" });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/epub+zip");
     const zip = await JSZip.loadAsync(await res.arrayBuffer());
     const opf = await zip.file("package.opf")!.async("string");
-    expect(opf).toContain("Foxing Press");
+    expect(opf).not.toContain("Foxing Press");
     expect(opf).toContain(RIGHTS.statement);
     expect(Object.keys(zip.files).filter((f) => /ch-.*\.xhtml$/.test(f))).toHaveLength(2);
     expect(zip.file(`ch-${one.id}.xhtml`)).not.toBeNull();

@@ -328,7 +328,10 @@ async function erasureStatements(
       .where(and(eq(clubPolls.createdBy, userId), stays(clubPolls.clubId, userId))),
     db
       .update(clubThreads)
-      .set({ authorId: leaderOf(clubThreads.clubId) })
+      .set({
+        authorId: leaderOf(clubThreads.clubId),
+        authorGone: sql`${clubThreads.meetingId} IS NULL`,
+      })
       .where(
         and(
           eq(clubThreads.authorId, userId),

@@ -16,7 +16,6 @@ const hub: ClubLiveHub = {
   async connect() {
     return new Response(null, { status: 101 });
   },
-  async disconnect() {},
 };
 const api = testApi({ resolveHub: () => hub });
 const call = (path: string, init: Parameters<typeof callApi>[2] = {}) => callApi(api, path, init);

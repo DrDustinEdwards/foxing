@@ -14,11 +14,10 @@ import type {
 import type { ReadLiveMessage } from "@foxing/types";
 
 // The live-layer seam. `broadcast` runs AFTER the D1 write commits; `connect` upgrades a membership-checked request to the club's
-// ClubRoom socket. The DO is fan-out only and never writes D1.
+// ClubRoom socket. The DO is fan-out only and never writes D1; before each send it closes the socket of anyone whose seat has ended.
 export type ClubLiveHub = {
   broadcast: (clubId: string, message: ReadLiveMessage) => Promise<void>;
   connect: (clubId: string, userId: string, request: Request) => Promise<Response>;
-  disconnect: (clubId: string, userId: string) => Promise<void>;
 };
 
 // RoomEnv: the three REALTIMEKIT_ secrets of the video rooms (core video/client.ts). Any one unset: no room opens.

@@ -232,7 +232,11 @@ describe("a read's money", () => {
     expect((await call(f, "DELETE", "/reads/r1", "leader")).status).toBe(409);
     await db().update(schema.clubs).set({ priceCents: null, priceKind: null });
     await adult("admin");
-    expect((await call(f, "DELETE", "/admin/clubs/r1", "admin")).status).toBe(200);
+    const asked = await call(f, "DELETE", "/admin/clubs/r1", "admin");
+    expect(f.asked.refunds).toEqual([]);
+    const { confirm } = (await asked.json()) as { confirm: { token: string } };
+    const body = { confirm: confirm.token };
+    expect((await call(f, "DELETE", "/admin/clubs/r1", "admin", body)).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 1000 }]);
   });
 

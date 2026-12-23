@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { resetDb } from "@dustinedwards/devkit/d1";
+import { tableNames } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BACKUP_EXCLUDE } from "../app/lib/backup-checks";
 import {
@@ -137,7 +138,17 @@ describe("nightly backup", () => {
 
     const written = await keys();
     expect(written.some((k) => k.endsWith("/_complete.json"))).toBe(true);
-    for (const t of ["user", "profiles", "books", "annotations", "journal_posts", "books_search"]) {
+    const excluded: readonly string[] = BACKUP_EXCLUDE;
+    const dumped = tableNames.filter((t) => !excluded.includes(t));
+    expect(dumped).toEqual(
+      expect.arrayContaining([
+        "conversations",
+        "messages",
+        "report_copies",
+        "writer_recommendations",
+      ]),
+    );
+    for (const t of [...dumped, "books_search"]) {
       expect(written.some((k) => k.endsWith(`/${t}.json`))).toBe(true);
     }
     for (const t of BACKUP_EXCLUDE) {

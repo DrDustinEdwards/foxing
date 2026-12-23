@@ -11,6 +11,7 @@ import {
   type ReadFields as Fields,
   momentFrom,
   momentText,
+  REFUND_FEE,
 } from "@foxing/client/read-form";
 import { Button } from "@/components/ui/button";
 import { MomentField } from "@/components/ui/moment-field";
@@ -211,6 +212,7 @@ export function ReadFields({
         <TextField
           short
           label="US dollars"
+          help={REFUND_FEE}
           keyboardType="decimal-pad"
           maxLength={8}
           value={fields.priceDollars}

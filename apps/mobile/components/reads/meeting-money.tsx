@@ -3,6 +3,7 @@
 // to a card: those open the website's checkout.
 import { keys, useMeetingCheckout, useSetMeetingMoney } from "@foxing/client";
 import { meetingMoneyDraft, meetingMoneyFrom, meetingMoneyLine } from "@foxing/client/money-forms";
+import { REFUND_FEE } from "@foxing/client/read-form";
 import { money } from "@foxing/client/read-words";
 import { storePriceCents } from "@foxing/core/billing/config";
 import type { ReadMeeting } from "@foxing/types";
@@ -48,7 +49,7 @@ function MoneySheet({ m, onClose }: { m: ReadMeeting; onClose: () => void }) {
       />
       <TextField
         label={draft.shared ? "The whole cost in US dollars" : "Ticket price in US dollars"}
-        help={draft.shared ? undefined : "Empty for none."}
+        help={draft.shared ? undefined : `Empty for none. ${REFUND_FEE}`}
         keyboardType="decimal-pad"
         value={draft.amount}
         onChangeText={(amount) => edit({ amount })}

@@ -234,6 +234,29 @@ describe("the screen on shared writing", () => {
     expect(await open()).toHaveLength(0);
   });
 
+  it("takes a review held after an edit out of the feed, and brings its line back when it is let through", async () => {
+    const { entry } = await json<{ entry: { id: string } }>(
+      call("/diary", {
+        method: "POST",
+        user: "bob",
+        body: { bookId: "b1", review: "Kind words", visibility: "public" },
+      }),
+    );
+    const line = async () => (await db().select().from(schema.activityEvents))[0]?.visibility;
+    expect(await line()).toBe("public");
+    await call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body: { review: "SELL" } });
+    expect(await line()).toBe("private");
+    const { items } = await json<{ items: { id: string }[] }>(
+      call("/admin/reports", { user: "admin" }),
+    );
+    await call(`/admin/reports/${items[0].id}`, {
+      method: "POST",
+      user: "admin",
+      body: { status: "dismissed" },
+    });
+    expect(await line()).toBe("public");
+  });
+
   it("holds a shared review and a shared note, and never reads a private one", async () => {
     const { entry } = await heldReview();
     const d = db();

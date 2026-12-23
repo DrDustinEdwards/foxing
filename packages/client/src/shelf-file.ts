@@ -28,9 +28,9 @@ function firstAuthor(raw: string, commaSeparates: boolean): string {
   return last && rest ? `${rest} ${last}` : first;
 }
 
-/** Noon where the reader is on the day the file names, so it is that day, and that year, wherever they count it from; never ahead of now. */
+/** Noon where the reader is on the day the file names (the first of the month when it names no day), so it is that day, and that year, wherever they count it from; never ahead of now. */
 function dayOf(date: string): number | undefined {
-  const [y, m, d] = date.split(/[-/]/).map(Number);
+  const [y, m = 1, d = 1] = date.split(/[-/T ]/).map(Number);
   const at = new Date(y, m - 1, d, 12).getTime();
   return at > 0 ? Math.min(at, Date.now()) : undefined;
 }

@@ -133,6 +133,7 @@ export const clubThreads = sqliteTable(
     clubId: cascadeFk("club_id", () => clubs.id),
     bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
     authorId: cascadeFk("author_id", () => user.id),
+    authorGone: bool("author_gone").notNull().default(false), // its writer deleted their account; author_id is the leader's
     type: text("type").notNull().default("discussion"), // discussion | announcement
     title: text("title").notNull(),
     chapterId: text("chapter_id").references(() => bookChapters.id, { onDelete: "set null" }), // a chapter's own thread

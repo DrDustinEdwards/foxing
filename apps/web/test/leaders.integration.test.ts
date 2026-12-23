@@ -5,8 +5,12 @@ import {
   DISPUTE_FEE_CENTS,
   LEADER_SHARE_PERCENT,
   MIN_PAYOUT_CENTS,
+  PAYOUT_AT_LEAST_DAYS,
 } from "@foxing/core/billing/config";
 import { eq } from "drizzle-orm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type Fake,
@@ -22,6 +26,7 @@ import {
   startSeat,
   sweep,
 } from "./money";
+import Terms from "../app/routes/terms";
 import { callApi, seedUser, DAY, db, json, seatOf, wipe } from "./test-api";
 
 /** Stripe says the school's invoice for 30 seats is paid, with this much charged at Stripe; the class then has its seats. */
@@ -229,6 +234,23 @@ describe("a leader", () => {
     expect(LEADER_MONEY_WORDS.keeps).toContain("keep " + LEADER_SHARE_PERCENT + "%");
     expect(LEADER_MONEY_WORDS.paidOut).toContain(dollars(MIN_PAYOUT_CENTS) + " or more");
     expect(LEADER_MONEY_WORDS.givenBack).toContain(dollars(DISPUTE_FEE_CENTS) + " more");
+  });
+
+  it("is promised in the terms what the money code does; a change there needs 30 days' notice first", () => {
+    const router = createMemoryRouter([{ id: "root", path: "/", Component: Terms }]);
+    const text = renderToStaticMarkup(createElement(RouterProvider, { router }))
+      .replaceAll("&#x27;", "'")
+      .replaceAll(/<[^>]+>/g, "");
+    for (const promise of [
+      "You get 90% of what is left and Foxing keeps 10%.",
+      "can change the 90% share",
+      "when you are owed $50 or more",
+      "the bank's $15 dispute fee",
+      "in full for seven days, if you",
+      "your money back within seven days if",
+    ])
+      expect(text).toContain(promise);
+    expect(PAYOUT_AT_LEAST_DAYS).toBe(365); // "paid at least once a year"
   });
 
   it("is paid less than the minimum once a year has passed with no payout", async () => {

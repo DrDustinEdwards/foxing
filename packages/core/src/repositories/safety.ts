@@ -19,6 +19,7 @@ import { inList, type Db } from "../db";
 import { SEATED } from "../domain/membership";
 import { CHILD_SAFETY, type ReportTarget } from "../enums";
 import {
+  activityEvents,
   annotations,
   blocks,
   closeFriends,
@@ -274,7 +275,7 @@ export async function retextHeld(db: Db, type: Screened, id: string, by: string,
  * screen's own child safety report on it is open: only an admin answers that.
  */
 export async function release(db: Db, target: Target) {
-  await Promise.all(releaseStmts(db, target));
+  for (const stmt of releaseStmts(db, target)) await stmt;
 }
 
 function releaseStmts(db: Db, target: Target) {
@@ -290,6 +291,23 @@ function releaseStmts(db: Db, target: Target) {
           sql`NOT EXISTS (SELECT 1 FROM reports WHERE ${and(on(target), eq(reports.reason, CHILD_SAFETY), heldByScreen)})`,
         ),
       ),
+    // A review's feed line went private with it (domain/diary.ts updateEntry). One still held changes nothing.
+    ...(target.targetType === "book_review"
+      ? [
+          db
+            .update(activityEvents)
+            .set({ visibility: diaryEntries.visibility })
+            .from(diaryEntries)
+            .where(
+              and(
+                eq(diaryEntries.id, target.targetId),
+                isNull(diaryEntries.heldAt),
+                eq(activityEvents.userId, diaryEntries.userId),
+                eq(activityEvents.targetId, diaryEntries.id),
+              ),
+            ),
+        ]
+      : []),
   ];
 }
 

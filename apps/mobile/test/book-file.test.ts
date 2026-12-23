@@ -12,6 +12,7 @@ let sent: Record<string, string> = {};
 
 vi.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "doc/",
+  documentDirectory: "old/",
   getInfoAsync: async (path: string) => ({ exists: files.has(path) }),
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async (dir: string) =>
@@ -139,12 +140,13 @@ test("a first download that hangs fails instead of waiting for ever", async () =
   expect(await opening).toContain("too long");
 });
 
-test("a book the reader may no longer open is deleted", async () => {
+test("a book the reader may no longer open stays while it is open and is deleted at the next open", async () => {
   files.set(file, "old book").set(`${file}.etag`, '"v1"');
   answer = { status: 404, headers: {} };
   await open();
-  expect(files.size).toBe(0);
+  expect(files.get(file)).toBe("old book");
   await expect(open()).rejects.toThrow("not on your shelf");
+  expect(files.size).toBe(0);
 });
 
 test("sign-out deletes every reader's files, and a download still running keeps nothing", async () => {
@@ -152,6 +154,7 @@ test("sign-out deletes every reader's files, and a download still running keeps 
   const opening = ensureBookFile(key).catch((e: Error) => e.message);
   await new Promise((done) => setTimeout(done));
   files.set("doc/books/reader-2/book-1.epub", "theirs");
+  files.set("old/books/reader-2/book-1.epub", "an earlier build's copy");
   await clearBookFiles();
   finish({ status: 200, headers: BOOK });
   expect(await opening).toContain("signed out");

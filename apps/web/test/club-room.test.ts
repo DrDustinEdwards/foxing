@@ -1,14 +1,19 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
+import { schema } from "@foxing/core";
 import { PING_FRAME, PONG_FRAME } from "@foxing/types";
-import type { ClubRoom } from "../workers/club-room";
+import { eq } from "drizzle-orm";
+import { type ClubRoom, clubRoomHub } from "../workers/club-room";
+import { seedPeople, seedRelease } from "./read-fixture";
+import { db } from "./test-api";
+
+const ns = (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM;
 
 // The ClubRoom must register the keepalive pair with the runtime so an idle room
 // hibernates through pings. The runtime matches the request frame byte for byte, so
 // the pair has to be the exact frame the browser hook sends.
 describe("ClubRoom keepalive", () => {
   it("answers the client's exact ping frame with a runtime pong", async () => {
-    const ns = (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM;
     const pair = await runInDurableObject(ns.getByName("club-keepalive"), (_room, state) =>
       state.getWebSocketAutoResponse(),
     );
@@ -20,13 +25,16 @@ describe("ClubRoom keepalive", () => {
     expect(JSON.parse(PONG_FRAME)).toEqual({ t: "pong" });
   });
 
-  it("closes a removed member's socket, keeps the others and tells them who is left", async () => {
-    const ns = (env as unknown as { CLUB_ROOM: DurableObjectNamespace<ClubRoom> }).CLUB_ROOM;
-    const room = ns.getByName("club-removal");
+  it("closes the socket of a seat that ended, however it ended, and tells the others who is left", async () => {
+    await seedPeople(["writer", "co", "ben"]);
+    await seedRelease([{ userId: "ben" }]);
+    const hub = clubRoomHub(ns);
     const join = async (uid: string) => {
-      const res = await room.fetch(`https://room/?uid=${uid}`, {
-        headers: { Upgrade: "websocket" },
-      });
+      const res = await hub.connect(
+        "read",
+        uid,
+        new Request("https://room/", { headers: { Upgrade: "websocket" } }),
+      );
       const socket = res.webSocket!;
       const heard: string[] = [];
       const closed = new Promise<number>((done) =>
@@ -38,12 +46,15 @@ describe("ClubRoom keepalive", () => {
       socket.accept();
       return { heard, closed };
     };
-    const kept = await join("ana");
+    const kept = await join("writer");
     const removed = await join("ben");
-    await room.disconnect("ben");
+    await db().delete(schema.clubMembers).where(eq(schema.clubMembers.userId, "ben"));
+    await hub.broadcast("read", { t: "seat" });
     expect(await removed.closed).toBe(1008);
-    await room.broadcast({ t: "presence", users: ["marker"] });
-    await vi.waitFor(() => expect(kept.heard.at(-1)).toContain("marker"));
-    expect(JSON.parse(kept.heard.at(-2)!)).toEqual({ t: "presence", users: ["ana"] });
+    expect(removed.heard.join()).not.toContain("seat");
+    await vi.waitFor(() => expect(kept.heard.join()).toContain("seat"));
+    await db().delete(schema.clubs).where(eq(schema.clubs.id, "read"));
+    await hub.broadcast("read", { t: "seat" });
+    expect(await kept.closed).toBe(1008);
   });
 });

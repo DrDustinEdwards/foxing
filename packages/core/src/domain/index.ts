@@ -62,7 +62,7 @@ export type {
 
 export * as syncDomain from "./sync";
 export { resolveSyncOp } from "./sync";
-export type { SyncDecision, SyncOpResult, SyncPull } from "./sync";
+export type { SyncDecision, SyncOpResult } from "./sync";
 
 export * as dailyMessage from "./daily-message";
 export { planDelivery } from "./push";

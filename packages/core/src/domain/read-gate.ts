@@ -118,6 +118,18 @@ function seatIn(read: ReadRow, member: SeatRow) {
   return { leads, seat };
 }
 
+/** Which of these people may still hear a read's talk: anyone on a book's own talk page, and in a group whoever has a seat now. */
+export async function stillIn(db: Db, readId: string, userIds: string[]): Promise<Set<string>> {
+  const [read] = await db.select().from(clubs).where(eq(clubs.id, readId));
+  if (!read) return new Set();
+  if (read.isForum) return new Set(userIds);
+  const members = await db
+    .select()
+    .from(clubMembers)
+    .where(and(eq(clubMembers.clubId, readId), inList(clubMembers.userId, userIds)));
+  return new Set(members.filter((m) => seatIn(read, m).seat).map((m) => m.userId));
+}
+
 /** A ready chapter's time has come by `until`. A self-paced read has no times. */
 export const hasOpened = (selfPaced: boolean, opensAt: Date | null, until: Date): boolean =>
   selfPaced || (!!opensAt && opensAt <= until);

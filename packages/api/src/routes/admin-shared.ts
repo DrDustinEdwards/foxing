@@ -1,5 +1,12 @@
 import { adminRepo } from "@foxing/core";
 import type { Context } from "hono";
+import { z } from "zod";
+import {
+  type AdminChange,
+  CONFIRM_TOKEN_PATTERN,
+  mintConfirmation,
+  redeemConfirmation,
+} from "../admin-confirm";
 import { errors } from "../error";
 import { requireSession } from "../http";
 import type { Env, SessionUser } from "../types";
@@ -19,6 +26,7 @@ export async function requireNotAdmin(c: Context<Env>, admin: SessionUser, id: s
   const target = await adminRepo.getUserDetail(c.get("db"), id, c.env);
   if (!target) throw errors.notFound("No user with that id.");
   if (target.isAdmin) throw errors.forbidden("You cannot do this to an admin's account from here.");
+  return target;
 }
 
 // Record every admin write, after the mutation commits, so the log shows applied changes only.
@@ -29,4 +37,46 @@ export async function audit(c: Context<Env>, action: string, params: Record<stri
     actor: c.get("session")?.id ?? null,
     sourceIp: c.req.header("CF-Connecting-IP") ?? null,
   });
+}
+
+export const confirmToken = z.string().regex(CONFIRM_TOKEN_PATTERN).optional();
+
+/**
+ * Every admin action that cannot be taken back, or changes what a reader may do, is preview then perform: without `confirm` nothing
+ * changes, and the answer is what would happen plus a single-use token bound to that change (admin-confirm.ts). The second request acts
+ * only while the target still holds the previewed state, and is recorded under the actor.
+ */
+export async function previewOrPerform(
+  c: Context<Env>,
+  confirm: string | undefined,
+  {
+    target,
+    summary,
+    auditAction,
+    apply,
+    ...change
+  }: Pick<AdminChange, "kind" | "from" | "to"> & {
+    target: { id: string } & Record<string, unknown>;
+    summary: string;
+    auditAction: string;
+    /** Does it and answers what the audit log keeps, or null when the target changed after the preview. */
+    apply: (from: AdminChange["from"]) => Promise<Record<string, unknown> | null>;
+  },
+) {
+  const claims = { ...change, actor: requireAdmin(c).id, target: target.id };
+  if (!confirm)
+    return c.json({
+      preview: { target, ...change, summary },
+      confirm: await mintConfirmation(c.env.BETTER_AUTH_SECRET, claims),
+    });
+  const { from } = await redeemConfirmation(c.env.BETTER_AUTH_SECRET, c.env.APP_KV, confirm, {
+    actor: claims.actor,
+    target: claims.target,
+    kind: claims.kind,
+    to: claims.to,
+  });
+  const done = await apply(from);
+  if (!done) throw errors.conflict("This changed after the preview. Preview it again.");
+  await audit(c, auditAction, done);
+  return c.json({ ok: true, ...done });
 }

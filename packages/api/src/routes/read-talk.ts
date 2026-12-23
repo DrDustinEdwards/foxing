@@ -55,19 +55,6 @@ export async function tellRead(c: Context<Env>, readId: string, live: ReadLiveMe
   }
 }
 
-/** Closes the live sockets of people whose seat ended, by the same rule: the write stands whatever the room does. */
-export const disconnect = (c: Context<Env>, seats: { readId: string; userId: string }[]) =>
-  Promise.all(
-    seats.map(({ readId, userId }) =>
-      c
-        .get("hub")
-        .disconnect(readId, userId)
-        .catch((error: unknown) =>
-          logEvent("read_disconnect_failed", { read_id: readId, error }, { level: "error" }),
-        ),
-    ),
-  );
-
 // A seat is checked before the upgrade, so nobody without one gets a socket into the read's room.
 readTalkRoutes.get("/reads/:id/live", async (c) => {
   const session = requireSession(c);

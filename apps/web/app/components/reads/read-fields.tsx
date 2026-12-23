@@ -5,6 +5,7 @@ import {
   JOINING_HELP,
   NEW_READ,
   QUESTIONS_MAX,
+  REFUND_FEE,
 } from "@foxing/client/read-form";
 import type { BookRef, ReadInfo, ReadPace } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -203,9 +204,10 @@ export function ReadFields({
           />
         </Field>
         {priceKind === "free" ? null : (
-          <Field id="priceDollars" label="US dollars">
+          <Field id="priceDollars" label="US dollars" help={REFUND_FEE}>
             <input
               id="priceDollars"
+              aria-describedby="priceDollars-help"
               name="priceDollars"
               type="number"
               min={1}

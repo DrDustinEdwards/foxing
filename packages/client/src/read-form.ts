@@ -8,6 +8,9 @@ import type {
   UpdateReadInput,
 } from "@foxing/types";
 
+/** Said wherever a leader sets a price. */
+export const REFUND_FEE = "A refund takes back your share and the card fee on it.";
+
 export const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
 /** The chosen book. Only its id is sent; the phone keeps the title and author to show. */

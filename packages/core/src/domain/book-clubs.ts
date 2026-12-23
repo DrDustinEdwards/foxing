@@ -270,7 +270,7 @@ export async function requireFreeToGo(db: Db, club: Row, userId: string): Promis
 
 /**
  * A member left a club, or was removed from it: their seat in each of its unfinished reads goes the same way. Returns the reads
- * left, for the route to close their live sockets.
+ * left.
  */
 export async function memberLeft(
   db: Db,

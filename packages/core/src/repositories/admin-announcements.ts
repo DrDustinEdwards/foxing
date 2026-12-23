@@ -21,6 +21,9 @@ export async function sendNotice(
   return meta.changes;
 }
 
+/** How many readers a notice to everyone reaches. */
+export const countNoticeReaders = (db: Db) => db.$count(profiles, eq(profiles.isSuspended, false));
+
 export type Announcement = typeof announcements.$inferSelect;
 
 export async function listAnnouncements(db: Db): Promise<Announcement[]> {

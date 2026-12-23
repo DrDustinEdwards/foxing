@@ -246,7 +246,7 @@ export async function leaveRead(
   readId: string,
   billing: SeatBilling,
   keepWriting = true,
-): Promise<string[]> {
+): Promise<void> {
   const read = await requireClub(db, readId);
   const seat = await clubsRepo.getMembership(db, readId, actor.userId);
   if (!seat) throw domainErrors.notFound("Read not found.");
@@ -265,7 +265,6 @@ export async function leaveRead(
   });
   const left = [readId, ...(await memberLeft(db, read, actor.userId, "left", billing))];
   if (!keepWriting) await takeDownOwn(db, actor.userId, left);
-  return left;
 }
 
 /**

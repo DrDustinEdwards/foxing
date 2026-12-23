@@ -15,12 +15,14 @@ import {
   meetingMoneyLine,
   typedCents,
 } from "@foxing/client/money-forms";
+import { REFUND_FEE } from "@foxing/client/read-form";
 import { money, priceWords } from "@foxing/client/read-words";
 import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { useAsksForm } from "../reads/join-asks";
 import { FormError } from "../ui";
 import { AdultStep, TO_PAY } from "~/components/adult-step";
+import { Help } from "../form-fields";
 import { typedIn } from "~/lib/read-form";
 
 export const leave = (order: CheckoutResult | undefined) => {
@@ -148,7 +150,9 @@ function MoneyForm({ meeting, onSaved }: { meeting: ReadMeeting; onSaved: () => 
             className="cap-input"
           />
         </>
-      ) : null}
+      ) : (
+        <Help>{REFUND_FEE}</Help>
+      )}
       <button type="submit" className="cap-btn" data-size="sm" disabled={set.pending}>
         Save
       </button>

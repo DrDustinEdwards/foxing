@@ -33,7 +33,7 @@ export async function banSeat(
   targetUserId: string,
   reason: string | undefined,
   billing: SeatBilling,
-): Promise<{ seat: Seat; gone: string[] }> {
+): Promise<Seat> {
   const target = await actOn(db, actor, readId, targetUserId);
   const read = await requireClub(db, readId);
   await requireFreeToGo(db, read, targetUserId);
@@ -48,8 +48,8 @@ export async function banSeat(
     shareEmail: false,
     shareEmailAt: null,
   });
-  const gone = [readId, ...(await memberLeft(db, read, targetUserId, "banned", billing))];
-  return { seat: seat as Seat, gone };
+  await memberLeft(db, read, targetUserId, "banned", billing);
+  return seat as Seat;
 }
 
 /** Lifts a ban: back to `left`, never straight to a seat, so a paid seat is paid for again. */

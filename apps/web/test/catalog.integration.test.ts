@@ -77,6 +77,15 @@ describe("catalog search", () => {
     expect(res.books[0]?.slug).toBe("the-brothers-karamazov-dostoyevsky");
   });
 
+  it("finds a title by a word too short for the index, and clamps a page past the end", async () => {
+    await seedBook("oz", { title: "The Wizard of Oz", author: "L. Frank Baum" });
+    const oz = await catalogRepo.searchCatalog(db(), "Oz", { page: 9 });
+    expect(oz).toMatchObject({ total: 1, page: 1, pageCount: 1, fuzzy: false });
+    expect(oz.books.map((b) => b.title)).toEqual(["The Wizard of Oz"]);
+    expect((await catalogRepo.suggest(db(), "of")).map((b) => b.id)).toEqual(["oz"]);
+    expect((await catalogRepo.searchCatalog(db(), "zz")).books).toEqual([]);
+  });
+
   it("excludes community books from search", async () => {
     const res = await catalogRepo.searchCatalog(db(), "Community");
     expect(res.books).toHaveLength(0);
@@ -131,6 +140,14 @@ describe("author search + starter set", () => {
       { author: "Jane Austen", authorSlug: "jane-austen", bookCount: 2 },
       { author: "Caroline Austen", authorSlug: "caroline-austen", bookCount: 1 },
     ]);
+  });
+
+  it("finds an accented name typed with or without its accents", async () => {
+    await seedBook("z1", { author: "Émile Zola", authorSlug: "emile-zola" });
+    for (const q of ["émile", "Emile Zola", "ÉMILE"])
+      expect((await catalogRepo.searchAuthors(db(), q)).map((a) => a.author)).toEqual([
+        "Émile Zola",
+      ]);
   });
 
   it("never surfaces community authors", async () => {

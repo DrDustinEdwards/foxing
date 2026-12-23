@@ -4,7 +4,8 @@
 //
 // Removed: script, iframe, frame, frameset, object, embed, applet, base, form, meta refresh,
 // SVG animate and set (they can rewrite an href after the check), processing instructions, and
-// a doctype's own declarations (an entity can hold markup nothing here would see). Every on*
+// a doctype's own declarations (an entity can hold markup nothing here would see; one that names a
+// character outside ASCII, a dash or an accented letter, is written out where the book uses it). Every on*
 // attribute, srcdoc, action and formaction go too. An address may be relative or a data: image
 // (not SVG); a link the reader follows may also be http, https, mailto or tel. Nothing else may
 // name another site, which would learn who opened the book.
@@ -30,6 +31,7 @@ const DROP_ELEMENTS = new Set([
 const DROP_ATTRIBUTES = new Set(["srcdoc", "action", "formaction", "ping"]);
 const LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 const ADDRESSES = new Set(["href", "src", "srcset", "poster", "data", "background"]);
+const ENTITY = /<?!ENTITY\s+([\w.-]+)\s+(["'])(.{1,100}?)\2/gi;
 const SAFE_DATA = /^data:image\/(?:png|jpe?g|gif|webp|avif);/i;
 
 // The parser holds every open element, one tag's attributes and one unfinished token; a crafted file would make each huge.
@@ -68,6 +70,9 @@ export async function* cleanBookMarkup(
   let skipDepth = 0;
   let pending: string | null = null; // an open tag not yet written, so <br/> stays self-closing
   let inCdata = false;
+  const entities = new Map<string, string>();
+  const spelled = (text: string) =>
+    entities.size ? text.replace(/&([\w.-]+);/g, (as, name) => entities.get(name) ?? as) : text;
   let inSubset = false; // inside a doctype's own declarations, which end where the first element opens
 
   const flush = () => {
@@ -85,6 +90,12 @@ export async function* cleanBookMarkup(
       },
       onprocessinginstruction(_name, data) {
         unfinished = 0;
+        if (inSubset || /^!doctype\s/i.test(data))
+          for (const [, name, , value] of data.matchAll(ENTITY)) {
+            const text = decodeHTML(value);
+            // eslint-disable-next-line no-control-regex
+            if (!/[\u0000-\u009f]/.test(text)) entities.set(name, text);
+          }
         if (skipDepth || inSubset || !/^(?:\?xml\s|!doctype\s)/i.test(data)) return;
         flush();
         const subset = data.startsWith("!") ? data.indexOf("[") : -1;
@@ -117,7 +128,8 @@ export async function* cleanBookMarkup(
         }
         flush();
         let tag = `<${name}`;
-        for (const [key, value] of Object.entries(attrs)) {
+        for (const [key, raw] of Object.entries(attrs)) {
+          const value = spelled(raw);
           if (attributeAllowed(local, key, value))
             tag += ` ${key}="${value.replaceAll('"', "&quot;")}"`;
         }
@@ -150,7 +162,7 @@ export async function* cleanBookMarkup(
         unfinished = 0;
         if (skipDepth || inSubset) return;
         flush();
-        const text = inCdata ? raw.replaceAll("&", "&amp;").replaceAll("<", "&lt;") : raw;
+        const text = inCdata ? raw.replaceAll("&", "&amp;").replaceAll("<", "&lt;") : spelled(raw);
         out.push(text);
         if (!inStyle) onText?.(text);
       },
@@ -170,14 +182,16 @@ export async function* cleanBookMarkup(
     return bytes;
   };
   const decoder = new TextDecoder();
+  let tail = ""; // an entity's name cut in two by the end of a chunk
   for await (const chunk of source) {
-    const text = decoder.decode(chunk, { stream: true });
-    unfinished += text.length;
-    parser.write(text);
+    const text = tail + decoder.decode(chunk, { stream: true });
+    tail = /&[\w.-]{0,100}$/.exec(text)?.[0] ?? "";
+    unfinished += text.length - tail.length;
+    parser.write(text.slice(0, text.length - tail.length));
     if (unfinished > MAX_TOKEN_CHARS) throw new BookFileError(UNREADABLE);
     if (out.length) yield written();
   }
-  parser.end(decoder.decode());
+  parser.end(tail + decoder.decode());
   flush();
   if (out.length) yield written();
 }

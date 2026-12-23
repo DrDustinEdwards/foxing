@@ -9,6 +9,7 @@ import type {
   ReadReport,
 } from "@foxing/types";
 import { useState } from "react";
+import { REFUND_FEE } from "./read-form";
 import { personName } from "./read-words";
 import { REPORTED, reportReason } from "./social";
 import { useBookChapters, useCreateListing } from "./chapters";
@@ -346,8 +347,7 @@ export const LEADER_MONEY_WORDS = {
     "When readers pay for a seat in a read you lead, you keep 90% of what is left after the card fee.",
   paidOut:
     "Foxing pays you at most once a month, as soon as $50 or more is available, and once a year whatever is waiting.",
-  givenBack:
-    "A refund takes back your share and the card fee on it. A payment a bank takes back costs you $15 more. Until that money is taken back, and while a bank is deciding, it is held from payouts; what cannot be taken back comes out of your next shares.",
+  givenBack: `${REFUND_FEE} A payment a bank takes back costs you $15 more. Until that money is taken back, and while a bank is deciding, it is held from payouts; what cannot be taken back comes out of your next shares.`,
 };
 
 /** Whether Stripe can pay the leader. */
