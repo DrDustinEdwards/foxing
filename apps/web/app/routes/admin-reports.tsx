@@ -106,6 +106,7 @@ function SentForm({ id, pending, run }: { id: string; pending: boolean; run: Run
     <form
       className="cap-cluster"
       data-gap="3"
+      data-align="end"
       onSubmit={(e) => {
         e.preventDefault();
         void run(`/reports/${id}`, { body: { status: "sent", reference } }, "Could not save");
@@ -137,7 +138,7 @@ function CopyRow({
           ? `Sent ${formatDate(sentAt, { style: "medium" })}, number ${sentReference}`
           : `${reasonLabel(record.reason)}: an account was deleted before this was answered`
       }
-      meta={`${TARGETS[record.targetType] ?? record.targetType} · reported ${formatDate(record.reportedAt, { style: "medium", time: true })}${keepUntil ? ` · kept until ${formatDate(keepUntil, { style: "medium" })}` : ""}`}
+      meta={`${TARGETS[record.targetType] ?? record.targetType} · reported ${formatDate(record.reportedAt, { style: "medium", time: true })}`}
       actions={
         sentAt ? null : (
           <AdminButton
@@ -155,6 +156,7 @@ function CopyRow({
         About {who(record.reported)}. Reported by{" "}
         {record.reporter?.id === record.reported?.id ? "Foxing's check" : who(record.reporter)}.
         {record.read ? ` In ${record.read}.` : ""}
+        {keepUntil ? ` Kept until ${formatDate(keepUntil, { style: "medium" })}.` : ""}
       </p>
       <Said text={record.text} note={record.note} />
       {sentAt ? null : <SentForm id={id} pending={pending} run={run} />}
@@ -173,6 +175,7 @@ function ReportRow({
   const { pending, error, run } = useAdminAction({ onDone });
   const close = (status: "actioned" | "dismissed") =>
     void run(`/reports/${report.id}`, { body: { status } }, "Could not update");
+  const sent = <SentForm id={report.id} pending={pending} run={run} />;
 
   return (
     <AdminRow
@@ -193,7 +196,16 @@ function ReportRow({
       }
     >
       <Said text={report.content} note={report.note} />
-      <SentForm id={report.id} pending={pending} run={run} />
+      {report.reason === "child_safety" ? (
+        sent
+      ) : (
+        <details className="cap-stack" data-gap="3">
+          <summary className="cap-text" data-size="small" data-face="ui">
+            This is about a child
+          </summary>
+          {sent}
+        </details>
+      )}
       <AdminError error={error} />
     </AdminRow>
   );
