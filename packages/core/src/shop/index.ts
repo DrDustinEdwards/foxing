@@ -151,7 +151,8 @@ export async function startCheckout(
             currency: "usd",
             unit_amount: variant.priceCents,
             tax_behavior: "exclusive",
-            product_data: { name: `${product.name} (${variant.label})` },
+            // Physical goods (https://docs.stripe.com/tax/tax-codes).
+            product_data: { name: `${product.name} (${variant.label})`, tax_code: "txcd_99999999" },
           },
           quantity: wanted.quantity,
         },
@@ -163,6 +164,7 @@ export async function startCheckout(
             type: "fixed_amount",
             display_name: "Standard shipping",
             tax_behavior: "exclusive",
+            tax_code: "txcd_92010001",
             fixed_amount: { amount: SHOP_SHIPPING_CENTS, currency: "usd" },
           },
         },
