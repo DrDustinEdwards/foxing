@@ -398,6 +398,8 @@ export interface ReadReport {
   reportedText: string | null;
   reported: ProfileSummary | null;
   createdAt: number;
+  /** Nobody reported it: Foxing's screen held it before anyone else saw it, and it waits for this answer. */
+  held?: boolean;
 }
 
 export interface ReadReportsPage {

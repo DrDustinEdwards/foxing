@@ -378,9 +378,13 @@ const REPORTED: Partial<Record<ReadReport["targetType"], string>> = {
   annotation: "A note",
 };
 
-/** One line on a report for the read's leaders: what was reported, who wrote it and why. Never who reported. */
+/** One line on a report for the read's leaders: what was reported, who wrote it and why, or that Foxing's check held it. Never who reported. */
 export const reportedWhat = (r: ReadReport) =>
-  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason}`;
+  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${
+    r.held
+      ? "Held by Foxing's check, nobody has seen it"
+      : (REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason)
+  }`;
 
 /** What taking reported writing down does, said before it is done. */
 export const TAKE_DOWN_WORDS = {
