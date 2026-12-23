@@ -106,6 +106,10 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Share your margin notes with your group", pages: [] },
       {
+        text: "Keep a read's book with everyone's notes, and look back on your club's year",
+        pages: ["reads/:slug/keepsake", "clubs/:slug/year/:year?"],
+      },
+      {
         text: "Follow readers, see what friends finish, and keep a close friends list",
         pages: ["people", "feed", "u/:username"],
       },
@@ -178,4 +182,7 @@ export const NOT_FEATURES = [
   "book-of-the-month",
   "vocabulary",
   "clubs/:slug/t/:threadId",
+  // Gifted seats wait for paid reads to open; video rooms wait for their Cloudflare keys.
+  "gifts/:code",
+  "reads/:slug/meetings/:meetingId/room",
 ];
