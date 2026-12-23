@@ -214,6 +214,8 @@ export function useBlock() {
       keys.reads,
       keys.lists,
       keys.allAnnotations,
+      // A block either way ends the two readers' conversation (messages.ts).
+      ["messages"],
     ],
   });
 }

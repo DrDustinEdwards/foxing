@@ -11,6 +11,8 @@ import {
   readTogetherInput,
   readsDomain,
   requireModerator,
+  setHost,
+  setHostInput,
   startClubReadInput,
   updateBookClubInput,
   views,
@@ -18,7 +20,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { actorOf, parseJson, requireSession } from "../http";
+import { actorOf, parseJson, parseOptionalJson, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { bookOf } from "./chapters";
@@ -185,4 +187,22 @@ bookClubRoutes.post("/books/:id/together", rateLimit("write"), async (c) => {
     bucket: c.env.MEDIA,
   });
   return c.json({ id: read.id, slug: read.slug });
+});
+
+// A meeting's own page, and whose turn it is to host (core views/meeting-prep.ts, domain/meeting-host.ts). The meeting's other
+// routes are in read-talk.ts.
+bookClubRoutes.get("/meetings/:id/prep", async (c) => {
+  const session = requireSession(c);
+  const page = await views.meetingPrep(c.get("db"), session.id, c.req.param("id"));
+  if (!page) throw errors.notFound("Meeting not found.");
+  return c.json(page);
+});
+
+bookClubRoutes.post("/meetings/:id/host", rateLimit("write"), async (c) => {
+  const { actor } = actorOf(c);
+  const db = c.get("db");
+  const { userId } = await parseOptionalJson(c, setHostInput);
+  const meeting = await setHost(db, actor, c.req.param("id"), userId);
+  const [item] = await views.readMeetings(db, [meeting], actor.userId);
+  return c.json({ meeting: item });
 });

@@ -27,6 +27,7 @@ import {
   clubs,
   diaryEntries,
   follows,
+  messages,
   profiles,
   readingLists,
   reports,
@@ -193,6 +194,15 @@ const TARGETS = {
     listed: sql<number>`${clubs.visibility} = 'public'`,
     text: sql<string>`${clubs.name} || coalesce(char(10) || ${clubs.description}, '')`,
   },
+  // A one-to-one message, reported by the reader it was sent to (domain/messages.ts says who that is).
+  message: {
+    table: messages,
+    id: messages.id,
+    author: messages.senderId,
+    shared: and(isNull(messages.removedAt), isNull(messages.heldAt)),
+    read: nothing,
+    text: messages.body,
+  },
 };
 
 const HELD_BACK = "Held before anyone saw it, and not let through.";
@@ -213,6 +223,7 @@ const HELD = {
   club_thread: [clubThreads, clubThreads.id],
   annotation: [annotations, annotations.id],
   book_review: [diaryEntries, diaryEntries.id],
+  message: [messages, messages.id],
 } as const;
 
 export type Screened = keyof typeof HELD;
@@ -287,6 +298,8 @@ export async function takeDownHeld(
       .where(eq(clubThreads.id, id));
   else if (target.targetType === "annotation")
     await db.update(annotations).set(gone).where(eq(annotations.id, id));
+  else if (target.targetType === "message")
+    await db.update(messages).set(gone).where(eq(messages.id, id));
   else if (target.targetType === "book_review")
     await db
       .update(diaryEntries)
@@ -437,16 +450,17 @@ export async function closeReportsOn(
 }
 
 /**
- * The admin answers a report. False when no open report has that id. Answering the screen's own report decides the held piece as
+ * The admin answers a report. Answering the screen's own report decides the held piece as
  * well: dismissed lets it through, actioned takes it down, and either answers every report of it. A report whose account is gone
- * waits as a copy (report-copies.ts), and is let go.
+ * waits as a copy (report-copies.ts), and is let go. Null when no open report had that id; `released` names a held piece this
+ * answer let through.
  */
 export async function closeReport(
   db: Db,
   id: string,
   status: "actioned" | "dismissed",
   by: string,
-): Promise<boolean> {
+): Promise<{ released: { targetType: string; targetId: string } | null } | null> {
   const [row] = await db
     .update(reports)
     .set({ status, handledAt: new Date() })
@@ -460,8 +474,13 @@ export async function closeReport(
     if (status === "dismissed") await release(db, row);
     else await takeDownHeld(db, row, by);
     await closeReportsOn(db, row, status);
+  } else if (row?.targetType === "message" && status === "actioned") {
+    // A reported message has no leader to take it down: the admin's yes does, for both readers.
+    await takeDownHeld(db, row, by, "Reported, and removed by Foxing.");
+    await closeReportsOn(db, row, status);
   }
-  return row ? true : dropCopy(db, id);
+  if (row) return { released: row.held && status === "dismissed" ? row : null };
+  return (await dropCopy(db, id)) ? { released: null } : null;
 }
 
 /** The admin sent a report to NCMEC: what it was about is kept for a year and comes down. False when nothing open has that id. */

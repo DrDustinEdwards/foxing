@@ -99,7 +99,9 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         ],
       },
       { text: "Spoilers stay covered until you reach that chapter", pages: [] },
-      { text: "Polls and meetings for your group", pages: [] },
+      { text: "Ranked polls for the next book, and a club shelf of what to read", pages: [] },
+      { text: "Meetings with reminders and a list of who is coming", pages: [] },
+      { text: "Replies, reactions, and pictures in the talk", pages: [] },
       {
         text: "A discussion page for every book, locked by chapter",
         pages: ["books/:slug/talk", "books/:slug/talk/t/:threadId"],
@@ -112,6 +114,14 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         text: "Follow readers, see what friends finish, and keep a close friends list",
         pages: ["people", "feed", "u/:username"],
+      },
+      {
+        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
+        pages: ["meetings/:id"],
+      },
+      {
+        text: "Messages between adults who share a club or a read, off until you turn them on",
+        pages: ["messages", "messages/:id"],
       },
       { text: "Reporting, a word filter, and a person checking anything doubtful", pages: [] },
     ],
@@ -139,7 +149,34 @@ export const PLUS_FEATURES = [
   "Reasons behind your book suggestions",
 ];
 
-/** Pages that are not something to advertise: sign-in steps, site information, admin, and pages not open yet. */
+/** Built, or partly built, and not open to readers yet. Listed on /admin/features only. */
+export const NOT_OPEN: (Feature & { needs: string })[] = [
+  {
+    text: "Paid reads, club dues, tickets, gifted seats, donations, and payouts",
+    needs: "A proven run with real Stripe, and its webhook and key settings",
+    pages: ["payouts", "gifts/:code"],
+  },
+  {
+    text: "Writers release their own books chapter by chapter",
+    needs: "A walk through it on the live site",
+    pages: ["write", "write/new", "write/:id"],
+  },
+  {
+    text: "Video rooms for meetings and quiet reading",
+    needs: "The Cloudflare video keys",
+    pages: ["reads/:slug/meetings/:meetingId/room"],
+  },
+  {
+    text: "The Foxing shop",
+    needs: "Products on the shelves",
+    pages: ["shop", "shop/thanks", "shop/item/:id", "shop/:theme"],
+  },
+  { text: "Book of the Month", needs: "A published pick", pages: ["book-of-the-month"] },
+  { text: "Saved words", needs: "The phone app, which fills the list", pages: ["vocabulary"] },
+  { text: "iPhone and Android apps", needs: "Store accounts and release", pages: [] },
+];
+
+/** Pages that are not features: sign-in steps, site information, and admin. */
 export const NOT_FEATURES = [
   "login",
   "sign-in/confirm",
@@ -169,23 +206,9 @@ export const NOT_FEATURES = [
   "demos/goals",
   "admin",
   "admin/*",
-  // Not listed until each is open and proven: the shop, writer releases, payouts for paid reads,
-  // Book of the Month (no pick published), and saved words (filled by the phone app only).
+  // Not listed until proven live.
   "writers",
   "writers/:username",
   "write/page",
-  "shop",
-  "shop/thanks",
-  "shop/item/:id",
-  "shop/:theme",
-  "write",
-  "write/new",
-  "write/:id",
-  "payouts",
-  "book-of-the-month",
-  "vocabulary",
   "clubs/:slug/t/:threadId",
-  // Gifted seats wait for paid reads to open; video rooms wait for their Cloudflare keys.
-  "gifts/:code",
-  "reads/:slug/meetings/:meetingId/room",
 ];

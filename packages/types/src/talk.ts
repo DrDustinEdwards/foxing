@@ -122,6 +122,8 @@ export interface ReadThreadItem {
   type: "discussion" | "announcement";
   /** Set on a chapter's own thread, which has no author. */
   chapterId: string | null;
+  /** A meeting's own thread, which only the leaders take down. */
+  ofMeeting: boolean;
   isPinned: boolean;
   hasSpoilers: boolean;
   author: ProfileSummary | null;

@@ -14,10 +14,11 @@ import {
   seesMoneyInput,
   startBookCheckout,
   views,
+  joinReadInput,
 } from "@foxing/core";
 import type { Context } from "hono";
 import { errors } from "../error";
-import { parseJson, requireSession } from "../http";
+import { parseJson, parseOptionalJson, requireSession } from "../http";
 import { z } from "zod";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
@@ -120,9 +121,11 @@ billingRoutes.get("/reads/:id/gifts", async (c) =>
   }),
 );
 
-billingRoutes.post("/gifts/:code/claim", rateLimit("write"), async (c) =>
-  c.json(await clubMoneyDomain.claimGift(money(c), requireSession(c).id, c.req.param("code"))),
-);
+billingRoutes.post("/gifts/:code/claim", rateLimit("write"), async (c) => {
+  const session = requireSession(c);
+  const input = await parseOptionalJson(c, joinReadInput);
+  return c.json(await clubMoneyDomain.claimGift(money(c), session.id, c.req.param("code"), input));
+});
 
 billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
   const who = buyer(c);

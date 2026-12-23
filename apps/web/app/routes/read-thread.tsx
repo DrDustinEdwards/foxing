@@ -1,11 +1,11 @@
 import { usePinThread, useReadLive, useRemoveThread, useThreadPage } from "@foxing/client";
 import { readTalk } from "@foxing/core";
-import { Link } from "capsomer/react/link";
 import type { ReadRef } from "@foxing/types";
 import { redirect, useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Posts } from "~/components/reads/posts";
 import { SafetyActions } from "~/components/social/safety-actions";
+import { BackHead } from "~/components/reads/back-head";
 import { Container, FormError } from "~/components/ui";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -45,13 +45,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <div className="cap-stack" data-gap="4">
-          <p>
-            <Link to={home} className="fx-club-thread-link">
-              &larr; {read.title}
-            </Link>
-          </p>
-          <h1 className="fx-club-thread-title">{thread.title}</h1>
+        <BackHead to={home} back={read.title} title={thread.title}>
           <div className="cap-cluster" data-gap="4">
             {leads ? (
               <button
@@ -64,7 +58,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
               </button>
             ) : null}
             {/* A chapter's own thread is nobody's to take down. */}
-            {!thread.chapterId && (own || leads) ? (
+            {!thread.chapterId && (leads || (own && !thread.ofMeeting)) ? (
               <button
                 type="button"
                 className="fx-club-sections-btn"
@@ -82,7 +76,7 @@ export default function ReadThread({ loaderData, params }: Route.ComponentProps)
             />
           </div>
           <FormError error={remove.error ?? pin.error} />
-        </div>
+        </BackHead>
         <Posts
           page={page}
           viewerId={viewerId}

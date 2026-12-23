@@ -82,6 +82,7 @@ async function threadItems(db: Db, rows: Thread[], viewerId: string): Promise<W.
     title: t.title,
     type: t.type === "announcement" ? "announcement" : "discussion",
     chapterId: t.chapterId,
+    ofMeeting: !!t.meetingId,
     isPinned: t.isPinned,
     hasSpoilers: t.hasSpoilers,
     // A chapter's own thread belongs to the read, not to a person.
@@ -356,7 +357,7 @@ export async function createThread(
   };
 }
 
-/** Its writer takes a general thread down, or a leader does and may say why. A chapter's thread is never removed. */
+/** Its writer takes a general thread down, or a leader does and may say why. A meeting's thread is its leaders' to remove, a chapter's nobody's. */
 export async function removeThread(
   db: Db,
   userId: string,
@@ -365,7 +366,8 @@ export async function removeThread(
 ): Promise<Told> {
   const { thread, gate } = await openThread(db, userId, threadId);
   if (thread.chapterId) throw domainErrors.forbidden("A chapter's thread stays with its chapter.");
-  if (thread.authorId !== userId && !gate.leads) throw domainErrors.notFound("Thread not found.");
+  if (!gate.leads && (thread.authorId !== userId || thread.meetingId))
+    throw domainErrors.notFound("Thread not found.");
   await db
     .update(clubThreads)
     .set({

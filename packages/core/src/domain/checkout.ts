@@ -59,6 +59,12 @@ export async function requireOpenTo(db: Db, club: Club, userId: string, now: Dat
     throw domainErrors.conflict("This read has finished.");
 }
 
+/** What a seat is called on Stripe's page and receipt. */
+export function seatName(club: Club, group: boolean): string {
+  if (club.isWriter) return `Membership: ${club.name}`;
+  return group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`;
+}
+
 /** The page a checkout comes back to: the read's, the book club's, or the writer's own. */
 export async function clubPage(db: Db, origin: string, club: Club): Promise<string> {
   if (club.isWriter)

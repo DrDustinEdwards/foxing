@@ -9,6 +9,7 @@ import {
   deleteAccount,
   releasesDomain,
   uploadFilesOf,
+  messagesDomain,
   safetyRepo,
   videoRooms,
   webUrl,
@@ -368,11 +369,15 @@ adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
   const id = c.req.param("id");
   const answer = await parseJson(c, answerReport);
   const { status } = answer;
-  found(
-    answer.status === "sent"
-      ? await safetyRepo.sentReport(c.get("db"), id, answer.reference, admin.id)
-      : await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id),
-  );
+  if (answer.status === "sent") {
+    found(await safetyRepo.sentReport(c.get("db"), id, answer.reference, admin.id));
+  } else {
+    const closed = await safetyRepo.closeReport(c.get("db"), id, answer.status, admin.id);
+    found(!!closed);
+    // A message let through reaches its reader only now, so now is when they are told.
+    if (closed?.released?.targetType === "message")
+      await messagesDomain.tellReleased(c.get("db"), closed.released.targetId);
+  }
   // A report from a video call, upheld: the person reported loses video everywhere.
   if (status !== "dismissed") await videoRooms.removeFromVideo(c.get("db"), c.get("rooms"), id);
   await audit(c, `report.${status}`, { id });

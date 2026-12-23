@@ -189,10 +189,10 @@ export function ClubLead({ page, viewerId }: { page: LedClub; viewerId: string }
             title={`Close ${club.name}?`}
             body={[
               "Nobody can find or open it once it is closed.",
-              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls and meetings are gone for good.",
+              "For 30 days you can bring it back from the Book clubs page, as it was. After that its members, discussions, polls, and meetings are gone for good.",
               ...(club.price
                 ? [
-                    "Paid dues stop, and unused time is refunded. Members who paid join again if you bring it back.",
+                    "Paid dues stop, and unused time is refunded. If you bring the club back, members who paid have to join and pay again.",
                   ]
                 : []),
             ]}

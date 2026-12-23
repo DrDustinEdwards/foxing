@@ -12,6 +12,8 @@ import type { GroupBell, Order, ReadPeoplePage, ReadPrice } from "@foxing/types"
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Time } from "capsomer/react/time";
+import { useRouteLoaderData } from "react-router";
+import type { loader as RootLoader } from "~/root";
 import { FormError, ShowMore } from "../ui";
 
 /** Who is in a read or a book club, as everyone in it sees them: names, who leads, and the place of those who share theirs. `first` is the page the server sent. */
@@ -25,6 +27,7 @@ export function Members({
   first?: ReadPeoplePage;
 }) {
   const list = useReadPeople(readId);
+  const me = useRouteLoaderData<typeof RootLoader>("root")?.navUser?.username;
   const people = list.data?.pages.flatMap((p) => p.people) ?? first?.people ?? [];
   return (
     <section className="cap-stack" data-gap="4">
@@ -45,6 +48,12 @@ export function Members({
                 personName(null)
               )}
               {SEAT_ROLE[p.role] ? <span data-tone="dim"> · {SEAT_ROLE[p.role]}</span> : null}
+              {p.profile && p.profile.username !== me ? (
+                <>
+                  {" · "}
+                  <Link to={`/messages?to=${p.userId}`}>Message</Link>
+                </>
+              ) : null}
               {p.progress && p.progress.of > 0 ? (
                 <span data-tone="dim">
                   {" "}

@@ -24,6 +24,7 @@ import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../re
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
+import { owesAsks } from "./seats";
 import {
   type Buyer,
   type OpenedCheckout,
@@ -31,6 +32,7 @@ import {
   priceFor,
   openCheckout,
   clubPage,
+  seatName,
   requireOpenTo,
   sells,
   sellsFor,
@@ -264,6 +266,9 @@ export async function startSeatCheckout(
       (club.memberApproval && !approved && !again)
     )
       throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
+    // Joining takes the rules and the answers; paying does not go around it. A month or year bought again owes nothing new.
+    if (!again && owesAsks(club, seat))
+      throw domainErrors.validation("Join first: agree to the rules and answer the questions.");
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group && !again) {
@@ -281,11 +286,7 @@ export async function startSeatCheckout(
   }
   return openCheckout(m, claimed, buyer, {
     line: {
-      name: club.isWriter
-        ? `Membership: ${club.name}`
-        : group
-          ? `Seat in ${club.name} (class)`
-          : `Seat in ${club.name}`,
+      name: seatName(club, group),
       taxCode: taxCode(order.kind, club.isWriter),
       amountCents: club.priceCents,
       currency: "usd",

@@ -150,6 +150,7 @@ export function headerAccount(
             }),
           ),
           ...(user.isAdmin ? [{ label: "Admin dashboard", href: "/admin" }] : []),
+          { label: "Messages", href: "/messages" },
           { label: "Profile", href: `/u/${user.username}` },
           { label: "Settings", href: "/settings" },
         ],

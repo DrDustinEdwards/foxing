@@ -43,19 +43,19 @@
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/demos/stats": {
-      "budget_bytes": 259900,
+      "budget_bytes": 260000,
       "reason": "public chart demo hydrates the reading charts; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together; the writers' pages joined the route list"
     },
     "routes/demos/year": {
-      "budget_bytes": 258200,
+      "budget_bytes": 258300,
       "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the writers' pages joined the route list"
     },
     "routes/email-confirm": {
-      "budget_bytes": 223100,
+      "budget_bytes": 223200,
       "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/login": {
-      "budget_bytes": 222700,
+      "budget_bytes": 222800,
       "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing; the shared route list and client hooks gained club money, gifts, post threads, meetings and print orders, landed together"
     },
     "routes/read": {
@@ -107,6 +107,7 @@
       "routes/read-thread": 229270,
       "routes/admin-analytics": 228887,
       "routes/admin-content": 228691,
+      "routes/admin-features": 229378,
       "routes/diary": 228455,
       "routes/find-next-book": 228424,
       "routes/admin-picks": 228140,
