@@ -19,6 +19,7 @@ export function notificationPath(data: W.NotificationTarget | null | undefined):
   if (data?.clubId && data.threadId) return `/reads/${data.clubId}/t/${data.threadId}`;
   if (data?.clubId) return `/reads/${data.clubId}`;
   if (data?.conversationId) return `/messages/${data.conversationId}`;
+  if (data?.page) return `/${data.page}`;
   // A reply or a mention names its thread alone: the thread's page sends the reader on to its own address.
   if (data?.threadId) return `/reads/_/t/${data.threadId}`;
   return null;

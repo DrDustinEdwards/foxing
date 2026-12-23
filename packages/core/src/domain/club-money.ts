@@ -17,6 +17,7 @@ import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
+import { giftClaimedNotice } from "../repositories/money-notices";
 import { clubMeetings, clubMembers, orders } from "../schema";
 import {
   type OpenedCheckout,
@@ -404,6 +405,8 @@ export async function claimGift(
     ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
   ]);
   if (claimed.length === 0) throw taken;
+  if (order.userId && order.userId !== userId)
+    await giftClaimedNotice(m.db, { id: order.id, clubId: club.id, userId: order.userId }, userId);
   return { readId: club.id };
 }
 
