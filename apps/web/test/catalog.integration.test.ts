@@ -110,8 +110,6 @@ describe("catalog search", () => {
     await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
     const rows = await env.DB.prepare("SELECT book_id FROM books_search").all();
     expect(rows.results).toHaveLength(2);
-    // books_fts (unread since 0061) keeps its old triggers until it is dropped, and the replaces left rows in it.
-    await env.DB.prepare("DELETE FROM books_fts").run();
   });
 });
 
