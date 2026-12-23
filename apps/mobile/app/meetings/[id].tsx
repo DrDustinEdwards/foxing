@@ -1,13 +1,14 @@
 import { keys, useReadLive, useReadPage, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
+import { meetingPlace, placesLine, readyWords, turnWords } from "@foxing/client/talk-words";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Linking, View } from "react-native";
 import { HeldBack } from "@/components/reads/held-back";
 import { Heading, Line, Problem, useNow, whenText } from "@/components/reads/lead-ui";
 import { Answers } from "@/components/reads/meeting-card";
+import { MeetingMoney } from "@/components/reads/meeting-money";
 import { NoteList, type NotePlace } from "@/components/reads/note-list";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default function MeetingScreen() {
       notFound="We couldn't find that meeting."
       title={(page) => page.place.name}
       refresh={[keys.readPages]}
+      keyboard
     >
       {(page) => (
         <View style={{ gap: 20 }}>
@@ -79,8 +81,11 @@ function Facts({ page }: { page: MeetingPrep }) {
           ) : null}
           <Answers
             m={m}
+            owner={page.owner}
             answer={(status) => rsvp.fire({ readId: page.read?.id ?? "", meetingId: m.id, status })}
           />
+          <Line tone="dim">{placesLine(m)}</Line>
+          <MeetingMoney m={m} owner={page.owner} />
           <Problem error={rsvp.error} />
         </>
       )}
@@ -219,7 +224,12 @@ function Chapter({ item, place }: { item: MeetingPrepChapter; place: NotePlace }
               </Line>
             </>
           ) : (
-            <HeldBack place={place} />
+            <>
+              <Line tone="link" onPress={open}>
+                Go to the chapter
+              </Line>
+              <HeldBack place={place} />
+            </>
           )}
         </>
       )}

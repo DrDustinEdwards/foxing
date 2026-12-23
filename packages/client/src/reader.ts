@@ -69,6 +69,7 @@ const noteKeys = ({ bookId }: { bookId: string | null }) => [
   ...(bookId ? [keys.annotations(bookId)] : []),
   keys.allMyAnnotations,
   keys.readChapters,
+  keys.meetings,
 ];
 
 /** How a note looks until the server's copy arrives. `you` is its writer, shown on a reply. */
@@ -185,7 +186,7 @@ export function useLikeAnnotation() {
         })),
       ];
     },
-    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.readChapters],
+    invalidates: ({ bookId }) => [keys.annotations(bookId), keys.readChapters, keys.meetings],
   });
 }
 

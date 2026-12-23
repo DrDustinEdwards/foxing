@@ -392,8 +392,7 @@ export function useMeetingPrep<S extends W.MeetingPrep | undefined = undefined>(
   const api = useApi();
   return useSeededQuery(
     {
-      // Under the read pages, so an answer, a finished chapter or "Show me anyway" rereads it.
-      queryKey: [...keys.readPages, "meeting", meetingId],
+      queryKey: [...keys.meetings, meetingId],
       queryFn: () => api.get<W.MeetingPrep>(`/meetings/${enc(meetingId)}/prep`),
     },
     seed,

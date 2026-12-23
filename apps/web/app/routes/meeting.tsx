@@ -1,11 +1,12 @@
 import { useReadLive, useRsvp, useUpdateMeeting } from "@foxing/client";
 import { useMeetingPrep, useSetHost } from "@foxing/client/book-clubs";
-import { meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
+import { meetingAnswers, meetingPlace, readyWords, turnWords } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import type { MeetingPrep, MeetingPrepChapter } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
+import { MeetingMoney } from "~/components/clubs/club-money";
 import { PageShell } from "~/components/page-shell";
 import { NoteList, type NotePlace } from "~/components/reads/chapter-notes";
 import { HeldBack } from "~/components/reads/held-back";
@@ -184,9 +185,9 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
   const page = useMeetingPrep(params.id, loaderData.page).data;
   const { meeting, place, read } = page;
   const rsvp = useRsvp();
+  const [now] = useState(() => Date.now());
   const home = `/${place.kind === "club" ? "clubs" : "reads"}/${place.slug}`;
   const where = meetingPlace(meeting);
-  const answer = meeting.myRsvp === "waitlisted" ? "going" : meeting.myRsvp;
   useReadLive(read?.id ?? "");
 
   return (
@@ -211,18 +212,18 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
           ) : null}
           {meeting.isCancelled ? null : (
             <div className="cap-cluster" data-gap="3" role="group" aria-label="Are you coming">
-              {(["going", "maybe", "not_going"] as const).map((status) => (
+              {meetingAnswers(meeting, page.owner).map(({ status, label, mine }) => (
                 <button
                   key={status}
                   type="button"
                   className="cap-chip"
-                  aria-pressed={answer === status}
+                  aria-pressed={mine}
                   disabled={rsvp.pending}
                   onClick={() =>
                     rsvp.fire({ readId: read?.id ?? "", meetingId: meeting.id, status })
                   }
                 >
-                  {status === "going" ? "Going" : status === "maybe" ? "Maybe" : "Can't go"}
+                  {label}
                 </button>
               ))}
               <span className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -232,6 +233,13 @@ export default function Meeting({ loaderData, params }: Route.ComponentProps) {
             </div>
           )}
           <FormError error={rsvp.error} />
+          <MeetingMoney
+            meeting={meeting}
+            leads={page.owner}
+            owner={page.owner}
+            viewerId={viewerId}
+            mayPay={!meeting.isCancelled && meeting.meetingDate > now}
+          />
         </BackHead>
 
         {page.ready ? <Ready page={{ ...page, ready: page.ready }} /> : null}
