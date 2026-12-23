@@ -2,7 +2,7 @@
 // books it has finished and how members rated them; its goal for the year; and what is coming up. The want list is a reading list
 // row kept in the name of the club's maker (clubs.want_list_id), which the reader's own list pages never show.
 import type * as W from "@foxing/types";
-import { and, count, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { EventActor } from "../events";
 import type { Db } from "../db";
@@ -131,7 +131,7 @@ async function record(db: Db, club: Row, finished: Row[], nowMs: number) {
         and(
           eq(clubMeetings.clubId, club.id),
           isNull(clubMeetings.cancelledAt),
-          sql`${clubMeetings.meetingDate} <= ${Math.floor(nowMs / 1000)}`,
+          lte(clubMeetings.meetingDate, new Date(nowMs)),
         ),
       ),
   ]);

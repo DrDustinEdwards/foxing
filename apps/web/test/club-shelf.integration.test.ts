@@ -84,9 +84,18 @@ describe("a book club's shelf", () => {
       meetingDate: Date.now() + 7 * DAY,
     });
 
+    // Only meetings already held are counted in the record.
+    await db()
+      .insert(schema.clubMeetings)
+      .values({
+        clubId: id,
+        createdBy: "lead",
+        title: "Last week",
+        meetingDate: new Date(Date.now() - 7 * DAY),
+      });
     const seen = await shelf(id, "ann");
     expect(seen.goal).toMatchObject({ books: 2, finished: 1 });
-    expect(seen.record).toMatchObject({ comments: 1, meetings: 0 });
+    expect(seen.record).toMatchObject({ comments: 1, meetings: 1 });
     expect(seen.record.books.map((b) => [b.book.id, b.averageHalf, b.ratings])).toEqual([
       ["emma", 9, 1],
     ]);
