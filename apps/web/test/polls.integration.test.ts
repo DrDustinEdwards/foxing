@@ -179,5 +179,19 @@ describe("the winner starts the book", () => {
     await vote(body.poll.id, "ann", "a");
     await close(body.poll.id);
     expect((await page()).club.reading).toEqual([]);
+
+    // A read's own poll: its winner is a book, and still nothing new starts.
+    const read = await post<{ read: { id: string } }>(`/clubs/${clubId}/reads`, "lead", {
+      bookId: "book",
+    });
+    const readId = read.body.read.id;
+    const asked = await post<Made>(`/reads/${readId}/polls`, "lead", {
+      title: "Again?",
+      pollType: "single",
+      options: books,
+    });
+    await vote(asked.body.poll.id, "ann", "b");
+    await close(asked.body.poll.id);
+    expect((await page()).club.reading).toHaveLength(1);
   });
 });
