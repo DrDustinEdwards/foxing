@@ -38,8 +38,7 @@ function copyReports(db: Db, where: SQL | undefined, sent?: Sent) {
 }
 
 /**
- * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies. Every other
- * report about it loses the words and the picture it kept: they are the person's, and go with them.
+ * Run before an account is deleted: its unanswered child safety reports, by it or about it, wait for an admin as copies.
  */
 export function keepBeforeErasure(db: Db, userId: string) {
   const theirs = and(
@@ -49,10 +48,6 @@ export function keepBeforeErasure(db: Db, userId: string) {
   return [
     copyReports(db, theirs),
     db.delete(reports).where(and(eq(reports.status, "open"), theirs)),
-    db
-      .update(reports)
-      .set({ reportedText: null, reportedImage: null })
-      .where(eq(reports.reportedUserId, userId)),
   ] as const;
 }
 

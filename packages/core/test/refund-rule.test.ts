@@ -64,6 +64,7 @@ describe("refundableCents", () => {
     };
     expect(refundableCents(monthly)).toBe(1000);
     expect(refundableCents({ ...monthly, finished: 2 })).toBe(0);
+    expect(refundableCents({ ...monthly, finished: 2, by: "canceled" })).toBe(1000);
     const old = { ...base.payment, paidAt: new Date(now - 8 * DAY) };
     expect(refundableCents({ ...monthly, payment: old })).toBe(0);
   });

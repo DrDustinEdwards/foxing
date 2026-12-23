@@ -53,7 +53,6 @@ libraryRoutes.post("/library/import", rateLimit("write"), async (c) => {
 libraryRoutes.delete("/library/:bookId", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const ok = await libraryRepo.removeFromLibrary(c.get("db"), session.id, c.req.param("bookId"));
-  if (!ok) throw errors.notFound("Book not found.");
   return c.json({ ok });
 });
 

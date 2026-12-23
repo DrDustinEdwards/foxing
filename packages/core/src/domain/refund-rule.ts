@@ -73,7 +73,8 @@ export function refundableCents(a: {
     if (a.by === "buyer" || !end) return 0;
     return unusedCents(end, days, amountCents, refundedCents);
   }
-  if (a.selfPaced && !a.membership)
+  // A monthly seat the writer's side cancels or removes falls to the month rule below.
+  if (a.selfPaced && !a.membership && (a.by === "buyer" || !recurs(a.order.priceKind)))
     return a.now - paidAt <= SELF_PACED_REFUND_MS && a.finished <= 1 ? left : 0;
   if (recurs(a.order.priceKind)) {
     if ((a.clock.lastOpenedAt ?? 0) < paidAt) return left;
