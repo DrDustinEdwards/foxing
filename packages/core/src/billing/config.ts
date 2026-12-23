@@ -87,13 +87,13 @@ export const STORE_FEE_MOST = 0.3;
 /**
  * When a store has surely paid Foxing for a sale, after which the leader's share of it is sent. Apple pays within 45 days of the
  * end of its fiscal month (https://developer.apple.com/help/app-store-connect/getting-paid/overview-of-receiving-payments), which
- * ends on a Saturday up to a week before the calendar month does or a few days after; Google pays sooner. So: 50 days after the
+ * ends on a Saturday up to a week before the calendar month does or a few days after; Google pays sooner. So: 51 days after the
  * end of the calendar month the sale's seventh day after falls in.
  */
 export function storePaysAt(soldAt: Date): Date {
   const DAY = 24 * 60 * 60_000;
   const later = new Date(soldAt.getTime() + 7 * DAY);
-  return new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 1) + 49 * DAY);
+  return new Date(Date.UTC(later.getUTCFullYear(), later.getUTCMonth() + 1, 1) + 50 * DAY);
 }
 
 /** How long an approved reader has to pay for a seat. */

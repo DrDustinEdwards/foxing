@@ -8,8 +8,10 @@ import {
   storeProductCents,
 } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
-import type { Stmt } from "../repositories/orders";
+import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
+import type { Order, Stmt } from "../repositories/orders";
+import { requireOpenTo } from "./checkout";
+import { isActiveMember } from "./membership";
 import { moneyBackStmts } from "./settle";
 
 // What is bought in the phone apps, reported by RevenueCat (https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields):
@@ -141,6 +143,34 @@ function transferStmts(db: Db, event: RevenueCatEvent) {
 }
 
 const DAY = 24 * 60 * 60_000;
+const unmatched = (provider: string, ref: string) => `store_unmatched:${provider}:${ref}`;
+
+/**
+ * Whether what a store order was for could no longer be had when its sale was made: its buyer said by their store to be under 18
+ * or removed, its read or club gone, canceled or over, its meeting called off or begun or its buyer no longer a member, or the
+ * buyer holding it already under another order.
+ */
+async function saleClosed(db: Db, order: Order, soldAt: Date): Promise<boolean> {
+  const userId = order.userId ?? "";
+  const club = order.clubId ? await clubsRepo.getClubById(db, order.clubId) : null;
+  if (!club || club.cancelledAt) return true;
+  if ((await profilesRepo.getProfileById(db, userId))?.storeUnder18At) return true;
+  const seat = await clubsRepo.getMembership(db, club.id, userId);
+  if (seat?.status === "banned") return true;
+  if (order.kind === "ticket") {
+    const meeting = order.meetingId ? await clubsRepo.getMeetingById(db, order.meetingId) : null;
+    if (!meeting || meeting.cancelledAt || meeting.meetingDate <= soldAt) return true;
+    if (!isActiveMember(seat?.status)) return true;
+  }
+  if (order.kind === "seat" || order.kind === "gift") {
+    const open = await requireOpenTo(db, club, userId, soldAt).then(
+      () => true,
+      () => false,
+    );
+    if (!open) return true;
+  }
+  return plusRepo.hasAlready(db, order);
+}
 
 /**
  * A sale that is not Plus. The app asked for its order first (checkout.ts), at the price of the product the store then sold, and
@@ -157,13 +187,15 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
   if (event.type === "CANCELLATION" && event.cancel_reason === "CUSTOMER_SUPPORT") {
     const order = await ordersRepo.getOrderByProviderRef(db, provider, ref);
     const [payment] = order ? await ordersRepo.listPayments(db, [order.id]) : [];
-    // A refund heard of before its sale waits for it: RevenueCat sends it again.
+    // A sale no order asked for has nothing to take back. Any other refund heard of before its sale waits for it: RevenueCat
+    // sends it again.
+    if (await ordersRepo.eventSeen(db, unmatched(provider, ref))) return null;
     if (!order || !payment) throw new Error(`The refund of ${ref} came before its sale.`);
-    return [
-      // First, while the payment still says it was kept: the months bought after a refunded one start that much sooner.
-      plusRepo.storeTimeBackStmt(db, order, payment.id, periodDays(order.priceKind) * DAY),
-      ...moneyBackStmts(db, order, payment, payment.amountCents, now),
-    ];
+    const back = moneyBackStmts(db, order, payment, payment.amountCents, now);
+    if (order.kind !== "seat") return back;
+    // First, while the payment still says it was kept: the months bought after a refunded one start that much sooner.
+    const period = periodDays(order.priceKind) * DAY;
+    return [plusRepo.storeTimeBackStmt(db, order, payment.id, period, now), ...back];
   }
   if (event.type !== "NON_RENEWING_PURCHASE" || !event.app_user_id) return null;
   if (await ordersRepo.getOrderByProviderRef(db, provider, ref)) return null;
@@ -175,13 +207,15 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
       { eventId: event.id, provider, ref },
       { level: "error" },
     );
-    return null;
+    const known = await ordersRepo.eventSeen(db, unmatched(provider, ref));
+    return known ? null : [ordersRepo.recordEvent(db, unmatched(provider, ref), event.type)];
   }
+  const closed = await saleClosed(db, found, new Date(event.purchased_at_ms ?? now));
   const kept = (event.tax_percentage ?? 0) + (event.commission_percentage ?? STORE_FEE_MOST);
   const sale = [
     // One sale to an order: of two handled at once the second fails here, is sent again, and finds the next order.
     ordersRepo.recordEvent(db, `store_paid:${found.id}`, event.type),
-    ordersRepo.insertPaymentStmt(db, found, {
+    ordersRepo.insertPaymentStmt(db, closed ? { ...found, transfer: "none" } : found, {
       amountCents: Math.max(0, Math.round((event.price ?? cents / 100) * 100 * (1 - kept))),
       paidAt: now,
       payableAt: storePaysAt(now),
@@ -189,7 +223,7 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
   ];
   // What can no longer be had buys nothing: the order stays closed with its payment, which no leader shares, and a person sees
   // that the buyer is owed it, since only the store can give it back.
-  if (await plusRepo.storeOrderClosed(db, found, now)) {
+  if (closed) {
     logEvent("billing_store_refund_owed", { orderId: found.id, ref }, { level: "error" });
     return [
       ...sale,
@@ -205,11 +239,15 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
   const seat = order.kind === "seat" && recurs(order.priceKind) && order.clubId;
   const until = seat ? await plusRepo.storeSeatEnd(db, seat, event.app_user_id) : null;
   const next = until && until > now;
+  const seated =
+    seat && isActiveMember((await clubsRepo.getMembership(db, seat, found.userId ?? ""))?.status);
   const from = seat ? (next ? until : now).getTime() : null;
   const ids = { providerRef: ref };
   return [
     ...sale,
-    plusRepo.closeOtherCheckoutStmt(db, order),
+    ...(order.kind === "seat" || order.kind === "ticket"
+      ? [plusRepo.closeOtherCheckoutStmt(db, order)]
+      : []),
     ordersRepo.setOrderStmt(
       db,
       order.id,
@@ -221,7 +259,7 @@ async function saleStmts(db: Db, event: RevenueCatEvent, now: Date): Promise<Stm
       ["pending", "expired"],
     ),
     // The next month of a seat already held gives nothing but its time: not again the club's reads its reader has since left.
-    ...(next
+    ...(next && seated
       ? ordersRepo.paidStmts(db, order, ids, now)
       : await boughtRepo.paidStmts(db, order, ids, now)),
   ];

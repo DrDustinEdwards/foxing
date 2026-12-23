@@ -154,7 +154,7 @@ export async function releaseUnpaidSeats(db: Db, now: Date): Promise<number> {
 export async function expireStaleOrders(db: Db, now: Date): Promise<number> {
   const rows = await db
     .update(orders)
-    .set({ status: "expired", updatedAt: now })
+    .set({ status: "expired" })
     .where(
       and(
         eq(orders.status, "pending"),
@@ -472,7 +472,7 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
           inArray(orders.status, ["paid", "past_due"]),
           or(eq(orders.kind, "seat"), isNotNull(orders.forUserId)),
           // Of the months a reader has bought ahead in a phone app, one seat.
-          sql`NOT (orders.provider != 'stripe' AND EXISTS (SELECT 1 FROM orders o WHERE o.club_id = orders.club_id AND o.user_id = orders.user_id
+          sql`NOT (orders.kind = 'seat' AND orders.provider != 'stripe' AND EXISTS (SELECT 1 FROM orders o WHERE o.club_id = orders.club_id AND o.user_id = orders.user_id
             AND o.kind = 'seat' AND o.status = 'paid' AND o.provider != 'stripe' AND o.period_end > orders.period_end))`,
         ),
       ),
@@ -493,7 +493,7 @@ export async function sumOrdersForRead(db: Db, clubId: string) {
       })
       .from(orderPayments)
       .innerJoin(orders, eq(orders.id, orderPayments.orderId))
-      .where(ofRead),
+      .where(and(ofRead, or(ne(orders.status, "expired"), eq(orders.provider, "stripe")))),
   ]);
   return { ...seats, ...money };
 }

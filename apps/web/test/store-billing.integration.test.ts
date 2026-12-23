@@ -13,6 +13,7 @@ import {
   fakeStripe,
   json,
   orderOf,
+  paid,
   paymentsOf,
   post,
   seatOf,
@@ -198,12 +199,15 @@ describe("a seat bought in a phone app", () => {
     const f = fakeStripe();
     await seedRead("r1");
     await adult("ann");
-    expect(await report("ann", "pay_1149")).toBe("ignored");
+    // Written down, so its refund, which the buyer asks the store for, is not waited on forever.
+    expect(await report("ann", "pay_1149")).toBe("done");
+    expect(await report("ann", "pay_1149", refunded(`tx_${n}`))).toBe("ignored");
     const { orderId, productId } = await json<{ orderId: string; productId: string }>(
       await post(f, "/reads/r1/checkout?store=apple", "ann"),
     );
     expect(await report("ann", productId, { environment: "SANDBOX" })).toBe("ignored");
-    expect(await report("ann", productId, { store: "PLAY_STORE" })).toBe("ignored");
+    // The other store's sale matches no order of that store.
+    expect(await report("ann", productId, { store: "PLAY_STORE" })).toBe("done");
     expect((await orderOf(orderId)).status).toBe("pending");
   });
 
@@ -288,6 +292,7 @@ describe("which order a sale pays", () => {
     await adult("ann");
     const first = await ask(f, "/reads/r1/checkout", "ann");
     const second = await ask(f, "/reads/r2/checkout", "ann");
+    await setOrder(first.orderId, { updatedAt: new Date(Date.now() - 120_000) });
     await setOrder(second.orderId, { updatedAt: new Date(Date.now() - 60_000) });
     expect((await ask(f, "/reads/r1/checkout", "ann")).orderId).toBe(first.orderId);
     await report("ann", first.productId);
@@ -320,6 +325,7 @@ describe("which order a sale pays", () => {
       report("ann", one.productId),
     ]);
     const lost = both.findIndex((r) => r.status === "rejected");
+    expect(lost).toBeGreaterThanOrEqual(0);
     // The store sends the one that failed again.
     if (lost >= 0)
       expect(
@@ -335,11 +341,15 @@ describe("which order a sale pays", () => {
   });
 
   it("makes a refund heard of before its sale wait for it", async () => {
-    fakeStripe();
     await adult("ann");
-    await expect(report("ann", "pay_1149", refunded("tx_early"))).rejects.toThrow(
-      /before its sale/,
-    );
+    const f = fakeStripe();
+    await seedRead("r1");
+    const { orderId, productId } = await ask(f, "/reads/r1/checkout", "ann");
+    const early = refunded(`tx_${n + 2}`);
+    await expect(report("ann", productId, early)).rejects.toThrow(/before its sale/);
+    await report("ann", productId);
+    expect(await report("ann", productId, early)).toBe("done");
+    expect((await orderOf(orderId)).status).toBe("refunded");
   });
 
   it("closes the card checkout opened since for the same seat", async () => {
@@ -366,6 +376,38 @@ describe("which order a sale pays", () => {
     await sweep(f, after(2));
     expect(f.asked.transfers).toHaveLength(0);
     expect(f.asked.refunds).toHaveLength(0);
+    // No job takes it up, and the leader's earnings do not count it.
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ triedAt: null, leaderId: null });
+    const earnings = await json<{ grossCents: number }>(
+      await call(f, "GET", "/reads/r1/earnings", "leader"),
+    );
+    expect(earnings.grossCents).toBe(0);
+  });
+
+  it("keeps closed an order for a seat its buyer has since paid for by card", async () => {
+    const f = fakeStripe();
+    const { orderId, productId } = await gaveUp(f);
+    await paid(f, await startSeat(f, "r1", "ann"));
+    await report("ann", productId);
+    expect((await orderOf(orderId)).status).toBe("expired");
+    expect((await seatOf("r1", "ann")).status).toBe("active");
+  });
+
+  it("keeps closed an order whose club is gone", async () => {
+    const f = fakeStripe();
+    const { orderId, productId } = await gaveUp(f);
+    await db().delete(schema.clubs).where(eq(schema.clubs.id, "r1"));
+    await report("ann", productId);
+    expect((await orderOf(orderId)).status).toBe("expired");
+  });
+
+  it("still sells a self-paced read its leader has finished", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { selfPaced: true, finishedAt: new Date() });
+    await adult("ann");
+    const { orderId } = await buyInApp(f, "r1", "ann");
+    expect((await orderOf(orderId)).status).toBe("paid");
+    expect((await seatOf("r1", "ann")).status).toBe("active");
   });
 
   it("gives no seat to a reader their store has since said is under 18", async () => {
@@ -463,12 +505,42 @@ describe("months bought ahead", () => {
     );
     expect(earnings.paidSeats).toBe(1);
     const end = (await orderOf(second.orderId)).periodEnd?.getTime() ?? 0;
+    // A month Bob was given is a seat too, and its refund takes no time from Ann's.
+    await adult("bob");
+    const gift = await ask(f, "/reads/r1/gift", "ann");
+    await report("ann", gift.productId);
+    const giftRef = `tx_${n}`;
+    const code = (await orderOf(gift.orderId)).giftCode;
+    expect((await post(f, `/gifts/${code}/claim`, "bob")).status).toBe(200);
+    expect(
+      (await json<{ paidSeats: number }>(await call(f, "GET", "/reads/r1/earnings", "leader")))
+        .paidSeats,
+    ).toBe(2);
+    await report("ann", gift.productId, refunded(giftRef));
+    expect((await orderOf(second.orderId)).periodEnd?.getTime()).toBe(end);
+    // The first month had all but a moment of its 30 days left.
+    const moved = async () => end - ((await orderOf(second.orderId)).periodEnd?.getTime() ?? 0);
     await report("ann", first.productId, refunded(first.ref));
-    expect((await orderOf(second.orderId)).periodEnd?.getTime()).toBe(end - 30 * DAY);
+    const took = await moved();
+    expect(Math.abs(took - 30 * DAY)).toBeLessThan(60_000);
     expect((await seatOf("r1", "ann")).status).toBe("active");
     // Told twice, it takes one month.
     await report("ann", first.productId, refunded(first.ref));
-    expect((await orderOf(second.orderId)).periodEnd?.getTime()).toBe(end - 30 * DAY);
+    expect(await moved()).toBe(took);
+  });
+
+  it("keep their time when a month that had already run out is given back", async () => {
+    const f = fakeStripe();
+    await seedRead("r1", { priceKind: "monthly" });
+    await adult("ann");
+    const old = await buyInApp(f, "r1", "ann");
+    await setOrder(old.orderId, { periodEnd: new Date(Date.now() - 20 * DAY) });
+    await endPaidTime(db());
+    const fresh = await buyInApp(f, "r1", "ann");
+    const end = (await orderOf(fresh.orderId)).periodEnd?.getTime();
+    await report("ann", old.productId, refunded(old.ref));
+    expect((await orderOf(fresh.orderId)).periodEnd?.getTime()).toBe(end);
+    expect((await seatOf("r1", "ann")).status).toBe("active");
   });
 });
 
@@ -500,7 +572,12 @@ describe("what else a phone app sells", () => {
     expect(asked.productId).toBe("pay_1149");
     expect((await post(f, "/meetings/m1/checkout?store=google", "ann")).status).toBe(409);
     expect((await post(f, "/meetings/m1/checkout", "ann")).status).toBe(409);
-    await report("ann", asked.productId);
+    // Bought before the meeting began, though the store's word of it comes after.
+    await db()
+      .update(schema.clubMeetings)
+      .set({ meetingDate: new Date(Date.now() - 1000) })
+      .where(eq(schema.clubMeetings.id, "m1"));
+    await report("ann", asked.productId, { purchased_at_ms: Date.now() - 60_000 });
     expect(await orderOf(asked.orderId)).toMatchObject({ status: "paid", kind: "ticket" });
     const [rsvp] = await db()
       .select()
@@ -534,9 +611,13 @@ describe("what else a phone app sells", () => {
     expect((await post(f, "/reads/r1/give?store=apple", "ann", { amountCents: 500 })).status).toBe(
       422,
     );
+    // A donation's sale leaves the buyer's open seat checkout alone.
+    await adult("bob");
+    const seat = await ask(f, "/reads/r1/checkout", "bob");
     const give = await ask(f, "/reads/r1/give", "ann", { amountCents: 499 });
     expect(give.productId).toBe("pay_499");
     await report("ann", give.productId);
+    expect((await orderOf(seat.orderId)).status).toBe("pending");
     expect((await paymentsOf(give.orderId))[0]?.amountCents).toBe(424);
   });
 
