@@ -8,7 +8,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-22";
+const UPDATED = "2026-12-23";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -58,16 +58,10 @@ const SECTIONS: LegalSection[] = [
     title: "What is not allowed",
     body: (
       <>
-        <p>Nothing you post, and no name, picture or profile you use, may contain:</p>
-        <ul>
-          <li>threats, harassment or bullying;</li>
-          <li>hatred of people for who they are;</li>
-          <li>sexually explicit material, or any sexual material involving a minor;</li>
-          <li>encouragement of violence or self-harm;</li>
-          <li>another person's private information;</li>
-          <li>spam, scams or impersonation;</li>
-          <li>anything unlawful, or work you have no right to share.</li>
-        </ul>
+        <p>
+          Don't post anything illegal, hateful, threatening, obscene, or spammy, and don't share
+          private information or work that isn't yours.
+        </p>
         <p>
           Posts are checked by a filter before they appear. You can report any post, note or person,
           and block anyone. Foxing removes what breaks these rules and can suspend or close the
