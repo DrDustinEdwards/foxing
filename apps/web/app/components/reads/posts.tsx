@@ -220,6 +220,7 @@ function Post({
         {shown ? (
           <>
             <p className="fx-club-thread-text">{p.content}</p>
+            <Waiting held={p.held} />
             {p.hasPhoto ? (
               <img
                 src={`/api/v1/posts/${p.id}/photo`}

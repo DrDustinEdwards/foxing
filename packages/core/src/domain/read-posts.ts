@@ -130,6 +130,7 @@ export async function editPost(
       isEdited: true,
       heldAt: hold?.at ?? post.heldAt,
       updatedAt: new Date(),
+      ...(hold && { heldAt: hold.at }),
     })
     .where(eq(clubPosts.id, post.id))
     .returning();
