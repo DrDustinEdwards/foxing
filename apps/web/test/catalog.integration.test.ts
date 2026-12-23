@@ -106,8 +106,10 @@ describe("catalog search", () => {
     await env.DB.prepare("UPDATE books SET title = 'Persuasion' WHERE slug = 'pride-and-prejudice-austen'").run();
     expect((await catalogRepo.searchCatalog(db(), "persuasion")).total).toBe(1);
     await db().delete(schema.books).where(eq(schema.books.slug, "pride-and-prejudice-austen"));
-    const rows = await env.DB.prepare("SELECT book_id FROM books_fts").all();
+    const rows = await env.DB.prepare("SELECT book_id FROM books_search").all();
     expect(rows.results).toHaveLength(2);
+    // books_fts (unread since 0061) keeps its old triggers until it is dropped, and the replaces left rows in it.
+    await env.DB.prepare("DELETE FROM books_fts").run();
   });
 });
 
