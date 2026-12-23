@@ -1,43 +1,35 @@
+// The share card of a reader's year. Only a public profile has one: anyone else's is a 404.
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { cardText } from "@dustinedwards/site-runtime/share-card";
-// OG image for a Year in Reading recap; only public profiles render, others 404 so crawlers get nothing to leak.
-import { cloudflareContext } from "~/context";
-import { foxingCardHeader, ogCard } from "~/lib/og.server";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
+import { loaderBase, yearParam } from "~/lib/loader.server";
+import { cardFrame, ogCard } from "~/lib/og.server";
+import { SITE_ORIGIN } from "~/lib/origins";
 import type { Route } from "./+types/og-recap";
-import { OG_CACHE_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
 
-export async function loader({ context, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const year = Number(params.year);
-  if (!Number.isInteger(year) || year < 2000 || year > 2100)
-    throw new Response("Not found", { status: 404 });
+export async function loader({ context, request, params }: Route.LoaderArgs) {
+  const { db } = loaderBase(context, request);
+  const year = yearParam(params.year);
   // One stored card serves everyone, so it is always the signed-out visitor's.
-  const data = await views.recap(createDb(env.DB), { username: params.username }, year, null);
+  const data = year && (await views.recap(db, { username: params.username }, year, null));
   if (!data) throw new Response("Not found", { status: 404 });
 
-  const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/recap/${params.username}/${year}?b=${data.recap.booksFinished}&m=3`,
-  );
-  const name = cardText(data.displayName);
-  const top = data.recap.topBooks.slice(0, 3).map((b) => cardText(b.title));
-  const topBlock = top
-    .map(
-      (t) =>
-        `<div style="display:flex;font-size:30px;color:#3E3028;margin-top:10px;"><div style="display:flex;width:30px;height:3px;background:#D4622E;margin-right:16px;align-self:center;"></div>${t}</div>`,
-    )
-    .join("");
-
+  const line = `${data.displayName} read ${plural(data.recap.booksFinished, "book")}`;
+  const top = data.recap.topBooks.slice(0, 3).map((b) => b.title);
   const card = await ogCard(
-    cardRequest,
+    `recap/${params.username}/${year}`,
+    { line, top: top.join("|") },
     ({ titleFamily }) =>
-      `<div style="display:flex;flex-direction:column;width:100%;height:100%;background:#FAF6EE;font-family:'DM Sans';padding:72px;box-sizing:border-box;justify-content:space-between;">` +
-      foxingCardHeader(`FOXING - YEAR IN READING ${year}`) +
-      `<div style="display:flex;flex-direction:column;">` +
-      `<div style="display:flex;font-family:'${titleFamily}';font-size:64px;font-weight:600;color:#16100B;line-height:1.05;">${name} read ${data.recap.booksFinished} books</div>` +
-      `<div style="display:flex;flex-direction:column;margin-top:28px;">${topBlock}</div>` +
-      `</div>` +
-      `<div style="display:flex;align-items:center;font-size:24px;color:#815E41;"><div style="display:flex;width:44px;height:4px;background:#D4622E;margin-right:16px;"></div>foxing.app</div>` +
-      `</div>`,
+      cardFrame(
+        `<div style="display:flex;font-family:'${titleFamily}';font-size:64px;font-weight:600;color:#16100B;line-height:1.05;">${cardText(line)}</div>` +
+          `<div style="display:flex;flex-direction:column;margin-top:28px;">${top
+            .map(
+              (t) =>
+                `<div style="display:flex;font-size:30px;color:#3E3028;margin-top:10px;"><div style="display:flex;width:30px;height:3px;background:#D4622E;margin-right:16px;align-self:center;"></div>${cardText(t)}</div>`,
+            )
+            .join("")}</div>`,
+        { label: `FOXING - YEAR IN READING ${year}` },
+      ),
   );
   return card.status === 503 ? Response.redirect(SITE_ORIGIN, 302) : card;
 }

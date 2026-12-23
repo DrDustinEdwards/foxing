@@ -9,6 +9,7 @@ import {
 } from "../schema";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { visibleTo } from "./catalog/books";
+import { clubKind } from "./clubs";
 import {
   auditCatalog,
   summarize,
@@ -27,6 +28,8 @@ export type AdminBookRow = {
   sourceType: string;
   isStaffPick: boolean;
   publicationYear: number | null;
+  publisher: string | null;
+  description: string | null;
 };
 
 export async function listBooksAdmin(
@@ -44,6 +47,8 @@ export async function listBooksAdmin(
       sourceType: books.sourceType,
       isStaffPick: books.isStaffPick,
       publicationYear: books.publicationYear,
+      publisher: books.publisher,
+      description: books.description,
     })
     .from(books)
     .where(
@@ -182,6 +187,16 @@ export async function listBotmAdmin(
   return rows.map((r) => ({ ...r.row, bookTitle: r.bookTitle, bookAuthor: r.bookAuthor }));
 }
 
+/** The pick a month already has. */
+export async function botmIn(db: Db, year: number, month: number): Promise<string | null> {
+  const [row] = await db
+    .select({ id: bookOfTheMonth.id })
+    .from(bookOfTheMonth)
+    .where(and(eq(bookOfTheMonth.year, year), eq(bookOfTheMonth.month, month)))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 export async function getBotm(db: Db, id: string) {
   const [row] = await db.select().from(bookOfTheMonth).where(eq(bookOfTheMonth.id, id)).limit(1);
   return row ?? null;
@@ -294,19 +309,20 @@ export type AdminClubRow = {
   id: string;
   name: string;
   slug: string | null;
+  kind: "club" | "read";
   visibility: string;
   isVerified: boolean;
   createdAt: Date;
 };
 
-/** What an admin lists and deletes as a club: a writer's page goes with its writer's account, never alone. */
-const notWriter = eq(clubs.isWriter, false);
+/** What an admin lists and deletes: a club or a read. A writer's page goes with its writer's account, and a book's forum with its book. */
+const clubOrRead = and(eq(clubs.isWriter, false), eq(clubs.isForum, false));
 
 export async function hasClubAdmin(db: Db, id: string): Promise<boolean> {
   const [row] = await db
     .select({ id: clubs.id })
     .from(clubs)
-    .where(and(eq(clubs.id, id), notWriter));
+    .where(and(eq(clubs.id, id), clubOrRead));
   return !!row;
 }
 
@@ -321,12 +337,13 @@ export async function listClubsAdmin(
       id: clubs.id,
       name: clubs.name,
       slug: clubs.slug,
+      kind: clubKind,
       visibility: clubs.visibility,
       isVerified: clubs.isVerified,
       createdAt: clubs.createdAt,
     })
     .from(clubs)
-    .where(and(notWriter, q ? likeContains(clubs.name, q) : undefined))
+    .where(and(clubOrRead, q ? likeContains(clubs.name, q) : undefined))
     .orderBy(desc(clubs.createdAt))
     .limit(limit)
     .offset(opts.offset ?? 0);

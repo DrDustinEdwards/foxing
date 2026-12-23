@@ -1,3 +1,4 @@
+import { MONTH_ABBR, monthText } from "@foxing/client";
 import { adminRepo } from "@foxing/core";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
@@ -7,19 +8,20 @@ import {
   AdminButton,
   AdminError,
   useAdminAction,
+  AdminList,
   AdminRow,
   AdminField,
 } from "~/components/admin/admin-form";
-import { adminLoaderBase } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-picks";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
+  const { db } = await requireAdmin(context, request);
   const clubId = new URL(request.url).searchParams.get("club") || undefined;
   const [clubs, picks] = await Promise.all([
     adminRepo.listPickClubsAdmin(db),
-    adminRepo.listPicksAdmin(db, clubId),
+    adminPage(request, (page) => adminRepo.listPicksAdmin(db, clubId, page)),
   ]);
   return { clubs, picks, clubId: clubId ?? null };
 }
@@ -60,19 +62,9 @@ export default function AdminPicks({ loaderData }: Route.ComponentProps) {
           </nav>
         </AdminCard>
 
-        <AdminCard>
-          {picks.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No picks for this curator yet.
-            </p>
-          ) : (
-            <ul className="divided">
-              {picks.map((p) => (
-                <PickRow key={p.id} pick={p} onDone={() => void reload()} />
-              ))}
-            </ul>
-          )}
-        </AdminCard>
+        <AdminList list={picks} empty={clubId ? "No picks for this curator yet." : "No picks yet."}>
+          {(p) => <PickRow key={p.id} pick={p} onDone={() => void reload()} />}
+        </AdminList>
       </div>
     </AdminShell>
   );
@@ -82,7 +74,7 @@ function PickRow({
   pick,
   onDone,
 }: {
-  pick: Route.ComponentProps["loaderData"]["picks"][number];
+  pick: Route.ComponentProps["loaderData"]["picks"]["rows"][number];
   onDone: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -103,7 +95,7 @@ function PickRow({
       meta={
         <>
           {pick.bookTitle ?? "No book"}
-          {pick.pickYear ? ` · ${pick.pickMonth ? `${pick.pickMonth}/` : ""}${pick.pickYear}` : ""}
+          {pick.pickYear ? ` · ${monthText(pick.pickYear, pick.pickMonth, MONTH_ABBR)}` : ""}
           {pick.category ? ` · ${pick.category}` : ""}
         </>
       }
@@ -137,7 +129,7 @@ function PickEdit({
   pick,
   onDone,
 }: {
-  pick: Route.ComponentProps["loaderData"]["picks"][number];
+  pick: Route.ComponentProps["loaderData"]["picks"]["rows"][number];
   onDone: () => void;
 }) {
   const [category, setCategory] = useState(pick.category ?? "");

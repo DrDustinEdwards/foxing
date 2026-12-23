@@ -1,7 +1,7 @@
 // External book clubs (celebrity / retailer picks). Picks mostly reference in-copyright titles (community books), so the book join is NOT
 // catalog-scoped; /books/:slug resolves community books too (noindex).
 import type { PickClubPage, PickClubSummary } from "@foxing/types";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { cachedRead } from "../../kv-cache";
 import { books, externalBookClubPicks as picks, externalBookClubs as clubs } from "../../schema";
@@ -16,7 +16,12 @@ const club = {
   logoUrl: clubs.logoUrl,
   focus: clubs.focus,
 };
-const published = and(eq(picks.clubId, clubs.id), eq(picks.isPublished, true));
+/** The picks shown: one whose book is not in the catalog has nothing to show. */
+const published = and(
+  eq(picks.clubId, clubs.id),
+  eq(picks.isPublished, true),
+  isNotNull(picks.bookId),
+);
 
 export function listExternalClubs(db: Db): Promise<PickClubSummary[]> {
   const pickCount = sql<number>`count(${picks.id})`;
@@ -73,7 +78,7 @@ export async function getClubBySlug(db: Db, slug: string): Promise<PickClubPage 
     })
     .from(picks)
     .leftJoin(books, and(eq(books.id, picks.bookId), visibleTo(books.id, null)))
-    .where(and(eq(picks.clubId, found.id), eq(picks.isPublished, true)))
+    .where(and(eq(picks.clubId, found.id), eq(picks.isPublished, true), isNotNull(picks.bookId)))
     .orderBy(
       sql`${picks.pickYear} desc nulls last`,
       sql`${picks.pickMonth} desc nulls last`,

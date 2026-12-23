@@ -6,6 +6,8 @@ export const headers = () => PRIVATE_PAGE_HEADERS;
 // root.tsx reads this to leave the Web Analytics beacon and the Search for Agents lines off the page.
 export const handle = { privatePage: true };
 
+export { ErrorBoundary, meta } from "~/components/route-error";
+
 export default function PrivatePages() {
   return <Outlet />;
 }

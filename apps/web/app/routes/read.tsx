@@ -1,6 +1,6 @@
 // The reader route: the loader resolves the readable book, the manifest URL and, for signed-in readers, annotations and saved position; the reader mounts client-only.
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import { bookKind, bookNotes, catalogRepo, views } from "@foxing/core";
+import { bookKind, bookNotes, views } from "@foxing/core";
 import { sessionUserFromRequest } from "~/lib/auth.server";
 import { loaderBase } from "~/lib/loader.server";
 import type { Locator } from "~/lib/reader/locator";
@@ -17,14 +17,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const user = await sessionUserFromRequest(request, env);
   const userId = user?.id ?? null;
   const search = new URL(request.url).searchParams;
-  const page = await views.readerPage(db, userId, params.slug, search.get("chapter"));
-  if (!page || page.book.slug !== params.slug) throw new Response("Not found", { status: 404 });
+  const found = await views.readerPage(db, userId, params.slug, search.get("chapter"));
+  if (found?.row.slug !== params.slug) throw new Response("Not found", { status: 404 });
+  const { page, row } = found;
 
   // The read whose notes are a layer here: the one the link names, when the reader holds a seat in it, else the first they hold.
   const asked = search.get("read");
   const read = page.shareableClubs.find((r) => r.id === asked) ?? page.shareableClubs[0] ?? null;
-  const row = await catalogRepo.getBookById(db, page.book.id, userId);
-  if (!row) throw new Response("Not found", { status: 404 });
   // The same core function the phone's API calls; signed out, only the passages many readers marked on a classic.
   const [layers, after] = await Promise.all([
     bookNotes(db, userId, row, { read: read?.id }),

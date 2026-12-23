@@ -90,6 +90,51 @@ export function SuspendButton({
   );
 }
 
+/** Sends what a dialog confirmed; the dialog shows what this throws. */
+async function perform(path: string, init: Parameters<typeof adminFetch>[1], fallback: string) {
+  const result = await adminFetch(path, init).catch(() => {
+    throw new Error(OFFLINE_MESSAGE);
+  });
+  if (!result.ok) throw new Error(messageFrom(result, fallback));
+}
+
+/** Every admin delete: asked in a dialog first. */
+export function DeleteButton({
+  path,
+  name,
+  body = "This cannot be undone.",
+  typeToConfirm,
+  onDone,
+}: {
+  path: string;
+  name: string;
+  body?: string;
+  typeToConfirm?: string;
+  onDone: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <AdminButton variant="danger" onClick={() => setAsking(true)}>
+        Delete
+      </AdminButton>
+      <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
+      <ConfirmDialog
+        open={asking}
+        title={`Delete ${name}?`}
+        body={[body]}
+        action="Delete"
+        typeToConfirm={typeToConfirm}
+        perform={() => perform(path, { method: "DELETE" }, "Could not delete")}
+        onClose={(performed) => {
+          setAsking(false);
+          if (performed) onDone();
+        }}
+      />
+    </>
+  );
+}
+
 function RoleChangeDialog({
   change,
   onCancel,
@@ -103,15 +148,6 @@ function RoleChangeDialog({
   const label = VALUE_LABELS[preview.kind];
   const who = `@${preview.target.username}${preview.target.displayName ? ` (${preview.target.displayName})` : ""}`;
 
-  async function perform() {
-    const result = await adminFetch(change.path, {
-      body: { ...change.body, confirm: change.token },
-    }).catch(() => {
-      throw new Error(OFFLINE_MESSAGE);
-    });
-    if (!result.ok) throw new Error(messageFrom(result, "Could not apply the change"));
-  }
-
   return (
     <>
       <link rel="stylesheet" href={confirmDialogCss} precedence="default" />
@@ -121,7 +157,13 @@ function RoleChangeDialog({
         lead={`${preview.summary} Nothing has changed yet. This confirmation works once, until ${formatDate(change.expiresAt, { style: "time", zone: "viewer" })}. The change is recorded in the audit log under your account.`}
         body={[`Who: ${who}`, `Now: ${label(preview.from)}`, `After: ${label(preview.to)}`]}
         action={change.label}
-        perform={perform}
+        perform={() =>
+          perform(
+            change.path,
+            { body: { ...change.body, confirm: change.token } },
+            "Could not apply the change",
+          )
+        }
         onClose={(performed) => (performed ? onDone() : onCancel())}
       />
     </>

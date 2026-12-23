@@ -37,8 +37,7 @@
 .fx-me-caps,
 .fx-stats-caps,
 .fx-admin-user-detail-caps,
-.fx-admin-caps,
-.fx-admin-analytics-caps {
+.fx-admin-caps {
   color: var(--dim);
 }
 .fx-me-box {
@@ -211,9 +210,6 @@
   font-size: var(--title-3);
   line-height: var(--leading-none);
   color: var(--text);
-}
-.fx-u-profile-item-3 {
-  width: 7rem;
 }
 .fx-u-profile-wrap {
   display: flex;

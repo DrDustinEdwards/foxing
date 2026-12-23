@@ -1,6 +1,7 @@
-import { billing, createDb, type Db, seatBilling, views } from "@foxing/core";
+import { billing, type Db, seatBilling, views } from "@foxing/core";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import type { LeaderPage } from "@foxing/client/lead";
+import type { RouterContextProvider } from "react-router";
 import { affiliateConfig } from "./loader.server";
 import { requireProfile } from "./profile.server";
 
@@ -9,9 +10,12 @@ export const pageBilling = (env: Env, db: Db) =>
   seatBilling({ db, client: billing.notConfiguredBilling() }, (email) => isAdminEmail(env, email));
 
 /** The read as its leader or a co-leader sees it, with each chapter's intro to edit. Anyone else gets "not found". */
-export async function loadLeaderPage(env: Env, request: Request, idOrSlug: string) {
-  const { user } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+export async function loadLeaderPage(
+  context: Readonly<RouterContextProvider>,
+  request: Request,
+  idOrSlug: string,
+) {
+  const { env, db, user } = await requireProfile(context, request);
   const page = await views.readPage(db, idOrSlug, user.id, {
     billing: pageBilling(env, db),
     affiliate: affiliateConfig(env),

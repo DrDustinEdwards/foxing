@@ -113,3 +113,11 @@ export function useReadEarnings(readId: string) {
     getNextPageParam: (last) => last.nextCursor,
   });
 }
+
+/** Merch: opens Stripe's checkout for one item of the shop. No account needed. */
+export function useShopCheckout() {
+  const api = useApi();
+  return useWrite<{ productId: number; variantId: number; quantity: number }, { url: string }>({
+    write: (input) => api.post("/shop/checkout", input),
+  });
+}

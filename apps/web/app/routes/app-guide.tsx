@@ -56,8 +56,7 @@ export default function AppGuide() {
           <Prose>
             Tap and drag to select a passage, then pick a color. There are seven colors to sort your
             highlights however you like. Add a note to any highlight. If your profile is public,
-            highlights you mark public appear on your profile and on the book's page on the web,
-            where other readers can like them.
+            highlights you mark public appear on it.
           </Prose>
         </Section>
 
@@ -65,8 +64,8 @@ export default function AppGuide() {
           <Prose>
             Tap any word to see what it means in that sentence, in that book. Every word you look up
             is saved to your vocabulary with its definition, the sentence you found it in, and the
-            book it came from. See the full list at foxing.app/vocabulary, and export it for
-            spreadsheets or flashcards.
+            book it came from. See the full list at foxing.app/vocabulary, or export it from the
+            reader's settings for spreadsheets or flashcards.
           </Prose>
         </Section>
 
@@ -90,7 +89,7 @@ export default function AppGuide() {
         <Section id="notifications" heading="Notifications">
           <Prose>
             Push notifications keep you current on the reading you care about: replies in your
-            clubs, new followers, and reminders tied to your reading goals. Turn them on or off from
+            clubs, new followers, and a note when you reach a reading goal. Turn them on or off from
             the app settings.
           </Prose>
         </Section>

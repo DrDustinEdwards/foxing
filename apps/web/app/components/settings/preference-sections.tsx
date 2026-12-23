@@ -2,11 +2,11 @@ import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_LABELS,
   usePayDue,
-  usePeople,
   useSetNotificationPrefs,
   useSetVisibility,
 } from "@foxing/client";
-import type { PeoplePage, ReadNotificationPrefs } from "@foxing/types";
+import { personName } from "@foxing/client/read-words";
+import type { ProfileSummary, ReadNotificationPrefs } from "@foxing/types";
 import { useEffect, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { UpdateCard, usePortal } from "~/components/update-card";
@@ -299,8 +299,8 @@ export function AppearanceSection() {
   );
 }
 
-export function CloseFriendsSection({ people }: { people: PeoplePage }) {
-  const friends = usePeople(people).data.closeFriends;
+export function CloseFriendsSection({ friends }: { friends: ProfileSummary[] }) {
+  const { revalidate } = useRevalidator();
   return (
     <Card title="Close friends">
       {friends.length === 0 ? (
@@ -312,17 +312,17 @@ export function CloseFriendsSection({ people }: { people: PeoplePage }) {
           {friends.map((f) => (
             <li key={f.id} className="py-2 fx-preference-sections-card">
               <Link to={`/u/${f.username}`} className="fx-preference-sections-link-2">
-                <Avatar src={f.avatarUrl} name={f.displayName ?? f.username} size="sm" />
+                <Avatar src={f.avatarUrl} name={personName(f)} size="sm" />
                 <span className="cap-shrink">
                   <span className="cap-clamp block fx-preference-sections-label-2" data-lines="1">
-                    {f.displayName ?? f.username}
+                    {personName(f)}
                   </span>
                   <span className="cap-clamp block fx-preference-sections-label-3" data-lines="1">
                     @{f.username}
                   </span>
                 </span>
               </Link>
-              <CloseFriendToggle userId={f.id} isClose />
+              <CloseFriendToggle userId={f.id} isClose onChange={() => void revalidate()} />
             </li>
           ))}
         </ul>

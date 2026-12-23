@@ -19,18 +19,18 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const page = parsePage(url.searchParams.get("page"));
   const filters = {
     genre: catalogRepo.toGenres([url.searchParams.get("genre") ?? ""])[0],
-    era: url.searchParams.get("era") || undefined,
-    length: url.searchParams.get("length") || undefined,
+    era: catalogRepo.resolveEra(url.searchParams.get("era"))?.slug,
+    length: catalogRepo.resolveLength(url.searchParams.get("length"))?.slug,
   };
 
-  if (!q) return { q, filters, result: null, authors: [], genres: [] };
+  if (!q) return { q, filters, result: null };
   const result = await views.search(db, q, {
     page,
     subject: filters.genre,
     era: filters.era,
     length: filters.length,
   });
-  return { q, filters, result, authors: result.authors, genres: result.genres };
+  return { q, filters, result };
 }
 
 export function headers(): HeadersInit {
@@ -48,7 +48,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
 }
 
 export default function Search({ loaderData }: Route.ComponentProps) {
-  const { q, filters, result, authors, genres } = loaderData;
+  const { q, filters, result } = loaderData;
 
   function hrefFor(page: number) {
     return pageHref(
@@ -65,7 +65,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
         <div className="cap-stack" data-gap="7">
           <div className="cap-stack" data-gap="6">
             <SearchBox initialQuery={q} />
-            {result ? <FilterBar q={q} genres={genres} active={filters} /> : null}
+            {result ? <FilterBar q={q} genres={result.genres} active={filters} /> : null}
           </div>
           {result ? (
             <div className="cap-stack" data-gap="8">
@@ -74,7 +74,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
                 books={result.books}
                 bookTotal={result.total}
                 fuzzy={result.fuzzy}
-                authors={authors}
+                authors={result.authors}
               />
               <Pager
                 page={result.page}

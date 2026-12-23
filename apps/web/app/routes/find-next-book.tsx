@@ -1,5 +1,6 @@
 // Find next book (auth-gated, noindex): free readers get data-driven picks, Plus readers AI reasons; Refresh busts the AI cache (rate-limited in core).
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
+import { yearText } from "@foxing/client";
 import { useState } from "react";
 import { Link } from "capsomer/react/link";
 import { Form, redirect } from "react-router";
@@ -8,7 +9,6 @@ import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Paywall } from "~/components/paywall";
 import { Button, Container, EmptyState, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { billing, type Recommendation } from "@foxing/core";
 import { requireProfile } from "~/lib/profile.server";
 import { loadRecommendations } from "~/lib/recommendations.server";
@@ -20,8 +20,7 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { env, user } = await requireProfile(context, request);
   const { recommendations, isPlus } = await loadRecommendations(env, user.id);
   const canUpgrade = !isPlus && billing.stripeSettings(env) !== null;
   return { recommendations, canUpgrade };
@@ -29,8 +28,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
 // Refresh is a POST, so a link or redirect from another site cannot spend a reader's AI budget.
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
+  const { env, user } = await requireProfile(context, request);
   await loadRecommendations(env, user.id, { refresh: true });
   return redirect("/find-next-book");
 }
@@ -56,14 +54,14 @@ export default function FindNextBook({ loaderData }: Route.ComponentProps) {
         {canUpgrade ? (
           <div className="py-3 fx-find-next-book-card">
             <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-              Plus tunes these to you with AI-personalized reasons.
+              Plus explains why each book suits you.
             </p>
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
               className="cap-keep fx-find-next-book-btn"
             >
-              Upgrade for AI-personalized picks
+              See Plus
             </button>
           </div>
         ) : null}
@@ -97,11 +95,11 @@ function RecCard({ rec }: { rec: Recommendation }) {
       <div className="cap-stack fx-find-next-book-stack" data-gap="3">
         <div className="cap-stack" data-gap="2">
           <Link to={`/books/${rec.slug}`} className="group">
-            <h3 className="fx-find-next-book-title">{rec.title}</h3>
+            <h2 className="fx-find-next-book-title">{rec.title}</h2>
           </Link>
           <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
             {rec.author}
-            {rec.publicationYear ? <span> &middot; {rec.publicationYear}</span> : null}
+            {rec.publicationYear ? <span> &middot; {yearText(rec.publicationYear)}</span> : null}
           </p>
         </div>
         <p className="fx-find-next-book-text" data-testid="rec-reason">

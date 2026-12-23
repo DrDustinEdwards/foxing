@@ -54,7 +54,7 @@ export default function EmailUnsubscribe({ loaderData, actionData }: Route.Compo
       </AuthShell>
     );
 
-  const about = NOTIFICATION_LABELS[category].toLowerCase();
+  const about = NOTIFICATION_LABELS[category].replace(/^(?!Foxing)./, (c) => c.toLowerCase());
   if (actionData?.stopped)
     return (
       <AuthShell

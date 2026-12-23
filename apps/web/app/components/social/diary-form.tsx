@@ -12,14 +12,12 @@ export function DiaryForm({
   entryId,
   bookId,
   bookTitle,
-  redirectTo,
   initial,
 }: {
   mode: "create" | "edit";
   entryId?: string;
   bookId: string;
   bookTitle: string;
-  redirectTo: string;
   initial?: {
     ratingHalf: number | null;
     review: string | null;
@@ -49,7 +47,7 @@ export function DiaryForm({
       mode === "create"
         ? await create.run({ bookId, ...body })
         : await update.run({ id: entryId ?? "", ...body });
-    if (ok) void navigate(redirectTo, { replace: true });
+    if (ok) void navigate("/diary", { replace: true });
   }
 
   return (
@@ -118,11 +116,7 @@ export function DiaryForm({
         >
           {pending ? "Saving..." : mode === "create" ? "Save entry" : "Save changes"}
         </button>
-        <button
-          type="button"
-          onClick={() => void navigate(redirectTo)}
-          className="fx-diary-form-btn"
-        >
+        <button type="button" onClick={() => void navigate("/diary")} className="fx-diary-form-btn">
           Cancel
         </button>
       </div>

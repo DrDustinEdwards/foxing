@@ -1,18 +1,33 @@
 import { Link } from "capsomer/react/link";
-import { formatDate } from "capsomer/behavior/time";
+import { adminRepo } from "@foxing/core";
+import { AdminList, adminTime } from "~/components/admin/admin-form";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { adminLoaderBase, adminOverview } from "~/lib/admin.server";
+import { requireAdmin, adminPage } from "~/lib/admin.server";
 import type { Route } from "./+types/admin";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { db } = await adminLoaderBase(context, request);
-  return adminOverview(db, 12);
+  const { db } = await requireAdmin(context, request);
+  const [stats, audit] = await Promise.all([
+    adminRepo.getAdminStats(db),
+    adminPage(request, ({ limit, offset }) => adminRepo.listAuditLog(db, limit, offset)),
+  ]);
+  return { stats, audit };
 }
 
 export function meta() {
   return noindexPageMeta("Admin | Foxing");
 }
+
+/** What an action was done to: "id: b_12, title: Emma". */
+const auditTarget = (params: Record<string, unknown>) =>
+  Object.entries(params)
+    .filter(([, value]) => value != null)
+    .map(
+      ([key, value]) =>
+        `${key}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`,
+    )
+    .join(", ");
 
 export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
   const { stats, audit } = loaderData;
@@ -53,8 +68,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                     @{u.username}
                   </Link>
                   <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
-                    {u.tier === "plus" ? "Plus" : "Free"} ·{" "}
-                    {formatDate(u.createdAt, { style: "medium", time: true })}
+                    {u.tier === "plus" ? "Plus" : "Free"} · {adminTime(u.createdAt)}
                   </span>
                 </li>
               ))}
@@ -62,24 +76,19 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
           )}
         </AdminCard>
 
-        <AdminCard title="Recent admin actions">
-          {audit.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No admin actions logged yet.
-            </p>
-          ) : (
-            <ul className="divided">
-              {audit.map((a) => (
-                <li key={a.id} className="py-2 cap-spread" data-gap="4" data-align="center">
-                  <span className="fx-admin-label">{a.action}</span>
-                  <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
-                    {formatDate(a.performedAt, { style: "medium", time: true })}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        <AdminList list={audit} title="Admin actions" empty="No admin actions logged yet.">
+          {(a) => (
+            <li key={a.id} className="py-2 cap-stack" data-gap="1">
+              <div className="cap-spread" data-gap="4" data-align="center">
+                <span className="fx-admin-label">{a.action}</span>
+                <span className="cap-text" data-size="tiny" data-tone="dim" data-face="mono">
+                  {a.actor ?? "System"} · {adminTime(a.performedAt)}
+                </span>
+              </div>
+              {a.params ? <p className="fx-admin-text">{auditTarget(a.params)}</p> : null}
+            </li>
           )}
-        </AdminCard>
+        </AdminList>
       </div>
     </AdminShell>
   );

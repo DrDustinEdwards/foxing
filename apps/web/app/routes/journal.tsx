@@ -1,4 +1,5 @@
 import type { ImageAttributes } from "@dustinedwards/site-runtime/image";
+import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { pageHref, parsePage } from "capsomer/behavior/pagination";
@@ -30,12 +31,13 @@ export const headers = listingPageHeaders;
 const JOURNAL_DESCRIPTION =
   "Essays and close readings from Foxing: what the great books mean and why they endure.";
 
-export function meta({ location }: Route.MetaArgs) {
+export function meta({ loaderData, location }: Route.MetaArgs) {
   return [
     ...buildMeta({
       title: "The Journal",
       description: JOURNAL_DESCRIPTION,
       pathname: location.pathname,
+      page: loaderData?.result.page,
       pageType: "CollectionPage",
     }),
     jsonLd(journalLd(JOURNAL_DESCRIPTION)),
@@ -162,7 +164,7 @@ function PostMeta({ post }: { post: Post }) {
         </>
       ) : null}
       {post.tags?.slice(0, 1).map((t) => (
-        <TagPill key={t}>{t}</TagPill>
+        <TagPill key={t}>{titleCase(t)}</TagPill>
       ))}
     </div>
   );

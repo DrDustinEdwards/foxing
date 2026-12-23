@@ -2,9 +2,20 @@
 // until then only its leader sees them, in the form below.
 import { useUpdateBookClub } from "@foxing/client/book-clubs";
 import { CLUB_LINKS } from "@foxing/client/club-form";
-import type { BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
-import { useState } from "react";
+import type { BuyLink, BookClubCard, BookClubPage, BookClubMemberPage } from "@foxing/types";
+import { Fragment, useState } from "react";
 import { SubmitRow } from "../settings/settings-card";
+
+/** The shops and a library search that have a book, in a line. */
+export const BuyLinks = ({ links }: { links: BuyLink[] }) =>
+  links.map((b, i) => (
+    <Fragment key={b.url}>
+      {i > 0 ? " · " : ""}
+      <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
+        {b.label}
+      </a>
+    </Fragment>
+  ));
 
 /** One line a book: the club's shop first, then the shops and a library search. */
 export function GetTheBook({ page }: { page: BookClubPage }) {
@@ -21,14 +32,7 @@ export function GetTheBook({ page }: { page: BookClubPage }) {
           {" · "}
         </>
       ) : null}
-      {book.links.map((b, i) => (
-        <span key={b.url}>
-          {i > 0 ? " · " : ""}
-          <a href={b.url} rel={b.sponsored ? "sponsored noopener" : "noopener"}>
-            {b.label}
-          </a>
-        </span>
-      ))}
+      <BuyLinks links={book.links} />
     </p>
   ));
 }

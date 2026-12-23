@@ -7,6 +7,7 @@ import { clubReads, isBookClub } from "../domain/book-clubs";
 import { keepsakeNotes } from "../domain/note-lists";
 import { readGate } from "../domain/read-gate";
 import { zonedInstant } from "../domain/read-schedule";
+import { localYear } from "../domain/library";
 import { knownZone } from "../domain/push";
 import * as clubsRepo from "../repositories/clubs";
 import { getProfileSummaries } from "../repositories/profiles";
@@ -44,18 +45,21 @@ export async function readKeepsake(
   };
 }
 
-/** GET /clubs/:id/year/:year. Null is "not found": no such book club, or the viewer is not a member. */
+/** GET /clubs/:id/year/:year. No year is the one it is in the club's zone. Null is "not found": no such book club, a year to come, or the viewer is not a member. */
 export async function clubYear(
   db: Db,
   viewerId: string,
   idOrSlug: string,
-  year: number,
+  asked: number | null,
   nowMs = Date.now(),
 ): Promise<W.ClubYear | null> {
   const club = await clubsRepo.getClubByIdOrSlug(db, idOrSlug);
   const gate = club && isBookClub(club) ? await readGate(db, viewerId, club.id) : null;
   if (!club || !gate?.talk) return null;
   const zone = knownZone(club.timezone);
+  const thisYear = localYear(nowMs, zone);
+  const year = asked ?? thisYear;
+  if (year > thisYear) return null;
   const from = zonedInstant(`${year}-01-01`, "00:00", zone);
   const to = zonedInstant(`${year + 1}-01-01`, "00:00", zone);
 
@@ -183,7 +187,8 @@ export async function clubYear(
   return {
     club: { id: club.id, slug: club.slug, name: club.name },
     year,
-    firstYear: Number(club.createdAt.toLocaleDateString("en-CA", { timeZone: zone }).slice(0, 4)),
+    thisYear,
+    firstYear: localYear(club.createdAt.getTime(), zone),
     books: reads.flatMap((r) => {
       const book = refs.get(r.currentBookId ?? "");
       return book

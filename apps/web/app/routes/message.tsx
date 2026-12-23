@@ -199,5 +199,3 @@ export default function Conversation({ loaderData, params }: Route.ComponentProp
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

@@ -75,7 +75,7 @@ describe("a writer's page", () => {
     await putOn(book, { freeAfterDays: 0 }, [0, 5]);
     await seedUser("fan");
     const at = async (chapter: string) =>
-      (await views.readerPage(db(), "fan", book.slug, chapter))!.initialLocator;
+      (await views.readerPage(db(), "fan", book.slug, chapter))!.page.initialLocator;
     expect(await at(book.ids[0])).toMatchObject({ href: `ch-${book.ids[0]}.xhtml` });
     expect(await at(book.ids[1])).toBeNull();
     const progress = {

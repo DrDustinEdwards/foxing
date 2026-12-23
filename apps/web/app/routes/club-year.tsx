@@ -2,8 +2,10 @@
 import { likedLine, yearLine } from "@foxing/client/talk-words";
 import { views } from "@foxing/core";
 import { Link } from "capsomer/react/link";
+import { Fragment } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
+import { yearParam } from "~/lib/loader.server";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -11,21 +13,15 @@ import type { Route } from "./+types/club-year";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
   const { db, viewerId } = await seatViewer(context, request);
-  const thisYear = new Date().getUTCFullYear();
-  const year = params.year ? Number(params.year) : thisYear;
-  if (!Number.isInteger(year) || year < 2000 || year > thisYear)
-    throw new Response("Not found", { status: 404 });
-  const page = await gated(() => views.clubYear(db, viewerId, params.slug, year));
-  return { page, thisYear };
+  const year = yearParam(params.year);
+  return gated(() => views.clubYear(db, viewerId, params.slug, year));
 }
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  const page = loaderData?.page;
+export function meta({ loaderData: page }: Route.MetaArgs) {
   return noindexPageMeta(page ? `${page.club.name} in ${page.year} | Foxing` : "Foxing");
 }
 
-export default function ClubYear({ loaderData }: Route.ComponentProps) {
-  const { page, thisYear } = loaderData;
+export default function ClubYear({ loaderData: page }: Route.ComponentProps) {
   const home = `/clubs/${page.club.slug ?? page.club.id}`;
   const quote = page.bestQuote;
   const quiet = page.books.length + page.meetings + page.posts + page.notes === 0;
@@ -59,7 +55,7 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
             </h2>
             <ul className="cap-stack" data-gap="2">
               {page.books.map(({ read, book, finished }) => (
-                <li key={book.id} className="cap-text" data-face="ui">
+                <li key={read.id} className="cap-text" data-face="ui">
                   <Link to={`/reads/${read.slug ?? read.id}`} className="fx-club-thread-link">
                     {book.title}
                   </Link>
@@ -122,7 +118,10 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
               Our longest thread
             </h2>
             <p className="cap-text" data-face="ui">
-              <Link to={`${home}/t/${page.longestThread.id}`} className="fx-club-thread-link">
+              <Link
+                to={`/reads/${page.club.slug ?? page.club.id}/t/${page.longestThread.id}`}
+                className="fx-club-thread-link"
+              >
                 {page.longestThread.title}
               </Link>{" "}
               · {plural(page.longestThread.posts, "post")}
@@ -131,17 +130,16 @@ export default function ClubYear({ loaderData }: Route.ComponentProps) {
         ) : null}
 
         <p className="cap-text" data-size="small" data-face="ui" data-print="hide">
-          <Link to={`${home}/year/${page.year - 1}`} className="fx-club-thread-link">
-            {page.year - 1}
-          </Link>
-          {page.year < thisYear ? (
-            <>
-              {" · "}
-              <Link to={`${home}/year/${page.year + 1}`} className="fx-club-thread-link">
-                {page.year + 1}
-              </Link>
-            </>
-          ) : null}
+          {[page.year - 1, page.year + 1]
+            .filter((year) => year >= page.firstYear && year <= page.thisYear)
+            .map((year, i) => (
+              <Fragment key={year}>
+                {i > 0 ? " · " : null}
+                <Link to={`${home}/year/${year}`} className="fx-club-thread-link">
+                  {year}
+                </Link>
+              </Fragment>
+            ))}
         </p>
       </Container>
     </PageShell>

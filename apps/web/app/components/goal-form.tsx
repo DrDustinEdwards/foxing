@@ -1,10 +1,23 @@
 import { NativeSelect } from "capsomer/react/select-native";
-import { currentGoalPeriod, useCreateGoal } from "@foxing/client";
-import { useState } from "react";
+import {
+  currentGoalPeriod,
+  goalLine,
+  goalPacing,
+  periodElapsedFraction,
+  useCreateGoal,
+  useDeleteGoal,
+  useUpdateGoal,
+} from "@foxing/client";
+import type { GoalWithProgress } from "@foxing/types";
+import { Meter } from "capsomer/react/meter";
+import "capsomer/meter.css";
+import { type ReactNode, useState } from "react";
+import { RemoveButton } from "~/components/remove-button";
+import { FormError } from "~/components/ui";
 
 type Period = "year" | "month" | "week";
 
-export function useGoalDraft() {
+function useGoalDraft() {
   const [target, setTarget] = useState(12);
   const [period, setPeriod] = useState<Period>("year");
   const create = useCreateGoal();
@@ -30,13 +43,7 @@ export function useGoalDraft() {
   };
 }
 
-export function GoalPeriodSelect({
-  value,
-  onChange,
-}: {
-  value: Period;
-  onChange: (p: Period) => void;
-}) {
+function GoalPeriodSelect({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (
     <label className="cap-text" data-size="small" data-face="ui">
       <span className="cap-sr-only">Goal period</span>
@@ -53,7 +60,7 @@ export function GoalPeriodSelect({
   );
 }
 
-export function TargetInput({
+function TargetInput({
   label,
   value,
   onChange,
@@ -89,5 +96,162 @@ export function TargetInput({
         className="cap-input fx-goals-input"
       />
     </label>
+  );
+}
+
+function GoalBadge({ tone, children }: { tone: "success" | "neutral"; children: ReactNode }) {
+  return (
+    <span className={tone === "success" ? "badge badge-ok" : "badge badge-quiet"}>{children}</span>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      width="11"
+      height="11"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+export function GoalItem({
+  row,
+  active,
+  now,
+}: {
+  row: GoalWithProgress;
+  active: boolean;
+  now: Date;
+}) {
+  const { goal, progress } = row;
+  const [editing, setEditing] = useState(false);
+  const [target, setTarget] = useState(goal.target);
+  const update = useUpdateGoal();
+  const remove = useDeleteGoal();
+  const error = update.error ?? remove.error;
+  const complete = goal.target > 0 && progress >= goal.target;
+  const pacing =
+    active && !complete
+      ? goalPacing(progress, goal.target, periodElapsedFraction(goal.periodType, now))
+      : null;
+
+  async function save() {
+    if (await update.run({ id: goal.id, target })) setEditing(false);
+  }
+
+  return (
+    <li
+      className={
+        complete ? "cap-card cap-stack fx-goal fx-goal-done" : "cap-card cap-stack fx-goal"
+      }
+      data-gap="5"
+    >
+      <div className="fx-goals-row">
+        <span className="fx-goals-label">
+          <span>{goalLine(goal)}</span>
+          {complete ? (
+            <GoalBadge tone="success">
+              <CheckIcon /> Goal reached
+            </GoalBadge>
+          ) : pacing?.onTrack ? (
+            <GoalBadge tone="success">On track</GoalBadge>
+          ) : pacing ? (
+            <GoalBadge tone="neutral">Behind by {pacing.behind}</GoalBadge>
+          ) : null}
+        </span>
+        <div className="cap-keep cap-cluster" data-gap="4">
+          <button type="button" onClick={() => setEditing((v) => !v)} className="fx-goals-btn">
+            {editing ? "Cancel" : "Edit"}
+          </button>
+          <RemoveButton
+            title={`Remove your goal of ${goalLine(goal)}?`}
+            body="The books you finished stay in your record."
+            className="fx-goals-btn-2"
+            disabled={remove.pending}
+            remove={() => remove.run({ id: goal.id })}
+          />
+        </div>
+      </div>
+
+      <Meter
+        label="Progress"
+        value={progress}
+        max={goal.target}
+        tone={complete ? "ok" : undefined}
+        valueText={goalLine(goal, progress)}
+      />
+
+      {editing ? (
+        <div className="cap-cluster" data-gap="3">
+          <TargetInput label="New target" value={target} onChange={setTarget} />
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={update.pending}
+            className="cap-btn"
+            data-size="sm"
+          >
+            Save
+          </button>
+          {update.pending ? (
+            <span
+              className="cap-text"
+              data-size="tiny"
+              data-tone="dim"
+              data-face="ui"
+              role="status"
+            >
+              Saving...
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <FormError error={error} />
+    </li>
+  );
+}
+
+export function CreateGoal() {
+  const { target, setTarget, period, setPeriod, pending, error, add } = useGoalDraft();
+
+  return (
+    <section className="cap-card cap-stack" data-gap="5">
+      <div className="cap-stack" data-gap="3">
+        <p className="fx-goals-text">Set a new goal</p>
+        <div className="cap-cluster" data-gap="3">
+          <TargetInput label="Number of books" value={target} onChange={setTarget} />
+          <span className="cap-text" data-size="small" data-tone="muted" data-face="ui">
+            books
+          </span>
+          <GoalPeriodSelect value={period} onChange={setPeriod} />
+          <button
+            type="button"
+            onClick={add}
+            disabled={pending}
+            className="cap-btn"
+            data-variant="primary"
+            data-size="sm"
+          >
+            Set goal
+          </button>
+        </div>
+      </div>
+      {pending ? (
+        <p className="fx-goals-text-2" role="status">
+          Saving...
+        </p>
+      ) : null}
+      <FormError error={error} />
+    </section>
   );
 }

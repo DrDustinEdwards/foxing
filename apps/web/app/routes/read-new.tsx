@@ -1,7 +1,7 @@
 import { useCreateRead } from "@foxing/client";
 import { useStartClubRead } from "@foxing/client/book-clubs";
 import { fieldsProblem, newReadFrom } from "@foxing/client/read-form";
-import { createDb, views } from "@foxing/core";
+import { views } from "@foxing/core";
 import { useHydrated } from "capsomer/react/hooks";
 import { useState } from "react";
 import { Link } from "capsomer/react/link";
@@ -9,7 +9,6 @@ import { useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { ReadFields } from "~/components/reads/read-fields";
 import { Container, FormError } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { formFields } from "~/lib/read-form";
 import { requireProfile } from "~/lib/profile.server";
 import { noindexPageMeta } from "~/lib/seo";
@@ -17,11 +16,10 @@ import type { Route } from "./+types/read-new";
 
 /** `?club=<slug>` is a book club picking its next book: only the people who run the club may. */
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const env = context.get(cloudflareContext).env;
-  const { profile } = await requireProfile(env, request);
+  const { db, profile } = await requireProfile(context, request);
   const slug = new URL(request.url).searchParams.get("club");
   if (!slug) return { club: null };
-  const page = await views.bookClubPage(createDb(env.DB), slug, profile.id);
+  const page = await views.bookClubPage(db, slug, profile.id);
   if (page?.view !== "member" || !page.leading) throw new Response("Not found", { status: 404 });
   return { club: { id: page.club.id, slug: page.club.slug, name: page.club.name } };
 }
@@ -40,9 +38,7 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
 
   /** The club's next book. The server names the read after the book; who can find it is the club's to say. */
   async function pick(typed: ReturnType<typeof formFields>, clubId: string, zone: string) {
-    const wrong = typed.book
-      ? fieldsProblem({ ...typed, title: typed.title || "-" })
-      : "Choose the book.";
+    const wrong = typed.book ? fieldsProblem(typed, true) : "Choose the book.";
     setProblem(wrong);
     if (wrong || !typed.book) return;
     const { title, visibility: _club, bookId: _book, ...rest } = newReadFrom(typed, zone);
@@ -64,8 +60,9 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const typed = formFields(new FormData(e.currentTarget));
     if (club) return pick(typed, club.id, zone);
-    setProblem(fieldsProblem(typed));
-    if (fieldsProblem(typed)) return;
+    const wrong = fieldsProblem(typed);
+    setProblem(wrong);
+    if (wrong) return;
     const made = await create.run(newReadFrom(typed, zone));
     if (made) void navigate(`/reads/${made.read.slug ?? made.read.id}/lead`);
   }
@@ -80,8 +77,8 @@ export default function ReadNew({ loaderData: { club } }: Route.ComponentProps) 
           <p className="cap-text" data-tone="muted">
             {club ? (
               <>
-                The next book for <Link to={`/clubs/${club.slug}`}>{club.name}</Link>. Everyone
-                reads at their own pace unless you set dates.
+                The next book for <Link to={`/clubs/${club.slug ?? club.id}`}>{club.name}</Link>.
+                Everyone reads at their own pace unless you set dates.
               </>
             ) : (
               "One book, read a chapter at a time, led by you. It stays a draft that only you see until you publish it."

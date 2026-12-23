@@ -12,19 +12,18 @@ import { Button } from "@/components/ui/button";
 export default function ClubYearScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [thisYear] = useState(() => new Date().getUTCFullYear());
-  const [year, setYear] = useState(thisYear);
+  const [asked, setYear] = useState<number | null>(null);
   const open = (path: Href) => () => router.push(path);
 
   return (
     <ReadFrame
-      query={useClubYear(id, year)}
+      query={useClubYear(id, asked)}
       notFound="We couldn't find that book club."
       title={(page) => `${page.club.name} in ${page.year}`}
       refresh={[keys.readPages]}
     >
       {(page) => {
-        const { books, bestQuote: quote, mostArgued, longestThread } = page;
+        const { year, thisYear, books, bestQuote: quote, mostArgued, longestThread } = page;
         return (
           <View style={{ gap: 24 }}>
             <Line size={14}>{yearLine(page)}</Line>

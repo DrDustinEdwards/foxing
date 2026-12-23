@@ -1,3 +1,4 @@
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { createDb, getRecommendations } from "@foxing/core";
 import type { RecommendationSet } from "@foxing/core";
 import type { Recommendation } from "@foxing/types";
@@ -34,7 +35,8 @@ export async function suggestedBooks(env: Env, userId: string): Promise<Recommen
     });
     await env.APP_KV?.put(key, JSON.stringify(recommendations), { expirationTtl: SUGGESTED_TTL_S });
     return recommendations;
-  } catch {
+  } catch (error) {
+    logEvent("today_row_failed", { row: "suggested", error }, { level: "error" });
     return [];
   }
 }

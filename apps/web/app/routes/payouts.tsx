@@ -10,14 +10,13 @@ import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, ShowMore } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { money } from "@foxing/client/read-words";
 import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/payouts";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { profile } = await requireProfile(context.get(cloudflareContext).env, request);
+  const { profile } = await requireProfile(context, request);
   // Stripe sends the leader back with ?stripe=refresh when its link ran out before they finished.
   const expired = new URL(request.url).searchParams.get("stripe") === "refresh";
   return { adult: !!profile.adultConfirmedAt, expired };

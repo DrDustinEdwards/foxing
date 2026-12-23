@@ -1,4 +1,5 @@
 import { useListPage, useReaction } from "@foxing/client";
+import { count, personName } from "@foxing/client/read-words";
 import { createDb, views } from "@foxing/core";
 import { LikeButton } from "capsomer/react/like-button";
 import likeButtonCss from "capsomer/like-button.css?url";
@@ -26,13 +27,13 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
 export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return noindexPageMeta("List | Foxing");
   const { list, owner, books } = data.page;
-  const by = owner ? (owner.displayName ?? owner.username) : null;
+  const by = owner && personName(owner);
   const titles = books.flatMap((b) => (b.book ? [b.book.title] : [])).slice(0, 3);
   return buildMeta({
     title: list.title,
     description:
       list.description ??
-      `A reading list${by ? ` by ${by}` : ""} on Foxing: ${books.length} ${books.length === 1 ? "book" : "books"}${
+      `A reading list${by ? ` by ${by}` : ""} on Foxing: ${count(books.length, "book")}${
         titles.length ? `, including ${listText(titles)}` : ""
       }.`,
     pathname: location.pathname,
@@ -60,12 +61,8 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
               </h1>
               {owner ? (
                 <Link to={`/u/${owner.username}`} className="fx-list-detail-link">
-                  <Avatar
-                    src={owner.avatarUrl}
-                    name={owner.displayName ?? owner.username}
-                    size="sm"
-                  />
-                  {owner.displayName ?? owner.username}
+                  <Avatar src={owner.avatarUrl} name={personName(owner)} size="sm" />
+                  {personName(owner)}
                 </Link>
               ) : null}
             </div>
@@ -124,5 +121,3 @@ export default function ListDetail({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

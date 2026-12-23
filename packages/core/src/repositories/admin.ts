@@ -183,7 +183,6 @@ export async function getUserDetail(db: Db, id: string, admins: AdminSettings) {
     .where(eq(profiles.id, id))
     .limit(1);
   if (!row) return null;
-  // Last-active is the latest session start.
   const [lastSession] = await db
     .select({ createdAt: session.createdAt })
     .from(session)
@@ -193,7 +192,7 @@ export async function getUserDetail(db: Db, id: string, admins: AdminSettings) {
   return {
     ...row,
     isAdmin: isAdminEmail(admins, row.email ?? ""),
-    lastActiveAt: lastSession?.createdAt ?? null,
+    lastSignInAt: lastSession?.createdAt ?? null,
   };
 }
 

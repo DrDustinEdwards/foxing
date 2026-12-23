@@ -14,7 +14,6 @@ import {
   iconRoles,
   iconShield,
   iconStar,
-  iconStats,
 } from "capsomer/react/icons";
 import { routerRenderLink } from "capsomer/react/link";
 import { useLocation, useRouteLoaderData } from "react-router";
@@ -33,7 +32,6 @@ const entry = (href: string, label: string, icon: string, group: string): AdminE
 
 const ADMIN_SECTIONS: AdminEntry[] = [
   entry("/admin", FIRST_PAGE, iconOverview, "Watch"),
-  entry("/admin/analytics", "Analytics", iconStats, "Watch"),
   entry("/admin/features", "Features", iconDocument, "Watch"),
   entry("/admin/book-of-month", "Book of the Month", iconStar, "Catalog"),
   entry("/admin/celebrity-picks", "Celebrity Picks", iconAward, "Catalog"),

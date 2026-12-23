@@ -10,7 +10,7 @@ import type {
 } from "@foxing/types";
 import { useState } from "react";
 import { personName } from "./read-words";
-import { REPORT_REASONS } from "./social";
+import { REPORTED, reportReason } from "./social";
 import { useBookChapters, useCreateListing } from "./chapters";
 import { useSetSeesMoney } from "./club-money";
 import { useLeaderPayouts } from "./orders";
@@ -326,6 +326,8 @@ export function leadFacts(page: LeaderPage) {
   return {
     isLeader,
     over,
+    /** Past its last chapter a read counts as finished for its readers; for its leaders it runs until one of them ends it. */
+    state: read.state === "finished" && !read.finishedAt ? ("running" as const) : read.state,
     /** The join link's code while it lets people in: a draft's link opens nothing yet, and an ended read takes nobody. */
     joinCode: read.publishedAt && !over ? page.leading.joinCode : null,
     /** What Details offers besides the form and the join link: a pause, the ways to end, and the next read. */
@@ -404,18 +406,10 @@ export function usePaidOut() {
   return { list, payouts: pages.flatMap((p) => p.payouts), first: pages[0] };
 }
 
-const REPORTED: Partial<Record<ReadReport["targetType"], string>> = {
-  club_post: "A post",
-  club_thread: "A thread",
-  annotation: "A note",
-};
-
 /** One line on a report for the read's leaders: what was reported, who wrote it and why, or that Foxing's check held it. Never who reported. */
 export const reportedWhat = (r: ReadReport) =>
-  `${REPORTED[r.targetType] ?? "Writing"} by ${personName(r.reported)} · ${
-    r.held
-      ? "Held by Foxing's check, nobody has seen it"
-      : (REPORT_REASONS.find((reason) => reason.value === r.reason)?.label ?? r.reason)
+  `${REPORTED[r.targetType]} by ${personName(r.reported)} · ${
+    r.held ? "Held by Foxing's check, nobody has seen it" : reportReason(r.reason)
   }`;
 
 /** What taking reported writing down does, said before it is done. */

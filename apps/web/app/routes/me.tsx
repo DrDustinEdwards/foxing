@@ -1,9 +1,9 @@
-import { createDb, views } from "@foxing/core";
+import { catalogRepo, views } from "@foxing/core";
+import { personName } from "@foxing/client/read-words";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import type { Route } from "./+types/me";
@@ -14,9 +14,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  const streak = await views.streak(createDb(env.DB), user.id);
+  const { db, user, profile } = await requireProfile(context, request);
+  const streak = await views.streak(db, user.id);
   const joined = formatDate(profile.createdAt, { style: "monthYear" });
   return {
     profile: {
@@ -24,7 +23,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
       bio: profile.bio,
-      favoriteGenres: profile.favoriteGenres ?? [],
+      favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
     },
     joined,
     stats: {
@@ -55,7 +54,7 @@ function LinkRow({ label, links }: { label: string; links: { to: string; label: 
 
 export default function Me({ loaderData }: Route.ComponentProps) {
   const { profile, joined, stats } = loaderData;
-  const name = profile.displayName ?? profile.username;
+  const name = personName(profile);
   const statTiles = [
     { label: "books finished", value: stats.booksFinished },
     { label: "day streak", value: stats.dayStreak },
@@ -83,7 +82,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
         <LinkRow
           label="Your Foxing shortcuts"
           links={[
-            { to: `/u/${profile.username}`, label: "Public profile" },
+            { to: `/u/${profile.username}`, label: "Your profile page" },
             { to: "/diary/new", label: "Log a book" },
           ]}
         />

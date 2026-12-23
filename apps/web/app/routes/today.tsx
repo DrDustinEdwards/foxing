@@ -1,6 +1,7 @@
-import { useToday, useUpdateMe } from "@foxing/client";
-import { fromLeader } from "@foxing/client/read-words";
-import { createDb, views } from "@foxing/core";
+import { logEvent } from "@dustinedwards/site-runtime/log";
+import { fromFollowed, useSavedTimezone, useToday } from "@foxing/client";
+import { count, fromLeader, opensLine, personName, timeOfDay } from "@foxing/client/read-words";
+import { libraryRepo, localYear, views } from "@foxing/core";
 import { useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
@@ -10,21 +11,12 @@ import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { FeedRows } from "~/components/social/feed-rows";
 import { Button, Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import type { GoalWithProgress, LibraryEntry as Entry, Streak, TodayRead } from "@foxing/types";
-import { useEffect } from "react";
-import { loadLibraryData } from "~/lib/library.server";
+import type { GoalWithProgress, ProfileBook, Streak, TodayRead } from "@foxing/types";
 import { requireProfile } from "~/lib/profile.server";
 import { suggestedBooks } from "~/lib/recommendations.server";
 import type { Route } from "./+types/today";
 import { noindexPageMeta } from "~/lib/seo";
 import { bookHref } from "~/lib/book-href";
-
-function timeOfDay(hour: number): string {
-  if (hour < 12) return "morning";
-  if (hour < 18) return "afternoon";
-  return "evening";
-}
 
 // The hour in the saved timezone, or null so the client falls back to the visitor's local hour (avoids a UTC greeting).
 function hourInZone(tz: string | null): number | null {
@@ -46,67 +38,52 @@ function hourInZone(tz: string | null): number | null {
 const SUGGESTIONS = 5;
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user, profile } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { env, db, user, profile } = await requireProfile(context, request);
+  const page = views.today(db, user.id, Date.now());
   // The two rows below the reader's own books are extras: one that fails leaves its row out, not the page down.
-  const [data, today, suggested, feed] = await Promise.all([
-    loadLibraryData(env, user.id),
-    views.today(db, user.id, Date.now()),
+  const [today, alone, streak, goals, shelved, suggested, feed] = await Promise.all([
+    page,
+    // One more than the reads they are in, so the newest that is in none of them is among these.
+    page.then((t) => libraryRepo.listCurrentlyReading(db, user.id, user.id, t.reads.length + 1)),
+    views.streak(db, user.id, Date.now(), profile),
+    views.goals(db, user.id),
+    libraryRepo.listOwnedBookIds(db, user.id),
     suggestedBooks(env, user.id),
-    views
-      .feed(db, user.id, null)
-      .then((page) => page.rows)
-      .catch(() => []),
+    views.feed(db, user.id, null).then(
+      (feed) => feed.rows,
+      (error: unknown) => {
+        logEvent("today_row_failed", { row: "feed", error }, { level: "error" });
+        return [];
+      },
+    ),
   ]);
   // A book being read inside a read shows in that read's card, so only one read alone shows here.
   const inReads = new Set(today.reads.map((r) => r.read.book.id));
-  const seated = new Set([...inReads, ...today.waiting.map((w) => w.book?.id)]);
-  const shelved = new Set(data.library.map((e) => e.bookId));
-  const reading =
-    data.library.find((e) => e.status === "reading" && !inReads.has(e.bookId)) ?? null;
-  const firstName = (profile.displayName ?? profile.username).split(/\s+/)[0];
+  const known = new Set([...inReads, ...today.waiting.map((w) => w.book?.id), ...shelved]);
+  const firstName = personName(profile).split(/\s+/)[0];
   const tzHour = hourInZone(profile.timezone);
   // The year on the reader's own calendar, as their goal counts it.
-  const year = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: tzHour === null ? "UTC" : (profile.timezone ?? "UTC"),
-      year: "numeric",
-    }).format(new Date()),
-  );
+  const year = localYear(Date.now(), profile.timezone);
   return {
     firstName,
     greeting: timeOfDay(tzHour ?? new Date().getUTCHours()),
     timezone: tzHour === null ? null : profile.timezone,
-    reading,
-    streak: data.streak,
+    reading: alone.find((e) => !inReads.has(e.bookId)) ?? null,
+    streak,
     // This year's books goal, the one a reader sets first.
     goal:
-      data.goals.find(
+      goals.find(
         (g) => g.goal.type === "books" && g.goal.periodType === "year" && g.goal.year === year,
       ) ?? null,
     // Kept for hours, so checked against now: a book since shelved, or one they have a seat for, is not news to them.
-    suggestions: suggested
-      .filter((book) => !seated.has(book.bookId) && !shelved.has(book.bookId))
-      .slice(0, SUGGESTIONS),
-    friends: feed.filter((r) => r.kind === "activity").slice(0, 3),
+    suggestions: suggested.filter((book) => !known.has(book.bookId)).slice(0, SUGGESTIONS),
+    friends: fromFollowed(feed),
     today,
   };
 }
 
 export function meta() {
   return noindexPageMeta("Today | Foxing");
-}
-
-/** Saves the browser's zone when the account has none or another, so the daily message and quiet hours run on the reader's clock. */
-function useSavedTimezone(saved: string | null) {
-  const { fire } = useUpdateMe();
-  useEffect(() => {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (zone && zone !== saved) fire({ timezone: zone });
-    // Once a visit: `fire` is a new function each render.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved]);
 }
 
 export default function Today({ loaderData }: Route.ComponentProps) {
@@ -153,7 +130,7 @@ export default function Today({ loaderData }: Route.ComponentProps) {
           <section className="cap-stack" data-gap="4" aria-labelledby="today-friends">
             <div className="cap-spread" data-gap="4" data-align="baseline">
               <h2 className="cap-title" data-size="3" id="today-friends">
-                From your friends
+                From people you follow
               </h2>
               <Link to="/feed" className="cap-text" data-size="small" data-face="ui">
                 All of it
@@ -196,16 +173,13 @@ export default function Today({ loaderData }: Route.ComponentProps) {
 
 const readPath = (read: { id: string; slug: string | null }) => `/reads/${read.slug ?? read.id}`;
 
-/** In the reader's own zone, which the browser knows: "Wednesday at 6:00 AM". */
-const formatOpens = (at: Date) =>
-  `${at.toLocaleDateString(undefined, { weekday: "long" })} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-
 /** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
 function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
   const { read, chapter, continueWith } = t;
   const chapterPath = (chapterId: string) => `${readPath(read)}/chapters/${chapterId}`;
   const done = chapter !== null && chapter.finishedAt !== null;
   const leader = fromLeader(t);
+  const opens = live ? opensLine(t) : null;
   return (
     <section className="cap-card fx-home-card-2" aria-labelledby={`read-${read.id}`}>
       <div className="fx-home-box">
@@ -231,19 +205,14 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
           {leader ? <p className="fx-home-text-2">{leader}</p> : null}
           {continueWith ? (
             <p className="fx-home-text-2">
-              {t.behind} earlier {t.behind === 1 ? "chapter" : "chapters"} to read.{" "}
+              {count(t.behind, "earlier chapter")} to read.{" "}
               <Link to={chapterPath(continueWith.chapterId)}>
                 Continue with {continueWith.title}
               </Link>
             </p>
           ) : null}
           {/* The reader's own clock, so only once the page is live in their browser. */}
-          {t.nextOpensAt !== null && live ? (
-            <p className="fx-home-text-2">
-              {chapter ? "The next chapter opens" : "The first chapter opens"}{" "}
-              {formatOpens(new Date(t.nextOpensAt))}.
-            </p>
-          ) : null}
+          {opens ? <p className="fx-home-text-2">{opens}</p> : null}
         </div>
         <Meter
           label="Chapters finished"
@@ -267,7 +236,11 @@ function ReadCard({ today: t, live }: { today: TodayRead; live: boolean }) {
   );
 }
 
-function ContinueReadingCard({ reading }: { reading: Entry | null }) {
+function ContinueReadingCard({
+  reading,
+}: {
+  reading: (ProfileBook & { progressPct: number }) | null;
+}) {
   if (!reading) {
     return (
       <section

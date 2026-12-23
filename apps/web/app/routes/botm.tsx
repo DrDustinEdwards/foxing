@@ -1,4 +1,4 @@
-import { MONTH_NAMES } from "@foxing/client";
+import { monthText } from "@foxing/client";
 import { catalogRepo } from "@foxing/core";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "~/components/cover-image";
@@ -8,14 +8,13 @@ import { catalogPageHeaders, loaderBase } from "~/lib/loader.server";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/botm";
 
-function monthLabel(year: number, month: number): string {
-  return month >= 1 && month <= 12 ? `${MONTH_NAMES[month - 1]} ${year}` : String(year);
-}
-
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db } = loaderBase(context, request);
-  const all = await catalogRepo.listBotm(db);
-  return { current: all[0] ?? null, archive: all.slice(1) };
+  // A pick whose book was deleted has nothing to show.
+  const [current, ...archive] = (await catalogRepo.listBotm(db)).flatMap(({ book, ...pick }) =>
+    book ? [{ ...pick, book }] : [],
+  );
+  return { current: current ?? null, archive };
 }
 
 export const headers = catalogPageHeaders;
@@ -25,7 +24,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   const current = data?.current;
   return buildMeta({
     title,
-    description: current?.book
+    description: current
       ? `This month on Foxing: ${current.book.title} by ${current.book.author}.`
       : "Foxing's monthly reading pick.",
     pathname: location.pathname,
@@ -41,7 +40,7 @@ export default function Botm({ loaderData }: Route.ComponentProps) {
         <PageHeader title="Book of the Month" />
 
         <div className="cap-stack" data-gap="9">
-          {!current?.book ? (
+          {!current ? (
             <EmptyState title="No pick yet" />
           ) : (
             <article className="cap-card fx-botm-card">
@@ -58,7 +57,10 @@ export default function Botm({ loaderData }: Route.ComponentProps) {
               </div>
               <div className="cap-stack" data-gap="6">
                 <div className="cap-stack" data-gap="3">
-                  <p className="cap-meta">{monthLabel(current.year, current.month)}</p>
+                  <p className="cap-meta">
+                    {monthText(current.year, current.month)}
+                    {current.category ? ` · ${current.category}` : ""}
+                  </p>
                   <h2 className="fx-botm-title">
                     <Link to={`/books/${current.book.slug}`} className="hover-accent">
                       {current.book.title}
@@ -80,21 +82,19 @@ export default function Botm({ loaderData }: Route.ComponentProps) {
             <section className="cap-stack" data-gap="6">
               <h2 className="fx-botm-title-2">Past picks</h2>
               <ul className="fx-botm-grid">
-                {archive.map((e) =>
-                  e.book ? (
-                    <li key={e.id}>
-                      <Link to={`/books/${e.book.slug}`} className="cap-stack" data-gap="3">
-                        <CoverImage
-                          src={e.book.coverUrl}
-                          alt={`${e.book.title} by ${e.book.author}`}
-                          fallbackLabel={e.book.title}
-                          sizes="160px"
-                        />
-                        <p className="fx-botm-caps">{monthLabel(e.year, e.month)}</p>
-                      </Link>
-                    </li>
-                  ) : null,
-                )}
+                {archive.map((e) => (
+                  <li key={e.id}>
+                    <Link to={`/books/${e.book.slug}`} className="cap-stack" data-gap="3">
+                      <CoverImage
+                        src={e.book.coverUrl}
+                        alt={`${e.book.title} by ${e.book.author}`}
+                        fallbackLabel={e.book.title}
+                        sizes="160px"
+                      />
+                      <p className="fx-botm-caps">{monthText(e.year, e.month)}</p>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           ) : null}

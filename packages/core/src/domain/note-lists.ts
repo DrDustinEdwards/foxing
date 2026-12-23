@@ -343,13 +343,25 @@ export async function bookNotes(
   return out;
 }
 
+/** Every note of these kinds the reader has, for the web's pages, which search and filter them in the browser. */
+export async function allMyNotes(db: Db, userId: string, types: W.NoteType[]) {
+  const notes: W.MyNotesPage["notes"] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await myNotes(db, userId, { types, cursor, limit: 500 });
+    notes.push(...page.notes);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return notes;
+}
+
 /** The reader's own notes across every book, newest first. */
 export async function myNotes(
   db: Db,
   userId: string,
   query: { types?: W.NoteType[]; cursor?: string; limit?: number },
 ): Promise<W.MyNotesPage> {
-  // A page is 50 for the apps; the web's own lists search and filter in the browser, so they ask for more at once.
+  // A page is 50 for the apps.
   const size = Math.min(query.limit ?? PAGE, 500);
   const after = decodeCursor(query.cursor);
   const rows = await db

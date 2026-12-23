@@ -7,7 +7,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useSeededQuery } from "capsomer/react/data";
 import { useEffect, useState } from "react";
-import { path, qs } from "./http";
+import { type ApiClient, path, qs } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
@@ -18,29 +18,39 @@ import { ratingsWords } from "./talk-words";
 const reads = (): QueryKey[] => [keys.reads, keys.accountClubs];
 
 /** The Book clubs page: the reader's own clubs, then public ones they are not in. */
-export function useBookClubsIndex<S extends W.BookClubsIndex | undefined = undefined>(
+export function useBookClubsIndex() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.bookClubsIndex,
+    queryFn: async (): Promise<W.BookClubsIndex> => {
+      const [own, listed] = await Promise.all([
+        ownClubs(api),
+        api.get<{ clubs: W.BookClubCard[] }>("/clubs"),
+      ]);
+      const mineIds = new Set(own.mine.map((c) => c.id));
+      return { ...own, discover: listed.clubs.filter((c) => !mineIds.has(c.id)) };
+    },
+  });
+}
+
+type OwnClubs = Pick<W.BookClubsIndex, "mine" | "closed">;
+
+const ownClubs = async (api: ApiClient): Promise<OwnClubs> => {
+  const [mine, closed] = await Promise.all([
+    api.get<{ clubs: W.MyBookClubCard[] }>("/clubs/mine"),
+    api.get<{ clubs: W.ClosedClub[] }>("/clubs/closed"),
+  ]);
+  return { mine: mine.clubs, closed: closed.clubs };
+};
+
+/** Only the reader's own clubs, for the web's page, whose address does the finding. */
+export function useMyBookClubs<S extends OwnClubs | undefined = undefined>(
   seed?: S,
   enabled = true,
 ) {
   const api = useApi();
   return useSeededQuery(
-    {
-      queryKey: keys.bookClubsIndex,
-      enabled,
-      queryFn: async (): Promise<W.BookClubsIndex> => {
-        const [mine, listed, closed] = await Promise.all([
-          api.get<{ clubs: W.MyBookClubCard[] }>("/clubs/mine"),
-          api.get<{ clubs: W.BookClubCard[] }>("/clubs"),
-          api.get<{ clubs: W.ClosedClub[] }>("/clubs/closed"),
-        ]);
-        const mineIds = new Set(mine.clubs.map((c) => c.id));
-        return {
-          mine: mine.clubs,
-          discover: listed.clubs.filter((c) => !mineIds.has(c.id)),
-          closed: closed.clubs,
-        };
-      },
-    },
+    { queryKey: [...keys.bookClubsIndex, "mine"], enabled, queryFn: () => ownClubs(api) },
     seed,
   );
 }
@@ -146,12 +156,12 @@ export function useClubShelf(clubId: string) {
   });
 }
 
-/** A club's year, for its members. */
-export function useClubYear(idOrSlug: string, year: number) {
+/** A club's year, for its members; `null` is this year. */
+export function useClubYear(idOrSlug: string, year: number | null) {
   const api = useApi();
   return useQuery({
     queryKey: [...keys.bookClubPage(idOrSlug), "year", year],
-    queryFn: () => api.get<W.ClubYear>(path`/clubs/${idOrSlug}/year/${year}`),
+    queryFn: () => api.get<W.ClubYear>(path`/clubs/${idOrSlug}/year` + (year ? `/${year}` : "")),
   });
 }
 

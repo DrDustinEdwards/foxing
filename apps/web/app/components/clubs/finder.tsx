@@ -7,18 +7,21 @@ import "~/styles/club-find.css";
 export interface Found {
   q?: string;
   genre?: string;
+  /** Reads of one book. */
+  book?: string;
 }
 
-/** The words and the genre in a list page's address; anything that is not one of the genres is dropped. */
+/** The words and the genre in a list page's address; a genre that is not one of ours is dropped. */
 export function foundFrom(url: URL): Found {
   const genre = url.searchParams.get("genre");
   return {
     q: url.searchParams.get("q")?.trim().slice(0, 120) || undefined,
     genre: GENRES.some((g) => g.slug === genre) ? (genre ?? undefined) : undefined,
+    book: url.searchParams.get("book")?.slice(0, 200) || undefined,
   };
 }
 
-const address = (path: string, found: Found) => {
+export const address = (path: string, found: Found & { cursor?: string }) => {
   const search = new URLSearchParams(
     Object.entries(found).filter((e): e is [string, string] => !!e[1]),
   ).toString();
@@ -40,13 +43,14 @@ export function Finder({ path, label, found }: { path: string; label: string; fo
           className="cap-input py-2"
         />
         {found.genre ? <input type="hidden" name="genre" value={found.genre} /> : null}
+        {found.book ? <input type="hidden" name="book" value={found.book} /> : null}
         <button type="submit" className="cap-btn">
           Search
         </button>
       </form>
       <nav aria-label="Genres" className="cap-cluster" data-gap="2">
         <Link
-          to={address(path, { q: found.q })}
+          to={address(path, { ...found, genre: undefined })}
           className="cap-chip"
           aria-current={found.genre ? undefined : "true"}
         >
@@ -55,7 +59,7 @@ export function Finder({ path, label, found }: { path: string; label: string; fo
         {GENRES.map((g) => (
           <Link
             key={g.slug}
-            to={address(path, { q: found.q, genre: g.slug })}
+            to={address(path, { ...found, genre: g.slug })}
             className="cap-chip"
             aria-current={found.genre === g.slug ? "true" : undefined}
           >

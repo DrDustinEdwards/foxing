@@ -10,9 +10,6 @@ import { authClient, signInAgainIfStale } from "~/lib/auth-client";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
 
 export type SignInSettings = {
-  userId: string;
-  email: string;
-  displayName: string;
   passkeys: {
     id: string;
     credentialId: string;
@@ -55,7 +52,13 @@ function useAuthAction() {
   return { busy, error, run };
 }
 
-export function SignInSection({ initial }: { initial: SignInSettings }) {
+export function SignInSection({
+  initial,
+  who,
+}: {
+  initial: SignInSettings;
+  who: { userId: string; email: string; displayName: string };
+}) {
   const { busy, error, run } = useAuthAction();
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -64,12 +67,12 @@ export function SignInSection({ initial }: { initial: SignInSettings }) {
     // A passkey left out would be dropped from the password manager, so a gap sends nothing.
     if (credentialIds.some((id) => !id)) return;
     void signalPasskeys({
-      user: initial.userId,
+      user: who.userId,
       credentialIds,
-      name: initial.email,
-      displayName: initial.displayName || undefined,
+      name: who.email,
+      displayName: who.displayName || undefined,
     });
-  }, [initial]);
+  }, [initial, who]);
 
   return (
     <Card title="Sign-in">

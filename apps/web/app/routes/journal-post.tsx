@@ -11,7 +11,8 @@ import { memoRender } from "~/lib/render-memo.server";
 import { journalArticleImages, journalCovers } from "~/lib/journal-images.server";
 import { listingPageHeaders, loaderBase } from "~/lib/loader.server";
 import { jsonLd } from "@drdustinedwards/site-helpers/schema";
-import { articleLd, buildMeta, journalSeriesPath } from "~/lib/seo";
+import { titleCase } from "@drdustinedwards/site-helpers/text";
+import { articleLd, buildMeta, journalSeriesPath, journalTagPath } from "~/lib/seo";
 import { SeriesNav } from "capsomer/react/series-nav";
 import seriesCss from "~/styles/journal-series.css?url";
 import type { Route } from "./+types/journal-post";
@@ -177,7 +178,9 @@ export default function JournalPost({ loaderData }: Route.ComponentProps) {
                 </>
               ) : null}
               {post.tags?.map((t) => (
-                <TagPill key={t}>{t}</TagPill>
+                <TagPill key={t} to={journalTagPath(t)}>
+                  {titleCase(t)}
+                </TagPill>
               ))}
             </div>
           </header>
@@ -207,5 +210,3 @@ export default function JournalPost({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";

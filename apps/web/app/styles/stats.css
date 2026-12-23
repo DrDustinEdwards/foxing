@@ -105,8 +105,7 @@
   }
 }
 .fx-library-label-2,
-.fx-admin-text,
-.fx-admin-analytics-text {
+.fx-admin-text {
   font-family: var(--ui);
   font-size: var(--fs-small);
   line-height: var(--line-box-4);

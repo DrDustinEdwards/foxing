@@ -43,7 +43,6 @@ export default function Guide() {
             items={[
               "Literary award winners, organized by award",
               "Celebrity picks, organized by club",
-              "Foxing's own Book of the Month",
               "A command palette (Ctrl+K or Cmd+K) for jumping anywhere fast",
             ]}
           />
@@ -64,8 +63,8 @@ export default function Guide() {
           <FeatureList
             items={[
               "Shelf status per book: Want to Read, Reading, Finished, Paused, Abandoned",
-              "A reading diary, a dated log of what you finished, with private or public entries",
-              "Reading goals: a target per year, month or week that fills in as you finish books",
+              "A reading diary, a dated log of what you finished, with private, close friends, or public entries",
+              "Reading goals: a target per year, month, or week that fills in as you finish books",
               "Reading stats: books finished, pages read, average rating, and current streak",
             ]}
           />
@@ -75,8 +74,8 @@ export default function Guide() {
           <Prose>
             foxing.app/clubs lists public book clubs. Join any of them from the web. A club reads
             one book after another, and every member gets a seat in the book it is reading. Clubs
-            are separate from the celebrity picks at foxing.app/picks and from Foxing's own monthly
-            pick. Starting a club is free, and a club can be listed or link only.
+            are separate from the celebrity picks at foxing.app/picks. Starting a club is free, and
+            a club can be listed or link only.
           </Prose>
         </Section>
 

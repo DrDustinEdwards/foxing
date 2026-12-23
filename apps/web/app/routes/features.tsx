@@ -1,3 +1,4 @@
+import { money } from "@foxing/client/read-words";
 import { PLUS_PRICING, TRIAL_DAYS } from "@foxing/core/billing/config";
 import { PageShell } from "~/components/page-shell";
 import { FeatureList, GuideFooter, GuideNav, Prose, Section } from "~/components/guide-page";
@@ -37,8 +38,9 @@ export default function Features() {
 
         <Section id={PLUS.id} heading="Foxing Plus: AI that helps, never replaces">
           <Prose>
-            ${PLUS_PRICING.monthlyCents / 100} a month or ${PLUS_PRICING.annualCents / 100} a year,
-            with {TRIAL_DAYS} days free. It knows only what you have read.
+            {money(PLUS_PRICING.monthlyCents, "usd")} a month or{" "}
+            {money(PLUS_PRICING.annualCents, "usd")} a year, with {TRIAL_DAYS} days free. It knows
+            only what you have read.
           </Prose>
           <FeatureList items={PLUS_FEATURES} />
         </Section>

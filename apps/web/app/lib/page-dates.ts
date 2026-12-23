@@ -7,6 +7,7 @@ export const TRACKED_PAGES = [
   "/picks",
   "/book-of-the-month",
   "/writers",
+  "/clubs",
   "/journal",
   "/journal/archive",
   "/about",

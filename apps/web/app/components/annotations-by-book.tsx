@@ -1,23 +1,27 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { NativeSelect } from "capsomer/react/select-native";
 import { Link } from "capsomer/react/link";
+import { PageShell } from "~/components/page-shell";
+import { Container, EmptyState, PageHeader } from "~/components/ui";
 import { bookHref } from "~/lib/book-href";
 
 /** One of the reader's own notes with its book (a MyNotesPage note). */
 type BookFields = {
   id: string;
+  quote: string | null;
+  body: string | null;
   sourceTitle: string | null;
   book: { slug: string; title: string; author: string } | null;
 };
 
-export function bookKey(e: BookFields): string {
+function bookKey(e: BookFields): string {
   return e.book?.slug ?? e.sourceTitle ?? "unknown";
 }
 function bookLabelOf(e: BookFields): string {
   return e.book?.title ?? e.sourceTitle ?? "Unknown book";
 }
 
-export function bookOptions(entries: BookFields[]): Array<{ key: string; label: string }> {
+function bookOptions(entries: BookFields[]): Array<{ key: string; label: string }> {
   const books: Array<{ key: string; label: string }> = [];
   const seenBooks = new Set<string>();
   for (const e of entries) {
@@ -30,12 +34,11 @@ export function bookOptions(entries: BookFields[]): Array<{ key: string; label: 
   return books;
 }
 
-export function AnnotationFilters({
+function AnnotationFilters({
   query,
   onQuery,
   placeholder,
   label,
-  inputClassName,
   books,
   book,
   onBook,
@@ -47,7 +50,6 @@ export function AnnotationFilters({
   onQuery: (q: string) => void;
   placeholder: string;
   label: string;
-  inputClassName: string;
   books: Array<{ key: string; label: string }>;
   book: string;
   onBook: (b: string) => void;
@@ -64,7 +66,7 @@ export function AnnotationFilters({
           onChange={(e) => onQuery(e.target.value)}
           placeholder={placeholder}
           aria-label={label}
-          className={`cap-input ${inputClassName}`}
+          className="cap-input fx-highlights-input"
         />
         {books.length > 1 ? (
           <label className="cap-text" data-size="small" data-tone="muted" data-face="ui">
@@ -88,7 +90,7 @@ export function AnnotationFilters({
   );
 }
 
-export function BookGroups<T extends BookFields>({
+function BookGroups<T extends BookFields>({
   items,
   empty,
   renderItem,
@@ -157,5 +159,70 @@ export function BookGroups<T extends BookFields>({
         </section>
       ))}
     </div>
+  );
+}
+
+/** The page of one kind of the reader's notes: searched, filtered, and grouped by book in the browser. */
+export function NotesPage<T extends BookFields>({
+  title,
+  none,
+  search,
+  notes,
+  only = () => true,
+  renderItem,
+  children,
+}: {
+  title: string;
+  /** Said when there are none at all. */
+  none: string;
+  search: string;
+  notes: T[];
+  /** The page's own filter, drawn as `children`. */
+  only?: (note: T) => boolean;
+  renderItem: (note: T) => ReactNode;
+  children?: ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  const [book, setBook] = useState("all");
+  const q = query.trim().toLowerCase();
+  const shown = notes.filter(
+    (n) =>
+      only(n) &&
+      (book === "all" || bookKey(n) === book) &&
+      [n.quote, n.body, n.sourceTitle, n.book?.title, n.book?.author]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+  );
+  return (
+    <PageShell>
+      <Container>
+        <PageHeader title={title} />
+        {notes.length === 0 ? (
+          <EmptyState title={none} />
+        ) : (
+          <div className="cap-stack" data-gap="6">
+            <AnnotationFilters
+              query={query}
+              onQuery={setQuery}
+              placeholder={search}
+              label={search}
+              books={bookOptions(notes)}
+              book={book}
+              onBook={setBook}
+              shown={shown.length}
+              total={notes.length}
+            >
+              {children}
+            </AnnotationFilters>
+            <BookGroups
+              items={shown}
+              empty="Nothing matches those filters."
+              renderItem={renderItem}
+            />
+          </div>
+        )}
+      </Container>
+    </PageShell>
   );
 }

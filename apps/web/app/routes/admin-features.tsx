@@ -1,5 +1,4 @@
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
-import { cloudflareContext } from "~/context";
 import { requireAdmin } from "~/lib/admin.server";
 import { ADMIN_GROUPS } from "~/lib/admin-features.server";
 import { FEATURE_SECTIONS, NOT_OPEN, PLUS_FEATURES } from "~/lib/features";
@@ -7,7 +6,7 @@ import { noindexPageMeta } from "~/lib/seo";
 import type { Route } from "./+types/admin-features";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  await requireAdmin(context.get(cloudflareContext).env, request);
+  await requireAdmin(context, request);
   return { adminGroups: ADMIN_GROUPS };
 }
 

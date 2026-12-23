@@ -1,10 +1,13 @@
+import { jsonLd, thing } from "@drdustinedwards/site-helpers/schema";
+import { useShopCheckout } from "@foxing/client";
+import { money } from "@foxing/client/read-words";
 import { shop } from "@foxing/core";
 import { useState } from "react";
-import { data } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Container, FormError, PageHeader } from "~/components/ui";
-import { openShop, price } from "~/lib/shop.server";
-import { buildMeta } from "~/lib/seo";
+import { listingPageHeaders } from "~/lib/loader.server";
+import { openShop } from "~/lib/shop.server";
+import { absoluteUrl, buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/shop-item";
 
 // The Buy button is React's (app/root.tsx: hydration is opt-in).
@@ -14,48 +17,59 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const { printfulToken } = openShop(context);
   const id = Number(params.id);
   const product = Number.isInteger(id) && id > 0 ? await shop.getProduct(printfulToken, id) : null;
-  if (!product) throw data(null, { status: 404 });
-  return {
-    product: {
-      ...product,
-      variants: product.variants.map((v) => ({ ...v, price: price(v.priceCents) })),
-    },
-    shipping: price(shop.SHOP_SHIPPING_CENTS),
-  };
+  if (!product) throw new Response("Not found", { status: 404 });
+  return { product, shippingCents: shop.SHOP_SHIPPING_CENTS, max: shop.SHOP_MAX_QUANTITY };
 }
 
+export const headers = listingPageHeaders;
+
 export function meta({ loaderData, location }: Route.MetaArgs) {
-  return buildMeta({
-    title: loaderData?.product.name ?? "Shop",
-    description: "Foxing merch for readers.",
-    pathname: location.pathname,
-  });
+  if (!loaderData) return [{ title: "Not found | Foxing" }];
+  const { name, image, variants } = loaderData.product;
+  const description = `${name}, printed for you when you order it from Foxing.`;
+  const prices = variants.map((v) => v.priceCents / 100);
+  return [
+    ...buildMeta({
+      title: name,
+      description,
+      pathname: location.pathname,
+      image: image ?? undefined,
+      imageAlt: name,
+    }),
+    jsonLd(
+      thing("Product", {
+        name,
+        description,
+        image,
+        url: absoluteUrl(location.pathname),
+        offers: prices.length
+          ? {
+              "@type": "AggregateOffer",
+              priceCurrency: "USD",
+              lowPrice: Math.min(...prices),
+              highPrice: Math.max(...prices),
+              offerCount: prices.length,
+              availability: "https://schema.org/InStock",
+            }
+          : undefined,
+      }),
+    ),
+  ];
 }
 
 export default function ShopItem({ loaderData }: Route.ComponentProps) {
-  const { product, shipping } = loaderData;
+  const { product, shippingCents, max } = loaderData;
   const [variantId, setVariantId] = useState(product.variants[0]?.id);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const checkout = useShopCheckout();
   const variant = product.variants.find((v) => v.id === variantId);
   const image = variant?.image ?? product.image;
 
   async function buy(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (variantId === undefined) return;
     const quantity = Number(new FormData(event.currentTarget).get("quantity"));
-    setBusy(true);
-    setProblem(null);
-    const res = await fetch("/api/v1/shop/checkout", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ productId: product.id, variantId, quantity }),
-    }).catch(() => null);
-    if (res?.ok) {
-      window.location.assign(((await res.json()) as { url: string }).url);
-      return;
-    }
-    setProblem("Checkout did not open. Please try again.");
-    setBusy(false);
+    const at = await checkout.run({ productId: product.id, variantId, quantity });
+    if (at) window.location.assign(at.url);
   }
 
   return (
@@ -66,7 +80,8 @@ export default function ShopItem({ loaderData }: Route.ComponentProps) {
         {variant ? (
           <form onSubmit={(event) => void buy(event)} className="cap-stack" data-gap="5">
             <p className="cap-text" data-size="lead">
-              {variant.price} plus {shipping} shipping. Ships within the United States.
+              {money(variant.priceCents, "usd")} plus {money(shippingCents, "usd")} shipping. Sales
+              tax is added where it applies. Ships within the United States.
             </p>
             <label className="cap-stack" data-gap="2">
               Style
@@ -89,14 +104,19 @@ export default function ShopItem({ loaderData }: Route.ComponentProps) {
                 type="number"
                 name="quantity"
                 min={1}
-                max={10}
+                max={max}
                 defaultValue={1}
                 required
               />
             </label>
-            <FormError error={problem} />
-            <button type="submit" className="cap-btn" data-variant="primary" disabled={busy}>
-              {busy ? "Opening checkout" : "Buy"}
+            <FormError error={checkout.error} />
+            <button
+              type="submit"
+              className="cap-btn"
+              data-variant="primary"
+              disabled={checkout.pending}
+            >
+              {checkout.pending ? "Opening checkout" : "Buy"}
             </button>
           </form>
         ) : (

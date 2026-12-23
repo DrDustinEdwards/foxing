@@ -1,10 +1,10 @@
-import { createDb, views } from "@foxing/core";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { views } from "@foxing/core";
 import { useState } from "react";
 import { ButtonLink } from "capsomer/react/link";
 import { CoverPicture } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState, EntityCard, FilterTab, PageHeader } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/lists";
 import { noindexPageMeta } from "~/lib/seo";
@@ -16,9 +16,8 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const lists = await views.myLists(createDb(env.DB), user.id);
+  const { db, user } = await requireProfile(context, request);
+  const lists = await views.myLists(db, user.id);
   return { lists };
 }
 
@@ -46,7 +45,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
           <EmptyState title="No lists yet." />
         ) : (
           <div className="cap-stack" data-gap="6">
-            <nav aria-label="Filter lists" className="fx-lists-row-2">
+            <div role="group" aria-label="Filter lists" className="fx-lists-row-2">
               <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>
                 All {lists.length}
               </FilterTab>
@@ -56,7 +55,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
               <FilterTab active={filter === "private"} onClick={() => setFilter("private")}>
                 Private {lists.length - publicCount}
               </FilterTab>
-            </nav>
+            </div>
             <ul className="cap-stack" data-gap="4">
               {shown.map((l) => (
                 <li key={l.id}>
@@ -75,11 +74,7 @@ export default function Lists({ loaderData }: Route.ComponentProps) {
                           </div>
                           {l.description ? <p className="fx-lists-text">{l.description}</p> : null}
                         </div>
-                        <p className="fx-lists-text-2">
-                          {l.bookCount} {l.bookCount === 1 ? "book" : "books"}
-                          {" · "}
-                          {l.isPublic ? "public" : "private"}
-                        </p>
+                        <p className="fx-lists-text-2">{plural(l.bookCount, "book")}</p>
                       </div>
                     </div>
                   </EntityCard>

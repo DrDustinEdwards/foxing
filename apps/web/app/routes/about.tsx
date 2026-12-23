@@ -24,12 +24,13 @@ export default function About() {
         <div className="cap-stack" data-gap="5">
           <p className="fx-about-text">
             Foxing is a reader for the classics. The name comes from the brown spots that bloom on
-            the pages of old books. The kind of book that's been carried, marked, and remembered.
+            the pages of old books, the kind that have been carried, marked, and remembered.
           </p>
           <p className="fx-about-text">
             The catalog is public-domain literature, browsable and searchable, free to read. Track
-            what you're reading, mark what you've finished, and follow the picks worth reading:
-            award winners, celebrity picks, and Foxing's own monthly pick.
+            what you're reading, mark what you've finished, and follow the picks worth reading, from
+            award winners to celebrity book clubs. Read with other people too, in a book club or one
+            book at a time.
           </p>
           <p className="fx-about-text">
             Run by {BUSINESS_NAME}. Email{" "}

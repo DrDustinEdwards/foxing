@@ -8,6 +8,7 @@ import {
   thing,
   website,
 } from "@drdustinedwards/site-helpers/schema";
+import { pageHref } from "capsomer/behavior/pagination";
 import type { MetaDescriptor } from "react-router";
 import { COVER_SIZE } from "./images";
 import { SITE_ORIGIN } from "./origins";
@@ -57,6 +58,8 @@ type MetaInput = {
   canonical?: string;
   pageType?: string;
   breadcrumbs?: Array<{ name: string; path: string }>;
+  /** Which page of a list this is: each names itself in its title and its canonical, never page 1, as Google's pagination guidance asks. */
+  page?: number;
 };
 
 /** The route's lowercase address for a requested one (`/About` canonicalises to `/about`); only the first segment (and journal/archive|tag|series) is lowercased. */
@@ -83,11 +86,20 @@ export function safeCanonicalUrl(value: string | null | undefined): string | und
 }
 
 /** The full standard head from Prelum's defineHead; Prelum drops a trailing slash, so /x/ names /x as canonical. */
-export function buildMeta({ pathname, canonical, ...page }: MetaInput): MetaDescriptor[] {
+export function buildMeta({
+  pathname,
+  canonical,
+  title,
+  page = 1,
+  ...rest
+}: MetaInput): MetaDescriptor[] {
+  const path = canonicalPathname(pathname);
   return head({
-    ...page,
-    canonical: safeCanonicalUrl(canonical),
-    path: canonicalPathname(pathname),
+    ...rest,
+    title: page > 1 ? `${title}, page ${page}` : title,
+    canonical:
+      safeCanonicalUrl(canonical) ?? (page > 1 ? absoluteUrl(pageHref(path, {}, page)) : undefined),
+    path,
   });
 }
 

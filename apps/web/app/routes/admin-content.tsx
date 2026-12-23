@@ -1,26 +1,25 @@
 import { NativeSelect } from "capsomer/react/select-native";
-import { adminRepo, createDb } from "@foxing/core";
+import { adminRepo } from "@foxing/core";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import { formatDate } from "capsomer/behavior/time";
 import { AdminCard, AdminShell } from "~/components/admin/admin-shell";
 import {
   AdminButton,
   AdminError,
   useAdminAction,
+  AdminList,
   AdminRow,
   AdminField,
+  adminTime,
 } from "~/components/admin/admin-form";
-import { cloudflareContext } from "~/context";
+import { DeleteButton } from "~/components/admin/confirm-change";
 import { requireAdmin } from "~/lib/admin.server";
 import type { Route } from "./+types/admin-content";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  await requireAdmin(env, request);
-  const announcements = await adminRepo.listAnnouncements(createDb(env.DB));
-  return { announcements };
+  const { db } = await requireAdmin(context, request);
+  return { rows: await adminRepo.listAnnouncements(db) };
 }
 
 export function meta() {
@@ -32,7 +31,6 @@ const PLACEMENTS = ["banner", "home", "journal"] as const;
 export const handle = { hydrate: true };
 
 export default function AdminContent({ loaderData }: Route.ComponentProps) {
-  const { announcements } = loaderData;
   const revalidator = useRevalidator();
   const reload = () => revalidator.revalidate();
 
@@ -40,19 +38,9 @@ export default function AdminContent({ loaderData }: Route.ComponentProps) {
     <AdminShell title="Content">
       <div className="cap-stack" data-gap="6">
         <CreateAnnouncement onDone={() => void reload()} />
-        <AdminCard title="Announcements">
-          {announcements.length === 0 ? (
-            <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-              No announcements yet.
-            </p>
-          ) : (
-            <ul className="divided">
-              {announcements.map((a) => (
-                <AnnouncementRow key={a.id} row={a} onDone={() => void reload()} />
-              ))}
-            </ul>
-          )}
-        </AdminCard>
+        <AdminList list={loaderData} title="Announcements" empty="No announcements yet.">
+          {(a) => <AnnouncementRow key={a.id} row={a} onDone={() => void reload()} />}
+        </AdminList>
       </div>
     </AdminShell>
   );
@@ -69,8 +57,9 @@ function CreateAnnouncement({ onDone }: { onDone: () => void }) {
 
   async function create() {
     const cleanTitle = title.trim();
-    if (!cleanTitle) {
-      setError("Give the announcement a title.");
+    const cleanBody = body.trim();
+    if (!cleanTitle || !cleanBody) {
+      setError("Give the announcement a title and a body.");
       return;
     }
     const result = await run(
@@ -78,7 +67,7 @@ function CreateAnnouncement({ onDone }: { onDone: () => void }) {
       {
         body: {
           title: cleanTitle,
-          body: body.trim() || undefined,
+          body: cleanBody,
           placement,
           linkUrl: linkUrl.trim() || undefined,
           linkLabel: linkLabel.trim() || undefined,
@@ -101,7 +90,7 @@ function CreateAnnouncement({ onDone }: { onDone: () => void }) {
     <AdminCard title="New announcement">
       <div className="cap-stack">
         <AdminField label="Title" value={title} onChange={setTitle} />
-        <AdminField label="Body (optional)" value={body} onChange={setBody} rows={3} />
+        <AdminField label="Body" value={body} onChange={setBody} rows={3} />
         <label className="cap-field">
           <span className="fx-label">Placement</span>
           <NativeSelect
@@ -142,10 +131,9 @@ function AnnouncementRow({
   row,
   onDone,
 }: {
-  row: Route.ComponentProps["loaderData"]["announcements"][number];
+  row: Route.ComponentProps["loaderData"]["rows"][number];
   onDone: () => void;
 }) {
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { pending, error, run } = useAdminAction({ onDone });
 
   return (
@@ -162,7 +150,7 @@ function AnnouncementRow({
       }
       meta={
         <>
-          {row.placement} · {formatDate(row.createdAt, { style: "medium", time: true })}
+          {row.placement} · {adminTime(row.createdAt)}
         </>
       }
       metaSize="tiny"
@@ -180,21 +168,7 @@ function AnnouncementRow({
           >
             {row.isActive ? "Deactivate" : "Activate"}
           </AdminButton>
-          {confirmingDelete ? (
-            <AdminButton
-              variant="danger"
-              pending={pending}
-              onClick={() =>
-                void run(`/announcements/${row.id}`, { method: "DELETE" }, "Could not delete")
-              }
-            >
-              Confirm delete
-            </AdminButton>
-          ) : (
-            <AdminButton variant="danger" onClick={() => setConfirmingDelete(true)}>
-              Delete
-            </AdminButton>
-          )}
+          <DeleteButton path={`/announcements/${row.id}`} name={row.title} onDone={onDone} />
         </>
       }
     >

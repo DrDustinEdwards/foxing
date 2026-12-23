@@ -1,6 +1,5 @@
-import { createDb, goalsRepo, views } from "@foxing/core";
+import { goalsRepo, views } from "@foxing/core";
 import { StatsView } from "~/components/reading/stats-view";
-import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/stats";
 import { noindexPageMeta } from "~/lib/seo";
@@ -10,9 +9,7 @@ export function meta() {
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const db = createDb(env.DB);
+  const { db, user } = await requireProfile(context, request);
   const [stats, goals] = await Promise.all([
     views.stats(db, user.id),
     goalsRepo.listGoals(db, user.id),

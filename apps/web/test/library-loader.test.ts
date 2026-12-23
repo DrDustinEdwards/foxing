@@ -1,13 +1,7 @@
 import { env } from "cloudflare:test";
 import { createDb, libraryRepo, schema, views } from "@foxing/core";
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadLibraryData } from "../app/lib/library.server";
 import { seedAuthUser, seedBook } from "./test-api";
-
-// Regression: the /library loader used to self-fetch its own /api/v1 and swallow the
-// failure (`if (!res.ok) return {}`), so a reader with tracked books saw an EMPTY
-// library and the dogfood would have lied. The loader now reads core in-process;
-// this proves tracked books actually come back.
 
 describe("library loader data", () => {
   beforeEach(async () => {
@@ -34,23 +28,14 @@ describe("library loader data", () => {
       updatedAt: new Date(),
     });
 
-    const data = await loadLibraryData(env as never, "u_lib");
-    expect(data.library).toHaveLength(1);
-    expect(data.library[0]).toMatchObject({
+    const library = await views.library(createDb(env.DB), "u_lib");
+    expect(library).toHaveLength(1);
+    expect(library[0]).toMatchObject({
       bookId: "bk_lib",
       status: "reading",
       slug: "the-tracked-book",
       title: "Middlemarch",
     });
-  });
-
-  it("returns empty structures (not an error) when nothing is tracked", async () => {
-    await seedAuthUser("u_empty");
-    const data = await loadLibraryData(env as never, "u_empty");
-    expect(data.library).toEqual([]);
-    expect(data.shelves).toEqual([]);
-    expect(data.goals).toEqual([]);
-    expect(data.streak.currentStreak).toBe(0);
   });
 
   it("shelf detail returns the shelf and its books for the owner", async () => {

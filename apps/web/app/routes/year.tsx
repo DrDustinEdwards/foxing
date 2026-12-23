@@ -1,7 +1,6 @@
-import { createDb, views } from "@foxing/core";
-import { useState } from "react";
+import { localYear, views } from "@foxing/core";
 import { YearView } from "~/components/reading/year-view";
-import { cloudflareContext } from "~/context";
+import { yearParam } from "~/lib/loader.server";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/year";
 import { noindexPageMeta } from "~/lib/seo";
@@ -11,15 +10,10 @@ export function meta() {
 }
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const { user } = await requireProfile(env, request);
-  const now = new Date();
-  const thisYear = now.getUTCFullYear();
-  const year = params.year ? Number(params.year) : thisYear;
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-    throw new Response("Not found", { status: 404 });
-  }
-  const data = await views.recap(createDb(env.DB), { userId: user.id }, year, user.id);
+  const { db, user, profile } = await requireProfile(context, request);
+  const thisYear = localYear(Date.now(), profile.timezone);
+  const year = yearParam(params.year) ?? thisYear;
+  const data = await views.recap(db, { userId: user.id }, year, user.id);
   if (!data) throw new Response("Not found", { status: 404 });
 
   const years = new Set<number>([year]);
@@ -27,13 +21,18 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   return {
     ...data,
     year,
+    thisYear,
     years: [...years].sort((a, b) => b - a),
   };
 }
 
 export default function Year({ loaderData }: Route.ComponentProps) {
-  const [thisYear] = useState(() => new Date().getUTCFullYear());
-  return <YearView data={loaderData} yearHref={(y) => (y === thisYear ? "/year" : `/year/${y}`)} />;
+  return (
+    <YearView
+      data={loaderData}
+      yearHref={(y) => (y === loaderData.thisYear ? "/year" : `/year/${y}`)}
+    />
+  );
 }
 
 export const handle = { hydrate: true };

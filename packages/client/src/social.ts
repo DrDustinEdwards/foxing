@@ -31,7 +31,11 @@ export function useFeedPages() {
   });
 }
 
-export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): string {
+/** The newest few from people the reader follows; the feed also carries "started following you" rows, which are not. */
+export const fromFollowed = (rows: W.FeedRow[]) =>
+  rows.filter((r) => r.kind === "activity").slice(0, 3);
+
+export function activityText(row: { type: string; data: Record<string, unknown> }): string {
   const title = typeof row.data.title === "string" ? row.data.title : "a book";
   switch (row.type) {
     case "finished_book":
@@ -48,6 +52,8 @@ export function activityText(row: Extract<W.FeedRow, { kind: "activity" }>): str
       return "joined a club";
     case "list_created":
       return `created a list${typeof row.data.title === "string" ? `: ${row.data.title}` : ""}`;
+    case "profile_onboarded":
+      return "joined Foxing";
     default:
       return row.type.replace(/_/g, " ");
   }
@@ -209,6 +215,23 @@ export const REPORT_REASONS: { value: W.ReportReason; label: string }[] = [
   { value: "other", label: "Something else" },
 ];
 
+export const reportReason = (reason: string) =>
+  REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
+
+/** What was reported, in a word or two. */
+export const REPORTED: Record<string, string> = {
+  club_post: "A post",
+  club_thread: "A thread",
+  annotation: "A note",
+  profile: "A profile",
+  book_review: "A book review",
+  reader_list: "A list",
+  ai_answer: "An AI answer",
+  read: "A read",
+  message: "A message",
+  video_call: "A video call",
+} satisfies Record<W.ReportTarget, string>;
+
 export function useReport() {
   const api = useApi();
   return useWrite<{
@@ -333,3 +356,10 @@ export function useDeleteDiaryEntry() {
     invalidates: () => DIARY_TOUCHES,
   });
 }
+
+/** Who sees a review, a note, or a list, as every screen says it. */
+export const VISIBILITY_LABELS: Record<W.Visibility, string> = {
+  private: "Private",
+  friends: "Close friends",
+  public: "Public",
+};

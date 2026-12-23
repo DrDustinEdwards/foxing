@@ -1,29 +1,26 @@
 import { useJoinByCode } from "@foxing/client";
-import { redirect, useNavigate } from "react-router";
+import { count } from "@foxing/client/read-words";
+import { useNavigate } from "react-router";
 import { PageShell } from "~/components/page-shell";
 import { Container } from "~/components/ui";
-import { cloudflareContext } from "~/context";
-import { bookClubsDomain, clubsRepo, createDb } from "@foxing/core";
-import { sessionUserFromRequest } from "~/lib/auth.server";
+import { bookClubsDomain, clubsRepo } from "@foxing/core";
+import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/join-code";
-import { signInFrom } from "~/lib/sign-in-path";
 import { noindexPageMeta } from "~/lib/seo";
 
 export async function loader({ context, request, params }: Route.LoaderArgs) {
-  const { env } = context.get(cloudflareContext);
-  const user = await sessionUserFromRequest(request, env);
-  if (!user) throw redirect(signInFrom(request));
-
-  const db = createDb(env.DB);
+  const { db, user } = await requireProfile(context, request);
   const club = await clubsRepo.getClubByJoinCode(db, params.code);
   if (!club) throw new Response("Invite not found", { status: 404 });
-  const memberCount = await clubsRepo.countActiveMembers(db, club.id);
-  const membership = await clubsRepo.getMembership(db, club.id, user.id);
+  const [memberCount, membership] = await Promise.all([
+    clubsRepo.countActiveMembers(db, club.id),
+    clubsRepo.getMembership(db, club.id, user.id),
+  ]);
 
   return {
     code: params.code,
     club: {
-      slug: club.slug,
+      slug: club.slug ?? club.id,
       name: club.name,
       description: club.description,
       // Joined on its own page, where the reader says they are 18 or over, agrees to its rules and answers its questions.
@@ -61,16 +58,7 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
             <h1 className="fx-join-code-title">{club.name}</h1>
           </div>
           {club.description ? <p className="fx-join-code-text">{club.description}</p> : null}
-          <p className="fx-join-code-text-2">
-            {memberCount}{" "}
-            {isClub
-              ? memberCount === 1
-                ? "member"
-                : "members"
-              : memberCount === 1
-                ? "reader"
-                : "readers"}
-          </p>
+          <p className="fx-join-code-text-2">{count(memberCount, isClub ? "member" : "reader")}</p>
         </div>
         <div className="cap-stack" data-gap="4" data-align="center">
           {alreadyMember ? (
@@ -105,5 +93,3 @@ export default function JoinCode({ loaderData }: Route.ComponentProps) {
 }
 
 export const handle = { hydrate: true };
-
-export { ErrorBoundary } from "~/components/route-error";

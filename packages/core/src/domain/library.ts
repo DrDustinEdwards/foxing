@@ -64,6 +64,10 @@ export async function changeBookStatus(
 export const localDay = (atMs: number, timezone: string | null): number =>
   Math.round(Date.parse(`${dayKey(new Date(atMs), knownZone(timezone))}T00:00:00Z`) / DAY_MS);
 
+/** The year it is on a reader's own calendar. */
+export const localYear = (atMs: number, timezone: string | null): number =>
+  new Date(localDay(atMs, timezone) * DAY_MS).getUTCFullYear();
+
 export interface StreakState {
   current: number;
   longest: number;

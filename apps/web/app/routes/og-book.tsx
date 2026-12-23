@@ -2,9 +2,9 @@ import { toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { cardText } from "@dustinedwards/site-runtime/share-card";
 import { catalogRepo } from "@foxing/core";
 import { loaderBase } from "~/lib/loader.server";
-import { foxingCardHeader, ogCard } from "~/lib/og.server";
+import { cardFrame, ogCard } from "~/lib/og.server";
 import type { Route } from "./+types/og-book";
-import { COVER_ORIGIN, OG_CACHE_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
+import { COVER_ORIGIN, SITE_ORIGIN } from "~/lib/origins";
 
 async function coverDataUri(env: Env, url: string): Promise<string | null> {
   if (!url.startsWith(`${COVER_ORIGIN}/`)) return null;
@@ -19,30 +19,19 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   const book = await catalogRepo.getPublicBook(db, params.slug);
   if (!book) throw new Response("Not found", { status: 404 });
 
-  const cardRequest = new Request(
-    `${OG_CACHE_ORIGIN}/book/${book.slug}?v=${book.updatedAt?.getTime() ?? 0}&m=2`,
-  );
-  const card = await ogCard(cardRequest, async ({ titleFamily }) => {
+  const drawnFrom = { v: String(book.updatedAt?.getTime() ?? 0) };
+  const card = await ogCard(`book/${book.slug}`, drawnFrom, async ({ titleFamily }) => {
     const cover = book.coverUrl ? await coverDataUri(env, book.coverUrl) : null;
     const title = cardText(book.title.length > 80 ? `${book.title.slice(0, 77)}...` : book.title);
-    const author = cardText(book.author);
-
-    // Single line with no whitespace between tags: satori counts whitespace text nodes as children and requires display:flex on any multi-child element.
-    const coverBlock = cover
-      ? `<div style="display:flex;width:340px;height:100%;align-items:center;"><img src="${cover}" width="340" height="510" style="border-radius:10px;object-fit:cover;box-shadow:0 20px 45px rgba(22,16,11,0.28);"/></div>`
-      : "";
-    return (
-      `<div style="display:flex;width:100%;height:100%;background:#FAF6EE;font-family:'DM Sans';padding:72px;box-sizing:border-box;">` +
-      `<div style="display:flex;flex-direction:column;justify-content:space-between;flex:1;padding-right:56px;">` +
-      foxingCardHeader() +
-      `<div style="display:flex;flex-direction:column;">` +
+    return cardFrame(
       `<div style="display:flex;font-family:'${titleFamily}';font-size:${title.length > 40 ? 56 : 70}px;font-weight:600;color:#16100B;line-height:1.05;">${title}</div>` +
-      `<div style="display:flex;margin-top:28px;font-size:34px;color:#3E3028;">by ${author}</div>` +
-      `</div>` +
-      `<div style="display:flex;align-items:center;font-size:24px;color:#815E41;"><div style="display:flex;width:44px;height:4px;background:#D4622E;margin-right:16px;"></div>Read the classics, free</div>` +
-      `</div>` +
-      coverBlock +
-      `</div>`
+        `<div style="display:flex;margin-top:28px;font-size:34px;color:#3E3028;">by ${cardText(book.author)}</div>`,
+      {
+        foot: "Read the classics, free",
+        side: cover
+          ? `<div style="display:flex;width:340px;height:100%;align-items:center;"><img src="${cover}" width="340" height="510" style="border-radius:10px;object-fit:cover;box-shadow:0 20px 45px rgba(22,16,11,0.28);"/></div>`
+          : "",
+      },
     );
   });
 

@@ -8,11 +8,12 @@ import { cloudflareContext } from "~/context";
 import { sessionLookup } from "@dustinedwards/site-runtime/sign-in";
 import { getAuth } from "~/lib/auth.server";
 import type { Route } from "./+types/onboarding";
-import { signInFrom } from "~/lib/sign-in-path";
+import { nextFrom, signInFrom } from "~/lib/sign-in-path";
+import { noindexPageMeta } from "~/lib/seo";
 import { useHydrated } from "capsomer/react/hooks";
 
 export function meta() {
-  return [{ title: "Welcome to Foxing" }];
+  return noindexPageMeta("Welcome to Foxing");
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -21,21 +22,27 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   if (!session?.user) throw redirect(signInFrom(request));
   const db = createDb(env.DB);
   const existing = await profilesRepo.getProfileById(db, session.user.id);
-  if (existing) throw redirect("/me");
-  return { suggested: session.user.name ?? "", ...(await views.onboarding(db)) };
+  // Where the reader was going when they turned out to be new: an invitation, a gift. /me is only the sign-in's own default.
+  const asked = nextFrom(request);
+  if (existing) throw redirect(asked ?? "/me");
+  return {
+    suggested: session.user.name ?? "",
+    next: asked === "/me" ? null : asked,
+    ...(await views.onboarding(db)),
+  };
 }
 
-function Frame({ step, children }: { step: 1 | 2; children: React.ReactNode }) {
+/** `step` is left out for a reader on their way somewhere, who has only the profile to set up. */
+function Frame({ step, children }: { step?: 1 | 2; children: React.ReactNode }) {
   return (
     <div className="fx-onboarding-box">
       <div className="cap-stack fx-onboarding-stack" data-gap="7">
         <Link to="/" className="fx-onboarding-link">
-          {/* Fox emoji is allowed in auth chrome (Rule 9). */}
           <span aria-hidden="true">🦊</span>
           <span>Foxing</span>
         </Link>
         <div className="cap-stack" data-gap="4">
-          <p className="fx-onboarding-caps">Step {step} of 2</p>
+          {step ? <p className="fx-onboarding-caps">Step {step} of 2</p> : null}
           <main className="cap-stack" data-gap="7">
             {children}
           </main>
@@ -46,7 +53,7 @@ function Frame({ step, children }: { step: 1 | 2; children: React.ReactNode }) {
 }
 
 export default function Onboarding({ loaderData }: Route.ComponentProps) {
-  const { suggested, starters, genres } = loaderData;
+  const { suggested, starters, genres, next } = loaderData;
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -72,7 +79,9 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
       displayName: displayName || undefined,
       favoriteGenres: chosen.length ? chosen : undefined,
     });
-    if (done) setStep(2);
+    if (!done) return;
+    if (next) void navigate(next);
+    else setStep(2);
   }
 
   async function startReading(book: (typeof starters)[number]) {
@@ -84,7 +93,7 @@ export default function Onboarding({ loaderData }: Route.ComponentProps) {
 
   if (step === 1) {
     return (
-      <Frame step={1}>
+      <Frame step={next ? undefined : 1}>
         <h1 className="fx-onboarding-title">Set up your profile</h1>
         <form onSubmit={(e) => void onSubmitProfile(e)} className="cap-stack" data-gap="6">
           <label className="cap-field">
