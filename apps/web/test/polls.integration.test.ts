@@ -1,4 +1,7 @@
+import { env } from "cloudflare:test";
+import { createDb, schema } from "@foxing/core";
 import type * as W from "@foxing/types";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { api, post, seatOf, seedChapters, wipe } from "./reads-seed";
 import { seedUser } from "./test-api";
@@ -55,6 +58,18 @@ describe("the one poll form", () => {
       ],
     });
     expect(unknown.status).toBe(404);
+    // A reader's own upload is theirs alone: it is never offered to a club.
+    await createDb(env.DB)
+      .update(schema.books)
+      .set({ sourceType: "upload", addedBy: "lead" })
+      .where(eq(schema.books.id, "other"));
+    const upload = await poll({
+      options: [
+        { id: "a", label: "x", bookId: "book" },
+        { id: "b", label: "y", bookId: "other" },
+      ],
+    });
+    expect(upload.status).toBe(404);
   });
 
   it("counts a ranked poll in rounds and shows them once it is closed", async () => {
@@ -100,6 +115,12 @@ describe("the one poll form", () => {
     const { body } = await poll({ options: options("a", "b"), closesAt: Date.now() + 60_000 });
     expect(body.poll).toMatchObject({ isClosed: false, closesAt: expect.any(Number) });
     expect((await vote(body.poll.id, "ann", "a")).status).toBe(200);
+    // Past its time, before any sweep has marked it closed.
+    await createDb(env.DB)
+      .update(schema.clubPolls)
+      .set({ closesAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.clubPolls.id, body.poll.id));
+    expect((await vote(body.poll.id, "bob", "a")).status).toBe(409);
   });
 
   it("keeps a date choice's moment for the meeting it leads to", async () => {

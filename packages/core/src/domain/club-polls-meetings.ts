@@ -3,7 +3,7 @@
 // Each write commits to D1, emits, and returns what to tell the read's open screens.
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type { ReadLiveMessage } from "@foxing/types";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { emit, type EventActor } from "../events";
 import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
@@ -26,12 +26,13 @@ type Tally = Extract<ReadLiveMessage, { t: "tally" }>;
 /** A read the winner of a poll starts is free, so nobody's payouts are asked about. */
 const NO_PAYOUTS = { payoutsEnabled: async () => false };
 
+/** The titles of books a club may be offered. A reader's upload is theirs alone, so it is never one. */
 async function bookTitles(db: Db, ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const rows = await db
     .select({ id: books.id, title: books.title })
     .from(books)
-    .where(inArray(books.id, ids));
+    .where(and(inArray(books.id, ids), ne(books.sourceType, "upload")));
   return new Map(rows.map((r) => [r.id, r.title]));
 }
 
