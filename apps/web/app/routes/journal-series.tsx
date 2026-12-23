@@ -1,3 +1,4 @@
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { catalogRepo } from "@foxing/core";
 import { JournalCard } from "~/components/journal-card";
 import { PageShell } from "~/components/page-shell";
@@ -21,7 +22,7 @@ export function meta({ loaderData: data, location }: Route.MetaArgs) {
   if (!data) return [{ title: "Series not found | Foxing" }];
   return buildMeta({
     title: data.series,
-    description: `${data.series}: a series from the Foxing Journal, in ${data.parts.length} ${data.parts.length === 1 ? "part" : "parts"}, read in order.`,
+    description: `${data.series}: a series from the Foxing Journal, in ${plural(data.parts.length, "part")}, read in order.`,
     pathname: location.pathname,
     pageType: "CollectionPage",
     breadcrumbs: [
@@ -47,10 +48,7 @@ export default function JournalSeries({ loaderData }: Route.ComponentProps) {
             { label: series },
           ]}
         />
-        <PageHeader
-          title={series}
-          lede={`${parts.length} ${parts.length === 1 ? "part" : "parts"}`}
-        />
+        <PageHeader title={series} lede={plural(parts.length, "part")} />
 
         <ol className="fx-journal-tag-grid">
           {parts.map((post, i) => (
@@ -70,5 +68,3 @@ export default function JournalSeries({ loaderData }: Route.ComponentProps) {
     </PageShell>
   );
 }
-
-export { ErrorBoundary } from "~/components/route-error";
