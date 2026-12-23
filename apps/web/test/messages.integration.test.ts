@@ -148,7 +148,11 @@ describe("one-to-one messages", () => {
 
     expect((await call(`/messages/${id}/accept`, "bob", "POST")).status).toBe(200);
     const page = await open("bob", id);
-    expect(page).toMatchObject({ bar: null, conversation: { state: "open", unread: 0 } });
+    // Asking for it marks nothing: the page says when it is open.
+    expect(page).toMatchObject({ bar: null, conversation: { state: "open", unread: 1 } });
+    expect((await call(`/messages/${id}/seen`, "cy", "POST")).status).toBe(404);
+    expect((await call(`/messages/${id}/seen`, "bob", "POST")).status).toBe(200);
+    expect((await open("bob", id)).conversation.unread).toBe(0);
     expect(page.messages.map((m) => [m.mine, m.body])).toEqual([
       [false, "Did you finish chapter three?"],
     ]);

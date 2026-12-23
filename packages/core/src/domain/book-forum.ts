@@ -32,15 +32,10 @@ const forumRow = async (db: Db, bookId: string) =>
   )[0];
 
 /**
- * The book's forum, made on first need (clubs_forum_book_uq: two arrivals share one). A reader's own upload has none, and a release's
- * is only there for someone who may open some of it.
+ * Whether the book's forum has been made. A reader's own upload has none, and a release's is only there for someone who may open some
+ * of it: both are "not found".
  */
-async function forumOf(
-  db: Db,
-  viewerId: string,
-  book: Book,
-  admins: ReadonlyArray<string>,
-): Promise<string> {
+export async function findForum(db: Db, viewerId: string, book: Book): Promise<string | null> {
   const kind = bookKind(book);
   if (
     kind === "upload" ||
@@ -48,8 +43,18 @@ async function forumOf(
     (kind === "release" && !(await bookAccess(db, viewerId, book)))
   )
     throw domainErrors.notFound("Book not found.");
-  const found = await forumRow(db, book.id);
-  if (found) return found.id;
+  return (await forumRow(db, book.id))?.id ?? null;
+}
+
+/** The book's forum, made on first need (clubs_forum_book_uq: two arrivals share one). */
+async function forumOf(
+  db: Db,
+  viewerId: string,
+  book: Book,
+  admins: ReadonlyArray<string>,
+): Promise<string> {
+  const found = await findForum(db, viewerId, book);
+  if (found) return found;
   const creatorId = await houseId(db, admins);
   if (!creatorId) throw domainErrors.notFound("This book has no talk page yet.");
   const [made] = await db

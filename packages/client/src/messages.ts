@@ -2,7 +2,7 @@
 // A conversation has no live socket: an open one asks again every quarter minute, and whenever its window is looked at again.
 import type * as W from "@foxing/types";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { qs, path } from "./http";
 import { keys } from "./keys";
 import { useApi } from "./provider";
@@ -25,8 +25,8 @@ export function useMessages<S extends W.MessagesPage | undefined = undefined>(se
 }
 
 /**
- * One conversation and its newest messages. Asking for it marks it read, so a phone screen that another screen covers passes
- * `live` false and it stops asking.
+ * One conversation and its newest messages, marked read while it is open. A phone screen that another screen covers passes `live`
+ * false: it stops asking, and marks nothing.
  */
 export function useConversation<S extends W.ConversationPage | undefined = undefined>(
   id: string,
@@ -34,7 +34,11 @@ export function useConversation<S extends W.ConversationPage | undefined = undef
   live = true,
 ) {
   const api = useApi();
-  return useClockedQuery(
+  const { fire: seen } = useWrite({
+    write: () => api.post(path`/messages/${id}/seen`),
+    invalidates: () => [keys.messages],
+  });
+  const query = useClockedQuery(
     {
       queryKey: one(id),
       queryFn: () => api.get<W.ConversationPage>(path`/messages/${id}`),
@@ -42,6 +46,13 @@ export function useConversation<S extends W.ConversationPage | undefined = undef
     live && ASK_AGAIN_MS,
     seed,
   );
+  const unread = (live && query.data?.conversation.unread) || 0;
+  useEffect(() => {
+    if (unread > 0) seen();
+    // `seen` is a new function each render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread, id]);
+  return query;
 }
 
 /**

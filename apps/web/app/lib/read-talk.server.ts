@@ -4,7 +4,7 @@ import { redirect, type RouterContextProvider } from "react-router";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "./profile.server";
 
-/** A page the gate does not show is "not found", exactly as its API answers, unless `elsewhere` says where it is. */
+/** A page the gate does not show is "not found", exactly as its API answers, unless `elsewhere` says where it is. A refusal is said as it is. */
 export async function gated<T>(
   load: () => Promise<T | null>,
   elsewhere?: () => Promise<string | null>,
@@ -13,7 +13,8 @@ export async function gated<T>(
     const page = await load();
     if (page) return page;
   } catch (err) {
-    if (!(err instanceof DomainError) || err.status !== 404) throw err;
+    if (!(err instanceof DomainError)) throw err;
+    if (err.status !== 404) throw new Response(err.message, { status: err.status });
   }
   const at = await elsewhere?.();
   if (at) throw redirect(at);

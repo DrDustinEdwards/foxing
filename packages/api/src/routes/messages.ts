@@ -56,6 +56,11 @@ messageRoutes.post("/messages/:id", rateLimit("write"), async (c) => {
   return c.json(await messagesDomain.reply(c.get("db"), actor, c.req.param("id"), body), 201);
 });
 
+messageRoutes.post("/messages/:id/seen", rateLimit("write"), async (c) => {
+  await messagesDomain.markSeen(c.get("db"), requireSession(c).id, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
 for (const [path, accept] of [
   ["/messages/:id/accept", true],
   ["/messages/:id/decline", false],
