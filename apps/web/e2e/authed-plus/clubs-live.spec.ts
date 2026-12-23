@@ -98,6 +98,7 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await gotoLive(page, clubUrl);
     await page.getByRole("button", { name: /^new poll$/i }).click();
     await page.getByLabel("Poll question").fill("Next book?");
+    await page.getByLabel("What are the choices?").selectOption("text");
     await page.getByLabel("Option 1").fill("Middlemarch");
     await page.getByLabel("Option 2").fill("Bleak House");
     await page.getByRole("button", { name: /^create poll$/i }).click();
@@ -112,5 +113,23 @@ test.describe("clubs live layer (signed in, plus)", () => {
     await expect(pageB.getByRole("button", { name: /^Middlemarch/ })).toContainText("1");
 
     await ctxB.close();
+
+    // A ranked poll: the choices pressed in order, the ballot cast, and the closed poll says who won.
+    await page.getByRole("button", { name: /^new poll$/i }).click();
+    await page.getByLabel("Poll question").fill("And after that?");
+    await page.getByLabel("What are the choices?").selectOption("text");
+    await page.getByLabel("Option 1").fill("Villette");
+    await page.getByLabel("Option 2").fill("Romola");
+    await page.getByLabel("How do people vote?").selectOption("irv");
+    await page.getByRole("button", { name: /^create poll$/i }).click();
+    const ranked = page.locator(".cap-card").filter({ hasText: "And after that?" });
+    await expect(ranked.getByText(/ranked choice/i)).toBeVisible();
+    await ranked.getByRole("button", { name: "Romola" }).click();
+    await ranked.getByRole("button", { name: "Villette" }).click();
+    await expect(ranked.getByRole("button", { name: "1. Romola" })).toBeVisible();
+    await ranked.getByRole("button", { name: /^cast my vote$/i }).click();
+    await expect(ranked.getByRole("button", { name: /^change my vote$/i })).toBeVisible();
+    await ranked.getByRole("button", { name: /^close poll$/i }).click();
+    await expect(ranked.getByText("Romola won.")).toBeVisible();
   });
 });

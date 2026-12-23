@@ -204,4 +204,6 @@ export type StartClubReadInput = Partial<
   Omit<CreateReadInput, "bookId" | "visibility" | "seatLimit" | "adultsOnly">
 > & {
   bookId: string;
+  /** The closed poll this book won, so the poll shows what it started. */
+  fromPollId?: string;
 };
