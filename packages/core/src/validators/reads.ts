@@ -74,6 +74,8 @@ export const JOIN_QUESTION_LIMIT = 5;
 
 /** A book club's own fields; the rest of a read's are its reads'. */
 const clubFields = {
+  /** A club's dues: once, or each month or year. */
+  price: price.extend({ kind: z.enum(["once", "monthly", "yearly"]) }),
   name: readFields.title,
   about: readFields.about,
   coverUrl: readFields.coverUrl,
@@ -101,6 +103,7 @@ export const createBookClubInput = z.object(clubFields).partial().required({ nam
 export const updateBookClubInput = z
   .object({
     ...clubFields,
+    price: clubFields.price.nullable(),
     about: clubFields.about.nullable(),
     coverUrl: clubFields.coverUrl.nullable(),
     goalBooks: clubFields.goalBooks.nullable(),
@@ -109,6 +112,7 @@ export const updateBookClubInput = z
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
+export type UpdateBookClubInput = z.infer<typeof updateBookClubInput>;
 /** "Pick our next book": any of a read's fields, and the book. The club decides who may see it. */
 /** A club's read takes its seats and its mark for adults from the club, so naming either here is refused, not ignored. */
 export const startClubReadInput = z

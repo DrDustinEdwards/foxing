@@ -53,14 +53,32 @@ export const SELF_PACED_REFUND_MS = 7 * 24 * 60 * 60_000;
 /** How long a school has to pay an invoice for a class's seats. */
 export const INVOICE_DAYS = 30;
 
+/** A price paid again each month or year, by a subscription at Stripe, until it is stopped. */
+export const recurs = (priceKind: string | null) =>
+  priceKind === "monthly" || priceKind === "yearly";
+
+/** The days one payment of a recurring price covers, as a gift of it and a refund of its unused part count them. */
+export const periodDays = (priceKind: string | null) => (priceKind === "yearly" ? 365 : 30);
+
+/** A shared cost is money the people coming pay back to whoever paid for the room: Foxing takes no fee of it. */
+export const sharePercent = (priceKind: string) =>
+  priceKind === "share" ? 100 : LEADER_SHARE_PERCENT;
+
+/** The least a card can be charged (Stripe's minimum for US dollars): what is left of a shared cost below it counts as covered. */
+export const MIN_CHARGE_CENTS = 50;
+
+/** The least and the most a person may give a club at once. */
+export const GIVE_CENTS = { min: 100, max: 50_000 } as const;
+
 /** Splits one payment once Stripe has said what the card cost. With no transfer (a house read, or a leader paying for their own class) Foxing keeps it all. */
 export function splitPayment(
   amountCents: number,
   cardFeeCents: number,
   transfer: boolean,
+  percent = LEADER_SHARE_PERCENT,
 ): { leaderCents: number; feeCents: number } {
   const afterCard = Math.max(0, amountCents - cardFeeCents);
-  const leaderCents = transfer ? Math.floor((afterCard * LEADER_SHARE_PERCENT) / 100) : 0;
+  const leaderCents = transfer ? Math.floor((afterCard * percent) / 100) : 0;
   return { leaderCents, feeCents: afterCard - leaderCents };
 }
 

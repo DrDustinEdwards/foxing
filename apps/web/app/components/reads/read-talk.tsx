@@ -3,8 +3,10 @@
 import { useCreateMeeting, useRsvp } from "@foxing/client";
 import type { ReadMeeting } from "@foxing/types";
 import { Time } from "capsomer/react/time";
+import { useNow } from "capsomer/react/hooks";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { MeetingMoney } from "~/components/clubs/club-money";
 import { FormError } from "~/components/ui";
 import { toField } from "~/lib/read-form";
 
@@ -12,12 +14,20 @@ export function MeetingsSection({
   readId,
   meetings,
   leads,
+  viewerId,
+  sets,
+  owner,
 }: {
   readId: string;
   meetings: ReadMeeting[];
   /** May add a meeting: a read's leaders, and in a book club every member. */
   leads: boolean;
+  /** The viewer, where the page shows a meeting's price or shared cost; `sets` when they lead and may set it, `owner` when the money is theirs. */
+  viewerId?: string;
+  sets?: boolean;
+  owner?: boolean;
 }) {
+  const now = useNow(60_000);
   const createMeeting = useCreateMeeting();
   const rsvp = useRsvp();
   // "Plan a meeting for" under a closed date poll comes here with the winning date.
@@ -114,6 +124,15 @@ export function MeetingsSection({
                   Canceled
                 </p>
               )}
+              {viewerId ? (
+                <MeetingMoney
+                  meeting={m}
+                  leads={!!sets}
+                  owner={!!owner}
+                  viewerId={viewerId}
+                  mayPay={!m.isCancelled && m.meetingDate > now}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

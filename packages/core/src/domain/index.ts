@@ -27,6 +27,7 @@ export * as postPhotos from "./post-photos";
 export { shareRating } from "./read-ratings";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator } from "./club-guards";
+export * as clubMoneyDomain from "./club-money";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 export * as videoRooms from "./video-rooms";
 

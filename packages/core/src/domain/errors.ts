@@ -26,5 +26,6 @@ export const domainErrors = {
     new DomainError("adult_required", "Confirm that you are 18 or older first.", 403),
   payoutsRequired: (message = "This read's leader cannot take payments yet.") =>
     new DomainError("payouts_required", message, 409),
+  paymentRequired: (message: string) => new DomainError("payment_required", message, 409),
   quota: (message: string) => new DomainError("quota", message, 409),
 };

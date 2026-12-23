@@ -19,7 +19,7 @@ import {
   clubs,
   notifications,
 } from "../schema";
-import type { UpdateReadInput } from "../validators/reads";
+import type { UpdateBookClubInput, UpdateReadInput } from "../validators/reads";
 import type { z } from "zod";
 import type { createReadInput } from "../validators/reads";
 import { requireClub, requireLeader, requireModerator, type SeatBilling } from "./club-guards";
@@ -76,7 +76,10 @@ export async function usableBook(db: Db, userId: string, bookId: string): Promis
   if (book.withdrawnAt) throw domainErrors.conflict("That book has been withdrawn.");
 }
 
-function columns(input: UpdateReadInput): Partial<typeof clubs.$inferInsert> {
+/** A read's changes; a book club's own row may also take yearly dues (validators: updateBookClubInput). */
+type ReadPatch = Omit<UpdateReadInput, "price"> & Pick<UpdateBookClubInput, "price">;
+
+function columns(input: ReadPatch): Partial<typeof clubs.$inferInsert> {
   const { price } = input;
   const set: Partial<typeof clubs.$inferInsert> = {
     name: input.title,
@@ -132,7 +135,7 @@ export async function updateRead(
   db: Db,
   actor: EventActor,
   readId: string,
-  patch: UpdateReadInput,
+  patch: ReadPatch,
   billing: SeatBilling,
   now = new Date(),
 ): Promise<Read> {
@@ -183,9 +186,12 @@ export async function publishNeeds(
   billing: Pick<SeatBilling, "payoutsEnabled">,
 ) {
   const needs: PublishNeed[] = [];
-  if (!read.currentBookId) needs.push("book");
-  const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
-  if (chapters === 0) needs.push("chapters");
+  // A book club (book-clubs.ts) is published as it is made and has no book of its own.
+  if (!read.publishedAt || read.currentBookId || read.clubId) {
+    if (!read.currentBookId) needs.push("book");
+    const chapters = (await readsRepo.chapterSpans(db, [read.id])).get(read.id)?.count ?? 0;
+    if (chapters === 0) needs.push("chapters");
+  }
   if (read.priceCents && !(await billing.payoutsEnabled(read.creatorId))) needs.push("payouts");
   if (read.priceCents || read.adultsOnly) {
     if (!(await getProfileById(db, read.creatorId))?.adultConfirmedAt) needs.push("adult");
@@ -193,7 +199,7 @@ export async function publishNeeds(
   return needs;
 }
 
-function requirePublishable(needs: PublishNeed[]): void {
+export function requirePublishable(needs: PublishNeed[]): void {
   if (needs.includes("book")) throw domainErrors.validation("Choose the read's book first.");
   if (needs.includes("chapters")) throw domainErrors.validation("Add a chapter to the read first.");
   if (needs.includes("adult")) throw domainErrors.adultRequired();

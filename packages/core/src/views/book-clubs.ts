@@ -49,6 +49,14 @@ async function cards(db: Db, rows: Row[]): Promise<W.BookClubCard[]> {
         ? CLUB_MEMBER_CAN.filter((can) => r.memberCan?.includes(can))
         : [...CLUB_MEMBER_CAN],
       genres: r.genreTags ?? [],
+      price:
+        r.priceCents && r.currency && r.priceKind
+          ? {
+              cents: r.priceCents,
+              currency: r.currency,
+              kind: r.priceKind as W.ReadPrice["kind"],
+            }
+          : null,
       reading: reads[i],
     };
   });

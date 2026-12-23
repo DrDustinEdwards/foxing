@@ -21,7 +21,7 @@ import { ensureChapters } from "./chapters";
 import { requireLeader, requireModerator, type SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
 import { isActiveMember } from "./membership";
-import { createRead, publishNeeds, publishRead, readState } from "./reads";
+import { createRead, publishNeeds, publishRead, readState, updateRead } from "./reads";
 import { assertAllowed } from "./word-filter";
 
 type Row = clubsRepo.Club;
@@ -82,6 +82,7 @@ export async function createBookClub(
   db: Db,
   actor: EventActor,
   input: z.infer<typeof createBookClubInput>,
+  billing: SeatBilling,
 ): Promise<Row> {
   assertAllowed(input.name, input.about);
   await assertOwn(db, actor.userId, input);
@@ -93,7 +94,15 @@ export async function createBookClub(
     memberApproval: input.memberApproval,
     publishedAt: new Date(),
   });
-  return (await clubsRepo.updateClub(db, club.id, ownColumns(input))) ?? club;
+  const made = (await clubsRepo.updateClub(db, club.id, ownColumns(input))) ?? club;
+  if (!input.price) return made;
+  // Dues are a read's price on the club's row, set under the same rule; a leader who may not charge gets no club left behind.
+  try {
+    return await updateRead(db, actor, club.id, { price: input.price }, billing);
+  } catch (err) {
+    await clubsRepo.deleteClub(db, club.id);
+    throw err;
+  }
 }
 
 /** The club's reads, newest first: what it is reading, what it read before, and what its leaders have not published yet. */
@@ -284,13 +293,20 @@ const RESTORE_MS = RESTORE_DAYS * 86_400_000;
  * The leader closes the club. A club still reading is finished or handed on first. The row is kept, unpublished and marked closed, so
  * nobody finds it; its members, talk and reads stay as they were for 30 days, and then it is cleared.
  */
-export async function deleteBookClub(db: Db, actor: EventActor, clubId: string): Promise<void> {
+export async function deleteBookClub(
+  db: Db,
+  actor: EventActor,
+  clubId: string,
+  billing: SeatBilling,
+): Promise<void> {
   await requireBookClub(db, clubId);
   await requireLeader(db, clubId, actor.userId);
   const { reading } = await clubReads(db, clubId);
   if (reading.length > 0) {
     throw domainErrors.conflict("Finish what the club is reading before you close the club.");
   }
+  // Dues, tickets and unclaimed gifts go back by the rule, and nothing goes on charging.
+  await billing.closeReadBilling(clubId, "canceled");
   await clubsRepo.updateClub(db, clubId, { deletedAt: new Date(), publishedAt: null });
 }
 

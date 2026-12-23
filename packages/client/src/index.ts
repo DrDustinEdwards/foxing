@@ -9,6 +9,7 @@ export * from "./releases";
 export * from "./social";
 export * from "./me";
 export * from "./orders";
+export * from "./club-money";
 export * from "./reader";
 export * from "./chapters";
 export * from "./companion";

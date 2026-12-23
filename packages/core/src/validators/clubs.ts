@@ -99,6 +99,15 @@ export const createMeetingInput = z.object({
 export type CreateMeetingInput = z.infer<typeof createMeetingInput>;
 
 export const removeFromRoomInput = z.object({ userId: z.string().min(1) });
+const cents = z.number().int().min(100).max(1_000_000);
+/** A meeting's ticket price, or a cost the people coming share and what it was for. Null or absent clears it. */
+export const meetingMoneyInput = z.object({
+  priceCents: cents.nullable().optional(),
+  costCents: cents.nullable().optional(),
+  costNote: z.string().trim().max(120).nullable().optional(),
+});
+export const giveInput = z.object({ amountCents: z.number().int() });
+export const seesMoneyInput = z.object({ seesMoney: z.boolean() });
 
 export const rsvpInput = z.object({
   status: rsvpStatus,

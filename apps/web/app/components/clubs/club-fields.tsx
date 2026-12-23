@@ -1,5 +1,5 @@
 import { CLUB_MEMBER_CAN, GENRES } from "@foxing/types";
-import type { BookClubCard, BookClubMemberPage, ClubMemberCan } from "@foxing/types";
+import type { BookClubCard, BookClubMemberPage, ClubMemberCan, ReadPrice } from "@foxing/types";
 import { NativeSelect } from "capsomer/react/select-native";
 
 // Its own small field, not the read form's: that file brings the book search with it, which starting a club does not need.
@@ -95,6 +95,33 @@ export function ClubFields({
         </div>
         <Help id="genres-help">Up to three. People find the club by them.</Help>
       </fieldset>
+      <Field id="priceKind" label="Dues">
+        <NativeSelect
+          id="priceKind"
+          name="priceKind"
+          defaultValue={club?.price?.kind ?? "free"}
+          options={[
+            { value: "free", label: "Free" },
+            { value: "yearly", label: "Each year" },
+            { value: "monthly", label: "Each month" },
+            { value: "once", label: "Once, on joining" },
+          ]}
+        />
+      </Field>
+      <Field id="priceDollars" label="Amount in US dollars">
+        <input
+          id="priceDollars"
+          name="priceDollars"
+          inputMode="decimal"
+          defaultValue={club?.price ? String(club.price.cents / 100) : ""}
+          aria-describedby="price-help"
+          className="cap-input py-2 fx-club-new-input"
+        />
+        <p id="price-help" className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          Left at Free, the amount is ignored. Dues need payouts set up first; you keep 85% after
+          the card fee.
+        </p>
+      </Field>
       <Tick name="memberApproval" on={club?.memberApproval}>
         Approve each person before they join
       </Tick>
@@ -164,10 +191,16 @@ export function ClubFields({
   );
 }
 
-/** The form's values. An emptied text box is null, which clears it on a change and is left out on making a club. */
+/** The form's values. An emptied text box is null, which clears it on a change and is left out on making a club; a free club's price is null too. */
 export function clubFieldsFrom(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? "").trim();
+  const kind = String(form.get("priceKind") ?? "free");
+  const cents = Math.round(Number(form.get("priceDollars")) * 100);
   return {
+    price:
+      kind === "free" || !Number.isFinite(cents)
+        ? null
+        : { cents, currency: "usd", kind: kind as ReadPrice["kind"] },
     name: text("name"),
     about: text("about") || null,
     visibility: form.get("visibility") === "private" ? ("private" as const) : ("public" as const),

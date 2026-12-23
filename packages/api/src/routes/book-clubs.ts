@@ -68,7 +68,7 @@ bookClubRoutes.post("/clubs", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
   const input = await parseJson(c, createBookClubInput);
   const db = c.get("db");
-  const club = await bookClubsDomain.createBookClub(db, actor, input);
+  const club = await bookClubsDomain.createBookClub(db, actor, input, readBilling(c));
   return c.json({ club: await views.bookClubCard(db, club) }, 201);
 });
 
@@ -98,7 +98,7 @@ bookClubRoutes.patch("/clubs/:id", rateLimit("write"), async (c) => {
 
 bookClubRoutes.delete("/clubs/:id", rateLimit("write"), async (c) => {
   const { actor } = actorOf(c);
-  await bookClubsDomain.deleteBookClub(c.get("db"), actor, c.req.param("id"));
+  await bookClubsDomain.deleteBookClub(c.get("db"), actor, c.req.param("id"), readBilling(c));
   return c.json({ ok: true });
 });
 

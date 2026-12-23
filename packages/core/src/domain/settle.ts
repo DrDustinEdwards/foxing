@@ -2,9 +2,9 @@
 // split is written and its leader's share sent, and the leader's share of a refund is taken back. Every step can be run again, or
 // twice at once, and still happen once.
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import { StripeError, splitPayment } from "../billing";
+import { StripeError, recurs, sharePercent, splitPayment } from "../billing";
 import type { Db } from "../db";
-import { ordersRepo, paymentsRepo } from "../repositories";
+import { boughtRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
@@ -22,9 +22,10 @@ export async function refundStmts(
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
-  if (order.priceKind !== "monthly") {
+  // A gift of a month or year is one payment, with no subscription to end it.
+  if (order.kind !== "seat" || !recurs(order.priceKind)) {
     stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["paid", "disputed"]));
-    if (order.priceKind === "once") stmts.push(ordersRepo.endSeatStmt(db, order));
+    if (order.priceKind !== "group") stmts.push(...boughtRepo.endStmts(db, order));
   }
   return stmts;
 }
@@ -126,7 +127,12 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
         payment,
         {
           cardFeeCents: paid.cardFeeCents,
-          ...splitPayment(payment.amountCents, paid.cardFeeCents, shared),
+          ...splitPayment(
+            payment.amountCents,
+            paid.cardFeeCents,
+            shared,
+            sharePercent(order.priceKind),
+          ),
         },
         now,
       ),

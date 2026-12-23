@@ -1,4 +1,4 @@
-import { useConfirmAdult, useJoinByCode, useJoinRead, useReadLive } from "@foxing/client";
+import { useReadLive } from "@foxing/client";
 import { useBookClubPage } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { views } from "@foxing/core";
@@ -8,15 +8,18 @@ import { Link } from "capsomer/react/link";
 import { useState } from "react";
 import { redirect, useNavigate } from "react-router";
 import { ClubLead, PickBook } from "~/components/clubs/club-lead";
+import { GiveSection } from "~/components/clubs/club-money";
 import { ClubRecord, ClubWantList } from "~/components/clubs/club-shelf";
+import { LeadEarnings } from "~/components/reads/lead-earnings";
 import { PageShell } from "~/components/page-shell";
-import { SignInToJoin, useJoinAsksForm, Welcome } from "~/components/reads/join-asks";
+import { Join } from "~/components/reads/join";
+import { SignInToJoin, Welcome } from "~/components/reads/join-asks";
 import { Leave, Members } from "~/components/reads/members";
 import { ReadRow } from "~/components/reads/read-row";
 import { PollsSection } from "~/components/reads/polls";
 import { MeetingsSection } from "~/components/reads/read-talk";
 import { ThreadsSection } from "~/components/reads/threads";
-import { Container, FormError } from "~/components/ui";
+import { Container } from "~/components/ui";
 import { openPage } from "~/lib/profile.server";
 import { signInFrom } from "~/lib/sign-in-path";
 import { buildMeta, noindexPageMeta } from "~/lib/seo";
@@ -30,7 +33,14 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
   // Signed out, only a listed club opens; anything else asks for the sign-in first, as every club page once did.
   if (!reader) {
     if (page?.club.visibility !== "public") throw redirect(signInFrom(request));
-    return { page, code, viewerId: "", adult: false, signIn: signInFrom(request) };
+    return {
+      page,
+      code,
+      viewerId: "",
+      adult: false,
+      signIn: signInFrom(request),
+      origin: url.origin,
+    };
   }
   if (!page) {
     // An old club address whose club became a read lands on the read.
@@ -44,6 +54,7 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
     viewerId: reader.user.id,
     adult: !!reader.profile.adultConfirmedAt,
     signIn: null,
+    origin: url.origin,
   };
 }
 
@@ -55,12 +66,6 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     ? buildMeta({ title, description: club.about ?? undefined, pathname: location.pathname })
     : noindexPageMeta(title);
 }
-
-const WAITING: Partial<Record<NonNullable<BookClubPublicPage["seat"]>["status"], string>> = {
-  requested: "You asked to join. The club's leader has not answered yet.",
-  waitlisted: "You are on the waiting list. You are told when a place is yours.",
-  banned: "You cannot join this club.",
-};
 
 type PublicProps = { page: BookClubPublicPage; code?: string; adult: boolean };
 
@@ -91,74 +96,33 @@ function PublicClub({ signIn, ...props }: PublicProps & { signIn: string | null 
           ))}
         </div>
       )}
-      {signIn ? <SignInToJoin href={signIn} /> : <JoinClub {...props} />}
-    </>
-  );
-}
-
-function JoinClub({ page, code, adult }: PublicProps) {
-  const { club, seat } = page;
-  const join = useJoinRead();
-  const byCode = useJoinByCode();
-  const asks = useJoinAsksForm(club.id, code);
-  const [confirmed, setConfirmed] = useState(adult);
-  const confirmAdult = useConfirmAdult();
-  const waiting = seat ? WAITING[seat.status] : undefined;
-
-  return (
-    <>
-      {waiting ? (
-        <p className="cap-text" role="status">
-          {waiting}
-        </p>
-      ) : club.adultsOnly && !confirmed ? (
-        <div className="cap-stack" data-gap="3" data-align="start">
-          <p className="cap-text">This club is for adults.</p>
-          <button
-            type="button"
-            className="cap-btn"
-            disabled={confirmAdult.pending}
-            onClick={() => void confirmAdult.run().then((done) => done && setConfirmed(true))}
-          >
-            I am 18 or over
-          </button>
-          <FormError error={confirmAdult.error} />
-        </div>
-      ) : club.canJoin || club.full || seat?.status === "invited" ? (
-        <div className="cap-stack" data-gap="3" data-align="start">
-          {asks.fields}
-          <button
-            type="button"
-            className="cap-btn"
-            data-variant="primary"
-            disabled={join.pending || byCode.pending || !asks.ready}
-            onClick={() =>
-              void (code
-                ? byCode.run({ code, ...asks.input })
-                : join.run({ readId: club.id, ...asks.input }))
-            }
-          >
-            {seat?.status === "invited"
-              ? "Accept the invitation"
-              : club.full
-                ? "Join the waiting list"
-                : club.memberApproval
-                  ? "Ask to join"
-                  : "Join this club"}
-          </button>
-          <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
-            Joining is free. You get a seat in what the club is reading.
-          </p>
-          <FormError error={join.error ?? byCode.error} />
-        </div>
+      {signIn ? (
+        <SignInToJoin href={signIn} />
       ) : (
-        <p className="cap-text">This club is not taking new members.</p>
+        <Join
+          id={club.id}
+          what="club"
+          price={club.price}
+          adultsOnly={club.adultsOnly}
+          canJoin={club.canJoin}
+          full={club.full}
+          memberApproval={club.memberApproval}
+          seat={props.page.seat}
+          code={props.code}
+          adult={props.adult}
+        />
       )}
     </>
   );
 }
+}
+    </>
+  );
+}
 
-function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: string }) {
+type MemberProps = { page: BookClubMemberPage; viewerId: string; origin: string };
+
+function MemberClub({ page, viewerId, origin }: MemberProps) {
   const { club, seat } = page;
   const slug = club.slug ?? club.id;
   const leads = page.leading !== null;
@@ -215,13 +179,37 @@ function MemberClub({ page, viewerId }: { page: BookClubMemberPage; viewerId: st
           ) : null}
         </div>
         <aside className="cap-stack" data-gap="7">
-          <MeetingsSection readId={club.id} meetings={page.meetings} leads />
+          <MeetingsSection
+            readId={club.id}
+            meetings={page.meetings}
+            leads
+            viewerId={viewerId}
+            sets={leads}
+            owner={seat.role === "owner"}
+          />
           <ClubRecord clubId={club.id} />
+          {seat.role === "owner" ? null : (
+            <GiveSection
+              readId={club.id}
+              price={club.price}
+              origin={origin}
+              memberApproval={club.memberApproval}
+            />
+          )}
+          {seat.seesMoney && seat.role !== "owner" ? (
+            <section className="cap-stack" data-gap="4">
+              <h2 className="cap-title" data-size="4">
+                Earnings
+              </h2>
+              <LeadEarnings readId={club.id} helper />
+            </section>
+          ) : null}
           {leads ? null : <Members readId={club.id} title="Members" first={page.people} />}
           {seat.role === "owner" ? null : (
             <Leave
               readId={club.id}
               label="Leave this club"
+              order={seat.order}
               note="Leaving also gives up your seat in what the club is reading."
               onLeft={() => void navigate("/clubs")}
             />
@@ -258,7 +246,7 @@ export default function ClubDetail({ loaderData, params }: Route.ComponentProps)
           </p>
         </div>
         {page.view === "member" ? (
-          <MemberClub page={page} viewerId={loaderData.viewerId} />
+          <MemberClub {...loaderData} page={page} />
         ) : (
           <PublicClub {...loaderData} page={page} />
         )}

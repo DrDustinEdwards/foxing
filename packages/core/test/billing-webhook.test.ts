@@ -233,6 +233,69 @@ describe("refundableCents", () => {
   });
 });
 
+describe("refundableCents for a club's money", () => {
+  const now = Date.UTC(2027, 0, 20);
+  const dues = {
+    by: "buyer" as const,
+    order: {
+      kind: "seat",
+      priceKind: "yearly",
+      status: "paid",
+      periodEnd: new Date(now + 265 * DAY),
+    },
+    payment: { amountCents: 3650, refundedCents: 0, paidAt: new Date(now - 100 * DAY) },
+    selfPaced: false,
+    clock: { chapters: 0, opened: 0, lastOpenedAt: null },
+    finished: 0,
+    now,
+    dues: true,
+  };
+  const fresh = { ...dues, payment: { ...dues.payment, paidAt: new Date(now - 6 * DAY) } };
+
+  it("gives dues back in full for seven days, then only the unused time when the leader ends it", () => {
+    expect(refundableCents(fresh)).toBe(3650);
+    expect(refundableCents(dues)).toBe(0);
+    for (const by of ["removed", "canceled"] as const)
+      expect(refundableCents({ ...dues, by })).toBe(2650);
+    expect(refundableCents({ ...dues, by: "leader" })).toBe(3650);
+    // Counted in whole days: asked again an hour later, the same amount, so Stripe sees the same refund and not a second one.
+    const later = { ...dues, by: "removed" as const, now: now + 60 * 60_000 };
+    expect(refundableCents(later)).toBe(refundableCents({ ...later, now: now + 2 * 60 * 60_000 }));
+    // Dues paid once have no time left to count.
+    const once = { ...dues, order: { ...dues.order, priceKind: "once", periodEnd: null } };
+    expect(refundableCents({ ...once, by: "removed" })).toBe(0);
+  });
+
+  it("gives a ticket or a share back until the meeting begins, and a donation only from the leader", () => {
+    const ticket = {
+      ...dues,
+      dues: false,
+      order: { kind: "ticket", priceKind: "once", status: "paid" },
+    };
+    expect(refundableCents({ ...ticket, meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, by: "canceled", meetingAt: now + DAY })).toBe(3650);
+    expect(refundableCents({ ...ticket, meetingAt: now - DAY })).toBe(0);
+    // A meeting called off never begins: its tickets go back whenever they are found. One that is gone gives nothing.
+    expect(refundableCents({ ...ticket, meetingAt: Infinity })).toBe(3650);
+    expect(refundableCents({ ...ticket, meetingAt: null })).toBe(0);
+    const give = { ...dues, order: { kind: "give", priceKind: "once", status: "paid" } };
+    expect(refundableCents({ ...give, by: "canceled" })).toBe(0);
+    expect(refundableCents({ ...give, by: "leader" })).toBe(3650);
+  });
+
+  it("gives a gift back in full until someone claims it, and then counts its year from the claim", () => {
+    const gift = { ...dues, order: { ...dues.order, kind: "gift", forUserId: null } };
+    expect(refundableCents(gift)).toBe(3650);
+    // Paid 100 days ago and claimed today: the year it pays for ends 365 days from now.
+    const claimed = { ...gift.order, forUserId: "bob", periodEnd: new Date(now + 365 * DAY) };
+    // Its buyer cannot take a claimed seat back.
+    expect(refundableCents({ ...gift, order: claimed })).toBe(0);
+    expect(refundableCents({ ...gift, by: "removed", order: claimed })).toBe(3650);
+    const used = { ...claimed, periodEnd: new Date(now + 265 * DAY) };
+    expect(refundableCents({ ...gift, by: "removed", order: used })).toBe(2650);
+  });
+});
+
 describe("stripeSettings", () => {
   const env = {
     STRIPE_SECRET_KEY: "rk_test",

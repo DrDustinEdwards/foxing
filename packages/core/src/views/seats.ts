@@ -32,7 +32,8 @@ export async function mySeat(db: Db, seat: Seat): Promise<W.MySeat> {
     shareEmailAt: ms(seat.shareEmailAt),
     mutedUntil: ms(seat.mutedUntil),
     payBy: ms(seat.payBy),
-    order: order ? (await orderViews(db, [order], "buyer"))[0] : null,
+    order: order?.kind === "seat" ? (await orderViews(db, [order], "buyer"))[0] : null,
+    seesMoney: seat.seesMoney,
   };
 }
 
@@ -59,6 +60,7 @@ async function people(db: Db, readId: string, seats: Seat[], leads: boolean, vie
         banReason: s.banReason,
         chaptersFinished: progress.get(s.userId)?.finished ?? 0,
         lastFinishedAt: ms(progress.get(s.userId)?.last),
+        seesMoney: s.seesMoney,
       },
     }),
   }));

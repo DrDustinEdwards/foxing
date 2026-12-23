@@ -8,6 +8,7 @@ import {
   type Fake,
   DAY,
   adult,
+  call,
   buySeat,
   db,
   fakeStripe,
@@ -21,10 +22,6 @@ import {
   seedRead,
   sweep,
 } from "./money";
-import { callApi } from "./test-api";
-
-const call = (f: Fake, method: string, path: string, user: string, body?: unknown) =>
-  callApi(f.api, path, { method, user, body });
 
 /** The leader's own seat, which the read's own routes ask for. */
 const seatLeader = (readId: string, userId = "leader") =>
@@ -73,7 +70,7 @@ async function coLeaderSeat(f: Fake) {
 /** Stripe says the co-leader's subscription is gone: the seat it paid for is the new leader's own by now, and stays. */
 async function keepsSeat(f: Fake, orderId: string) {
   f.set.subs.set("sub_co", { status: "canceled", orderId });
-  await f.send("customer.subscription.deleted", { id: "sub_co" });
+  await f.send("customer.subscription.deleted", { id: "sub_co", customer: "cus_co" });
   expect(await seatOf("r1", "co")).toMatchObject({ status: "active", role: "owner" });
 }
 

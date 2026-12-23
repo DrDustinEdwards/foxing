@@ -1,3 +1,4 @@
+import type { ReadPrice } from "@foxing/types";
 import { useCreateBookClub } from "@foxing/client/book-clubs";
 import { useHydrated } from "capsomer/react/hooks";
 import { useNavigate } from "react-router";
@@ -33,6 +34,7 @@ export default function ClubNew() {
         goalBooks?: number;
         rules?: string;
         welcome?: string;
+        price?: ReadPrice;
       },
     );
     if (made) void navigate(`/clubs/${made.club.slug ?? made.club.id}`);

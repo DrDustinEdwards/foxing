@@ -2,7 +2,7 @@
 // club's members get a seat in it. A club's own seats, talk, polls and people use the read routes with the club's id
 // (`/reads/:id/join`, `/reads/:id/threads`, `/reads/:id/people` and the rest); only what is the club's alone is here.
 import type { BookRef, ProfileSummary } from "./common";
-import type { CreateReadInput, MySeat, ReadCard, ReadPeoplePage } from "./reads";
+import type { CreateReadInput, MySeat, ReadCard, ReadPeoplePage, ReadPrice } from "./reads";
 import type { ReadMeeting, ReadPoll, ReadThreadItem } from "./talk";
 
 /** The club a read belongs to. */
@@ -35,6 +35,8 @@ export interface BookClubCard extends BookClubRef {
   memberCan: ClubMemberCan[];
   /** The kinds of book the club reads, as genre slugs (`GENRES`); it is found by them. */
   genres: string[];
+  /** The club's dues: once, or each month or year. Null: joining is free. */
+  price: ReadPrice | null;
   /** What the club is reading now, newest first; empty between books. */
   reading: ReadCard[];
 }
@@ -183,17 +185,19 @@ export interface CreateBookClubInput {
   genres?: string[];
   /** Asked of a person who joins; the answers go to the leaders. Up to five. */
   joinQuestions?: string[];
+  price?: ReadPrice;
 }
 
 /** Null clears a field. */
 export type UpdateBookClubInput = Partial<
-  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks" | "rules" | "welcome">
+  Omit<CreateBookClubInput, "about" | "coverUrl" | "goalBooks" | "rules" | "welcome" | "price">
 > & {
   rules?: string | null;
   welcome?: string | null;
   about?: string | null;
   coverUrl?: string | null;
   goalBooks?: number | null;
+  price?: ReadPrice | null;
 };
 
 /**

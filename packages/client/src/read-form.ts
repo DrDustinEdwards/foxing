@@ -24,7 +24,8 @@ export interface ReadFields {
   /** For adults: joining takes the 18-or-over confirm. */
   adultsOnly: boolean;
   seatLimit: string;
-  priceKind: "free" | "once" | "monthly";
+  /** "yearly" is a club's dues only. */
+  priceKind: "free" | "once" | "monthly" | "yearly";
   /** US dollars, as typed: 5 or 5.50. */
   priceDollars: string;
 }

@@ -11,6 +11,7 @@
     "routes/diary",
     "routes/feed",
     "routes/find-next-book",
+    "routes/gift",
     "routes/goals",
     "routes/highlights",
     "routes/import",
@@ -50,11 +51,11 @@
       "reason": "public chart demo hydrates the reading charts; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/email-confirm": {
-      "budget_bytes": 222500,
+      "budget_bytes": 222650,
       "reason": "hydrates React for the email-change link; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/login": {
-      "budget_bytes": 222100,
+      "budget_bytes": 222250,
       "reason": "hydrates React for the sign-in form; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/read": {
@@ -66,7 +67,7 @@
       "reason": "search hydrates React for its live filters; every hydrated page carries the shared client hooks, which gained the AI permission step; then the read's chapter page, threads, polls and meetings; the shared client hooks gained the leaders' reports; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/sign-in-confirm": {
-      "budget_bytes": 222000,
+      "budget_bytes": 222150,
       "reason": "hydrates React for the sign-in form; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     },
     "routes/shop-item": {
@@ -74,7 +75,7 @@
       "reason": "the Buy button is React's: the product page hydrates"
     },
     "routes/signup": {
-      "budget_bytes": 222000,
+      "budget_bytes": 222150,
       "reason": "hydrates React for the sign-in form; the route list every page loads gained the book club pages; the shared route list gained the writer's book pages; the shared talk hooks gained reactions, pictures and leaving with or without your writing"
     }
   },
@@ -144,7 +145,7 @@
       "routes/terms": 8163,
       "routes/u-profile": 8032,
       "routes/read-room": 7763,
-      "routes/books": 7760,
+      "routes/books": 7791,
       "routes/about": 7467,
       "routes/accessibility": 7467,
       "routes/app-guide": 7467,

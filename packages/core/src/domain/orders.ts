@@ -7,37 +7,38 @@ import {
   type BillingPlan,
   type BillingPriceConfig,
   APPROVED_PAY_MS,
-  CHECKOUT_MS,
   INVOICE_DAYS,
   PLUS_PRICING,
   SEAT_HOLD_MS,
   StripeError,
   TRIAL_DAYS,
   priceIdForPlan,
+  recurs,
   tierForStatus,
 } from "../billing";
 import type { Db } from "../db";
-import { clubsRepo, ordersRepo, paymentsRepo, profilesRepo } from "../repositories";
+import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
-import { readState } from "./reads";
-import { DomainError, domainErrors } from "./errors";
+import { domainErrors } from "./errors";
+import {
+  type OpenedCheckout,
+  claimOrder,
+  openCheckout,
+  clubPage,
+  requireOpenTo,
+  sells,
+  sellsFor,
+} from "./checkout";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
-import { chapterSpans } from "../repositories/reads";
 
 export type Money = { db: Db; client: BillingClient };
 export type Buyer = { userId: string; email: string };
 
 export { APPROVED_PAY_MS };
 
-const adultRequired = () =>
-  new DomainError("adult_required", "Confirm that you are 18 or older first.", 403);
-const payoutsRequired = () =>
-  new DomainError("payouts_required", "This read's leader cannot take payments yet.", 409);
-const readFull = () => new DomainError("read_full", "Every seat in this read is taken.", 409);
-const checkoutOpen = () =>
-  domainErrors.conflict("A checkout is already open. Finish it, or try again in half an hour.");
+const { adultRequired, readFull } = domainErrors;
 
 // What the apps see
 
@@ -46,6 +47,7 @@ function view(order: Order, refundableNow: number): W.Order {
     id: order.id,
     kind: order.kind as W.Order["kind"],
     readId: order.clubId,
+    meetingId: order.meetingId,
     price: {
       cents: Math.round(order.amountCents / order.seatCount),
       currency: order.currency,
@@ -113,80 +115,12 @@ export async function sendAgeSignal(m: Money, userId: string, signal: W.AgeSigna
   if (!under18 && !(signal.lowerBound !== null && signal.lowerBound >= 18)) return;
   await profilesRepo.setStoreUnder18(m.db, userId, under18, new Date());
   if (!under18) return;
-  // A seat's checkout opened before the store spoke cannot be paid now.
+  // A checkout opened before the store spoke cannot be paid now. Plus is the store's own to sell.
   for (const order of await ordersRepo.listChargeableOrders(m.db, userId))
-    if (order.kind === "seat") await closeCheckout(m, order);
+    if (order.kind !== "plus") await closeCheckout(m, order);
 }
 
 // Checkout
-
-type OpenedCheckout = { url: string; orderId: string };
-
-/**
- * Opens the order's Stripe checkout. The order id is the idempotency key, so a second click, a second tab or a retried request gets
- * the same session back and never a second one. Only Stripe's plain no frees the claim: after a timeout or a fault at Stripe the
- * session may exist and be paid, so the order stays open for it.
- */
-async function openCheckout(
-  m: Money,
-  order: Order,
-  buyer: Buyer,
-  session: Pick<
-    Parameters<BillingClient["createCheckoutSession"]>[0],
-    "line" | "trialDays" | "successUrl" | "cancelUrl"
-  >,
-): Promise<OpenedCheckout> {
-  const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
-  try {
-    const opened = await m.client.createCheckoutSession({
-      ...session,
-      orderId: order.id,
-      quantity: order.seatCount,
-      customerEmail: buyer.email,
-      clientReferenceId: buyer.userId,
-      existingCustomerId: profile?.stripeCustomerId ?? null,
-      idempotencyKey: `checkout:${order.id}`,
-      expiresAt: Math.floor((order.createdAt.getTime() + CHECKOUT_MS) / 1000),
-    });
-    await ordersRepo.setOrder(m.db, order.id, { stripeCheckoutId: opened.id }, "pending");
-    return { url: opened.url, orderId: order.id };
-  } catch (err) {
-    // Stripe answers 409 while the first request with this key is still running.
-    if (err instanceof StripeError && err.httpStatus === 409) throw checkoutOpen();
-    if (err instanceof StripeError && err.refused)
-      await ordersRepo.setOrder(m.db, order.id, { status: "expired" }, "pending");
-    throw err;
-  }
-}
-
-/** The buyer's pending order for this thing, made now or found: the unique index on pending orders is the claim. */
-async function claimOrder(
-  db: Db,
-  values: Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string },
-  now: Date,
-): Promise<Order> {
-  const clubId = values.clubId ?? null;
-  const same = (o: Order) =>
-    o.priceKind === values.priceKind &&
-    o.seatCount === (values.seatCount ?? 1) &&
-    o.amountCents === values.amountCents;
-  const open = await ordersRepo.getPendingOrder(db, values.userId, clubId);
-  if (open) {
-    const fresh = open.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
-    if (fresh && same(open)) return open;
-    // A different choice while the first session can still be paid would let both be paid.
-    if (fresh) throw checkoutOpen();
-    await ordersRepo.setOrder(db, open.id, { status: "expired" }, "pending");
-  }
-  try {
-    return await ordersRepo.insertOrder(db, { ...values, createdAt: now, updatedAt: now });
-  } catch {
-    // Lost a race with the buyer's other tab, which holds the claim now.
-    const theirs = await ordersRepo.getPendingOrder(db, values.userId, clubId);
-    if (theirs && same(theirs)) return theirs;
-    throw checkoutOpen();
-  }
-}
 
 export async function startPlusCheckout(
   m: Money,
@@ -249,25 +183,10 @@ export async function startSeatCheckout(
   // A link-only read is found by its code or by an invitation, never by its id.
   if (club.visibility === "private" && !leads && !seat && input.code !== club.joinCode)
     throw domainErrors.notFound("Read not found.");
-  if (
-    !club.publishedAt ||
-    club.cancelledAt ||
-    !club.priceCents ||
-    // One currency for now: the card fee Stripe reports and a leader's debt are both counted in Foxing's own.
-    club.currency !== "usd" ||
-    !club.priceKind
-  )
+  if (!sells(club) || !club.priceCents || !club.priceKind)
     throw domainErrors.conflict("This read is not selling seats.");
-  // Finished by its leader or by its dates: its last chapter opened two weeks ago.
-  const span = (await chapterSpans(m.db, [clubId])).get(clubId);
-  if (!club.selfPaced && readState(club, span, now.getTime()) === "finished")
-    throw domainErrors.conflict("This read has finished.");
-  const profile = await profilesRepo.getProfileById(m.db, buyer.userId);
-  if (!profile?.adultConfirmedAt) throw adultRequired();
-
-  const pays = await paymentsRepo.paysTo(m.db, club.creatorId, ctx.isAdmin);
-  if (!pays) throw payoutsRequired();
-  const house = pays === "house";
+  await requireOpenTo(m.db, club, buyer.userId, now);
+  const house = (await sellsFor(m.db, club, buyer.userId, ctx.isAdmin)) === "house";
 
   const group = club.priceKind === "group";
   const seatCount = group ? input.seatCount : 1;
@@ -278,11 +197,11 @@ export async function startSeatCheckout(
     priceKind: club.priceKind,
     seatCount,
     amountCents: club.priceCents * seatCount,
-    currency: club.currency,
+    currency: "usd",
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
   };
-  const page = `${ctx.origin}/reads/${club.slug ?? club.id}`;
+  const page = clubPage(ctx.origin, club);
 
   if (input.invoice) {
     if (!group || !leads)
@@ -324,11 +243,7 @@ export async function startSeatCheckout(
       seat?.status === "waitlisted" ||
       (club.memberApproval && !approved)
     )
-      throw new DomainError(
-        "payment_required",
-        "The leader has to approve you before you pay.",
-        409,
-      );
+      throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
   if (!group) {
@@ -348,8 +263,9 @@ export async function startSeatCheckout(
     line: {
       name: group ? `Seat in ${club.name} (class)` : `Seat in ${club.name}`,
       amountCents: club.priceCents,
-      currency: club.currency,
-      monthly: club.priceKind === "monthly",
+      currency: "usd",
+      monthly: recurs(club.priceKind),
+      yearly: club.priceKind === "yearly",
     },
     trialDays: null,
     successUrl: `${page}?order=${claimed.id}`,
@@ -363,8 +279,8 @@ export async function startSeatCheckout(
 export async function cancelOrder(m: Money, userId: string, orderId: string): Promise<W.Order> {
   const order = await ordersRepo.getOrder(m.db, orderId);
   if (!order || order.userId !== userId) throw domainErrors.notFound("Order not found.");
-  if (order.kind !== "seat" || order.priceKind !== "monthly" || !order.stripeSubscriptionId)
-    throw domainErrors.conflict("Only a monthly seat can be canceled.");
+  if (order.kind !== "seat" || !recurs(order.priceKind) || !order.stripeSubscriptionId)
+    throw domainErrors.conflict("Only a seat paid each month or year can be canceled.");
   if (order.status !== "paid" && order.status !== "past_due")
     throw domainErrors.conflict("This order has already ended.");
   await m.client.endSubscription(order.stripeSubscriptionId, "period_end");
@@ -377,7 +293,7 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
  * the rule allows nothing. The money goes back first: a subscription stopped first would end the order, and an ended order is refunded
  * nothing. The refund is written down here by the code Stripe's own event runs; the five-minute job takes the leader's share back.
  */
-async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
+export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
   if (cents > 0 && payment?.stripePaymentIntentId) {
@@ -406,10 +322,30 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
   if (!order || (order.userId !== userId && !leads))
     throw domainErrors.notFound("Order not found.");
   const by = leads ? "leader" : "buyer";
-  if ((await refund(m, order, by, new Date())) === 0)
+  const now = new Date();
+  const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
+  // A seat that goes back ends: its reader's tickets to the coming meetings go back first, as when they leave.
+  const reader = boughtRepo.seatOf(order);
+  const seat = (order.kind === "seat" || order.kind === "gift") && order.clubId && reader;
+  if (seat && (await refundable(m.db, order, payment ?? null, by, now)) > 0)
+    await refundTickets(m, order.clubId ?? "", reader);
+  if ((await refund(m, order, by, now)) === 0)
     throw domainErrors.conflict("This order can no longer be refunded.");
   const after = await ordersRepo.getOrder(m.db, orderId);
   return (await orderViews(m.db, [after ?? order], by))[0];
+}
+
+/**
+ * The person left the club or read, or was removed from it: their open checkouts for its meetings close, and their tickets and
+ * shares go back by the rule, which is in full for a meeting still to come.
+ */
+export async function refundTickets(m: Money, clubId: string, userId: string): Promise<void> {
+  const now = new Date();
+  const rows = await ordersRepo.listTickets(m.db, clubId, userId);
+  for (const order of rows) {
+    if (order.status === "pending") await closeCheckout(m, order);
+    else await refund(m, order, "removed", now);
+  }
 }
 
 /** The leader removed a paying reader: the unopened share goes back and a monthly seat stops. Returns the cents refunded. */
@@ -483,7 +419,7 @@ export async function endBuyerBilling(m: Money, userId: string): Promise<void> {
 }
 
 /** Closes an order's open checkout, at Stripe and here. A payment that still slips through finds the order closed and goes back. */
-async function closeCheckout(m: Money, order: Order): Promise<void> {
+export async function closeCheckout(m: Money, order: Order): Promise<void> {
   if (order.status !== "pending") return;
   const { stripeCheckoutId } = order;
   if (stripeCheckoutId)

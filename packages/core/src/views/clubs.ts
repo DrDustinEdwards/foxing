@@ -2,6 +2,7 @@
 import type * as W from "@foxing/types";
 import type { Db } from "../db";
 import { readStartedBy } from "../domain/club-polls-meetings";
+import { meetingMoney } from "../domain/club-money";
 import { resultOf, talliesOf } from "../domain/poll-result";
 import * as clubsRepo from "../repositories/clubs";
 import { bookRefs, ms } from "./wire";
@@ -79,6 +80,7 @@ export function readMeetings(db: Db, meetings: clubsRepo.ClubMeeting[], viewerId
         isCancelled: m.isCancelled,
         rsvps: counts,
         myRsvp: (mine?.status as W.RsvpStatus | undefined) ?? null,
+        money: await meetingMoney(db, m, viewerId),
       };
     }),
   );
