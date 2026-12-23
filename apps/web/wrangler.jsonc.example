@@ -1,7 +1,6 @@
 {
   // Copy to wrangler.jsonc (gitignored) and fill in real IDs.
-  // Secrets (BETTER_AUTH_SECRET, TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, the GOOGLE_ and APPLE_ sign-in settings, ANTHROPIC_API_KEY, CARREL_SITE_KEY) are set via
-  // `wrangler secret put`, never here.
+  // Secrets are set via `wrangler secret put`, never here; app/env.d.ts names each one and says what it is for.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "foxing",
   "main": "./workers/app.ts",
@@ -88,8 +87,7 @@
       { "queue": "foxing-companion-cache", "max_batch_size": 5, "max_concurrency": 2, "max_retries": 6 }
     ]
   },
-  // 0 8: companion cache and the covers copy. */5: push sweep, unfinished uploads. 17 3: nightly backup, media copy, 404 prune. Every minute:
-  // site-api hook retries and content trash. 0 9: club picks and their covers. Each trigger's jobs: app/lib/cron-jobs.ts.
+  // What each trigger runs: app/lib/cron-jobs.ts.
   "triggers": { "crons": ["0 8 * * *", "*/5 * * * *", "17 3 * * *", "* * * * *", "0 9 * * *"] },
   "vars": {
     "BETTER_AUTH_URL": "https://<your-worker>.workers.dev",

@@ -1,14 +1,12 @@
+// The companion's paid work off the request path: two daily jobs that put books on the queue, and the queue's consumer.
 import {
   catalogHealthDomain,
   catalogRepo,
+  chunked,
   companion,
   companionRepo,
   createDb,
-  clubSweeps,
-  dailyMessage,
-  push,
-  seatsDomain,
-  reportNotices,
+  type Db,
 } from "@foxing/core";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import {
@@ -16,70 +14,46 @@ import {
   anthropicFactChecker,
   anthropicStructured,
 } from "../app/lib/anthropic.server";
-import { adminEmails } from "@dustinedwards/site-runtime/access";
-import { emailUndeliverable, sendNotificationEmail } from "../app/lib/email.server";
 
 // chapterId: one chapter digest the companion route would not wait for (core companion/request.ts).
 export type CacheJobMessage = { bookId: string; factCheck?: true; chapterId?: string };
 
-// The notification sweep, kept off the write path so core stays binding-free: writes the daily message of each reader whose time has
-// come, sends what is due as a push, an email copy or both, and reads the receipts of earlier pushes.
-export async function runPushSweep(env: Env): Promise<void> {
-  const db = createDb(env.DB);
-  const deps = { fetchImpl: fetch, nowUtcMs: Date.now() };
-  const steps = [
-    () => dailyMessage.writeDailyMessages(db, deps.nowUtcMs),
-    () => dailyMessage.writeChapterNotReady(db, deps.nowUtcMs),
-    () => clubSweeps.closeDuePolls(db, deps.nowUtcMs, env.MEDIA),
-    () => clubSweeps.writeMeetingReminders(db, deps.nowUtcMs),
-    () => seatsDomain.seatTheWaiting(db, new Date(deps.nowUtcMs)),
-    () => reportNotices.writeReportNotices(db, adminEmails(env), deps.nowUtcMs),
-    () =>
-      push.sweepPushDeliveries(db, {
-        ...deps,
-        // Without the link key no unsubscribe link can be signed, so no email copy is sent at all.
-        sendEmail: env.EMAIL_LINK_SECRET ? (mail) => sendNotificationEmail(env, mail) : undefined,
-        isUndeliverable: emailUndeliverable,
-      }),
-    () => push.sweepPushReceipts(db, deps),
-  ];
-  await runSteps(steps);
-}
-
-/** Each step of a job runs whatever the one before did, so a fault in one never holds back the next; the job still fails. */
-export async function runSteps(steps: (() => Promise<unknown>)[]): Promise<unknown[]> {
-  const faults: unknown[] = [];
-  const done: unknown[] = [];
-  for (const step of steps)
-    await step().then(
-      (result) => done.push(result),
-      (err: unknown) => faults.push(err),
-    );
-  if (faults.length > 0) throw faults[0];
-  return done;
+/** A queue batch holds at most 100 messages (developers.cloudflare.com/queues/platform/limits). */
+async function enqueue(env: Env, messages: CacheJobMessage[]) {
+  for (const some of chunked(messages, 100))
+    await env.COMPANION_CACHE_QUEUE.sendBatch(some.map((body) => ({ body })));
 }
 
 const CACHE_LAST_BATCH_KEY = "companion-cache:last-batch";
+/** A book whose texts were given up on keeps a key here, so the daily run leaves it alone as long as a failed fact check. */
+const CACHE_FAILED_PREFIX = "companion-cache:failed:";
 
-// A consumer whose model calls all fail would leave this job "ok" and /health green, so books come back
-// oldest-updated first: a batch still uncached on the next run means nothing was written, and the job fails.
+// A consumer whose model calls all fail would leave this job "ok" and /health green: when no book of the last batch has its texts, this
+// run fails and sends nothing. The next run starts afresh, so a mended key needs no one to clear anything.
 export async function enqueueCompanionCache(env: Env): Promise<void> {
   const db = createDb(env.DB);
-  const limit = Number(env.COMPANION_CACHE_BATCH_SIZE) || 200;
-  const books = await catalogRepo.findBooksNeedingCache(db, companion.CACHED_ACTION_NAMES, limit);
-  const ids = books.map((book) => book.id);
+  const uncached = (options: { limit: number; only?: string[]; skip?: string[] }) =>
+    catalogRepo.findBooksNeedingCache(db, companion.CACHED_ACTION_NAMES, options);
   const last = ((await env.APP_KV.get(CACHE_LAST_BATCH_KEY, "json")) as string[] | null) ?? [];
-  const stalled = last.length > 0 && last.every((id) => ids.includes(id));
-  await env.APP_KV.put(CACHE_LAST_BATCH_KEY, JSON.stringify(ids));
-  await Promise.all(
-    books.map((book) =>
-      env.COMPANION_CACHE_QUEUE.send({ bookId: book.id } satisfies CacheJobMessage),
-    ),
-  );
-  if (stalled)
+  if (
+    last.length > 0 &&
+    (await uncached({ limit: last.length, only: last })).length === last.length
+  ) {
+    await env.APP_KV.delete(CACHE_LAST_BATCH_KEY);
     throw new Error(
-      `the last batch of ${last.length} books is still uncached: the model calls are failing (see companion_cache_failed and anthropic_call in the logs)`,
+      `the last batch of ${last.length} books is still uncached: see companion_cache_failed, companion_not_configured and anthropic_call in the logs`,
     );
+  }
+  const failed = await env.APP_KV.list({ prefix: CACHE_FAILED_PREFIX });
+  const books = await uncached({
+    limit: Number(env.COMPANION_CACHE_BATCH_SIZE) || 200,
+    skip: failed.keys.map((key) => key.name.slice(CACHE_FAILED_PREFIX.length)),
+  });
+  await enqueue(
+    env,
+    books.map((book) => ({ bookId: book.id })),
+  );
+  await env.APP_KV.put(CACHE_LAST_BATCH_KEY, JSON.stringify(books.map((book) => book.id)));
 }
 
 // Daily; while KV `companion-fact-check:only` holds a JSON array of book ids only those are checked (delete it to sweep).
@@ -90,137 +64,111 @@ const FACT_CHECK_HOLD_KEY = "companion-fact-check:enqueued";
 const FACT_CHECK_HOLD_SECONDS = 20 * 60 * 60;
 export async function enqueueFactCheck(env: Env): Promise<void> {
   if (await env.APP_KV.get(FACT_CHECK_HOLD_KEY)) return;
-  const db = createDb(env.DB);
-  const only = (await env.APP_KV.get(FACT_CHECK_ONLY_KEY, "json")) as string[] | null;
+  const only = await env.APP_KV.get(FACT_CHECK_ONLY_KEY, "json");
+  if (only !== null && !Array.isArray(only))
+    throw new Error(`KV ${FACT_CHECK_ONLY_KEY} is not a JSON array of book ids`);
   const books = await companionRepo.findBooksNeedingFactCheck(
-    db,
+    createDb(env.DB),
     FACT_CHECK_BATCH,
     only ?? undefined,
   );
-  await Promise.all(
-    books.map((book) =>
-      env.COMPANION_CACHE_QUEUE.send({
-        bookId: book.id,
-        factCheck: true,
-      } satisfies CacheJobMessage),
-    ),
+  if (books.length === 0) return;
+  // Held first: were one batch refused, the next run would bill the books already sent again.
+  await env.APP_KV.put(FACT_CHECK_HOLD_KEY, new Date().toISOString(), {
+    expirationTtl: FACT_CHECK_HOLD_SECONDS,
+  });
+  await enqueue(
+    env,
+    books.map((book) => ({ bookId: book.id, factCheck: true })),
   );
-  if (books.length)
-    await env.APP_KV.put(FACT_CHECK_HOLD_KEY, new Date().toISOString(), {
-      expirationTtl: FACT_CHECK_HOLD_SECONDS,
-    });
 }
 
-async function factCheckMessage(
-  db: ReturnType<typeof createDb>,
-  checker: companion.FactChecker | null,
-  message: Message<CacheJobMessage>,
-): Promise<void> {
-  if (!checker) return message.retry();
+/** Marks a book the queue gave up on, so the daily run does not send and bill it again tomorrow. A chapter is asked for by its reader. */
+async function markFailed(env: Env, db: Db, { bookId, factCheck, chapterId }: CacheJobMessage) {
+  if (chapterId) return;
+  if (factCheck) return companionRepo.markFactCheckFailed(db, bookId);
+  await env.APP_KV.put(`${CACHE_FAILED_PREFIX}${bookId}`, new Date().toISOString(), {
+    expirationTtl: companionRepo.FACT_CHECK_RETRY_AFTER_MS / 1000,
+  });
+}
+
+/**
+ * One rule for every message that failed. A rate limit is the queue outrunning the quota, not a fault, and costs nothing: it waits a
+ * minute longer each attempt until the queue's own max_retries. Any other attempt is billed, so it is given up after three, and at once
+ * for a reply cut off at its token limit, which would be cut off again.
+ */
+async function failed(env: Env, db: Db, message: Message<CacheJobMessage>, err: unknown) {
+  const { bookId, factCheck, chapterId } = message.body;
+  const limited = companion.failedAs(err, "rate_limited");
+  const event = factCheck
+    ? "companion_fact_check_failed"
+    : chapterId
+      ? "chapter_digest_failed"
+      : "companion_cache_failed";
+  logEvent(
+    event,
+    {
+      book_id: bookId,
+      chapter_id: chapterId,
+      error: err,
+      reply_tail: (err as { replyTail?: string }).replyTail,
+    },
+    { level: limited ? "warn" : "error" },
+  );
+  const later = { delaySeconds: 60 * message.attempts };
+  if (limited || (message.attempts < 3 && !companion.failedAs(err, "truncated")))
+    return message.retry(later);
   try {
-    const book = await catalogRepo.getBookById(db, message.body.bookId, null);
-    const result = book && (await companion.factCheckBook(db, checker, book));
-    if (result) logEvent("companion_fact_checked", { ...result });
+    await markFailed(env, db, message.body);
     message.ack();
-  } catch (err) {
-    const limited = companion.failedAs(err, "rate_limited");
-    logEvent(
-      "companion_fact_check_failed",
-      {
-        book_id: message.body.bookId,
-        error: err,
-        reply_tail: (err as { replyTail?: string }).replyTail,
-      },
-      { level: limited ? "warn" : "error" },
-    );
-    // Every attempt is billed, so a failing book is given up after three; a reply cut off at max_tokens recurs.
-    if (companion.failedAs(err, "truncated") || message.attempts >= 3) {
-      // Without a mark the next daily run would pick the same book again and bill it again; the sweep retries it after FACT_CHECK_RETRY_AFTER_MS.
-      try {
-        await companionRepo.markFactCheckFailed(db, message.body.bookId);
-      } catch (markErr) {
-        logEvent(
-          "companion_fact_check_mark_failed",
-          { book_id: message.body.bookId, error: markErr },
-          { level: "error" },
-        );
-        return message.retry({ delaySeconds: 60 });
-      }
-      return message.ack();
-    }
-    message.retry({ delaySeconds: 60 * message.attempts });
+  } catch (error) {
+    logEvent("companion_mark_failed", { book_id: bookId, error }, { level: "error" });
+    message.retry(later);
   }
 }
 
-export async function queue(
-  batch: MessageBatch<CacheJobMessage>,
-  env: Env,
-  _ctx: ExecutionContext,
-): Promise<void> {
+export async function queue(batch: MessageBatch<CacheJobMessage>, env: Env): Promise<void> {
   const db = createDb(env.DB);
   const caller = anthropicCaller(env);
   const checker = anthropicFactChecker(env);
-
   const structured = anthropicStructured(env);
-
-  // A rate limit is the queue outrunning the quota, not a fault: warn and retry later (a minute longer each attempt). A billed failed
-  // reply or prose-check failure recurs, so anything else is given up after three; the next daily run, or the next reader to need the
-  // chapter, asks again.
-  const failed = (message: Message<CacheJobMessage>, event: string, err: unknown) => {
-    const limited = companion.failedAs(err, "rate_limited");
+  if (!caller || !checker || !structured) {
+    // Nothing is lost: the daily jobs find the same books again, and a reader asks for a chapter again.
     logEvent(
-      event,
-      { book_id: message.body.bookId, chapter_id: message.body.chapterId, error: err },
-      { level: limited ? "warn" : "error" },
+      "companion_not_configured",
+      { messages: batch.messages.length, missing: "ANTHROPIC_API_KEY" },
+      { level: "error" },
     );
-    if (limited) message.retry({ delaySeconds: 60 * message.attempts });
-    else if (message.attempts >= 3) message.ack();
-    else message.retry();
-  };
+    return batch.ackAll();
+  }
 
   for (const message of batch.messages) {
-    const { bookId, chapterId } = message.body;
-    if (chapterId) {
-      if (!structured) {
-        message.retry();
-        continue;
-      }
-      try {
-        await companion.digestQueuedChapter(db, env.MEDIA, structured, bookId, chapterId);
-        message.ack();
-      } catch (err) {
-        failed(message, "chapter_digest_failed", err);
-      }
-      continue;
-    }
-    if (message.body.factCheck) {
-      await factCheckMessage(db, checker, message);
-      continue;
-    }
-    if (!caller) {
-      message.retry();
-      continue;
-    }
+    const { bookId, chapterId, factCheck } = message.body;
     try {
-      const book = await catalogRepo.getBookById(db, bookId, null);
-      if (!book) {
-        message.ack(); // the book no longer exists; nothing to retry
-        continue;
+      if (chapterId)
+        await companion.digestQueuedChapter(db, env.MEDIA, structured, bookId, chapterId);
+      else {
+        const book = await catalogRepo.getBookById(db, bookId, null);
+        // A book that is gone has nothing to write.
+        if (book && factCheck) {
+          const result = await companion.factCheckBook(db, checker, book);
+          if (result) logEvent("companion_fact_checked", { ...result });
+        } else if (book)
+          await companion.generateCachedActionsForBook(db, caller, {
+            id: book.id,
+            title: book.title,
+            author: book.author,
+            // Template filler would only teach the model a line that describes nothing.
+            description: catalogHealthDomain.isTemplateDescription(book.description)
+              ? null
+              : book.description,
+            publicationYear: book.publicationYear,
+            subjects: book.subjects,
+          });
       }
-      await companion.generateCachedActionsForBook(db, caller, {
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        // Template filler would only teach the model a line that describes nothing.
-        description: catalogHealthDomain.isTemplateDescription(book.description)
-          ? null
-          : book.description,
-        publicationYear: book.publicationYear,
-        subjects: book.subjects,
-      });
       message.ack();
     } catch (err) {
-      failed(message, "companion_cache_failed", err);
+      await failed(env, db, message, err);
     }
   }
 }

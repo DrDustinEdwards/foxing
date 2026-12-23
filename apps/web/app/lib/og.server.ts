@@ -16,7 +16,7 @@ export function foxingCardHeader(label = "FOXING"): string {
   );
 }
 
-export type OgCardFonts = { titleFamily: "Fraunces" | "DM Sans" };
+type OgCardFonts = { titleFamily: "Fraunces" | "DM Sans" };
 
 async function loadOgFonts() {
   const options = { cache: edgeCache(), cacheOrigin: FONT_CACHE_ORIGIN };

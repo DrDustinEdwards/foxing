@@ -27,25 +27,20 @@ import {
 import { readerAssetContentType } from "../app/lib/reader-asset-type";
 import { clubRoomHub } from "./club-room";
 
-// Injected at build time (vite define): namespaces the search suggestions' cache per deploy.
-declare const __CACHE_VERSION__: string;
-
-function suggestKeyFor(url: URL): Request {
-  const keyUrl = new URL(url.toString());
-  keyUrl.searchParams.set("__v", __CACHE_VERSION__);
-  return new Request(keyUrl.toString(), { method: "GET" });
-}
+/** Whether a path is this prefix or an address under it: /books/x, not /booksy. */
+export const under = (pathname: string, prefix: string) =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 const api = createApi({
-  resolveSession: (req, env) => sessionUserFromRequest(req, env as unknown as Env),
-  isFresh: (req, env) => isFreshSession(req, env as unknown as Env),
-  deleteUser: (req, env, left) => deleteUserAccount(req, env as unknown as Env, left),
-  checkAdminAccess: async (req, env, email) =>
-    (await accessAdmin(req, env as unknown as Env, { admins: [email] })) !== null,
+  resolveSession: (req, env: Env) => sessionUserFromRequest(req, env),
+  isFresh: (req, env: Env) => isFreshSession(req, env),
+  deleteUser: (req, env: Env, left) => deleteUserAccount(req, env, left),
+  checkAdminAccess: async (req, env: Env, email) =>
+    (await accessAdmin(req, env, { admins: [email] })) !== null,
   // Without ANTHROPIC_API_KEY only companion calls fail, cleanly.
-  resolveStructuredCaller: (env) => anthropicStructured(env as unknown as Env),
-  resolveCompanionCaller: (env) => {
-    const caller = anthropicCaller(env as unknown as Env);
+  resolveStructuredCaller: (env: Env) => anthropicStructured(env),
+  resolveCompanionCaller: (env: Env) => {
+    const caller = anthropicCaller(env);
     if (caller) return caller;
     // oxlint-disable-next-line eslint/require-yield -- throws on first iteration by design, never yields
     return async function* missingKey() {
@@ -55,13 +50,13 @@ const api = createApi({
     };
   },
   // Without all four Stripe secrets the stub makes billing routes 503 and the pages offer no upgrade.
-  resolveBilling: (env) => {
-    const stripe = billing.stripeSettings(env as unknown as Env);
+  resolveBilling: (env: Env) => {
+    const stripe = billing.stripeSettings(env);
     if (!stripe)
       return { client: billing.notConfiguredBilling(), prices: { monthly: "", annual: "" } };
     return { client: billing.createStripeBilling(stripe), prices: stripe.prices };
   },
-  resolveHub: (env) => clubRoomHub((env as unknown as Env).CLUB_ROOM),
+  resolveHub: (env: Env) => clubRoomHub(env.CLUB_ROOM),
 });
 
 const app = new Hono<{ Bindings: Env }>();
@@ -78,17 +73,10 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) => authHandler(await getAuth(c.
 // here. An absent Origin passes (mobile app, admin MCP bearer calls, Stripe's webhook).
 app.use("/api/v1/*", async (c, next) => refuseCrossSite(c.req.raw) ?? next());
 
-// Search-as-you-type answers do not depend on the viewer, so the edge cache serves everyone.
-app.get("/api/v1/search/suggest", async (c, next) => {
-  const cache = edgeCache();
-  const key = suggestKeyFor(new URL(c.req.url));
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  await next();
-  if (c.res.status === 200) c.executionCtx.waitUntil(cache.put(key, c.res.clone()));
-});
-
 app.route("/api/v1", api);
+
+/** The edge keeps a book's files for a year: raise this when a fault in the files it already holds must go. */
+const STORED_ASSETS = 2;
 
 // Readium reader assets are served same-origin (no CORS for the HttpFetcher) from MEDIA under reader/<slug>/...;
 // noindex keeps duplicate book text out of search.
@@ -144,10 +132,7 @@ app.get("/reader-assets/*", async (c) => {
     });
 
   const cache = edgeCache();
-  // stored=2 abandons copies cached while stored pages lacked the XML declaration's closing "?" (immutable, so they would live a year).
-  const mediaRequest = new Request(`${url.toString()}${url.search ? "&" : "?"}stored=2`, {
-    method: "GET",
-  });
+  const mediaRequest = new Request(`${url.origin}${url.pathname}?stored=${STORED_ASSETS}`);
   if (c.req.method === "GET") {
     const cached = await cache.match(mediaRequest);
     if (cached) return cached;
@@ -210,15 +195,18 @@ app.get("/media/*", (c) =>
   }),
 );
 
-// Writes that can change a stored page beside Carrel's (the admin API, MCP included, and a reader's visibility: a
-// profile going private must drop its cached recap card). Each accepted one purges every stored page.
-const PAGE_WRITERS = ["/api/v1/admin", "/api/v1/me/visibility"];
+// Writes that can change a stored page beside Carrel's: the admin API (MCP included), and what a reader's stored recap card shows,
+// their name, address, visibility and account. Each accepted one purges every stored page.
+const changesPages = (pathname: string) =>
+  under(pathname, "/api/v1/admin") ||
+  ["/api/v1/me", "/api/v1/me/username", "/api/v1/me/visibility", "/api/v1/account"].includes(
+    pathname,
+  );
 
 export const hono: GatewayStep<Env> = async (request, env, ctx, kit) => {
   const answer = await app.fetch(request, env, ctx);
   if (answer.headers.has(PASS)) return undefined;
   const { pathname } = kit.url;
-  if (PAGE_WRITERS.some((p) => pathname === p || pathname.startsWith(`${p}/`)))
-    kit.purgeAfterWrite(request, answer, `${request.method} ${pathname}`);
+  if (changesPages(pathname)) kit.purgeAfterWrite(request, answer, `${request.method} ${pathname}`);
   return answer;
 };

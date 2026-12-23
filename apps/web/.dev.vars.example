@@ -20,3 +20,30 @@ ADMIN_EMAIL=""
 CO_OWNER_EMAILS=""
 # The admin pages sit behind Cloudflare Access in production; "1" lets localhost in.
 ACCESS_DEV_BYPASS="1"
+# How long an idle admin stays signed in is signed with this. Unset: the admin pages do not end an idle sign-in.
+ADMIN_IDLE_SECRET=""
+# The bearer the Foxing Admin MCP Worker sends to /api/v1/admin. Unset: its requests are refused.
+ADMIN_OPERATOR_TOKEN=""
+# Signs the unsubscribe links in notification emails. Unset: no notification email is sent.
+EMAIL_LINK_SECRET=""
+# The AI features: the reading companion, chapter summaries, Find your next book, alt text. Unset: each is off.
+ANTHROPIC_API_KEY=""
+# Foxing Plus and paid reads (Stripe test mode). All four, or billing answers 503.
+STRIPE_SECRET_KEY=""
+STRIPE_WEBHOOK_SECRET=""
+STRIPE_PRICE_MONTHLY=""
+STRIPE_PRICE_ANNUAL=""
+# Stripe's second endpoint, for events about the accounts leaders are paid to.
+STRIPE_CONNECT_WEBHOOK_SECRET=""
+# The Authorization header RevenueCat sends about Plus bought in the phone app.
+REVENUECAT_WEBHOOK_SECRET=""
+# The shop's printer. Unset: the shop pages answer 404.
+PRINTFUL_TOKEN=""
+# Meeting video rooms (Cloudflare RealtimeKit). All three, or no room opens.
+REALTIMEKIT_ACCOUNT_ID=""
+REALTIMEKIT_APP_ID=""
+REALTIMEKIT_API_TOKEN=""
+# Carrel's key to the site API that writes the Journal. Unset: the site API refuses every request.
+CARREL_SITE_KEY=""
+# Club-pick cover lookups at Google Books. Unset: Google's shared daily limit applies.
+GOOGLE_BOOKS_API_KEY=""

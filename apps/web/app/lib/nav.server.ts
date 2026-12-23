@@ -1,14 +1,15 @@
 // Nav identity for the signed-in shell, resolved in the root loader. Safe to SSR because the Worker bypasses the edge
 // cache whenever a better-auth cookie is present. Reads run in-process via core (loaders never self-fetch /api/v1).
-import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import { createDb, goalsRepo, libraryRepo, profilesRepo, views } from "@foxing/core";
-import { sessionUserFromRequest } from "./auth.server";
+import { createDb, goalsRepo, libraryRepo, views } from "@foxing/core";
+import { readerOf } from "./profile.server";
 
 export interface NavUser {
   username: string;
   displayName: string;
   avatarUrl: string | null;
   subscriptionTier: "free" | "plus";
+  /** They have subscribed to Plus before, so its free trial is not for them. */
+  hadPlus: boolean;
   isAdmin: boolean;
   stats: {
     booksThisYear: number;
@@ -20,12 +21,10 @@ export interface NavUser {
 
 /** The signed-in nav identity, or null for anonymous or not-yet-onboarded users (page loaders route those to /onboarding). */
 export async function getNavUser(env: Env, request: Request): Promise<NavUser | null> {
-  const user = await sessionUserFromRequest(request, env);
-  if (!user) return null;
-
+  const reader = await readerOf(env, request);
+  if (!reader?.profile) return null;
+  const { user, profile } = reader;
   const db = createDb(env.DB);
-  const profile = await profilesRepo.getProfileById(db, user.id);
-  if (!profile) return null;
 
   const year = new Date().getUTCFullYear();
   const [streak, booksThisYear, vocabularyToMaster] = await Promise.all([
@@ -39,7 +38,8 @@ export async function getNavUser(env: Env, request: Request): Promise<NavUser | 
     displayName: profile.displayName ?? profile.username,
     avatarUrl: profile.avatarUrl,
     subscriptionTier: profile.subscriptionTier === "plus" ? "plus" : "free",
-    isAdmin: isAdminEmail(env, user.email),
+    hadPlus: !!profile.subscriptionStatus,
+    isAdmin: profile.isAdmin,
     stats: {
       booksThisYear,
       dayStreak: streak.currentStreak,

@@ -23,6 +23,7 @@ import { betterAuth } from "better-auth/minimal";
 import { waitUntil } from "cloudflare:workers";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
+  EMAIL_CHANGE_HOURS,
   sendChangeEmailConfirmation,
   sendMagicLinkEmail,
   sendSecurityNoticeEmail,
@@ -30,6 +31,7 @@ import {
   sendVerificationEmail,
 } from "./email.server";
 import { PREVIEW_ORIGIN, SITE_ORIGIN } from "./origins";
+import { recommendationKeys } from "./recommendations.server";
 
 const leaving = new AsyncLocalStorage<{ successors: ClubSuccessors; billing: SeatBilling }>();
 
@@ -79,6 +81,7 @@ async function buildAuth(env: Env) {
     advanced: { ...signIn.advanced, backgroundTasks: { handler: waitUntil } },
     // Better Auth's link acts on a GET, so a mail scanner could confirm it; the mail carries /email/confirm instead, where only the button's POST does.
     emailVerification: {
+      expiresIn: EMAIL_CHANGE_HOURS * 3600,
       sendVerificationEmail: async ({ user, url }: { user: { email: string }; url: string }) => {
         await sendVerificationEmail(env, user.email, emailConfirmURL(url));
       },
@@ -109,6 +112,7 @@ async function buildAuth(env: Env) {
           const removeFiles = await uploadFilesOf(db, env.MEDIA, user.id);
           await eraseAccountData(db, user.id, left.successors, left.billing);
           await removeFiles();
+          await Promise.all(recommendationKeys(user.id).map((key) => env.APP_KV?.delete(key)));
         },
       },
     },

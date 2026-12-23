@@ -1,4 +1,6 @@
-import { slugify } from "@drdustinedwards/site-helpers/slug";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
+import { unescapeHtml } from "@dustinedwards/site-runtime/html";
+import { adminRepo, createDb, type Db, postPhotos } from "@foxing/core";
 import { COVER_ORIGIN } from "./origins";
 
 const BN_CLUBS: Record<string, string> = {
@@ -24,21 +26,19 @@ const BN_CLUBS: Record<string, string> = {
 
 const monthName = (month: number, year: number) =>
   new Date(Date.UTC(year, month - 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
-const entities = (s: string) =>
-  s
-    .replace(/&amp;/g, "&")
-    .replace(/&#39;|&#8217;/g, "'")
-    .replace(/&quot;/g, '"');
+/** A cell's words, with a straight apostrophe as the catalog's titles have. */
 const text = (s: string) =>
-  entities(s.replace(/<[^>]+>/g, " "))
+  unescapeHtml(s.replace(/<[^>]+>/g, " "))
+    .replace(/\u2019/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 const authors = (cell: string) =>
   [...new Set(cell.split(/<[^>]+>/).map(text))].filter(Boolean).join(", ");
 
+/** The month's pick, or null when the page does not list one yet. A page with no table has changed its layout, which throws. */
 export function pickFromTable(html: string, month: number, year: number) {
   const table = html.match(/<table id="clublist"[\s\S]*?<\/table>/)?.[0];
-  if (!table) return null;
+  if (!table) throw new Error("the page has no table of picks");
   const name = monthName(month, year);
   const wanted = [`${name} ${year}`, `${name} '${String(year).slice(-2)}`];
   for (const row of table.matchAll(/<tr[\s\S]*?<\/tr>/g)) {
@@ -52,10 +52,21 @@ export function pickFromTable(html: string, month: number, year: number) {
 }
 
 const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(8000) });
-const getJson = <T>(url: string) =>
-  get(url)
-    .then((res) => res.json() as Promise<T>)
-    .catch(() => null);
+/** A catalog's answer, or null, logged by host alone since the address may carry a key. */
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await get(url);
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    return await res.json<T>();
+  } catch (error) {
+    logEvent(
+      "cover_lookup_failed",
+      { host: new URL(url).host, error: errorMessage(error) },
+      { level: "warn" },
+    );
+    return null;
+  }
+}
 
 async function coverSource(env: Env, title: string, author: string) {
   const first = encodeURIComponent(author.split(",")[0]);
@@ -78,12 +89,14 @@ async function coverUrl(env: Env, title: string, author: string, slug: string) {
     const src = await coverSource(env, title, author);
     if (!src) return null;
     const image = await get(src);
-    const bytes = await image.arrayBuffer();
-    if (!image.ok || bytes.byteLength < 1024) return null;
-    const key = `${slug}.jpg`;
-    await env.COVERS.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    const contentType = postPhotos.photoKind(bytes);
+    if (!image.ok || bytes.byteLength < 1024 || !contentType) return null;
+    const key = `${slug}.${contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length)}`;
+    await env.COVERS.put(key, bytes, { httpMetadata: { contentType } });
     return `${COVER_ORIGIN}/${key}`;
-  } catch {
+  } catch (error) {
+    logEvent("cover_fetch_failed", { slug, error: errorMessage(error) }, { level: "warn" });
     return null;
   }
 }
@@ -109,103 +122,50 @@ export async function runClubPicks(env: Env) {
   const now = new Date();
   const month = now.getUTCMonth() + 1;
   const year = now.getUTCFullYear();
-  const clubs = await env.DB.prepare(
-    "SELECT id, slug FROM external_book_clubs WHERE is_active = 1",
-  ).all<{
-    id: string;
-    slug: string;
-  }>();
+  const db = createDb(env.DB);
 
   const failed: string[] = [];
-  for (const club of clubs.results) {
+  for (const club of await adminRepo.listPickClubsAdmin(db)) {
+    if (!club.isActive) continue;
     const page = BN_CLUBS[club.slug];
-    if (!page) continue;
-    let html: string;
-    try {
-      html = await clubPage(page);
-    } catch (error) {
-      // One club's page being slow or down must not stop the other clubs or the covers; the run still fails at the
-      // end, naming each page, so the cron check says so.
-      failed.push(`${page}: ${error instanceof Error ? error.message : String(error)}`);
+    if (!page) {
+      logEvent("club_picks_no_page", { club: club.slug }, { level: "warn" });
       continue;
     }
-    const pick = pickFromTable(html, month, year);
-    if (!pick) continue;
-
-    const exists = await env.DB.prepare(
-      "SELECT 1 FROM external_book_club_picks WHERE club_id = ? AND pick_month = ? AND pick_year = ?",
-    )
-      .bind(club.id, month, year)
-      .first();
-    if (exists) continue;
-
-    const lastName = pick.author.split(",")[0].split(" ").pop() ?? "";
-    let bookId = (
-      await env.DB.prepare(
-        `SELECT id FROM books WHERE lower(title) = lower(?) AND instr(lower(author), ?) > 0
-           AND source_type IN ('catalog', 'community') LIMIT 1`,
-      )
-        .bind(pick.title, lastName.toLowerCase())
-        .first<{ id: string }>()
-    )?.id;
-    const at = now.getTime();
-    if (!bookId) {
-      bookId = crypto.randomUUID();
-      const baseSlug = `${slugify(pick.title, { max: 60 })}-${slugify(lastName)}`;
-      const insertBook = async (slug: string) =>
-        (
-          await env.DB.prepare(
-            `INSERT OR IGNORE INTO books (id, title, author, author_slug, slug, source, source_type, language,
-               subjects, mood_tags, content_warnings, is_staff_pick, rating_count, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, 'community', 'community', 'en', '[]', '[]', '[]', 0, 0, ?, ?)`,
-          )
-            .bind(bookId, pick.title, pick.author, slugify(pick.author), slug, at, at)
-            .run()
-        ).meta.changes > 0;
-      if (!(await insertBook(baseSlug))) {
-        // The slug is taken. Adopt that row only when it is the same work; a different book that shares the slug
-        // must not carry this pick, so this one gets its own address.
-        const taken = await env.DB.prepare("SELECT id, title, author FROM books WHERE slug = ?")
-          .bind(baseSlug)
-          .first<{ id: string; title: string; author: string }>();
-        if (
-          taken &&
-          taken.title.toLowerCase() === pick.title.toLowerCase() &&
-          taken.author.toLowerCase().includes(lastName.toLowerCase())
-        ) {
-          bookId = taken.id;
-        } else if (!(await insertBook(`${baseSlug}-${bookId.slice(0, 8)}`))) {
-          continue;
-        }
-      }
+    try {
+      const pick = pickFromTable(await clubPage(page), month, year);
+      if (pick)
+        await adminRepo.addFoundPick(db, {
+          clubId: club.id,
+          month,
+          year,
+          ...pick,
+          notes: "Auto-discovered from booknotification",
+        });
+    } catch (error) {
+      // One club's page being slow, down or redrawn must not stop the other clubs or the covers; the run still fails at
+      // the end, naming each page, so the cron check says so.
+      failed.push(`${page}: ${errorMessage(error)}`);
     }
-
-    await env.DB.prepare(
-      `INSERT INTO external_book_club_picks (id, club_id, book_id, pick_month, pick_year, notes, auto_source,
-         auto_confidence, is_auto_discovered, is_published, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'Auto-discovered from booknotification', 'booknotification', 1, 1, 1, ?, ?)`,
-    )
-      .bind(crypto.randomUUID(), club.id, bookId, month, year, at, at)
-      .run();
   }
-  const filled = await fillCovers(env);
+  const filled = await fillCovers(env, db);
   if (failed.length > 0) throw new Error(`BookNotification pages failed: ${failed.join("; ")}`);
   return filled;
 }
 
-async function fillCovers(env: Env) {
-  const books = await env.DB.prepare(
-    `SELECT id, title, author, slug FROM books WHERE cover_url IS NULL AND id IN
-       (SELECT book_id FROM external_book_club_picks) LIMIT 100`,
-  ).all<{ id: string; title: string; author: string; slug: string }>();
+/** A book no catalog has a cover for is looked up again after this long, so it never holds up a newer pick. */
+const COVER_RETRY_S = 14 * 86_400;
+
+async function fillCovers(env: Env, db: Db) {
   let filled = 0;
-  for (const book of books.results) {
+  for (const book of await adminRepo.picksWithoutCover(db, 100)) {
+    const looked = `cover-looked:${book.id}`;
+    if (await env.APP_KV?.get(looked)) continue;
     const url = await coverUrl(env, book.title, book.author, book.slug);
-    if (!url) continue;
-    await env.DB.prepare("UPDATE books SET cover_url = ?, updated_at = ? WHERE id = ?")
-      .bind(url, Date.now(), book.id)
-      .run();
-    filled++;
+    if (url) {
+      await adminRepo.updateBookAdmin(db, book.id, { coverUrl: url });
+      filled++;
+    } else await env.APP_KV?.put(looked, "1", { expirationTtl: COVER_RETRY_S });
   }
   return filled;
 }

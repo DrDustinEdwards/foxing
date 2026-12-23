@@ -9,9 +9,7 @@ import type { ClubLiveHub } from "@foxing/api";
 import { PING_FRAME, PONG_FRAME, type ReadLiveMessage } from "@foxing/types";
 
 type Attachment = { userId: string };
-
-// Ids only for a read's talk and notes (ReadLiveMessage): each screen asks again through the gated API.
-type ServerMessage = ReadLiveMessage;
+const userOf = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment | null)?.userId;
 
 export class ClubRoom extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
@@ -49,30 +47,32 @@ export class ClubRoom extends DurableObject {
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
-    this.broadcastPresence(ws);
+    this.broadcastPresence([ws]);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
-    this.broadcastPresence(ws);
+    this.broadcastPresence([ws]);
   }
 
-  /** RPC: fan a committed write out to every socket in this club's room (called after the D1 commit). */
-  async broadcast(message: ServerMessage | ServerMessage[]): Promise<void> {
+  /**
+   * RPC: fan a committed write out to every socket in this club's room (called after the D1 commit). A message carries ids only for a
+   * read's talk and notes: each screen asks again through the gated API.
+   */
+  async broadcast(message: ReadLiveMessage | ReadLiveMessage[]): Promise<void> {
     const messages = Array.isArray(message) ? message : [message];
     for (const ws of this.ctx.getWebSockets()) {
       for (const m of messages) this.send(ws, m);
     }
   }
 
+  /** RPC: a member who lost their seat hears nothing more, and the others stop seeing them at once. */
   async disconnect(userId: string): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) {
-      if ((ws.deserializeAttachment() as Attachment | null)?.userId !== userId) continue;
-      ws.close(1008, "No longer a member");
-    }
-    this.broadcastPresence();
+    const theirs = this.ctx.getWebSockets().filter((ws) => userOf(ws) === userId);
+    for (const ws of theirs) ws.close(1008, "No longer a member");
+    this.broadcastPresence(theirs);
   }
 
-  private send(ws: WebSocket, message: ServerMessage): void {
+  private send(ws: WebSocket, message: ReadLiveMessage): void {
     try {
       ws.send(JSON.stringify(message));
     } catch {
@@ -80,16 +80,10 @@ export class ClubRoom extends DurableObject {
     }
   }
 
-  private broadcastPresence(excluding?: WebSocket): void {
-    const sockets = this.ctx.getWebSockets().filter((ws) => ws !== excluding);
-    const users = [
-      ...new Set(
-        sockets
-          .map((ws) => (ws.deserializeAttachment() as Attachment | null)?.userId)
-          .filter(Boolean),
-      ),
-    ] as string[];
-    const payload: ServerMessage = { t: "presence", users };
+  private broadcastPresence(leaving: WebSocket[] = []): void {
+    const sockets = this.ctx.getWebSockets().filter((ws) => !leaving.includes(ws));
+    const users = [...new Set(sockets.map(userOf).filter((id) => id !== undefined))];
+    const payload: ReadLiveMessage = { t: "presence", users };
     for (const ws of sockets) this.send(ws, payload);
   }
 }

@@ -23,16 +23,19 @@ function stored(row: journalMediaRepo.JournalMediaRow) {
   };
 }
 
+async function rowsFor(db: Db, keys: Array<string | null>) {
+  const wanted = [...new Set(keys.filter((key) => key !== null))];
+  const rows = wanted.length > 0 ? await journalMediaRepo.getJournalMediaMany(db, wanted) : [];
+  return new Map(rows.map((row) => [row.key, row]));
+}
+
 export async function journalCovers(
   db: Db,
   urls: Array<string | null>,
 ): Promise<Map<string, ImageAttributes>> {
-  const keys = urls.flatMap((u) => (u && keyOf(u) ? [keyOf(u) as string] : []));
-  const rows = new Map(
-    (keys.length > 0 ? await journalMediaRepo.getJournalMediaMany(db, keys) : []).map((r) => [
-      r.key,
-      r,
-    ]),
+  const rows = await rowsFor(
+    db,
+    urls.map((url) => (url ? keyOf(url) : null)),
   );
   const out = new Map<string, ImageAttributes>();
   for (const url of urls) {
@@ -59,19 +62,9 @@ export async function journalArticleImages(db: Db, url: string | null) {
   }));
 }
 
-function keysIn(content: string): string[] {
-  const found = content.match(/\/media\/journal\/[A-Za-z0-9._/-]+/g) ?? [];
-  return [...new Set(found.flatMap((u) => (keyOf(u) ? [keyOf(u) as string] : [])))];
-}
-
 export async function journalBodyImages(db: Db, content: string) {
-  const keys = keysIn(content);
-  const rows = new Map(
-    (keys.length > 0 ? await journalMediaRepo.getJournalMediaMany(db, keys) : []).map((r) => [
-      r.key,
-      r,
-    ]),
-  );
+  const found: string[] = content.match(/\/media\/journal\/[A-Za-z0-9._/-]+/g) ?? [];
+  const rows = await rowsFor(db, found.map(keyOf));
   const rowOf = (src: string) => rows.get(keyOf(src) ?? "");
   return {
     resolveImage: async (src: string) => {

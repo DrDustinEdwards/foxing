@@ -8,7 +8,7 @@ import { cloudflareContext } from "~/context";
 import { sessionUserFromRequest } from "./auth.server";
 import { signInFrom } from "./sign-in-path";
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   email: string;
 }
@@ -18,24 +18,41 @@ export interface ProfileContext {
   profile: SignedInProfile;
 }
 
-export async function requireProfileForUser(env: Env, user: SessionUser): Promise<ProfileContext> {
+const readers = new WeakMap<Request, ReturnType<typeof lookUp>>();
+
+async function lookUp(env: Env, request: Request) {
+  const user = await sessionUserFromRequest(request, env);
+  if (!user) return null;
   const row = await profilesRepo.getProfileById(createDb(env.DB), user.id);
-  if (!row) throw redirect("/onboarding");
   // Admin is the ADMIN_EMAIL and CO_OWNER_EMAILS setting (site-runtime isAdminEmail), never the stored row.
-  const profile = { ...row, isAdmin: isAdminEmail(env, user.email) };
-  return { user, profile };
+  return { user, profile: row ? { ...row, isAdmin: isAdminEmail(env, user.email) } : null };
 }
 
-export async function requireProfile(env: Env, request: Request): Promise<ProfileContext> {
-  const user = await sessionUserFromRequest(request, env);
-  if (!user) throw redirect(signInFrom(request));
-  return requireProfileForUser(env, user);
+/**
+ * The person behind a request, and their profile once they have one. React Router hands every loader of a page the same Request, so
+ * the root's and the page's share one look-up; the loaders that run after an action get a new one.
+ */
+export function readerOf(env: Env, request: Request) {
+  let reader = readers.get(request);
+  if (!reader) {
+    reader = lookUp(env, request);
+    readers.set(request, reader);
+  }
+  return reader;
 }
 
 /** For a page a signed-out visitor may open: the reader, or null. */
 async function optionalProfile(env: Env, request: Request): Promise<ProfileContext | null> {
-  const user = await sessionUserFromRequest(request, env);
-  return user ? requireProfileForUser(env, user) : null;
+  const reader = await readerOf(env, request);
+  if (!reader) return null;
+  if (!reader.profile) throw redirect("/onboarding");
+  return { user: reader.user, profile: reader.profile };
+}
+
+export async function requireProfile(env: Env, request: Request): Promise<ProfileContext> {
+  const reader = await optionalProfile(env, request);
+  if (!reader) throw redirect(signInFrom(request));
+  return reader;
 }
 
 /** What a page anyone may open starts from: the database, the reader's id if there is a reader, and the address asked for. */

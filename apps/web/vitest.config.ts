@@ -11,9 +11,8 @@ export default defineConfig(async () => {
   );
 
   return {
-    // The Worker entry (workers/app.ts) reads a per-build cache id and the React Router build;
-    // the security-headers test runs it against a stub build of the real root and server entry.
-    define: { __CACHE_VERSION__: JSON.stringify("test") },
+    // The Worker entry (workers/app.ts) reads the React Router build; the security-headers test runs it
+    // against a stub build of the real root and server entry.
     resolve: {
       alias: [
         // tsconfig's ~/ paths, for the real routes the stub build carries.
