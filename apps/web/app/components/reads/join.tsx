@@ -111,9 +111,9 @@ export function Join({
               ? "Join the waiting list"
               : memberApproval
                 ? "Ask to join"
-              : paid
-                ? `Join (${priceWords(paid)})`
-                : `Join this ${what}`}
+                : paid
+                  ? `Join (${priceWords(paid)})`
+                  : `Join this ${what}`}
       </button>
       {what === "club" ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">

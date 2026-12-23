@@ -122,74 +122,74 @@ export async function readMeetings(
 
   return Promise.all(
     meetings.map(async (m): Promise<W.ClubMeetingItem> => {
-    const rsvps = answers.filter((r) => r.meetingId === m.id);
-    const counts: Record<W.RsvpStatus, number> = {
-      going: 0,
-      maybe: 0,
-      not_going: 0,
-      waitlisted: 0,
-    };
-    for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
-    const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
-    const canChange =
-      !!viewerId &&
-      (!!gate?.leads ||
-        m.hostId === viewerId ||
-        (m.createdBy === viewerId && !!club && isBookClub(club)));
-    const people = (status: W.RsvpStatus): W.MeetingPerson[] =>
-      rsvps
-        .filter((r) => r.status === status)
-        .map((r) => ({
-          id: r.userId,
-          name: nameOf(r.userId),
-          bringing: r.bringing,
-          ...(canChange && { attended: r.attended }),
-        }));
-    const [from, to, readTitle] = [
-      titleOf(chapters, m.fromChapterId),
-      titleOf(chapters, m.toChapterId),
-      titleOf(reads, m.readId),
-    ];
-    return {
-      id: m.id,
-      title: m.title,
-      description: m.description,
-      meetingDate: m.meetingDate.getTime(),
-      endDate: ms(m.endDate),
-      meetingType: m.meetingType,
-      kind: m.kind as W.MeetingKind,
-      videoRoom: m.videoRoom,
-      locationName: m.locationName,
-      locationAddress: m.locationAddress,
-      locationUrl: m.locationUrl,
-      isCancelled: m.isCancelled,
-      revision: m.revision,
-      repeat: m.seriesId ? (m.recurrenceRule as W.MeetingRepeat) : null,
-      rsvpLimit: m.rsvpLimit,
-      host: m.hostId ? { id: m.hostId, name: nameOf(m.hostId) } : null,
-      discusses:
-        m.readId && m.fromChapterId && m.toChapterId && from && to && readTitle
-          ? {
-              readId: m.readId,
-              readTitle,
-              bookId: reads.find((r) => r.id === m.readId)?.bookId ?? null,
-              canDraft: leadsRead.get(m.readId) ?? false,
-              fromChapterId: m.fromChapterId,
-              toChapterId: m.toChapterId,
-              from,
-              to,
-            }
-          : null,
-      rsvps: counts,
-      myRsvp: mine && mine.status in counts ? (mine.status as W.RsvpStatus) : null,
-      myBringing: mine?.bringing ?? null,
-      going: people("going"),
-      maybe: people("maybe"),
-      waiting: people("waitlisted"),
-      threadId: threads.find((t) => t.meetingId === m.id)?.id ?? null,
-      canChange,
-      money: await meetingMoney(db, m, viewerId),
-    };
+      const rsvps = answers.filter((r) => r.meetingId === m.id);
+      const counts: Record<W.RsvpStatus, number> = {
+        going: 0,
+        maybe: 0,
+        not_going: 0,
+        waitlisted: 0,
+      };
+      for (const r of rsvps) if (r.status in counts) counts[r.status as W.RsvpStatus]++;
+      const mine = viewerId ? rsvps.find((r) => r.userId === viewerId) : undefined;
+      const canChange =
+        !!viewerId &&
+        (!!gate?.leads ||
+          m.hostId === viewerId ||
+          (m.createdBy === viewerId && !!club && isBookClub(club)));
+      const people = (status: W.RsvpStatus): W.MeetingPerson[] =>
+        rsvps
+          .filter((r) => r.status === status)
+          .map((r) => ({
+            id: r.userId,
+            name: nameOf(r.userId),
+            bringing: r.bringing,
+            ...(canChange && { attended: r.attended }),
+          }));
+      const [from, to, readTitle] = [
+        titleOf(chapters, m.fromChapterId),
+        titleOf(chapters, m.toChapterId),
+        titleOf(reads, m.readId),
+      ];
+      return {
+        id: m.id,
+        title: m.title,
+        description: m.description,
+        meetingDate: m.meetingDate.getTime(),
+        endDate: ms(m.endDate),
+        meetingType: m.meetingType,
+        kind: m.kind as W.MeetingKind,
+        videoRoom: m.videoRoom,
+        locationName: m.locationName,
+        locationAddress: m.locationAddress,
+        locationUrl: m.locationUrl,
+        isCancelled: m.isCancelled,
+        revision: m.revision,
+        repeat: m.seriesId ? (m.recurrenceRule as W.MeetingRepeat) : null,
+        rsvpLimit: m.rsvpLimit,
+        host: m.hostId ? { id: m.hostId, name: nameOf(m.hostId) } : null,
+        discusses:
+          m.readId && m.fromChapterId && m.toChapterId && from && to && readTitle
+            ? {
+                readId: m.readId,
+                readTitle,
+                bookId: reads.find((r) => r.id === m.readId)?.bookId ?? null,
+                canDraft: leadsRead.get(m.readId) ?? false,
+                fromChapterId: m.fromChapterId,
+                toChapterId: m.toChapterId,
+                from,
+                to,
+              }
+            : null,
+        rsvps: counts,
+        myRsvp: mine && mine.status in counts ? (mine.status as W.RsvpStatus) : null,
+        myBringing: mine?.bringing ?? null,
+        going: people("going"),
+        maybe: people("maybe"),
+        waiting: people("waitlisted"),
+        threadId: threads.find((t) => t.meetingId === m.id)?.id ?? null,
+        canChange,
+        money: await meetingMoney(db, m, viewerId),
+      };
     }),
   );
 }

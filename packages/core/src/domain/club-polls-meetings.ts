@@ -9,11 +9,9 @@ import type { Db } from "../db";
 import * as clubsRepo from "../repositories/clubs";
 import { books, clubs } from "../schema";
 import { clubLets, isBookClub, startClubRead } from "./book-clubs";
-import { requireClub, type SeatBilling } from "./club-guards";
-import { requireFreeRsvp } from "./club-money";
+import { requireClub } from "./club-guards";
 import { DomainError, domainErrors } from "./errors";
 import { readGate } from "./read-gate";
-import { assertMayHost } from "./video-rooms";
 import { assertAllowed } from "./word-filter";
 import { type PollResult, resultOf, talliesOf } from "./poll-result";
 

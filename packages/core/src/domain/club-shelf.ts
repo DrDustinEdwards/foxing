@@ -118,7 +118,11 @@ async function record(db: Db, club: Row, finished: Row[], nowMs: number) {
       .innerJoin(clubThreads, eq(clubThreads.id, clubPosts.threadId))
       .innerJoin(clubs, eq(clubs.id, clubThreads.clubId))
       .where(
-        and(or(eq(clubs.id, club.id), eq(clubs.clubId, club.id)), isNull(clubPosts.removedAt), isNull(clubPosts.heldAt)),
+        and(
+          or(eq(clubs.id, club.id), eq(clubs.clubId, club.id)),
+          isNull(clubPosts.removedAt),
+          isNull(clubPosts.heldAt),
+        ),
       ),
     db
       .select({ n: count() })

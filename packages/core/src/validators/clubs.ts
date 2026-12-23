@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { webUrl } from "./web-url";
-import { clubThreadType, meetingKind, meetingRepeat, meetingType, pollType, rsvpStatus } from "../enums";
+import {
+  clubThreadType,
+  meetingKind,
+  meetingRepeat,
+  meetingType,
+  pollType,
+  rsvpStatus,
+} from "../enums";
 
 export const muteMemberInput = z.object({
   // minutes from now; omit or 0 to unmute.
@@ -98,14 +105,12 @@ const meetingFields = {
   toChapterId: z.string().min(1).nullable(),
 };
 const meetingShape = z.object(meetingFields).partial();
-export const createMeetingInput = meetingShape
-  .required({ title: true, meetingDate: true })
-  .extend({
-    repeat: meetingRepeat.optional(),
-    kind: meetingKind.optional(),
-    /** Hold it in a Foxing video room; set when the meeting is made. */
-    videoRoom: z.boolean().optional(),
-  });
+export const createMeetingInput = meetingShape.required({ title: true, meetingDate: true }).extend({
+  repeat: meetingRepeat.optional(),
+  kind: meetingKind.optional(),
+  /** Hold it in a Foxing video room; set when the meeting is made. */
+  videoRoom: z.boolean().optional(),
+});
 export type CreateMeetingInput = z.infer<typeof createMeetingInput>;
 
 /** `following` also changes the later meetings of the same repeat; a new date moves each of them by as much. */
