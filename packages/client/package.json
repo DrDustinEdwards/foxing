@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./lead": "./src/lead.ts",
     "./book-clubs": "./src/book-clubs.ts",
+    "./messages": "./src/messages.ts",
     "./post-edits": "./src/post-edits.ts",
     "./read-words": "./src/read-words.ts",
     "./read-form": "./src/read-form.ts",

@@ -2,23 +2,14 @@
 // order like any other, opened by checkout.ts, paid by Stripe's event (order-events.ts), split and sent by the five-minute job
 // (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts.
 import type * as W from "@foxing/types";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import {
-  GIVE_CENTS,
-  MIN_CHARGE_CENTS,
-  SEAT_HOLD_MS,
-  periodDays,
-  recurs,
-  taxCode,
-  STORE_STEPS,
-} from "../billing";
+import { and, eq, inArray } from "drizzle-orm";
+import { GIVE_CENTS, MIN_CHARGE_CENTS, SEAT_HOLD_MS, STORE_STEPS, taxCode } from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
-import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
+import { clubsRepo, ordersRepo } from "../repositories";
 import type { ClubMeeting } from "../repositories/clubs";
 import type { Order } from "../repositories/orders";
-import { tellGiver } from "../repositories/money-notices";
-import { clubMeetings, clubMembers, orders } from "../schema";
+import { clubMeetings, orders } from "../schema";
 import {
   type OpenedCheckout,
   checkoutOpen,
@@ -32,8 +23,10 @@ import {
 import { requireActive, requireClub } from "./club-guards";
 export { seesMoney, setSeesMoney } from "./club-guards";
 import { domainErrors } from "./errors";
-import { canModerate, isActiveMember } from "./membership";
+import { canModerate } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
+
+export * from "./club-gifts";
 
 type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
 
@@ -331,89 +324,6 @@ export async function startGiftCheckout(
   });
 }
 
-const DAY = 24 * 60 * 60_000;
-
-/**
- * POST /gifts/:code/claim: the person who opens a paid gift's link takes its seat. A gift is claimed once. For dues, the month or
- * year it pays for starts now. The seat is held as for any buyer, and whoever could not join for free is refused the same way. The
- * claim and the seat are one batch, each checking the gift is still paid and this person's, so asking again finishes a claim that
- * was cut short and never seats a second person.
- */
-export async function claimGift(
-  m: Money,
-  userId: string,
-  code: string,
-  now = new Date(),
-): Promise<{ readId: string }> {
-  const [order] = await m.db.select().from(orders).where(eq(orders.giftCode, code));
-  if (!order || order.kind !== "gift" || order.status !== "paid" || !order.clubId)
-    throw domainErrors.notFound("This gift is not there, or has been given back.");
-  const taken = domainErrors.conflict("This gift has already been claimed.");
-  if (order.forUserId && order.forUserId !== userId) throw taken;
-  const club = await requireClub(m.db, order.clubId);
-  const seat = await clubsRepo.getMembership(m.db, club.id, userId);
-  if (club.creatorId === userId || isActiveMember(seat?.status)) {
-    if (order.forUserId) {
-      // In case the first try claimed the gift and stopped before saying so.
-      await tellGiver(m.db, order, userId);
-      return { readId: club.id };
-    }
-    throw domainErrors.conflict("You already have a seat here.");
-  }
-  if (club.adultsOnly && !(await profilesRepo.getProfileById(m.db, userId))?.adultConfirmedAt)
-    throw domainErrors.adultRequired();
-  await requireOpenTo(m.db, club, userId, now);
-  // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
-  const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
-  if (own) await closeCheckout(m, own);
-  const held = await ordersRepo.holdSeat(m.db, {
-    clubId: club.id,
-    userId,
-    payBy: new Date(now.getTime() + SEAT_HOLD_MS),
-    ownCopy: false,
-    shareEmail: false,
-  });
-  if (!held) throw domainErrors.readFull();
-  const period = periodDays(order.priceKind) * DAY;
-  const mine = sql`EXISTS (SELECT 1 FROM orders WHERE id = ${order.id} AND status = 'paid' AND for_user_id = ${userId})`;
-  const [claimed] = await m.db.batch([
-    // The one that can lose: two people opening the link together seat only one.
-    m.db
-      .update(orders)
-      .set({
-        forUserId: userId,
-        periodEnd: recurs(order.priceKind)
-          ? sql`coalesce(${orders.periodEnd}, ${now.getTime() + period})`
-          : null,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(orders.id, order.id),
-          eq(orders.status, "paid"),
-          or(isNull(orders.forUserId), eq(orders.forUserId, userId)),
-        ),
-      )
-      .returning({ id: orders.id }),
-    m.db
-      .update(clubMembers)
-      .set({ status: "active", payBy: null, joinedAt: now })
-      .where(
-        and(
-          eq(clubMembers.clubId, club.id),
-          eq(clubMembers.userId, userId),
-          eq(clubMembers.status, "pending_payment"),
-          mine,
-        ),
-      ),
-    ordersRepo.setSeatStmt(m.db, club.id, userId, "ended", ["pending_payment"]),
-    ...(await boughtRepo.clubReadSeatStmts(m.db, club.id, userId, now)),
-  ]);
-  if (claimed.length === 0) throw taken;
-  await tellGiver(m.db, order, userId);
-  return { readId: club.id };
-}
-
 /** POST /reads/:id/give: a member gives the club or read an amount they choose. It buys nothing; only its leader can give it back. */
 export async function startGive(
   m: Money,
@@ -469,14 +379,4 @@ export async function requireFreeRsvp(
   if ((await requireClub(db, meeting.clubId)).creatorId === userId) return;
   if ((await meetingOrders(db, meeting.id)).some((o) => o.userId === userId)) return;
   throw domainErrors.paymentRequired("Pay for this meeting to say you are going.");
-}
-
-/** What a gift's link shows before it is claimed: where the seat is. Null when the gift is not there, was given back or is spent. */
-export async function giftPreview(db: Db, code: string, viewerId: string) {
-  const [order] = await db.select().from(orders).where(eq(orders.giftCode, code));
-  if (!order?.clubId || order.kind !== "gift" || order.status !== "paid") return null;
-  if (order.forUserId && order.forUserId !== viewerId) return null;
-  const club = await clubsRepo.getClubById(db, order.clubId);
-  if (!club) return null;
-  return { name: club.name, path: clubPage("", club), claimed: !!order.forUserId };
 }

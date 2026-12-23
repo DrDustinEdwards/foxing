@@ -19,7 +19,8 @@ export type ReportTarget =
   | "reader_list"
   | "ai_answer"
   | "read"
-  | "video_call";
+  | "video_call"
+  | "message";
 export type ReportReason = "spam" | "harassment" | "hate" | "sexual" | "child_safety" | "other";
 
 export type AnnotationType = "highlight" | "note" | "bookmark" | "comment" | "commonplace";

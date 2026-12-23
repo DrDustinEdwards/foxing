@@ -5,6 +5,7 @@ import { useCancelMeeting, useMarkAttended, useMeetingThread, useRsvp } from "@f
 import { plural } from "@drdustinedwards/site-helpers/text";
 import type { MeetingPerson, ReadMeeting } from "@foxing/types";
 import { useNow } from "capsomer/react/hooks";
+import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -235,6 +236,9 @@ function Meeting({
                 Add to calendar
               </a>
             )}
+            <Link to={`/meetings/${m.id}`} className="fx-club-schedule-btn">
+              Get ready for it
+            </Link>
             <button type="button" onClick={() => void talk()} className="fx-club-schedule-btn">
               {m.threadId ? "Open its thread" : "Start its thread"}
             </button>

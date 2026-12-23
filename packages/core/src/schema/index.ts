@@ -8,3 +8,4 @@ export * from "./platform";
 export * from "./companion";
 export * from "./billing";
 export * from "./media";
+export * from "./messages";

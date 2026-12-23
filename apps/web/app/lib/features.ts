@@ -115,6 +115,14 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
         text: "Follow readers, see what friends finish, and keep a close friends list",
         pages: ["people", "feed", "u/:username"],
       },
+      {
+        text: "A page for each meeting: the group's notes by chapter, who is ready, and whose turn to host",
+        pages: ["meetings/:id"],
+      },
+      {
+        text: "Messages between adults who share a club or a read, off until you turn them on",
+        pages: ["messages", "messages/:id"],
+      },
       { text: "Reporting, a word filter, and a person checking anything doubtful", pages: [] },
     ],
   },

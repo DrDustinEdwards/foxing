@@ -4,7 +4,7 @@
 // decides nothing else. The queue tells a held piece from a member's report by its reporter: the writer, whom nobody else can be.
 import type { ReportReason } from "@foxing/types";
 import type { StructuredCaller } from "../companion/client";
-import { screenWriting } from "../companion/screen";
+import { type ScreenAnswer, screenWriting } from "../companion/screen";
 import type { Db } from "../db";
 import * as safetyRepo from "../repositories/safety";
 
@@ -18,8 +18,18 @@ export async function screen(
   caller: StructuredCaller | null | undefined,
   ...texts: (string | null | undefined)[]
 ): Promise<Hold | null> {
-  const answer = await screenWriting(caller ?? null, ...texts);
-  return answer.hold ? { at: new Date(), reason: answer.reason } : null;
+  return held(await screenWriting(caller ?? null, texts));
+}
+
+const held = (answer: ScreenAnswer): Hold | null =>
+  answer.hold ? { at: new Date(), reason: answer.reason } : null;
+
+/** The same question of a private message between two adults, which is read by its own wording (companion/screen.ts). */
+export async function screenMessage(
+  caller: StructuredCaller | null | undefined,
+  body: string,
+): Promise<Hold | null> {
+  return held(await screenWriting(caller ?? null, [body], "message"));
 }
 
 export async function queueHeld(
