@@ -16,7 +16,7 @@ import { bookKind } from "./chapters";
 import { domainErrors } from "./errors";
 import { bookAccess, readGate } from "./read-gate";
 import { chapterAtLocator } from "./reader-chapters";
-import { queueHeld, screen } from "./screen";
+import { changeHeld, queueHeld, screen } from "./screen";
 import { normalizeText } from "./text";
 import { assertAllowed, isAllowed } from "./word-filter";
 
@@ -325,6 +325,7 @@ export async function updateNote(
     readId: row.clubId,
     text: body ?? "",
   });
+  await changeHeld(db, userId, "annotation", before, { shared, text: body ?? "" });
   return {
     note: (await toReadNotes(db, userId, [row]))[0],
     keptPrivate,

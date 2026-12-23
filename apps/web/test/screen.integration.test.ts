@@ -167,6 +167,30 @@ describe("the screen on shared writing", () => {
     expect(report.status).toBe(404);
   });
 
+  it("shows the person answering a held review as it now reads, and closes the question when it goes private", async () => {
+    const { entry } = await json<{ entry: { id: string } }>(
+      call("/diary", {
+        method: "POST",
+        user: "bob",
+        body: { bookId: "b1", review: "SELL", visibility: "public" },
+      }),
+    );
+    const change = (body: Record<string, unknown>) =>
+      call(`/diary/${entry.id}`, { method: "PATCH", user: "bob", body });
+    const open = () => db().select().from(schema.reports).where(eq(schema.reports.status, "open"));
+
+    expect((await change({ review: "SELL even more" })).status).toBe(200);
+    expect(await open()).toMatchObject([{ targetId: entry.id, reportedText: "SELL even more" }]);
+    const [held] = await db()
+      .select()
+      .from(schema.diaryEntries)
+      .where(eq(schema.diaryEntries.id, entry.id));
+    expect(held.heldAt).not.toBeNull();
+
+    expect((await change({ visibility: "private" })).status).toBe(200);
+    expect(await open()).toHaveLength(0);
+  });
+
   it("holds a shared review and a shared note, and never reads a private one", async () => {
     const { entry } = await json<{ entry: { id: string } }>(
       call("/diary", {
@@ -207,10 +231,17 @@ describe("the screen on shared writing", () => {
       note("n-friends-000000000001", "friends"),
     );
     expect(shared.note.held).toBe(true);
+    // The writer changes the held note: the person answering reads the new words, not the old ones.
+    await call("/annotations/n-friends-000000000001", {
+      method: "PATCH",
+      user: "bob",
+      body: { body: "SELL two" },
+    });
     const [report] = await d
       .select()
       .from(schema.reports)
       .where(eq(schema.reports.targetType, "annotation"));
+    expect(report.reportedText).toBe("SELL two");
     await call(`/admin/reports/${report.id}`, {
       method: "POST",
       user: "admin",

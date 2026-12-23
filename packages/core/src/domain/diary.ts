@@ -8,7 +8,7 @@ import { forgetHeld } from "../repositories/safety";
 import { books } from "../schema";
 import type { CreateDiaryInput, UpdateDiaryInput } from "../validators/social";
 import { domainErrors } from "./errors";
-import { queueHeld, screen } from "./screen";
+import { changeHeld, queueHeld, screen } from "./screen";
 import { assertAllowed } from "./word-filter";
 
 async function bookTitle(db: Db, bookId: string): Promise<string | null> {
@@ -110,6 +110,7 @@ export async function updateEntry(
     readId: null,
     text: review ?? "",
   });
+  await changeHeld(db, actor.userId, "book_review", entry, { shared, text: review ?? "" });
   await diaryRepo.recomputeBookRating(db, entry.bookId);
   return updated;
 }

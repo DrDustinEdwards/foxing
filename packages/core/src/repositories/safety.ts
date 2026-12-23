@@ -212,6 +212,21 @@ export async function forgetHeld(
   if (piece.heldAt) await closeReportsOn(db, { targetType: type, targetId: piece.id }, "dismissed");
 }
 
+/** The screen's own open report on a held piece is the one its writer made; it shows the piece as it now reads. */
+export async function retextHeld(db: Db, type: Screened, id: string, by: string, text: string) {
+  await db
+    .update(reports)
+    .set({ reportedText: text })
+    .where(
+      and(
+        eq(reports.targetType, type),
+        eq(reports.targetId, id),
+        eq(reports.reporterId, by),
+        eq(reports.status, "open"),
+      ),
+    );
+}
+
 /** Lets a held piece through to everyone who could have seen it. Nothing happens for a kind the screen does not hold. */
 export async function release(db: Db, target: { targetType: string; targetId: string }) {
   if (!(target.targetType in HELD)) return;

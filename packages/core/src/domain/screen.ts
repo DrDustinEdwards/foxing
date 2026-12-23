@@ -8,6 +8,9 @@ import { screenWriting } from "../companion/screen";
 import type { Db } from "../db";
 import * as safetyRepo from "../repositories/safety";
 
+/** The longest piece the screen holds is a post or a review, 20,000 characters: the person answering reads all of it. */
+const HELD_TEXT_MAX = 20_000;
+
 export type Hold = { at: Date; reason: ReportReason };
 
 /** Null lets the piece show at once, which is also the answer when there is no caller or the call fails. */
@@ -33,6 +36,22 @@ export async function queueHeld(
     targetId: piece.id,
     reason: hold.reason,
     clubId: piece.readId,
-    reportedText: piece.text.slice(0, 5000),
+    reportedText: piece.text.slice(0, HELD_TEXT_MAX),
   });
+}
+
+/**
+ * A held piece its writer changed. Made private, it is nobody's to hold and the question closes. Still shared, it stays held
+ * and the person answering reads it as it now stands, so "let it through" never publishes words they did not see.
+ */
+export async function changeHeld(
+  db: Db,
+  writerId: string,
+  type: safetyRepo.Screened,
+  before: { id: string; heldAt: Date | null },
+  now: { shared: boolean; text: string },
+): Promise<void> {
+  if (!before.heldAt) return;
+  if (!now.shared) await safetyRepo.forgetHeld(db, type, before);
+  else await safetyRepo.retextHeld(db, type, before.id, writerId, now.text.slice(0, HELD_TEXT_MAX));
 }
