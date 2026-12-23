@@ -57,6 +57,7 @@ export default [
   route("delete-account", "routes/delete-account.tsx"),
   route("about", "routes/about.tsx"),
   route("features", "routes/features.tsx"),
+  route("compare", "routes/compare.tsx"),
 
   route("og/site", "routes/og-site.tsx"),
   route("og/book/:slug", "routes/og-book.tsx"),

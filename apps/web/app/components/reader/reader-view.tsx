@@ -1,6 +1,5 @@
 // The reading surface: a server shell that mounts the Readium engine client-side (lazy, so ts-toolkit never loads on
 // catalog pages or during SSR). Writes go to /api/v1 from the browser and surface every failure.
-import { useBookNotes } from "@foxing/client";
 import type { AfterChapter, BookNotes } from "@foxing/types";
 import { readStored } from "capsomer/behavior/hooks";
 import { useRemembered } from "capsomer/react/hooks";
@@ -28,11 +27,10 @@ import {
   anchorFromRect,
   highlightSpecs,
   popularSpecs,
-  splitLayers,
 } from "./reader-types";
 import { ChapterEnd } from "./chapter-end";
 import { PageEdges, ProgressScrubber } from "./reader-scrubber";
-import { useFlushOnHide, usePageKeys, useReaderWrites } from "./reader-writes";
+import { useFlushOnHide, usePageKeys, useReaderLayers, useReaderWrites } from "./reader-writes";
 import { isDefinable, useReaderHelp } from "./reader-dictionary";
 import { AttributionPopover, EditPopover, NoteComposer, SelectionToolbar } from "./reader-popovers";
 import {
@@ -60,6 +58,8 @@ interface ReaderViewProps {
 
 export function ReaderView(props: ReaderViewProps) {
   const { book, manifestUrl, signedIn, loginHref, initialLocator, read } = props;
+  const bookId = book.id;
+  const readId = read?.id ?? null;
   const canShare = !!read;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -76,11 +76,10 @@ export function ReaderView(props: ReaderViewProps) {
   // Settings and layers are kept in this browser (useRemembered): defaults on the server and while hydrating.
   const [storedSettings, rememberSettings] = useRemembered(SETTINGS_KEY);
   const settings = useMemo(() => parseSettings(storedSettings), [storedSettings]);
-  // The layers live in the shared cache: every write patches it first and rolls back on failure.
-  const resolved = useBookNotes(book.id, read?.id ?? null, props.layers).data;
-  const { annotations, others, replies, popular } = useMemo(
-    () => splitLayers(resolved),
-    [resolved],
+  const { annotations, others, replies, talk, popular } = useReaderLayers(
+    bookId,
+    readId,
+    props.layers,
   );
   const [storedLayers, rememberLayers] = useRemembered(LAYERS_KEY);
   const layers = useMemo(() => parseLayers(storedLayers), [storedLayers]);
@@ -117,7 +116,7 @@ export function ReaderView(props: ReaderViewProps) {
     removeAnnotation,
     toggleLike,
     postReply,
-  } = useReaderWrites({ bookId: book.id, readId: read?.id ?? null, requireSignIn, setAttribution });
+  } = useReaderWrites({ bookId, readId, talk, requireSignIn, setAttribution });
 
   const settingsRef = useRef(settings);
   const annotationsRef = useRef(annotations);
@@ -448,7 +447,7 @@ export function ReaderView(props: ReaderViewProps) {
           canvas={canvas}
           replies={replies.filter((c) => c.parentId === attribution.id)}
           revealed={revealed.has(attribution.id)}
-          canReply={canShare}
+          talk={talk}
           onReveal={() => setRevealed((prev) => new Set(prev).add(attribution.id))}
           onToggleLike={() => toggleLike(attribution)}
           onReply={(body) => postReply(attribution, body)}

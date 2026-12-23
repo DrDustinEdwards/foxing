@@ -191,7 +191,8 @@ export function useLikeAnnotation() {
 }
 
 /** Called on every settled page turn, so it patches the cached progress instead of refetching. */
-export function useSaveProgress() {
+/** `talk` is the read's chapters already open to the reader: finishing another opens its notes, so the layers are read again. */
+export function useSaveProgress(talk?: string[] | null) {
   const api = useApi();
   return useWrite<
     { bookId: string; locator: W.Locator; progressPct: number },
@@ -209,5 +210,9 @@ export function useSaveProgress() {
         list.map((e) => (e.bookId === bookId ? { ...e, progressPct } : e)),
       ),
     ],
+    invalidates: ({ bookId }, saved) =>
+      talk && saved?.chapters.some((c) => c.finishedAt && !talk.includes(c.chapterId))
+        ? [keys.annotations(bookId)]
+        : [],
   });
 }

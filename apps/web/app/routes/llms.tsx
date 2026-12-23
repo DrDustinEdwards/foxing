@@ -34,6 +34,11 @@ const HUBS = [
     description: "How to find books, track reading, join clubs and follow readers.",
   },
   { path: "/features", title: "Features", description: "What a reader can do on Foxing today." },
+  {
+    path: "/compare",
+    title: "Compare",
+    description: "Foxing and other reading apps, side by side.",
+  },
   { path: "/about", title: "About", description: "What Foxing is and who makes it." },
 ];
 

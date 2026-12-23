@@ -94,6 +94,13 @@ describe("what a group's polls and meetings do by the clock", () => {
     expect((await told("meeting_reminder"))[0]?.title).toBe("Chapter 12 is in a week");
     expect(await clubSweeps.writeMeetingReminders(db(), NOW + 3 * DAY)).toBe(0);
     expect(await clubSweeps.writeMeetingReminders(db(), NOW + 6 * DAY)).toBe(3);
+    // Moved two days on, it is reminded of again before the new time, once.
+    await db()
+      .update(schema.clubMeetings)
+      .set({ meetingDate: new Date(NOW + 9 * DAY - HOUR) })
+      .where(eq(schema.clubMeetings.id, "m1"));
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW + 8 * DAY)).toBe(3);
+    expect(await clubSweeps.writeMeetingReminders(db(), NOW + 8 * DAY + 5 * 60_000)).toBe(0);
   });
 
   it("says today when the day has come, and nothing for a group that is a draft or was called off", async () => {

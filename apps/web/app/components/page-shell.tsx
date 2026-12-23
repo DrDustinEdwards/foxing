@@ -170,6 +170,7 @@ function SiteFooter() {
           title="Using Foxing"
           links={[
             { to: "/features", label: "What Foxing does" },
+            { to: "/compare", label: "Compare apps" },
             { to: "/guide", label: "Web guide" },
             { to: "/app-guide", label: "App guide" },
           ]}
