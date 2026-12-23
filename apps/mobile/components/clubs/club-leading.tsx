@@ -200,14 +200,15 @@ export function ClubLeading({ page, viewerId }: { page: ClubLeaderPage; viewerId
       <JoinLink readId={club.id} name={club.name} code={leading.joinCode} isLeader={isLeader} />
 
       <NextBookSheet clubId={club.id} visible={sheet === "book"} onClose={() => setSheet(null)} />
-      <ClubSheet
-        visible={sheet === "edit"}
-        club={club}
-        leading={leading}
-        aboutOnly={!isLeader}
-        onClose={() => setSheet(null)}
-        onSaved={() => setSheet(null)}
-      />
+      {sheet === "edit" ? (
+        <ClubSheet
+          club={club}
+          leading={leading}
+          aboutOnly={!isLeader}
+          onClose={() => setSheet(null)}
+          onSaved={() => setSheet(null)}
+        />
+      ) : null}
       {sheet === "links" ? <LinksSheet page={page} onClose={() => setSheet(null)} /> : null}
     </View>
   );

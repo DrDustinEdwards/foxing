@@ -184,15 +184,7 @@ export function ReadFields({
       {/* Every member of a club has a seat in what it reads: who may find, join and fill it is the club's to say. */}
       {read?.club ? null : (
         <>
-          <Choice
-            label="Who can find it"
-            value={fields.visibility}
-            onChange={(visibility) => edit({ visibility })}
-            options={[
-              { value: "public", label: "Listed: anyone can find it" },
-              { value: "private", label: "Link only: people you send the link to" },
-            ]}
-          />
+          <WhoFindsIt value={fields.visibility} onChange={(visibility) => edit({ visibility })} />
           <Check
             label="Approve each reader before they join"
             on={fields.memberApproval}
@@ -240,6 +232,20 @@ export function ReadFields({
     </View>
   );
 }
+
+export const WhoFindsIt = (props: {
+  value: Fields["visibility"];
+  onChange: (value: Fields["visibility"]) => void;
+}) => (
+  <Choice
+    label="Who can find it"
+    options={[
+      { value: "public", label: "Listed: anyone can find it" },
+      { value: "private", label: "Link only: people you send the link to" },
+    ]}
+    {...props}
+  />
+);
 
 type Joining = Pick<Fields, "rules" | "joinQuestions" | "welcome">;
 

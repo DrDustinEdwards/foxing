@@ -1,10 +1,9 @@
 import { keys, useReadLive } from "@foxing/client";
-import { useBookClubPage } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import type * as W from "@foxing/types";
 import { GENRES } from "@foxing/types";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import { Share, Text, View } from "react-native";
 import { ClubLeading, type ClubLeaderPage } from "@/components/clubs/club-leading";
 import { ClubRecord, ClubWantList } from "@/components/clubs/club-shelf";
@@ -141,8 +140,7 @@ function MemberClub({ page }: { page: W.BookClubMemberPage }) {
   const { club, seat, leading } = page;
   const router = useRouter();
   const viewerId = authClient.useSession().data?.user.id ?? null;
-  const [now] = useState(() => Date.now());
-  const canWrite = (seat.mutedUntil ?? 0) <= now;
+  const canWrite = useMayWrite(seat);
   const leads = leading !== null;
   /** What the club lets every member do, and its leaders always. */
   const may = (what: W.ClubMemberCan) => canWrite && (leads || club.memberCan.includes(what));

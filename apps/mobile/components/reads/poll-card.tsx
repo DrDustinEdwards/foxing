@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Line, Problem, whenText } from "@/components/reads/lead-ui";
+import { bookPath } from "@/lib/forum-words";
 import { Button } from "@/components/ui/button";
 import { useColors } from "@/constants/colors";
 import { startedReadPath } from "@/lib/club-words";
@@ -82,7 +83,9 @@ function Choice({
           quiet
           label="Look"
           accessibilityLabel={`Look at ${option.label}`}
-          onPress={() => router.push(`/book/${option.book!.slug}` as never)}
+          onPress={() =>
+            router.push(bookPath({ id: option.bookId!, slug: option.book!.slug }) as never)
+          }
         />
       ) : null}
     </View>

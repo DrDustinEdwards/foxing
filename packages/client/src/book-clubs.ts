@@ -9,6 +9,8 @@ import { useState } from "react";
 import { keys } from "./keys";
 import { useApi } from "./provider";
 import { useWrite } from "./query";
+import { useReadPeople } from "./reads";
+import { ratingsWords } from "./talk-words";
 
 const enc = encodeURIComponent;
 const reads = (): QueryKey[] => [keys.reads, keys.accountClubs];
@@ -282,8 +284,41 @@ export function useReopenRead() {
   });
 }
 
+/** Whether a person may write in the read or the club: not while its leaders have muted them. A mute that has run out still comes with its past time. */
+export function useMayWrite(seat: W.MySeat): boolean {
+  const [now] = useState(() => Date.now());
+  return (seat.mutedUntil ?? 0) <= now;
+}
+
+/** Everyone in a read or a club; `first` is the page that came with the club's own. */
+export function useMembers(readId: string, first?: W.ReadPeoplePage) {
+  const list = useReadPeople(readId);
+  return {
+    list,
+    people: list.data?.pages.flatMap((p) => p.people) ?? first?.people ?? [],
+  };
+}
+
+/**
+ * A read's ratings as its page shows them: covered until the viewer has finished the book or asks (`reveal`). Null when there is
+ * nothing to show: before the end there is nothing to rate, but one someone already shared still counts.
+ */
+export function useRatings(readId: string) {
+  const [show, setShow] = useState(false);
+  const ratings = useReadRatings(readId, show).data;
+  if (!ratings) return null;
+  const { mine, finished, count } = ratings;
+  if (!finished && count === 0 && mine === null) return null;
+  return {
+    ...ratings,
+    rates: finished || mine !== null,
+    words: ratingsWords(ratings),
+    reveal: () => setShow(true),
+  };
+}
+
 /** The ratings readers shared with a read. `show` asks to see them before the viewer has finished the book. */
-export function useReadRatings(readId: string, show = false) {
+function useReadRatings(readId: string, show = false) {
   const api = useApi();
   return useSeededQuery({
     queryKey: [...keys.reads, "ratings", readId, show],

@@ -265,15 +265,16 @@ export default function ReadsScreen() {
         />
       )}
 
-      <ClubSheet
-        visible={making === "club"}
-        onClose={() => setMaking(null)}
-        onSaved={(club) => {
-          setMaking(null);
-          openTab("clubs");
-          router.push(clubPath(club.id) as never);
-        }}
-      />
+      {making === "club" ? (
+        <ClubSheet
+          onClose={() => setMaking(null)}
+          onSaved={(club) => {
+            setMaking(null);
+            openTab("clubs");
+            router.push(clubPath(club.id) as never);
+          }}
+        />
+      ) : null}
       <StartReadSheet
         visible={making === "read"}
         onClose={() => setMaking(null)}

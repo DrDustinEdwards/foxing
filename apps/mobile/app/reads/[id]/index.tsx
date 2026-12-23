@@ -3,7 +3,6 @@ import { personName, readLine } from "@foxing/client/read-words";
 import { chapterLine } from "@foxing/client/talk-words";
 import type * as W from "@foxing/types";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BuyLinks, Join, Welcome } from "@/components/reads/join";
 import { Line } from "@/components/reads/lead-ui";
@@ -18,7 +17,7 @@ import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { isNotFound } from "@/components/ui/error-state";
 import { clubPath } from "@/lib/club-words";
-import { useBookClubPage } from "@foxing/client/book-clubs";
+import { useBookClubPage, useMayWrite } from "@foxing/client/book-clubs";
 import { useSeatLink } from "@/lib/store";
 import { bookPath } from "@/lib/forum-words";
 
@@ -198,8 +197,8 @@ function SeatRead({ page }: { page: W.ReadSeatPage }) {
   const router = useRouter();
   const { read, seat, chapters } = page;
   const leads = page.leading !== null;
-  const [now] = useState(() => Date.now());
-  const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
+  const mayWrite = useMayWrite(seat);
+  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
   const { presence, connected } = useReadLive(read.id);
   const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
   return (

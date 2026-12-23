@@ -1,28 +1,23 @@
 // The ratings a read's people chose to share: your own first, then everyone's once you have finished the book or ask to see.
-import { useReadRatings, useShareRating } from "@foxing/client/book-clubs";
+import { useRatings, useShareRating } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { ratingsWords, starsWords } from "@foxing/client/talk-words";
+import { starsWords } from "@foxing/client/talk-words";
 import { RatingInput } from "capsomer/react/rating";
 import "capsomer/rating.css";
-import { useState } from "react";
 import { FormError } from "~/components/ui";
 
 export function Ratings({ readId }: { readId: string }) {
-  const [show, setShow] = useState(false);
-  const ratings = useReadRatings(readId, show).data;
+  const ratings = useRatings(readId);
   const share = useShareRating();
   if (!ratings) return null;
-  const { mine, shared, finished, count, open } = ratings;
-  // Before the end there is nothing to rate; a rating someone already shared still shows as a count.
-  if (!finished && count === 0 && mine === null) return null;
-  const words = ratingsWords(ratings);
+  const { mine, shared, rates, words, open, reveal } = ratings;
 
   return (
     <section className="cap-stack" data-gap="4">
       <h2 className="cap-title" data-size="4">
         Ratings
       </h2>
-      {finished || mine !== null ? (
+      {rates ? (
         <form
           className="cap-stack"
           data-gap="3"
@@ -51,7 +46,7 @@ export function Ratings({ readId }: { readId: string }) {
         <p className="cap-text" data-size="small" data-face="ui">
           {words}{" "}
           {open ? null : (
-            <button type="button" className="fx-club-sections-btn-2" onClick={() => setShow(true)}>
+            <button type="button" className="fx-club-sections-btn-2" onClick={reveal}>
               Show them
             </button>
           )}

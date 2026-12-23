@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMayWrite } from "@foxing/client/book-clubs";
 import { useReadLive, useReadPage } from "@foxing/client";
 import { views } from "@foxing/core";
 import type { ReadPageChapter, ReadPublicPage, ReadSeatPage } from "@foxing/types";
@@ -152,9 +152,8 @@ function SeatRead({ page, viewerId }: { page: ReadSeatPage; viewerId: string }) 
   const { read, seat, chapters } = page;
   const slug = read.slug ?? read.id;
   const leads = page.leading !== null;
-  // A mute that has run out still comes with its past time.
-  const [now] = useState(() => Date.now());
-  const canWrite = read.state !== "cancelled" && (seat.mutedUntil ?? 0) <= now; // codespell:ignore
+  const mayWrite = useMayWrite(seat);
+  const canWrite = read.state !== "cancelled" && mayWrite; // codespell:ignore
   const { presence, connected } = useReadLive(read.id);
 
   return (

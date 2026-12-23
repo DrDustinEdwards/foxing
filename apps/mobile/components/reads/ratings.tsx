@@ -1,7 +1,7 @@
 // The ratings a read's people chose to share: your own first, then everyone's once you have finished the book or ask to see.
-import { useReadRatings, useShareRating } from "@foxing/client/book-clubs";
+import { useRatings, useShareRating } from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
-import { ratingsWords, starsWords } from "@foxing/client/talk-words";
+import { starsWords } from "@foxing/client/talk-words";
 import { useState } from "react";
 import { View } from "react-native";
 import { HalfStarRow } from "@/components/book/rating-stars";
@@ -38,21 +38,17 @@ function MyRating({
 }
 
 export function Ratings({ readId }: { readId: string }) {
-  const [show, setShow] = useState(false);
-  const ratings = useReadRatings(readId, show).data;
+  const ratings = useRatings(readId);
   if (!ratings) return null;
-  const { mine, shared, finished, count, open } = ratings;
-  // Before the end there is nothing to rate; a rating someone already shared still shows as a count.
-  if (!finished && count === 0 && mine === null) return null;
-  const words = ratingsWords(ratings);
+  const { mine, shared, rates, words, open, reveal } = ratings;
   return (
     <View style={{ marginTop: 24, gap: 10 }}>
       <SectionLabel>Ratings</SectionLabel>
-      {finished || mine !== null ? (
+      {rates ? (
         <MyRating key={`${mine} ${shared}`} readId={readId} mine={mine} shared={shared} />
       ) : null}
       {words ? <Line>{words}</Line> : null}
-      {words && !open ? <Button label="Show them" quiet onPress={() => setShow(true)} /> : null}
+      {words && !open ? <Button label="Show them" quiet onPress={reveal} /> : null}
       {open?.ratings.map((r, i) => (
         <Line key={r.person?.id ?? i} tone="strong" size={14}>
           {personName(r.person)} · {starsWords(r.ratingHalf)}

@@ -110,20 +110,25 @@ export function usePosts(
       <Problem error={remove.error ?? pin.error} />
     </>
   );
+  const box = {
+    at,
+    // A book's forum takes words only.
+    photos: !page.read.bookSlug,
+    onDone: (isNew: boolean) => {
+      setWriting(null);
+      if (isNew) onSent?.();
+    },
+    onCancel: () => setWriting(null),
+  };
+  const editing = writing?.kind === "edit";
+  // The box for a new post stays, out of sight, while an old one is changed: what is half written in it is kept.
   const composer = page.canWrite ? (
-    <Composer
-      // A change starts from the post's own words; an answer keeps what is already in the box.
-      key={writing?.kind === "edit" ? writing.post.id : "new"}
-      at={at}
-      writing={writing}
-      // A book's forum takes words only.
-      photos={!page.read.bookSlug}
-      onDone={(isNew) => {
-        setWriting(null);
-        if (isNew) onSent?.();
-      }}
-      onCancel={() => setWriting(null)}
-    />
+    <>
+      {editing ? <Composer key={writing.post.id} {...box} writing={writing} /> : null}
+      <View style={{ display: editing ? "none" : "flex" }}>
+        <Composer {...box} writing={editing ? null : writing} />
+      </View>
+    </>
   ) : null;
   return { list, composer };
 }

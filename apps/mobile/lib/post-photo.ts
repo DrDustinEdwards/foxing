@@ -8,7 +8,7 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 const PHOTO_SIDE = 1600;
 
 /** The size that keeps the shape and brings the longest side down to the limit; null for a picture already within it. */
-export function shrunkSize(width: number, height: number) {
+function shrunkSize(width: number, height: number) {
   if (Math.max(width, height) <= PHOTO_SIDE) return null;
   return width >= height ? { width: PHOTO_SIDE } : { height: PHOTO_SIDE };
 }

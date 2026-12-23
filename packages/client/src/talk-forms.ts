@@ -144,10 +144,12 @@ export function pollInputFrom(
   if (options.length < 2) return "Give at least two choices.";
   // A yes or no is always one choice each.
   const voting = d.kind === "yesno" ? "single" : d.voting;
+  if (voting === "several" && !(d.most >= 2 && d.most <= options.length))
+    return "Let each person pick 2 or more, and no more than there are choices.";
   return {
     title: d.title.trim(),
     pollType: voting === "irv" ? "irv" : "single",
-    ...(voting === "several" && { maxChoices: d.most || 2 }),
+    ...(voting === "several" && { maxChoices: d.most }),
     options,
     ...(d.closesAt !== null && { closesAt: d.closesAt }),
   };

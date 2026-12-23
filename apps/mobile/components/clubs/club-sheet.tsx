@@ -11,29 +11,25 @@ import {
 } from "@foxing/client/club-form";
 import { pressed } from "@foxing/client/talk-words";
 import { type BookClubCard, type CreateBookClubInput, GENRES } from "@foxing/types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
-import { Check, Choice, Line, Problem, TextField } from "@/components/reads/lead-ui";
-import { JoiningFields } from "@/components/reads/read-fields";
-import { Button } from "@/components/ui/button";
+import { Check, Choice, Line, TextField } from "@/components/reads/lead-ui";
+import { JoiningFields, WhoFindsIt } from "@/components/reads/read-fields";
 import { FieldLabel } from "@/components/ui/form-field";
+import { FormSheet } from "@/components/ui/form-sheet";
 import { Pill } from "@/components/ui/pill";
-import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
-import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 
 /**
  * "Start a book club", or with `club` the club's own name and about as its leaders change them. A co-leader changes the about text
  * alone (`aboutOnly`).
  */
 export function ClubSheet({
-  visible,
   club,
   leading,
   aboutOnly,
   onClose,
   onSaved,
 }: {
-  visible: boolean;
   club?: BookClubCard;
   /** What only its leaders see of it: the rules, the questions, the welcome. */
   leading?: ClubLeading;
@@ -44,28 +40,11 @@ export function ClubSheet({
   const create = useCreateBookClub();
   const update = useUpdateBookClub();
   const write = club ? update : create;
-  const reset = write.reset;
-  // The club as the form found it, and as it is typed.
-  const [was, setWas] = useState(() => clubDraft(club, leading));
+  // The club as the form found it: one reread while the leader is typing does not reach the form.
+  const [was] = useState(() => clubDraft(club, leading));
   const [fields, setFields] = useState(was);
   const [problem, setProblem] = useState<string | null>(null);
   const edit = (change: Partial<ClubDraft>) => setFields({ ...fields, ...change });
-  const title = club ? "Edit the club" : "Start a book club";
-
-  // Resets when the sheet opens, and not when the club is reread while the leader is typing.
-  const [open, setOpen] = useState(visible);
-  if (open !== visible) {
-    setOpen(visible);
-    if (visible) {
-      const now = clubDraft(club, leading);
-      setWas(now);
-      setFields(now);
-      setProblem(null);
-    }
-  }
-  useEffect(() => {
-    if (visible) reset();
-  }, [visible, reset]);
 
   async function save() {
     const input = club ? clubChanges(fields, was) : newClubFrom(fields);
@@ -82,21 +61,14 @@ export function ClubSheet({
   }
 
   return (
-    <SheetScaffold
-      visible={visible}
+    <FormSheet
+      title={club ? "Edit the club" : "Start a book club"}
+      action={club ? "Save" : "Start the club"}
+      busy={write.pending}
+      disabled={!fields.name.trim()}
+      error={problem ?? write.error}
       onClose={onClose}
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
-      header={<SheetCloseBar onClose={onClose}>{title}</SheetCloseBar>}
-      footer={
-        <View style={{ gap: 8 }}>
-          <Problem error={problem ?? write.error} />
-          <Button
-            label={write.pending ? "Saving..." : club ? "Save" : "Start the club"}
-            disabled={write.pending || !fields.name.trim()}
-            onPress={() => void save()}
-          />
-        </View>
-      }
+      onSave={() => void save()}
     >
       {club ? null : (
         <Line size={14}>
@@ -122,15 +94,7 @@ export function ClubSheet({
       />
       {aboutOnly ? null : (
         <>
-          <Choice
-            label="Who can find it"
-            value={fields.visibility}
-            onChange={(visibility) => edit({ visibility })}
-            options={[
-              { value: "public", label: "Listed: anyone can find it" },
-              { value: "private", label: "Link only: people you send the link to" },
-            ]}
-          />
+          <WhoFindsIt value={fields.visibility} onChange={(visibility) => edit({ visibility })} />
           <View style={{ gap: 6 }}>
             <FieldLabel marginTop={0}>What you read</FieldLabel>
             <View className="flex-row flex-wrap" style={{ gap: 8 }}>
@@ -195,6 +159,6 @@ export function ClubSheet({
           </View>
         </>
       )}
-    </SheetScaffold>
+    </FormSheet>
   );
 }

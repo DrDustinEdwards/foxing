@@ -1,11 +1,6 @@
 import { useState } from "react";
-import {
-  useCancelOrder,
-  useLeaveRead,
-  useReadPeople,
-  useRefundOrder,
-  useUpdateSeat,
-} from "@foxing/client";
+import { useCancelOrder, useLeaveRead, useRefundOrder, useUpdateSeat } from "@foxing/client";
+import { useMembers } from "@foxing/client/book-clubs";
 import { SEAT_ROLE } from "@foxing/client/lead";
 import { money, personName, priceWords } from "@foxing/client/read-words";
 import { BELL, LEAVE_WORDS, progressWords } from "@foxing/client/talk-words";
@@ -25,8 +20,7 @@ export function Members({
   title: string;
   first?: ReadPeoplePage;
 }) {
-  const list = useReadPeople(readId);
-  const people = list.data?.pages.flatMap((p) => p.people) ?? first?.people ?? [];
+  const { list, people } = useMembers(readId, first);
   return (
     <section className="cap-stack" data-gap="4">
       <h2 className="cap-title" data-size="4">
