@@ -2,8 +2,16 @@
 // order like any other, opened by checkout.ts, paid by Stripe's event (order-events.ts), split and sent by the five-minute job
 // (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts.
 import type * as W from "@foxing/types";
-import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { GIVE_CENTS, MIN_CHARGE_CENTS, SEAT_HOLD_MS, periodDays, recurs } from "../billing";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  GIVE_CENTS,
+  MIN_CHARGE_CENTS,
+  SEAT_HOLD_MS,
+  periodDays,
+  recurs,
+  storeProduct,
+  storeProductCents,
+} from "../billing";
 import type { Db } from "../db";
 import type { ClubMemberRole } from "../enums";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
@@ -15,6 +23,7 @@ import {
   checkoutOpen,
   openCheckout,
   clubPage,
+  priceFor,
   requireOpenTo,
   sells,
   sellsFor,
@@ -55,6 +64,7 @@ async function sell(
         ...values,
         userId: buyer.userId,
         clubId: club.id,
+        provider: buyer.store ?? "stripe",
         currency: "usd",
         transfer: house ? "none" : "leader",
         createdAt: now,
@@ -216,16 +226,21 @@ export async function startMeetingCheckout(
   const [open] = mine;
   if (open && !fresh(open, now))
     await ordersRepo.setOrder(m.db, open.id, { status: "expired" }, "pending");
-  const dueCents = dueFor(
-    club,
-    meeting,
-    rows.filter((o) => o.userId !== buyer.userId),
-    now,
+  const share = meeting.costCents !== null;
+  // A shared cost, and a ticket to a meeting in a place, are for things outside the app, which the stores leave to a card.
+  const dueCents = priceFor(
+    buyer,
+    dueFor(
+      club,
+      meeting,
+      rows.filter((o) => o.userId !== buyer.userId),
+      now,
+    ),
+    share || !!(meeting.locationName || meeting.locationAddress),
   );
   const held = open && fresh(open, now) ? open : undefined;
   // What is left of a cost has changed since, while the first session can still be paid.
   if (held && held.amountCents !== dueCents) throw checkoutOpen();
-  const share = meeting.costCents !== null;
   return sell(m, buyer, club, ctx, {
     kind: "ticket",
     meetingId,
@@ -301,7 +316,7 @@ export async function startGiftCheckout(
   return sell(m, buyer, club, ctx, {
     kind: "gift",
     priceKind: club.priceKind,
-    amountCents: club.priceCents,
+    amountCents: priceFor(buyer, club.priceCents),
     giftCode: clubsRepo.generateJoinCode() + clubsRepo.generateJoinCode(),
     name: `A seat in ${club.name}, as a gift`,
   });
@@ -385,29 +400,6 @@ export async function claimGift(
   return { readId: club.id };
 }
 
-/** A gifted month or year of dues has run out: the seat it paid for ends, unless its reader has since paid for their own. */
-export async function endGiftedSeats(db: Db, now = new Date()): Promise<number> {
-  const over = await db
-    .select()
-    .from(orders)
-    .where(
-      and(
-        eq(orders.kind, "gift"),
-        eq(orders.status, "paid"),
-        isNotNull(orders.forUserId),
-        lt(orders.periodEnd, now),
-      ),
-    )
-    .limit(100);
-  for (const order of over) {
-    await ordersRepo.runBatch(db, [
-      ordersRepo.setOrderStmt(db, order.id, { status: ordersRepo.CANCELED }, ["paid"]),
-      ...boughtRepo.endStmts(db, order),
-    ]);
-  }
-  return over.length;
-}
-
 /** POST /reads/:id/give: a member gives the club or read an amount they choose. It buys nothing; only its leader can give it back. */
 export async function startGive(
   m: Money,
@@ -421,6 +413,9 @@ export async function startGive(
   if (!sells(club)) throw domainErrors.conflict("This club is not taking donations.");
   if (amountCents < GIVE_CENTS.min || amountCents > GIVE_CENTS.max)
     throw domainErrors.validation("Give between $1 and $500.");
+  // In a phone app the amounts on offer are the store's own prices.
+  if (buyer.store && storeProductCents(storeProduct(amountCents)) === null)
+    throw domainErrors.validation("Choose one of the amounts shown.");
   return sell(m, buyer, club, ctx, {
     kind: "give",
     priceKind: "once",

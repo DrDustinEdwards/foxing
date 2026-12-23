@@ -1,8 +1,10 @@
 // Plus, wherever it was bought: the one place the tier is written, and the orders a phone store's subscription makes.
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { orders, profiles } from "../schema";
 import { type Order, type Stmt, CANCELED } from "./orders";
+
+const STORES = ["apple", "google"];
 
 const plusTier = (userId: string) => sql`CASE WHEN EXISTS (
   SELECT 1 FROM orders WHERE user_id = ${userId} AND kind = 'plus' AND status IN ('paid', 'past_due')
@@ -41,7 +43,7 @@ export function moveStoreOrdersStmt(db: Db, from: string[], to: string): Stmt {
       and(
         inArray(orders.userId, from),
         eq(orders.kind, "plus"),
-        inArray(orders.provider, ["apple", "google"]),
+        inArray(orders.provider, STORES),
         sql`EXISTS (SELECT 1 FROM profiles WHERE id = ${to})`,
       ),
     );
@@ -111,9 +113,66 @@ export async function listLapsedStoreOrders(db: Db, before: Date): Promise<Order
     .where(
       and(
         eq(orders.kind, "plus"),
-        inArray(orders.provider, ["apple", "google"]),
+        inArray(orders.provider, STORES),
         inArray(orders.status, ["paid", "past_due"]),
         lt(orders.periodEnd, before),
+      ),
+    )
+    .limit(100);
+}
+
+// What a phone store sells besides Plus: a seat, dues, a gift, a donation or a ticket, each one payment that never renews.
+
+/** The order a store's sale pays for: the buyer's newest one at that price in that store that no sale has paid yet. */
+export async function storeOrderToPay(db: Db, userId: string, provider: string, cents: number) {
+  const [row] = await db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.userId, userId),
+        eq(orders.provider, provider),
+        eq(orders.amountCents, cents),
+        ne(orders.kind, "plus"),
+        isNull(orders.providerRef),
+        inArray(orders.status, ["pending", "expired"]),
+      ),
+    )
+    .orderBy(desc(orders.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** When the month or year a reader bought in a phone app for this seat runs out; null when no such purchase is paid. */
+export async function storeSeatEnd(db: Db, clubId: string, userId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ end: sql<number | null>`max(${orders.periodEnd})` })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.clubId, clubId),
+        eq(orders.userId, userId),
+        eq(orders.kind, "seat"),
+        eq(orders.status, "paid"),
+        inArray(orders.provider, STORES),
+      ),
+    );
+  return row?.end ? new Date(row.end) : null;
+}
+
+/** Paid orders whose time has run out with nothing to renew them: a claimed gift of a month or year, and a seat bought in a phone app. */
+export async function listPaidTimeOver(db: Db, now: Date): Promise<Order[]> {
+  return db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "paid"),
+        lt(orders.periodEnd, now),
+        or(
+          and(eq(orders.kind, "gift"), isNotNull(orders.forUserId)),
+          and(eq(orders.kind, "seat"), inArray(orders.provider, STORES)),
+        ),
       ),
     )
     .limit(100);

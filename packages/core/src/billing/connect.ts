@@ -24,7 +24,8 @@ export interface ConnectClient {
     accountId: string;
     amountCents: number;
     currency: string;
-    chargeId: string;
+    /** Null for money that did not come by card: the transfer is paid from Foxing's balance and carries `group` itself. */
+    chargeId: string | null;
     orderId: string;
     idempotencyKey: string;
   }): Promise<{ id: string }>;
@@ -91,7 +92,7 @@ export function connectCalls(call: StripeCall): ConnectClient {
           amount: a.amountCents,
           currency: a.currency,
           destination: a.accountId,
-          source_transaction: a.chargeId,
+          ...(a.chargeId ? { source_transaction: a.chargeId } : { transfer_group: a.group }),
           metadata: { order_id: a.orderId },
         },
         { idempotencyKey: a.idempotencyKey },

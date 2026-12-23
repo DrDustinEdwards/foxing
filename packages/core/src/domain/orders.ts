@@ -17,13 +17,15 @@ import {
   tierForStatus,
 } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
+import { boughtRepo, clubsRepo, ordersRepo, plusRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import {
+  type Buyer,
   type OpenedCheckout,
   claimOrder,
+  priceFor,
   openCheckout,
   clubPage,
   requireOpenTo,
@@ -34,7 +36,7 @@ import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
 export type Money = { db: Db; client: BillingClient };
-export type Buyer = { userId: string; email: string };
+export type { Buyer };
 
 export { APPROVED_PAY_MS };
 
@@ -196,7 +198,9 @@ export async function startSeatCheckout(
     clubId,
     priceKind: club.priceKind,
     seatCount,
-    amountCents: club.priceCents * seatCount,
+    // A class is its school's or its leader's to pay for, on the website.
+    amountCents: priceFor(buyer, club.priceCents * seatCount, group),
+    provider: buyer.store ?? "stripe",
     currency: "usd",
     // The leader who pays for their own class is not then paid for it.
     transfer: house || (group && leads && !input.invoice) ? "none" : "leader",
@@ -232,8 +236,13 @@ export async function startSeatCheckout(
     }
   }
 
+  // A month or year bought in a phone app does not renew by itself: its reader buys the next one, which starts when this one ends.
+  const again =
+    !!buyer.store &&
+    seat?.status === "active" &&
+    (await plusRepo.storeSeatEnd(m.db, clubId, buyer.userId)) !== null;
   if (!group) {
-    if (leads || seat?.status === "active" || seat?.status === "past_due")
+    if (leads || (seat?.status === "active" && !again) || seat?.status === "past_due")
       throw domainErrors.conflict("You already have a seat in this read.");
     if (seat?.status === "banned") throw domainErrors.forbidden("You were removed from this read.");
     // Approval comes first; the leader's yes is what moves the seat to pending_payment.
@@ -246,7 +255,7 @@ export async function startSeatCheckout(
       throw domainErrors.paymentRequired("The leader has to approve you before you pay.");
   }
   const claimed = await claimOrder(m.db, { ...order, userId: buyer.userId }, now);
-  if (!group) {
+  if (!group && !again) {
     const held = await ordersRepo.holdSeat(m.db, {
       clubId,
       userId: buyer.userId,
@@ -296,6 +305,8 @@ export async function cancelOrder(m: Money, userId: string, orderId: string): Pr
 export async function refund(m: Money, order: Order, by: RefundAsk, now: Date): Promise<number> {
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);
   const cents = await refundable(m.db, order, payment ?? null, by, now);
+  if (cents > 0 && order.provider !== "stripe")
+    logEvent("billing_store_refund_owed", { orderId: order.id, cents }, { level: "error" });
   if (cents > 0 && payment?.stripePaymentIntentId) {
     const total = payment.refundedCents + cents;
     await m.client.createRefund({
@@ -321,6 +332,11 @@ export async function refundOrder(m: Money, userId: string, orderId: string): Pr
   const leads = club?.creatorId === userId;
   if (!order || (order.userId !== userId && !leads))
     throw domainErrors.notFound("Order not found.");
+  // A store's sale is the store's to give back: Foxing never holds its buyer's card.
+  if (order.provider !== "stripe")
+    throw domainErrors.conflict(
+      `This was bought in the app, so ${order.provider === "apple" ? "Apple" : "Google"} gives the refund.`,
+    );
   const by = leads ? "leader" : "buyer";
   const now = new Date();
   const [payment] = await ordersRepo.listPayments(m.db, [order.id]);

@@ -240,7 +240,7 @@ export async function sumAwaitingReversal(db: Db, leaderId: string | null, accou
  * left out, so it never holds up the rest; it comes back the day Stripe says the leader's account works. So is one whose order
  * was closed: it bought nothing and is going back to its buyer. So is one a bank is disputing, until the bank decides.
  */
-export async function listUnsettledPayments(db: Db, limit: number) {
+export async function listUnsettledPayments(db: Db, limit: number, now: Date) {
   return db
     .select({ payment: orderPayments, order: orders })
     .from(orderPayments)
@@ -251,6 +251,7 @@ export async function listUnsettledPayments(db: Db, limit: number) {
         isNull(orderPayments.settledAt),
         isNull(orderPayments.disputedCents),
         ne(orders.status, "expired"),
+        or(isNull(orderPayments.payableAt), lte(orderPayments.payableAt, now)),
         or(
           isNull(orderPayments.leaderId),
           eq(leaderAccounts.status, "enabled"),

@@ -1,6 +1,13 @@
 // A club's money: dues, a meeting's ticket or shared cost, a seat given to someone else, a donation, and who may see the earnings.
 import type * as W from "@foxing/types";
-import { clubMoneyDomain, eraseAccountData, paymentsRepo, schema, seatBilling } from "@foxing/core";
+import {
+  clubMoneyDomain,
+  endPaidTime,
+  eraseAccountData,
+  paymentsRepo,
+  schema,
+  seatBilling,
+} from "@foxing/core";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -497,8 +504,8 @@ describe("a seat given to someone else", () => {
     const end = (await orderOf(orderId)).periodEnd?.getTime() ?? 0;
     expect(end).toBeGreaterThan(Date.now() + 364 * DAY);
 
-    expect(await clubMoneyDomain.endGiftedSeats(db(), new Date(end - DAY))).toBe(0);
-    expect(await clubMoneyDomain.endGiftedSeats(db(), new Date(end + DAY))).toBe(1);
+    expect(await endPaidTime(db(), new Date(end - DAY))).toBe(0);
+    expect(await endPaidTime(db(), new Date(end + DAY))).toBe(1);
     expect((await seatOf("c1", "bob"))?.status).toBe("ended");
   });
 
