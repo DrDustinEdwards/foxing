@@ -13,7 +13,7 @@ import {
 } from "@foxing/client";
 import type { GoalWithProgress, LibraryEntry, Shelf, ShelfStatus, Streak } from "@foxing/types";
 import { type ReactNode, useState } from "react";
-import { Link } from "capsomer/react/link";
+import { ButtonLink, Link } from "capsomer/react/link";
 import { Meter } from "capsomer/react/meter";
 import "capsomer/meter.css";
 import { Tabs, TabsList, TabsTrigger } from "capsomer/react/tabs";
@@ -70,9 +70,19 @@ export default function Library({ loaderData }: Route.ComponentProps) {
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <h1 className="cap-title" data-size="1">
-          Your library
-        </h1>
+        <div className="cap-spread" data-gap="4" data-align="end">
+          <h1 className="cap-title" data-size="1">
+            Your library
+          </h1>
+          <div className="cap-cluster" data-gap="3">
+            <ButtonLink to="/import" className="cap-keep">
+              Import
+            </ButtonLink>
+            <ButtonLink to="/diary" className="cap-keep">
+              Diary
+            </ButtonLink>
+          </div>
+        </div>
         <UploadBook />
 
         <div className="fx-library-grid">

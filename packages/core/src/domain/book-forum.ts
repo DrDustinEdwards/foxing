@@ -2,7 +2,7 @@
 // the first time the page is asked for, so its threads, posts, reports and blocks are the reads' own (read-talk.ts) and the gate
 // decides who sees what (read-gate.ts). The row belongs to Foxing's own account, never to the reader who happened to arrive first.
 import type * as W from "@foxing/types";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import type { Book } from "../repositories/catalog/books";
 import { clubPosts, clubThreads, clubs, user } from "../schema";
@@ -71,7 +71,11 @@ export async function forumPage(
       .from(clubThreads)
       .leftJoin(
         clubPosts,
-        and(eq(clubPosts.threadId, clubThreads.id), eq(clubPosts.isRemoved, false)),
+        and(
+          eq(clubPosts.threadId, clubThreads.id),
+          eq(clubPosts.isRemoved, false),
+          isNull(clubPosts.heldAt),
+        ),
       )
       .where(and(eq(clubThreads.clubId, forumId), sql`${clubThreads.chapterId} is not null`))
       .groupBy(clubThreads.chapterId),

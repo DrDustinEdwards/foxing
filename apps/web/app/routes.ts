@@ -42,6 +42,12 @@ export default [
 
   route("read/:slug", "routes/read.tsx"),
 
+  // Merch. Each page answers 404 until the shop is open (core shop/).
+  route("shop", "routes/shop.tsx"),
+  route("shop/thanks", "routes/shop-thanks.tsx"),
+  route("shop/item/:id", "routes/shop-item.tsx"),
+  route("shop/:theme", "routes/shop.tsx", { id: "routes/shop-theme" }),
+
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("accessibility", "routes/accessibility.tsx"),
@@ -65,6 +71,7 @@ export default [
     route("me", "routes/me.tsx"),
     route("settings", "routes/settings.tsx"),
     route("library", "routes/library.tsx"),
+    route("import", "routes/import.tsx"),
     route("shelves/:id", "routes/shelf-detail.tsx"),
     route("reads", "routes/reads.tsx"),
     route("reads/new", "routes/read-new.tsx"),
@@ -82,6 +89,9 @@ export default [
     route("clubs/:slug", "routes/club-detail.tsx"),
     route("clubs/:slug/t/:threadId", "routes/club-redirect.ts"),
     route("join/:code", "routes/join-code.tsx"),
+    route("write", "routes/write.tsx"),
+    route("write/new", "routes/write-new.tsx"),
+    route("write/:id", "routes/write-release.tsx"),
     route("feed", "routes/feed.tsx"),
     route("people", "routes/people.tsx"),
     route("diary/new", "routes/diary-new.tsx"),

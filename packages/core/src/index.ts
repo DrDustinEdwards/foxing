@@ -13,4 +13,5 @@ export type * from "./companion";
 export * as billing from "./billing";
 export type * from "./billing";
 export * as push from "./push";
+export * as shop from "./shop";
 export type * from "./push";

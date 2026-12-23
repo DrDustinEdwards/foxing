@@ -9,7 +9,7 @@ import "capsomer/rating.css";
 import { formatDate } from "capsomer/behavior/time";
 import { CoverImage } from "~/components/cover-image";
 import { PageShell } from "~/components/page-shell";
-import { Container, EmptyState, PageHeader } from "~/components/ui";
+import { Container, EmptyState, PageHeader, Waiting } from "~/components/ui";
 import { cloudflareContext } from "~/context";
 import { requireProfile } from "~/lib/profile.server";
 import type { Route } from "./+types/diary";
@@ -227,6 +227,7 @@ function EntryCard({ entry: e, reread }: { entry: OwnDiaryEntry; reread: boolean
           <VisibilityBadge visibility={e.visibility} />
         </div>
         {e.review?.trim() ? <p className="fx-diary-text">{e.review}</p> : null}
+        <Waiting held={e.held} />
         <Link to={`/diary/${e.id}/edit`} className="fx-diary-link-2">
           Edit
         </Link>

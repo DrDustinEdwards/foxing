@@ -35,6 +35,8 @@ export interface DiaryEntry {
   containsSpoilers: boolean;
   visibility: Visibility;
   logDate: number | null;
+  /** The screen is holding it for a person to look at: only its writer is sent it, and sees it marked as waiting. */
+  held?: boolean;
 }
 
 export interface ListSummary {

@@ -1,7 +1,6 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
   keys,
-  useConfirmAdult,
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
@@ -16,6 +15,7 @@ import { View } from "react-native";
 import { Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
+import { useConfirmAdultHere } from "@/lib/store-age";
 import { stripeUrlOrNull } from "@/lib/web-url";
 
 const dayText = (at: number) =>
@@ -59,7 +59,7 @@ function Paid() {
 
 function Payouts({ adult }: { adult: boolean }) {
   const queryClient = useQueryClient();
-  const confirmAdult = useConfirmAdult();
+  const confirmAdult = useConfirmAdultHere();
   const account = useLeaderAccount();
   const onboarding = useLeaderOnboarding();
   const dashboard = useLeaderDashboard();
@@ -91,7 +91,7 @@ function Payouts({ adult }: { adult: boolean }) {
           <Button
             label="I am 18 or over"
             disabled={confirmAdult.pending}
-            onPress={() => confirmAdult.fire()}
+            onPress={() => void confirmAdult.fire()}
           />
           <Problem error={confirmAdult.error} />
         </View>

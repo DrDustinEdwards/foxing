@@ -69,11 +69,13 @@ export function useBookClubPage<S extends W.BookClubPage | undefined = undefined
   idOrSlug: string,
   seed?: S,
   code?: string,
+  enabled = true,
 ) {
   const api = useApi();
   return useSeededQuery(
     {
       queryKey: keys.bookClubPage(idOrSlug, code),
+      enabled,
       queryFn: () =>
         api.get<W.BookClubPage>(`/clubs/${enc(idOrSlug)}${code ? `?code=${enc(code)}` : ""}`),
     },

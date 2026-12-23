@@ -1,18 +1,9 @@
 import { SheetCloseBar } from "@/components/ui/sheet-close-bar";
-import { useBookChapters, useCompanion, useCreateThread } from "@foxing/client";
+import { useCompanion, useCreatePost } from "@foxing/client";
 import { useCallback, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ActivityIndicator,
-  ScrollView,
-  Switch,
-} from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
 import { Sparkle, ArrowsClockwise } from "phosphor-react-native";
 import { FieldLabel, SheetError } from "@/components/ui/form-field";
-import { Pill } from "@/components/ui/pill";
 import { SheetScaffold } from "@/components/ui/sheet-scaffold";
 import { CompanionStatus } from "@/components/reader/companion-status";
 import { useColors } from "@/constants/colors";
@@ -21,83 +12,59 @@ import { inputStyle } from "@/components/ui/form-field";
 
 interface DiscussionStarterSheetProps {
   visible: boolean;
-  clubId: string;
-  bookTitle: string | null;
-  bookId: string | null;
+  readId: string;
+  bookId: string;
+  chapterId: string;
+  /** The chapter's own thread: the questions are posted there, behind the chapter's lock, and never in the read's open talk. */
+  threadId: string;
   onClose: () => void;
-  onPosted?: (threadId: string) => void;
 }
 
 export function DiscussionStarterSheet({
   visible,
-  clubId,
-  bookTitle,
+  readId,
   bookId,
+  chapterId,
+  threadId,
   onClose,
-  onPosted,
 }: DiscussionStarterSheetProps) {
   const colors = useColors();
   const companion = useCompanion();
-  const createThread = useCreateThread();
-  const resetCreateThread = createThread.reset;
+  const createPost = useCreatePost();
+  const resetCreatePost = createPost.reset;
   const generating = companion.pending;
-  const posting = createThread.pending;
-  const [title, setTitle] = useState("");
+  const posting = createPost.pending;
   const [opening, setOpening] = useState("");
-  const [hasSpoilers, setHasSpoilers] = useState(false);
   const error = companion.planRequired
-    ? "Discussion starters come with Plus. You can still write your own starter below."
+    ? "Drafted questions come with Plus. You can still write your own below."
     : companion.error
-      ? `${companion.error} You can still write your own starter below.`
-      : createThread.error
-        ? "Couldn't post the thread. Check that you're a member."
-        : null;
-
-  // The questions are for one chapter, which the leader picks; the server refuses a request without it.
-  const chapters = useBookChapters(bookId ?? "").data?.chapters.filter((c) => c.isBody) ?? [];
-  const [forChapterId, setForChapterId] = useState<string | null>(null);
+      ? `${companion.error} You can still write your own below.`
+      : createPost.error;
 
   const { run } = companion;
-  const generate = useCallback(
-    async (chapterId: string) => {
-      if (!bookId) return;
-      setForChapterId(chapterId);
-      setOpening("");
-      const answer = await run({
-        action: "discussion_starter",
-        bookId,
-        readId: clubId,
-        forChapterId: chapterId,
-      });
-      if (answer) setOpening(answer.trim());
-    },
-    [bookId, clubId, run],
-  );
+  const generate = useCallback(async () => {
+    setOpening("");
+    const answer = await run({
+      action: "discussion_starter",
+      bookId,
+      readId,
+      forChapterId: chapterId,
+    });
+    if (answer) setOpening(answer.trim());
+  }, [bookId, chapterId, readId, run]);
 
   useEffect(() => {
     if (visible) {
-      // oxlint-disable-next-line react/set-state-in-effect -- resets the sheet each time it opens
-      setTitle(bookTitle ? `Discussion: ${bookTitle}` : "");
-      setOpening("");
-      setHasSpoilers(false);
-      setForChapterId(null);
-      resetCreateThread();
+      resetCreatePost();
+      // oxlint-disable-next-line react/set-state-in-effect -- a fresh draft each time the sheet opens
+      void generate();
     }
-  }, [visible, bookTitle, resetCreateThread]);
+  }, [visible, generate, resetCreatePost]);
 
   const post = useCallback(async () => {
-    if (!title.trim() || !opening.trim() || posting) return;
-    const res = await createThread.run({
-      readId: clubId,
-      title: title.trim(),
-      body: opening.trim(),
-      hasSpoilers,
-    });
-    if (res) {
-      onPosted?.(res.thread.id);
-      onClose();
-    }
-  }, [clubId, createThread, hasSpoilers, onClose, onPosted, opening, posting, title]);
+    if (!opening.trim() || posting) return;
+    if (await createPost.run({ readId, threadId, content: opening.trim() })) onClose();
+  }, [createPost, onClose, opening, posting, readId, threadId]);
 
   return (
     <SheetScaffold
@@ -109,7 +76,7 @@ export function DiscussionStarterSheet({
           <View className="flex-row items-center gap-2">
             <Sparkle color={colors.brandUi} size={16} weight="regular" />
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textSecondary }}>
-              AI Discussion Starter
+              Questions drafted by AI
             </Text>
           </View>
         </SheetCloseBar>
@@ -119,10 +86,10 @@ export function DiscussionStarterSheet({
           <Pressable
             accessibilityRole="button"
             onPress={() => void post()}
-            disabled={!title.trim() || !opening.trim() || posting}
+            disabled={!opening.trim() || posting}
             className="px-5 py-2 rounded-full"
             style={{
-              backgroundColor: title.trim() && opening.trim() ? colors.brandUi : colors.bgDisabled,
+              backgroundColor: opening.trim() ? colors.brandUi : colors.bgDisabled,
               opacity: posting ? 0.7 : 1,
             }}
           >
@@ -130,46 +97,13 @@ export function DiscussionStarterSheet({
               <ActivityIndicator color={colors.textOnBrand} size="small" />
             ) : (
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand }}>
-                Post thread
+                Post to the chapter's talk
               </Text>
             )}
           </Pressable>
         </View>
       }
     >
-      {bookTitle ? null : (
-        <Text
-          style={{
-            fontFamily: Fonts.body,
-            fontSize: 13,
-            color: colors.textTertiary,
-            marginBottom: 16,
-          }}
-        >
-          No current book set, generation will fail until the club picks one.
-        </Text>
-      )}
-
-      {chapters.length > 0 ? (
-        <>
-          <FieldLabel>Draft questions for</FieldLabel>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
-          >
-            {chapters.map((c) => (
-              <Pill
-                key={c.id}
-                label={c.title}
-                active={forChapterId === c.id}
-                onPress={() => void generate(c.id)}
-              />
-            ))}
-          </ScrollView>
-        </>
-      ) : null}
-
       {generating ? (
         <View style={{ paddingVertical: 32, alignItems: "center" }}>
           <ActivityIndicator color={colors.brandUi} />
@@ -181,22 +115,12 @@ export function DiscussionStarterSheet({
               marginTop: 8,
             }}
           >
-            Drafting a starter…
+            Drafting questions…
           </Text>
         </View>
       ) : (
         <>
-          <FieldLabel>Title</FieldLabel>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Thread title"
-            placeholderTextColor={colors.textTertiary}
-            style={inputStyle(colors)}
-            maxLength={120}
-          />
-
-          <FieldLabel>Opening post</FieldLabel>
+          <FieldLabel>Questions</FieldLabel>
           <TextInput
             value={opening}
             onChangeText={setOpening}
@@ -206,27 +130,15 @@ export function DiscussionStarterSheet({
             style={{ ...inputStyle(colors), height: 180, textAlignVertical: "top" }}
           />
 
-          <View className="flex-row items-center justify-between mt-3 p-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-              Mark as containing spoilers
-            </Text>
-            <Switch
-              value={hasSpoilers}
-              onValueChange={setHasSpoilers}
-              trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
-            />
-          </View>
-
           <Pressable
             accessibilityRole="button"
-            onPress={() => forChapterId && void generate(forChapterId)}
-            disabled={!forChapterId}
+            onPress={() => void generate()}
             className="flex-row items-center justify-center gap-2 mt-4 py-2 rounded-full border"
             style={{ borderColor: colors.borderInteractive }}
           >
             <ArrowsClockwise color={colors.textPrimary} size={14} />
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-              Re-generate
+              Draft again
             </Text>
           </Pressable>
         </>

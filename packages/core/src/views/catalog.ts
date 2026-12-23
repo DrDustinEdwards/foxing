@@ -149,7 +149,8 @@ export async function bookPage(
   affiliate: AffiliateConfig = {},
 ): Promise<W.BookPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  if (!book) return null;
+  // A release has no public page: it is found through the reads of it.
+  if (!book || book.sourceType === "release") return null;
 
   const [awards, related, byAuthor, nextInSeries, cached, reviewed, reads, popular, readerCount] =
     await Promise.all([
@@ -232,7 +233,10 @@ export async function readerPage(
   idOrSlug: string,
 ): Promise<W.ReaderPage | null> {
   const book = await catalogRepo.getBookByIdOrSlug(db, idOrSlug);
-  if (!book || !book.epubUrl || !(await bookAccess(db, userId, book))) return null;
+  // A release stores no manifest: the reader's file route makes one for each viewer.
+  const epubUrl =
+    book?.epubUrl ?? (book?.sourceType === "release" ? `reader/${book.slug}/manifest.json` : null);
+  if (!book || !epubUrl || !(await bookAccess(db, userId, book))) return null;
   const [userBook, shareableClubs] = userId
     ? await Promise.all([
         libraryRepo.getUserBook(db, userId, book.id),
@@ -245,7 +249,7 @@ export async function readerPage(
       slug: book.slug,
       title: book.title,
       author: book.author,
-      epubUrl: book.epubUrl,
+      epubUrl,
       language: book.language,
     },
     initialLocator: (userBook?.progress as W.Locator | null | undefined) ?? null,

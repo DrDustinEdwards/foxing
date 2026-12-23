@@ -1,11 +1,17 @@
 // emit(db, event, actor, payload) writes activity_events and/or notifications in one D1 batch. Events are emitted ONLY on core
 // write paths, never by clients, so web and mobile feeds stay in parity.
 import type { BatchItem } from "drizzle-orm/batch";
+import type { StructuredCaller } from "../companion/client";
 import type { Db } from "../db";
 import { activityEvents, notifications } from "../schema";
 import type { ActivityType, NotificationType } from "../enums";
 
-export type EventActor = { userId: string; timezone?: string | null };
+/** `screen` is the request's model caller for the screen on shared writing (domain/screen.ts); without one the word filter alone decides. */
+export type EventActor = {
+  userId: string;
+  timezone?: string | null;
+  screen?: StructuredCaller | null;
+};
 
 type ActivityWrite = {
   type: ActivityType;
@@ -54,6 +60,22 @@ const handlers: EventHandlers = {
   "library.status.finished": (_actor, payload) => {
     const { bookId, title } = payload as { bookId: string; title: string };
     return { activity: { type: "finished_book", bookId, data: { title }, visibility: "public" } };
+  },
+
+  "goal.met": (actor, payload) => {
+    const { goalId, target } = payload as { goalId: string; target: number };
+    return {
+      notifications: [
+        {
+          userId: actor.userId,
+          type: "goal_met",
+          title: "Goal reached",
+          body: `You reached your goal of ${target} ${target === 1 ? "book" : "books"}.`,
+          // Once for a goal at this target: a book shelved again as finished does not say it twice, a raised target can.
+          dedupeKey: `goal:${goalId}:${target}`,
+        },
+      ],
+    };
   },
 
   // (no DB reads), so the domain layer loads active members and hands them here.

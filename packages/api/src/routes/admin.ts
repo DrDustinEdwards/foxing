@@ -7,6 +7,7 @@ import {
   CATALOG_CHECK_NAMES,
   catalogRepo,
   deleteAccount,
+  releasesDomain,
   uploadFilesOf,
   safetyRepo,
   webUrl,
@@ -16,7 +17,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 import { errors } from "../error";
-import { parseJson } from "../http";
+import { parseJson, parseOptionalJson } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
 import { audit, requireAdmin } from "./admin-shared";
@@ -341,11 +342,24 @@ adminRoutes.post("/admin/clubs/:id/verify", rateLimit("write"), async (c) => {
 });
 
 adminRoutes.post("/admin/reports/:id", rateLimit("write"), async (c) => {
-  requireAdmin(c);
+  const admin = requireAdmin(c);
   const id = c.req.param("id");
   const { status } = await parseJson(c, z.object({ status: z.enum(["actioned", "dismissed"]) }));
-  found(await safetyRepo.closeReport(c.get("db"), id, status));
+  found(await safetyRepo.closeReport(c.get("db"), id, status, admin.id));
   await audit(c, `report.${status}`, { id });
+  return c.json({ ok: true });
+});
+
+// Closes a release's files to everyone at once: a rights complaint, or text that breaks the terms.
+adminRoutes.post("/admin/releases/:id/withdraw", rateLimit("write"), async (c) => {
+  requireAdmin(c);
+  const id = c.req.param("id");
+  const { reason } = await parseOptionalJson(
+    c,
+    z.object({ reason: z.string().max(500).optional() }),
+  );
+  found(await releasesDomain.withdrawReleaseAsAdmin(c.get("db"), id));
+  await audit(c, "release.withdraw", { id, reason });
   return c.json({ ok: true });
 });
 

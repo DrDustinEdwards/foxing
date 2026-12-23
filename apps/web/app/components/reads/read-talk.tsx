@@ -6,7 +6,7 @@ import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { FormError } from "~/components/ui";
+import { FormError, Waiting } from "~/components/ui";
 import { toField } from "~/lib/read-form";
 
 export function ThreadsSection({
@@ -126,6 +126,7 @@ export function ThreadsSection({
                   <p className="cap-text" data-tone="ink" data-face="ui">
                     {t.title}
                   </p>
+                  <Waiting held={t.held} />
                 </div>
               </Link>
             </li>

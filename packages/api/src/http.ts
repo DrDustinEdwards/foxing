@@ -12,7 +12,14 @@ export function requireSession(c: Context<Env>): SessionUser {
 
 export function actorOf(c: Context<Env>) {
   const session = requireSession(c);
-  return { session, actor: { userId: session.id, timezone: c.get("profile")?.timezone } };
+  return {
+    session,
+    actor: {
+      userId: session.id,
+      timezone: c.get("profile")?.timezone,
+      screen: c.get("structuredCompanion"),
+    },
+  };
 }
 
 /** The ceiling for an /api/v1 JSON body: far past a journal post or a 20,000-character review. */
@@ -54,4 +61,16 @@ export function parseOptionalJson<S extends z.ZodTypeAny>(
   schema: S,
 ): Promise<z.infer<S>> {
   return readJsonWith(c.req.raw, schema, { max: BODY_MAX_BYTES, empty: {} });
+}
+
+/** A file sent as the raw request body, read to `max` as it arrives: a missing or false Content-Length cannot get past it. 413 over it. */
+export async function readFile(c: Context<Env>, max: number): Promise<ArrayBuffer> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of c.req.raw.body ?? []) {
+    size += chunk.byteLength;
+    if (size > max) throw errors.tooLarge();
+    chunks.push(chunk);
+  }
+  return new Blob(chunks).arrayBuffer();
 }

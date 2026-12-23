@@ -1,5 +1,5 @@
 // What a profile shows of a person's highlights. Notes are saved, changed and listed for their readers in domain/read-notes.ts and note-lists.ts.
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, isNull } from "drizzle-orm";
 import type { Db } from "../db";
 import { annotations, books } from "../schema";
 
@@ -67,6 +67,7 @@ export async function listPublicHighlights(
         eq(annotations.userId, userId),
         eq(annotations.type, "highlight"),
         eq(annotations.visibility, "public"),
+        isNull(annotations.heldAt),
       ),
     )
     .orderBy(desc(annotations.createdAt))

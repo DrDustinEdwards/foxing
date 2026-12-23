@@ -32,6 +32,7 @@ function request(args: companion.CompanionCallArgs) {
     system: args.system,
     messages: args.messages,
     ...(args.model === MODEL_IDS.fast ? {} : { output_config: { effort: "low" } }),
+    ...(args.thinking === false ? { thinking: { type: "disabled" as const } } : {}),
   };
 }
 
@@ -57,6 +58,7 @@ export function anthropicStructured(env: Env): companion.StructuredCaller | null
   return async (args, schema) => {
     const result = await structured(env, APP, request(args), schema, {
       feature: args.feature,
+      timeoutMs: args.timeoutMs,
       onResult: outcome(env),
     });
     if (!result.ok) throw failed(result);
