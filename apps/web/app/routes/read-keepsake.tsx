@@ -5,7 +5,6 @@ import type { ReadNote } from "@foxing/types";
 import { Link } from "capsomer/react/link";
 import { PageShell } from "~/components/page-shell";
 import { Container, EmptyState } from "~/components/ui";
-import { cloudflareContext } from "~/context";
 import { gated, seatViewer } from "~/lib/read-talk.server";
 import { noindexPageMeta } from "~/lib/seo";
 import { personName } from "@foxing/client/read-words";

@@ -30,6 +30,7 @@ import {
   clubPollVotes,
   clubPolls,
   clubPosts,
+  conversations,
   messages,
   clubThreads,
   clubs,
@@ -145,6 +146,23 @@ const REGISTRY: Entry[] = [
   ),
   byColumn("clubPollVotes", clubPollVotes, clubPollVotes.userId),
   byColumn("clubMeetingRsvps", clubMeetingRsvps, clubMeetingRsvps.userId),
+  // Who they talked with and when. Whether the other reader declined or has read it is not told, here as in the app.
+  {
+    ...byEitherColumn("conversations", conversations, conversations.userA, conversations.userB),
+    select: (db, userId) =>
+      db
+        .select({
+          id: conversations.id,
+          userA: conversations.userA,
+          userB: conversations.userB,
+          requestedBy: conversations.requestedBy,
+          acceptedAt: conversations.acceptedAt,
+          lastMessageAt: conversations.lastMessageAt,
+          createdAt: conversations.createdAt,
+        })
+        .from(conversations)
+        .where(or(eq(conversations.userA, userId), eq(conversations.userB, userId))),
+  },
   // What the reader sent. What was sent to them is the other reader's.
   byColumn("messages", messages, messages.senderId),
   byColumn("clubPosts", clubPosts, clubPosts.authorId),
