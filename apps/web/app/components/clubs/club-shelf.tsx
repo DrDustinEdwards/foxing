@@ -1,7 +1,11 @@
 // A book club's shelf: the books it wants to read with each one's pitch, books that fit its members, its goal, its record and what
 // is coming up. Members only.
-import { useCreatePoll } from "@foxing/client";
-import { useAddWanted, useClubShelf, useRemoveWanted } from "@foxing/client/book-clubs";
+import {
+  useAddWanted,
+  useClubShelf,
+  useWantList,
+  type WantListProps,
+} from "@foxing/client/book-clubs";
 import { personName } from "@foxing/client/read-words";
 import { pollFromWanted } from "@foxing/client/talk-forms";
 import { bestWords, COMING_UP, goalWords, recordWords } from "@foxing/client/talk-words";
@@ -59,20 +63,8 @@ function AddWanted({ clubId }: { clubId: string }) {
 }
 
 /** The left column: the want list, with its poll button, and the books that fit the club. */
-export function ClubWantList({
-  clubId,
-  canWrite,
-  canPoll,
-}: {
-  clubId: string;
-  canWrite: boolean;
-  /** May start a poll: the club's leader can keep that from members. */
-  canPoll: boolean;
-}) {
-  const shelf = useClubShelf(clubId).data;
-  const add = useAddWanted();
-  const remove = useRemoveWanted();
-  const poll = useCreatePoll();
+export function ClubWantList({ clubId, canWrite, canPoll }: WantListProps) {
+  const { shelf, add, remove, poll } = useWantList(clubId);
   if (!shelf) return null;
   const { want, suggestions } = shelf;
 
