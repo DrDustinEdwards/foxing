@@ -15,6 +15,7 @@ import { errors } from "../error";
 import { parseJson, readFile, requireSession } from "../http";
 import { rateLimit } from "../middleware/rate-limit";
 import type { Env } from "../types";
+import { readBilling } from "./reads";
 
 // A writer's releases: the book, its stated rights and its chapters. Chapters come in typed (Markdown or HTML, as JSON) or as a Word
 // file sent as the raw body; Carrel sends the same to its own route, and both end in core's putReleaseChapter.
@@ -92,7 +93,13 @@ releaseRoutes.put("/releases/:id/page", rateLimit("write"), async (c) => {
   const session = requireSession(c);
   const input = await parseJson(c, releasePageInput);
   const id = c.req.param("id");
-  await writersDomain.setReleasePage(c.get("db"), session.id, id, input);
+  await writersDomain.setReleasePage(
+    c.get("db"),
+    session.id,
+    id,
+    input,
+    readBilling(c).payoutsEnabled,
+  );
   return c.json({ release: await releasesDomain.getRelease(c.get("db"), session.id, id) });
 });
 

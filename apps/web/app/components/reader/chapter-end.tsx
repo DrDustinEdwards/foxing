@@ -1,5 +1,5 @@
-// The strip under the page of a release on its writer's page. At the end of a chapter it offers the writer: follow, membership, and the
-// writers they recommend. Its row is always there, so showing it never moves the text.
+// The strip under the page of a release on its writer's page. At the end of a chapter it offers the writer: follow, membership, the finished
+// book, and the writers they recommend. Its row is always there, so showing it never moves the text.
 import { SIGN_IN_PATH } from "@dustinedwards/site-runtime/sign-in-path";
 import { useFollow } from "@foxing/client";
 import { personName } from "@foxing/client/read-words";
@@ -47,6 +47,7 @@ export function ChapterEnd({
         <Link to={SIGN_IN_PATH}>Sign in to follow {name}</Link>
       )}
       {after.hasMembership && !after.isMember ? <Link to={page}>Become a member</Link> : null}
+      {after.canBuy ? <Link to={page}>Buy the book</Link> : null}
       {recommends.length > 0 ? (
         <span>
           Recommends{" "}

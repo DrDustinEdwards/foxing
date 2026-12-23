@@ -111,11 +111,13 @@ export type OrderStatus =
 
 export interface Order {
   id: string;
-  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation. */
-  kind: "seat" | "plus" | "gift" | "ticket" | "give";
+  /** "gift" is a seat for someone else, "ticket" a meeting's price or a share of its cost, "give" a donation, "book" a finished ebook. */
+  kind: "seat" | "plus" | "gift" | "ticket" | "give" | "book";
   readId: string | null;
   /** The meeting a ticket is for. */
   meetingId: string | null;
+  /** The ebook bought. Its text opens at /read/:slug, and its EPUB is at GET /releases/:id/epub. */
+  book: BookRef | null;
   /** The price of one seat, or of Plus for its period. */
   price: Omit<ReadPrice, "kind"> & { kind: ReadPrice["kind"] | "annual" | "share" };
   /** More than one only for a class's block of seats. */
@@ -208,7 +210,7 @@ export interface ReadEarnings {
   recoveredCents: number;
   /** Payments whose share has not reached the leader yet. */
   unsettledCents: number;
-  /** The leader's share of refunds, taken back from them. */
+  /** What refunds took back from the leader: their share, the card fee on it, and Stripe's fee for a dispute the buyer won. */
   takenBackCents: number;
   /** The leader's share: gross, less the two fees, the unsettled and the taken back. */
   netCents: number;
@@ -263,7 +265,7 @@ export interface ReleasePage extends ReleaseCard {
   /** Other people may pick the book for a read; its text still opens only as the writer's page gives it. */
   openToClubs: boolean;
   /** How it opens on the writer's page; null when it is not there. */
-  onPage: { freeChapters: number; freeAfterDays: number | null } | null;
+  onPage: { freeChapters: number; freeAfterDays: number | null; priceCents: number | null } | null;
   /** Per chapter id, the day it opens to members on the writer's page; null when none is set. */
   opensAt: Record<string, number | null>;
   chapters: BookChapter[];
@@ -324,6 +326,7 @@ export interface BookReaderPage {
 
 export type CompanionAction =
   | "passage_analysis"
+  | "plain_english"
   | "chat"
   | "story_so_far"
   | "character_map"

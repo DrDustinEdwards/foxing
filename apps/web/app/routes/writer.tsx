@@ -1,7 +1,7 @@
 // A writer's page at /writers/:username: who they are, the membership, following, and their books a chapter at a time.
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
 import { signInHref } from "@dustinedwards/site-runtime/sign-in-path";
-import { personName } from "@foxing/client/read-words";
+import { personName, priceWords } from "@foxing/client/read-words";
 import { useWriterPage } from "@foxing/client/writers";
 import { views } from "@foxing/core";
 import type { WriterBook, WriterPage } from "@foxing/types";
@@ -9,6 +9,7 @@ import { Link } from "capsomer/react/link";
 import { Time } from "capsomer/react/time";
 import { useNavigate } from "react-router";
 import { PaidNote } from "~/components/reads/paid-note";
+import { BookLinks, BuyBook } from "~/components/finished-book";
 import { PageShell } from "~/components/page-shell";
 import { ReadRow } from "~/components/reads/read-row";
 import { FollowButton } from "~/components/social/follow-button";
@@ -53,7 +54,15 @@ function freeWords(book: WriterBook, members: boolean): string {
   return `${first} Later ones are free ${days} ${days === 1 ? "day" : "days"} after ${who}.`;
 }
 
-function Book({ book, page }: { book: WriterBook; page: WriterPage }) {
+function Book({
+  book,
+  page,
+  loginHref,
+}: {
+  book: WriterBook;
+  page: WriterPage;
+  loginHref: string | null;
+}) {
   const { viewer } = page;
   const members = !!page.price;
   // The day that is theirs: the writer and a member read a chapter as it opens, anyone else when it is free.
@@ -68,7 +77,13 @@ function Book({ book, page }: { book: WriterBook; page: WriterPage }) {
         {book.description ? <p className="fx-club-detail-text">{book.description}</p> : null}
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {freeWords(book, members)}
+          {viewer.isOwner && book.price ? ` The ebook sells for ${priceWords(book.price)}.` : ""}
         </p>
+        {book.isBought ? (
+          <BookLinks book={book.book} />
+        ) : book.price && !viewer.isOwner ? (
+          <BuyBook book={book} adult={viewer.adult} loginHref={loginHref} />
+        ) : null}
       </div>
       {book.chapters.length === 0 ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
@@ -173,7 +188,14 @@ export default function Writer({ loaderData, params }: Route.ComponentProps) {
                 No books here yet.
               </p>
             ) : (
-              page.books.map((b) => <Book key={b.book.id} book={b} page={page} />)
+              page.books.map((b) => (
+                <Book
+                  key={b.book.id}
+                  book={b}
+                  page={page}
+                  loginHref={signedIn ? null : loginHref}
+                />
+              ))
             )}
           </div>
           <aside className="cap-stack" data-gap="7">

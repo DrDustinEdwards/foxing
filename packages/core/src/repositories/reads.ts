@@ -295,3 +295,17 @@ export async function postCounts(db: Db, threadIds: string[]): Promise<Map<strin
   }
   return out;
 }
+
+export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(distinct ${readerChapters.chapterId})` })
+    .from(readerChapters)
+    .where(
+      and(
+        eq(readerChapters.userId, userId),
+        eq(readerChapters.bookId, bookId),
+        isNotNull(readerChapters.finishedAt),
+      ),
+    );
+  return row?.n ?? 0;
+}

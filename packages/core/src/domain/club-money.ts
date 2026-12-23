@@ -1,6 +1,6 @@
 // A club's money beyond a seat: a meeting's ticket or a share of its cost, a seat given to someone else, and a donation. Each is an
 // order like any other, opened by checkout.ts, paid by Stripe's event (order-events.ts), split and sent by the five-minute job
-// (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts.
+// (settle.ts) and refunded by the one rule (refund-rule.ts). What each kind buys is repositories/bought.ts. book-sale.ts uses `sell` too.
 import type * as W from "@foxing/types";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { GIVE_CENTS, MIN_CHARGE_CENTS, SEAT_HOLD_MS, periodDays, recurs } from "../billing";
@@ -13,6 +13,7 @@ import { clubMeetings, clubMembers, orders } from "../schema";
 import {
   type OpenedCheckout,
   checkoutOpen,
+  claimOrder,
   openCheckout,
   clubPage,
   requireOpenTo,
@@ -25,19 +26,19 @@ import { domainErrors } from "./errors";
 import { canModerate, isActiveMember } from "./membership";
 import { type Buyer, type Money, closeCheckout, orderViews, refund } from "./orders";
 
-type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
+export type Ctx = { origin: string; isAdmin: (email: string) => boolean; now?: Date };
 
 /**
  * One payment by a member to their club or read: the order, then its checkout, and back to the page it started on. Never the
  * leader's own: what a club takes is theirs already.
  */
-async function sell(
+export async function sell(
   m: Money,
   buyer: Buyer,
   club: clubsRepo.Club,
   ctx: Ctx,
   what: Pick<Order, "kind" | "priceKind" | "amountCents"> &
-    Partial<Pick<Order, "meetingId" | "giftCode">> & {
+    Partial<Pick<Order, "meetingId" | "giftCode" | "bookId">> & {
       name: string;
       open?: Order;
       /** Run once a new order is written and before Stripe is asked; throws to refuse it. */
@@ -49,22 +50,23 @@ async function sell(
   if (club.creatorId === buyer.userId)
     throw domainErrors.conflict("You lead this one: what it takes comes to you.");
   const house = (await sellsFor(m.db, club, buyer.userId, ctx.isAdmin)) === "house";
+  const row = {
+    ...values,
+    userId: buyer.userId,
+    clubId: club.id,
+    currency: "usd",
+    transfer: house ? "none" : "leader",
+    createdAt: now,
+    updatedAt: now,
+  };
   const order =
     open ??
-    (await ordersRepo
-      .insertOrder(m.db, {
-        ...values,
-        userId: buyer.userId,
-        clubId: club.id,
-        currency: "usd",
-        transfer: house ? "none" : "leader",
-        createdAt: now,
-        updatedAt: now,
-      })
-      .catch(() => {
-        // The unique index on a meeting's pending orders: the buyer's other tab holds the claim.
-        throw checkoutOpen();
-      }));
+    (values.bookId
+      ? await claimOrder(m.db, row, now)
+      : await ordersRepo.insertOrder(m.db, row).catch(() => {
+          // The unique index on a meeting's pending orders: the buyer's other tab holds the claim.
+          throw checkoutOpen();
+        }));
   if (!open) await placed?.(order);
   const back = await clubPage(m.db, ctx.origin, club);
   return openCheckout(m, order, buyer, {
@@ -338,7 +340,7 @@ export async function claimGift(
     throw domainErrors.adultRequired();
   await requireOpenTo(m.db, club, userId, now);
   // A checkout of their own for the same seat closes: the gift is the seat, and nothing should start charging beside it.
-  const own = await ordersRepo.getPendingOrder(m.db, userId, club.id);
+  const own = await ordersRepo.getPendingOrder(m.db, userId, { clubId: club.id });
   if (own) await closeCheckout(m, own);
   const held = await ordersRepo.holdSeat(m.db, {
     clubId: club.id,

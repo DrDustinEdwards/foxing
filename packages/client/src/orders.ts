@@ -56,7 +56,7 @@ function useOrderWrite(action: "cancel" | "refund") {
   const api = useApi();
   return useWrite<string, { order: W.Order }>({
     write: (orderId) => api.post(`/orders/${orderId}/${action}`),
-    invalidates: () => [keys.orders, keys.reads, keys.earnings],
+    invalidates: () => [keys.orders, keys.reads, keys.writers, keys.earnings],
   });
 }
 

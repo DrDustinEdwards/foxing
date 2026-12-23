@@ -85,17 +85,6 @@ export async function listEnabledLeaderAccounts(db: Db): Promise<LeaderAccountRo
   return db.select().from(leaderAccounts).where(eq(leaderAccounts.payoutsEnabled, true));
 }
 
-/** What readers have paid for a leader's reads whose share has not been sent to them yet. */
-export async function sumUnsettled(db: Db, leaderId: string): Promise<number> {
-  const [row] = await db
-    .select({
-      cents: sql<number>`coalesce(sum(${orderPayments.amountCents} - ${orderPayments.refundedCents}), 0)`,
-    })
-    .from(orderPayments)
-    .where(and(eq(orderPayments.leaderId, leaderId), isNull(orderPayments.settledAt)));
-  return row.cents;
-}
-
 /**
  * A read has a new leader: what its monthly seats and its open checkouts (a seat's, a ticket's, a gift's, a donation's) pay from
  * now on is shared with them, or stays with Foxing on a house read. Not a class's order with a buyer, which is a leader paying for
@@ -205,20 +194,31 @@ export async function claimPayment(db: Db, id: string, now: Date): Promise<Order
   return rows[0] ?? null;
 }
 
-/** The leader's share of what has been refunded of a payment, rounded up: what they must give back in all. */
+/**
+ * What the leader of a payment must give back in all for what has been refunded of it, rounded up: their share of it and the card
+ * fee on it, which Stripe keeps when a payment is refunded (https://docs.stripe.com/refunds), and Stripe's fee for a dispute its
+ * buyer won. Nothing of a payment Foxing kept whole.
+ */
 export function shareDue(p: OrderPayment, refundedCents = p.refundedCents): number {
   const whole = p.amountCents - p.cardFeeCents - p.feeCents;
-  return Math.ceil((whole * Math.min(refundedCents, p.amountCents)) / p.amountCents);
+  if (whole <= 0) return 0;
+  const back = (whole + p.cardFeeCents) * Math.min(refundedCents, p.amountCents);
+  return Math.ceil(back / p.amountCents) + p.disputeFeeCents;
 }
 
-/** Refunded shares of the leader's that Stripe has yet to take back and that are not written off as debt: held back from payouts. */
-export async function sumAwaitingReversal(db: Db, leaderId: string): Promise<number> {
+/**
+ * What a leader must give back that Stripe has yet to take and that is not written off as debt: held back from payouts. A leader
+ * who deleted their Foxing account is known by their Stripe account.
+ */
+export async function sumAwaitingReversal(db: Db, leaderId: string | null, account?: string) {
   const rows = await db
     .select()
     .from(orderPayments)
     .where(
       and(
-        eq(orderPayments.leaderId, leaderId),
+        leaderId
+          ? eq(orderPayments.leaderId, leaderId)
+          : eq(orderPayments.leaderAccount, account ?? ""),
         isNotNull(orderPayments.settledAt),
         or(gt(orderPayments.refundedCents, 0), isNotNull(orderPayments.disputedCents)),
       ),
@@ -274,14 +274,22 @@ export function splitStmts(
   now: Date,
 ): Stmt[] {
   const owed = sql`(SELECT coalesce(sum(p.debt_cents - (p.amount_cents - p.card_fee_cents - p.fee_cents - p.transfer_cents)), 0)
-    FROM order_payments p WHERE p.leader_id = ${payment.leaderId} AND p.transfer_cents IS NOT NULL)`;
+    FROM order_payments p WHERE (p.leader_id = ${payment.leaderId} OR p.leader_account = ${payment.leaderAccount})
+    AND p.transfer_cents IS NOT NULL)`;
+  // Given back in full before its share was sent: nothing is sent, and what the leader bears of it is owed at once.
+  const gone = payment.refundedCents >= payment.amountCents && split.leaderCents > 0;
   return [
     db
       .update(orderPayments)
       .set({
         cardFeeCents: split.cardFeeCents,
         feeCents: split.feeCents,
-        transferCents: sql`${split.leaderCents} - min(${split.leaderCents}, max(0, ${owed}))`,
+        transferCents: gone
+          ? 0
+          : sql`${split.leaderCents} - min(${split.leaderCents}, max(0, ${owed}))`,
+        ...(gone
+          ? { debtCents: sql`${split.leaderCents + split.cardFeeCents} + dispute_fee_cents` }
+          : {}),
       })
       .where(and(eq(orderPayments.id, payment.id), isNull(orderPayments.transferCents))),
     db
@@ -307,7 +315,7 @@ export async function setSettled(db: Db, id: string, transferId: string | null, 
     .where(and(eq(orderPayments.id, id), isNull(orderPayments.settledAt)));
 }
 
-/** Settled payments whose leader has not yet given back their share of a refund: reversed + debt < ceil(share * refunded / amount). */
+/** Settled payments whose leader has not yet given back all that `shareDue` says of a refund. */
 export async function listPaymentsToReverse(db: Db, limit: number) {
   return db
     .select({ payment: orderPayments })
@@ -315,8 +323,9 @@ export async function listPaymentsToReverse(db: Db, limit: number) {
     .where(
       and(
         isNotNull(orderPayments.settledAt),
-        sql`(${orderPayments.reversedCents} + ${orderPayments.debtCents}) * ${orderPayments.amountCents}
-            < ${share} * ${orderPayments.refundedCents}`,
+        sql`${share} > 0`,
+        sql`(${orderPayments.reversedCents} + ${orderPayments.debtCents} - ${orderPayments.disputeFeeCents}) * ${orderPayments.amountCents}
+            < (${share} + ${orderPayments.cardFeeCents}) * ${orderPayments.refundedCents}`,
       ),
     )
     .orderBy(orderPayments.triedAt, orderPayments.paidAt)
@@ -449,7 +458,6 @@ export async function listOrdersForRead(
  */
 export async function sumOrdersForRead(db: Db, clubId: string) {
   const ofRead = eq(orders.clubId, clubId);
-  const share = sql`(${orderPayments.amountCents} - ${orderPayments.cardFeeCents} - ${orderPayments.feeCents})`;
   const [[seats], [money]] = await Promise.all([
     db
       .select({ paidSeats: sql<number>`coalesce(sum(${orders.seatCount}), 0)` })

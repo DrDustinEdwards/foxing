@@ -3,9 +3,12 @@
 import type * as W from "@foxing/types";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db";
+import { bookRef } from "../domain/release-books";
 import { isOnPage, openTo, pageChapters, pageFor } from "../domain/writer-page";
 import { writerRow } from "../domain/writers";
+import { ownsBook } from "../repositories/bought";
 import * as clubsRepo from "../repositories/clubs";
+import { listOrdersForUser } from "../repositories/orders";
 import { paysTo } from "../repositories/payments";
 import {
   getProfileById,
@@ -28,24 +31,13 @@ import { readCards } from "./reads";
 import { mySeat } from "./seats";
 import { ms } from "./wire";
 
-type Row = clubsRepo.Club;
 type Book = typeof books.$inferSelect;
 
 const LISTED = 24;
 const RISING_DAYS = 14;
 
-const membershipPrice = (page: Row): W.ReadPrice | null =>
-  page.priceCents
-    ? { cents: page.priceCents, currency: page.currency ?? "usd", kind: "monthly" }
-    : null;
-
-const refOf = (b: Book): W.BookRef => ({
-  id: b.id,
-  slug: b.slug,
-  title: b.title,
-  author: b.author,
-  coverUrl: b.coverUrl,
-});
+const priceOf = (cents: number | null, kind: W.ReadPrice["kind"]): W.ReadPrice | null =>
+  cents ? { cents, currency: "usd", kind } : null;
 
 async function recommendsOf(db: Db, writerId: string, viewerId: string | null) {
   const rows = await db
@@ -104,7 +96,7 @@ export async function writerPage(
     .where(and(eq(books.addedBy, profile.id), eq(books.sourceType, "release")))
     .orderBy(desc(books.createdAt));
   const onPage = releases.filter(isOnPage);
-  const [chapters, reads, recommends, follow, seat, me, pays] = await Promise.all([
+  const [chapters, reads, recommends, follow, seat, me, pays, orders] = await Promise.all([
     pageChapters(db, page.id, onPage),
     db
       .select()
@@ -133,7 +125,11 @@ export async function writerPage(
     viewerId ? clubsRepo.getMembership(db, page.id, viewerId) : null,
     viewerId ? getProfileById(db, viewerId) : null,
     paysTo(db, profile.id, isAdmin),
+    viewerId ? listOrdersForUser(db, viewerId) : [],
   ]);
+  const bought = new Set(
+    orders.flatMap((o) => (o.status === "paid" || o.status === "disputed" ? (o.bookId ?? []) : [])),
+  );
   return {
     id: page.id,
     writer: {
@@ -145,14 +141,16 @@ export async function writerPage(
     about: page.description,
     adultsOnly: page.adultsOnly,
     isOpen: page.visibility === "public",
-    price: membershipPrice(page),
+    price: priceOf(page.priceCents, "monthly"),
     takesSupport: !!pays && seat?.status !== "banned",
     books: onPage.map((b) => ({
-      book: refOf(b),
+      book: bookRef(b),
       description: b.description,
       freeChapters: b.freeChapters ?? 0,
       freeAfterDays: b.freeAfterDays,
       openToClubs: b.openToClubs,
+      price: pays ? priceOf(b.priceCents, "once") : null,
+      isBought: bought.has(b.id),
       chapters: (chapters.get(b.id) ?? [])
         .filter((c) => c.opensAt)
         .map((c) => ({
@@ -160,7 +158,7 @@ export async function writerPage(
           title: c.title,
           opensAt: ms(c.membersAt ?? c.opensAt),
           freeAt: ms(c.freeAt),
-          isOpen: isOwner || openTo(c, viewer, now),
+          isOpen: isOwner || (bought.has(b.id) && c.isReady) || openTo(c, viewer, now),
         })),
     })),
     reads: reads.filter((r) => r.canJoin),
@@ -229,7 +227,7 @@ export async function writersIndex(
       return writer
         ? [
             {
-              book: refOf(r.book),
+              book: bookRef(r.book),
               writer,
               description: r.book.description,
               firstOpenedAt: Number(r.first),
@@ -256,7 +254,7 @@ export async function myWriterPage(db: Db, userId: string): Promise<W.MyWriterPa
       about: page.description,
       adultsOnly: page.adultsOnly,
       isOpen: page.visibility === "public",
-      price: membershipPrice(page),
+      price: priceOf(page.priceCents, "monthly"),
       members: Math.max(0, seated - 1), // the writer's own seat is not a member's
       followers,
     },
@@ -268,14 +266,18 @@ export async function myWriterPage(db: Db, userId: string): Promise<W.MyWriterPa
 export async function afterChapter(
   db: Db,
   viewerId: string | null,
-  book: Pick<Book, "id" | "addedBy" | "freeChapters" | "freeAfterDays" | "withdrawnAt">,
+  book: Pick<
+    Book,
+    "id" | "addedBy" | "freeChapters" | "freeAfterDays" | "withdrawnAt" | "priceCents"
+  >,
 ): Promise<W.AfterChapter | null> {
   if (!book.addedBy || !isOnPage(book) || viewerId === book.addedBy) return null;
   const viewer = await pageFor(db, book.addedBy, viewerId);
   if (viewer?.page.visibility !== "public") return null;
-  const [people, follow, recommends] = await Promise.all([
+  const [people, follow, owned, recommends] = await Promise.all([
     getProfileSummaries(db, [book.addedBy]),
     followOf(db, viewerId, book.addedBy),
+    !!viewerId && ownsBook(db, book.id, viewerId),
     recommendsOf(db, book.addedBy, viewerId),
   ]);
   const writer = people.get(book.addedBy);
@@ -285,6 +287,7 @@ export async function afterChapter(
     isFollowing: !!follow,
     isMember: viewer.member,
     hasMembership: !!viewer.page.priceCents,
+    canBuy: !!book.priceCents && !owned,
     recommends,
   };
 }

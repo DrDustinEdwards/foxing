@@ -19,7 +19,16 @@ import {
 } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Db } from "../db";
-import { bookChapters, bookRights, books, clubMembers, clubs, readChapters } from "../schema";
+import { bookOrders } from "../repositories/bought";
+import {
+  bookChapters,
+  bookRights,
+  books,
+  clubMembers,
+  clubs,
+  orders,
+  readChapters,
+} from "../schema";
 import type { CreateReleaseInput, UpdateReleaseInput } from "../validators/releases";
 import { listChapters, toBookChapter } from "./chapters";
 import { domainErrors } from "./errors";
@@ -46,7 +55,7 @@ export const fileKey = (slug: string, path: string) => `reader/${slug}/${path}`;
 export const chapterPath = (chapterId: string) => `ch-${chapterId}.xhtml`;
 const ms = (d: Date | null | undefined) => (d ? d.getTime() : null);
 
-const bookRef = (b: Book): W.BookRef => ({
+export const bookRef = (b: Book): W.BookRef => ({
   id: b.id,
   slug: b.slug,
   title: b.title,
@@ -149,7 +158,11 @@ async function releasePage(db: Db, book: Book): Promise<W.ReleasePage> {
     onPage:
       book.freeChapters === null
         ? null
-        : { freeChapters: book.freeChapters, freeAfterDays: book.freeAfterDays },
+        : {
+            freeChapters: book.freeChapters,
+            freeAfterDays: book.freeAfterDays,
+            priceCents: book.priceCents,
+          },
     opensAt: Object.fromEntries(
       (onPage?.get(book.id) ?? []).map((c) => [c.chapterId, ms(c.opensAt)]),
     ),
@@ -242,7 +255,8 @@ export async function updateRelease(
   const book = await editableRelease(db, userId, bookId);
   const { rights, notInSelect, ...fields } = input;
   // A book going into KDP Select leaves the writer's page with it: Amazon allows it nowhere else.
-  const off = notInSelect === false ? { freeChapters: null, openToClubs: false } : {};
+  const off =
+    notInSelect === false ? { freeChapters: null, priceCents: null, openToClubs: false } : {};
   await db
     .update(books)
     .set({ ...fields, ...off, updatedAt: new Date() })
@@ -258,6 +272,13 @@ export async function updateRelease(
       .where(eq(bookRights.bookId, book.id));
   return getRelease(db, userId, bookId);
 }
+
+/** An order for the finished book: paid for, or with a checkout still open. */
+const everOrdered = (db: Db, bookId: string) =>
+  db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.bookId, bookId), ne(orders.status, "expired")));
 
 /** A published read of it, or a chapter that has opened on the writer's page: readers' notes may hang off either. */
 const everPublished = (db: Db, bookId: string) =>
@@ -291,8 +312,8 @@ const everPublished = (db: Db, bookId: string) =>
     .limit(1);
 
 /**
- * A release any published read used is withdrawn, never deleted: readers' notes hang off it, and its seats keep the files
- * (sweepWithdrawnReleases removes them once no seat is left). One that no published read used is deleted, files and all.
+ * A release any published read used, or anyone bought, is withdrawn, never deleted: readers' notes hang off it, and its seats and buyers
+ * keep the files (sweepWithdrawnReleases removes them once none is left). Any other is deleted, files and all.
  */
 export async function removeRelease(
   db: Db,
@@ -305,7 +326,13 @@ export async function removeRelease(
   // a failed delete leaves a release that still opens.
   const [deleted] = await db
     .delete(books)
-    .where(and(eq(books.id, book.id), notExists(everPublished(db, book.id))))
+    .where(
+      and(
+        eq(books.id, book.id),
+        notExists(everPublished(db, book.id)),
+        notExists(everOrdered(db, book.id)),
+      ),
+    )
     .returning({ id: books.id });
   if (deleted) {
     await deleteFiles(bucket, book.slug);
@@ -330,7 +357,7 @@ export async function withdrawReleaseAsAdmin(db: Db, bookId: string): Promise<bo
 }
 
 /**
- * The daily clean-up behind a writer's withdrawal: the files go once no reader holds a seat in a read of the book. A canceled read
+ * The daily clean-up behind a writer's withdrawal: the files go once no reader has bought the book or holds a seat in a read of it. A canceled read
  * counts, since its seats keep what had opened. The chapter rows stay, without a file, so notes and talk keep their place.
  */
 export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<number> {
@@ -354,7 +381,7 @@ export async function sweepWithdrawnReleases(db: Db, bucket: R2Bucket): Promise<
         ),
       )
       .limit(1);
-    if (seat) continue;
+    if (seat || (await bookOrders(db, book.id)).length > 0) continue;
     await db.update(bookChapters).set({ href: null }).where(eq(bookChapters.bookId, book.id));
     await deleteFiles(bucket, book.slug);
     swept++;

@@ -54,6 +54,7 @@ export const books = sqliteTable(
     // after they open to members (null: never, 0: with the members).
     freeChapters: integer("free_chapters"),
     freeAfterDays: integer("free_after_days"),
+    priceCents: integer("price_cents"), // the finished ebook, sold from its writer's page; null: not for sale
     openToClubs: bool("open_to_clubs").notNull().default(false), // a release other people may pick for a read
     aiAllowed: bool("ai_allowed"), // null: yes for a classic, no for anything else
     // An upload or an imported release being unpacked; null when nothing had to be.

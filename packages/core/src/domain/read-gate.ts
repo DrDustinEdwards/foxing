@@ -24,6 +24,7 @@
 import type { GateAnswers } from "@foxing/types";
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import type { Db } from "../db";
+import { ownsBook } from "../repositories/bought";
 import type { Book } from "../repositories/catalog/books";
 import {
   bookChapters,
@@ -298,8 +299,8 @@ export type BookAccess = "all" | ReadonlySet<string>;
 /**
  * Whether, and how far, this viewer may open a book's text, in any read or none. A classic is anyone's. An upload is only ever its
  * owner's. A release is its writer's; a seat's, in a read its writer leads, as far as that read's chapters have opened; and anyone's
- * as far as the writer's page opens it to them. An admin's withdrawal closes it to everyone, a writer's leaves it to the seats that
- * hold it. A listing has no text. Null means the book is not theirs to open.
+ * as far as the writer's page opens it to them; and whoever bought the finished book has all of it. An admin's withdrawal closes it to
+ * everyone, a writer's leaves it to its buyers and the seats that hold it. A listing has no text. Null means the book is not theirs to open.
  */
 export async function bookAccess(
   db: Db,
@@ -312,7 +313,8 @@ export async function bookAccess(
   if (kind === "listing") return null;
   if (kind === "upload") return !!viewerId && book.addedBy === viewerId ? "all" : null;
   if (book.withdrawnBy === "admin") return null;
-  if (viewerId && book.addedBy === viewerId) return "all";
+  if (viewerId && (book.addedBy === viewerId || (await ownsBook(db, book.id, viewerId))))
+    return "all";
 
   const open = await pageAccess(db, viewerId, book, now);
   const onPage = open.size > 0 ? open : null;

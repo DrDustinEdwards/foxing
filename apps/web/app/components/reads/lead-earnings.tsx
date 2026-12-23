@@ -22,18 +22,21 @@ const bought = (o: Sale, writer?: boolean) =>
         gift: "Gift · ",
         ticket: "Ticket · ",
         give: writer ? "Support · " : "Donation · ",
+        book: `${o.book?.title ?? "Ebook"} · `,
       }[o.kind];
 /** What a refund ends, besides returning the money. */
 const ends = (o: Sale) =>
   o.kind === "ticket"
     ? "They are marked as not going."
-    : o.kind === "give"
-      ? null
-      : o.kind === "gift"
-        ? "The place it paid for ends."
-        : o.price.kind === "monthly" || o.price.kind === "yearly"
-          ? `Their newest payment is returned and the ${o.price.kind} payment stops.`
-          : "Their seat ends.";
+    : o.kind === "book"
+      ? "They can no longer open the book on Foxing."
+      : o.kind === "give"
+        ? null
+        : o.kind === "gift"
+          ? "The place it paid for ends."
+          : o.price.kind === "monthly" || o.price.kind === "yearly"
+            ? `Their newest payment is returned and the ${o.price.kind} payment stops.`
+            : "Their seat ends.";
 
 /** `helper` sees the sums and gives nothing back. `writer` is a writer's own page, which has members where a read has seats. */
 export function LeadEarnings({
@@ -83,7 +86,7 @@ export function LeadEarnings({
         {sum("Card fees", total.cardFeeCents)}
         {sum("Foxing's fee", total.foxingFeeCents)}
         {sum("Not settled yet", total.unsettledCents)}
-        {sum("Your share of refunds", total.takenBackCents)}
+        {sum("Refunds and their fees", total.takenBackCents)}
         <div className="cap-spread" data-gap="4">
           <dt className="cap-text" data-weight="strong">
             Yours

@@ -22,6 +22,7 @@ export interface PageChapter {
   chapterId: string;
   title: string;
   isBody: boolean;
+  isReady: boolean;
   /** When the writer set it to open to members; null when they have not. */
   opensAt: Date | null;
   /** When it opens to members and to everyone; null for not planned, or not ready. */
@@ -31,7 +32,7 @@ export interface PageChapter {
 
 export const isOnPage = (book: PageBook) => book.freeChapters !== null && !book.withdrawnAt;
 
-type ChapterRow = Omit<PageChapter, "membersAt" | "freeAt"> & {
+type ChapterRow = Omit<PageChapter, "isReady" | "membersAt" | "freeAt"> & {
   status: string;
   readyAt: Date | null;
 };
@@ -47,7 +48,7 @@ function pageOpenings(book: PageBook, chapters: ChapterRow[]): PageChapter[] {
     const wait = body <= (book.freeChapters ?? 0) ? 0 : book.freeAfterDays;
     const freeAt =
       membersAt && wait !== null ? new Date(membersAt.getTime() + wait * DAY_MS) : null;
-    return { ...c, membersAt, freeAt };
+    return { ...c, isReady: status === "ready", membersAt, freeAt };
   });
 }
 

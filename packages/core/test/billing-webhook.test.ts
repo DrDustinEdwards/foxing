@@ -182,9 +182,9 @@ describe("pickCurrentSubscription", () => {
 });
 
 describe("splitPayment", () => {
-  it("gives the leader 85% of what is left after the card fee, rounded down, and Foxing the rest", () => {
-    expect(splitPayment(1000, 59, true)).toEqual({ leaderCents: 799, feeCents: 142 });
-    expect(splitPayment(100, 33, true)).toEqual({ leaderCents: 56, feeCents: 11 });
+  it("gives the leader 90% of what is left after the card fee, rounded down, and Foxing the rest", () => {
+    expect(splitPayment(1000, 59, true)).toEqual({ leaderCents: 846, feeCents: 95 });
+    expect(splitPayment(100, 33, true)).toEqual({ leaderCents: 60, feeCents: 7 });
     expect(splitPayment(1000, 59, false)).toEqual({ leaderCents: 0, feeCents: 941 });
     expect(splitPayment(30, 31, true)).toEqual({ leaderCents: 0, feeCents: 0 });
   });
@@ -485,6 +485,7 @@ describe("the Stripe client", () => {
       cardFeeCents: 59,
       refundedCents: 0,
       transferGroup: "group_pi_1",
+      orderId: null,
     });
     expect(sent[0].url).toBe(
       "https://api.stripe.com/v1/payment_intents/pi_1?expand%5B0%5D=latest_charge.balance_transaction",

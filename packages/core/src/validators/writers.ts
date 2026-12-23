@@ -8,7 +8,9 @@ export const writerPageInput = z.object({
   price: z.object({ cents: z.number().int().min(100).max(5000) }).nullable(),
 });
 
+/** The finished ebook, $1 to $100. */
 export const releasePageInput = z.object({
+  priceCents: z.number().int().min(100).max(10_000).nullable(),
   freeChapters: z.number().int().min(1).max(1000),
   freeAfterDays: z.number().int().min(0).max(365).nullable(),
   chapters: z

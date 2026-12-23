@@ -7,7 +7,7 @@ import {
   schema,
   views,
 } from "@foxing/core";
-import type { MyWriterPage, ReleasePage, WriterPage, WritersIndex } from "@foxing/types";
+import type { MyWriterPage, Order, ReleasePage, WriterPage, WritersIndex } from "@foxing/types";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -89,6 +89,7 @@ const putOn = (
   as(user, `/releases/${book.id}/page`, "PUT", {
     freeChapters: 1,
     freeAfterDays: null,
+    priceCents: null,
     chapters: book.ids.map((chapterId, i) => ({
       chapterId,
       opensAt: days[i] === null ? null : Date.now() + days[i]! * DAY,
@@ -413,6 +414,157 @@ describe("a writer's money", () => {
     expect((await as("ada", `/releases/${book.id}/page`, "DELETE")).status).toBeLessThan(300);
     expect((await post(f, `/orders/${second}/refund`, "nan")).status).toBe(200);
     expect(f.asked.refunds).toHaveLength(2);
+  });
+
+  const buy = (user: string, book: { id: string }) =>
+    post(f, `/releases/${book.id}/checkout`, user);
+  /** The writer's finished book at $4.99, its first chapter free and the rest for members, bought by `user`. */
+  async function bought(user = "ann") {
+    await writer();
+    const book = await release();
+    expect((await putOn(book, { priceCents: 499 })).status).toBe(200);
+    await adult(user);
+    const { orderId } = await json<{ orderId: string }>(await buy(user, book));
+    await paid(f, orderId);
+    await sweep(f);
+    return { book, orderId };
+  }
+
+  it("sells the finished book, keeps 80% for the writer, and opens all of it to its buyer alone", async () => {
+    const { book, orderId } = await bought();
+    expect(f.asked.sessions[0]).toMatchObject({
+      line: { name: "Ebook: The Salt Road", amountCents: 499, monthly: false },
+      successUrl: expect.stringContaining(`/writers/ada?order=${orderId}`),
+    });
+    // $4.99 less the card fee, and eight tenths of that.
+    const [payment] = await paymentsOf(orderId);
+    const left = 499 - payment.cardFeeCents;
+    expect(payment.transferCents).toBe(Math.floor(left * 0.8));
+    expect(payment.feeCents).toBe(left - Math.floor(left * 0.8));
+
+    expect(await opens("ann", book)).toEqual([true, true, true]);
+    expect(await opens(null, book)).toEqual([true, false, false]);
+    expect((await as("ann", `/releases/${book.id}/epub`)).status).toBe(200);
+    expect((await pageOf("ann"))!.books[0]).toMatchObject({
+      price: { cents: 499, kind: "once" },
+      isBought: true,
+    });
+    const { orders } = await json<{ orders: Order[] }>(await as("ann", "/orders"));
+    expect(orders).toMatchObject([
+      { kind: "book", book: { title: "The Salt Road" }, refundableCents: 499 },
+    ]);
+    expect(await db().select().from(schema.userBooks)).toMatchObject([
+      { userId: "ann", bookId: book.id, status: "want" },
+    ]);
+    expect((await buy("ann", book)).status).toBe(409);
+    expect((await buy("ada", book)).status).toBe(409);
+    // It is no seat: the buyer is not a member.
+    expect((await pageOf("ann"))!.viewer.seat).toBeNull();
+  });
+
+  it("sells only a book whose chapters are all ready, by a writer who can be paid, to an adult", async () => {
+    await writer();
+    const book = await release();
+    expect((await putOn(book)).status).toBe(200);
+    await seedUser("kid");
+    expect((await buy("kid", book)).status).toBe(409);
+    expect((await putOn(book, { priceCents: 50 })).status).toBe(422);
+    const chapter = eq(schema.bookChapters.id, book.ids[2]);
+    await db().update(schema.bookChapters).set({ status: "draft" }).where(chapter);
+    expect((await putOn(book, { priceCents: 499 })).status).toBe(409);
+    await db().update(schema.bookChapters).set({ status: "ready" }).where(chapter);
+    expect((await putOn(book, { priceCents: 499 })).status).toBe(200);
+    expect(await (await buy("kid", book)).text()).toContain("adult_required");
+    // Going into KDP Select ends the sale with the page.
+    await as("ada", `/releases/${book.id}`, "PATCH", { notInSelect: false });
+    await adult("ann");
+    expect((await buy("ann", book)).status).toBe(404);
+
+    await adult("bo");
+    await setPage({ price: null }, "bo");
+    const theirs = await release(1, "bo");
+    expect(await (await putOn(theirs, { priceCents: 499 }, [0], "bo")).text()).toContain(
+      "payouts_required",
+    );
+  });
+
+  it("holds one open checkout for a book, and a changed price waits for it", async () => {
+    await writer();
+    const book = await release();
+    await putOn(book, { priceCents: 499 });
+    await adult("ann");
+    const first = await json<{ orderId: string }>(await buy("ann", book));
+    expect(await json(await buy("ann", book))).toMatchObject({ orderId: first.orderId });
+    await putOn(book, { priceCents: 599 });
+    expect((await buy("ann", book)).status).toBe(409);
+  });
+
+  it("gives a book's price back for seven days to a buyer who finished no more than one chapter", async () => {
+    const { book, orderId } = await bought();
+    const [{ id: readThroughId }] = await db()
+      .insert(schema.readThroughs)
+      .values({ userId: "ann", bookId: book.id, startedAt: new Date() })
+      .returning();
+    const finish = (chapterId: string) =>
+      db().insert(schema.readerChapters).values({
+        readThroughId,
+        userId: "ann",
+        bookId: book.id,
+        chapterId,
+        finishedAt: new Date(),
+        source: "done",
+      });
+    await finish(book.ids[0]);
+    await finish(book.ids[1]);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
+    await db()
+      .delete(schema.readerChapters)
+      .where(eq(schema.readerChapters.chapterId, book.ids[1]));
+    const paidAt = (days: number) =>
+      db()
+        .update(schema.orderPayments)
+        .set({ paidAt: new Date(Date.now() - days * DAY) });
+    await paidAt(8);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
+    await paidAt(6);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(200);
+    expect(f.asked.refunds).toMatchObject([{ amountCents: 499 }]);
+    expect(await opens("ann", book)).toEqual([true, false, false]);
+    // They may buy it again.
+    expect((await buy("ann", book)).status).toBe(200);
+  });
+
+  it("leaves a bought book with its buyer when the writer withdraws it or leaves, until Foxing takes it down", async () => {
+    const { book, orderId } = await bought();
+    const sweepFiles = () => releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA);
+    expect(await json(await as("ada", `/releases/${book.id}`, "DELETE"))).toEqual({
+      withdrawn: true,
+    });
+    expect(await sweepFiles()).toBe(0);
+    expect(await opens("ann", book)).toEqual([true, true, true]);
+    expect(await opens(null, book)).toEqual([false, false, false]);
+
+    expect((await as("ada", "/account", "DELETE")).status).toBeLessThan(300);
+    expect(f.asked.refunds).toHaveLength(0);
+    expect(await sweepFiles()).toBe(0);
+    expect((await as("ann", `/releases/${book.id}/epub`)).status).toBe(200);
+
+    await db()
+      .update(schema.orderPayments)
+      .set({ paidAt: new Date(Date.now() - 60 * DAY) });
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
+    await releasesDomain.withdrawReleaseAsAdmin(db(), book.id);
+    expect(await opens("ann", book)).toEqual([false, false, false]);
+    expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(200);
+    expect(await sweepFiles()).toBe(1);
+  });
+
+  it("clears the files of a leaving writer's unsold books", async () => {
+    await writer();
+    const book = await release();
+    expect((await as("ada", "/account", "DELETE")).status).toBeLessThan(300);
+    expect(await releasesDomain.sweepWithdrawnReleases(db(), env.MEDIA)).toBe(1);
+    expect((await env.MEDIA.list({ prefix: `reader/${book.slug}/` })).objects).toHaveLength(0);
   });
 
   it("lets only the writer give a support payment back, and takes the share back with it", async () => {

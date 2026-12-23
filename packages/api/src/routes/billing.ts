@@ -12,6 +12,7 @@ import {
   seatBilling,
   seatCheckoutInput,
   seesMoneyInput,
+  startBookCheckout,
   views,
 } from "@foxing/core";
 import type { Context } from "hono";
@@ -127,6 +128,10 @@ billingRoutes.post("/reads/:id/give", rateLimit("write"), async (c) => {
     await clubMoneyDomain.startGive(money(c), who, c.req.param("id"), amountCents, selling(c)),
   );
 });
+
+billingRoutes.post("/releases/:id/checkout", rateLimit("write"), async (c) =>
+  c.json(await startBookCheckout(money(c), buyer(c), c.req.param("id"), selling(c))),
+);
 
 billingRoutes.put("/reads/:id/members/:userId/sees-money", rateLimit("write"), async (c) => {
   const { seesMoney } = await parseJson(c, seesMoneyInput);

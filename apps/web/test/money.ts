@@ -135,6 +135,8 @@ export function fakeStripe() {
         transferGroup: asked.transfers.some((t) => t.chargeId === `ch_${paymentIntentId}`)
           ? `group_${paymentIntentId}`
           : null,
+        // As `paid` below names a checkout's payment.
+        orderId: paymentIntentId.replace(/^pi_/, ""),
       };
     },
     async createRefund(a) {
@@ -377,6 +379,7 @@ beforeEach(async () => {
     schema.orderPayments,
     schema.orders,
     schema.leaderAccounts,
+    schema.leftLeaders,
     schema.readChapters,
     schema.clubMembers,
     schema.clubs,

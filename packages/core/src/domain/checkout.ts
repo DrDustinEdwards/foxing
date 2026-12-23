@@ -102,12 +102,11 @@ export async function claimOrder(
   values: Parameters<typeof ordersRepo.insertOrder>[1] & { userId: string },
   now: Date,
 ): Promise<Order> {
-  const clubId = values.clubId ?? null;
   const same = (o: Order) =>
     o.priceKind === values.priceKind &&
     o.seatCount === (values.seatCount ?? 1) &&
     o.amountCents === values.amountCents;
-  const open = await ordersRepo.getPendingOrder(db, values.userId, clubId);
+  const open = await ordersRepo.getPendingOrder(db, values.userId, values);
   if (open) {
     const fresh = open.createdAt.getTime() + SEAT_HOLD_MS > now.getTime();
     if (fresh && same(open)) return open;
@@ -119,7 +118,7 @@ export async function claimOrder(
     return await ordersRepo.insertOrder(db, { ...values, createdAt: now, updatedAt: now });
   } catch {
     // Lost a race with the buyer's other tab, which holds the claim now.
-    const theirs = await ordersRepo.getPendingOrder(db, values.userId, clubId);
+    const theirs = await ordersRepo.getPendingOrder(db, values.userId, values);
     if (theirs && same(theirs)) return theirs;
     throw checkoutOpen();
   }

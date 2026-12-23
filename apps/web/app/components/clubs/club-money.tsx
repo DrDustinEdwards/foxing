@@ -13,7 +13,7 @@ import type { CheckoutResult, ReadMeeting, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
 
-const leave = (order: CheckoutResult | undefined) => {
+export const leave = (order: CheckoutResult | undefined) => {
   if (order) window.location.assign(order.url);
 };
 /** A dollar amount someone typed, in cents: null when the field is empty, NaN when it is not an amount. "$1,000" is read as 1000. */

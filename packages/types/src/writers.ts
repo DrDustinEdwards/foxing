@@ -22,6 +22,10 @@ export interface WriterBook {
   freeChapters: number;
   freeAfterDays: number | null;
   openToClubs: boolean;
+  /** The finished ebook's price; null when it is not for sale. */
+  price: ReadPrice | null;
+  /** Whether this viewer bought it. */
+  isBought: boolean;
   chapters: WriterChapter[];
 }
 
@@ -91,6 +95,8 @@ export interface ReleasePageInput {
   freeChapters: number;
   /** Days after a chapter opens to members until it is free; 0 with them, null never. */
   freeAfterDays: number | null;
+  /** The finished ebook, once every chapter is ready; null when it is not for sale. */
+  priceCents: number | null;
   chapters: { chapterId: string; opensAt: number | null }[];
 }
 
@@ -100,5 +106,7 @@ export interface AfterChapter {
   isFollowing: boolean;
   isMember: boolean;
   hasMembership: boolean;
+  /** The finished book is for sale and this viewer does not have it. */
+  canBuy: boolean;
   recommends: WriterRef[];
 }

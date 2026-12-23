@@ -7,6 +7,7 @@ import { Text, View } from "react-native";
 import { LeadEarnings } from "@/components/lead/lead-earnings";
 import { LeadDetails } from "@/components/reads/lead-details";
 import { LeadPeople } from "@/components/reads/lead-people";
+import { LeadReports } from "@/components/reads/lead-reports";
 import { LeadSchedule } from "@/components/reads/lead-schedule";
 import { Line, Problem } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
@@ -82,7 +83,7 @@ function Publish({
   );
 }
 
-type Tab = "schedule" | "people" | "details" | "earnings";
+type Tab = "schedule" | "people" | "reports" | "details" | "earnings";
 
 function Lead({ page }: { page: LeaderPage }) {
   const colors = useColors();
@@ -118,6 +119,10 @@ function Lead({ page }: { page: LeaderPage }) {
         tabs={[
           { key: "schedule", label: "Schedule" },
           { key: "people", label: leading.waiting ? `People (${leading.waiting})` : "People" },
+          {
+            key: "reports",
+            label: leading.openReports ? `Reports (${leading.openReports})` : "Reports",
+          },
           { key: "details", label: "Details" },
           ...(earns ? [{ key: "earnings" as const, label: "Earnings" }] : []),
         ]}
@@ -126,6 +131,7 @@ function Lead({ page }: { page: LeaderPage }) {
       />
       {tab === "schedule" ? <LeadSchedule page={page} isLeader={isLeader} /> : null}
       {tab === "people" ? <LeadPeople page={page} isLeader={isLeader} viewerId={viewerId} /> : null}
+      {tab === "reports" ? <LeadReports readId={read.id} /> : null}
       {tab === "details" ? <LeadDetails page={page} isLeader={isLeader} /> : null}
       {tab === "earnings" && earns ? <LeadEarnings readId={read.id} /> : null}
     </>

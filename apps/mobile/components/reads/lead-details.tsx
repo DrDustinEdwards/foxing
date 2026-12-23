@@ -97,11 +97,19 @@ function DetailsForm({ page, isLeader }: Props) {
   );
 }
 
-function JoinLink({ page, isLeader }: Props) {
+/** The link that lets people in, a read's or a book club's (`readId` is then the club's id). */
+export function JoinLink({
+  readId,
+  code,
+  isLeader,
+}: {
+  readId: string;
+  /** Null while the link lets nobody in. */
+  code: string | null;
+  isLeader: boolean;
+}) {
   const rotate = useRotateInviteCode();
-  const code = page.leading.joinCode;
-  // A draft's link opens nothing yet, and an ended read takes nobody.
-  if (!code || !page.read.publishedAt || leadFacts(page).over) return null;
+  if (!code) return null;
   const link = `https://foxing.app/join/${code}`;
   return (
     <View style={{ gap: 8 }}>
@@ -116,7 +124,7 @@ function JoinLink({ page, isLeader }: Props) {
             label="Make a new link"
             quiet
             disabled={rotate.pending}
-            onPress={() => rotate.fire({ readId: page.read.id })}
+            onPress={() => rotate.fire({ readId })}
           />
         ) : null}
       </View>
@@ -235,11 +243,11 @@ function Endings({ page }: { page: LeaderPage }) {
 }
 
 export function LeadDetails({ page, isLeader }: Props) {
-  const { pauses, ends, continues } = leadFacts(page);
+  const { pauses, ends, continues, joinCode } = leadFacts(page);
   return (
     <View style={{ gap: 32 }}>
       <DetailsForm page={page} isLeader={isLeader} />
-      <JoinLink page={page} isLeader={isLeader} />
+      <JoinLink readId={page.read.id} code={joinCode} isLeader={isLeader} />
       {pauses ? <Pause readId={page.read.id} /> : null}
       {ends ? <Endings page={page} /> : null}
       {continues ? <NextRead page={page} /> : null}

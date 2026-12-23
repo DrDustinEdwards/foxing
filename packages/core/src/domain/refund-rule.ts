@@ -1,7 +1,10 @@
 import { SELF_PACED_REFUND_MS, periodDays, recurs } from "../billing";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo } from "../repositories";
 import type { Order, OrderPayment, ReadClock } from "../repositories/orders";
+import { chaptersFinished } from "../repositories/reads";
+import { books } from "../schema";
 
 // The refund rule (plan, design check finding 9)
 
@@ -18,7 +21,7 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled";
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
  * cost: in full until the meeting begins, and whenever it is called off. A gift nobody has claimed: in full; a claimed one is its
  * reader's seat, which its buyer cannot take back, and its month or year began when it was claimed. A donation: only when the leader
- * gives it back.
+ * gives it back. A finished ebook: as a self-paced read, and at any time once Foxing has taken the book down.
  */
 export function refundableCents(a: {
   by: RefundAsk;
@@ -32,6 +35,8 @@ export function refundableCents(a: {
   now: number;
   /** The order is for a club's dues, not a read: a club has no chapters to count. */
   dues?: boolean;
+  /** The book an order bought, taken down by Foxing: its buyer can no longer open it. */
+  bookClosed?: boolean;
   /** When the meeting a ticket is for begins: never, once it is called off. Null when the meeting is gone. */
   meetingAt?: number | null;
 }): number {
@@ -42,6 +47,8 @@ export function refundableCents(a: {
   const paidAt = a.payment.paidAt.getTime();
   if (a.by === "leader") return left;
   if (a.order.kind === "give") return 0;
+  if (a.order.kind === "book" && a.by !== "buyer") return 0;
+  if (a.bookClosed) return left;
   if (a.order.kind === "ticket") return a.meetingAt && a.now < a.meetingAt ? left : 0;
   if (a.order.kind === "gift" && (!a.order.forUserId || a.by === "buyer"))
     return a.order.forUserId ? 0 : left;
@@ -69,6 +76,30 @@ export function refundableCents(a: {
   return Math.max(0, share - a.payment.refundedCents);
 }
 
+/** A finished ebook is refunded as a read at the reader's own pace is, whether or not its writer's page is still there. */
+async function bookRefundable(
+  db: Db,
+  order: Order,
+  payment: OrderPayment,
+  by: RefundAsk,
+  now: Date,
+): Promise<number> {
+  const { bookId, userId } = order;
+  const [book] = bookId
+    ? await db.select({ by: books.withdrawnBy }).from(books).where(eq(books.id, bookId))
+    : [];
+  return refundableCents({
+    by,
+    order,
+    payment,
+    selfPaced: true,
+    clock: { chapters: 0, opened: 0, lastOpenedAt: null },
+    finished: bookId && userId ? await chaptersFinished(db, userId, bookId) : 0,
+    now: now.getTime(),
+    bookClosed: book?.by === "admin",
+  });
+}
+
 export async function refundable(
   db: Db,
   order: Order,
@@ -78,13 +109,15 @@ export async function refundable(
   /** The order's read and its clock, when the caller asks about many orders of one read. */
   known?: { club: clubsRepo.Club; clock: ReadClock },
 ): Promise<number> {
-  if (!order.clubId || !payment) return 0;
+  if (!payment) return 0;
+  if (order.kind === "book") return bookRefundable(db, order, payment, by, now);
+  if (!order.clubId) return 0;
   const club = known?.club ?? (await clubsRepo.getClubById(db, order.clubId));
   if (!club) return 0;
   const reader = boughtRepo.seatOf(order);
   const finished =
     club.selfPaced && reader && club.currentBookId && order.priceKind !== "group"
-      ? await ordersRepo.chaptersFinished(db, reader, club.currentBookId)
+      ? await chaptersFinished(db, reader, club.currentBookId)
       : 0;
   const meeting = order.meetingId ? await clubsRepo.getMeetingById(db, order.meetingId) : null;
   return refundableCents({

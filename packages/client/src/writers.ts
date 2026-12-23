@@ -72,3 +72,12 @@ export function useShareEmail() {
     invalidates: () => [keys.writers],
   });
 }
+
+/** Buys a writer's finished ebook: opens Stripe's checkout, whose page is the answer's `url`. */
+export function useBookCheckout(bookId: string) {
+  const api = useApi();
+  return useWrite<void, W.CheckoutResult>({
+    write: () => api.post(`/releases/${bookId}/checkout`),
+    invalidates: () => [keys.orders],
+  });
+}

@@ -4,7 +4,7 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { StripeError, recurs, sharePercent, splitPayment } from "../billing";
 import type { Db } from "../db";
-import { boughtRepo, clubsRepo, ordersRepo, paymentsRepo } from "../repositories";
+import { boughtRepo, leftLeadersRepo, ordersRepo, paymentsRepo } from "../repositories";
 import type { Order, OrderPayment, Stmt } from "../repositories/orders";
 import type { Money } from "./orders";
 
@@ -31,7 +31,11 @@ export function moneyBackStmts(
   refundedCents: number,
   now: Date,
 ): Stmt[] {
-  const stmts = paymentsRepo.refundedStmts(db, payment, refundedCents, now);
+  // First, while the order still says the payment bought nothing: such a payment is no leader's.
+  const stmts = [
+    leftLeadersRepo.noLeaderStmt(db, payment.id),
+    ...paymentsRepo.refundedStmts(db, payment, refundedCents, now),
+  ];
   if (refundedCents < payment.amountCents) return stmts;
   // Money that bought nothing has gone back.
   stmts.push(ordersRepo.setOrderStmt(db, order.id, { status: "refunded" }, ["expired"]));
@@ -141,8 +145,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
   if (split.transferCents === null) {
     // Stripe has not written the charge to the balance yet; the next run reads it.
     if (paid.cardFeeCents === null) return;
-    // A payment already given back in full has no share to send.
-    const shared = payment.leaderId !== null && payment.refundedCents < payment.amountCents;
+    const shared = payment.leaderId !== null || payment.leaderAccount !== null;
     await ordersRepo.runBatch(
       db,
       paymentsRepo.splitStmts(
@@ -150,15 +153,7 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
         payment,
         {
           cardFeeCents: paid.cardFeeCents,
-          ...splitPayment(
-            payment.amountCents,
-            paid.cardFeeCents,
-            shared,
-            sharePercent(
-              order.priceKind,
-              !!order.clubId && !!(await clubsRepo.getClubById(db, order.clubId))?.isWriter,
-            ),
-          ),
+          ...splitPayment(payment.amountCents, paid.cardFeeCents, shared, sharePercent(order)),
         },
         now,
       ),
@@ -169,18 +164,19 @@ async function settle(m: Money, payment: OrderPayment, order: Order, now: Date):
   let transferId: string | null = null;
   if (split.transferCents > 0) {
     const account = split.leaderId ? await paymentsRepo.getLeaderAccount(db, split.leaderId) : null;
-    if (!account) {
-      // The leader's account was deleted after the split: Foxing holds their share, for a person to send.
+    if (account && account.status !== "enabled") return;
+    // A leader who has deleted their Foxing account is still sent what was theirs, at the Stripe account that outlives it.
+    const accountId = account?.stripeAccountId ?? split.leaderAccount;
+    if (!accountId) {
       logEvent(
         "billing_leader_gone",
         { paymentId: split.id, cents: split.transferCents },
         { level: "error" },
       );
     } else {
-      if (account.status !== "enabled") return;
       const transfer = await client.createTransfer({
         group: paid.transferGroup,
-        accountId: account.stripeAccountId,
+        accountId,
         amountCents: split.transferCents,
         currency: order.currency,
         chargeId: paid.chargeId,
@@ -234,26 +230,14 @@ async function reverse(m: Money, payment: OrderPayment, now: Date): Promise<void
 }
 
 /**
- * A leader deletes their account, after the reads nobody took over were canceled and refunded. Nothing is paid out here: readers of
- * a read they handed over can still be refunded, and Stripe takes a refunded share back only from money still in the leader's Stripe
- * balance, which the five-minute job finds through the transfer once their row is gone. What Stripe holds for them, and payments
- * whose share had not been sent yet, are logged for a person to send when the refunds have run out.
+ * A leader deletes their account, after the reads nobody took over were canceled and refunded: the writes that go with the
+ * deletion. Nothing is paid out here: readers of a read they handed over can still be refunded. Their Stripe account is kept, and
+ * their payments marked with it, so the five-minute job still sends them shares not sent yet and takes refunded ones back, and the
+ * payout job pays out what is left.
  */
-export async function leaderLeaves(m: Money, userId: string) {
+export async function leaderLeaves(m: Money, userId: string, now = new Date()): Promise<Stmt[]> {
   const account = await paymentsRepo.getLeaderAccount(m.db, userId);
-  if (!account) return;
-  const unsentCents = await paymentsRepo.sumUnsettled(m.db, userId);
-  // An account Stripe has closed must not keep its owner from deleting theirs.
-  const balance = await m.client
-    .getLeaderBalance(account.stripeAccountId, account.currency ?? "usd")
-    .catch((err) => ({ error: String(err) }));
-  const empty = !("error" in balance) && balance.availableCents + balance.pendingCents === 0;
-  if (empty && unsentCents === 0) return;
-  logEvent(
-    "billing_leader_left",
-    { accountId: account.stripeAccountId, unsentCents, ...balance },
-    { level: "error" },
-  );
+  return account ? leftLeadersRepo.leftStmts(m.db, account, now) : [];
 }
 
 /**

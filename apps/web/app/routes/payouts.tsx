@@ -5,7 +5,7 @@ import {
   useLeaderDashboard,
   useLeaderOnboarding,
 } from "@foxing/client";
-import { PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
+import { LEADER_MONEY_WORDS, PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
 import { Time } from "capsomer/react/time";
 import { useState } from "react";
 import { PageShell } from "~/components/page-shell";
@@ -38,9 +38,8 @@ function Paid() {
         Paid out
       </h2>
       <p className="cap-text">
-        {money(balanceCents, currency)} is available to pay out. Foxing pays you at most once a
-        month, as soon as $25 or more is available. Your share of a refunded seat is held back until
-        Stripe has taken it back.
+        {money(balanceCents, currency)} is available to pay out. {LEADER_MONEY_WORDS.paidOut}{" "}
+        {LEADER_MONEY_WORDS.givenBack}
       </p>
       {payouts.length === 0 ? (
         <p className="cap-text" data-tone="dim">
@@ -85,8 +84,7 @@ export default function Payouts({ loaderData }: Route.ComponentProps) {
             Payouts
           </h1>
           <p className="cap-text" data-tone="muted">
-            When readers pay for a seat in a read you lead, you keep 85% of what is left after the
-            card fee. Stripe holds your bank details; Foxing never sees them.
+            {LEADER_MONEY_WORDS.keeps} Stripe holds your bank details; Foxing never sees them.
           </p>
         </div>
 

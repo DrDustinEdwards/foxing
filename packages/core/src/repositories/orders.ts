@@ -15,7 +15,6 @@ import {
   orderPayments,
   orders,
   readChapters,
-  readerChapters,
 } from "../schema";
 
 export type Order = typeof orders.$inferSelect;
@@ -118,8 +117,12 @@ export async function listTickets(db: Db, clubId: string, userId: string): Promi
     );
 }
 
-/** The buyer's open checkout for one thing: a read's seat, or Plus when `clubId` is null. */
-export async function getPendingOrder(db: Db, userId: string, clubId: string | null) {
+/** The buyer's open checkout for one thing: a finished ebook, a read's seat, or Plus when neither is named. */
+export async function getPendingOrder(
+  db: Db,
+  userId: string,
+  { bookId, clubId }: { bookId?: string | null; clubId?: string | null },
+) {
   const [row] = await db
     .select()
     .from(orders)
@@ -127,7 +130,11 @@ export async function getPendingOrder(db: Db, userId: string, clubId: string | n
       and(
         eq(orders.userId, userId),
         eq(orders.status, "pending"),
-        clubId ? and(eq(orders.kind, "seat"), eq(orders.clubId, clubId)) : eq(orders.kind, "plus"),
+        bookId
+          ? eq(orders.bookId, bookId)
+          : clubId
+            ? and(eq(orders.kind, "seat"), eq(orders.clubId, clubId))
+            : eq(orders.kind, "plus"),
       ),
     )
     .limit(1);
@@ -483,18 +490,4 @@ export async function readClock(db: Db, clubId: string, now: Date): Promise<Read
     .innerJoin(clubs, eq(clubs.id, readChapters.clubId))
     .where(eq(readChapters.clubId, clubId));
   return row;
-}
-
-export async function chaptersFinished(db: Db, userId: string, bookId: string): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(distinct ${readerChapters.chapterId})` })
-    .from(readerChapters)
-    .where(
-      and(
-        eq(readerChapters.userId, userId),
-        eq(readerChapters.bookId, bookId),
-        isNotNull(readerChapters.finishedAt),
-      ),
-    );
-  return row?.n ?? 0;
 }

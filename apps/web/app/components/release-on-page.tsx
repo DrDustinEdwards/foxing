@@ -3,6 +3,7 @@
 import { useUpdateRelease } from "@foxing/client";
 import { useSetReleasePage } from "@foxing/client/writers";
 import type { ReleasePage } from "@foxing/types";
+import { cents } from "@foxing/client/read-form";
 import { useHydrated, useNow } from "capsomer/react/hooks";
 import { Link } from "capsomer/react/link";
 import { NativeSelect } from "capsomer/react/select-native";
@@ -70,6 +71,8 @@ function OnPage({ release }: { release: ReleasePage }) {
           : "at",
   );
   const [days, setDays] = useState(String(onPage?.freeAfterDays || 14));
+  const [price, setPrice] = useState(onPage?.priceCents ? String(onPage.priceCents / 100) : "");
+  const finished = chapters.length > 0 && chapters.every((c) => c.status === "ready");
   const [every, setEvery] = useState("7");
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
@@ -102,6 +105,8 @@ function OnPage({ release }: { release: ReleasePage }) {
       input: {
         freeChapters: Number(free),
         freeAfterDays: later === "never" ? null : later === "at" ? 0 : Number(days),
+        // An amount that cannot be read is sent as nothing, and the server says what it takes.
+        priceCents: price.trim() ? cents(price) || 0 : null,
         chapters: chapters.map((c) => ({
           chapterId: c.id,
           opensAt: openedAt(c.id) ?? fromDateField(dateOf(c.id)),
@@ -212,6 +217,25 @@ function OnPage({ release }: { release: ReleasePage }) {
           </p>
         </>
       )}
+
+      <div className="cap-cluster">
+        {" "}
+        <Field id="bookPrice" label="Price of the finished ebook, in US dollars">
+          <input
+            id="bookPrice"
+            inputMode="decimal"
+            disabled={!finished && !price}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className="cap-input py-2 fx-lead-short"
+          />
+        </Field>
+      </div>
+      <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+        {finished
+          ? "Leave it empty to sell no ebook. You keep 80% after the card fee. A buyer keeps the book, even if you take it down."
+          : "Once every chapter is ready, you can sell the whole book here."}
+      </p>
 
       <FormError error={error} />
       <div className="cap-cluster" data-gap="3">

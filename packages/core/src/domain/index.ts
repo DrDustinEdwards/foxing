@@ -24,6 +24,7 @@ export * as bookClubsDomain from "./book-clubs";
 export * as bookForum from "./book-forum";
 export type { SeatBilling } from "./club-guards";
 export { requireActive, requireLeader, requireModerator, requireRead } from "./club-guards";
+export { startBookCheckout } from "./book-sale";
 export * as clubMoneyDomain from "./club-money";
 export * as clubPollsMeetingsDomain from "./club-polls-meetings";
 

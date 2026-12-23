@@ -1,5 +1,11 @@
 // Classes, a leader's payouts and earnings, and the nightly compare with Stripe.
+import { LEADER_MONEY_WORDS } from "@foxing/client/lead";
 import { leaderDomain, orderEvents, ordersRepo, schema } from "@foxing/core";
+import {
+  DISPUTE_FEE_CENTS,
+  LEADER_SHARE_PERCENT,
+  MIN_PAYOUT_CENTS,
+} from "@foxing/core/billing/config";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -80,8 +86,8 @@ describe("a class", () => {
 
     await invoicePaid(f, orderId, 24000);
     await sweep(f);
-    // (24000 - 59) * 0.85
-    expect(f.asked.transfers).toMatchObject([{ amountCents: 20349 }]);
+    // (24000 - 59) * 0.9
+    expect(f.asked.transfers).toMatchObject([{ amountCents: 21546 }]);
   });
 
   it("gets its seats when the school pays by check and the invoice is marked paid at Stripe", async () => {
@@ -151,11 +157,12 @@ describe("a leader", () => {
       paidSeats: 1,
       grossCents: 2000,
       cardFeeCents: 118,
-      foxingFeeCents: 284,
+      foxingFeeCents: 190,
       refundedCents: 1000,
       unsettledCents: 0,
-      takenBackCents: 799,
-      netCents: 799,
+      // The refunded seat's share, and the card fee Stripe kept of it.
+      takenBackCents: 905,
+      netCents: 787,
       nextCursor: null,
     });
     expect(earned.orders).toMatchObject([
@@ -176,7 +183,7 @@ describe("a leader", () => {
     const f = fakeStripe();
     await seedRead("r1");
     const now = new Date("2027-02-10T09:00:00Z");
-    f.set.balanceCents = 2499;
+    f.set.balanceCents = 4999;
     expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 0 });
     f.set.balanceCents = 6000;
     expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 1 });
@@ -202,37 +209,65 @@ describe("a leader", () => {
     ).toMatchObject({ currency: "usd", balanceCents: 6000, payouts: [{ id: "po_1" }] });
   });
 
+  it("is told the share, the payout minimum, and the dispute fee that the money code uses", () => {
+    const dollars = (cents: number) => "$" + cents / 100;
+    expect(LEADER_MONEY_WORDS.keeps).toContain("keep " + LEADER_SHARE_PERCENT + "%");
+    expect(LEADER_MONEY_WORDS.paidOut).toContain(dollars(MIN_PAYOUT_CENTS) + " or more");
+    expect(LEADER_MONEY_WORDS.givenBack).toContain(dollars(DISPUTE_FEE_CENTS) + " more");
+  });
+
+  it("is paid less than the minimum once a year has passed with no payout", async () => {
+    const f = fakeStripe();
+    await seedRead("r1");
+    f.set.balanceCents = 1200;
+    f.set.payoutList = [
+      { id: "po_1", amountCents: 6000, status: "paid", arrivesAt: Date.parse("2027-02-12") },
+    ];
+    expect(await leaderDomain.payLeaders(f.m, new Date("2028-02-11T09:00:00Z"))).toEqual({
+      paid: 0,
+    });
+    expect(await leaderDomain.payLeaders(f.m, new Date("2028-02-12T09:00:00Z"))).toEqual({
+      paid: 1,
+    });
+    expect(f.asked.payouts).toMatchObject([{ amountCents: 1200 }]);
+    // Nothing waiting is nothing to pay.
+    f.set.balanceCents = 0;
+    expect(await leaderDomain.payLeaders(f.m, new Date("2029-03-12T09:00:00Z"))).toEqual({
+      paid: 0,
+    });
+  });
+
   it("is never paid out a share that is owed back to a refunded buyer", async () => {
     const f = fakeStripe();
     await seedRead("r1");
     const orderId = await buySeat(f, "r1", "reader");
     // Refunded the next day: the share is in the leader's Stripe balance but not yet available, so Stripe will not take it back.
     f.set.refuseReversal = true;
-    f.set.pendingCents = 799;
+    f.set.pendingCents = 846;
     await post(f, `/orders/${orderId}/refund`, "leader");
     await sweep(f);
-    // Not written off as a debt: the money is still there to take.
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 0 });
+    // The share is not written off as a debt: the money is still there to take. The card fee was never theirs to take back.
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 0, debtCents: 59 });
 
     // The share becomes available with the rest of the leader's money. The payout leaves it where it is.
     f.set.pendingCents = 0;
-    f.set.balanceCents = 3000;
+    f.set.balanceCents = 5800;
     const now = new Date("2027-02-10T09:00:00Z");
     expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 0 });
-    f.set.balanceCents = 4000;
+    f.set.balanceCents = 6000;
     expect(await leaderDomain.payLeaders(f.m, now)).toEqual({ paid: 1 });
-    expect(f.asked.payouts).toMatchObject([{ amountCents: 3201 }]);
+    expect(f.asked.payouts).toMatchObject([{ amountCents: 5154 }]);
 
     // And the job takes it back as soon as Stripe lets it.
     f.set.refuseReversal = false;
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 799 }]);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 799, debtCents: 0 });
-    f.set.balanceCents = 2600;
+    expect(f.asked.reversals).toMatchObject([{ transferId: "tr_1", amountCents: 846 }]);
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ reversedCents: 846, debtCents: 59 });
+    f.set.balanceCents = 5600;
     expect(await leaderDomain.payLeaders(f.m, new Date("2027-03-10T09:00:00Z"))).toEqual({
       paid: 1,
     });
-    expect(f.asked.payouts.at(-1)).toMatchObject({ amountCents: 2600 });
+    expect(f.asked.payouts.at(-1)).toMatchObject({ amountCents: 5600 });
   });
 });
 
@@ -263,7 +298,7 @@ describe("the nightly compare", () => {
     expect(await orderOf(orderId)).toMatchObject({ status: "refunded", refundedCents: 1000 });
     expect((await seatOf("r1", "reader")).status).toBe("ended");
     await sweep(f);
-    expect(f.asked.reversals).toMatchObject([{ amountCents: 799 }]);
+    expect(f.asked.reversals).toMatchObject([{ amountCents: 846 }]);
     expect((await orderOf("o_monthly")).status).toBe(ordersRepo.CANCELED);
     expect((await seatOf("r2", "reader")).status).toBe("ended");
     expect(await orderEvents.compareWithStripe(f.m)).toMatchObject({ corrected: 0 });

@@ -1,9 +1,10 @@
 // What an order buys, by its kind, and how it is given and taken away. A seat order seats its buyer; a gift seats whoever claimed it;
-// a ticket (a meeting's price, or a share of its cost) says its buyer is going; a donation buys nothing. The seat itself is orders.ts.
-import { and, eq, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+// a ticket (a meeting's price, or a share of its cost) says its buyer is going; a finished book is its buyer's for as long as the order
+// stands, which the gate asks here; a donation buys nothing. The seat itself is orders.ts.
+import { and, eq, inArray, isNotNull, isNull, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { Db } from "../db";
-import { clubMeetingRsvps, clubMembers, clubs, orders } from "../schema";
+import { clubMeetingRsvps, clubMembers, clubs, orders, userBooks } from "../schema";
 import {
   type Order,
   type Stmt,
@@ -15,6 +16,24 @@ import {
 /** Who sits in the seat an order pays for: its buyer, or for a gift whoever claimed it. */
 export const seatOf = (order: Pick<Order, "kind" | "userId" | "forUserId">) =>
   order.kind === "gift" ? order.forUserId : order.userId;
+
+/** The orders under which someone holds, or is just paying for, a finished ebook: `userId`'s own, or anyone's. */
+export async function bookOrders(db: Db, bookId: string, userId?: string): Promise<Order[]> {
+  return db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        eq(orders.bookId, bookId),
+        userId ? eq(orders.userId, userId) : isNotNull(orders.userId),
+        inArray(orders.status, ["pending", "paid", "disputed"]),
+      ),
+    );
+}
+
+/** Whether this person bought the finished ebook. It stays theirs until their money goes back. */
+export const ownsBook = async (db: Db, bookId: string, userId: string) =>
+  (await bookOrders(db, bookId, userId)).some((o) => o.status !== "pending");
 
 /** An order that pays for this person's seat in the read a `club_members` row is for: such a seat is the order's, not the club's. */
 const ownSeat = (db: Db, userId: string) =>
@@ -92,8 +111,8 @@ export async function clubReadSeatStmts(
 }
 
 /**
- * "Stripe says paid" for any order: what `paidStmts` writes, and for an order still pending a ticket's "going" and, for a club's
- * dues, a seat in what the club is reading. A renewal, or a payment that finds its order closed, gives neither again.
+ * "Stripe says paid" for any order: what `paidStmts` writes, and for an order still pending a ticket's "going", a bought book's place
+ * in the library and, for a club's dues, a seat in what the club is reading. A renewal, or a payment that finds its order closed, gives neither again.
  */
 export async function paidStmts(
   db: Db,
@@ -106,6 +125,13 @@ export async function paidStmts(
   const stmts: Stmt[] = [];
   if (order.kind === "seat" && order.priceKind !== "group" && order.clubId)
     stmts.push(...(await clubReadSeatStmts(db, order.clubId, order.userId, now)));
+  if (order.kind === "book" && order.bookId)
+    stmts.push(
+      db
+        .insert(userBooks)
+        .values({ userId: order.userId, bookId: order.bookId, status: "want" })
+        .onConflictDoNothing(),
+    );
   if (order.kind === "ticket" && order.meetingId)
     stmts.unshift(
       db

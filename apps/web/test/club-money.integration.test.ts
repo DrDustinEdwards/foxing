@@ -245,9 +245,9 @@ describe("a meeting's ticket", () => {
     expect((await call(f, "PUT", "/meetings/m1/money", "leader", { priceCents: 900 })).status).toBe(
       409,
     );
-    // The leader's share is the same as a seat's: 85% of what the card left.
+    // The leader's share is the same as a seat's: 90% of what the card left.
     await sweep(f);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 629, feeCents: 112 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 666, feeCents: 75 });
 
     expect((await post(f, "/meetings/m1/rsvp", "ann", { status: "not_going" })).status).toBe(200);
     expect(f.asked.refunds).toMatchObject([{ amountCents: 800 }]);
@@ -558,7 +558,7 @@ describe("a donation", () => {
       status: "paid",
     });
     await sweep(f);
-    expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 1224 });
+    expect((await paymentsOf(orderId))[0]).toMatchObject({ transferCents: 1296 });
 
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(409);
     expect((await post(f, `/orders/${orderId}/refund`, "leader")).status).toBe(200);

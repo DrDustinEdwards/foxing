@@ -3,6 +3,7 @@ import type * as W from "@foxing/types";
 import { and, count, eq, inArray, isNotNull, lte, max } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { chunked, rowsPerInsert, type Db } from "../db";
+import { bookOrders } from "../repositories/bought";
 import { annotations, bookChapters, books, clubMembers, clubs, readChapters } from "../schema";
 import { CHAPTER_LIMIT, toBookChapter } from "./chapters";
 import { bookFileText } from "./epub-chapters";
@@ -102,7 +103,7 @@ export async function putReleaseChapter(
   if (
     existing?.status === "ready" &&
     input.status === "draft" &&
-    (await hasOpened(db, existing.id))
+    ((await hasOpened(db, existing.id)) || (await bookOrders(db, book.id)).length > 0)
   )
     throw new DomainError(
       "chapter_in_use",

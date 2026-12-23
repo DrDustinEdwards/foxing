@@ -16,9 +16,11 @@ import {
   recurs,
   tierForStatus,
 } from "../billing";
-import type { Db } from "../db";
+import { inArray } from "drizzle-orm";
+import { type Db, chunked } from "../db";
 import { boughtRepo, clubsRepo, ordersRepo, profilesRepo } from "../repositories";
 import type { Order } from "../repositories/orders";
+import { books } from "../schema";
 import { requireClub } from "./club-guards";
 import { domainErrors } from "./errors";
 import {
@@ -30,6 +32,7 @@ import {
   sells,
   sellsFor,
 } from "./checkout";
+import { bookRef } from "./release-books";
 import { applyRefund } from "./settle";
 import { type RefundAsk, refundable } from "./refund-rule";
 
@@ -42,12 +45,13 @@ const { adultRequired, readFull } = domainErrors;
 
 // What the apps see
 
-function view(order: Order, refundableNow: number): W.Order {
+function view(order: Order, refundableNow: number, book: W.BookRef | null): W.Order {
   return {
     id: order.id,
     kind: order.kind as W.Order["kind"],
     readId: order.clubId,
     meetingId: order.meetingId,
+    book,
     price: {
       cents: Math.round(order.amountCents / order.seatCount),
       currency: order.currency,
@@ -74,11 +78,19 @@ export async function orderViews(
     db,
     rows.map((o) => o.id),
   );
+  const sold = rows.flatMap((o) => o.bookId ?? []);
+  const refs: W.BookRef[] = [];
+  for (const ids of chunked(sold))
+    refs.push(...(await db.select().from(books).where(inArray(books.id, ids))).map(bookRef));
   // Newest first, so the first payment found for an order is its newest.
   return Promise.all(
     rows.map(async (order) => {
       const payment = payments.find((p) => p.orderId === order.id) ?? null;
-      return view(order, await refundable(db, order, payment, by, now));
+      return view(
+        order,
+        await refundable(db, order, payment, by, now),
+        refs.find((b) => b.id === order.bookId) ?? null,
+      );
     }),
   );
 }

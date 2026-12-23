@@ -76,14 +76,15 @@ async function requirePage(db: Db, writerId: string): Promise<clubsRepo.Club> {
 }
 
 /**
- * Puts a release on the writer's page, or changes how it opens there: how many first chapters are free, when the rest become free, and
- * the day each chapter opens to members. A chapter that has opened keeps its day.
+ * Puts a release on the writer's page, or changes how it opens there: how many first chapters are free, when the rest become free,
+ * the day each chapter opens to members, and the price of the finished book. A chapter that has opened keeps its day.
  */
 export async function setReleasePage(
   db: Db,
   userId: string,
   bookId: string,
   input: z.infer<typeof releasePageInput>,
+  payoutsEnabled: SeatBilling["payoutsEnabled"],
   now = new Date(),
 ): Promise<void> {
   const book = await editableRelease(db, userId, bookId);
@@ -93,10 +94,15 @@ export async function setReleasePage(
   const [rights] = await db.select().from(bookRights).where(eq(bookRights.bookId, bookId));
   if (!rights?.notInSelectAt) throw domainErrors.validation(SELECT_FIRST);
 
+  const { priceCents } = input;
+  if (priceCents && !(await payoutsEnabled(userId)))
+    throw domainErrors.payoutsRequired("Set up payouts before you sell the book.");
   const planned = new Map(input.chapters.map((c) => [c.chapterId, c.opensAt]));
   const chapters = (await pageChapters(db, page.id, [book])).get(bookId) ?? [];
   if ([...planned.keys()].some((id) => !chapters.some((c) => c.chapterId === id)))
     throw domainErrors.validation("List this book's own chapters.");
+  if (priceCents && !(chapters.length > 0 && chapters.every((c) => c.isReady)))
+    throw domainErrors.conflict("Finish every chapter before you sell the book.");
   const rows = chapters.flatMap((c) => {
     const opened = c.opensAt && c.opensAt <= now ? c.opensAt : null;
     const at = planned.get(c.chapterId);
@@ -110,17 +116,24 @@ export async function setReleasePage(
     .set({
       freeChapters: input.freeChapters,
       freeAfterDays: input.freeAfterDays,
+      priceCents,
       updatedAt: now,
     })
     .where(eq(books.id, bookId));
 }
 
-/** Off the page: closed there to everyone, members too, until it is put back. Its chapters keep their days. */
+/** Off the page: closed there to everyone but its buyers, members too, until it is put back. Its chapters keep their days. */
 export async function takeOffPage(db: Db, userId: string, bookId: string): Promise<void> {
   await editableRelease(db, userId, bookId);
   await db
     .update(books)
-    .set({ freeChapters: null, freeAfterDays: null, openToClubs: false, updatedAt: new Date() })
+    .set({
+      freeChapters: null,
+      freeAfterDays: null,
+      priceCents: null,
+      openToClubs: false,
+      updatedAt: new Date(),
+    })
     .where(eq(books.id, bookId));
 }
 

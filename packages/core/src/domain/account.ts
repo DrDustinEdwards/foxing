@@ -3,7 +3,7 @@
 // Deletion is child-first; D1's ON DELETE CASCADE from user is only a backstop, so erasure does not depend on foreign-key enforcement.
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { AccountRead, SeatRole } from "@foxing/types";
-import { and, eq, getTableName, inArray, or, sql } from "drizzle-orm";
+import { and, eq, getTableName, inArray, or, sql, isNull } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { SeatBilling } from "./club-guards";
 import { domainErrors } from "./errors";
@@ -318,11 +318,12 @@ async function erasureStatements(
     if (state === "finished") await billing.closeReadBilling(readId, "finished");
     else await cancelRead(db, { userId }, readId, billing);
   }
-  await billing.leaderLeaves(userId);
+  const left = await billing.leaderLeaves(userId);
   // verification keys on the email (identifier), not the user id.
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
   const stmts: BatchItem<"sqlite">[] = [
     ...handover,
+    ...left,
     // A meeting they started in a club that stays is its leader's from now on: people may hold tickets to it.
     db
       .update(clubMeetings)
@@ -340,6 +341,13 @@ async function erasureStatements(
       .where(and(eq(orders.forUserId, userId), eq(orders.kind, "gift"), eq(orders.status, "paid"))),
     ...REGISTRY.map((entry) => entry.del(db, userId)),
     db.delete(books).where(uploadsOf(userId)),
+    // Their own books close, as when a writer withdraws one: the daily clean-up deletes the files nobody has paid to read.
+    db
+      .update(books)
+      .set({ withdrawnAt: new Date(), withdrawnBy: "writer" })
+      .where(
+        and(eq(books.addedBy, userId), eq(books.sourceType, "release"), isNull(books.withdrawnAt)),
+      ),
     db.delete(authEvents).where(eq(authEvents.userId, userId)),
     ...(row?.email ? [db.delete(verification).where(eq(verification.identifier, row.email))] : []),
   ];

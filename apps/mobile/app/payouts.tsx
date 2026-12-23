@@ -1,14 +1,13 @@
 // A leader's money: the one-time "18 or over", Stripe's form that lets Foxing pay them, and what has been and will be paid out.
 import {
   keys,
-  useConfirmAdult,
   useLeaderAccount,
   useLeaderDashboard,
   useLeaderOnboarding,
   useMe,
 } from "@foxing/client";
 import { money } from "@foxing/client/read-words";
-import { PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
+import { LEADER_MONEY_WORDS, PAYOUTS_WORDS, PAYOUT_WORDS, usePaidOut } from "@foxing/client/lead";
 import { useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
@@ -16,6 +15,7 @@ import { View } from "react-native";
 import { Heading, Line, Problem, ShowMore } from "@/components/reads/lead-ui";
 import { ReadFrame } from "@/components/reads/read-frame";
 import { Button } from "@/components/ui/button";
+import { useConfirmAdultHere } from "@/lib/store-age";
 import { stripeUrlOrNull } from "@/lib/web-url";
 
 const dayText = (at: number) =>
@@ -32,9 +32,8 @@ function Paid() {
     <View style={{ gap: 8 }}>
       <Heading>Paid out</Heading>
       <Line size={14}>
-        {money(balanceCents, currency)} is available to pay out. Foxing pays you at most once a
-        month, as soon as $25 or more is available. Your share of a refunded seat is held back until
-        Stripe has taken it back.
+        {money(balanceCents, currency)} is available to pay out. {LEADER_MONEY_WORDS.paidOut}{" "}
+        {LEADER_MONEY_WORDS.givenBack}
       </Line>
       {payouts.length === 0 ? (
         <Line tone="dim" size={14}>
@@ -59,7 +58,7 @@ function Paid() {
 
 function Payouts({ adult }: { adult: boolean }) {
   const queryClient = useQueryClient();
-  const confirmAdult = useConfirmAdult();
+  const confirmAdult = useConfirmAdultHere();
   const account = useLeaderAccount();
   const onboarding = useLeaderOnboarding();
   const dashboard = useLeaderDashboard();
@@ -80,8 +79,7 @@ function Payouts({ adult }: { adult: boolean }) {
   return (
     <View style={{ gap: 24 }}>
       <Line size={14}>
-        When readers pay for a seat in a read you lead, you keep 85% of what is left after the card
-        fee. Stripe holds your bank details; Foxing never sees them.
+        {LEADER_MONEY_WORDS.keeps} Stripe holds your bank details; Foxing never sees them.
       </Line>
       {adult ? null : (
         <View style={{ gap: 8 }}>
@@ -91,7 +89,7 @@ function Payouts({ adult }: { adult: boolean }) {
           <Button
             label="I am 18 or over"
             disabled={confirmAdult.pending}
-            onPress={() => confirmAdult.fire()}
+            onPress={() => void confirmAdult.fire()}
           />
           <Problem error={confirmAdult.error} />
         </View>
