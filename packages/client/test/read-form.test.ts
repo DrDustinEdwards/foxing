@@ -145,10 +145,4 @@ describe("the price", () => {
     });
     expect(changedFields({ ...fields, priceKind: "free" }, read)).toEqual({ price: null });
   });
-
-  it("of a class is its group's: the form leaves it alone", () => {
-    const group = { ...read, price: { cents: 9000, currency: "usd", kind: "group" } } as ReadInfo;
-    expect(fieldsOfRead(group).priceKind).toBe("free");
-    expect(changedFields(fieldsOfRead(group), group)).toEqual({});
-  });
 });

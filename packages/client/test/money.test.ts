@@ -62,7 +62,6 @@ test("earnings add up in the same words on the website and the phone", () => {
   const sale = {
     kind: "gift",
     status: "paid",
-    seatCount: 1,
     refundedCents: 0,
     price: { cents: 1000, currency: "usd", kind: "once" },
     buyer: null,

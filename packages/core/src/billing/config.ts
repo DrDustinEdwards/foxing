@@ -127,7 +127,6 @@ export function refundTerms(what: {
   if (what.kind === "ticket")
     return "You can get your money back until the meeting begins, and if it is called off.";
   if (what.kind === "gift") return "You can get your money back until someone claims the gift.";
-  if (what.priceKind === "group") return "These seats are refunded only if the read is canceled.";
   if (what.of === "club")
     return recurs(what.priceKind)
       ? `You can get your money back for ${DAYS} days after each payment. If the club closes or its leader removes you after that, you get back the unused days.`
@@ -143,9 +142,6 @@ export function refundTerms(what: {
     ? "You can get back the month just paid if no chapter has opened in it."
     : `You can get your money back until the second chapter opens. ${ended} after that, you get back the share for the chapters that had not opened.`;
 }
-
-/** How long a school has to pay an invoice for a class's seats. */
-export const INVOICE_DAYS = 30;
 
 /** A price paid again each month or year, by a subscription at Stripe, until it is stopped. */
 export const recurs = (priceKind: string | null) =>

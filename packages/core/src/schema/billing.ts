@@ -14,23 +14,22 @@ export const billingEvents = sqliteTable("billing_events", {
   createdAt: createdAt(),
 });
 
-// One row per thing bought: a seat, a class's seats, or Plus. A financial record, so it outlives the buyer's account and the read.
+// One row per thing bought: a seat, a gift, a ticket, a donation, an ebook, or Plus. A financial record, so it outlives the buyer's account and the read.
 export const orders = sqliteTable(
   "orders",
   {
     id: idPk(),
-    userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: a school that is not a user
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }), // null: their account is deleted
     kind: text("kind").notNull(), // seat | plus | gift | ticket | give | book
     clubId: text("club_id").references(() => clubs.id, { onDelete: "set null" }),
-    priceKind: text("price_kind").notNull(), // once | monthly | yearly | annual | group
-    seatCount: integer("seat_count").notNull().default(1),
+    priceKind: text("price_kind").notNull(), // once | monthly | yearly | annual | share
     amountCents: integer("amount_cents").notNull(),
     feeCents: integer("fee_cents").notNull().default(0), // Foxing's share
     cardFeeCents: integer("card_fee_cents").notNull().default(0), // the payment provider's
     currency: text("currency").notNull(),
     refundedCents: integer("refunded_cents").notNull().default(0),
     status: text("status").notNull().default("pending"), // pending | paid | past_due | cancelled | refunded | disputed | expired // codespell:ignore
-    transfer: text("transfer").notNull().default("leader"), // leader | none: a house read, or the leader is the payer
+    transfer: text("transfer").notNull().default("leader"), // leader | none: a house read
     periodEnd: ts("period_end"),
     endsAtPeriodEnd: bool("ends_at_period_end").notNull().default(false),
     provider: text("provider").notNull().default("stripe"), // stripe | apple | google
@@ -38,9 +37,6 @@ export const orders = sqliteTable(
     stripeCheckoutId: text("stripe_checkout_id"),
     stripeSubscriptionId: text("stripe_subscription_id"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
-    payerName: text("payer_name"),
-    payerEmail: text("payer_email"),
-    invoiceRef: text("invoice_ref"),
     meetingId: text("meeting_id").references(() => clubMeetings.id, { onDelete: "set null" }), // a ticket, or a share of a cost
     bookId: text("book_id").references(() => books.id, { onDelete: "set null" }), // a finished ebook
     forUserId: text("for_user_id").references(() => user.id, { onDelete: "set null" }), // who a gifted seat is for, once claimed
@@ -61,7 +57,6 @@ export const orders = sqliteTable(
     index("orders_book_idx").on(t.bookId),
     index("orders_meeting_idx").on(t.meetingId),
     index("orders_for_user_idx").on(t.forUserId),
-    index("orders_invoice_idx").on(t.invoiceRef),
     uniqueIndex("orders_pending_book_uq")
       .on(t.userId, t.bookId)
       .where(sql`status = 'pending' AND book_id IS NOT NULL`),

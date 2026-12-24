@@ -61,8 +61,7 @@ export const CLUB_LINKS = {
 };
 
 export function clubDraft(club?: BookClubCard, leading?: ClubLeading): ClubDraft {
-  // A class's price is its group's, and is not a club's dues.
-  const price = club?.price && club.price.kind !== "group" ? club.price : null;
+  const price = club?.price ?? null;
   return {
     name: club?.name ?? "",
     about: club?.about ?? "",

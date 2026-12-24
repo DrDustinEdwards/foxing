@@ -19,8 +19,6 @@ export function fakeStripe() {
   const asked = {
     sessions: [] as Parameters<BillingClient["createCheckoutSession"]>[0][],
     expired: [] as string[],
-    invoices: [] as Call[],
-    voided: [] as string[],
     portals: [] as Parameters<BillingClient["createPortalSession"]>[0][],
     paidDue: [] as string[][],
     disputesClosed: [] as string[],
@@ -53,7 +51,6 @@ export function fakeStripe() {
     down: false,
     /** What opening a checkout throws: a fault at Stripe, or Stripe's plain no (a StripeError with a 4xx status). */
     checkoutError: null as Error | null,
-    invoiceError: null as Error | null,
     leaderReady: true,
     balanceCents: 0,
     /** A leader's money still on its way from charges that have not settled. */
@@ -99,14 +96,6 @@ export function fakeStripe() {
     async createPortalSession(a) {
       asked.portals.push(a);
       return { url: "https://stub.stripe/portal" };
-    },
-    async createInvoice(a) {
-      if (set.invoiceError) throw set.invoiceError;
-      asked.invoices.push(a);
-      return { id: `in_${a.orderId}`, url: "https://stub.stripe/invoice" };
-    },
-    async voidInvoice(id) {
-      asked.voided.push(id);
     },
     async verifyWebhook() {
       if (!set.event) throw new DomainError("forbidden", "Invalid signature.", 403);
