@@ -69,8 +69,7 @@
   }
 }
 
-.fx-join-code-caps,
-.fx-clubs-caps {
+.fx-join-code-caps {
   color: var(--dim);
 }
 .fx-join-code-text {
@@ -123,4 +122,37 @@
   color: var(--text);
   padding-inline-start: var(--space-4);
   white-space: pre-wrap;
+}
+
+/* The next meeting: the cover, then when and the one tap. */
+.fx-next-meeting {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+
+  & .cap-btn {
+    justify-self: start;
+  }
+}
+/* Bars with the readers over the chapter each has reached. */
+.fx-bars[data-people] > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+
+  & > i {
+    inline-size: 100%;
+  }
+  & > .cap-avatar {
+    flex: none;
+  }
+}
+.fx-bars[data-people] {
+  align-items: stretch;
+  block-size: 8rem;
 }

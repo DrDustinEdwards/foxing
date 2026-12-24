@@ -30,7 +30,10 @@
 }
 .fx-library-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* so the tabs scroll and never widen the page */
+  grid-template-columns: minmax(
+    0,
+    1fr
+  ); /* so the tabs scroll and never widen the page */
   gap: var(--space-6);
   @media (min-width: 64rem) {
     grid-template-columns: minmax(0, 1fr) 320px;
