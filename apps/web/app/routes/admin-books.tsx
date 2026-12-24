@@ -1,5 +1,5 @@
 import { adminRepo } from "@foxing/core";
-import { bookDate } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { AdminShell } from "~/components/admin/admin-shell";

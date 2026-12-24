@@ -1,4 +1,4 @@
-import { bookDate } from "@foxing/client";
+import { bookDate } from "@foxing/client/book-date";
 import { Link } from "capsomer/react/link";
 import { CoverImage } from "./cover-image";
 import { bookHref } from "~/lib/book-href";
