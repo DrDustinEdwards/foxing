@@ -3,6 +3,7 @@
     "name": "Foxing",
     "slug": "foxing",
     "version": "1.0.0",
+    "platforms": ["ios", "android"],
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "foxing",
@@ -46,11 +47,6 @@
         }
       ]
     },
-    "web": {
-      "bundler": "metro",
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
-    },
     "plugins": [
       "expo-router",
       "expo-font",
@@ -71,7 +67,6 @@
           "android": {
             "minSdkVersion": 24,
             "kotlinVersion": "2.3.20",
-            "enableCoreLibraryDesugaring": true,
             "extraProguardRules": "-keep class realtimekit.org.webrtc.** { *; }\n-dontwarn org.chromium.build.BuildHooksAndroid"
           },
           "ios": {
@@ -79,18 +74,11 @@
           }
         }
       ],
+      "./plugins/with-backup-rules",
       "./plugins/with-desugaring",
       "./plugins/with-readium-pods",
       "./plugins/with-video-rooms",
       "expo-asset",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Foxing uses the camera to scan a book's barcode, and in a video room when you turn it on.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
-        }
-      ],
       [
         "expo-media-library",
         {
