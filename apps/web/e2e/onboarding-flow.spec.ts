@@ -44,7 +44,7 @@ test.describe("onboarding (an account of its own)", () => {
 
     // The status control is SSR'd from the real D1 row: "Reading" here proves the
     // write actually persisted, not just optimistic client state.
-    const status = page.getByRole("combobox", { name: /reading status/i });
-    await expect(status).toHaveValue("reading");
+    const shelf = page.getByRole("group", { name: "Shelf" });
+    await expect(shelf.getByRole("radio", { name: "Reading" })).toBeChecked();
   });
 });

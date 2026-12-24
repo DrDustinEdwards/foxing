@@ -218,8 +218,10 @@ describe("Done with this chapter", () => {
     const four = jumpIds["Chapter 4"];
     const one = (await (await done("ch-jumper", four, undefined, jumpBookId)).json()) as {
       chapters: ReaderChapter[];
+      finished: string[];
     };
     expect(one.chapters.map((c) => c.chapterId)).toEqual([four]);
+    expect(one.finished).toEqual([four]);
     expect(await finishedChapterIds(db(), "ch-jumper", jumpBookId)).toEqual(new Set([four]));
     await done("ch-jumper", four, { includeEarlier: true }, jumpBookId);
     expect(await finishedChapterIds(db(), "ch-jumper", jumpBookId)).toEqual(

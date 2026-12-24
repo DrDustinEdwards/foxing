@@ -1,12 +1,17 @@
 import { catalogRepo, views } from "@foxing/core";
-import { personName } from "@foxing/client/read-words";
+import { PLUS_PRICING } from "@foxing/core/billing/config";
+import { plural } from "@drdustinedwards/site-helpers/text";
+import { money, personName } from "@foxing/client/read-words";
 import { formatDate } from "capsomer/behavior/time";
 import { ButtonLink, Link } from "capsomer/react/link";
+import { Meter } from "capsomer/react/meter";
+import "capsomer/meter.css";
 import { PageShell } from "~/components/page-shell";
 import { Avatar, Chip, Container } from "~/components/ui";
 import { requireProfile } from "~/lib/profile.server";
 import { COLLECTION_LINKS, READING_LINKS, VOCABULARY_LINK } from "~/lib/record-links";
 import type { Route } from "./+types/me";
+import "~/styles/stats.css";
 import { noindexPageMeta } from "~/lib/seo";
 
 export function meta() {
@@ -15,8 +20,7 @@ export function meta() {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, user, profile } = await requireProfile(context, request);
-  const streak = await views.streak(db, user.id);
-  const joined = formatDate(profile.createdAt, { style: "monthYear" });
+  const stats = await views.stats(db, user.id);
   return {
     profile: {
       username: profile.username,
@@ -25,106 +29,115 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       bio: profile.bio,
       favoriteGenres: (profile.favoriteGenres ?? []).map(catalogRepo.genreLabel),
     },
-    joined,
-    stats: {
-      booksFinished: streak.totalBooksFinished,
-      dayStreak: streak.currentStreak,
-      highlights: streak.totalHighlights,
-    },
+    joined: formatDate(profile.createdAt, { style: "monthYear" }),
+    year: stats.year,
+    finished: stats.finishedThisYear,
+    target: stats.booksYearGoalTarget,
+    streak: stats.streak.currentStreak,
+    highlights: stats.streak.totalHighlights,
+    plus: profile.subscriptionTier === "plus",
   };
 }
 
-// The whole reading record, one click from here.
-const RECORD = [
-  { title: "Reading record", links: READING_LINKS },
-  { title: "Collections", links: [...COLLECTION_LINKS, VOCABULARY_LINK] },
+// The whole reading record and the people in it, one tap from here.
+const ROWS = [
+  {
+    title: "Your reading",
+    links: [...READING_LINKS, ...COLLECTION_LINKS.slice(0, 2)],
+  },
+  {
+    title: "What you kept",
+    links: [...COLLECTION_LINKS.slice(2), VOCABULARY_LINK],
+  },
+  {
+    title: "People",
+    links: [
+      { to: "/messages", label: "Messages" },
+      { to: "/notifications", label: "Notifications" },
+      { to: "/feed", label: "Friends and following" },
+    ],
+  },
 ];
 
-function LinkRow({
-  label,
-  links,
-}: {
-  label: string;
-  links: readonly { to: string; label: string }[];
-}) {
-  return (
-    <nav className="cap-cluster" data-gap="3" aria-label={label}>
-      {links.map((l) => (
-        <ButtonLink key={l.to} to={l.to} size="sm">
-          {l.label}
-        </ButtonLink>
-      ))}
-    </nav>
-  );
-}
-
 export default function Me({ loaderData }: Route.ComponentProps) {
-  const { profile, joined, stats } = loaderData;
+  const { profile, joined, year, finished, target, streak, highlights, plus } = loaderData;
   const name = personName(profile);
-  const statTiles = [
-    { label: "books finished", value: stats.booksFinished },
-    { label: "day streak", value: stats.dayStreak },
-    { label: "highlights", value: stats.highlights },
+  const tiles = [
+    { label: "books this year", value: finished },
+    { label: "day streak", value: streak },
+    { label: "highlights", value: highlights },
   ];
 
   return (
     <PageShell>
       <Container className="cap-stack" data-gap="7">
-        <header className="items-start fx-me-stack">
+        <header className="fx-me-head">
           <Avatar src={profile.avatarUrl} name={name} size="lg" />
-          <div className="cap-stack cap-shrink" data-gap="3">
-            <div className="cap-stack" data-gap="2">
-              <h1 className="fx-me-title">{name}</h1>
-              <p className="fx-mono-body-dim">@{profile.username}</p>
-            </div>
-            {joined ? (
-              <p className="cap-text" data-size="small" data-tone="muted" data-face="ui">
-                Reading on Foxing since {joined}
-              </p>
-            ) : null}
+          <div className="cap-stack cap-shrink" data-gap="2">
+            <h1 className="fx-head">{name}</h1>
+            <p className="fx-small-dim">
+              @{profile.username}
+              {joined ? `. Reading since ${joined}.` : ""}
+            </p>
           </div>
+          <Link to="/settings" className="fx-me-settings">
+            Settings
+          </Link>
         </header>
 
-        <LinkRow
-          label="Your Foxing shortcuts"
-          links={[
-            { to: `/u/${profile.username}`, label: "Your profile page" },
-            { to: "/diary/new", label: "Log a book" },
-          ]}
-        />
+        {profile.bio ? <p>{profile.bio}</p> : null}
 
-        {profile.bio ? <p className="fx-me-text-2">{profile.bio}</p> : null}
+        <div className="cap-cluster" data-gap="3">
+          <ButtonLink to={`/u/${profile.username}`}>Your profile page</ButtonLink>
+          <ButtonLink to="/diary/new">Log a book</ButtonLink>
+        </div>
 
-        <section className="cap-card cap-stack fx-me-card" data-gap="6">
-          <dl className="cap-text fx-me-grid" data-align="center">
-            {statTiles.map((tile) => (
-              <div key={tile.label} className="cap-stack fx-flip" data-gap="1">
-                <dt className="fx-caps fx-me-caps">{tile.label}</dt>
-                <dd className="cap-title" data-size="3">
-                  {tile.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <div className="fx-me-box">
-            <Link to="/library" className="cap-text link" data-size="small" data-face="ui">
-              Go to your library
-            </Link>
-          </div>
-        </section>
+        <dl className="fx-me-tiles">
+          {tiles.map((tile) => (
+            <div key={tile.label} className="fx-block cap-stack fx-flip" data-gap="1">
+              <dt className="fx-small-dim">{tile.label}</dt>
+              <dd className="fx-head">{tile.value}</dd>
+            </div>
+          ))}
+        </dl>
 
-        {RECORD.map((group) => (
+        {target ? (
+          <section className="fx-block cap-stack" data-gap="3">
+            <div className="cap-spread" data-gap="4" data-align="baseline">
+              <h2 className="fx-head" data-size="block">
+                Goal: {plural(target, "book")}
+              </h2>
+            </div>
+            <Meter
+              label={`Books finished in ${year}`}
+              value={Math.min(finished, target)}
+              max={target}
+              display={`${finished} of ${plural(target, "book")}`}
+              valueText={`${finished} of ${plural(target, "book")} finished in ${year}`}
+            />
+          </section>
+        ) : null}
+
+        {ROWS.map((group) => (
           <section key={group.title} className="cap-stack" data-gap="4">
-            <h2 className="cap-title" data-size="3">
+            <h2 className="fx-head" data-size="block">
               {group.title}
             </h2>
-            <LinkRow label={group.title} links={group.links} />
+            <nav className="fx-rows fx-me-rows" aria-label={group.title}>
+              {group.links.map((l) => (
+                <Link key={l.to} to={l.to} className="fx-row">
+                  <span className="fx-row-main">
+                    <strong>{l.label}</strong>
+                  </span>
+                </Link>
+              ))}
+            </nav>
           </section>
         ))}
 
         {profile.favoriteGenres.length > 0 ? (
           <section className="cap-stack" data-gap="4">
-            <h2 className="cap-title" data-size="3">
+            <h2 className="fx-head" data-size="block">
               Favorite genres
             </h2>
             <div className="cap-cluster" data-gap="3">
@@ -134,6 +147,17 @@ export default function Me({ loaderData }: Route.ComponentProps) {
             </div>
           </section>
         ) : null}
+
+        {plus ? null : (
+          <div className="fx-block fx-aside" data-tone="quiet">
+            <p>
+              <strong>Foxing Plus</strong>
+              <br />
+              {money(PLUS_PRICING.monthlyCents, "usd")} a month. AI helps you through a book.
+            </p>
+            <ButtonLink to="/features">See Plus</ButtonLink>
+          </div>
+        )}
       </Container>
     </PageShell>
   );

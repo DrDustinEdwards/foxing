@@ -246,7 +246,7 @@ const site = defineSite<Env>({
     disallow: ROBOTS_DISALLOW,
     indexNowKey: INDEXNOW_KEY,
     ai: { name: "Foxing", contact: HELLO_EMAIL },
-    manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#FAF6EE" },
+    manifest: { name: SITE_NAME, themeColor: "#B04A1C", backgroundColor: "#e8e8e6" },
   }),
   speculationExclude: NO_PREFETCH,
   operator: (env) => operatorTools(env, () => cronJobs(env)),

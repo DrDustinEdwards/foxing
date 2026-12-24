@@ -19,7 +19,15 @@
   width: 4rem;
 }
 
-.fx-home-grid,
+.fx-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
 .fx-library-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* so the tabs scroll and never widen the page */
@@ -28,15 +36,9 @@
     grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
-.fx-home-card {
-  --radius-l: var(--fx-radius-hero);
-  --pad-card: var(--space-7);
-}
 .fx-home-card-2 {
   gap: var(--space-6);
-  --radius-l: var(--fx-radius-hero);
   --pad-card: var(--space-6);
-  --card-shadow: var(--shadow-s);
   @media (min-width: 40rem) {
     grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
     align-items: center;
@@ -57,27 +59,6 @@
   font-family: var(--ui);
   color: var(--muted);
 }
-.fx-home-card-3 {
-  --radius-l: var(--fx-radius-hero);
-  --pad-card: var(--space-6);
-  --card-shadow: var(--shadow-s);
-}
-.fx-home-title-3 {
-  font-family: var(--display);
-  font-size: var(--title-2);
-  line-height: var(--leading-none);
-}
-.fx-home-label {
-  margin-inline-start: var(--space-2-5);
-  font-family: var(--ui);
-  font-size: var(--title-6);
-  line-height: var(--line-box-6);
-  color: var(--muted);
-}
-.fx-home-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .fx-library-grid-2 {
   @media (min-width: 40rem) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -92,21 +73,8 @@
   right: var(--space-3);
   top: var(--space-3);
   border-radius: var(--radius-full);
-  border: var(--line-w) solid var(--line);
   background-color: color-mix(in srgb, var(--surface) 90%, transparent);
   padding: var(--space-1) var(--space-3);
-}
-.fx-library-label-3 {
-  position: absolute;
-  bottom: 0;
-  height: 0.25rem;
-  background-color: var(--sunken);
-  left: 0;
-  right: 0;
-}
-.fx-library-label-4 {
-  height: 100%;
-  background-color: var(--accent);
 }
 .fx-library-box {
   padding-inline: var(--space-1);
@@ -147,7 +115,7 @@
 }
 .fx-shelf-detail-text {
   max-width: 65ch;
-  font-family: var(--fx-body);
+  font-family: var(--ui);
   color: var(--muted);
 }
 
@@ -164,7 +132,6 @@
 }
 .fx-stats-card {
   border-radius: var(--radius-m);
-  border: var(--line-w) solid var(--line);
   background-color: var(--surface);
   padding-inline: var(--space-5);
 }
@@ -197,5 +164,119 @@
 .fx-today-waiting {
   justify-content: space-between;
   align-items: center;
-  --card-shadow: var(--shadow-s);
+}
+
+/* Today's one book: the painting, the minutes, one button, and the book as bars. */
+.fx-tonight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  @media (min-width: 48rem) {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  }
+}
+.fx-tonight-art > .cover-img {
+  border-radius: 0;
+  aspect-ratio: 5 / 4;
+  block-size: 100%;
+  & img {
+    object-position: 50% 20%;
+  }
+  @media (min-width: 48rem) {
+    aspect-ratio: 2 / 3;
+  }
+}
+.fx-tonight-body {
+  align-content: center;
+  padding: var(--space-6);
+}
+.fx-tonight-title,
+.fx-spread-words {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.fx-spread-words {
+  font-size: var(--fs-small);
+  color: var(--dim);
+}
+.fx-numeral {
+  font-size: clamp(3rem, 2rem + 3vw, 5rem);
+  white-space: nowrap;
+  color: var(--fx-numeral);
+}
+.fx-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2-5);
+  & > .cap-chip {
+    justify-content: center;
+    min-block-size: 3rem;
+  }
+}
+.fx-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--dim);
+  & [data-today] {
+    font-weight: 800;
+    color: var(--text);
+  }
+}
+.fx-week-dot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  inline-size: 100%;
+  max-inline-size: 3.25rem;
+  margin: 0 auto var(--space-2);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  font-weight: 800;
+  &[data-read] {
+    background: var(--on);
+    color: var(--surface);
+  }
+}
+[data-today] > .fx-week-dot[data-read] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.fx-shelf-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* The shelf tabs as blocks on the ground, the chosen one ink. */
+#library-panel {
+  padding-block-start: var(--space-2);
+}
+[aria-label="Reading status"] [role="tab"] {
+  background: var(--surface);
+  font-weight: var(--weight-semibold);
+
+  &[aria-selected="true"] {
+    border-color: transparent;
+    background: var(--text);
+    color: var(--ground);
+  }
+}
+[aria-label="Reading status"][role="tablist"] {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[aria-label="Reading status"] [role="tab"][aria-selected="true"] .cap-tab-count {
+  background: none;
+  color: inherit;
 }

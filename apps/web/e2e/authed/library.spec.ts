@@ -32,18 +32,16 @@ test.describe("library writes (signed in)", () => {
 
     await page.goto(`/books/${slug}`, { waitUntil: "networkidle" });
 
-    // The control is the visible native <select>. A signed-out user would see a
-    // "Sign in to track" link instead, so this also proves we are really signed in.
-    const control = page.getByRole("combobox", { name: /reading status/i });
-    await expect(control).toBeVisible();
-
+    // A signed-out user would see a "Sign in to track" link instead of these, so this also
+    // proves we are really signed in.
     // Two selections guarantee a change event regardless of the starting status;
     // the flow must end on "Reading".
-    await control.selectOption({ label: "Finished" });
-    await control.selectOption({ label: "Reading" });
-    await expect(control).toHaveValue("reading");
+    const shelf = page.getByRole("group", { name: "Shelf" });
+    await shelf.getByText("Finished").click();
+    await shelf.getByText("Reading").click();
+    await expect(shelf.getByRole("radio", { name: "Reading" })).toBeChecked();
 
-    expect(writes.length).toBeGreaterThan(0);
+    await expect.poll(() => writes.length).toBeGreaterThan(0);
     for (const status of writes) expect(status).toBeLessThan(300);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });

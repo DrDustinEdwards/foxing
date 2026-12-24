@@ -102,7 +102,7 @@ test(
     const clubUrl = page.url();
     await page.goto(`/books/${slug}`, { waitUntil: "networkidle" });
     const title = await page.getByRole("heading", { level: 1 }).innerText();
-    await page.getByRole("combobox", { name: /reading status/i }).selectOption("finished");
+    await page.getByRole("group", { name: "Shelf" }).getByText("Finished").click();
 
     await page.goto(clubUrl, { waitUntil: "networkidle" });
     await page.getByRole("combobox", { name: "Pick our next book", exact: true }).fill(title);
