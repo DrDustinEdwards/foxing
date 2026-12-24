@@ -1,0 +1,38 @@
+// A book as its chapters and their reading times, for Today, the book page, the club, and the finished screens.
+import type * as W from "@foxing/types";
+
+/** The chapters a reader reads, in order: front and back matter are not counted. */
+export const bodyChapters = (data: W.BookChapters | undefined): W.BookChapter[] =>
+  data?.chapters.filter((c) => c.isBody) ?? [];
+
+export const minutesOf = (chapters: W.BookChapter[]): number =>
+  chapters.reduce((sum, c) => sum + (c.minutes ?? 0), 0);
+
+/** "11 minutes", "about 4 hours": past an hour and a half a count of minutes says little. */
+export function readingTime(minutes: number): string {
+  if (minutes < 90) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `about ${Math.round(minutes / 60)} hours`;
+}
+
+/**
+ * How many chapters are behind a reader whose shelf says `percent` of the book: every chapter that ends at or before that place,
+ * each taking the share of the book that its reading time is.
+ */
+export function chaptersRead(chapters: W.BookChapter[], percent: number): number {
+  const total = minutesOf(chapters);
+  if (total === 0) return Math.floor((chapters.length * percent) / 100);
+  let done = 0;
+  let read = 0;
+  for (const c of chapters) {
+    done += c.minutes ?? 0;
+    // A page or two short of the end still counts.
+    if ((done / total) * 100 > percent + 0.5) break;
+    read++;
+  }
+  return read;
+}
+
+/** A chapter in words: its own title, or its number when the title is only a numeral. */
+export function chapterName(chapter: { title: string }, number: number): string {
+  return /^[\divxlc.\s]*$/i.test(chapter.title) ? `Chapter ${number}` : chapter.title;
+}

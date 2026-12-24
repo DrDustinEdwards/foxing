@@ -80,7 +80,7 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
           <Text
             numberOfLines={2}
             style={{
-              fontFamily: Fonts.displayBold,
+              fontFamily: Fonts.heavy,
               fontSize: 16,
               color: colors.textPrimary,
             }}
@@ -88,7 +88,12 @@ function Thread({ page, leads }: { page: W.ReadThreadPage; leads: boolean }) {
             {thread.title}
           </Text>
           <Text
-            style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 2 }}
+            style={{
+              fontFamily: Fonts.ui,
+              fontSize: 11,
+              color: colors.textSecondary,
+              marginTop: 2,
+            }}
             numberOfLines={1}
           >
             {threadContext(read)}

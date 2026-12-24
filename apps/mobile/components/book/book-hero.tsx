@@ -79,7 +79,7 @@ export function BookHero({
           width={120}
           height={180}
           radius={8}
-          style={{ borderWidth: 1, borderColor: colors.borderSubtle }}
+          style={{ borderWidth: 1 }}
         />
       </View>
     </View>

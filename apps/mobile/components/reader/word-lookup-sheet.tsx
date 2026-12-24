@@ -51,17 +51,17 @@ export function WordLookupSheet({
       />
     );
 
-  const dim = { fontFamily: Fonts.ui, fontSize: 13, lineHeight: 19, color: colors.textTertiary };
+  const dim = { fontFamily: Fonts.ui, fontSize: 13, lineHeight: 19, color: colors.textSecondary };
   const link = { fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandText };
   const senses = (list: DictionarySense[]) =>
     list.slice(0, SENSES_SHOWN).map((s, i) => (
       <Text
         key={`${s.partOfSpeech}:${s.definition}`}
         selectable
-        style={{ fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: colors.textPrimary }}
+        style={{ fontFamily: Fonts.ui, fontSize: 16, lineHeight: 24, color: colors.textPrimary }}
       >
         {s.partOfSpeech !== list[i - 1]?.partOfSpeech ? (
-          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textTertiary }}>
+          <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 12, color: colors.textSecondary }}>
             {s.partOfSpeech}{" "}
           </Text>
         ) : null}

@@ -128,7 +128,7 @@ export function MenuSheet({
                 width: 40,
                 height: 40,
                 borderRadius: 14,
-                backgroundColor: colors.brandSubtle,
+                backgroundColor: colors.bgSunken,
                 alignItems: "center",
                 justifyContent: "center",
                 marginBottom: 6,

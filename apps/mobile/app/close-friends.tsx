@@ -99,8 +99,8 @@ function Heading({ children }: { children: React.ReactNode }) {
 function Note({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View className="p-4 rounded-2xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-      <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textTertiary }}>
+    <View className="p-4 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark">
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
         {children}
       </Text>
     </View>

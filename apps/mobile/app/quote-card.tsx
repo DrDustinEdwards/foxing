@@ -147,13 +147,13 @@ export default function QuoteCardScreen() {
         </View>
       </KeyboardAwareScrollView>
 
-      <View className="flex-row items-center gap-2 px-4 py-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
+      <View className="flex-row items-center gap-2 px-4 py-3">
         <Pressable
           accessibilityRole="button"
           onPress={() => void save()}
           disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full border"
-          style={{ borderColor: colors.borderInteractive, opacity: busy ? 0.7 : 1 }}
+          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
+          style={{ backgroundColor: colors.fill, opacity: busy ? 0.7 : 1 }}
         >
           <DownloadSimple color={colors.textPrimary} size={16} />
           <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 13 }}>
@@ -164,7 +164,7 @@ export default function QuoteCardScreen() {
           accessibilityRole="button"
           onPress={() => void share()}
           disabled={busy}
-          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-full"
+          className="flex-1 flex-row items-center justify-center gap-2 py-3 rounded-lg"
           style={{ backgroundColor: colors.brandUi }}
         >
           <ShareIcon color={colors.textOnBrand} size={16} />

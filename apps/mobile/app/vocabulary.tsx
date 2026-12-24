@@ -72,7 +72,7 @@ export default function VocabularyScreen() {
           refreshControl={pull}
           ListEmptyComponent={
             <EmptyState
-              icon={<TextAa color={colors.brandSubtleText} size={28} />}
+              icon={<TextAa color={colors.textPrimary} size={28} />}
               title={words.length === 0 ? "No words yet." : "No matches."}
             />
           }
@@ -87,9 +87,9 @@ const meaning = (w: VocabularyWord) => w.definition || "No definition yet.";
 function Context({ w }: { w: VocabularyWord }) {
   if (!w.contextSentence) return null;
   return (
-    <View className="pt-3 border-t border-border-subtle-light dark:border-border-subtle-dark">
+    <View className="pt-3">
       <SectionLabel style={{ marginBottom: 6 }}>Where you saw it</SectionLabel>
-      <Line style={{ fontFamily: Fonts.bodyItalic }}>“{w.contextSentence}”</Line>
+      <Line style={{ fontFamily: Fonts.bookItalic }}>“{w.contextSentence}”</Line>
     </View>
   );
 }
@@ -124,7 +124,7 @@ function Word({ w }: { w: VocabularyWord }) {
             {w.bookTitle}
           </Line>
         ) : null}
-        <Line size={14} style={{ fontFamily: Fonts.body }} numberOfLines={open ? undefined : 2}>
+        <Line size={14} style={{ fontFamily: Fonts.ui }} numberOfLines={open ? undefined : 2}>
           {meaning(w)}
         </Line>
       </Pressable>
@@ -187,7 +187,7 @@ function Flashcards({ words, onExit }: { words: VocabularyWord[]; onExit: () => 
               <Heading size={flipped ? 24 : 36}>{card.word}</Heading>
               {flipped ? (
                 <>
-                  <Line size={16} style={{ fontFamily: Fonts.body, lineHeight: 24 }}>
+                  <Line size={16} style={{ fontFamily: Fonts.ui, lineHeight: 24 }}>
                     {meaning(card)}
                   </Line>
                   <Context w={card} />

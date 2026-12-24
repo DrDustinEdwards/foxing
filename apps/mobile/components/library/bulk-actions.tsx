@@ -20,7 +20,7 @@ export function BulkActionButton({
   destructive?: boolean;
 }) {
   const colors = useColors();
-  const tint = disabled ? colors.textTertiary : destructive ? colors.error : colors.brandText;
+  const tint = disabled ? colors.textSecondary : destructive ? colors.error : colors.brandText;
   return (
     <Pressable
       onPress={onPress}
@@ -75,10 +75,7 @@ export function BulkShelfPicker({
           accessibilityRole="button"
           accessibilityLabel={`Move to ${s.label}`}
           className="px-5 py-4"
-          style={{
-            borderTopWidth: i === 0 ? 0 : 1,
-            borderTopColor: colors.borderSubtle,
-          }}
+          style={{}}
         >
           <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textPrimary }}>
             {s.label}

@@ -33,10 +33,10 @@ export function PrimaryCta({
     <Pressable
       onPress={status && readable ? onRead : onShelve}
       accessibilityRole="button"
-      className="py-4 rounded-full"
+      className="py-4 rounded-lg"
       style={{ backgroundColor: colors.brandUi, marginTop: 12, alignItems: "center" }}
     >
-      <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 15, color: colors.textOnBrand }}>
+      <Text style={{ fontFamily: Fonts.strong, fontSize: 17, color: colors.textOnBrand }}>
         {label}
       </Text>
     </Pressable>

@@ -43,9 +43,9 @@ export default function BlockedPeopleScreen() {
                   accessibilityLabel={`Unblock ${p.displayName ?? p.username}`}
                   onPress={() => block.fire({ userId: p.id, on: false })}
                   disabled={block.pending}
-                  className="px-4 py-2 rounded-full border"
+                  className="px-4 py-2 rounded-lg"
                   style={{
-                    borderColor: colors.borderInteractive,
+                    backgroundColor: colors.fill,
                     opacity: block.pending ? 0.7 : 1,
                   }}
                 >

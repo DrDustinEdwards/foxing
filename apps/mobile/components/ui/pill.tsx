@@ -31,17 +31,17 @@ export function Pill({
       delayLongPress={hold ? 350 : undefined}
       accessibilityActions={hold ? [{ name: "hold", label: hold.label }] : undefined}
       onAccessibilityAction={hold?.onPress}
-      className={compact ? "px-3 py-1 rounded-full border" : "px-3 py-2 rounded-full border"}
+      className="px-3 rounded-lg justify-center"
       style={{
-        backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-        borderColor: active ? colors.borderBrand : colors.borderSubtle,
+        minHeight: compact ? 32 : 44,
+        backgroundColor: active ? colors.textPrimary : colors.bgSurface,
       }}
     >
       <Text
         style={{
-          fontFamily: Fonts.uiMedium,
-          fontSize: 12,
-          color: active ? colors.brandText : colors.textSecondary,
+          fontFamily: Fonts.strong,
+          fontSize: compact ? 13 : 15,
+          color: active ? colors.bgSurface : colors.textPrimary,
         }}
       >
         {label}

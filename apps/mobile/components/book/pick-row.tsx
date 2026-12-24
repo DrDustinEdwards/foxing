@@ -35,20 +35,20 @@ export function PickRow({
       <CoverBox uri={book.coverUrl} width={large ? 110 : 60} height={large ? 160 : 88} />
       <View style={{ flex: 1 }}>
         {date ? (
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
             {date}
           </Text>
         ) : null}
         <Text
           style={{
-            fontFamily: large ? Fonts.displayBold : Fonts.uiMedium,
+            fontFamily: large ? Fonts.heavy : Fonts.uiMedium,
             fontSize: large ? 20 : 14,
             color: colors.textPrimary,
           }}
         >
           {book.title}
         </Text>
-        <Text style={{ fontFamily: Fonts.body, fontSize: 13, color: colors.textSecondary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
           {book.author}
         </Text>
         {trailing}
@@ -56,7 +56,7 @@ export function PickRow({
           <Text
             numberOfLines={large ? undefined : 3}
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 13,
               color: colors.textSecondary,
               marginTop: 6,
@@ -92,7 +92,7 @@ export function PickCard({
         <Text
           numberOfLines={2}
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 13,
             color: colors.textSecondary,
             marginTop: 4,
@@ -102,7 +102,7 @@ export function PickCard({
         </Text>
       ) : null}
       <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary, marginTop: 6 }}
+        style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary, marginTop: 6 }}
       >
         {meta}
       </Text>

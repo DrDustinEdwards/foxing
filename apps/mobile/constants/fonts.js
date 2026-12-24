@@ -1,17 +1,18 @@
 // Each weight is its own React Native family name: RN does not synthesize bold, so the family string must carry the weight suffix or it
 // falls back to the platform default. Plain JavaScript, so tailwind.config.js reads it too.
 const Fonts = {
-  display: "Fraunces_600SemiBold",
-  displayBold: "Fraunces_700Bold",
+  /** Headlines and section heads, always in capitals: <Title> sets them. */
+  title: "ArchivoCondensed_800ExtraBold",
 
-  body: "SourceSerif4_400Regular",
-  bodyItalic: "SourceSerif4_400Regular_Italic",
+  ui: "Archivo_400Regular",
+  uiMedium: "Archivo_600SemiBold",
+  strong: "Archivo_700Bold",
+  heavy: "Archivo_800ExtraBold",
+  wordmark: "Archivo_900Black",
 
-  ui: "DMSans_400Regular",
-  uiMedium: "DMSans_500Medium",
-
-  mono: "DMMono_400Regular",
-  monoMedium: "DMMono_500Medium",
+  /** Words out of a book, and nothing else. */
+  book: "Literata_400Regular",
+  bookItalic: "Literata_400Regular_Italic",
 };
 
 module.exports = { Fonts };

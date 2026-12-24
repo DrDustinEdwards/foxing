@@ -1,25 +1,24 @@
-import { Text, Pressable, ScrollView } from "react-native";
-import { Plus } from "phosphor-react-native";
-import { useColors } from "@/constants/colors";
-import { Fonts } from "@/constants/fonts";
+import { ScrollView } from "react-native";
 import type * as W from "@foxing/types";
 import { STATUS_SHELVES, type ShelfKey } from "@/components/library/library-types";
 import { Pill } from "@/components/ui/pill";
 
 export function ShelfTabs({
   activeShelf,
+  counts,
   shelves,
   onSelectShelf,
   onLongPressShelf,
   onNewShelf,
 }: {
   activeShelf: ShelfKey;
+  /** Each book's shelf; the numbers beside the names wait for it. */
+  counts: Record<string, W.ShelfStatus> | undefined;
   shelves: W.Shelf[];
   onSelectShelf: (shelf: ShelfKey) => void;
   onLongPressShelf: (shelf: W.Shelf) => void;
   onNewShelf: () => void;
 }) {
-  const colors = useColors();
   return (
     <ScrollView
       horizontal
@@ -29,10 +28,11 @@ export function ShelfTabs({
     >
       {STATUS_SHELVES.map((s) => {
         const active = activeShelf.kind === "status" && activeShelf.status === s.status;
+        const n = Object.values(counts ?? {}).filter((status) => status === s.status).length;
         return (
           <Pill
             key={s.status}
-            label={s.label}
+            label={n > 0 ? `${s.label} ${n}` : s.label}
             active={active}
             onPress={() => onSelectShelf({ kind: "status", status: s.status, label: s.label })}
           />
@@ -50,24 +50,7 @@ export function ShelfTabs({
           />
         );
       })}
-      <Pressable
-        accessibilityRole="button"
-        onPress={onNewShelf}
-        className="flex-row items-center px-3 py-2 rounded-full border"
-        style={{ backgroundColor: colors.bgSurface, borderColor: colors.borderSubtle }}
-      >
-        <Plus color={colors.textSecondary} size={12} weight="bold" />
-        <Text
-          style={{
-            fontFamily: Fonts.uiMedium,
-            fontSize: 12,
-            color: colors.textSecondary,
-            marginLeft: 4,
-          }}
-        >
-          New shelf
-        </Text>
-      </Pressable>
+      <Pill label="New shelf" onPress={onNewShelf} />
     </ScrollView>
   );
 }

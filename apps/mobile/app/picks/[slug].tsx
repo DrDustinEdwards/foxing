@@ -20,7 +20,7 @@ export default function PickClub() {
       notFound="These picks are not here."
     >
       {club.data?.description ? (
-        <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
           {club.data.description}
         </Text>
       ) : null}

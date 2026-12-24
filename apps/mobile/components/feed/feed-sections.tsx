@@ -23,7 +23,7 @@ export function FeedListEmpty({
   if (feed.error) return <ErrorState query={feed} />;
   return (
     <EmptyState
-      icon={<Newspaper color={colors.brandSubtleText} size={32} weight="regular" />}
+      icon={<Newspaper color={colors.textPrimary} size={32} weight="regular" />}
       title="Your feed is quiet"
       body="What the readers you follow do shows here."
     >
@@ -52,7 +52,7 @@ export function FeedListFooter({
   if (!hasMore && count > 0) {
     return (
       <View style={{ paddingVertical: 16, alignItems: "center" }}>
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
           You're all caught up.
         </Text>
       </View>
@@ -72,8 +72,7 @@ export function FeedHeader() {
           onPress={() => router.push("/discover-readers")}
           hitSlop={6}
           accessibilityLabel="Find readers"
-          className="px-3 py-1 rounded-full border"
-          style={{ borderColor: colors.borderSubtle }}
+          className="px-3 py-1 rounded-lg"
         >
           <Text
             style={{
@@ -112,18 +111,15 @@ export function PopularSection({
           onPress={onFindReaders}
           accessibilityRole="button"
           accessibilityLabel="Find readers like you"
-          className="flex-row items-center p-4 mb-3 rounded-2xl border"
+          className="flex-row items-center p-4 mb-3 rounded-lg"
           style={{
-            backgroundColor: colors.brandSubtle,
-            borderColor: colors.borderBrand,
+            backgroundColor: colors.bgSunken,
             gap: 12,
           }}
         >
-          <UserPlus color={colors.brandSubtleText} size={20} />
+          <UserPlus color={colors.textPrimary} size={20} />
           <View style={{ flex: 1 }}>
-            <Text
-              style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.brandSubtleText }}
-            >
+            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 14, color: colors.textPrimary }}>
               Find readers like you
             </Text>
           </View>

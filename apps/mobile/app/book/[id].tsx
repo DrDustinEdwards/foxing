@@ -184,7 +184,7 @@ export default function BookDetail() {
               onPress={() => router.push(`/reader/${book.id}`)}
               accessibilityRole="button"
               accessibilityLabel="Read this book in Foxing"
-              className="px-4 py-3 rounded-xl items-center"
+              className="px-4 py-3 rounded-lg items-center"
               style={{ backgroundColor: colors.brandUi }}
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textOnBrand, fontSize: 14 }}>
@@ -198,7 +198,7 @@ export default function BookDetail() {
               onPress={() => void Linking.openURL(b.url)}
               accessibilityRole="link"
               accessibilityLabel={b.sponsored ? `${b.label} (affiliate link)` : b.label}
-              className="px-4 py-3 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-interactive-light dark:border-border-interactive-dark items-center"
+              className="px-4 py-3 rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark items-center"
             >
               <Text style={{ fontFamily: Fonts.uiMedium, color: colors.textPrimary, fontSize: 14 }}>
                 {b.label}
@@ -220,9 +220,9 @@ export default function BookDetail() {
               About this book
             </Text>
             {showDescription ? (
-              <CaretDown color={colors.textTertiary} size={14} />
+              <CaretDown color={colors.textSecondary} size={14} />
             ) : (
-              <CaretRight color={colors.textTertiary} size={14} />
+              <CaretRight color={colors.textSecondary} size={14} />
             )}
           </Pressable>
           {showDescription ? (
@@ -230,7 +230,7 @@ export default function BookDetail() {
               {description ? (
                 <ExpandableText text={description} />
               ) : (
-                <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
                   No description yet.
                 </Text>
               )}

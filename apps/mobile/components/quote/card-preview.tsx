@@ -41,7 +41,7 @@ export function CardPreview(props: CardPreviewProps) {
       <View style={{ flex: 1, justifyContent: "center" }}>
         <Text
           style={{
-            fontFamily: Fonts.bodyItalic,
+            fontFamily: Fonts.bookItalic,
             fontSize: 18,
             lineHeight: 26,
             color: template.bodyColor,
@@ -72,7 +72,7 @@ function FinishedCard({
       <View style={{ flex: 1, alignItems: "center" }}>
         <Text
           style={{
-            fontFamily: Fonts.bodyItalic,
+            fontFamily: Fonts.bookItalic,
             fontSize: 16,
             color: template.metaColor,
             marginBottom: 18,
@@ -90,14 +90,14 @@ function FinishedCard({
         {daysToRead != null || highlightCount != null ? (
           <View className="flex-row items-center" style={{ marginTop: 10, gap: 12 }}>
             {daysToRead != null ? (
-              <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: template.metaColor }}>
+              <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: template.metaColor }}>
                 {daysToRead} day{daysToRead === 1 ? "" : "s"}
               </Text>
             ) : null}
             {highlightCount != null ? (
               <View className="flex-row items-center" style={{ gap: 4 }}>
                 <Highlighter color={template.metaColor} size={11} />
-                <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: template.metaColor }}>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: template.metaColor }}>
                   {highlightCount}
                 </Text>
               </View>
@@ -125,7 +125,7 @@ function ReadingCard({
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
         <Text
           style={{
-            fontFamily: Fonts.bodyItalic,
+            fontFamily: Fonts.bookItalic,
             fontSize: 16,
             color: template.metaColor,
             marginBottom: 16,
@@ -155,7 +155,7 @@ function ReadingCard({
             </View>
             <Text
               style={{
-                fontFamily: Fonts.mono,
+                fontFamily: Fonts.ui,
                 fontSize: 11,
                 color: template.metaColor,
                 textAlign: "center",
@@ -213,7 +213,7 @@ function CardFooter({
       ) : null}
       <Text
         style={{
-          fontFamily: Fonts.mono,
+          fontFamily: Fonts.ui,
           fontSize: 10,
           color: template.metaColor,
           marginTop: 6,
@@ -224,7 +224,7 @@ function CardFooter({
       </Text>
       <Text
         style={{
-          fontFamily: Fonts.display,
+          fontFamily: Fonts.strong,
           fontSize: 11,
           color: template.wordmarkColor,
           position: "absolute",
@@ -286,7 +286,7 @@ function CardBookTitle({
     <>
       <Text
         style={{
-          fontFamily: Fonts.displayBold,
+          fontFamily: Fonts.heavy,
           fontSize: 18,
           color: template.bodyColor,
           textAlign: "center",

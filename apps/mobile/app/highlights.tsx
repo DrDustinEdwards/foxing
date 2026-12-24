@@ -51,7 +51,7 @@ export default function HighlightsScreen() {
           }}
           ListEmptyComponent={
             <EmptyState
-              icon={<Highlighter color={colors.brandSubtleText} size={28} />}
+              icon={<Highlighter color={colors.textPrimary} size={28} />}
               title="No highlights yet."
               body="Hold a passage in a book to highlight it."
             />
@@ -93,7 +93,7 @@ function Highlight({ h }: { h: Entry }) {
           }
           style={{ gap: 4 }}
         >
-          <Line tone="strong" size={15} style={{ fontFamily: Fonts.body, lineHeight: 22 }}>
+          <Line tone="strong" size={15} style={{ fontFamily: Fonts.ui, lineHeight: 22 }}>
             {quote}
           </Line>
           <Line tone="dim" size={11}>
@@ -111,7 +111,7 @@ function Highlight({ h }: { h: Entry }) {
             className="flex-row items-center"
             style={{ gap: 6 }}
           >
-            <PencilSimple color={colors.textTertiary} size={13} />
+            <PencilSimple color={colors.textSecondary} size={13} />
             <Line style={{ flex: 1 }}>{h.body ?? "Add a note"}</Line>
           </Pressable>
         ) : (
@@ -138,7 +138,7 @@ function Highlight({ h }: { h: Entry }) {
               onValueChange={(on) =>
                 update.fire({ bookId, id, visibility: on ? "public" : "private" })
               }
-              trackColor={{ false: colors.bgDisabled, true: colors.toggleOn }}
+              trackColor={{ false: colors.bgDisabled, true: colors.textPrimary }}
               accessibilityLabel={`Public: ${start}`}
             />
             <Line tone="dim" size={12}>

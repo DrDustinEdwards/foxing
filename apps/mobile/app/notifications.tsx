@@ -124,7 +124,7 @@ export default function NotificationsScreen() {
           ListHeaderComponent={<Problem error={markRead.error} />}
           ListEmptyComponent={
             <EmptyState
-              icon={<Bell color={colors.brandSubtleText} size={28} />}
+              icon={<Bell color={colors.textPrimary} size={28} />}
               title="You're all caught up."
             />
           }
@@ -150,12 +150,9 @@ function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
         .filter(Boolean)
         .join(". ")}
       onPress={onPress}
-      className="flex-row items-start mb-2 p-3 rounded-2xl border"
+      className="flex-row items-start mb-2 p-3 rounded-lg"
       style={{
-        borderColor: colors.borderSubtle,
-        backgroundColor: n.isRead ? colors.bgSurface : colors.bgSelected,
-        borderLeftWidth: n.isRead ? 1 : 3,
-        borderLeftColor: n.isRead ? colors.borderSubtle : colors.brandUi,
+        backgroundColor: colors.bgSurface,
       }}
     >
       <View
@@ -165,11 +162,11 @@ function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
           borderRadius: 18,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: colors.brandSubtle,
+          backgroundColor: colors.bgSunken,
           marginRight: 12,
         }}
       >
-        <Kind color={colors.brandSubtleText} size={18} />
+        <Kind color={colors.textPrimary} size={18} />
       </View>
       <View style={{ flex: 1 }}>
         <Text
@@ -181,7 +178,7 @@ function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
         {n.body ? (
           <Text
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 13,
               color: colors.textSecondary,
               marginTop: 2,
@@ -193,7 +190,7 @@ function Row({ n, onPress }: { n: W.NotificationItem; onPress: () => void }) {
           </Text>
         ) : null}
         <Text
-          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
+          style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
         >
           {when}
         </Text>

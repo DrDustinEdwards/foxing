@@ -49,10 +49,8 @@ export function FollowButton({
           gap: 6,
           paddingHorizontal: padX,
           paddingVertical: padY,
-          borderRadius: 999,
-          backgroundColor: isFollowing ? colors.bgSurface : colors.brandUi,
-          borderColor: isFollowing ? colors.borderInteractive : colors.brandUi,
-          borderWidth: 1,
+          borderRadius: 8,
+          backgroundColor: isFollowing ? colors.fill : colors.brandUi,
           opacity: follow.pending ? 0.7 : 1,
         }}
       >

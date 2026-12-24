@@ -25,7 +25,7 @@ import { usePriceLine } from "@/lib/store";
 import { bookPath } from "@/lib/book-path";
 
 const ROW =
-  "flex-row items-center justify-between p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark";
+  "flex-row items-center justify-between p-3 mb-2 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark ";
 
 /** A read: to a person without a seat, what it is and how to join; to its seats, the chapters and the talk. */
 export default function ReadScreen() {
@@ -61,16 +61,16 @@ export default function ReadScreen() {
               <Text
                 accessibilityRole="link"
                 onPress={() => router.push(bookPath(read.book!))}
-                style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary }}
+                style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}
               >
                 {read.book.title}
-                <Text style={{ color: colors.textTertiary }}> by {read.book.author}</Text>
+                <Text style={{ color: colors.textSecondary }}> by {read.book.author}</Text>
               </Text>
             ) : null}
             {read.about ? (
               <Text
                 style={{
-                  fontFamily: Fonts.body,
+                  fontFamily: Fonts.ui,
                   fontSize: 15,
                   lineHeight: 22,
                   color: colors.textPrimary,
@@ -133,13 +133,11 @@ function PublicRead({ page, code }: { page: W.ReadPublicPage; code?: string }) {
       <SectionLabel style={{ marginTop: 20, marginBottom: 10 }}>Chapters</SectionLabel>
       {page.chapters.map((c) => (
         <View key={c.chapterId} className={ROW}>
-          <Text
-            style={{ flex: 1, fontFamily: Fonts.body, fontSize: 15, color: colors.textPrimary }}
-          >
+          <Text style={{ flex: 1, fontFamily: Fonts.ui, fontSize: 15, color: colors.textPrimary }}>
             {c.title}
           </Text>
           {c.opensAt ? (
-            <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
               {dayText(c.opensAt)}
             </Text>
           ) : null}
@@ -179,16 +177,16 @@ function ChapterRow({
       <View style={{ flex: 1, gap: 2 }}>
         <Text
           style={{
-            fontFamily: Fonts.body,
+            fontFamily: Fonts.ui,
             fontSize: 15,
-            color: c.isOpen ? colors.textPrimary : colors.textTertiary,
+            color: c.isOpen ? colors.textPrimary : colors.textSecondary,
           }}
         >
           {c.title}
         </Text>
         {group ? <Line tone="dim">{group}</Line> : null}
       </View>
-      <Text style={{ fontFamily: Fonts.mono, fontSize: 11, color: colors.textTertiary }}>
+      <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
         {state}
       </Text>
     </Pressable>

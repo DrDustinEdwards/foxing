@@ -14,10 +14,10 @@ export default function KeepsakeScreen() {
   const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const quote = {
-    fontFamily: Fonts.body,
-    borderLeftWidth: 2,
-    borderLeftColor: colors.borderSubtle,
-    paddingLeft: 10,
+    fontFamily: Fonts.ui,
+    backgroundColor: colors.fill,
+    borderRadius: 8,
+    padding: 10,
   };
   return (
     <ReadFrame

@@ -53,8 +53,6 @@ export function ReaderBottomBar({
         {...touches}
         style={{
           backgroundColor: chromeBg,
-          borderTopWidth: 1,
-          borderTopColor: colors.borderSubtle,
           paddingHorizontal: isTablet ? 24 : 16,
           paddingTop: isTablet ? 14 : 10,
           paddingBottom: isTablet ? 16 : 12,
@@ -75,7 +73,7 @@ export function ReaderBottomBar({
                 paddingVertical: 2,
                 paddingHorizontal: 8,
                 borderRadius: 999,
-                backgroundColor: colors.bgSelected,
+                backgroundColor: colors.fill,
                 marginRight: 8,
               }}
             >
@@ -84,7 +82,7 @@ export function ReaderBottomBar({
                   width: 16,
                   height: 16,
                   borderRadius: 8,
-                  backgroundColor: colors.brandSubtle,
+                  backgroundColor: colors.bgSunken,
                   alignItems: "center",
                   justifyContent: "center",
                   marginRight: 4,
@@ -92,9 +90,9 @@ export function ReaderBottomBar({
               >
                 <Text
                   style={{
-                    fontFamily: Fonts.display,
+                    fontFamily: Fonts.strong,
                     fontSize: 9,
-                    color: colors.brandSubtleText,
+                    color: colors.textPrimary,
                   }}
                 >
                   {(clubName[0] ?? "?").toUpperCase()}
@@ -125,7 +123,7 @@ export function ReaderBottomBar({
           <Text
             accessibilityLabel={`${Math.round(progress * 100)} percent read`}
             style={{
-              fontFamily: Fonts.monoMedium,
+              fontFamily: Fonts.uiMedium,
               fontSize: 12,
               color: colors.brandText,
               marginRight: 8,
@@ -144,7 +142,7 @@ export function ReaderBottomBar({
                 paddingHorizontal: 6,
                 paddingVertical: 2,
                 borderRadius: 4,
-                backgroundColor: colors.bgSelected,
+                backgroundColor: colors.fill,
               }}
             >
               <Moon color={colors.brandText} size={12} weight="fill" />
@@ -165,7 +163,7 @@ export function ReaderBottomBar({
               paddingVertical: 4,
               marginRight: 6,
               borderRadius: 999,
-              backgroundColor: colors.bgSelected,
+              backgroundColor: colors.fill,
             }}
           >
             <Sparkle color={colors.brandText} size={16} />

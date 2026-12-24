@@ -12,7 +12,7 @@ import { CARD } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Heading, Line, ShowMore } from "@/components/ui/form-parts";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { useColors } from "@/constants/colors";
 import { passageNotes } from "@/lib/passage-notes";
 import { relativeTime } from "@/lib/relative-time";
@@ -74,7 +74,7 @@ export function ClubPanelSheet({
               <XIcon color={colors.textPrimary} size={20} />
             </Pressable>
           </View>
-          <UnderlineTabs tabs={TABS} active={tab} onChange={setTab} />
+          <SegmentTabs tabs={TABS} active={tab} onChange={setTab} />
         </>
       }
     >

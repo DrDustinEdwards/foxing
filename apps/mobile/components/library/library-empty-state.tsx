@@ -27,9 +27,9 @@ export function LibraryEmptyState({ activeShelf }: { activeShelf: ShelfKey }) {
     <View className="items-center mt-12 px-8">
       <Text
         style={{
-          fontFamily: Fonts.body,
+          fontFamily: Fonts.ui,
           fontSize: 14,
-          color: colors.textTertiary,
+          color: colors.textSecondary,
           textAlign: "center",
         }}
       >

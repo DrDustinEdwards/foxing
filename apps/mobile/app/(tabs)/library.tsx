@@ -16,7 +16,6 @@ import { View, Text, Pressable, FlatList, ActivityIndicator, Alert } from "react
 import { useRouter } from "expo-router";
 import { bookPath } from "@/lib/book-path";
 import {
-  Plus,
   CaretDown,
   Check,
   MinusCircle,
@@ -27,13 +26,16 @@ import {
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 import { ErrorState } from "@/components/ui/error-state";
-import { Heading, Problem, ShowMore } from "@/components/ui/form-parts";
+import { Problem, ShowMore } from "@/components/ui/form-parts";
 import { usePull } from "@/components/ui/pull-scroll";
 import { ShelfTabs } from "@/components/library/shelf-tabs";
 import { LibraryEmptyState } from "@/components/library/library-empty-state";
 import { AddBookSheet } from "@/components/library/add-book-sheet";
 import { BoughtBooks } from "@/components/library/bought-books";
-import { LibraryRow } from "@/components/library/library-row";
+import { LibraryTile } from "@/components/library/library-tile";
+import { TabHead } from "@/components/ui/tab-head";
+import { Title } from "@/components/ui/title";
+import { Button } from "@/components/ui/button";
 import { BulkActionButton, BulkShelfPicker } from "@/components/library/bulk-actions";
 import { CreateShelfSheet } from "@/components/library/create-shelf-sheet";
 import {
@@ -64,7 +66,7 @@ export default function Library() {
     sort,
   });
   const statuses = useBookStatuses().data;
-  const [fabOpen, setFabOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const [editMode, setEditMode] = useState(false);
   const [selectedBookIds, setSelectedBookIds] = useState<Set<string>>(new Set());
@@ -166,113 +168,106 @@ export default function Library() {
     [activeShelf, deleteShelf, selectShelf],
   );
 
+  const headline = !editMode
+    ? "Your shelf."
+    : selectedBookIds.size > 0
+      ? `${selectedBookIds.size} selected`
+      : "Select books";
+  const allSelected = selectedBookIds.size === books.length && books.length > 0;
+  const action = (label: string, accessibilityLabel: string, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
   return (
     <Screen>
-      <View className="flex-row items-center justify-between px-4 pt-2 pb-3">
-        <Heading size={22}>
-          {!editMode
-            ? "Library"
-            : selectedBookIds.size > 0
-              ? `${selectedBookIds.size} selected`
-              : "Select books"}
-        </Heading>
-        <View className="flex-row items-center" style={{ gap: 12 }}>
-          {editMode ? (
-            <Pressable
-              onPress={onSelectAll}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={
-                selectedBookIds.size === books.length && books.length > 0
-                  ? "Deselect all books"
-                  : "Select all books"
-              }
-            >
-              <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.brandText }}>
-                {selectedBookIds.size === books.length && books.length > 0 ? "None" : "All"}
-              </Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() => (editMode ? exitBulkEdit() : setEditMode(true))}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={editMode ? "Exit bulk edit mode" : "Edit library"}
-            className="flex-row items-center"
-            style={{ gap: 4 }}
-          >
-            {!editMode ? <PencilSimple color={colors.textPrimary} size={14} /> : null}
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
-              {editMode ? "Done" : "Edit"}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* Shelf tabs, horizontal scroll across statuses + custom shelves + new */}
-      <ShelfTabs
-        activeShelf={activeShelf}
-        shelves={shelves}
-        onSelectShelf={selectShelf}
-        onLongPressShelf={onLongPressShelf}
-        onNewShelf={() => setCreateShelfOpen(true)}
-      />
-
-      <View className="flex-row items-center px-4 pt-2 pb-1 gap-2">
-        <Pressable
-          onPress={() => setSortPickerOpen((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: sortPickerOpen }}
-          className="flex-row items-center gap-1 px-3 py-1 rounded-full border"
-          style={{ borderColor: colors.borderSubtle }}
-        >
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
-            Sort: {SORT_OPTIONS.find((o) => o.id === sort)!.label}
-          </Text>
-          <CaretDown color={colors.textTertiary} size={10} />
-        </Pressable>
-      </View>
-
-      {sortPickerOpen ? (
-        <View className="mx-4 mt-1 rounded-xl border bg-bg-surface-light dark:bg-bg-surface-dark border-border-subtle-light dark:border-border-subtle-dark">
-          {SORT_OPTIONS.map((o) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: o.id === sort }}
-              key={o.id}
-              onPress={() => {
-                setSort(o.id);
-                setSortPickerOpen(false);
-              }}
-              className="px-3 py-2"
-              style={{
-                borderTopWidth: o.id === SORT_OPTIONS[0].id ? 0 : 1,
-                borderTopColor: colors.borderSubtle,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: o.id === sort ? Fonts.uiMedium : Fonts.ui,
-                  fontSize: 13,
-                  color: o.id === sort ? colors.brandText : colors.textPrimary,
-                }}
-              >
-                {o.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
       <FlatList
         data={books}
         keyExtractor={(row) => row.bookId}
-        contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
+        numColumns={2}
+        contentContainerStyle={{ paddingBottom: editMode ? 96 : 24 }}
+        columnWrapperStyle={{ paddingHorizontal: 14 }}
         refreshControl={pull}
         ListHeaderComponent={
-          <Problem
-            error={setBookStatus.error ?? toggleShelfBook.error ?? deleteShelf.error ?? null}
-          />
+          <>
+            <TabHead headline={headline}>
+              {editMode ? (
+                <>
+                  {action(
+                    allSelected ? "None" : "All",
+                    allSelected ? "Deselect all books" : "Select all books",
+                    onSelectAll,
+                  )}
+                  {action("Done", "Exit bulk edit mode", exitBulkEdit)}
+                </>
+              ) : (
+                <>
+                  {action("Edit", "Edit library", () => setEditMode(true))}
+                  {action("Add a book", "Add a book", () => setAddOpen(true))}
+                </>
+              )}
+            </TabHead>
+            <ShelfTabs
+              activeShelf={activeShelf}
+              counts={statuses}
+              shelves={shelves}
+              onSelectShelf={selectShelf}
+              onLongPressShelf={onLongPressShelf}
+              onNewShelf={() => setCreateShelfOpen(true)}
+            />
+            <View className="px-4 py-2" style={{ gap: 6 }}>
+              <Pressable
+                onPress={() => setSortPickerOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: sortPickerOpen }}
+                className="flex-row items-center self-start gap-1"
+                style={{ minHeight: 44 }}
+              >
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
+                  Sort: {SORT_OPTIONS.find((o) => o.id === sort)!.label}
+                </Text>
+                <CaretDown color={colors.textSecondary} size={12} />
+              </Pressable>
+              {sortPickerOpen ? (
+                <View className="rounded-lg bg-bg-surface-light dark:bg-bg-surface-dark">
+                  {SORT_OPTIONS.map((o) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: o.id === sort }}
+                      key={o.id}
+                      onPress={() => {
+                        setSort(o.id);
+                        setSortPickerOpen(false);
+                      }}
+                      className="px-4 justify-center"
+                      style={{ minHeight: 48 }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: o.id === sort ? Fonts.strong : Fonts.ui,
+                          fontSize: 15,
+                          color: o.id === sort ? colors.brandText : colors.textPrimary,
+                        }}
+                      >
+                        {o.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              <Problem
+                error={setBookStatus.error ?? toggleShelfBook.error ?? deleteShelf.error ?? null}
+              />
+            </View>
+          </>
         }
         ListEmptyComponent={
           active.isPending ? (
@@ -284,7 +279,7 @@ export default function Library() {
           )
         }
         renderItem={({ item }) => (
-          <LibraryRow
+          <LibraryTile
             row={item}
             editMode={editMode}
             selected={selectedBookIds.has(item.bookId)}
@@ -298,10 +293,27 @@ export default function Library() {
           />
         )}
         ListFooterComponent={
-          <>
+          <View style={{ paddingHorizontal: 16 }}>
             {activeShelf.kind === "status" ? <ShowMore list={library} /> : null}
             <BoughtBooks />
-          </>
+            <View
+              className="rounded-lg p-5 mt-4 bg-bg-surface-light dark:bg-bg-surface-dark"
+              style={{ gap: 12 }}
+            >
+              <Title size={32}>Bring your list with you.</Title>
+              <Text
+                style={{
+                  fontFamily: Fonts.ui,
+                  fontSize: 16,
+                  lineHeight: 23,
+                  color: colors.textSecondary,
+                }}
+              >
+                Goodreads and StoryGraph exports come in with your shelves, dates, and ratings.
+              </Text>
+              <Button quiet wide label="Import a list" onPress={() => router.push("/import")} />
+            </View>
+          </View>
         }
       />
 
@@ -315,38 +327,11 @@ export default function Library() {
         />
       ) : null}
 
-      {/* Hidden in edit mode: the bar of bulk actions is there. */}
-      {!editMode ? (
-        <Pressable
-          onPress={() => setFabOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Add a book"
-          style={{
-            position: "absolute",
-            right: 18,
-            bottom: 24,
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            backgroundColor: colors.brandUi,
-            alignItems: "center",
-            justifyContent: "center",
-            shadowColor: "#000",
-            shadowOpacity: 0.18,
-            shadowRadius: 12,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 6,
-          }}
-        >
-          <Plus color={colors.textOnBrand} size={22} weight="bold" />
-        </Pressable>
-      ) : null}
-
       {editMode ? (
         <Screen
           bare
           edges={["bottom"]}
-          className="absolute bottom-0 left-0 right-0 bg-bg-elevated-light dark:bg-bg-elevated-dark border-t border-border-subtle-light dark:border-border-subtle-dark"
+          className="absolute bottom-0 left-0 right-0 bg-bg-base-light dark:bg-bg-base-dark"
         >
           <View className="flex-row items-center justify-around px-2 py-2">
             <BulkActionButton
@@ -385,15 +370,15 @@ export default function Library() {
         onPick={(status) => bulk((row) => setStatus(row, status))}
       />
 
-      {fabOpen ? (
+      {addOpen ? (
         <AddBookSheet
-          onClose={() => setFabOpen(false)}
+          onClose={() => setAddOpen(false)}
           onBrowse={() => {
-            setFabOpen(false);
+            setAddOpen(false);
             router.push("/browse");
           }}
           onMatch={(slug) => {
-            setFabOpen(false);
+            setAddOpen(false);
             router.push(`/book/${slug}`);
           }}
         />

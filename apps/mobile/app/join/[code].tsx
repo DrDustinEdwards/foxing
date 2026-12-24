@@ -36,14 +36,14 @@ export default function JoinRead() {
     >
       {read ? (
         <>
-          <Text style={{ fontFamily: Fonts.displayBold, fontSize: 22, color: colors.textPrimary }}>
+          <Text style={{ fontFamily: Fonts.heavy, fontSize: 22, color: colors.textPrimary }}>
             {read.title}
           </Text>
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textTertiary }}>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 12, color: colors.textSecondary }}>
             {club ? memberCount(read.seatsTaken) : readLine(read, linePrice(read.price))}
           </Text>
           {read.about ? (
-            <Text style={{ fontFamily: Fonts.body, fontSize: 14, color: colors.textSecondary }}>
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary }}>
               {read.about}
             </Text>
           ) : null}

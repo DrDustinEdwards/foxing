@@ -149,7 +149,7 @@ export function FloatingPill({
           style={{
             width: 1,
             height: 22,
-            backgroundColor: colors.borderSubtle,
+            backgroundColor: colors.bgSunken,
             marginHorizontal: 2,
           }}
         />
@@ -175,8 +175,6 @@ function Swatch({ color, size }: { color: HighlightColor; size: number }) {
         height: size,
         borderRadius: size / 2,
         backgroundColor: highlightSwatch(colors, color),
-        borderWidth: 1,
-        borderColor: colors.borderSubtle,
       }}
     />
   );
@@ -202,7 +200,7 @@ function Card({ label, wide, children }: { label: string; wide?: boolean; childr
           maxWidth: "100%",
           width: wide ? 340 : undefined,
           backgroundColor: colors.bgSurface,
-          borderColor: colors.borderSubtle,
+          borderColor: colors.bgSunken,
           borderRadius: wide ? 20 : 999,
           padding: wide ? 14 : 4,
           shadowColor: colors.shadowMd,

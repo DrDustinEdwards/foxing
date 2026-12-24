@@ -31,7 +31,7 @@ import { clubPath, clubRow, type ListRow, readRow } from "@/lib/club-words";
 import { storeSells, useJoinable, usePriceLine, useSeatLink } from "@/lib/store";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { SegmentTabs } from "@/components/ui/segment-tabs";
 import { usePull } from "@/components/ui/pull-scroll";
 import { ErrorState } from "@/components/ui/error-state";
 import { StartReadSheet } from "@/components/reads/start-read-sheet";
@@ -135,7 +135,7 @@ export default function ReadsScreen() {
         <Text
           accessibilityRole="header"
           style={{
-            fontFamily: Fonts.displayBold,
+            fontFamily: Fonts.heavy,
             fontSize: 22,
             color: colors.textPrimary,
           }}
@@ -152,7 +152,7 @@ export default function ReadsScreen() {
             ])
           }
           accessibilityLabel="Start a book club or a read"
-          className="flex-row items-center gap-1 px-3 py-2 rounded-full"
+          className="flex-row items-center gap-1 px-3 py-2 rounded-lg"
           style={{ backgroundColor: colors.brandUi }}
         >
           <Plus color={colors.textOnBrand} size={14} weight="bold" />
@@ -162,7 +162,7 @@ export default function ReadsScreen() {
         </Pressable>
       </View>
 
-      <UnderlineTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={openTab} />
+      <SegmentTabs className="flex-row px-4 mb-3" tabs={TABS} active={tab} onChange={openTab} />
 
       <View className="flex-row items-center px-3 mb-3" style={{ gap: 8 }}>
         <TextInput
@@ -170,7 +170,7 @@ export default function ReadsScreen() {
           onChangeText={setInvite}
           onSubmitEditing={join}
           placeholder="Have an invite? Paste the code or link"
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           accessibilityLabel="Invite code or link"
           autoCapitalize="characters"
           autoCorrect={false}

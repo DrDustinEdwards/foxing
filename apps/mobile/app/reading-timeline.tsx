@@ -53,7 +53,7 @@ export default function ReadingTimelineScreen() {
           ListFooterComponent={<ShowMore list={library} />}
           ListEmptyComponent={
             <EmptyState
-              icon={<BookOpen color={colors.brandSubtleText} size={28} />}
+              icon={<BookOpen color={colors.textPrimary} size={28} />}
               title="No finished books yet."
             />
           }
@@ -61,7 +61,7 @@ export default function ReadingTimelineScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push(bookPath({ ...e, id: e.bookId }))}
-              className="flex-row items-center p-2 mb-1 rounded-xl"
+              className="flex-row items-center p-2 mb-1 rounded-lg"
               style={{ gap: 12 }}
             >
               <CoverBox uri={e.coverUrl} width={28} radius={4} iconSize={12} />

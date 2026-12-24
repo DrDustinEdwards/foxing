@@ -83,7 +83,7 @@ export function CompanionChat({
             onChangeText={setInput}
             accessibilityLabel="Your question"
             placeholder="Ask something…"
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             multiline
             maxLength={4000}
             style={[inputStyle(colors), { flex: 1, maxHeight: 140 }]}

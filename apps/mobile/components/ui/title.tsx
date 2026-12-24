@@ -1,0 +1,32 @@
+import { Text, type TextProps } from "react-native";
+import { useColors } from "@/constants/colors";
+import { Fonts } from "@/constants/fonts";
+
+/** A headline or a section head: condensed capitals. A screen reader hears the words as written. */
+export function Title({
+  size = 35,
+  color,
+  style,
+  children,
+  ...text
+}: TextProps & { size?: number; color?: string }) {
+  const colors = useColors();
+  return (
+    <Text
+      accessibilityRole="header"
+      {...text}
+      style={[
+        {
+          fontFamily: Fonts.title,
+          fontSize: size,
+          lineHeight: Math.round(size * 1.02),
+          textTransform: "uppercase",
+          color: color ?? colors.textPrimary,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}

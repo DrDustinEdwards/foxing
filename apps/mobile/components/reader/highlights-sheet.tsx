@@ -96,7 +96,7 @@ export function HighlightsSheet({
                   borderRadius: 13,
                   backgroundColor: highlightSwatch(colors, c),
                   borderWidth: color === c ? 3 : 1,
-                  borderColor: color === c ? colors.textPrimary : colors.borderSubtle,
+                  borderColor: color === c ? colors.textPrimary : "transparent",
                 }}
               />
             ))}
@@ -145,7 +145,7 @@ export function HighlightsSheet({
             <View style={{ flex: 1, padding: 12, gap: 6 }}>
               <Text
                 style={{
-                  fontFamily: Fonts.body,
+                  fontFamily: Fonts.ui,
                   fontSize: 14,
                   color: colors.textPrimary,
                   lineHeight: 21,
@@ -162,7 +162,7 @@ export function HighlightsSheet({
               {h.note ? (
                 <Text
                   style={{
-                    fontFamily: Fonts.bodyItalic,
+                    fontFamily: Fonts.bookItalic,
                     fontSize: 13,
                     color: colors.textSecondary,
                   }}

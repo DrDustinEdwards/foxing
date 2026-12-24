@@ -139,7 +139,7 @@ export default function CommonplaceScreen() {
           refreshControl={pull}
           ListEmptyComponent={
             <EmptyState
-              icon={<BookmarkSimple color={colors.brandSubtleText} size={28} />}
+              icon={<BookmarkSimple color={colors.textPrimary} size={28} />}
               title={FILTERS[filter].none}
             />
           }
@@ -155,17 +155,17 @@ function EntryCard({ e }: { e: Entry }) {
   const Audience = e.visibility === "private" ? EyeSlash : Eye;
   return (
     <View className={`${CARD} p-4`} style={{ gap: 6 }}>
-      <Line tone="strong" size={16} style={{ fontFamily: Fonts.bodyItalic, lineHeight: 24 }}>
+      <Line tone="strong" size={16} style={{ fontFamily: Fonts.bookItalic, lineHeight: 24 }}>
         {passageOf(e)}
       </Line>
       <Line tone="dim" size={12}>
         {sourceOf(e)}
       </Line>
-      {noteOf(e) ? <Line style={{ fontFamily: Fonts.body }}>{noteOf(e)}</Line> : null}
+      {noteOf(e) ? <Line style={{ fontFamily: Fonts.ui }}>{noteOf(e)}</Line> : null}
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center" style={{ gap: 6 }}>
           <Audience
-            color={e.visibility === "private" ? colors.textTertiary : colors.info}
+            color={e.visibility === "private" ? colors.textSecondary : colors.info}
             size={14}
           />
           <Line tone="dim" size={11}>
@@ -179,7 +179,7 @@ function EntryCard({ e }: { e: Entry }) {
           accessibilityRole="button"
           accessibilityLabel={`Delete the entry: ${passageOf(e).slice(0, 40)}`}
         >
-          <Trash color={colors.textTertiary} size={16} />
+          <Trash color={colors.textSecondary} size={16} />
         </Pressable>
       </View>
     </View>

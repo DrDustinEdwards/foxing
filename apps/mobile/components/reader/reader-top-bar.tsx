@@ -37,8 +37,6 @@ export function ReaderTopBar({
         {...touches}
         style={{
           backgroundColor: chromeBg,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.borderSubtle,
           paddingHorizontal: isTablet ? 24 : 12,
           paddingTop: isTablet ? 10 : 6,
           paddingBottom: isTablet ? 8 : 6,
@@ -79,7 +77,7 @@ export function ReaderTopBar({
                 style={{
                   fontFamily: Fonts.ui,
                   fontSize: 11,
-                  color: colors.textTertiary,
+                  color: colors.textSecondary,
                   marginTop: 1,
                 }}
               >

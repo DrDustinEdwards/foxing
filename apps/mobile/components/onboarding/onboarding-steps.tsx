@@ -23,7 +23,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
       <Screen style={{ alignItems: "center", justifyContent: "center", paddingHorizontal: 32 }}>
         <Text
           style={{
-            fontFamily: Fonts.display,
+            fontFamily: Fonts.strong,
             fontSize: 56,
             color: C.brandUi,
             marginBottom: 12,
@@ -34,7 +34,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         </Text>
         <Text
           style={{
-            fontFamily: Fonts.bodyItalic,
+            fontFamily: Fonts.bookItalic,
             fontSize: 18,
             color: C.textPrimary,
             marginBottom: 48,
@@ -105,19 +105,18 @@ export function TasteStep({
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}
               accessibilityLabel={label}
-              className="flex-row items-center justify-center px-4 py-4 rounded-2xl border"
+              className="flex-row items-center justify-center px-4 py-4 rounded-lg"
               style={{
                 width: "47%",
-                backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                borderColor: active ? colors.borderBrand : colors.borderSubtle,
+                backgroundColor: active ? colors.textPrimary : colors.bgSurface,
               }}
             >
-              {active ? <Check color={colors.brandText} size={14} weight="bold" /> : null}
+              {active ? <Check color={colors.bgSurface} size={14} weight="bold" /> : null}
               <Text
                 style={{
                   fontFamily: Fonts.uiMedium,
                   fontSize: 13,
-                  color: active ? colors.brandText : colors.textPrimary,
+                  color: active ? colors.bgSurface : colors.textPrimary,
                   marginLeft: active ? 6 : 0,
                   textAlign: "center",
                 }}
@@ -134,7 +133,7 @@ export function TasteStep({
         <Heading>How many books do you want to read this year?</Heading>
         <Hint>Pick a number between 1 and 200. You can change it later.</Hint>
         <View className="flex-row items-center" style={{ gap: 8 }}>
-          <Text style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textSecondary }}>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
             I want to read
           </Text>
           <TextInput
@@ -144,11 +143,11 @@ export function TasteStep({
             maxLength={3}
             accessibilityLabel="Books per year goal"
             style={{
-              fontFamily: Fonts.mono,
+              fontFamily: Fonts.ui,
               fontSize: 18,
               color: colors.textPrimary,
               backgroundColor: colors.bgSurface,
-              borderColor: isValidGoal(goalBooks) ? colors.borderInteractive : colors.error,
+              borderColor: isValidGoal(goalBooks) ? "transparent" : colors.error,
               borderWidth: 1,
               borderRadius: 10,
               paddingHorizontal: 12,
@@ -157,7 +156,7 @@ export function TasteStep({
               textAlign: "center",
             }}
           />
-          <Text style={{ fontFamily: Fonts.body, fontSize: 15, color: colors.textSecondary }}>
+          <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
             books in {year}
           </Text>
         </View>
@@ -181,7 +180,7 @@ export function ProfileStep({
 }) {
   const colors = useColors();
   const input =
-    "font-ui rounded-xl px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border border-border-interactive-light dark:border-border-interactive-dark";
+    "font-ui rounded-xl px-4 py-4 text-base bg-bg-surface-light dark:bg-bg-surface-dark text-text-primary-light dark:text-text-primary-dark border ";
   const note =
     status === "invalid"
       ? USERNAME_HINT
@@ -203,7 +202,7 @@ export function ProfileStep({
             value={username}
             onChangeText={setUsername}
             placeholder="Username"
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
@@ -230,7 +229,7 @@ export function ProfileStep({
           value={displayName}
           onChangeText={setDisplayName}
           placeholder="Display name"
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           maxLength={80}
           accessibilityLabel="Display name"
           className={input}
@@ -260,7 +259,7 @@ export function FirstBookStep({
       ) : starters.isError ? (
         <ErrorState query={starters} />
       ) : books.length === 0 ? (
-        <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textTertiary }}>
+        <Text style={{ fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary }}>
           No starter books right now.
         </Text>
       ) : (
@@ -279,11 +278,10 @@ export function FirstBookStep({
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: active }}
                 accessibilityLabel={`${b.title} by ${b.author}`}
-                className="rounded-xl border overflow-hidden"
+                className="rounded-lg overflow-hidden"
                 style={{
                   width: "47%",
-                  backgroundColor: active ? colors.bgSelected : colors.bgSurface,
-                  borderColor: active ? colors.borderBrand : colors.borderSubtle,
+                  backgroundColor: active ? colors.textPrimary : colors.bgSurface,
                 }}
               >
                 <CoverBox
@@ -305,7 +303,7 @@ export function FirstBookStep({
                     {b.title}
                   </Text>
                   <Text
-                    style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textTertiary }}
+                    style={{ fontFamily: Fonts.ui, fontSize: 10, color: colors.textSecondary }}
                     numberOfLines={1}
                   >
                     {b.author}

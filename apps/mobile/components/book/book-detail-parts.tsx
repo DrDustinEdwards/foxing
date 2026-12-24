@@ -60,7 +60,7 @@ export function ExpandableText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const [lines, setLines] = useState(0);
   const style = {
-    fontFamily: Fonts.body,
+    fontFamily: Fonts.ui,
     fontSize: 14,
     color: colors.textPrimary,
     lineHeight: 21,

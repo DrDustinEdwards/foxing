@@ -20,7 +20,7 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
             style={{
               fontFamily: Fonts.ui,
               fontSize: 12,
-              color: colors.textTertiary,
+              color: colors.textSecondary,
               marginBottom: 12,
             }}
           >
@@ -65,7 +65,7 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
                 <View key={h.normalizedText} className={`${CARD} p-3`}>
                   <Text
                     style={{
-                      fontFamily: Fonts.bodyItalic,
+                      fontFamily: Fonts.bookItalic,
                       fontSize: 14,
                       color: colors.textPrimary,
                       lineHeight: 21,
@@ -78,7 +78,7 @@ export function BookSocialSections({ page }: { page: W.BookPage }) {
                     style={{
                       fontFamily: Fonts.ui,
                       fontSize: 11,
-                      color: colors.textTertiary,
+                      color: colors.textSecondary,
                       marginTop: 6,
                     }}
                   >

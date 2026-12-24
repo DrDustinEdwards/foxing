@@ -14,16 +14,14 @@ export function StreakCard({ streak }: { streak: W.Streak | null }) {
         <View className="flex-row items-center">
           <Flame color={colors.brandUi} size={42} weight="fill" />
           <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text
-              style={{ fontFamily: Fonts.displayBold, fontSize: 36, color: colors.textPrimary }}
-            >
+            <Text style={{ fontFamily: Fonts.heavy, fontSize: 36, color: colors.textPrimary }}>
               {streak?.currentStreak ?? 0}
             </Text>
             <Text
               style={{
                 fontFamily: Fonts.ui,
                 fontSize: 12,
-                color: colors.textTertiary,
+                color: colors.textSecondary,
                 marginTop: -4,
               }}
             >
@@ -34,7 +32,7 @@ export function StreakCard({ streak }: { streak: W.Streak | null }) {
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color: colors.textPrimary }}>
               {streak?.longestStreak ?? 0}
             </Text>
-            <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary }}>
+            <Text style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary }}>
               longest
             </Text>
           </View>

@@ -54,7 +54,7 @@ export default function ClubScreen() {
             {club.about ? (
               <Text
                 style={{
-                  fontFamily: Fonts.body,
+                  fontFamily: Fonts.ui,
                   fontSize: 15,
                   lineHeight: 22,
                   color: colors.textPrimary,

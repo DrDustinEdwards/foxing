@@ -5,12 +5,11 @@ import {
   useFeed,
   useGoals,
   useLibrary,
-  useMe,
   useRecommendations,
   useStreak,
   useToday,
 } from "@foxing/client";
-import { count, fromLeader, opensLine, timeOfDay } from "@foxing/client/read-words";
+import { count, fromLeader, opensLine } from "@foxing/client/read-words";
 import { useQueryClient } from "@tanstack/react-query";
 import type * as W from "@foxing/types";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -28,6 +27,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { NotificationBell } from "@/components/ui/notification-bell";
 import { PullScroll } from "@/components/ui/pull-scroll";
 import { Announcement } from "@/components/ui/announcement";
+import { TonightCard } from "@/components/today/tonight-card";
+import { WeekCard } from "@/components/today/week-card";
+import { TabHead } from "@/components/ui/tab-head";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Screen } from "@/components/ui/screen";
 import { useColors } from "@/constants/colors";
@@ -41,7 +43,7 @@ export default function Today() {
   const router = useRouter();
   const today = useToday();
   const library = useLibrary("reading");
-  const profile = useMe().data?.profile;
+  const wanted = useLibrary("want");
   const queryClient = useQueryClient();
   // The tab stays mounted, so a seat taken or a chapter finished elsewhere shows when the reader comes back to it.
   const [now, setNow] = useState(() => new Date());
@@ -51,7 +53,6 @@ export default function Today() {
       void queryClient.invalidateQueries({ queryKey: keys.today, refetchType: "active" });
     }, [queryClient]),
   );
-  const hour = now.getHours();
   const year = now.getFullYear();
   const streak = useStreak();
   const goals = useGoals();
@@ -61,19 +62,27 @@ export default function Today() {
 
   const reads = today.data?.reads ?? [];
   const waiting = today.data?.waiting ?? [];
-  // A book being read inside a read shows in that read's card, so only one read alone shows here.
+  // A read with a chapter to read now comes first; else the book the reader is on alone.
+  const due = reads.find((t) => t.chapter && !t.chapter.finishedAt);
   const inReads = new Set(reads.map((r) => r.read.book.id));
   const alone = library.data?.pages.flatMap((p) => p.books).filter((e) => !inReads.has(e.bookId));
   // One Foxing has the text of comes first: it can go on from here.
-  const reading = alone?.find((e) => e.readable) ?? alone?.[0];
-  const firstName = (profile?.displayName ?? profile?.username ?? "").split(/\s+/)[0];
+  const reading = due ? undefined : (alone?.find((e) => e.readable) ?? alone?.[0]);
+  const others = reads.filter((t) => t !== due);
+  const next = (wanted.data?.pages.flatMap((p) => p.books) ?? []).slice(0, 3);
 
   const openBook = (slug: string) => router.push(`/book/${slug}`);
   const recommended = recs.data?.recommendations ?? [];
   const suggested = recommended.length > 0 ? recommended : (discover.data?.trending ?? []);
   const friends = fromFollowed(feed.data?.rows ?? []);
   const record = recordLine(streak.data, goals.data, year);
-  // The reader's groups: under the book they read alone, or first when there is none.
+  const when = now.getHours() >= 17 || now.getHours() < 4 ? "Tonight" : "Today";
+  const headline = due
+    ? `${when}, chapter ${due.chaptersFinished + 1}.`
+    : reading
+      ? `${when}, your book.`
+      : "Pick a book.";
+  // The reader's groups: the invitations and unpaid places, then each read not already on top.
   const groups = (
     <>
       {waiting.map((w) => (
@@ -81,9 +90,9 @@ export default function Today() {
           key={w.id}
           onPress={() => router.push(`/reads/${w.id}`)}
           accessibilityRole="link"
-          className={`${CARD} flex-row mx-4 mb-3 p-3`}
+          className={`${CARD} mx-3 mb-3 p-4`}
         >
-          <Text style={{ fontFamily: Fonts.ui, fontSize: 14, color: colors.textPrimary }}>
+          <Text style={{ fontFamily: Fonts.strong, fontSize: 16, color: colors.textPrimary }}>
             {w.seat.status === "invited"
               ? `You are invited to ${w.title}.`
               : `Your place in ${w.title} is held until you pay.`}
@@ -91,7 +100,7 @@ export default function Today() {
         </Pressable>
       ))}
 
-      {reads.map((t) => (
+      {others.map((t) => (
         <ReadCard key={t.read.id} today={t} />
       ))}
     </>
@@ -110,25 +119,14 @@ export default function Today() {
           keys.discover,
           keys.goals,
           keys.streak,
+          keys.stats,
         ]}
       >
-        <View className="flex-row items-center justify-between px-4 pt-2 pb-4">
-          <Text
-            accessibilityRole="header"
-            style={{
-              flex: 1,
-              fontFamily: Fonts.displayBold,
-              fontSize: 22,
-              color: colors.textPrimary,
-            }}
-          >
-            Good {timeOfDay(hour)}
-            {firstName ? `, ${firstName}` : ""}.
-          </Text>
+        <TabHead headline={headline}>
           <NotificationBell />
-        </View>
+        </TabHead>
 
-        <View className="px-4">
+        <View className="px-3">
           <Announcement placement="banner" />
           <Announcement placement="home" />
         </View>
@@ -138,9 +136,9 @@ export default function Today() {
           <Text
             style={{
               fontFamily: Fonts.ui,
-              fontSize: 13,
+              fontSize: 15,
               color: colors.textSecondary,
-              marginHorizontal: 16,
+              marginHorizontal: 20,
               marginBottom: 12,
             }}
           >
@@ -148,44 +146,72 @@ export default function Today() {
           </Text>
         ) : null}
 
-        {reading ? (
-          <BookCard
-            cover={reading.coverUrl}
-            book={`${reading.title} by ${reading.author}`}
-            over={reading.author}
-            title={reading.title}
-            ratio={reading.progressPct / 100}
-            progress={`${Math.round(reading.progressPct)}% read`}
-            action={reading.readable ? "Continue reading" : "See the book"}
-            onAction={() => router.push(bookPath({ ...reading, id: reading.bookId }))}
+        {due?.chapter ? (
+          <>
+            <TonightCard
+              key={due.read.id}
+              book={due.read.book}
+              at={{ chapterId: due.chapter.chapterId }}
+              lines={readLines(due)}
+              onBook={() => router.push(`/reads/${due.read.id}`)}
+              onRead={() => router.push(readerPath(due.read.book.id, due.chapter!))}
+            />
+            {due.chapter.gate.group && due.leaderNoteCount > 0 ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() =>
+                  router.push(`/reads/${due.read.id}/chapters/${due.chapter!.chapterId}`)
+                }
+                className={`${CARD} mx-3 mt-3 p-4`}
+              >
+                <Text style={{ fontFamily: Fonts.strong, fontSize: 18, color: colors.textPrimary }}>
+                  {count(due.leaderNoteCount, "note")} from your leader
+                </Text>
+                <Text style={{ fontFamily: Fonts.ui, fontSize: 15, color: colors.textSecondary }}>
+                  {due.read.title}
+                </Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : reading ? (
+          <TonightCard
+            key={reading.bookId}
+            book={{ ...reading, id: reading.bookId }}
+            at={{ percent: reading.progressPct }}
+            action={reading.readable ? undefined : "See the book"}
+            onBook={() => openBook(reading.slug)}
+            onRead={(chapterId) =>
+              router.push(
+                chapterId
+                  ? readerPath(reading.bookId, {
+                      chapterId,
+                      reachedAt: reading.updatedAt,
+                      finishedAt: null,
+                      revealedAt: null,
+                    })
+                  : bookPath({ ...reading, id: reading.bookId }),
+              )
+            }
           />
-        ) : (
-          groups
-        )}
+        ) : null}
 
         {today.data && library.data && reads.length === 0 && !reading ? (
           <EmptyState
-            icon={<BookOpen color={colors.brandSubtleText} size={32} weight="regular" />}
+            icon={<BookOpen color={colors.textPrimary} size={32} weight="regular" />}
             title="Pick a book to start."
           >
             <Button label="Find a book" onPress={() => router.push("/browse")} />
           </EmptyState>
         ) : null}
 
-        {record ? (
-          <Text
-            onPress={() => router.push("/goals")}
-            accessibilityRole="link"
-            style={{
-              fontFamily: Fonts.ui,
-              fontSize: 13,
-              color: colors.textSecondary,
-              marginHorizontal: 16,
-              paddingVertical: 8,
-            }}
-          >
-            {record}
-          </Text>
+        {waiting.length + others.length > 0 ? (
+          <SectionBlock title="Your clubs">{groups}</SectionBlock>
+        ) : null}
+
+        <WeekCard record={record} onPress={() => router.push("/goals")} />
+
+        {next.length > 0 ? (
+          <BookRow title="Next on your shelf" books={next} onOpen={openBook} />
         ) : null}
 
         <BookRow
@@ -211,21 +237,14 @@ export default function Today() {
             </View>
           </SectionBlock>
         ) : null}
-
-        {reading && (waiting.length > 0 || reads.length > 0) ? (
-          <SectionBlock title="Your clubs and reads">{groups}</SectionBlock>
-        ) : null}
       </PullScroll>
     </Screen>
   );
 }
 
-/** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
-function ReadCard({ today: t }: { today: W.TodayRead }) {
-  const router = useRouter();
-  const { read, chapter } = t;
-  const done = chapter !== null && chapter.finishedAt !== null;
-  const lines = [
+/** What a read's card says of today, under its book. */
+function readLines(t: W.TodayRead): string[] {
+  return [
     fromLeader(t),
     t.continueWith
       ? `${count(t.behind, "earlier chapter")} to read, from ${t.continueWith.title}.`
@@ -233,6 +252,14 @@ function ReadCard({ today: t }: { today: W.TodayRead }) {
     opensLine(t),
     t.streak !== null && t.streak > 1 ? `${t.streak} chapters in a row` : null,
   ].filter((l): l is string => l !== null);
+}
+
+/** One read: the chapter that is the reader's to read now, what the leader has added to it, and how far along they are. */
+function ReadCard({ today: t }: { today: W.TodayRead }) {
+  const router = useRouter();
+  const { read, chapter } = t;
+  const done = chapter !== null && chapter.finishedAt !== null;
+  const lines = readLines(t);
   return (
     <BookCard
       cover={read.book.coverUrl}
@@ -266,9 +293,9 @@ function BookCard(props: {
   onOpen?: () => void;
 }) {
   const colors = useColors();
-  const small = { fontFamily: Fonts.ui, fontSize: 13, color: colors.textSecondary };
+  const small = { fontFamily: Fonts.ui, fontSize: 14, color: colors.textSecondary };
   return (
-    <View className={`${CARD} flex-row mx-4 mb-3 p-3`} style={{ gap: 12 }}>
+    <View className={`${CARD} flex-row mx-3 mb-3 p-3`} style={{ gap: 12 }}>
       <CoverBox uri={props.cover} width={72} height={108} imageLabel={props.book} />
       <View style={{ flex: 1, gap: 6 }}>
         <Text
@@ -280,7 +307,7 @@ function BookCard(props: {
         </Text>
         <Text
           accessibilityRole="header"
-          style={{ fontFamily: Fonts.display, fontSize: 18, color: colors.textPrimary }}
+          style={{ fontFamily: Fonts.strong, fontSize: 19, color: colors.textPrimary }}
         >
           {props.title}
         </Text>

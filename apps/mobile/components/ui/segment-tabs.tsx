@@ -3,7 +3,8 @@ import type { Icon } from "phosphor-react-native";
 import { useColors } from "@/constants/colors";
 import { Fonts } from "@/constants/fonts";
 
-export function UnderlineTabs<T extends string>({
+/** A few views of one page, side by side; the one shown is filled. */
+export function SegmentTabs<T extends string>({
   tabs,
   active,
   onChange,
@@ -16,24 +17,24 @@ export function UnderlineTabs<T extends string>({
 }) {
   const colors = useColors();
   return (
-    <View accessibilityRole="tablist" className={`flex-row ${className}`}>
+    <View accessibilityRole="tablist" className={`flex-row ${className}`} style={{ gap: 6 }}>
       {tabs.map(({ key, label, Icon }) => {
         const selected = active === key;
-        const color = selected ? colors.brandText : colors.textTertiary;
+        const color = selected ? colors.bgSurface : colors.textPrimary;
         return (
           <Pressable
             key={key}
             onPress={() => onChange(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            className="flex-1 flex-row py-2 items-center justify-center gap-1"
+            className="flex-1 flex-row items-center justify-center gap-1 rounded-lg"
             style={{
-              borderBottomWidth: 2,
-              borderBottomColor: selected ? colors.borderInteractive : colors.borderSubtle,
+              minHeight: 46,
+              backgroundColor: selected ? colors.textPrimary : colors.bgSurface,
             }}
           >
-            {Icon ? <Icon color={color} size={14} /> : null}
-            <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 13, color }}>{label}</Text>
+            {Icon ? <Icon color={color} size={16} /> : null}
+            <Text style={{ fontFamily: Fonts.strong, fontSize: 15, color }}>{label}</Text>
           </Pressable>
         );
       })}

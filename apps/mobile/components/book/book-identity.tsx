@@ -19,7 +19,7 @@ export function BookIdentity({ book }: { book: BookPage["book"] }) {
     <>
       <Text
         style={{
-          fontFamily: Fonts.displayBold,
+          fontFamily: Fonts.heavy,
           fontSize: 22,
           color: colors.textPrimary,
           textAlign: "center",
@@ -46,7 +46,7 @@ export function BookIdentity({ book }: { book: BookPage["book"] }) {
           style={{
             fontFamily: Fonts.ui,
             fontSize: 11,
-            color: colors.textTertiary,
+            color: colors.textSecondary,
             textAlign: "center",
             marginTop: 2,
           }}
@@ -58,9 +58,9 @@ export function BookIdentity({ book }: { book: BookPage["book"] }) {
       {readingTimeLabel ? (
         <Text
           style={{
-            fontFamily: Fonts.mono,
+            fontFamily: Fonts.ui,
             fontSize: 11,
-            color: colors.textTertiary,
+            color: colors.textSecondary,
             textAlign: "center",
             marginTop: 4,
           }}
@@ -78,14 +78,14 @@ export function BookIdentity({ book }: { book: BookPage["book"] }) {
           {subjects.map((s) => (
             <View
               key={s}
-              className="px-3 py-1 rounded-full"
-              style={{ backgroundColor: colors.brandSubtle }}
+              className="px-3 py-1 rounded-lg"
+              style={{ backgroundColor: colors.bgSunken }}
             >
               <Text
                 style={{
                   fontFamily: Fonts.ui,
                   fontSize: 11,
-                  color: colors.brandSubtleText,
+                  color: colors.textPrimary,
                 }}
                 numberOfLines={1}
               >

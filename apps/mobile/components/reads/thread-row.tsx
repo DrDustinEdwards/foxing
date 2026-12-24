@@ -17,7 +17,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
     <View className={`${CARD} flex-row items-center p-3 mb-2`}>
       <Pressable accessibilityRole="button" onPress={onOpen} style={{ flex: 1, paddingRight: 12 }}>
         <View className="flex-row items-center gap-1">
-          {t.isPinned ? <PushPin color={colors.textTertiary} size={12} weight="fill" /> : null}
+          {t.isPinned ? <PushPin color={colors.textSecondary} size={12} weight="fill" /> : null}
           {t.unread ? (
             <Text style={{ fontFamily: Fonts.uiMedium, fontSize: 11, color: colors.brandText }}>
               New
@@ -37,9 +37,9 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
         </View>
         <Text
           style={{
-            fontFamily: Fonts.mono,
+            fontFamily: Fonts.ui,
             fontSize: 11,
-            color: colors.textTertiary,
+            color: colors.textSecondary,
             marginTop: 4,
           }}
         >
@@ -51,7 +51,7 @@ export function ThreadRow({ thread: t, onOpen }: { thread: W.ReadThreadItem; onO
         {t.held ? <Line tone="dim">{HELD_WORDS}</Line> : null}
       </Pressable>
       <ReportButton person={t.author} targetType="club_thread" targetId={t.id} />
-      <CaretRight color={colors.textTertiary} size={14} />
+      <CaretRight color={colors.textSecondary} size={14} />
     </View>
   );
 }

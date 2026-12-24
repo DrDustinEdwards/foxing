@@ -24,5 +24,5 @@ export function highlightPalette(colors: ColorTokens) {
 
 export function highlightSwatch(colors: ColorTokens, name: string | null): string {
   const palette: Record<string, string> = highlightPalette(colors);
-  return (name && palette[name]) || colors.borderDefault;
+  return (name && palette[name]) || colors.textSecondary;
 }

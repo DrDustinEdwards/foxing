@@ -75,13 +75,13 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
         {note.quote ? (
           <Text
             style={{
-              fontFamily: Fonts.bodyItalic,
+              fontFamily: Fonts.bookItalic,
               fontSize: 14,
               lineHeight: 20,
               color: colors.textSecondary,
-              borderLeftWidth: 2,
-              borderLeftColor: colors.borderSubtle,
-              paddingLeft: 10,
+              backgroundColor: colors.fill,
+              borderRadius: 8,
+              padding: 10,
               marginBottom: 6,
             }}
           >
@@ -91,7 +91,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
         {note.body ? (
           <Text
             style={{
-              fontFamily: Fonts.body,
+              fontFamily: Fonts.ui,
               fontSize: 15,
               lineHeight: 22,
               color: colors.textPrimary,
@@ -102,7 +102,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
         ) : null}
       </SpoilerGate>
       <Text
-        style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textTertiary, marginTop: 4 }}
+        style={{ fontFamily: Fonts.ui, fontSize: 11, color: colors.textSecondary, marginTop: 4 }}
       >
         {note.isPinned ? "Pinned · " : ""}
         {own ? "You" : personName(note.author)}
@@ -140,7 +140,7 @@ function Note({ note, place }: { note: W.ReadNote; place: NotePlace }) {
             maxLength={20_000}
             accessibilityLabel="Your answer"
             placeholder="Your answer"
-            placeholderTextColor={colors.textTertiary}
+            placeholderTextColor={colors.textSecondary}
             style={inputStyle(colors)}
           />
           <Button

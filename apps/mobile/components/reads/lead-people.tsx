@@ -164,11 +164,7 @@ export function LeadPeople({
         people.map((p, i) => {
           const line = facts(p, i);
           return (
-            <View
-              key={p.userId}
-              className="border-b border-border-subtle-light dark:border-border-subtle-dark"
-              style={{ gap: 8, paddingBottom: 12 }}
-            >
+            <View key={p.userId} className="" style={{ gap: 8, paddingBottom: 12 }}>
               <View className="flex-row items-center" style={{ gap: 10 }}>
                 <Avatar profile={p.profile} size={32} />
                 <View style={{ flex: 1 }}>

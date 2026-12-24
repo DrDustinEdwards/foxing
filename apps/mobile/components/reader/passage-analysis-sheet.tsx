@@ -49,7 +49,7 @@ export function PassageAnalysisSheet({
       <Text
         numberOfLines={4}
         style={{
-          fontFamily: Fonts.bodyItalic,
+          fontFamily: Fonts.bookItalic,
           fontSize: 14,
           color: colors.textSecondary,
           marginBottom: 12,
