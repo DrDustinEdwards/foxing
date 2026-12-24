@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { splitByPages } from "../src/lead";
+import type { ReadInfo } from "@foxing/types";
+import { endingWords, removeWords, splitByPages } from "../src/lead";
 
 describe("a print book split by pages", () => {
   it("names each part for its pages, leaves none out and none twice", () => {
@@ -15,5 +16,31 @@ describe("a print book split by pages", () => {
     expect(splitByPages(3, 5)).toEqual([]);
     expect(splitByPages(Number.NaN, 2)).toEqual([]);
     expect(splitByPages(100, 0)).toEqual([]);
+  });
+});
+
+describe("what a leader is told before a read ends", () => {
+  const read = {
+    selfPaced: true,
+    price: { cents: 1000, currency: "usd", kind: "once" },
+  } as ReadInfo;
+  const said = (kind: "finish" | "cancel", due: Parameters<typeof endingWords>[2], of = read) =>
+    endingWords(kind, of, due).body.join(" ");
+
+  it("says what goes back, and never more than that", () => {
+    expect(said("cancel", { cents: 2250, inApp: false })).toContain(
+      "every seat ends now. Its readers get back $22.50 in all.",
+    );
+    expect(said("finish", { cents: 1250, inApp: false })).toContain("paid for in the last 30 days");
+    expect(said("finish", { cents: 0, inApp: false })).toMatch(/talk\. No refund is owed\.$/);
+    expect(said("cancel", { cents: 0, inApp: true })).toContain("refunded by its store");
+    // A read nobody paid for says nothing of money.
+    const free = { ...read, price: null } as ReadInfo;
+    expect(said("cancel", { cents: null, inApp: false }, free)).toBe(
+      "The readers are told. They keep what had opened, to read and not to write in. This cannot be undone.",
+    );
+    expect(removeWords(false, { cents: 700, inApp: false })[1]).toBe("They get back $7.00.");
+    // The amount did not load.
+    expect(removeWords(false, null)[1]).toContain("what Foxing's terms say");
   });
 });

@@ -368,7 +368,7 @@ export async function createThread(
     throw domainErrors.forbidden("Only this club's leaders start discussions.");
   assertAllowed(input.title, input.body);
   // A held thread keeps its first post behind it: the post is reached only through the thread.
-  const hold = await screen(actor.screen, input.title, input.body);
+  const hold = await screen(db, actor, input.title, input.body);
   const thread = await clubsRepo.createThread(db, readId, actor.userId, {
     type: input.type,
     title: input.title,

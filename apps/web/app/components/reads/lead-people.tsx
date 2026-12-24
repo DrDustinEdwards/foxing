@@ -1,9 +1,9 @@
 // Who is in the read and who is asking: the leaders let people in, mute or remove them; the leader alone names co-leaders and sees
 // the emails readers chose to share. A book club's page shows its members the same way, without the chapters and the emails.
 import { useExportReadEmails, useReadEmails } from "@foxing/client";
-import { SEAT_LISTS, SEAT_ROLE, useLeadPeople } from "@foxing/client/lead";
+import { SEAT_LISTS, SEAT_ROLE, removeWords, useLeadPeople } from "@foxing/client/lead";
 import { personName } from "@foxing/client/read-words";
-import type { ReadPerson, SeatStatus } from "@foxing/types";
+import type { ReadPerson, RefundsDue, SeatStatus } from "@foxing/types";
 import { ConfirmDialog, useConfirmAction } from "capsomer/react/confirm-dialog";
 import confirmDialogCss from "capsomer/confirm-dialog.css?url";
 import { useNow } from "capsomer/react/hooks";
@@ -75,15 +75,19 @@ export function LeadPeople({
   const total = page.chapters?.length ?? 0;
   const group = club ? "club" : "read";
   const now = useNow(60_000);
-  const asking = useConfirmAction<{ person: ReadPerson; act: "remove" | "handOver" }>();
+  const asking = useConfirmAction<{
+    person: ReadPerson;
+    act: "remove" | "handOver";
+    due: RefundsDue | null;
+  }>();
   const { status, setStatus, list, people, pending, error, ban, handOver, actions } =
-    useLeadPeople<React.MouseEvent>({
+    useLeadPeople<HTMLElement>({
       page,
       isLeader,
       viewerId,
       now,
       club,
-      ask: (act, person, e) => asking.ask({ person, act }, e.currentTarget),
+      ask: (act, person, button, due) => asking.ask({ person, act, due }, button),
     });
 
   const asked = asking.subject;
@@ -165,7 +169,7 @@ export function LeadPeople({
                       className="cap-btn"
                       disabled={pending}
                       aria-label={`${a.label}: ${personName(p.profile)}`}
-                      onClick={a.run}
+                      onClick={(e) => a.run(e.currentTarget)}
                     >
                       {a.label}
                     </button>
@@ -184,16 +188,7 @@ export function LeadPeople({
       <ConfirmDialog
         open={asked?.act === "remove"}
         title={`Remove ${askedName}?`}
-        body={
-          club
-            ? [
-                "They lose the club's talk and their seat in what it is reading at once, and cannot join again unless you lift the ban.",
-              ]
-            : [
-                "They lose the book, the notes, and the talk at once, and cannot join again unless you lift the ban.",
-                "A paying reader is refunded for the chapters that had not opened.",
-              ]
-        }
+        body={removeWords(club, asked?.due ?? null)}
         reason={{ label: "Why", note: `Kept with the ${group}. They are not shown it.` }}
         action="Remove"
         cancelLabel="Keep them"

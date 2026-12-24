@@ -34,6 +34,55 @@ test("an answer that is not JSON is never taken for a saved write", async () => 
   await expect(client('{"ok":tr').post("/x")).rejects.toBeInstanceOf(ApiError);
 });
 
+test("the first shared writing asks once, and is then sent as its writer answered", async () => {
+  let agreed = false;
+  const sent: string[] = [];
+  const asked: boolean[] = [];
+  const asking = (answer: boolean) =>
+    createApiClient({
+      askToShare: async (privately) => (asked.push(privately), answer),
+      fetch: async (url, init) => {
+        const at = String(url).replace("/api/v1", "");
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        if (at === "/me/share-consent") agreed = true;
+        else if (!agreed && body.visibility !== "private")
+          return Response.json({ code: "share_consent", detail: "Agree first." }, { status: 403 });
+        else sent.push(`${at} ${JSON.stringify(body)}`);
+        return Response.json({ ok: true });
+      },
+    });
+  const no = asking(false);
+  const note = { body: "Mine", visibility: "read", readId: "r1" };
+  // A no keeps a note or a review for its writer; a post, or an answer to a note, is not sent at all.
+  await no.post("/annotations", note);
+  await no.patch("/diary/d1", { review: "Good" });
+  await expect(no.post("/threads/t1/posts", { content: "Hi" })).rejects.toThrow(
+    "nothing was shared",
+  );
+  await expect(no.post("/annotations", { ...note, parentId: "n1" })).rejects.toThrow();
+  expect(asked).toEqual([true, true, false, false]);
+  expect(sent.splice(0)).toEqual([
+    '/annotations {"body":"Mine","visibility":"private"}',
+    '/diary/d1 {"review":"Good","visibility":"private"}',
+  ]);
+  // Two at once ask once, and both are sent after the yes.
+  const yes = asking(true);
+  await Promise.all([
+    yes.post("/annotations", note),
+    yes.post("/threads/t1/posts", { content: "Hi" }),
+  ]);
+  expect(asked).toHaveLength(5);
+  expect(sent).toHaveLength(2);
+  // Without anyone to ask, the refusal is the server's own.
+  agreed = false;
+  await expect(
+    createApiClient({
+      fetch: async () =>
+        Response.json({ code: "share_consent", detail: "Agree first." }, { status: 403 }),
+    }).post("/annotations", note),
+  ).rejects.toThrow("Agree first.");
+});
+
 test("a small write outlives its page; a read, a file or a long write does not", async () => {
   const kept: unknown[] = [];
   const api = createApiClient({

@@ -189,6 +189,20 @@ async function tapOpen(passage: Passage, popover: Locator): Promise<void> {
 }
 
 test.describe("social reading: three-reader gate", () => {
+  let answer = "";
+
+  // B's answer is B's own, so it outlives A's highlight: B takes it back, whether the test passed or not.
+  test.afterEach(async ({ browser, baseURL }) => {
+    if (!answer) return;
+    const b = await browser.newContext({ storageState: "e2e/.auth/social-b.json" });
+    const gone = await b.request.delete(`/api/v1/annotations/${answer}`, {
+      headers: { origin: baseURL ?? "" },
+    });
+    expect(gone.ok(), "B's answer was not removed").toBe(true);
+    answer = "";
+    await b.close();
+  });
+
   test("A shares with the read, B sees and answers, C never sees it", async ({ browser }) => {
     // Three signed-in readers against the live site, each opening a book and paging to a
     // chapter, then A undoing its highlight.
@@ -238,6 +252,7 @@ test.describe("social reading: three-reader gate", () => {
       (r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/annotations"),
     );
     await attribution.getByRole("button", { name: /^reply$/i }).click();
+    answer = ((await saved).request().postDataJSON() as { id: string }).id;
     expect((await saved).status()).toBe(201);
     await expect(attribution.getByText(replyText)).toBeVisible();
 

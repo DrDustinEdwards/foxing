@@ -1,6 +1,7 @@
 // Taking a seat: in a read, in a book club, or as a member of a writer's page, which is the same seat under other words.
 import { useJoinByCode, useJoinRead, useSeatCheckout } from "@foxing/client";
 import { priceWords } from "@foxing/client/read-words";
+import { refundTerms } from "@foxing/core/billing/config";
 import type { MySeat, ReadPrice } from "@foxing/types";
 import { useState } from "react";
 import { FormError } from "../ui";
@@ -26,6 +27,8 @@ type JoinProps = {
   id: string;
   what: What;
   price: ReadPrice | null;
+  /** A read whose chapters are all open from the start. */
+  selfPaced?: boolean;
   adultsOnly?: boolean;
   canJoin: boolean;
   /** Every place is taken: joining puts the person on the waiting list. */
@@ -47,6 +50,7 @@ export function Join({
   id,
   what,
   price,
+  selfPaced,
   adultsOnly,
   canJoin,
   full,
@@ -120,6 +124,11 @@ export function Join({
                     ? `Join (${priceWords(paid)})`
                     : `Join this ${what}`}
       </button>
+      {paid ? (
+        <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
+          {refundTerms({ kind: "seat", priceKind: paid.kind, of: what, selfPaced })}
+        </p>
+      ) : null}
       {what === "club" ? (
         <p className="cap-text" data-size="small" data-tone="dim" data-face="ui">
           {paid ? "" : "Joining is free. "}You get a seat in what the club is reading.

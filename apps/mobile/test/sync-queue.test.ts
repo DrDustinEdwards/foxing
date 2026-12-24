@@ -17,7 +17,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 vi.mock("@sentry/react-native", () => ({ captureException: reported, captureMessage: reported }));
 vi.mock("react-native", () => ({ Alert: { alert } }));
 
-const { enqueue, flush } = await import("../lib/sync-queue");
+const { enqueue, flush, shareAgain } = await import("../lib/sync-queue");
 
 type Sent = { id: string; verb: string };
 type Result = {
@@ -93,6 +93,36 @@ test("a delete the server passed over, for a later change made elsewhere, is cou
     server((op) => (op.id === "n1" ? { status: "skipped", reason: "stale" } : applied())),
   );
   expect(result).toMatchObject({ answered: 2, notDeleted: 1 });
+});
+
+test("a note kept private comes back with why, so that it can be sent again once its writer agrees", async () => {
+  const payload = { visibility: "read", readId: "r1" };
+  await enqueue(KEY, { id: "n1", resource: "annotation", verb: "create", payload });
+  const result = await flush(
+    KEY,
+    server(() => ({ status: "applied", keptPrivate: "not_agreed" })),
+  );
+  expect(result.keptPrivate).toMatchObject([{ why: "not_agreed", op: { id: "n1", payload } }]);
+});
+
+test("a note deleted since it was kept private is not shared again", async () => {
+  const kept = (op: Sent) =>
+    op.verb === "create" ? { status: "applied", keptPrivate: "not_agreed" } : applied();
+  for (const id of ["d1", "d2", "d3"]) await note(id, "create");
+  await note("d1", "delete");
+  const { keptPrivate } = await flush(KEY, server(kept));
+  expect(keptPrivate.map((k) => k.op.id)).toEqual(["d2", "d3"]);
+  // Deleted while the reader was being asked.
+  await note("d2", "delete");
+  const ops = keptPrivate.map((k) => k.op);
+  await shareAgain(KEY, ops);
+  expect(queue()).toEqual([
+    ["d2", "delete"],
+    ["d3", "update"],
+  ]);
+  await flush(KEY, server(applied));
+  await shareAgain(KEY, ops);
+  expect(queue()).toEqual([["d3", "update"]]);
 });
 
 test("a refused op leaves the queue and is reported without what it said", async () => {

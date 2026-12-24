@@ -16,8 +16,10 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Muted } from "../app/components/reads/posts";
 
+const due = { cents: 500, inApp: false };
 const moved = { chapters: [{ chapterId: "moved" }] };
 const api = {
+  get: async () => due,
   post: async () => moved,
   put: async () => moved,
   delete: async () => ({ ok: true }),
@@ -123,7 +125,7 @@ describe("what a leader may do to a person", () => {
     );
   });
 
-  it("removing and handing over go to the screen's own question, with what the button gave", () => {
+  it("removing and handing over go to the screen's own question, with what the button gave and what is owed", async () => {
     const asked: unknown[] = [];
     const { write } = hook(() =>
       useLeadPeople<string>({
@@ -131,15 +133,17 @@ describe("what a leader may do to a person", () => {
         isLeader: true,
         viewerId: "me",
         now: NOW,
-        ask: (act, p, at) => asked.push([act, p.userId, at]),
+        ask: (act, p, at, owed) => asked.push([act, p.userId, at, owed]),
       }),
     );
     for (const a of write.actions(person("u1", "member")))
       if (a.label === "Remove" || a.label === "Hand over the read") a.run("button");
-    expect(asked).toEqual([
-      ["handOver", "u1", "button"],
-      ["remove", "u1", "button"],
-    ]);
+    await expect
+      .poll(() => asked)
+      .toEqual([
+        ["handOver", "u1", "button", null],
+        ["remove", "u1", "button", due],
+      ]);
   });
 });
 

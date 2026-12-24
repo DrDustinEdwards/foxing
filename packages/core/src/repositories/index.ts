@@ -46,6 +46,7 @@ export * as readsRepo from "./reads";
 export * as socialRepo from "./social";
 export type { ReadingList, ReadingListBook, ActivityEvent } from "./social";
 
+export * as keptRecordsRepo from "./kept-records";
 export * as reportCopiesRepo from "./report-copies";
 export * as safetyRepo from "./safety";
 export * as dictionaryRepo from "./dictionary";

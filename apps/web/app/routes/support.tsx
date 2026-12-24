@@ -24,10 +24,10 @@ const SECTIONS: LegalSection[] = [
   contactSection(HELLO_EMAIL),
   {
     id: "report",
-    title: "Report a post, note or person",
+    title: "Report a post, note, or person",
     body: (
       <p>
-        Use Report on the post, note or profile, on the website or in the app. Block on a profile
+        Use Report on the post, note, or profile, on the website or in the app. Block on a profile
         hides everything that person writes. If you cannot sign in, email <Mail to={HELLO_EMAIL} />{" "}
         with a link to what you saw.
       </p>
