@@ -36,7 +36,10 @@ vi.mock("@foxing/client", () => ({
 }));
 vi.mock("@sentry/react-native", () => ({ captureException: () => {} }));
 vi.mock("@/lib/api", () => ({ queryClient }));
-vi.mock("@/lib/book-file", () => ({ readerFolder: (userId: string) => `books/${userId}/` }));
+vi.mock("@/lib/book-file", () => ({
+  readerFolder: (userId: string) => `books/${userId}/`,
+  makeReaderFolder: async () => {},
+}));
 
 const { useSavedPages } = await import("../lib/saved-pages");
 let open: { unmount: () => void } | undefined;

@@ -14,6 +14,7 @@ export function LibraryRow({
   row,
   editMode,
   selected,
+  downloaded,
   onToggleSelect,
   onOpen,
   onReread,
@@ -22,6 +23,7 @@ export function LibraryRow({
   row: BookRow;
   editMode: boolean;
   selected: boolean;
+  downloaded: boolean;
   onToggleSelect: () => void;
   onOpen: () => void;
   onReread: () => void;
@@ -52,6 +54,7 @@ export function LibraryRow({
           `${row.title} by ${row.author}`,
           shelf,
           row.status === "reading" && `${percent}% read`,
+          downloaded && "Downloaded",
         ]
           .filter(Boolean)
           .join(", ")}
@@ -95,6 +98,11 @@ export function LibraryRow({
           <Line tone="dim" size={12} numberOfLines={1}>
             {row.author}
           </Line>
+          {downloaded ? (
+            <Line tone="dim" size={11}>
+              Downloaded
+            </Line>
+          ) : null}
           {row.status === "reading" ? (
             <View style={{ marginTop: 6, gap: 2 }}>
               <ProgressBar ratio={row.progressPct / 100} />

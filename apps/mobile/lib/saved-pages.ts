@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { queryClient } from "@/lib/api";
-import { readerFolder } from "@/lib/book-file";
+import { makeReaderFolder, readerFolder } from "@/lib/book-file";
 
 // The pages kept: the account, the shelf, what was bought, and each opened book with its chapters and notes. Search results and the like are not.
 const KEPT: readonly (readonly string[])[] = [
@@ -35,7 +35,7 @@ async function read(file: string): Promise<DehydratedState | null> {
   }
 }
 
-async function save(dir: string, file: string): Promise<void> {
+async function save(userId: string, file: string): Promise<void> {
   const pages = dehydrate(queryClient, {
     // A page whose last refresh failed still has its data, and is kept.
     shouldDehydrateQuery: (q) => q.state.data !== undefined && isKept(q.queryKey),
@@ -52,7 +52,7 @@ async function save(dir: string, file: string): Promise<void> {
       fetchStatus: "idle",
       isInvalidated: true,
     };
-  await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+  await makeReaderFolder(userId);
   // Through a side file, so a save cut short never leaves half a file.
   await FileSystem.writeAsStringAsync(`${file}.new`, JSON.stringify(pages));
   await FileSystem.deleteAsync(file, { idempotent: true });
@@ -72,8 +72,7 @@ export function useSavedPages(userId: string | null): void {
     if (!userId) return;
     if (loadedFor && loadedFor !== userId) queryClient.clear();
     loadedFor = userId;
-    const dir = readerFolder(userId);
-    const file = `${dir}pages.json`;
+    const file = `${readerFolder(userId)}pages.json`;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stop = () => {};
     let ended = false;
@@ -82,7 +81,7 @@ export function useSavedPages(userId: string | null): void {
       timer = null;
       saving = saving
         // Waited for the save before it: by now another reader's pages may be the ones loaded.
-        .then(() => (loadedFor === userId ? save(dir, file) : undefined))
+        .then(() => (loadedFor === userId ? save(userId, file) : undefined))
         .catch((error) => void Sentry.captureException(error));
     };
     void read(file).then((pages) => {
