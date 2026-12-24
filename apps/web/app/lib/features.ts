@@ -30,6 +30,7 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       },
       { text: "Light, sepia, and dark pages, your type size, pages or scrolling", pages: [] },
       { text: "How many minutes are left in the chapter you are reading", pages: [] },
+      { text: "Finish a chapter from its last page and see how far you are", pages: [] },
       { text: "Your own DRM-free ebooks, EPUB or Kindle, private to you", pages: [] },
       { text: "Free definitions for any word you select", pages: [] },
       { text: "Bookmarks, highlights, and notes, saved to your account", pages: ["highlights"] },
