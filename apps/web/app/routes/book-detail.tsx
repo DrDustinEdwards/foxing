@@ -325,8 +325,7 @@ export default function BookDetail({ loaderData }: Route.ComponentProps) {
                     <ButtonLink
                       key={b.retailer}
                       href={b.url}
-                      variant={b.retailer === "bookshop" ? "secondary" : "quiet"}
-                      className={b.retailer === "bookshop" ? undefined : "fx-btn-ghost"}
+                      variant="secondary"
                       away
                       newTab
                       sponsored={b.sponsored}

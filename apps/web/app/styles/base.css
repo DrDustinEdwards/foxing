@@ -161,6 +161,10 @@
   & > .fx-row-main {
     flex: 1;
     min-inline-size: 0;
+
+    & > :is(strong, small) {
+      display: block;
+    }
   }
 }
 a.fx-row:hover {

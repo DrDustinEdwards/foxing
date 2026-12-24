@@ -155,6 +155,7 @@
 .fx-reader-layer {
   border-radius: var(--radius-m);
   padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
 }
 .fx-reader-toggle:hover,
 .fx-reader-layer:hover {
@@ -164,9 +165,9 @@
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
 .fx-reader-layer[aria-pressed="true"] {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  font-weight: var(--weight-semibold);
 }
 
 /* A streamed answer is plain text with blank lines between its paragraphs. */
@@ -178,16 +179,19 @@
   display: grid;
   gap: var(--space-2);
   justify-items: center;
-  padding: var(--space-2) var(--space-5) 0;
+  padding-inline: var(--space-5);
   font-size: var(--fs-detail);
 }
-.fx-chapter-finish {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3) var(--space-5);
+.fx-chapter-strip {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  block-size: 3.5rem;
+
+  &:has(.fx-chapter-finish) .fx-chapter-left {
+    display: none;
+  }
 }
 .fx-chapter-done {
   position: fixed;

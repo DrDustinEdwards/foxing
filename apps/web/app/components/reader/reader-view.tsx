@@ -229,11 +229,6 @@ export function ReaderView(props: ReaderViewProps) {
         counts={layerCounts(others, popular, !!read)}
       />
 
-      <ChapterLeft
-        minutes={props.chapters[chapterIndex]?.minutes ?? null}
-        progression={Number(place?.locations?.progression ?? 0)}
-      />
-
       {/* Reading area */}
       <div className="relative fx-reader-view-box">
         {failed ? (
@@ -264,25 +259,33 @@ export function ReaderView(props: ReaderViewProps) {
         />
       </div>
 
-      {signedIn && !props.after ? (
-        <Suspense>
-          <ChapterDone
-            bookId={bookId}
-            bookTitle={book.title}
-            slug={book.slug}
-            coverUrl={props.coverUrl}
-            withRead={read?.name ?? null}
-            chapters={props.chapters}
-            index={chapterIndex}
-            show={chapterEnd}
-            onNext={(href) => {
-              leavePage();
-              jump();
-              engine?.goToHref(href);
-            }}
-          />
-        </Suspense>
-      ) : null}
+      {/* One row of one height under the page: the time left, or the finish button at a chapter's end. A row that
+          came and went would resize the page, and the engine would lay it out again under the button. */}
+      <div className="fx-chapter-strip">
+        <ChapterLeft
+          minutes={props.chapters[chapterIndex]?.minutes ?? null}
+          progression={Number(place?.locations?.progression ?? 0)}
+        />
+        {signedIn && !props.after ? (
+          <Suspense>
+            <ChapterDone
+              bookId={bookId}
+              bookTitle={book.title}
+              slug={book.slug}
+              coverUrl={props.coverUrl}
+              withRead={read?.name ?? null}
+              chapters={props.chapters}
+              index={chapterIndex}
+              show={chapterEnd}
+              onNext={(href) => {
+                leavePage();
+                jump();
+                engine?.goToHref(href);
+              }}
+            />
+          </Suspense>
+        ) : null}
+      </div>
 
       {props.after ? (
         <ChapterEnd after={props.after} show={chapterEnd} signedIn={signedIn} />

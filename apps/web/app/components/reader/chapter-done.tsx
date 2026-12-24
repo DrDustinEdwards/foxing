@@ -35,7 +35,6 @@ export function ChapterDone({
   const finish = useFinishChapter();
   const [done, setDone] = useState<number | null>(null);
   const chapter = chapters[index];
-  const next = chapters[index + 1];
   const finished = done === null ? null : chapters[done];
   const after = done === null ? null : chapters[done + 1];
 
@@ -43,15 +42,10 @@ export function ChapterDone({
     <>
       {show && chapter ? (
         <div className="fx-chapter-finish">
-          {next?.minutes ? (
-            <p>
-              Next is {next.title}. It is {plural(next.minutes, "minute")}.
-            </p>
-          ) : null}
           <button
             type="button"
             className="cap-btn"
-            data-variant="ink"
+            data-variant="primary"
             disabled={finish.pending}
             onClick={() =>
               void finish.run({ bookId, chapterId: chapter.id }).then((ok) => {
@@ -97,6 +91,9 @@ export function ChapterDone({
               read={done! + 1}
               label={`${done! + 1} of ${chapters.length} chapters read`}
             />
+            <p>
+              {done! + 1} of {chapters.length} chapters
+            </p>
             <div className="fx-block fx-ink cap-stack" data-gap="4">
               <h3 className="fx-head" data-size="block">
                 {after?.minutes

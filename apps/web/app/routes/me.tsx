@@ -96,7 +96,7 @@ export default function Me({ loaderData }: Route.ComponentProps) {
           {tiles.map((tile) => (
             <div key={tile.label} className="fx-block cap-stack fx-flip" data-gap="1">
               <dt className="fx-small-dim">{tile.label}</dt>
-              <dd className="fx-head fx-numeral">{tile.value}</dd>
+              <dd className="fx-head">{tile.value}</dd>
             </div>
           ))}
         </dl>

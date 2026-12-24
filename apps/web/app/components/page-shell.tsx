@@ -207,9 +207,11 @@ function SiteFooter({ username }: { username: string | undefined }) {
         <p>
           &copy; {year} {BUSINESS_NAME}. {BUSINESS_ADDRESS}
         </p>
-        <p className="fx-head fx-footer-giant" aria-hidden="true">
-          Foxing
-        </p>
+        {username ? null : (
+          <p className="fx-head fx-footer-giant" aria-hidden="true">
+            Foxing
+          </p>
+        )}
       </Container>
     </footer>
   );
