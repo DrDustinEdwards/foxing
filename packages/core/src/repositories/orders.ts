@@ -161,7 +161,12 @@ export async function getSeatOrder(db: Db, clubId: string, userId: string): Prom
 }
 
 /** Every order of a read that holds money or may still take it. */
-export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Order[]> {
+/** The orders ending a read has to close. A finish leaves alone what was bought after it: a self-paced read goes on selling. */
+export async function listLiveOrdersForRead(
+  db: Db,
+  clubId: string,
+  why?: string,
+): Promise<Order[]> {
   return db
     .select()
     .from(orders)
@@ -169,6 +174,9 @@ export async function listLiveOrdersForRead(db: Db, clubId: string): Promise<Ord
       and(
         eq(orders.clubId, clubId),
         inArray(orders.status, ["pending", "paid", "past_due", "disputed"]),
+        why === "finished"
+          ? sql`not exists (select 1 from ${clubs} where ${clubs.id} = ${orders.clubId} and ${clubs.finishedAt} < ${orders.createdAt})`
+          : undefined,
       ),
     );
 }

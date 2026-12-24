@@ -87,9 +87,9 @@ export function opensLine(t: Pick<TodayRead, "chapter" | "nextOpensAt">): string
 /** What happens to a read or club nobody takes over when its leader deletes their account; null when somebody does. */
 export function endsWithAccount(club: ClubHandover, successor: string | null): string | null {
   if (successor) return null;
-  if (club.outcome === "keep") return "It is finished, and it goes with your account.";
   const refund = club.refundCents
     ? ` Its readers are given back ${money(club.refundCents, "usd")}.`
     : "";
+  if (club.outcome === "keep") return `It is finished, and it goes with your account.${refund}`;
   return `${club.candidates.length ? "It" : "Nobody can take it over, so it"} is deleted with your account.${refund}`;
 }

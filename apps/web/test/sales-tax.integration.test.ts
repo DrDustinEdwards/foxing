@@ -49,6 +49,9 @@ describe("a payment with sales tax", () => {
       await call(f, "GET", `/orders/${orderId}`, "ann"),
     );
     expect(order.refundableCents).toBe(1083);
+    // And so is what the leader is told before they cancel the read.
+    const due = await call(f, "GET", "/reads/r1/refunds?why=canceled", "leader");
+    expect(await json(due)).toEqual({ cents: 1083, inApp: false });
     expect((await post(f, `/orders/${orderId}/refund`, "ann")).status).toBe(200);
     expect(f.set.refunded.get(`pi_${orderId}`)).toBe(1083);
     expect((await paymentsOf(orderId))[0].refundedCents).toBe(1000);

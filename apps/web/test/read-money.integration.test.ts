@@ -258,6 +258,26 @@ describe("a read's money", () => {
     expect(f.asked.refunds).toHaveLength(2);
   });
 
+  it("leaves a monthly seat bought after the finish alone when the finish is asked for again", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", {
+      selfPaced: true,
+      priceKind: "monthly",
+      finishedAt: new Date(Date.now() - DAY),
+    });
+    await datedChapters("r1", 4, 0);
+    await seatLeader("r1");
+    const orderId = await buySeat(f, "r1", "late");
+    await subscribed(orderId, "sub_late");
+    await adult("paying");
+    const open = await startSeat(f, "r1", "paying");
+    expect((await post(f, "/reads/r1/finish", "leader")).status).toBe(200);
+    expect(f.asked.ended).toEqual([]);
+    expect(f.asked.expired).toEqual([]);
+    expect(await orderOf(orderId)).toMatchObject({ status: "paid" });
+    expect(await orderOf(open)).toMatchObject({ status: "pending" });
+  });
+
   it("asks Stripe again when a removal, a leave or a cancel is asked again after Stripe failed", async () => {
     const f = fakeStripe();
     await pricedRead("r1", { priceKind: "monthly" });
@@ -460,6 +480,29 @@ describe("a leader who deletes their account", () => {
     expect(await db().select().from(schema.leftLeaders)).toHaveLength(1);
     expect(await leaderDomain.payLeaders(f.m, day(41))).toEqual({ paid: 0 });
     expect(await db().select().from(schema.leftLeaders)).toHaveLength(0);
+  });
+
+  it("has the seats of a finished read that goes with them refunded as a cancel would, and is told so first", async () => {
+    const f = fakeStripe();
+    await pricedRead("r1", { selfPaced: true, finishedAt: new Date(Date.now() - DAY) });
+    await datedChapters("r1", 4, 0);
+    await seatLeader("r1");
+    const long = await buySeat(f, "r1", "long");
+    await db()
+      .update(schema.orderPayments)
+      .set({ paidAt: new Date(Date.now() - 41 * DAY) });
+    const late = await buySeat(f, "r1", "late");
+    const { clubs } = await json<{ clubs: W.ClubHandover[] }>(
+      await call(f, "GET", "/account/clubs", "leader"),
+    );
+    expect(clubs).toMatchObject([{ refundCents: 2000 }]);
+    expect((await call(f, "DELETE", "/account", "leader")).status).toBe(204);
+    expect(f.asked.refunds.map((r) => [r.paymentIntentId, r.amountCents]).sort()).toEqual(
+      [
+        [`pi_${late}`, 1000],
+        [`pi_${long}`, 1000],
+      ].sort(),
+    );
   });
 
   it("is still sent a share that had not been sent, and is not paid out what a bank may take back", async () => {

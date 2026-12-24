@@ -5,6 +5,7 @@ import {
   reportCopiesRepo,
   schema,
   reportNotices,
+  safetyRepo,
 } from "@foxing/core";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -55,10 +56,11 @@ describe("reports", () => {
     expect(await left()).toEqual(["answered_lately", "waiting", "waiting_child"]);
   });
 
-  it("about someone go with their account once answered; one still waiting stays, without their name", async () => {
+  it("about someone go with their account once answered, as a copy where an admin keeps one; one still waiting stays, without their name", async () => {
     await report({ id: "answered", status: "actioned", handledAt: ago(1) });
     await report({ id: "for_a_court", status: "actioned", handledAt: ago(1) });
     await report({ id: "waiting" });
+    await report({ id: "waiting_kept" });
     await report({
       id: "about_ann",
       reporterId: "admin",
@@ -67,8 +69,20 @@ describe("reports", () => {
       handledAt: ago(1),
     });
     await keep("for_a_court", true);
+    await keep("waiting_kept", true);
     await deleteAccount(db(), "bob", {}, noMoney());
-    expect(await left()).toEqual(["about_ann", "for_a_court", "waiting"]);
+    expect(await left()).toEqual(["about_ann", "waiting", "waiting_kept"]);
+    await sweep();
+    const reported = { id: "bob", email: "bob@example.com" };
+    const copies = async () =>
+      (await reportCopiesRepo.listCopies(db())).sort((a, b) => a.id.localeCompare(b.id));
+    expect(await copies()).toMatchObject([
+      { id: "for_a_court", record: { reported, reporter: { id: "ann" } } },
+      { id: "waiting_kept", sentAt: null, record: { reported } },
+    ]);
+    // Sent to the child safety center after all: the copy that names them is the one that is kept.
+    expect(await safetyRepo.sentReport(db(), "waiting_kept", "123", "admin")).toBe(true);
+    expect((await copies())[1]).toMatchObject({ sentReference: "123", record: { reported } });
     const [waiting] = await db()
       .select()
       .from(schema.reports)

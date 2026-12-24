@@ -313,7 +313,7 @@ export async function closeReadBilling(
   const now = new Date();
   let refunds = 0;
   const failed: unknown[] = [];
-  for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId)) {
+  for (const order of await ordersRepo.listLiveOrdersForRead(m.db, clubId, why)) {
     try {
       // A page whose membership ends still takes support: only its seats close.
       if (why === "ending" && order.kind !== "seat") continue;

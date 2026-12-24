@@ -115,9 +115,13 @@ describe("refundableCents", () => {
     const paidAgo = (days: number) => ({ ...base.payment, paidAt: new Date(now - days * DAY) });
     expect(refundableCents({ ...done, payment: paidAgo(30) })).toBe(700);
     expect(refundableCents({ ...done, payment: paidAgo(31) })).toBe(0);
-    // Asked again later, the 30 days still count from the finish, and whoever bought after it is owed nothing.
+    // Asked again later, the 30 days still count from the finish.
     expect(refundableCents({ ...done, payment: paidAgo(33), endedAt: now - 5 * DAY })).toBe(700);
-    expect(refundableCents({ ...done, payment: paidAgo(3), endedAt: now - 5 * DAY })).toBe(0);
+    // A month charged since the finish, because Stripe could not stop it then, goes back by its unused days.
+    const order = { ...base.order, priceKind: "monthly", periodEnd: new Date(now + 21 * DAY) };
+    expect(refundableCents({ ...done, order, payment: paidAgo(9), endedAt: now - 10 * DAY })).toBe(
+      700,
+    );
     // Nothing else is owed by a finish: a dated read, a ticket, a gift nobody claimed.
     expect(refundableCents({ ...done, selfPaced: false })).toBe(0);
     for (const kind of ["ticket", "gift", "give"])

@@ -17,7 +17,7 @@ export type RefundAsk = "buyer" | "leader" | "removed" | "canceled" | "finished"
  * are all open from the start, to its buyer in full for seven days from each payment if they have finished no more than one chapter,
  * and when the leader cancels it or removes the reader, in full to a reader who finished no more than one and otherwise the share
  * they had not finished, however long ago they paid, and by the month as dues are. A leader who finishes a self-paced read owes the
- * same to whoever paid in the 30 days before, and finishing any other read owes nothing. A monthly seat in a dated read: the month
+ * same to whoever paid in the 30 days before, or was charged since, and finishing any other read owes nothing. A monthly seat in a dated read: the month
  * just paid, if no chapter has opened in it, and a writer's membership the same way.
  * A club's dues: in full for seven days, and after that the unused part of the month or year when the leader removes the member or
  * closes the club, counted in whole days so that asking twice in a day asks for the same amount. A ticket or a share of a meeting's
@@ -56,7 +56,7 @@ export function refundableCents(a: {
   if (a.by === "finished") {
     const seat = a.order.kind === "seat" || (a.order.kind === "gift" && !!a.order.forUserId);
     const before = (a.endedAt ?? a.now) - paidAt;
-    if (!seat || !a.selfPaced || a.membership || before < 0 || before > FINISH_REFUND_MS) return 0;
+    if (!seat || !a.selfPaced || a.membership || before > FINISH_REFUND_MS) return 0;
   }
   if (a.order.kind === "give") return 0;
   if (a.order.kind === "book" && a.by !== "buyer") return 0;

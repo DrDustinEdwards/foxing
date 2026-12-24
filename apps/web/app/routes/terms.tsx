@@ -16,7 +16,7 @@ import { LEGAL_EMAIL } from "~/lib/origins";
 import { buildMeta } from "~/lib/seo";
 import type { Route } from "./+types/terms";
 
-const UPDATED = "2026-12-23";
+const UPDATED = "2026-12-24";
 
 /** A small whole number as the terms write it. */
 const inWords = (n: number) =>
@@ -255,8 +255,8 @@ const SECTIONS: LegalSection[] = [
           </li>
         </ul>
         <p>
-          Otherwise a seat is not refunded, except where the law says it must be. A refunded seat
-          ends. Refunds go back to the card that paid.
+          Otherwise a seat is not refunded, unless the leader chooses to refund it or the law says
+          it must be. A seat refunded in full ends. Refunds go back to the card that paid.
         </p>
       </>
     ),
